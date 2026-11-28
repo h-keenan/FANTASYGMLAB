@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { collapsedVerdict } from "./moduleTemplates";
 import { lineupModuleParts, roomsModuleParts, standingModuleParts, teamStatusHeroModel } from "./teamStatusModules";
 
-const matchup = { week: 9, opponentName: "Rival FC", opponentAvatar: null, myName: "Me", myAvatar: null, winPercent: 63, myProjected: 101.3, opponentProjected: 96, live: null, stateLabel: null };
+const matchup = { week: 9, opponentName: "Rival FC", opponentAvatar: null, myName: "Me", myAvatar: null, myRecord: null, opponentRecord: null, winPercent: 63, myProjected: 101.3, opponentProjected: 96, live: null, stateLabel: null };
 const standing = { record: "3-5", place: "3rd of 12", playoffStatus: null, powerRank: 2, playoffOdds: "41%", projectedRecord: "7-7", tone: "neutral" as const };
 
 describe("teamStatusModules", () => {

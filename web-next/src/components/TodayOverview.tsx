@@ -6,43 +6,28 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/Button";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
 import { SectionHeading } from "@/components/SectionHeading";
-import { SkeletonCard } from "@/components/Skeleton";
+import { SkeletonBentoGrid } from "@/components/Skeleton";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { TRADES_BLOCK_COPY } from "@/lib/dashboardLayout";
-import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
+import { Tile } from "@/components/ui/Tile";
+import { StatusRingMark } from "@/components/ui/StatusHeader";
+import { ToneBadge } from "@/components/ToneBadge";
+import { statusRing } from "@/lib/statusHeader";
+import { BENTO_GAP, BENTO_SLOTS } from "@/lib/todayBento";
+import { PlayerName } from "@/components/PlayerName";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { DecisionSwap } from "@/lib/decisionQueue";
-import type { OverviewAction, OverviewDetail, OverviewPlayer, OverviewRow, OverviewState, TodayOverview as Overview } from "@/lib/todayOverview";
+import type { OverviewAction, OverviewDetail, OverviewKey, OverviewPlayer, OverviewRow, TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
 export function swapHref(swap: Pick<DecisionSwap, "out" | "replacement"> | null, leagueId: string, leagueName: string): string {
   const params = new URLSearchParams({ name: leagueName, ...matchupPlanParams(swap) });
   return `/matchup/${encodeURIComponent(leagueId)}?${params.toString()}`;
-}
-
-const STATE_COLOR: Record<OverviewState, string> = { ok: "var(--color-success)", act: "var(--color-warning)", muted: "var(--color-text-muted)" };
-const STATE_GLYPH: Record<OverviewState, string> = { ok: "✓", act: "!", muted: "–" };
-const STATE_NAME: Record<OverviewState, string> = { ok: "Handled", act: "Needs action", muted: "Unavailable" };
-
-/** The row's status mark: green check = handled, amber ! = act, grey dash = unavailable. Never red. */
-function StateMark({ state }: { state: OverviewState }) {
-  return (
-    <span
-      role="img"
-      aria-label={STATE_NAME[state]}
-      data-testid="overview-state"
-      data-state={state}
-      className="inline-flex shrink-0 items-center justify-center text-xs font-extrabold"
-      style={{ width: 22, height: 22, borderRadius: "var(--radius-pill)", color: STATE_COLOR[state], border: `1px solid ${STATE_COLOR[state]}`, background: `color-mix(in srgb, ${STATE_COLOR[state]} 12%, transparent)` }}
-    >
-      {STATE_GLYPH[state]}
-    </span>
-  );
 }
 
 function ref(p: OverviewPlayer) {
@@ -84,63 +69,194 @@ function DetailLine({ d, leagueId, leagueName }: { d: OverviewDetail; leagueId: 
   );
 }
 
-function OverviewRowView({ r, leagueId, leagueName, userId, tradeHref, body, forceOpen }: { r: OverviewRow; leagueId: string; leagueName: string; userId: string; tradeHref: string; body?: ReactNode; forceOpen?: boolean }) {
-  const a = r.action;
-  const href = a ? actionHref(a, leagueId, leagueName, tradeHref) : null;
-  const external = a?.target === "link";
-  const hasDetails = r.details.length > 0 || body != null;
+/** Overlapped player faces (the shared avatar slot, never an initials stand-in) with a "+N" bubble. */
+function FaceStack({ players, more = 0, size = 28 }: { players: OverviewPlayer[]; more?: number; size?: number }) {
+  if (players.length === 0) return null;
   return (
-    <ExpandRow
-      defaultOpen={forceOpen}
-      id={r.key === "news" ? ALERTS_SECTION_HASH : undefined}
-      testId={`overview-${r.key}`}
-      label={`${r.label}: ${r.status}`}
-      leading={
-        <span className="flex shrink-0 items-center gap-1.5">
-          <StateMark state={r.state} />
-          {r.players.map((p) => (
-            <PlayerAvatarSlot key={p.id ?? p.name} player={ref(p)} tier="row" nonInteractive="the row's toggle is the tap target" />
-          ))}
-          {r.drop ? (
-            <>
-              <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>&rarr;</span>
-              <PlayerAvatarSlot player={ref(r.drop)} tier="row" nonInteractive="the row's toggle is the tap target" />
-            </>
-          ) : null}
+    <span className="flex shrink-0 items-center" data-testid="overview-faces">
+      {players.map((p, i) => (
+        <span key={p.id ?? `${p.name}-${i}`} className="flex shrink-0" style={{ marginLeft: i === 0 ? 0 : -8 }}>
+          <PlayerAvatarSlot player={ref(p)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
         </span>
-      }
-      title={<span className="line-clamp-2" style={{ color: r.state === "muted" ? "var(--color-text-secondary)" : undefined }}>{r.status}</span>}
-      caption={
-        <>
-          <span className="font-extrabold uppercase" style={{ letterSpacing: "var(--letter-spacing-badge)" }}>{r.label}</span>
-          {r.note ? ` · ${r.note}` : null}
-        </>
-      }
-      action={
-        a && href ? (
-          <ButtonLink
-            href={href}
-            variant={r.state === "act" ? "primary" : "secondary"}
-            size="sm"
-            aria-label={`${a.label}: ${r.status}`}
-            {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            onClick={a.alertKey ? () => void markAlertReadSynced(userId, leagueId, a.alertKey as string) : undefined}
-            data-testid="overview-primary"
-          >
-            {a.label}
-          </ButtonLink>
-        ) : undefined
-      }
-    >
-      {hasDetails ? (
-        <>
-          {r.details.map((d, i) => (
-            <DetailLine key={`${d.text}-${i}`} d={d} leagueId={leagueId} leagueName={leagueName} />
-          ))}
-          {body}
-        </>
+      ))}
+      {more > 0 ? (
+        <span className="flex shrink-0 items-center justify-center text-[0.6875rem] font-extrabold" style={{ marginLeft: -8, width: size, height: size, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)", color: "var(--color-text-secondary)", border: "1px solid var(--glass-border)" }}>
+          +{more}
+        </span>
       ) : null}
-    </ExpandRow>
+    </span>
+  );
+}
+
+const TEXT_MUTED = { color: "var(--color-text-muted)" } as const;
+const TEXT_SECONDARY = { color: "var(--color-text-secondary)" } as const;
+
+/** A tile that has nothing to draw (muted, or "all handled" with no figure): its one line of status, two lines at most. */
+function StatusText({ r }: { r: OverviewRow }) {
+  return (
+    <span className="line-clamp-2 text-sm font-bold" style={r.state === "muted" ? TEXT_SECONDARY : undefined} data-testid="overview-status">
+      {r.status}
+    </span>
+  );
+}
+
+function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="truncate text-3xl font-extrabold leading-none tabular-nums" style={{ color: color ?? "var(--color-text-primary)" }} data-testid="overview-big">
+        {r.big}
+      </span>
+      {r.caption ? (
+        <span className="truncate pt-1 text-sm" style={TEXT_MUTED} data-testid="overview-caption">
+          {" "}
+          {r.caption}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+function ActionButton({ r, href, userId, leagueId }: { r: OverviewRow; href: string; userId: string; leagueId: string }) {
+  const a = r.action as OverviewAction;
+  return (
+    <ButtonLink
+      href={href}
+      variant={r.state === "act" ? "primary" : "secondary"}
+      size="sm"
+      aria-label={`${a.label}: ${r.status}`}
+      {...(a.target === "link" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      onClick={a.alertKey ? () => void markAlertReadSynced(userId, leagueId, a.alertKey as string) : undefined}
+      data-testid="overview-primary"
+      className="shrink-0"
+      style={{ alignSelf: "center" }}
+    >
+      {a.label}
+    </ButtonLink>
+  );
+}
+
+/** Which tiles carry their action inside the tile; the rest (no room on a half tile) open it in the tap panel. */
+const INLINE_ACTION: ReadonlySet<OverviewKey> = new Set(["lineup", "waivers", "trades"]);
+
+function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string | null; userId: string; leagueId: string }) {
+  const action = r.action && href && INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
+  switch (r.key) {
+    case "lineup":
+      if (!r.big) return <StatusText r={r} />;
+      return (
+        <>
+          <BigFigure r={r} color={r.state === "act" ? "var(--color-warning)" : undefined} />
+          <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
+            <FaceStack players={r.faces.slice(0, r.state === "act" ? 3 : 4)} more={r.state === "act" ? Math.max(0, r.faces.length - 3) + r.facesMore : r.facesMore} />
+            {action}
+          </span>
+        </>
+      );
+    case "playoffs": {
+      if (!r.big) return <StatusText r={r} />;
+      const tone = r.state === "ok" ? "success" : r.state === "act" ? "warning" : "muted";
+      return (
+        <>
+          <span className="flex min-w-0 items-center gap-2.5">
+            {r.ring != null ? <StatusRingMark ring={statusRing(r.ring, `${r.ring}%`, `Playoff odds ${r.ring}%`, tone)} size={52} /> : null}
+            <BigFigure r={r} />
+          </span>
+          {r.reason ? (
+            <span className="mt-auto truncate text-sm" style={TEXT_SECONDARY} data-testid="overview-reason">
+              {r.reason}
+            </span>
+          ) : null}
+        </>
+      );
+    }
+    case "waivers": {
+      const lead = r.players[0];
+      if (!lead) return <StatusText r={r} />;
+      return (
+        <>
+          <span className="flex min-w-0 items-center gap-2.5">
+            <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <PlayerName name={lead.name} className="block min-w-0 text-base font-extrabold" />
+              {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED}>{r.caption}</span> : null}
+            </span>
+            {r.drop ? (
+              <span className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="overview-drop">
+                <span aria-hidden="true" style={TEXT_MUTED}>&rarr;</span>
+                <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
+                <span className="flex max-w-[5.5rem] min-w-0 flex-col text-xs leading-tight" style={TEXT_MUTED}>
+                  <span>drop </span>
+                  <PlayerName name={r.drop.name} short className="block min-w-0" style={TEXT_SECONDARY} />
+                </span>
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
+            <span className="truncate text-sm" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
+            {action}
+          </span>
+        </>
+      );
+    }
+    case "trades": {
+      if (r.state !== "act") {
+        return (
+          <>
+            <StatusText r={r} />
+            {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          </>
+        );
+      }
+      return (
+        <span className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="flex shrink-0 items-center gap-1.5">
+            <FaceStack players={r.give} />
+            <span aria-hidden="true" style={TEXT_MUTED}>&#8644;</span>
+            <FaceStack players={r.get} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate text-base font-extrabold" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
+            {r.caption ? <span className="line-clamp-2 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          </span>
+          {action}
+        </span>
+      );
+    }
+    case "news": {
+      const p = r.players[0];
+      if (!p) return <StatusText r={r} />;
+      return (
+        <>
+          <span className="flex min-w-0 items-center gap-2">
+            <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-bold leading-snug" data-testid="overview-status">{r.status}</span>
+          </span>
+          {r.caption ? <span className="mt-auto truncate text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+        </>
+      );
+    }
+    default:
+      // nextWeek
+      if (!r.big) return <StatusText r={r} />;
+      return (
+        <>
+          <BigFigure r={r} color={r.state === "act" ? "var(--color-warning)" : undefined} />
+          <span className="mt-auto flex min-w-0"><FaceStack players={r.faces} /></span>
+        </>
+      );
+  }
+}
+
+function DetailPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
+  const action = r.action && href && !INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
+  return (
+    <div id={panelId} className="glass-surface flex flex-col gap-2 p-3" style={{ gridColumn: "1 / -1" }} data-testid={`overview-${r.key}-panel`}>
+      {r.details.map((d, i) => (
+        <DetailLine key={`${d.text}-${i}`} d={d} leagueId={leagueId} leagueName={leagueName} />
+      ))}
+      {action ? <span className="flex">{action}</span> : null}
+      {body}
+    </div>
   );
 }
 
@@ -176,12 +292,13 @@ export function TodayOverview({
   entitlement?: { is_premium: boolean; visible_count: number; hidden_count: number; free_limit?: number };
 }) {
   const copy = useExperienceCopy();
-  const [hashOpen, setHashOpen] = useState(false);
+  // The one tile whose detail panel is open (a tap toggles it; `#alerts` opens News).
+  const [openKey, setOpenKey] = useState<OverviewKey | null>(null);
   // `#alerts` (the retired Alerts route, the header bell) opens the News row and brings it into view.
   useEffect(() => {
     const check = () => {
       if (window.location.hash !== `#${ALERTS_SECTION_HASH}`) return;
-      setHashOpen(true);
+      setOpenKey("news");
       document.getElementById(ALERTS_SECTION_HASH)?.scrollIntoView?.({ block: "start", behavior: "smooth" });
     };
     check();
@@ -192,13 +309,13 @@ export function TodayOverview({
   if (pending) {
     return (
       <section aria-busy="true" data-testid="today-overview-loading">
-        <SkeletonCard lines={6} style={{ minHeight: 280 }} />
+        <SkeletonBentoGrid />
       </section>
     );
   }
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   const { overflow } = overview;
-  const act = overview.rows.some((r) => r.state === "act");
+  const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
   return (
     <section className="flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
       <SectionHeading
@@ -207,12 +324,50 @@ export function TodayOverview({
       >
         This week
       </SectionHeading>
-      <ExpandRowGroup accent={act ? "var(--color-warning)" : "var(--color-success)"} testId="overview-rows">
-        {overview.rows.map((r) => (
-          // A `#alerts` visit remounts the News row open (ExpandRow owns its open state).
-          <OverviewRowView key={r.key === "news" && hashOpen ? "news-open" : r.key} r={r} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} body={r.key === "news" ? newsBody : undefined} forceOpen={r.key === "news" && hashOpen} />
-        ))}
-      </ExpandRowGroup>
+      <div className="grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
+        {(() => {
+          // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
+          const out: ReactNode[] = [];
+          let panel: ReactNode = null;
+          let col = 0;
+          for (const slot of BENTO_SLOTS) {
+            const r = byKey.get(slot.key);
+            if (!r) continue;
+            const a = r.action;
+            const href = a ? actionHref(a, leagueId, leagueName, tradeHref) : null;
+            const body = r.key === "news" ? newsBody : undefined;
+            const hasPanel = r.details.length > 0 || body != null || Boolean(a && href && !INLINE_ACTION.has(r.key));
+            const open = openKey === r.key && hasPanel;
+            const panelId = `overview-panel-${r.key}`;
+            out.push(
+              <Tile
+                key={r.key}
+                kicker={r.key === "waivers" ? "Waiver add" : r.label}
+                state={r.state}
+                span={slot.span}
+                testId={`overview-${r.key}`}
+                id={r.key === "news" ? ALERTS_SECTION_HASH : undefined}
+                label={`${r.label}: ${r.status}`}
+                onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
+                expanded={hasPanel ? open : undefined}
+                controls={hasPanel ? panelId : undefined}
+                trailing={r.chip && r.state === "act" ? <ToneBadge label={r.chip} color="var(--color-accent)" size="xs" truncate testId="overview-chip" /> : undefined}
+              >
+                <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />
+              </Tile>,
+            );
+            if (open) panel = <DetailPanel key={`${r.key}-panel`} r={r} panelId={panelId} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />;
+            col += slot.span;
+            if (col >= 2) {
+              col = 0;
+              if (panel) out.push(panel);
+              panel = null;
+            }
+          }
+          if (panel) out.push(panel);
+          return out;
+        })()}
+      </div>
       <Link href={planHref} aria-label={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : "Open the full GM Plan"} className="tap-link flex min-w-0 items-center gap-2 text-sm font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="overview-see-all">
         {overflow.count > 0 && overflow.lead ? (
           <span className="min-w-0 truncate font-normal" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-overflow-lead">

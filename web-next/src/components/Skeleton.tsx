@@ -2,7 +2,9 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { SlowLoadNote } from "@/components/SlowLoadNote";
 import { pageTabFamily, type PageTabFamilyKey } from "@/lib/pageFamilies";
+import { Tile } from "@/components/ui/Tile";
 import { avatarSize, type AvatarTier } from "@/lib/playerAnatomy";
+import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from "@/lib/todayBento";
 
 /**
  * The shared skeleton set (web twin of mobile SkeletonBlock / SkeletonCard /
@@ -140,6 +142,39 @@ export function SkeletonHero({ minHeight = 150 }: { minHeight?: number }) {
         <SkeletonBlock width="80%" height={18} />
         <SkeletonBlock width="60%" height={13} />
       </div>
+    </div>
+  );
+}
+
+/** The Today matchup hero's silhouette: same fixed height as the loaded card (`BENTO_HERO_HEIGHT`). */
+export function SkeletonTodayHero() {
+  return (
+    <div className="glass-surface flex flex-col items-center gap-3 p-4" style={{ height: BENTO_HERO_HEIGHT }} aria-hidden="true" data-testid="skeleton-today-hero">
+      <SkeletonBlock width="32%" height={10} />
+      <div className="flex w-full items-center justify-between gap-3">
+        <SkeletonAvatar size={52} />
+        <SkeletonBlock width="38%" height={30} />
+        <SkeletonAvatar size={52} />
+      </div>
+      <SkeletonBlock width="100%" height={6} />
+      <SkeletonBlock width="70%" height={13} />
+    </div>
+  );
+}
+
+/**
+ * Today's bento tiles while the matchup read settles: the loaded tiles' own `Tile` shell (same slots, spans and fixed heights
+ * from `lib/todayBento.ts`) holding a few shimmer lines, so nothing moves when the content lands.
+ */
+export function SkeletonBentoGrid() {
+  return (
+    <div className="grid grid-cols-2" style={{ gap: BENTO_GAP }} aria-hidden="true" data-testid="skeleton-bento">
+      {BENTO_SLOTS.map((slot) => (
+        <Tile key={slot.key} kicker="" span={slot.span} loading testId={`skeleton-tile-${slot.key}`}>
+          <SkeletonBlock width={slot.span === 2 ? "46%" : "52%"} height={slot.span === 2 ? 22 : 28} />
+          <SkeletonBlock width="68%" height={12} />
+        </Tile>
+      ))}
     </div>
   );
 }

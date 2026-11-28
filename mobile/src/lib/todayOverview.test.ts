@@ -61,7 +61,7 @@ function busy(): TodayOverviewInput {
     lineup: { known: true, starters: [{ player_id: 'rayreyes', name: 'Ray Reyes', ruled_out: true }, { player_id: 'timbye', name: 'Tim Bye', on_bye: true }], swaps, openSlots: 0 },
     waiver: { decision: { title: 'Add Jo Add', players: [p('Jo Add'), p('Kay Extra')], drop: p('Dan Drop') }, bid: 'Bid $4–$7' },
     trade: {
-      idea: { title: 'Get a QB from Team Iron', send: [{ id: 'a', name: 'R. Walsh', position: 'WR', team: null, tier: null, isPick: false }], receive: [{ id: 'q1', name: 'C. Murray', position: 'QB', team: 'AZ', tier: null, isPick: false }], gain: 450 },
+      idea: { title: 'Get a QB from Team Iron', send: [{ id: 'a', name: 'R. Walsh', position: 'WR', team: null, tier: null, isPick: false }], receive: [{ id: 'q1', name: 'C. Murray', position: 'QB', team: 'AZ', tier: null, isPick: false }], gain: 450, partner: 'Team Iron' },
       ideasLoading: false,
       tradeWindow: { trade_deadline_week: 12, current_week: 8, trade_deadline_passed: false },
     },
@@ -212,4 +212,38 @@ test('byeEntries reads only Bye Week Cover items and names the starter', () => {
   // A bye two weeks out is not "next week".
   const far = buildTodayOverview(quiet({ nextWeek: { currentWeek: 7, byes: entries } }));
   assert.equal(far.rows[4].state, 'ok');
+});
+
+test('tile fields: lineup, playoffs, next week, waiver and trade carry only real data', () => {
+  const rosterStarters = [{ player_id: 'a', name: 'Al A', position: 'QB' }, { player_id: 'b', name: 'Bo B', position: 'RB' }, { player_id: 'c', name: 'Cy C' }, { player_id: 'd', name: 'Di D' }, { player_id: 'e', name: 'Ed E' }];
+  const q = buildTodayOverview(quiet({ lineup: { known: true, swaps: [], openSlots: 0, roster: rosterStarters } }));
+  const lineup = q.rows.find((r) => r.key === 'lineup')!;
+  assert.equal(lineup.big, '5/5');
+  assert.equal(lineup.caption, 'starters active');
+  assert.equal(lineup.faces.length, 4);
+  assert.equal(lineup.facesMore, 1);
+  // No starter list: no invented count.
+  assert.equal(buildTodayOverview(quiet()).rows[0].big, 'All');
+  // Playoffs: big standing, league size + record, the ring is the real odds; no clinch note is invented.
+  const po = q.rows.find((r) => r.key === 'playoffs')!;
+  assert.equal(po.big, '3rd');
+  assert.equal(po.caption, 'of 12 · 6-4');
+  assert.equal(po.ring, 82);
+  assert.equal(po.reason, null);
+  const b = buildTodayOverview(busy());
+  const byKey = (k: string) => b.rows.find((r) => r.key === k)!;
+  assert.equal(byKey('lineup').big, '2');
+  assert.equal(byKey('lineup').caption, 'lineup issues');
+  assert.equal(byKey('nextWeek').big, '1');
+  assert.equal(byKey('nextWeek').caption, 'bye in Wk 9');
+  assert.equal(byKey('waivers').chip, 'Bid $4–$7');
+  assert.equal(byKey('waivers').caption, 'WR · KC');
+  assert.equal(byKey('trades').partner, 'Team Iron');
+  assert.equal(byKey('trades').chip, '+450 value');
+  assert.deepEqual(byKey('trades').give.map((x) => x.name), ['R. Walsh']);
+  assert.deepEqual(byKey('trades').get.map((x) => x.name), ['C. Murray']);
+  // An unavailable tile has no figure to draw.
+  const muted = buildTodayOverview(quiet({ playoffs: { standing: null }, lineup: { known: false, swaps: [], openSlots: 0 } }));
+  assert.equal(muted.rows.find((r) => r.key === 'playoffs')!.big, null);
+  assert.equal(muted.rows.find((r) => r.key === 'lineup')!.big, null);
 });

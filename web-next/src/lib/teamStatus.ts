@@ -13,8 +13,8 @@
 export interface TeamStatusMatchupInput {
   week: number | null;
   reason?: string;
-  my_team: { roster_id: string; team_name: string; avatar_url: string | null } | null;
-  opponent: { team_name: string; owner_name: string | null; avatar_url: string | null } | null;
+  my_team: { roster_id: string; team_name: string; avatar_url: string | null; wins?: number | null; losses?: number | null; ties?: number | null } | null;
+  opponent: { team_name: string; owner_name: string | null; avatar_url: string | null; wins?: number | null; losses?: number | null; ties?: number | null } | null;
   win_probability?: {
     available: boolean;
     probability?: number;
@@ -41,6 +41,9 @@ export interface TeamStatusMatchup {
   opponentAvatar: string | null;
   myName: string;
   myAvatar: string | null;
+  /** "4-7" (or "7-4-1"); null when the side has no record yet (wins / losses not reported). */
+  myRecord: string | null;
+  opponentRecord: string | null;
   /** Whole percent, this team's win chance; null when the model has no honest number. */
   winPercent: number | null;
   myProjected: number | null;
@@ -52,6 +55,12 @@ export interface TeamStatusMatchup {
 
 function round1(value: number): number {
   return Math.round(value * 10) / 10;
+}
+
+/** "4-7" / "7-4-1" from a matchup side's wins / losses / ties; null when wins or losses are not reported. */
+function sideRecord(side: { wins?: number | null; losses?: number | null; ties?: number | null }): string | null {
+  if (side.wins == null || side.losses == null) return null;
+  return `${side.wins}-${side.losses}${side.ties ? `-${side.ties}` : ""}`;
 }
 
 /** This week's matchup line, or null (offseason, no opponent, bye week) so the row is hidden. */
@@ -68,6 +77,8 @@ export function buildTeamStatusMatchup(matchup: TeamStatusMatchupInput | null | 
     opponentAvatar: matchup.opponent.avatar_url ?? null,
     myName: matchup.my_team.team_name,
     myAvatar: matchup.my_team.avatar_url ?? null,
+    myRecord: sideRecord(matchup.my_team),
+    opponentRecord: sideRecord(matchup.opponent),
     winPercent: modeled ? Math.round((wp!.probability as number) * 100) : null,
     myProjected: modeled && typeof wp!.my_projected_total === "number" ? round1(wp!.my_projected_total) : null,
     opponentProjected: modeled && typeof wp!.opponent_projected_total === "number" ? round1(wp!.opponent_projected_total) : null,

@@ -59,6 +59,23 @@ export interface OverviewRow {
   note: string | null;
   /** Avatars on the row (at most two). */
   players: OverviewPlayer[];
+  /**
+   * Tile presentation (the bento layout draws these; nothing here is estimated, `null` / empty means "no data, draw nothing"):
+   * `big` is the tile's headline figure ("9/9", "8th", "2"), `caption` the line under it ("starters active", "of 12 · 4-7"),
+   * `ring` the playoff-odds ring (0-100), `chip` a small pill ("Bid $4-$7", "+450 value"), `reason` a one-line why,
+   * `faces` / `facesMore` an overlapped avatar stack (the starters, or the players in trouble) and "+N",
+   * `give` / `get` / `partner` the trade's two sides and who it is with.
+   */
+  big: string | null;
+  caption: string | null;
+  ring: number | null;
+  chip: string | null;
+  reason: string | null;
+  faces: OverviewPlayer[];
+  facesMore: number;
+  give: OverviewPlayer[];
+  get: OverviewPlayer[];
+  partner: string | null;
   /** Waiver row only: the cut for the add, drawn as add -> drop. */
   drop: OverviewPlayer | null;
   action: OverviewAction | null;
@@ -79,7 +96,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" 
 const NO_ACTION = (label: string, target: OverviewTarget, extra: Partial<OverviewAction> = {}): OverviewAction => ({ label, target, playerId: null, swap: null, link: null, alertKey: null, ...extra });
 
 function row(key: OverviewKey, label: string, state: OverviewState, status: string, rest: Partial<OverviewRow> = {}): OverviewRow {
-  return { key, label, state, status, note: null, players: [], drop: null, action: null, details: [], ...rest };
+  return { key, label, state, status, note: null, players: [], big: null, caption: null, ring: null, chip: null, reason: null, faces: [], facesMore: 0, give: [], get: [], partner: null, drop: null, action: null, details: [], ...rest };
 }
 
 function toPlayer(p: { id?: string | null; name: string; position?: string | null; team?: string | null; tier?: string | null }): OverviewPlayer {
@@ -122,7 +139,12 @@ export interface OverviewLineupInput {
   swaps: ReadonlyArray<DecisionSwap>;
   /** Starting slots with nobody eligible. */
   openSlots: number;
+  /** The lineup's starters (suggested or actual), drawn as the face stack and counted for "9/9"; null / empty when unknown. */
+  roster?: ReadonlyArray<{ player_id?: string | null; name?: string | null; position?: string | null; team?: string | null; tier?: string | null }> | null;
 }
+
+/** Overlapped face stack size on a tile: this many faces, then "+N". */
+export const TILE_FACE_LIMIT = 4;
 
 function lineupRow(input: OverviewLineupInput): OverviewRow {
   if (!input.known) return row("lineup", "Lineup", "muted", input.unavailableReason || "Lineup unavailable right now");
@@ -142,7 +164,15 @@ function lineupRow(input: OverviewLineupInput): OverviewRow {
   }
   const open = Math.max(input.openSlots, input.swaps.filter((s) => !s.out).length);
   const count = issues.length + open;
-  if (count === 0) return row("lineup", "Lineup", "ok", "All starters active");
+  if (count === 0) {
+    const starters = (input.roster ?? []).filter((p) => p.name).map((p) => toPlayer({ id: p.player_id, name: p.name as string, position: p.position, team: p.team, tier: p.tier }));
+    return row("lineup", "Lineup", "ok", "All starters active", {
+      big: starters.length > 0 ? `${starters.length}/${starters.length}` : "All",
+      caption: "starters active",
+      faces: starters.slice(0, TILE_FACE_LIMIT),
+      facesMore: Math.max(0, starters.length - TILE_FACE_LIMIT),
+    });
+  }
   const details: OverviewDetail[] = input.swaps.map((swap) => ({
     text: `${swap.out ? `${playerSurname(swap.out.name)} ${swap.status.toLowerCase()}` : "Open slot"}${swap.replacement?.name ? `, start ${playerSurname(swap.replacement.name)}` : ""}${swap.gain != null && swap.gain > 0 ? ` (+${swap.gain.toFixed(1)})` : ""}`,
     player: swap.out ? toPlayer(swap.out) : null,
@@ -154,6 +184,10 @@ function lineupRow(input: OverviewLineupInput): OverviewRow {
   if (open > 0 && !input.swaps.some((s) => !s.out)) details.push({ text: plural(open, "open slot"), player: null, swap: null });
   const best = input.swaps.find((s) => s.replacement?.name) ?? null;
   return row("lineup", "Lineup", "act", plural(count, "lineup issue"), {
+    big: String(count),
+    caption: count === 1 ? "lineup issue" : "lineup issues",
+    faces: issues.slice(0, TILE_FACE_LIMIT).map((i) => i.player),
+    facesMore: Math.max(0, issues.length - TILE_FACE_LIMIT),
     note: best?.replacement?.name ? `Start ${playerSurname(best.replacement.name)}${best.gain != null && best.gain > 0 ? ` (+${best.gain.toFixed(1)})` : ""}` : null,
     players: issues.slice(0, 2).map((i) => i.player),
     action: NO_ACTION("Fix", "matchup"),
@@ -190,7 +224,7 @@ export function waiverBidLine(waivers: WaiverBidSource | null | undefined, addId
 
 export interface OverviewWaiverInput {
   /** The queue's single waiver decision (lead add, other adds, cut); null when the dashboard names no add. */
-  decision: Pick<Decision, "players" | "drop" | "title"> | null;
+  decision: Pick<Decision, "players" | "drop" | "title"> & Partial<Pick<Decision, "summary">> | null;
   /** waiverBidLine for the lead add; null when unknown. */
   bid: string | null;
 }
@@ -202,6 +236,9 @@ function waiverRow(input: OverviewWaiverInput): OverviewRow {
   const drop = input.decision.drop ?? null;
   return row("waivers", "Waiver adds", "act", `Add ${lead.name}${drop ? `, drop ${drop.name}` : ""}`, {
     note: input.bid,
+    chip: input.bid,
+    caption: [lead.position, lead.team].filter(Boolean).join(" · ") || null,
+    reason: input.decision.summary?.trim() || null,
     players: [toPlayer(lead)],
     drop: drop ? toPlayer(drop) : null,
     action: NO_ACTION("Claim", "waivers", { playerId: lead.id }),
@@ -236,7 +273,7 @@ function tradeRow(input: OverviewTradeInput): OverviewRow {
   const idea = input.idea;
   if (!idea) {
     if (input.ideasLoading) return row("trades", "Trades", "muted", "Looking for trade ideas", { note: deadline });
-    return row("trades", "Trades", "ok", "Nothing worth sending", { note: deadline });
+    return row("trades", "Trades", "ok", "Nothing worth sending", { note: deadline, caption: deadline });
   }
   const gain = tradeGainLabel(idea);
   const face = idea.receive.find((a) => !a.isPick) ?? idea.send.find((a) => !a.isPick) ?? null;
@@ -247,6 +284,11 @@ function tradeRow(input: OverviewTradeInput): OverviewRow {
   return row("trades", "Trades", "act", idea.title, {
     note: [gain ? `${gain} value` : null, deadline].filter(Boolean).join(" · ") || null,
     players: face ? [toPlayer({ id: face.id, name: face.name, position: face.position, team: face.team, tier: face.tier })] : [],
+    chip: gain ? `${gain} value` : null,
+    caption: deadline,
+    partner: idea.partner,
+    give: idea.send.filter((a) => !a.isPick).slice(0, 3).map((a) => toPlayer({ id: a.id, name: a.name, position: a.position, team: a.team, tier: a.tier })),
+    get: idea.receive.filter((a) => !a.isPick).slice(0, 3).map((a) => toPlayer({ id: a.id, name: a.name, position: a.position, team: a.team, tier: a.tier })),
     action: NO_ACTION("View", "trade_hub", { playerId: face?.id ?? null }),
     details,
   });
@@ -287,6 +329,7 @@ function newsRow(input: OverviewNewsInput): OverviewRow {
   const age = overviewAge(newest.published_ts, input.nowMs);
   return row("news", "News", "act", newest.title as string, {
     note: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
+    caption: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
     players: [player],
     action,
   });
@@ -344,10 +387,13 @@ function nextWeekRow(input: OverviewNextWeekInput): OverviewRow {
   if (input.currentWeek == null) return row("nextWeek", "Next week", "muted", "No NFL week in progress");
   const next = input.currentWeek + 1;
   const hits = input.byes.filter((b) => b.week === next);
-  if (hits.length === 0) return row("nextWeek", "Next week", "ok", "No byes to cover", { note: `Wk ${next}` });
+  if (hits.length === 0) return row("nextWeek", "Next week", "ok", "No byes to cover", { note: `Wk ${next}`, big: "0", caption: `byes in Wk ${next}` });
   const named = hits.filter((b) => b.player);
   return row("nextWeek", "Next week", "act", hits.length === 1 && named[0]?.player ? `${playerSurname(named[0].player.name)} on bye` : plural(hits.length, "starter") + " on bye", {
     note: `Wk ${next}`,
+    big: String(hits.length),
+    caption: `${hits.length === 1 ? "bye" : "byes"} in Wk ${next}`,
+    faces: named.slice(0, TILE_FACE_LIMIT).map((b) => b.player as OverviewPlayer),
     players: named.slice(0, 2).map((b) => b.player as OverviewPlayer),
     action: NO_ACTION("Plan", "gm_plan"),
     details: hits.map((b) => ({ text: `${b.player ? playerSurname(b.player.name) : "A starter"} on bye in Wk ${b.week}${b.slot ? ` (${b.slot})` : ""}`, player: b.player, swap: null })),
@@ -381,7 +427,12 @@ function playoffRow(input: OverviewPlayoffInput): OverviewRow {
   if (s.projectedRecord) details.push({ text: `Projected record ${s.projectedRecord}`, player: null, swap: null });
   const rank = input.teamRank;
   if (rank && rank.value && rank.value !== "—") details.push({ text: `Power rank ${rank.value}${rank.of ? ` of ${rank.of}` : ""}`, player: null, swap: null });
-  return row("playoffs", "Playoffs", state, status, { action: NO_ACTION("My Team", "my_team"), details });
+  // The tile: the odds ring, the standing as the big figure ("8th" of "8th of 12"), then league size + record.
+  const placeMatch = s.place ? /^(\S+)\s+of\s+(\d+)$/.exec(s.place.trim()) : null;
+  const big = placeMatch ? placeMatch[1] : s.place ? s.place.trim() : null;
+  const caption = [placeMatch ? `of ${placeMatch[2]}` : null, s.record].filter(Boolean).join(" · ") || null;
+  const ring = clinched ? 100 : out ? null : Number.isFinite(pct) ? Math.max(0, Math.min(100, Math.round(pct))) : null;
+  return row("playoffs", "Playoffs", state, status, { big, caption, ring, reason: s.playoffStatus ?? null, action: NO_ACTION("My Team", "my_team"), details });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -256,7 +256,7 @@ const FIRST_MODULE = () => {
   const cardEl = [...document.querySelectorAll("main *")].find((el) => {
     if (!vis(el) || isChrome(el) || el.closest(".pill-row-glass, [data-testid=sim-game-header]") || el.matches("button,input,select,a,[role=tab],[role=tablist]")) return false;
     const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-    return r.height >= 48 && r.width >= 200 && (cs.boxShadow !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || el.matches("[data-testid$=-row],[data-testid=player-accordion-row]"));
+    return r.height >= 48 && (r.width >= 200 || el.matches("[data-tile-span]")) && (cs.boxShadow !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || el.matches("[data-testid$=-row],[data-testid=player-accordion-row],[data-tile-span]"));
   });
   const cardGap = cardEl ? Math.round(cardEl.getBoundingClientRect().top + scrollY - navBottom) : null;
   const r = node.getBoundingClientRect();

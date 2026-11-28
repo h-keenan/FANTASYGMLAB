@@ -86,14 +86,14 @@ test('slotsWithSwap puts the bench player in the starter slot, trading places wh
 });
 
 test('todayMatchupRing: ring, kicker, score line and trailing chip', () => {
-  const ring = todayMatchupRing({ week: 10, opponentName: 'Shiesty', opponentAvatar: null, myName: 'GG', myAvatar: null, winPercent: 3, myProjected: 109.7, opponentProjected: 136.9, live: null, stateLabel: null });
+  const ring = todayMatchupRing({ week: 10, opponentName: 'Shiesty', opponentAvatar: null, myName: 'GG', myAvatar: null, myRecord: null, opponentRecord: null, winPercent: 3, myProjected: 109.7, opponentProjected: 136.9, live: null, stateLabel: null });
   assert.equal(ring.pct, 3);
-  assert.equal(ring.tone, 'danger');
+  assert.equal(ring.tone, 'warning'); // never red: a long shot is amber
   assert.equal(ring.kicker, 'WK 10 · VS SHIESTY');
   assert.equal(ring.scoreLine, '109.7 vs 136.9');
   assert.equal(ring.scoreCaption, 'projected');
-  assert.deepEqual(ring.chip, { label: 'trailing 27.2', tone: 'danger' });
-  const live = todayMatchupRing({ week: 10, opponentName: 'Shiesty', opponentAvatar: null, myName: 'GG', myAvatar: null, winPercent: null, myProjected: null, opponentProjected: null, live: { mine: 80, opponent: 75 }, stateLabel: 'Live' });
+  assert.deepEqual(ring.chip, { label: 'trailing 27.2', tone: 'warning' });
+  const live = todayMatchupRing({ week: 10, opponentName: 'Shiesty', opponentAvatar: null, myName: 'GG', myAvatar: null, myRecord: null, opponentRecord: null, winPercent: null, myProjected: null, opponentProjected: null, live: { mine: 80, opponent: 75 }, stateLabel: 'Live' });
   assert.equal(live.scoreCaption, 'live');
   assert.equal(live.chip?.label, 'leading 5.0');
   assert.ok(live.kicker.endsWith('LIVE'));
@@ -109,7 +109,7 @@ test('todayTiles: standing, odds and team rank from one model, no zero-filling, 
 });
 
 test('bestTradeIdea: biggest positive gain leads; a negative idea is never the headline or shown', () => {
-  const mk = (gain: number | null) => ({ title: 't', send: [], receive: [], gain });
+  const mk = (gain: number | null) => ({ title: 't', send: [], receive: [], gain, partner: null });
   assert.equal(bestTradeIdea([mk(-125), mk(40), mk(300)])?.gain, 300);
   assert.equal(bestTradeIdea([mk(-125), mk(0)]), null);
   assert.equal(bestTradeIdea([mk(-125), mk(null)])?.gain, null);
@@ -183,4 +183,11 @@ test('todayAlertRows: only rostered players; starters get Swap / Lineup, bench n
   ]);
   assert.equal(total, 3);
   assert.deepEqual(rows.map((r) => [r.alertKey, r.button, r.target]), [['hurt', 'Swap', 'matchup'], ['role', 'Lineup', 'matchup'], ['bench', 'Read', 'link']]);
+});
+
+test('todayMatchupRing: both scores, both records and the win label for the hero', () => {
+  const r = todayMatchupRing({ week: 12, opponentName: 'Charm', opponentAvatar: null, myName: 'Rev', myAvatar: null, myRecord: '4-7', opponentRecord: '7-4', winPercent: 13, myProjected: -0.5, opponentProjected: 44.8, live: null, stateLabel: 'Live' });
+  assert.deepEqual([r.mine, r.theirs, r.myRecord, r.opponentRecord, r.winLabel, r.week], ['-0.5', '44.8', '4-7', '7-4', '13% to win', 'WK 12']);
+  assert.equal(r.chip?.tone, 'warning');
+  assert.notEqual(r.tone, 'danger');
 });

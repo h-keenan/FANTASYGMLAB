@@ -1,25 +1,27 @@
-import React, { useEffect, useMemo, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
-import { ExpandRow, ExpandRowGroup } from './ExpandRow';
 import FreeLimitNote from './FreeLimitNote';
 import InfoMark from './InfoMark';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
+import PlayerName from './PlayerName';
 import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
-import { SkeletonCard } from './Skeleton';
+import { SkeletonBentoGrid } from './Skeleton';
+import { StatusRingMark } from './StatusHeader';
+import Tile from './Tile';
+import ToneBadge from './ToneBadge';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import type { DecisionSwap } from '../lib/decisionQueue';
-import type { OverviewAction, OverviewDetail, OverviewPlayer, OverviewRow, OverviewState, TodayOverview as Overview } from '../lib/todayOverview';
+import { statusRing } from '../lib/statusHeader';
+import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
+import type { OverviewAction, OverviewDetail, OverviewKey, OverviewPlayer, OverviewRow, TodayOverview as Overview } from '../lib/todayOverview';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
-
-const STATE_GLYPH: Record<OverviewState, string> = { ok: '✓', act: '!', muted: '–' };
-const STATE_NAME: Record<OverviewState, string> = { ok: 'Handled', act: 'Needs action', muted: 'Unavailable' };
 
 function ref(p: OverviewPlayer) {
   return { id: p.id, name: p.name, position: p.position, team: p.team, tier: p.tier };
@@ -30,12 +32,16 @@ function swapParams(leagueId: string, leagueName: string, swap: DecisionSwap | n
   return swap?.out?.id && swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: swap.out.id, in: swap.replacement.id } : { leagueId, leagueName, plan: 'all' };
 }
 
+/** Which tiles carry their action inside the tile; the rest (no room on a half tile) open it in the tap panel. */
+const INLINE_ACTION: ReadonlySet<OverviewKey> = new Set(['lineup', 'waivers', 'trades']);
+
 /**
  * Today's "This week" overview (docs/ui-patterns.md, "This week overview"): ALWAYS the same six rows (Lineup, Waiver adds,
- * Trades, News, Next week, Playoffs) under the matchup card; each is a status mark, a label, one line, avatars where a
- * player is involved and at most one action. Rows never disappear: unavailable data is a muted reason. What the rows do not
+ * Trades, News, Next week, Playoffs) under the matchup hero as glass tiles (a two-column bento: Lineup + Playoffs, a wide
+ * Waiver tile, a wide Trade tile, News + Next week); each has a status dot, a big figure or the player faces, and at most
+ * one action. Tapping a tile opens its detail panel under its row. Rows never disappear: unavailable data is a muted reason. What the rows do not
  * cover sits behind "See all" -> GM Plan. The model is lib/todayOverview.ts (byte-identical twin of the web's).
- * `newsBody` is the full roster-news feed behind the News row's tap (`forceNewsOpen` opens it, for the `alerts` focus).
+ * `newsBody` is the full roster-news feed behind the News tile's tap (`forceNewsOpen` opens it, for the `alerts` focus).
  * Web twin: components/TodayOverview.tsx.
  */
 export default function TodayOverview({
@@ -58,7 +64,7 @@ export default function TodayOverview({
   onReadAlert?: (alertKey: string) => void;
   newsBody?: ReactNode;
   forceNewsOpen?: boolean;
-  /** The matchup read has not settled: hold the place so nothing jumps when the rows fill in. */
+  /** The matchup read has not settled: hold the place so nothing jumps when the tiles fill in. */
   pending?: boolean;
   proUpsell?: { hidden: number } | null;
   entitlement?: DashboardEntitlementInfo | null;
@@ -67,13 +73,17 @@ export default function TodayOverview({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const copy = useExperienceCopy();
   const hidden = proUpsell?.hidden ?? 0;
+  // The one tile whose detail panel is open (a tap toggles it; the `alerts` focus opens News).
+  const [openKey, setOpenKey] = useState<OverviewKey | null>(forceNewsOpen ? 'news' : null);
+  useEffect(() => {
+    if (forceNewsOpen) setOpenKey('news');
+  }, [forceNewsOpen]);
   useEffect(() => {
     if (hidden > 0) trackUse('more_next_moves', 'gate_seen', { tier: 'free' });
   }, [hidden]);
 
-  if (pending) return <SkeletonCard rows={6} />;
+  if (pending) return <SkeletonBentoGrid />;
 
-  const stateColor = (state: OverviewState) => (state === 'ok' ? colors.success : state === 'act' ? colors.warning : colors.textTertiary);
   const act = (a: OverviewAction) => {
     switch (a.target) {
       case 'matchup':
@@ -101,47 +111,219 @@ export default function TodayOverview({
     </View>
   );
 
-  const renderRow = (r: OverviewRow) => {
-    const color = stateColor(r.state);
-    const details = r.details.map(renderDetail);
+  /** Overlapped player faces (the shared avatar slot) with a "+N" bubble. */
+  const faces = (players: OverviewPlayer[], more = 0) =>
+    players.length === 0 ? null : (
+      <View style={styles.faces} testID="overview-faces">
+        {players.map((p, i) => (
+          <View key={p.id ?? `${p.name}-${i}`} style={{ marginLeft: i === 0 ? 0 : -8 }}>
+            <PlayerAvatarSlot player={ref(p)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
+          </View>
+        ))}
+        {more > 0 ? (
+          <View style={styles.more}>
+            <AppText style={styles.moreText}>+{more}</AppText>
+          </View>
+        ) : null}
+      </View>
+    );
+
+  const status = (r: OverviewRow) => (
+    <AppText style={[styles.statusText, r.state === 'muted' && { color: colors.textSecondary }]} numberOfLines={2} testID="overview-status">
+      {r.status}
+    </AppText>
+  );
+  const big = (r: OverviewRow, color?: string) => (
+    <View style={styles.bigWrap}>
+      <AppText style={[styles.big, color ? { color } : null]} numberOfLines={1} testID="overview-big">
+        {r.big}
+      </AppText>
+      {r.caption ? (
+        <AppText style={styles.caption} numberOfLines={1} testID="overview-caption">
+          {r.caption}
+        </AppText>
+      ) : null}
+    </View>
+  );
+  const actionButton = (r: OverviewRow) => (r.action ? <Button label={r.action.label} size="sm" variant={r.state === 'act' ? 'primary' : 'secondary'} onPress={() => act(r.action as OverviewAction)} /> : null);
+
+  const renderBody = (r: OverviewRow): ReactNode => {
+    const inline = INLINE_ACTION.has(r.key) ? actionButton(r) : null;
+    switch (r.key) {
+      case 'lineup': {
+        if (!r.big) return status(r);
+        const limit = r.state === 'act' ? 3 : 4;
+        return (
+          <>
+            {big(r, r.state === 'act' ? colors.warning : undefined)}
+            <View style={styles.bottomRow}>
+              {faces(r.faces.slice(0, limit), Math.max(0, r.faces.length - limit) + r.facesMore)}
+              {inline}
+            </View>
+          </>
+        );
+      }
+      case 'playoffs': {
+        if (!r.big) return status(r);
+        const tone = r.state === 'ok' ? 'success' : r.state === 'act' ? 'warning' : 'muted';
+        return (
+          <>
+            <View style={styles.ringRow}>
+              {r.ring != null ? <StatusRingMark ring={statusRing(r.ring, `${r.ring}%`, `Playoff odds ${r.ring}%`, tone)} size={52} /> : null}
+              {big(r)}
+            </View>
+            {r.reason ? (
+              <AppText style={[styles.reason, { marginTop: 'auto' }]} numberOfLines={1} testID="overview-reason">
+                {r.reason}
+              </AppText>
+            ) : null}
+          </>
+        );
+      }
+      case 'waivers': {
+        const lead = r.players[0];
+        if (!lead) return status(r);
+        return (
+          <>
+            <View style={styles.leadRow}>
+              <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+              <View style={styles.leadText}>
+                <PlayerName name={lead.name} style={styles.leadName} />
+                {r.caption ? (
+                  <AppText style={styles.caption} numberOfLines={1}>
+                    {r.caption}
+                  </AppText>
+                ) : null}
+              </View>
+              {r.drop ? (
+                <View style={styles.drop} testID="overview-drop">
+                  <AppText style={styles.caption}>→</AppText>
+                  <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
+                  <View style={styles.dropText}>
+                    <AppText style={styles.dropLabel}>drop</AppText>
+                    <PlayerName name={r.drop.name} short style={styles.dropName} />
+                  </View>
+                </View>
+              ) : null}
+            </View>
+            <View style={styles.bottomRow}>
+              <AppText style={[styles.reason, { flex: 1 }]} numberOfLines={1} testID="overview-reason">
+                {r.reason ?? r.status}
+              </AppText>
+              {inline}
+            </View>
+          </>
+        );
+      }
+      case 'trades': {
+        if (r.state !== 'act') {
+          return (
+            <>
+              {status(r)}
+              {r.caption ? (
+                <AppText style={styles.caption} numberOfLines={1} testID="overview-caption">
+                  {r.caption}
+                </AppText>
+              ) : null}
+            </>
+          );
+        }
+        return (
+          <View style={styles.tradeRow}>
+            <View style={styles.tradeFaces}>
+              {faces(r.give)}
+              <AppText style={styles.caption}>⇄</AppText>
+              {faces(r.get)}
+            </View>
+            <View style={styles.leadText}>
+              <AppText style={styles.leadNameText} numberOfLines={1}>
+                {r.partner ? `with ${r.partner}` : r.status}
+              </AppText>
+              {r.caption ? (
+                <AppText style={styles.caption} numberOfLines={2} testID="overview-caption">
+                  {r.caption}
+                </AppText>
+              ) : null}
+            </View>
+            {inline}
+          </View>
+        );
+      }
+      case 'news': {
+        const p = r.players[0];
+        if (!p) return status(r);
+        return (
+          <>
+            <View style={styles.newsRow}>
+              <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+              <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
+                {r.status}
+              </AppText>
+            </View>
+            {r.caption ? (
+              <AppText style={[styles.caption, { marginTop: 'auto' }]} numberOfLines={1} testID="overview-caption">
+                {r.caption}
+              </AppText>
+            ) : null}
+          </>
+        );
+      }
+      default:
+        // nextWeek
+        if (!r.big) return status(r);
+        return (
+          <>
+            {big(r, r.state === 'act' ? colors.warning : undefined)}
+            <View style={styles.bottomRow}>{faces(r.faces)}</View>
+          </>
+        );
+    }
+  };
+
+  const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
+  // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
+  const tiles: ReactNode[] = [];
+  let panel: ReactNode = null;
+  let col = 0;
+  for (const slot of BENTO_SLOTS) {
+    const r = byKey.get(slot.key);
+    if (!r) continue;
     const body = r.key === 'news' && newsBody ? newsBody : null;
-    const hasBody = details.length > 0 || body != null;
-    const row = (
-      <ExpandRow
-        key={r.key === 'news' && forceNewsOpen ? 'news-open' : r.key}
-        defaultOpen={r.key === 'news' && forceNewsOpen}
+    const panelAction = r.action && !INLINE_ACTION.has(r.key) ? actionButton(r) : null;
+    const hasPanel = r.details.length > 0 || body != null || panelAction != null;
+    const open = openKey === r.key && hasPanel;
+    tiles.push(
+      <Tile
+        key={r.key}
+        kicker={r.key === 'waivers' ? 'Waiver add' : r.label}
+        state={r.state}
+        span={slot.span}
         testID={`overview-${r.key}`}
         label={`${r.label}: ${r.status}`}
-        leading={
-          <View style={styles.leading}>
-            <View accessibilityRole="image" accessibilityLabel={STATE_NAME[r.state]} testID="overview-state" style={[styles.mark, { borderColor: color, backgroundColor: `${color}1F` }]}>
-              <AppText style={[styles.markGlyph, { color }]}>{STATE_GLYPH[r.state]}</AppText>
-            </View>
-            {r.players.map((p) => (
-              <PlayerAvatarSlot key={p.id ?? p.name} player={ref(p)} tier="row" nonInteractive="the row's toggle is the tap target" />
-            ))}
-            {r.drop ? (
-              <>
-                <AppText style={styles.arrow}>→</AppText>
-                <PlayerAvatarSlot player={ref(r.drop)} tier="row" nonInteractive="the row's toggle is the tap target" />
-              </>
-            ) : null}
-          </View>
-        }
-        title={r.status}
-        caption={`${r.label.toUpperCase()}${r.note ? ` · ${r.note}` : ''}`}
-        action={r.action ? <Button label={r.action.label} size="sm" variant={r.state === 'act' ? 'primary' : 'secondary'} onPress={() => act(r.action as OverviewAction)} /> : undefined}
+        onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
+        expanded={hasPanel ? open : undefined}
+        trailing={r.chip && r.state === 'act' ? <ToneBadge label={r.chip} color={colors.accent} size="xs" shrink /> : undefined}
       >
-        {hasBody ? (
-          <>
-            {details}
-            {body}
-          </>
-        ) : null}
-      </ExpandRow>
+        {renderBody(r)}
+      </Tile>,
     );
-    return row;
-  };
+    if (open) {
+      panel = (
+        <View key={`${r.key}-panel`} style={styles.panel} testID={`overview-${r.key}-panel`}>
+          {r.details.map(renderDetail)}
+          {panelAction ? <View style={styles.panelAction}>{panelAction}</View> : null}
+          {body}
+        </View>
+      );
+    }
+    col += slot.span;
+    if (col >= 2) {
+      col = 0;
+      if (panel) tiles.push(panel);
+      panel = null;
+    }
+  }
+  if (panel) tiles.push(panel);
 
   const { overflow } = overview;
   const anyAct = overview.rows.some((r) => r.state === 'act');
@@ -157,9 +339,9 @@ export default function TodayOverview({
           />
         }
       />
-      <ExpandRowGroup accent={anyAct ? colors.warning : colors.success} testID="overview-rows">
-        {overview.rows.map(renderRow)}
-      </ExpandRowGroup>
+      <View style={styles.grid} testID="overview-rows">
+        {tiles}
+      </View>
       <PressableScale accessibilityRole="link" onPress={() => onNavigate('GmPlan', { leagueId, leagueName })} hitSlop={LINK_HIT_SLOP} style={styles.seeAll} testID="overview-see-all">
         {overflow.count > 0 && overflow.lead ? (
           <AppText style={styles.lead} numberOfLines={1}>
@@ -191,12 +373,33 @@ export default function TodayOverview({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.sm },
-    leading: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    mark: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    markGlyph: { fontSize: 12, fontWeight: '800' },
-    arrow: { color: colors.textTertiary },
+    grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: BENTO_GAP },
+    panel: { width: '100%', gap: spacing.sm, padding: spacing.md, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    panelAction: { flexDirection: 'row' },
     detail: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     detailText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: 14 },
+    statusText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    bigWrap: { minWidth: 0, flexShrink: 1 },
+    big: { fontSize: 30, fontWeight: '800', lineHeight: 32, color: colors.textPrimary },
+    caption: { fontSize: 13.5, color: colors.textTertiary },
+    reason: { fontSize: 13.5, color: colors.textSecondary },
+    bottomRow: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    ringRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    faces: { flexDirection: 'row', alignItems: 'center' },
+    more: { marginLeft: -8, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceSolid, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
+    moreText: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
+    leadRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    leadText: { flex: 1, minWidth: 0 },
+    leadName: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    leadNameText: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    drop: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0, maxWidth: 130 },
+    dropText: { minWidth: 0, flexShrink: 1 },
+    dropLabel: { fontSize: 12, color: colors.textTertiary },
+    dropName: { fontSize: 12, color: colors.textSecondary },
+    tradeRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+    tradeFaces: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
+    newsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    newsHeadline: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     lead: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: 14 },
     link: { color: colors.accent, fontWeight: '700', fontSize: 14 },

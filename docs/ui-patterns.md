@@ -1126,11 +1126,33 @@ the Lineup / Standing / Position rooms modules stay under the header. Rows reuse
 V1/V2 `PlayerRow` lands, swap it inside `AttentionRow` only.
 
 ### This week overview (Today, 2026-11-28, owner: "a quick overview of your team ... at quick glance")
-Today lists problems only, so a fine week was nearly empty. Under the matchup card Today now shows the **This week** overview:
-ALWAYS the same six rows, in this order, built by ONE model (`lib/todayOverview.ts` `buildTodayOverview`, byte-identical web /
-app twin; web `components/TodayOverview.tsx`, app `components/TodayOverview.tsx`). Each row = status mark (green check =
-handled, amber ! = act, grey dash = unavailable; never red), label, one line, avatar(s) where a player is involved, at most
-ONE action. Rows never disappear: unavailable data is a muted one-line reason, nothing is estimated.
+Today lists problems only, so a fine week was nearly empty. Today now shows the approved **bento**: a matchup hero, then the **This week** tiles.
+The model is unchanged: ALWAYS the same six rows, built by ONE model (`lib/todayOverview.ts` `buildTodayOverview`, byte-identical web /
+app twin); the model's order stays Lineup, Waiver adds, Trades, News, Next week, Playoffs, the display order is `BENTO_SLOTS`
+(`lib/todayBento.ts`, also a twin): **Lineup + Playoffs** (half tiles), a wide **Waiver add**, a wide **Trade**, **News + Next week**
+(half tiles). Web `components/TodayOverview.tsx` + `components/TodayMatchupCard.tsx`, app twins of the same names.
+- **Hero** (`TodayMatchupCard`): "WK 12 · LIVE", both teams (shared `TeamNameLink` avatar + name + record, taps open the team sheet),
+  the two big scores, a "13% to win" chip, a thin win bar and the one "Best move" line (muted "No better lineup move right now" when
+  there is none). The trailing / leading chip and the win chip are amber / green / cyan, **never red** (`todayMatchupRing` maps the sim
+  band's "danger" to amber; trailing is amber).
+- **`Tile`** (web `components/ui/Tile.tsx`, app `components/Tile.tsx`): THE glass tile: kicker, status dot (green handled, amber act, grey
+  unavailable), content, optional chip. Height is FIXED per span (`BENTO_HALF_HEIGHT` / `BENTO_WIDE_HEIGHT`, hero `BENTO_HERO_HEIGHT`).
+- **Loading**: `SkeletonTodayHero` + `SkeletonBentoGrid` (`Skeleton.tsx`) render the same `Tile` shell from the same `BENTO_SLOTS` and
+  heights, so nothing jumps (pinned by `TodayOverview.test.tsx`). Because heights are fixed, an empty tile ("No adds worth it") keeps its
+  tile's height.
+- **Tile content** (the model's `big` / `caption` / `ring` / `chip` / `reason` / `faces` / `give` / `get` / `partner`; nothing is
+  estimated, a field with no data is simply not drawn and the tile says why in muted text): Lineup `9/9 starters active` + face stack, or
+  the amber issue count + Fix; Playoffs odds ring + standing + record + the server's own playoff-status line when it has one (no "need N wins" note: no data for one); Waiver face, name, pos / team,
+  `-> drop` face + name, bid chip, one-line reason, Claim (no roster % : no data); Trade give / get face stacks, partner, value chip,
+  deadline, View; News face, headline (2 lines max), age + "N new"; Next week the bye count. Names and lines truncate (one line, two for
+  a headline); never three.
+- **Detail panel**: a tap on a tile opens a full-width panel under its grid row with the lines the old rows had behind their tap (each lineup
+  fix with its own Swap, the add / send / get lists, the power rank, projected record) and, for the tiles with no room for a button (Playoffs
+  My Team, News Swap / Lineup / Read, Next week Plan), the action; the News panel holds the full feed (`#alerts` opens it).
+- **Waiver stability**: the waiver tile used to flip between "Add X" and "No adds worth it" from one load to the next. Cause: the server files
+  the waiver tile as `top_priority` only when it is the primary recommendation, and as `waiver_opportunity` when another tile outranks it
+  (the full Dashboard pass adds the trade tile after the first pass). The client read only `top_priority`. `decisionQueue.isWaiverAddItem`
+  now accepts both, used by `waiverLeadId` (the waivers read's key) and the waiver decision, so the add, its cut and bid agree on every load.
 
 | Row | Handled (green) | Act (amber) | Source |
 |---|---|---|---|

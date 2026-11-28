@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildDecisionQueue, seeAllLabel, waiverCutFor, type DecisionInput, type DecisionItem } from './decisionQueue.ts';
+import { buildDecisionQueue, seeAllLabel, waiverCutFor, waiverLeadId, type DecisionInput, type DecisionItem } from './decisionQueue.ts';
+import { buildTodayOverview } from './todayOverview.ts';
 
 const mon = new Date(2026, 10, 9, 12);
 const p = (id: string, name: string) => ({ player_id: id, name, position: 'RB', team: 'BUF', tier: 'starter', injury_label: '' });
@@ -54,4 +55,29 @@ test('the waiver add carries its suggested cut only for its lead add', () => {
   assert.equal(waiverCutFor(waivers, 'x'), null);
   assert.equal(buildDecisionQueue(input(waiverCutFor(waivers, 'moo'))).all[0].drop?.name, 'Dead Weight');
   assert.equal(buildDecisionQueue(input(waiverCutFor(waivers, 'other'))).all[0].drop, null);
+});
+
+// The waiver flip: the server files the same waiver tile as top_priority when it is the primary recommendation and as
+// waiver_opportunity when the trade tile of the full Dashboard pass outranks it. Both must name the same add.
+const mck = { headline: 'Add Tanner McKee', destination: 'waivers', route_player_id: 'mck', route_player_name: 'Tanner McKee', route_player_position: 'QB' };
+const tradeItem = item({ category: 'top_priority', headline: 'Get a WR', destination: 'trade_hub', presentation: { trade_package: { send: [], receive: [] } } as unknown as DecisionItem['presentation'] });
+const waiverStatus = (items: DecisionItem[]) => {
+  const input: DecisionInput = { now: mon, moves: [], thisWeek: null, items, tradeWindow: null };
+  const decision = buildDecisionQueue(input).all.find((x) => x.kind === 'waiver') ?? null;
+  return buildTodayOverview({
+    lineup: { known: true, swaps: [], openSlots: 0 },
+    waiver: { decision, bid: null },
+    trade: { idea: null, ideasLoading: false, tradeWindow: null },
+    news: { items: [], nowMs: 0 },
+    nextWeek: { currentWeek: 12, byes: [] },
+    playoffs: { standing: null },
+    decisions: [],
+  }).rows.find((r) => r.key === 'waivers')?.status;
+};
+test('waiver add is stable across dashboard passes (waiver_opportunity vs top_priority)', () => {
+  assert.equal(waiverLeadId([item({ ...mck, category: 'top_priority' })]), 'mck');
+  assert.equal(waiverLeadId([tradeItem, item({ ...mck, category: 'waiver_opportunity' })]), 'mck');
+  const first = waiverStatus([item({ ...mck, category: 'top_priority' })]);
+  assert.equal(first, 'Add Tanner McKee');
+  assert.equal(waiverStatus([tradeItem, item({ ...mck, category: 'waiver_opportunity' })]), first);
 });
