@@ -133,9 +133,19 @@ export interface WaiverCutSource {
   }>;
 }
 
+/**
+ * A briefing item that is a waiver add. The server files the waiver tile as `top_priority` only when it is the single primary
+ * recommendation; otherwise (a trade or lineup need outranks it, or the full Dashboard pass adds the trade tile after the first
+ * pass) the SAME tile arrives as `waiver_opportunity`. Reading only `top_priority` made the waiver row flip between "Add X" and
+ * "No adds worth it" from one load to the next, so both categories count.
+ */
+export function isWaiverAddItem(i: Pick<DecisionItem, "category" | "destination"> & Partial<DecisionItem>): boolean {
+  return (i.category === "top_priority" || i.category === "waiver_opportunity") && i.destination === "waivers" && !isTrade(i as DecisionItem);
+}
+
 /** The player the waiver decision leads with (its first named add), so the caller knows whose cut to look up; null when no waiver add is named. */
 export function waiverLeadId(items: ReadonlyArray<DecisionItem>): string | null {
-  const lead = items.find((i) => i.category === "top_priority" && i.destination === "waivers" && !isTrade(i) && i.route_player_id && i.route_player_name);
+  const lead = items.find((i) => isWaiverAddItem(i) && i.route_player_id && i.route_player_name);
   return lead ? lead.route_player_id : null;
 }
 
@@ -397,7 +407,7 @@ function deadlineDecision(input: DecisionInput): Decision | null {
 }
 
 function waiverDecision(input: DecisionInput, taken: Set<string>): Decision | null {
-  const waiverItems = input.items.filter((i) => i.category === "top_priority" && i.destination === "waivers" && !isTrade(i));
+  const waiverItems = input.items.filter(isWaiverAddItem);
   const row = (input.thisWeek?.rows ?? []).find((r) => r.key === "waiver") ?? null;
   if (waiverItems.length === 0 && !row) return null;
   const players: DecisionPlayer[] = [];

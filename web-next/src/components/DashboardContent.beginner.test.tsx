@@ -103,7 +103,7 @@ describe("DashboardContent for a beginner", () => {
       ],
     };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={withIdea} />);
-    await screen.findByText("Get a QB from Team Iron");
+    await screen.findByText("with Team Iron");
     expandHelp();
     expect(screen.getByText(/who you give, who you get/)).toBeInTheDocument(); // the This week "?" carries the trade explainer
     expect(screen.queryByTestId("dashboard-stance-line")).not.toBeInTheDocument();

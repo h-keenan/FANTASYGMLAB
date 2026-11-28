@@ -36,7 +36,7 @@ describe("My Team: record, holes and injured have one owner", () => {
 
 describe("Today: the Matchup hero owns week, opponent and score", () => {
   const standing = { record: "7-6", place: "1st of 8", playoffStatus: null, powerRank: null, playoffOdds: "60%", projectedRecord: null, tone: "neutral" as const };
-  const ring = todayMatchupRing({ week: 10, opponentName: "Shiesty", opponentAvatar: null, myName: "GG", myAvatar: null, winPercent: 57, myProjected: 118.3, opponentProjected: 109.7, live: null, stateLabel: null });
+  const ring = todayMatchupRing({ week: 10, opponentName: "Shiesty", opponentAvatar: null, myName: "GG", myAvatar: null, myRecord: null, opponentRecord: null, winPercent: 57, myProjected: 118.3, opponentProjected: 109.7, live: null, stateLabel: null });
   const tiles = todayTiles({ standing, teamRank: { value: "#3", of: 8 } });
 
   it("no tile restates the week, opponent, score or win chance", () => {

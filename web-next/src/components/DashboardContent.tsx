@@ -7,7 +7,7 @@ import { GuillotineCard, useGuillotineState } from "@/components/GuillotineCard"
 import { formatRank } from "@/components/SnapshotTile";
 import { useTeamStatusData, type TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
-import { SkeletonHero } from "@/components/Skeleton";
+import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
 import { useTodayAlerts } from "@/lib/useTodayAlerts";
@@ -153,6 +153,7 @@ export function DashboardContent({
       unavailableReason: sample ? null : !teamStatus.settled ? "Reading your lineup" : teamStatus.matchup?.reason ? "No lineup to check right now" : "Lineup unavailable right now",
       swaps: lineupDecision?.swaps ?? [],
       openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
+      roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
     waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
@@ -204,10 +205,10 @@ export function DashboardContent({
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
       {!teamStatus.settled ? (
         <div aria-busy="true" data-testid="team-status-hero-loading">
-          <SkeletonHero minHeight={92} />
+          <SkeletonTodayHero />
         </div>
       ) : matchupLine ? (
-        <TodayMatchupCard line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
+        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
       ) : null}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,

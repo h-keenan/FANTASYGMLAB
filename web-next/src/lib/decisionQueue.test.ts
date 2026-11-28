@@ -8,10 +8,12 @@ import {
   nextGameLine,
   seeAllLabel,
   waiverCutFor,
+  waiverLeadId,
   type DecisionInput,
   type DecisionItem,
   type DecisionMove,
 } from "@/lib/decisionQueue";
+import { buildTodayOverview, type TodayOverviewInput } from "@/lib/todayOverview";
 
 const MON = new Date(2026, 10, 9, 12);
 const TUE = new Date(2026, 10, 10, 12);
@@ -248,3 +250,48 @@ describe("decision queue: the waiver add's cut", () => {
     expect(buildDecisionQueue(base({ items: [moo], waiverCut: waiverCutFor(waivers, "other") })).all[0].drop).toBeNull();
   });
 });
+
+describe("decision queue: the waiver add is stable across loads (waiver flip)", () => {
+  // The server files the same waiver tile as top_priority when it is the primary recommendation and as waiver_opportunity when
+  // another recommendation (the trade tile the full Dashboard pass adds) outranks it. Both must name the same add.
+  const tile = { headline: "Add Tanner McKee", destination: "waivers", route_player_id: "mck", route_player_name: "Tanner McKee", route_player_position: "QB" };
+  const asPrimary = item({ ...tile, category: "top_priority" });
+  const asOpportunity = item({ ...tile, category: "waiver_opportunity" });
+  const trade = item({ category: "top_priority", headline: "Get a WR", destination: "trade_hub", presentation: { trade_package: { send: [], receive: [] } } });
+
+  it("a waiver_opportunity tile is the same waiver decision as a top_priority one", () => {
+    const first = buildDecisionQueue(base({ items: [asPrimary] })).all.find((d) => d.kind === "waiver");
+    const second = buildDecisionQueue(base({ items: [trade, asOpportunity] })).all.find((d) => d.kind === "waiver");
+    expect(first?.players.map((p) => p.id)).toEqual(["mck"]);
+    expect(second?.players.map((p) => p.id)).toEqual(first?.players.map((p) => p.id));
+    expect(second?.primary).toEqual(first?.primary);
+  });
+
+  it("waiverLeadId (the waivers read's key) agrees in both categories, so the cut and bid load for the same add", () => {
+    expect(waiverLeadId([asPrimary])).toBe("mck");
+    expect(waiverLeadId([trade, asOpportunity])).toBe("mck");
+  });
+
+  it("the This week waiver row reads the same on the first pass and the full pass", () => {
+    const row = (items: DecisionItem[]) => {
+      const d = buildDecisionQueue(base({ items })).all.find((x) => x.kind === "waiver") ?? null;
+      return buildTodayOverview({ ...overviewInput(), waiver: { decision: d, bid: null } }).rows.find((r) => r.key === "waivers");
+    };
+    const a = row([asPrimary]);
+    const b = row([trade, asOpportunity]);
+    expect(a?.status).toBe("Add Tanner McKee");
+    expect(b?.status).toBe(a?.status);
+  });
+});
+
+function overviewInput(): TodayOverviewInput {
+  return {
+    lineup: { known: true, swaps: [], openSlots: 0 },
+    waiver: { decision: null, bid: null },
+    trade: { idea: null, ideasLoading: false, tradeWindow: null },
+    news: { items: [], nowMs: 0 },
+    nextWeek: { currentWeek: 12, byes: [] },
+    playoffs: { standing: null },
+    decisions: [],
+  };
+}

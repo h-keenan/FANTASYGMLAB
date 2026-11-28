@@ -195,6 +195,7 @@ export const MIRRORED = [
   "teamStatus.ts",
   "todayView.ts",
   "todayOverview.ts",
+  "todayBento.ts",
   "useDelayedFlag.ts",
   "useSimLeagueRosters.ts",
   "valueHistoryPresentation.ts",

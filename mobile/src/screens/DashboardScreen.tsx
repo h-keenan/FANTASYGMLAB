@@ -15,7 +15,7 @@ import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query'
 import AccentCard from '../components/AccentCard';
 import AnimatedCard from '../components/AnimatedCard';
 import Button from '../components/Button';
-import SkeletonBlock, { SkeletonCard } from '../components/Skeleton';
+import SkeletonBlock, { SkeletonCard, SkeletonTodayHero } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import StaleNote from '../components/StaleNote';
 import FreshnessLabel from '../components/FreshnessLabel';
@@ -486,6 +486,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       unavailableReason: matchupQuery.isPending ? 'Reading your lineup' : matchup?.reason ? 'No lineup to check right now' : 'Lineup unavailable right now',
       swaps: lineupDecision?.swaps ?? [],
       openSlots: matchup?.open_slots?.length ?? 0,
+      roster: matchup?.my_team?.starters ?? null,
     },
     waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: false, tradeWindow: dashboardData?.trade_window },
@@ -520,9 +521,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
       {matchupQuery.isPending ? (
-        <SkeletonBlock height={92} radius={radii.md} />
+        <SkeletonTodayHero />
       ) : matchupLine ? (
-        <TodayMatchupCard line={matchupLine} matchup={matchup} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
+        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
       ) : null}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,

@@ -20,7 +20,9 @@ const round1 = (n: number): number => Math.round(n * 10) / 10;
 export interface TodayMatchupRing {
   /** Win chance 0-100; null when the model has no honest number (the ring is then an empty track). */
   pct: number | null;
-  tone: Tone;
+  tone: Exclude<Tone, "danger">;
+  /** "WK 12" / "THIS WEEK" (the hero's kicker; the live / final state is added by the card). */
+  week: string;
   /** "WK 10 · VS SHIESTY" (with " · LIVE" / " · FINAL" when games are on). */
   kicker: string;
   /** "109.7 vs 136.9": real points once games started, else the projections. Null when neither exists. */
@@ -28,7 +30,20 @@ export interface TodayMatchupRing {
   /** "projected" / "live" / "final". */
   scoreCaption: string | null;
   /** "trailing 27.2" / "leading 5.0"; null when level or unknown. */
-  chip: { label: string; tone: "success" | "danger" } | null;
+  chip: { label: string; tone: "success" | "warning" } | null;
+  /** The two scores on their own ("-0.5", "44.8") for the hero's big figures; null with `scoreLine`. */
+  mine: string | null;
+  theirs: string | null;
+  /** "4-7" / "7-4-1"; null when the league has no record yet. */
+  myRecord: string | null;
+  opponentRecord: string | null;
+  /** "13% to win"; null when the model has no honest number. */
+  winLabel: string | null;
+}
+
+/** Today never draws a verdict red (a trailing score or a long shot is amber): the sim band's "danger" reads warning here. */
+function noRed(tone: "success" | "accent" | "warning" | "danger"): "success" | "accent" | "warning" {
+  return tone === "danger" ? "warning" : tone;
 }
 
 export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
@@ -41,11 +56,17 @@ export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
   const pct = m.winPercent;
   return {
     pct,
-    tone: pct == null ? "muted" : bandSimTone(percentBand(pct)),
+    week,
+    tone: pct == null ? "muted" : noRed(bandSimTone(percentBand(pct))),
     kicker: `${week} · VS ${m.opponentName.toUpperCase()}${state}`,
+    mine: known ? (mine as number).toFixed(1) : null,
+    theirs: known ? (theirs as number).toFixed(1) : null,
+    myRecord: m.myRecord,
+    opponentRecord: m.opponentRecord,
+    winLabel: pct != null ? `${pct}% to win` : null,
     scoreLine: known ? `${(mine as number).toFixed(1)} vs ${(theirs as number).toFixed(1)}` : null,
     scoreCaption: known ? (m.stateLabel === "Final" ? "final" : m.live ? "live" : "projected") : null,
-    chip: known && Math.abs(diff) >= 0.1 ? { label: `${diff < 0 ? "trailing" : "leading"} ${Math.abs(diff).toFixed(1)}`, tone: diff < 0 ? "danger" : "success" } : null,
+    chip: known && Math.abs(diff) >= 0.1 ? { label: `${diff < 0 ? "trailing" : "leading"} ${Math.abs(diff).toFixed(1)}`, tone: diff < 0 ? "warning" : "success" } : null,
   };
 }
 
@@ -199,6 +220,8 @@ export interface TodayTradeIdea {
   receive: TodayTradeAsset[];
   /** The server's value gain for you (the same figure Trade Hub leads with); null when absent. */
   gain: number | null;
+  /** The other team's name ("stepbro21"); null when the idea does not name one. */
+  partner: string | null;
 }
 
 interface TradeAssetInput {
@@ -237,7 +260,7 @@ export function todayTradeIdea(item: {
   const article = lead?.position && AN_LETTERS.includes(lead.position.charAt(0).toUpperCase()) ? "an" : "a";
   const title = lead?.position && partner ? `Get ${article} ${lead.position} from ${partner}` : item.headline;
   const gain = typeof item.presentation?.trade_gain === "number" && Number.isFinite(item.presentation.trade_gain) ? item.presentation.trade_gain : null;
-  return { title, send, receive, gain };
+  return { title, send, receive, gain, partner: partner || null };
 }
 
 /**

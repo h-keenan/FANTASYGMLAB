@@ -9,6 +9,8 @@ import { useShimmerClock } from '../lib/shimmerClock';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import SlowLoadNote from './SlowLoadNote';
 import { avatarSize, type AvatarTier } from '../lib/playerAnatomy';
+import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from '../lib/todayBento';
+import Tile from './Tile';
 
 /**
  * THE shared skeleton set (twin of web-next/src/components/Skeleton.tsx; docs/ui-patterns.md, "Loading identity"):
@@ -238,6 +240,40 @@ export function SkeletonHero({ minHeight = 150 }: { minHeight?: number }) {
         <SkeletonBlock width="80%" height={18} />
         <SkeletonBlock width="60%" height={13} />
       </View>
+    </View>
+  );
+}
+
+/** The Today matchup hero's silhouette: same fixed height as the loaded card (`BENTO_HERO_HEIGHT`). */
+export function SkeletonTodayHero() {
+  const { colors } = useThemeMode();
+  return (
+    <View style={[glassCard(colors), { height: BENTO_HERO_HEIGHT, padding: 16, gap: 12, alignItems: 'center' }]} testID="skeleton-today-hero">
+      <SkeletonBlock width="32%" height={10} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+        <SkeletonAvatar size={52} />
+        <SkeletonBlock width="38%" height={30} />
+        <SkeletonAvatar size={52} />
+      </View>
+      <SkeletonBlock width="100%" height={6} />
+      <SkeletonBlock width="70%" height={13} />
+    </View>
+  );
+}
+
+/**
+ * Today's bento tiles while the matchup read settles: the loaded tiles' own `Tile` shell (same slots, spans and fixed heights
+ * from `lib/todayBento.ts`) holding a few shimmer lines, so nothing moves when the content lands.
+ */
+export function SkeletonBentoGrid() {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: BENTO_GAP }} testID="skeleton-bento">
+      {BENTO_SLOTS.map((slot) => (
+        <Tile key={slot.key} kicker="" span={slot.span} loading testID={`skeleton-tile-${slot.key}`}>
+          <SkeletonBlock width={slot.span === 2 ? '46%' : '52%'} height={slot.span === 2 ? 22 : 28} />
+          <SkeletonBlock width="68%" height={12} />
+        </Tile>
+      ))}
     </View>
   );
 }
