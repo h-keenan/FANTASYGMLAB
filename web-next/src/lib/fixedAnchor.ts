@@ -40,6 +40,12 @@ export function useFixedBottomAnchor(ref: RefObject<HTMLElement | null>, enabled
     const measure = () => {
       raf = 0;
       if (!el.isConnected) return;
+      // Rubber-band overscroll (pulling past the top/bottom) stretches the page, not the viewport: never "heal" against it.
+      const maxY = document.documentElement.scrollHeight - window.innerHeight;
+      if (window.scrollY < 0 || window.scrollY > maxY + 1) {
+        if ((parseFloat(el.style.getPropertyValue("--dock-shift")) || 0) !== 0) el.style.setProperty("--dock-shift", "0px");
+        return;
+      }
       const scaled = vv ? vv.scale > 1.01 : false; // pinch-zoom moves the visual viewport on purpose
       const current = parseFloat(el.style.getPropertyValue("--dock-shift")) || 0;
       if (scaled || isEditableFocus(document.activeElement)) {

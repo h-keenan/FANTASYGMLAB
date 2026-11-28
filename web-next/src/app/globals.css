@@ -513,8 +513,12 @@
    lib/bottomChrome.test.ts guards this. */
 html {
   min-height: 100%;
+  /* No rubber-band: pulling past the top/bottom stretched the page and left fixed chrome (the dock) mid-screen. Inner
+     scrollers (sheets, rails) already set their own overscroll-behavior. */
+  overscroll-behavior-y: none;
 }
 body {
+  overscroll-behavior-y: none;
   min-height: 100vh;
   min-height: 100dvh;
 }

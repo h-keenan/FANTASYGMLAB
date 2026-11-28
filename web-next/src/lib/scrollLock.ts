@@ -36,7 +36,49 @@ export function unlockScroll(doc: Document = document): void {
   for (const prop of PROPS) body.style[prop] = style[prop];
   body.removeAttribute("data-overlay-open");
   // Instant, not smooth: a `scroll-behavior: smooth` page would otherwise animate back from the top.
-  doc.defaultView?.scrollTo({ top: scrollY, left: 0, behavior: "instant" as ScrollBehavior });
+  const win = doc.defaultView;
+  if (!win) return;
+  const restore = () => win.scrollTo({ top: scrollY, left: 0, behavior: "instant" as ScrollBehavior });
+  restore();
+  holdPosition(win, scrollY, restore);
+}
+
+/**
+ * Closing the last pop-up also pops its browser-history entry (lib/overlayHistory.ts), and WebKit may restore a scroll
+ * position for that traversal asynchronously, using the offset it recorded while the body was pinned (window.scrollY is 0
+ * then): the page jumped to the top after a close that ran outside a tap (a swipe-dismiss timer). So for a short window
+ * after release, any drift from the saved offset (a popstate, the next frames) is corrected. A user scroll ends the hold.
+ */
+function holdPosition(win: Window, target: number, restore: () => void): void {
+  if (typeof win.addEventListener !== "function") return;
+  let done = false;
+  let frames = 0;
+  const check = () => {
+    if (!done && Math.abs((win.scrollY ?? 0) - target) > 1) restore();
+  };
+  const stop = () => {
+    if (done) return;
+    done = true;
+    win.removeEventListener("popstate", onPop);
+    win.removeEventListener("touchstart", stop);
+    win.removeEventListener("wheel", stop);
+    win.clearTimeout(timer);
+  };
+  const onPop = () => {
+    check();
+    win.setTimeout(check, 0);
+    win.setTimeout(check, 120);
+  };
+  const tick = () => {
+    if (done || frames++ >= 6) return;
+    check();
+    win.requestAnimationFrame?.(tick);
+  };
+  win.addEventListener("popstate", onPop);
+  win.addEventListener("touchstart", stop, { passive: true });
+  win.addEventListener("wheel", stop, { passive: true });
+  const timer = win.setTimeout(stop, 700);
+  win.requestAnimationFrame?.(tick);
 }
 
 /** Test hook: forget all state. */

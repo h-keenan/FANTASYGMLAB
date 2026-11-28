@@ -22,15 +22,13 @@ const ROUTED = /createPortal|<OverlayPortal|<PopupShell|<Sheet\b/;
 // Files that ARE the shared shells (they portal themselves, checked below) or that only mention the pattern in prose/previews.
 const SHELLS = new Set(["components/ui/Sheet.tsx", "components/PopupShell.tsx", "components/ui/OverlayPortal.tsx"]);
 const PREVIEW_ONLY = new Set(["app/design/DesignSystemContent.tsx"]);
-// Fixed page chrome that is not an overlay (no scrim, never modal): the desktop side navigation.
-const CHROME = new Set(["components/DesktopSidebar.tsx"]);
 
 describe("overlay guard", () => {
   const files = walk(SRC).map((f) => ({ path: relative(SRC, f), text: readFileSync(f, "utf8") }));
 
   it("every fixed/modal overlay is portaled through a shared primitive", () => {
     const offenders = files
-      .filter((f) => !PREVIEW_ONLY.has(f.path) && !CHROME.has(f.path))
+      .filter((f) => !PREVIEW_ONLY.has(f.path))
       .filter((f) => FIXED.test(f.text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|\{\/\*[\s\S]*?\*\/\}/gm, "")))
       .filter((f) => !ROUTED.test(f.text))
       .map((f) => f.path);
