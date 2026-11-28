@@ -184,4 +184,3 @@ test('todayAlertRows: only rostered players; starters get Swap / Lineup, bench n
   assert.equal(total, 3);
   assert.deepEqual(rows.map((r) => [r.alertKey, r.button, r.target]), [['hurt', 'Swap', 'matchup'], ['role', 'Lineup', 'matchup'], ['bench', 'Read', 'link']]);
 });
-
