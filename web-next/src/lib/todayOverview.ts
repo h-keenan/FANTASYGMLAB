@@ -1,0 +1,419 @@
+/**
+ * Today's "This week" team overview: ALWAYS the same six rows, in this order (Lineup, Waiver adds, Trades, News, Next week,
+ * Playoffs), directly under the matchup card. Pure and import-light; byte-identical twin of mobile/src/lib/todayOverview.ts.
+ *
+ * Rules the model enforces (and lib tests pin):
+ *   - six rows, always, in a fixed order; a row never disappears. When its data is unavailable the row is `muted` with a
+ *     one-line reason; nothing is estimated or invented.
+ *   - state is `ok` (handled, green), `act` (something to do, amber) or `muted` (unavailable / neutral). There is no red.
+ *   - at most ONE action per row; the rest of a row's detail sits behind its tap (`details`).
+ *   - every fact comes from a response Today already loads (matchup, dashboard items, waivers, alerts, standing, odds).
+ */
+import { formatMoneyRange } from "./money.ts";
+import { isActionableLineupIssue, type LockAwareStarter } from "./lineupLock.ts";
+import { playerSurname } from "./playerNameDisplay.ts";
+import { todayAlertRows, tradeGainLabel, type TodayAlertInput, type TodayTradeIdea } from "./todayView.ts";
+import type { Decision, DecisionItem, DecisionSwap, DecisionTradeWindow } from "./decisionQueue";
+import type { TeamStatusStanding } from "./teamStatus";
+
+export type OverviewKey = "lineup" | "waivers" | "trades" | "news" | "nextWeek" | "playoffs";
+/** ok = handled (green), act = something to do (amber), muted = unavailable or neutral. Never red. */
+export type OverviewState = "ok" | "act" | "muted";
+
+export const OVERVIEW_KEYS: ReadonlyArray<OverviewKey> = ["lineup", "waivers", "trades", "news", "nextWeek", "playoffs"];
+
+export interface OverviewPlayer {
+  id: string | null;
+  name: string;
+  position: string | null;
+  team: string | null;
+  tier: string | null;
+}
+
+export type OverviewTarget = "matchup" | "waivers" | "trade_hub" | "link" | "gm_plan" | "my_team";
+
+/** The row's one button. `swap` (lineup) and `playerId` (waivers / trades) say what to open; `link` + `alertKey` is a news story. */
+export interface OverviewAction {
+  label: string;
+  target: OverviewTarget;
+  playerId: string | null;
+  swap: DecisionSwap | null;
+  link: string | null;
+  alertKey: string | null;
+}
+
+/** One line behind a row's tap, with the avatar of the player it is about and (lineup) the swap it opens. */
+export interface OverviewDetail {
+  text: string;
+  player: OverviewPlayer | null;
+  swap: DecisionSwap | null;
+}
+
+export interface OverviewRow {
+  key: OverviewKey;
+  label: string;
+  state: OverviewState;
+  /** The one-line status ("All starters active", "2 lineup issues"). */
+  status: string;
+  /** A short second part after the label ("+450 value · Deadline Wk 12", "2h ago"); null when there is none. */
+  note: string | null;
+  /** Avatars on the row (at most two). */
+  players: OverviewPlayer[];
+  /** Waiver row only: the cut for the add, drawn as add -> drop. */
+  drop: OverviewPlayer | null;
+  action: OverviewAction | null;
+  details: OverviewDetail[];
+}
+
+export interface TodayOverview {
+  rows: OverviewRow[];
+  /** Everything the six rows do not cover (injury / draft / other briefing decisions): behind "See all" -> GM Plan. */
+  overflow: { count: number; lead: string | null; leadKind: Decision["kind"] | null };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------------------------------------------------
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+const NO_ACTION = (label: string, target: OverviewTarget, extra: Partial<OverviewAction> = {}): OverviewAction => ({ label, target, playerId: null, swap: null, link: null, alertKey: null, ...extra });
+
+function row(key: OverviewKey, label: string, state: OverviewState, status: string, rest: Partial<OverviewRow> = {}): OverviewRow {
+  return { key, label, state, status, note: null, players: [], drop: null, action: null, details: [], ...rest };
+}
+
+function toPlayer(p: { id?: string | null; name: string; position?: string | null; team?: string | null; tier?: string | null }): OverviewPlayer {
+  return { id: p.id ?? null, name: p.name, position: p.position ?? null, team: p.team ?? null, tier: p.tier ?? null };
+}
+
+/** "just now", "5m ago", "3h ago", "2d ago" for a unix-seconds timestamp; null when unknown. */
+export function overviewAge(publishedTs: number | null | undefined, nowMs: number): string | null {
+  if (publishedTs == null || !Number.isFinite(publishedTs) || publishedTs <= 0) return null;
+  const seconds = Math.max(0, nowMs / 1000 - publishedTs);
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 1: Lineup
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A starter from the actual lineup: the shared lock-aware fields (lib/lineupLock.ts) plus who he is. */
+export interface OverviewStarter extends LockAwareStarter {
+  player_id?: string | null;
+  name?: string | null;
+  position?: string | null;
+  team?: string | null;
+  tier?: string | null;
+}
+
+export interface OverviewLineupInput {
+  /** The matchup read has landed and carries a lineup for this week. False: the row says why it cannot tell. */
+  known: boolean;
+  /** Muted reason shown when `known` is false. */
+  unavailableReason?: string | null;
+  /** The actual lineup's starters, when the provider has locked one in; null otherwise (the swaps still count). */
+  starters?: ReadonlyArray<OverviewStarter> | null;
+  /** The lineup decision's fixable swaps (locked moves are already excluded by decisionQueue.lineupSwaps). */
+  swaps: ReadonlyArray<DecisionSwap>;
+  /** Starting slots with nobody eligible. */
+  openSlots: number;
+}
+
+function lineupRow(input: OverviewLineupInput): OverviewRow {
+  if (!input.known) return row("lineup", "Lineup", "muted", input.unavailableReason || "Lineup unavailable right now");
+  const issues: { player: OverviewPlayer; status: string }[] = [];
+  const seen = new Set<string>();
+  // The shared lock rule: a starter counts only when he is out / on bye / IR AND his own game has not kicked off.
+  for (const s of input.starters ?? []) {
+    if (!s.name || !isActionableLineupIssue(s)) continue;
+    const id = s.player_id ?? null;
+    if (id) seen.add(id);
+    issues.push({ player: toPlayer({ id, name: s.name, position: s.position, team: s.team, tier: s.tier }), status: s.on_bye || s.start_ineligible_reason === "Bye" ? "BYE" : "OUT" });
+  }
+  for (const swap of input.swaps) {
+    if (!swap.out || (swap.out.id && seen.has(swap.out.id))) continue;
+    if (swap.out.id) seen.add(swap.out.id);
+    issues.push({ player: toPlayer(swap.out), status: swap.status });
+  }
+  const open = Math.max(input.openSlots, input.swaps.filter((s) => !s.out).length);
+  const count = issues.length + open;
+  if (count === 0) return row("lineup", "Lineup", "ok", "All starters active");
+  const details: OverviewDetail[] = input.swaps.map((swap) => ({
+    text: `${swap.out ? `${playerSurname(swap.out.name)} ${swap.status.toLowerCase()}` : "Open slot"}${swap.replacement?.name ? `, start ${playerSurname(swap.replacement.name)}` : ""}${swap.gain != null && swap.gain > 0 ? ` (+${swap.gain.toFixed(1)})` : ""}`,
+    player: swap.out ? toPlayer(swap.out) : null,
+    swap,
+  }));
+  for (const issue of issues) {
+    if (!input.swaps.some((s) => s.out?.id && s.out.id === issue.player.id)) details.push({ text: `${playerSurname(issue.player.name)} ${issue.status.toLowerCase()}`, player: issue.player, swap: null });
+  }
+  if (open > 0 && !input.swaps.some((s) => !s.out)) details.push({ text: plural(open, "open slot"), player: null, swap: null });
+  const best = input.swaps.find((s) => s.replacement?.name) ?? null;
+  return row("lineup", "Lineup", "act", plural(count, "lineup issue"), {
+    note: best?.replacement?.name ? `Start ${playerSurname(best.replacement.name)}${best.gain != null && best.gain > 0 ? ` (+${best.gain.toFixed(1)})` : ""}` : null,
+    players: issues.slice(0, 2).map((i) => i.player),
+    action: NO_ACTION("Fix", "matchup"),
+    details,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 2: Waiver adds
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The slice of a waivers response the bid line reads (web WaiversResponse and mobile WaiversResponse both satisfy it). */
+export interface WaiverBidSource {
+  priority_adds: ReadonlyArray<{
+    player_id: string;
+    faab?: { low_bid: number; high_bid: number; dollars_known: boolean; applicable?: boolean; waiver_mode?: string } | null;
+  }>;
+  faab_enabled?: boolean;
+}
+
+/** "Bid $4–$7" for a FAAB league, "Claim by waiver priority" otherwise; null when the add has no guidance. */
+export function waiverBidLine(waivers: WaiverBidSource | null | undefined, addId: string | null | undefined): string | null {
+  if (!waivers || !addId) return null;
+  const add = waivers.priority_adds.find((p) => p.player_id === addId);
+  if (!add) return null;
+  const f = add.faab;
+  if (f && f.applicable !== false && waivers.faab_enabled !== false && f.dollars_known && f.high_bid > 0) {
+    return `Bid ${formatMoneyRange(f.low_bid, f.high_bid)}`;
+  }
+  if (f?.waiver_mode === "reverse_standings" || f?.waiver_mode === "rolling") return "Claim by waiver priority";
+  if (waivers.faab_enabled === false) return "Claim by waiver priority";
+  return null;
+}
+
+export interface OverviewWaiverInput {
+  /** The queue's single waiver decision (lead add, other adds, cut); null when the dashboard names no add. */
+  decision: Pick<Decision, "players" | "drop" | "title"> | null;
+  /** waiverBidLine for the lead add; null when unknown. */
+  bid: string | null;
+}
+
+function waiverRow(input: OverviewWaiverInput): OverviewRow {
+  const adds = (input.decision?.players ?? []).filter((p) => p.name);
+  const lead = adds[0] ?? null;
+  if (!input.decision || !lead) return row("waivers", "Waiver adds", "ok", "No adds worth it");
+  const drop = input.decision.drop ?? null;
+  return row("waivers", "Waiver adds", "act", `Add ${lead.name}${drop ? `, drop ${drop.name}` : ""}`, {
+    note: input.bid,
+    players: [toPlayer(lead)],
+    drop: drop ? toPlayer(drop) : null,
+    action: NO_ACTION("Claim", "waivers", { playerId: lead.id }),
+    details: adds.slice(1).map((p) => ({ text: `Also: add ${p.name}`, player: toPlayer(p), swap: null })),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 3: Trades
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface OverviewTradeInput {
+  /** The best idea (lib/todayView.ts bestTradeIdea); null when none. */
+  idea: TodayTradeIdea | null;
+  /** The first Dashboard pass left the trade search out; the ideas are still loading. */
+  ideasLoading: boolean;
+  tradeWindow: DecisionTradeWindow | null | undefined;
+}
+
+/** "Deadline Wk 12" / "Deadline this week" / "Deadline passed"; null when the league has no deadline. */
+export function tradeDeadlineNote(w: DecisionTradeWindow | null | undefined): string | null {
+  if (!w) return null;
+  if (w.trade_deadline_passed) return "Deadline passed";
+  if (w.trade_deadline_week == null) return null;
+  if (w.current_week != null && w.current_week === w.trade_deadline_week) return `Deadline this week (Wk ${w.trade_deadline_week})`;
+  return `Deadline Wk ${w.trade_deadline_week}`;
+}
+
+function tradeRow(input: OverviewTradeInput): OverviewRow {
+  const deadline = tradeDeadlineNote(input.tradeWindow);
+  if (input.tradeWindow?.trade_deadline_passed) return row("trades", "Trades", "muted", "Trade deadline passed");
+  const idea = input.idea;
+  if (!idea) {
+    if (input.ideasLoading) return row("trades", "Trades", "muted", "Looking for trade ideas", { note: deadline });
+    return row("trades", "Trades", "ok", "Nothing worth sending", { note: deadline });
+  }
+  const gain = tradeGainLabel(idea);
+  const face = idea.receive.find((a) => !a.isPick) ?? idea.send.find((a) => !a.isPick) ?? null;
+  const details: OverviewDetail[] = [
+    ...idea.send.map((a) => ({ text: `Send ${a.name}`, player: a.isPick ? null : toPlayer({ id: a.id, name: a.name, position: a.position, team: a.team, tier: a.tier }), swap: null })),
+    ...idea.receive.map((a) => ({ text: `Get ${a.name}`, player: a.isPick ? null : toPlayer({ id: a.id, name: a.name, position: a.position, team: a.team, tier: a.tier }), swap: null })),
+  ];
+  return row("trades", "Trades", "act", idea.title, {
+    note: [gain ? `${gain} value` : null, deadline].filter(Boolean).join(" · ") || null,
+    players: face ? [toPlayer({ id: face.id, name: face.name, position: face.position, team: face.team, tier: face.tier })] : [],
+    action: NO_ACTION("View", "trade_hub", { playerId: face?.id ?? null }),
+    details,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 4: News
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** One roster-news item as the row reads it (web / mobile AlertItem satisfy it). */
+export interface OverviewNewsItem extends TodayAlertInput {
+  published_ts: number | null;
+}
+
+export interface OverviewNewsInput {
+  /** The alerts feed; null when it has not loaded or failed. */
+  items: ReadonlyArray<OverviewNewsItem> | null;
+  /** Muted reason when the feed cannot say (not linked, empty roster, failed). */
+  unavailableReason?: string | null;
+  nowMs: number;
+}
+
+function newsRow(input: OverviewNewsInput): OverviewRow {
+  if (!input.items) return row("news", "News", "muted", input.unavailableReason || "News unavailable right now");
+  // Only news tied to a player on this roster.
+  const mine = input.items.filter((i) => i.matched_player_id && i.roster_relationship && i.title);
+  if (mine.length === 0) return row("news", "News", "ok", "No news on your players");
+  const newest = [...mine].sort((a, b) => (b.published_ts ?? 0) - (a.published_ts ?? 0))[0];
+  const unread = mine.filter((i) => !i.read).length;
+  const player = toPlayer({ id: newest.matched_player_id, name: newest.matched_player ?? "Player", position: newest.matched_player_position, team: newest.matched_player_team, tier: newest.matched_player_tier });
+  // The same button rules as the alert rows: a starter in trouble reads Swap, a role change Lineup, a bench story Read.
+  const verdict = todayAlertRows([newest], 1).rows[0] ?? null;
+  const action: OverviewAction | null = verdict
+    ? verdict.target === "matchup"
+      ? NO_ACTION(verdict.button, "matchup", { alertKey: verdict.alertKey })
+      : NO_ACTION(verdict.button, "link", { link: verdict.link, alertKey: verdict.alertKey })
+    : null;
+  const age = overviewAge(newest.published_ts, input.nowMs);
+  return row("news", "News", "act", newest.title as string, {
+    note: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
+    players: [player],
+    action,
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 5: Next week
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** The slice of a briefing item the bye read needs (web BriefingItem and mobile DashboardItem satisfy it). */
+export interface ByeSourceItem {
+  supporting_context?: string | null;
+  presentation?: unknown;
+  route_player_id?: string;
+  route_player_name?: string;
+  route_player_position?: string;
+  route_player_team?: string;
+  route_player_tier?: string;
+}
+
+export interface ByeEntry {
+  week: number;
+  slot: string;
+  player: OverviewPlayer | null;
+}
+
+/** Starters with a bye coming that the bench does not cover: the server's "Bye Week Cover" items (modules/bye_cover.py). */
+export function byeEntries(items: ReadonlyArray<ByeSourceItem>): ByeEntry[] {
+  const out: ByeEntry[] = [];
+  for (const item of items) {
+    if ((item.supporting_context ?? "").trim().toLowerCase() !== "bye week cover") continue;
+    const info = (item.presentation as { bye_cover?: { week?: unknown; slot_label?: unknown } } | null | undefined)?.bye_cover;
+    const week = Number(info?.week);
+    if (!Number.isFinite(week) || week <= 0) continue;
+    const name = item.route_player_name;
+    out.push({
+      week,
+      slot: typeof info?.slot_label === "string" ? info.slot_label : "",
+      player: name ? toPlayer({ id: item.route_player_id || null, name, position: item.route_player_position || null, team: item.route_player_team || null, tier: item.route_player_tier || null }) : null,
+    });
+  }
+  return out;
+}
+
+export interface OverviewNextWeekInput {
+  /** The NFL week in progress; null in the offseason (no schedule to read). */
+  currentWeek: number | null;
+  byes: ReadonlyArray<ByeEntry>;
+  /** The dashboard could not say (not connected, empty roster): a muted reason. */
+  unavailableReason?: string | null;
+}
+
+function nextWeekRow(input: OverviewNextWeekInput): OverviewRow {
+  if (input.unavailableReason) return row("nextWeek", "Next week", "muted", input.unavailableReason);
+  if (input.currentWeek == null) return row("nextWeek", "Next week", "muted", "No NFL week in progress");
+  const next = input.currentWeek + 1;
+  const hits = input.byes.filter((b) => b.week === next);
+  if (hits.length === 0) return row("nextWeek", "Next week", "ok", "No byes to cover", { note: `Wk ${next}` });
+  const named = hits.filter((b) => b.player);
+  return row("nextWeek", "Next week", "act", hits.length === 1 && named[0]?.player ? `${playerSurname(named[0].player.name)} on bye` : plural(hits.length, "starter") + " on bye", {
+    note: `Wk ${next}`,
+    players: named.slice(0, 2).map((b) => b.player as OverviewPlayer),
+    action: NO_ACTION("Plan", "gm_plan"),
+    details: hits.map((b) => ({ text: `${b.player ? playerSurname(b.player.name) : "A starter"} on bye in Wk ${b.week}${b.slot ? ` (${b.slot})` : ""}`, player: b.player, swap: null })),
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row 6: Playoffs
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface OverviewPlayoffInput {
+  standing: TeamStatusStanding | null;
+  /** "#3" and the league size, when known. */
+  teamRank?: { value: string; of: number | null } | null;
+}
+
+function playoffRow(input: OverviewPlayoffInput): OverviewRow {
+  const s = input.standing;
+  if (!s) return row("playoffs", "Playoffs", "muted", "Standings not available yet");
+  const odds = s.playoffOdds;
+  const pct = odds != null ? Number.parseFloat(odds) : Number.NaN;
+  const clinched = s.tone === "positive";
+  const out = s.tone === "risk";
+  const oddsText = odds == null ? null : clinched ? "Clinched a playoff spot" : out ? "Out of the playoff race" : /%$/.test(odds) ? `${odds} playoff odds` : `Playoffs: ${odds}`;
+  const lead = [s.place, s.record].filter(Boolean).join(" · ");
+  const status = [lead, oddsText].filter(Boolean).join(" · ") || "Standings not available yet";
+  // Clinched or a good chance is handled; the bubble (under half) is amber; out or no figure is neutral (never red).
+  const state: OverviewState = clinched ? "ok" : out ? "muted" : Number.isFinite(pct) ? (pct >= 50 ? "ok" : "act") : "muted";
+  const details: OverviewDetail[] = [];
+  if (s.playoffStatus) details.push({ text: s.playoffStatus, player: null, swap: null });
+  if (s.projectedRecord) details.push({ text: `Projected record ${s.projectedRecord}`, player: null, swap: null });
+  const rank = input.teamRank;
+  if (rank && rank.value && rank.value !== "—") details.push({ text: `Power rank ${rank.value}${rank.of ? ` of ${rank.of}` : ""}`, player: null, swap: null });
+  return row("playoffs", "Playoffs", state, status, { action: NO_ACTION("My Team", "my_team"), details });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The overview
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface TodayOverviewInput {
+  /** Dashboard-level reason Today has nothing (not connected, empty roster); muted on the rows that read the Dashboard. */
+  unavailable?: string | null;
+  lineup: OverviewLineupInput;
+  waiver: OverviewWaiverInput;
+  trade: OverviewTradeInput;
+  news: OverviewNewsInput;
+  nextWeek: OverviewNextWeekInput;
+  playoffs: OverviewPlayoffInput;
+  /** The queue's decisions (lib/decisionQueue.ts); those the rows do not cover are counted as overflow. */
+  decisions: ReadonlyArray<Pick<Decision<DecisionItem>, "kind" | "title">>;
+}
+
+/** Kinds the six rows already cover: lineup (row 1), waiver (row 2), deadline (row 3). */
+const COVERED_KINDS: ReadonlyArray<Decision["kind"]> = ["lineup", "waiver", "deadline"];
+
+export function buildTodayOverview(input: TodayOverviewInput): TodayOverview {
+  const why = input.unavailable ?? null;
+  const rows: OverviewRow[] = [
+    why && !input.lineup.known ? lineupRow({ ...input.lineup, unavailableReason: why }) : lineupRow(input.lineup),
+    why ? row("waivers", "Waiver adds", "muted", why) : waiverRow(input.waiver),
+    why ? row("trades", "Trades", "muted", why) : tradeRow(input.trade),
+    newsRow(input.news),
+    nextWeekRow(why ? { ...input.nextWeek, unavailableReason: why } : input.nextWeek),
+    playoffRow(input.playoffs),
+  ];
+  const rest = input.decisions.filter((d) => !COVERED_KINDS.includes(d.kind));
+  return { rows, overflow: { count: rest.length, lead: rest[0]?.title ?? null, leadKind: rest[0]?.kind ?? null } };
+}

@@ -8,7 +8,7 @@ import { Collapse } from "@/components/ui/Presence";
  * THE one-line expandable row (docs/ui-patterns.md, "ExpandRow"): a leading mark (usually a player avatar), ONE short
  * line, an optional trailing action, and a chevron. Tapping the line opens `children` (the full reason / detail) under
  * it; the trailing action works without opening. Rows sit in an `ExpandRowGroup` (one grouped surface with dividers, never
- * a card per row). Used by Today's "Do this now" and its More list. Mobile twin: components/ExpandRow.tsx.
+ * a card per row). Used by Today's "This week" overview rows. Mobile twin: components/ExpandRow.tsx.
  */
 export function ExpandRow({
   leading,
@@ -20,6 +20,7 @@ export function ExpandRow({
   testId,
   label,
   defaultOpen = false,
+  id,
 }: {
   leading?: ReactNode;
   /** The one short line (at most about six words). */
@@ -36,6 +37,8 @@ export function ExpandRow({
   /** Plain-text name for the toggle's accessible label. */
   label: string;
   defaultOpen?: boolean;
+  /** DOM id for the row (a page fragment such as `#alerts` scrolls to it). */
+  id?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const bodyId = useId();
@@ -55,7 +58,7 @@ export function ExpandRow({
     </>
   );
   return (
-    <li className="flex flex-col" data-testid={testId}>
+    <li id={id} className="flex flex-col" style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
       <div className="flex items-center gap-2" style={{ minHeight: 48 }}>
         {hasBody ? (
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: 48, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>

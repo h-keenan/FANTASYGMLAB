@@ -11,7 +11,7 @@ import { radii, spacing, type ThemeColors } from '../theme';
  * THE one-line expandable row (twin of web-next/src/components/ui/ExpandRow.tsx): a leading mark (usually a player
  * avatar), ONE short line, an optional trailing action and a chevron. Tapping the line opens `children` (the full reason /
  * detail) under it; the action works without opening. Rows sit in an `ExpandRowGroup` (one grouped surface with dividers,
- * never a card per row). Used by Today's "Do this now" and More.
+ * never a card per row). Used by Today's "This week" overview rows.
  */
 export function ExpandRow({
   leading,

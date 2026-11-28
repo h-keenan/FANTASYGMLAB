@@ -1,0 +1,215 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  OVERVIEW_KEYS,
+  buildTodayOverview,
+  byeEntries,
+  overviewAge,
+  tradeDeadlineNote,
+  waiverBidLine,
+  type OverviewNewsItem,
+  type TodayOverviewInput,
+} from './todayOverview.ts';
+
+const NOW = 1_800_000_000_000;
+const KEYS = ['lineup', 'waivers', 'trades', 'news', 'nextWeek', 'playoffs'];
+const p = (name: string, position = 'WR') => ({ id: name.toLowerCase().replace(/\W/g, ''), name, position, team: 'KC', tier: null, injuryStatus: null, note: null, stat: null });
+const swap = (out: string | null, inn: string, gain: number | null, status = 'OUT') => ({
+  key: `swap-${out ?? 'slot'}`,
+  out: out ? p(out) : null,
+  status,
+  reason: '',
+  tone: 'danger' as const,
+  replacement: p(inn),
+  gain,
+});
+const standing = (over: Record<string, unknown> = {}) => ({ record: '6-4', place: '3rd of 12', playoffStatus: null, powerRank: 3, playoffOdds: '82%', projectedRecord: '10-7', tone: 'neutral' as const, ...over });
+const news = (over: Partial<OverviewNewsItem> = {}): OverviewNewsItem => ({
+  alert_key: 'a1',
+  title: 'Reyes ruled OUT for Sunday',
+  link: 'https://example.com/story',
+  event_type: 'injury/status',
+  read: false,
+  matched_player: 'Ray Reyes',
+  matched_player_id: 'rayreyes',
+  matched_player_position: 'WR',
+  matched_player_team: 'KC',
+  matched_player_tier: null,
+  roster_relationship: 'starter',
+  published_ts: NOW / 1000 - 2 * 3600,
+  ...over,
+});
+
+/** A quiet week: nothing to fix, nothing worth adding or sending, no news, no bye, comfortably in the playoffs. */
+function quiet(over: Partial<TodayOverviewInput> = {}): TodayOverviewInput {
+  return {
+    lineup: { known: true, starters: [{ player_id: 's1', name: 'Sam Ortiz', on_bye: false, ruled_out: false }], swaps: [], openSlots: 0 },
+    waiver: { decision: null, bid: null },
+    trade: { idea: null, ideasLoading: false, tradeWindow: { trade_deadline_week: 12, current_week: 8, trade_deadline_passed: false } },
+    news: { items: [], nowMs: NOW },
+    nextWeek: { currentWeek: 8, byes: [] },
+    playoffs: { standing: standing(), teamRank: { value: '#3', of: 12 } },
+    decisions: [],
+    ...over,
+  };
+}
+
+function busy(): TodayOverviewInput {
+  const swaps = [swap('Ray Reyes', 'Sam Ortiz', 4.2), swap('Tim Bye', 'Lou Bench', 2.5, 'BYE')];
+  return {
+    lineup: { known: true, starters: [{ player_id: 'rayreyes', name: 'Ray Reyes', ruled_out: true }, { player_id: 'timbye', name: 'Tim Bye', on_bye: true }], swaps, openSlots: 0 },
+    waiver: { decision: { title: 'Add Jo Add', players: [p('Jo Add'), p('Kay Extra')], drop: p('Dan Drop') }, bid: 'Bid $4–$7' },
+    trade: {
+      idea: { title: 'Get a QB from Team Iron', send: [{ id: 'a', name: 'R. Walsh', position: 'WR', team: null, tier: null, isPick: false }], receive: [{ id: 'q1', name: 'C. Murray', position: 'QB', team: 'AZ', tier: null, isPick: false }], gain: 450 },
+      ideasLoading: false,
+      tradeWindow: { trade_deadline_week: 12, current_week: 8, trade_deadline_passed: false },
+    },
+    news: { items: [news()], nowMs: NOW },
+    nextWeek: {
+      currentWeek: 8,
+      byes: byeEntries([{ supporting_context: 'Bye Week Cover', presentation: { bye_cover: { week: 9, slot_label: 'WR1' } }, route_player_id: 'cd', route_player_name: 'Cee Dee', route_player_position: 'WR', route_player_team: 'DAL' }]),
+    },
+    playoffs: { standing: standing({ playoffOdds: '31%', place: '8th of 12', record: '4-6' }), teamRank: null },
+    decisions: [{ kind: 'lineup', title: 'x' }, { kind: 'waiver', title: 'y' }, { kind: 'deadline', title: 'z' }, { kind: 'injury', title: 'Hurt' }, { kind: 'draft', title: 'Draft' }],
+  };
+}
+
+test('quiet week: always the same six rows in order, all handled, nothing red, nothing fabricated', () => {
+  const o = buildTodayOverview(quiet());
+  assert.deepEqual(o.rows.map((r) => r.key), KEYS);
+  assert.deepEqual(OVERVIEW_KEYS, KEYS);
+  assert.deepEqual(o.rows.map((r) => r.state), ['ok', 'ok', 'ok', 'ok', 'ok', 'ok']);
+  assert.deepEqual(o.rows.map((r) => r.status), ['All starters active', 'No adds worth it', 'Nothing worth sending', 'No news on your players', 'No byes to cover', '3rd of 12 · 6-4 · 82% playoff odds']);
+  assert.equal(o.rows[2].note, 'Deadline Wk 12');
+  assert.deepEqual(o.overflow, { count: 0, lead: null, leadKind: null });
+  // Handled rows carry no button except Playoffs' My Team shortcut.
+  assert.deepEqual(o.rows.filter((r) => r.action).map((r) => r.key), ['playoffs']);
+});
+
+test('busy week: every row says what to do, with avatars and exactly one action each', () => {
+  const o = buildTodayOverview(busy());
+  assert.deepEqual(o.rows.map((r) => r.key), KEYS);
+  assert.deepEqual(o.rows.map((r) => r.state), ['act', 'act', 'act', 'act', 'act', 'act']);
+  const [lineup, waivers, trades, newsRow, nextWeek, playoffs] = o.rows;
+  assert.equal(lineup.status, '2 lineup issues');
+  assert.equal(lineup.action?.label, 'Fix');
+  assert.equal(lineup.players.length, 2);
+  assert.equal(lineup.note, 'Start Ortiz (+4.2)');
+  assert.equal(lineup.details.length, 2);
+  assert.ok(lineup.details.every((d) => d.swap != null));
+  assert.equal(waivers.status, 'Add Jo Add, drop Dan Drop');
+  assert.equal(waivers.note, 'Bid $4–$7');
+  assert.equal(waivers.action?.label, 'Claim');
+  assert.equal(waivers.drop?.name, 'Dan Drop');
+  assert.deepEqual(waivers.details.map((d) => d.text), ['Also: add Kay Extra']);
+  assert.equal(trades.status, 'Get a QB from Team Iron');
+  assert.equal(trades.note, '+450 value · Deadline Wk 12');
+  assert.equal(trades.action?.label, 'View');
+  assert.equal(trades.players[0].name, 'C. Murray');
+  assert.equal(newsRow.status, 'Reyes ruled OUT for Sunday');
+  assert.equal(newsRow.note, '2h ago · 1 new');
+  assert.equal(newsRow.action?.label, 'Swap');
+  assert.equal(newsRow.action?.target, 'matchup');
+  assert.equal(nextWeek.status, 'Dee on bye');
+  assert.equal(nextWeek.note, 'Wk 9');
+  assert.equal(nextWeek.action?.label, 'Plan');
+  assert.equal(playoffs.state, 'act');
+  assert.equal(playoffs.status, '8th of 12 · 4-6 · 31% playoff odds');
+  assert.equal(playoffs.action?.label, 'My Team');
+  for (const r of o.rows) {
+    assert.ok(r.players.length <= 2);
+    assert.ok(r.action == null || typeof r.action.label === 'string');
+  }
+  // Injury / draft decisions have no row: they are overflow behind See all -> GM Plan.
+  assert.deepEqual(o.overflow, { count: 2, lead: 'Hurt', leadKind: 'injury' });
+});
+
+test('lineup uses the shared lock rule: a starter whose game started is information, not an issue', () => {
+  const locked = { player_id: 'l1', name: 'Locked Guy', ruled_out: true, game_started: true, game_locked: true };
+  const fixable = { player_id: 'l2', name: 'Fix Guy', ruled_out: true, game_started: false };
+  const quietLocked = buildTodayOverview(quiet({ lineup: { known: true, starters: [locked], swaps: [], openSlots: 0 } }));
+  assert.equal(quietLocked.rows[0].state, 'ok');
+  assert.equal(quietLocked.rows[0].status, 'All starters active');
+  const one = buildTodayOverview(quiet({ lineup: { known: true, starters: [locked, fixable], swaps: [], openSlots: 0 } }));
+  assert.equal(one.rows[0].status, '1 lineup issue');
+  // The same starter in the lineup and in a swap counts once; an open slot counts too.
+  const both = buildTodayOverview(quiet({ lineup: { known: true, starters: [{ player_id: 'fixguy', name: 'Fix Guy', ruled_out: true }], swaps: [swap('Fix Guy', 'Sam Ortiz', 3), swap(null, 'Bo Bench', null)], openSlots: 1 } }));
+  assert.equal(both.rows[0].status, '2 lineup issues');
+});
+
+test('data unavailable: rows never disappear, they go muted with a one-line reason', () => {
+  const o = buildTodayOverview({
+    unavailable: 'Connect your Sleeper account to see this.',
+    lineup: { known: false, unavailableReason: null, swaps: [], openSlots: 0 },
+    waiver: { decision: null, bid: null },
+    trade: { idea: null, ideasLoading: true, tradeWindow: null },
+    news: { items: null, nowMs: NOW },
+    nextWeek: { currentWeek: null, byes: [] },
+    playoffs: { standing: null },
+    decisions: [],
+  });
+  assert.deepEqual(o.rows.map((r) => r.key), KEYS);
+  assert.ok(o.rows.every((r) => r.state === 'muted'));
+  assert.ok(o.rows.every((r) => r.action == null && r.players.length === 0));
+  assert.equal(o.rows[0].status, 'Connect your Sleeper account to see this.');
+  assert.equal(o.rows[3].status, 'News unavailable right now');
+  assert.equal(o.rows[5].status, 'Standings not available yet');
+
+  const partial = buildTodayOverview(quiet({ lineup: { known: false, unavailableReason: 'Lineup unavailable right now', swaps: [], openSlots: 0 }, trade: { idea: null, ideasLoading: true, tradeWindow: null }, nextWeek: { currentWeek: null, byes: [] } }));
+  assert.deepEqual(partial.rows.map((r) => r.state), ['muted', 'ok', 'muted', 'ok', 'muted', 'ok']);
+  assert.equal(partial.rows[0].status, 'Lineup unavailable right now');
+  assert.equal(partial.rows[2].status, 'Looking for trade ideas');
+  assert.equal(partial.rows[4].status, 'No NFL week in progress');
+});
+
+test('trades: deadline passed is a muted status with no button; clinched and eliminated playoffs never go red', () => {
+  const passed = buildTodayOverview(quiet({ trade: { idea: busy().trade.idea, ideasLoading: false, tradeWindow: { trade_deadline_week: 8, current_week: 9, trade_deadline_passed: true } } }));
+  assert.equal(passed.rows[2].status, 'Trade deadline passed');
+  assert.equal(passed.rows[2].action, null);
+  assert.equal(tradeDeadlineNote({ trade_deadline_week: 8, current_week: 8, trade_deadline_passed: false }), 'Deadline this week (Wk 8)');
+  assert.equal(tradeDeadlineNote(null), null);
+  const clinched = buildTodayOverview(quiet({ playoffs: { standing: standing({ tone: 'positive', playoffOdds: 'Clinched' }) } }));
+  assert.equal(clinched.rows[5].state, 'ok');
+  assert.ok(clinched.rows[5].status.includes('Clinched a playoff spot'));
+  const out = buildTodayOverview(quiet({ playoffs: { standing: standing({ tone: 'risk', playoffOdds: 'Out' }) } }));
+  assert.equal(out.rows[5].state, 'muted');
+  assert.ok(out.rows[5].status.includes('Out of the playoff race'));
+  for (const r of [...clinched.rows, ...out.rows, ...buildTodayOverview(busy()).rows]) assert.ok(['ok', 'act', 'muted'].includes(r.state));
+});
+
+test('news: the newest item about your players wins; league-wide headlines never count; a bench story reads Read', () => {
+  const older = news({ alert_key: 'old', title: 'Older', published_ts: NOW / 1000 - 5 * 86400, matched_player_id: 'x1' });
+  const bench = news({ alert_key: 'b', title: 'Backup gets a role', roster_relationship: 'bench', event_type: 'role/depth chart', published_ts: NOW / 1000 - 600, matched_player_id: 'b1', matched_player: 'Ben Bench' });
+  const leagueWide = news({ alert_key: 'lw', title: 'League news', matched_player_id: null, matched_player: null, roster_relationship: null, published_ts: NOW / 1000 - 10 });
+  const o = buildTodayOverview(quiet({ news: { items: [older, leagueWide, bench], nowMs: NOW } }));
+  assert.equal(o.rows[3].status, 'Backup gets a role');
+  assert.equal(o.rows[3].action?.label, 'Read');
+  assert.equal(o.rows[3].action?.link, 'https://example.com/story');
+  assert.equal(o.rows[3].note, '10m ago · 2 new');
+  assert.equal(buildTodayOverview(quiet({ news: { items: [leagueWide], nowMs: NOW } })).rows[3].status, 'No news on your players');
+  assert.equal(overviewAge(NOW / 1000 - 30, NOW), 'just now');
+  assert.equal(overviewAge(null, NOW), null);
+});
+
+test('waiverBidLine: FAAB range, flat bid, priority leagues, or nothing', () => {
+  const src = (faab: object | null, faab_enabled = true) => ({ priority_adds: [{ player_id: 'a', faab: faab as never }], faab_enabled });
+  assert.equal(waiverBidLine(src({ low_bid: 4, high_bid: 7, dollars_known: true }), 'a'), 'Bid $4–$7');
+  assert.equal(waiverBidLine(src({ low_bid: 5, high_bid: 5, dollars_known: true }), 'a'), 'Bid $5');
+  assert.equal(waiverBidLine(src({ low_bid: 0, high_bid: 0, dollars_known: false, applicable: false, waiver_mode: 'rolling' }, false), 'a'), 'Claim by waiver priority');
+  assert.equal(waiverBidLine(src(null), 'a'), null);
+  assert.equal(waiverBidLine(src(null), 'zzz'), null);
+  assert.equal(waiverBidLine(null, 'a'), null);
+});
+
+test('byeEntries reads only Bye Week Cover items and names the starter', () => {
+  const entries = byeEntries([
+    { supporting_context: 'Waiver', presentation: { bye_cover: { week: 9 } } },
+    { supporting_context: 'bye week cover', presentation: { bye_cover: { week: 'x' } } },
+    { supporting_context: 'Bye Week Cover', presentation: { bye_cover: { week: 9, slot_label: 'WR1' } }, route_player_id: 'cd', route_player_name: 'Cee Dee' },
+  ]);
+  assert.deepEqual(entries.map((e) => [e.week, e.slot, e.player?.name]), [[9, 'WR1', 'Cee Dee']]);
+  // A bye two weeks out is not "next week".
+  const far = buildTodayOverview(quiet({ nextWeek: { currentWeek: 7, byes: entries } }));
+  assert.equal(far.rows[4].state, 'ok');
+});

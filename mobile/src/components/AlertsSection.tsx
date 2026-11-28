@@ -1,26 +1,16 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
-import Button from './Button';
-import { ExpandRow, ExpandRowGroup } from './ExpandRow';
-import SectionHeading from './SectionHeading';
-import PlayerAvatarSlot from './PlayerAvatarSlot';
-import ErrorState from './ErrorState';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import PressableScale from './PressableScale';
-import { Collapse } from './Presence';
 import RecapReadyCard from './RecapReadyCard';
-import { api, type AlertItem, type RankedPlayer, type RosterRelationship, type RoundupNotice } from '../lib/api';
-import { alertReadSync, currentAlertReadUserId } from '../lib/alertReads';
-import { toUserErrorMessage } from '../lib/errorMessages';
-import { todayAlertRows, type TodayAlertLine, type TodayAlertRow } from '../lib/todayView';
-import { queryKeys } from '../lib/queryKeys';
+import type { AlertItem, RankedPlayer, RosterRelationship } from '../lib/api';
+import type { useRosterAlerts } from '../lib/useRosterAlerts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { radii, spacing, type ThemeColors } from '../theme';
@@ -82,14 +72,7 @@ function rosterRelationshipColor(colors: ThemeColors): Record<Exclude<RosterRela
   };
 }
 
-export const NOT_READY_MESSAGES: Record<string, string> = {
-  no_sleeper_username_linked:
-    "Link your Sleeper username on the web app first. Alerts needs to know which players are yours.",
-  sleeper_user_not_found: "Couldn't find that Sleeper account. Double-check the linked username on the web app.",
-  not_a_member_of_league: "You don't appear to own a team in this league.",
-  empty_roster: 'Your roster in this league is empty.',
-  no_player_data: "Couldn't load player data right now.",
-};
+export { NOT_READY_MESSAGES } from '../lib/useRosterAlerts';
 
 function relativeTime(publishedTs: number | null): string {
   if (!publishedTs) return '';
@@ -130,87 +113,32 @@ function groupAlertsByType(items: AlertItem[]): AlertGroup[] {
 }
 
 /**
- * Alerts on Today: news about YOUR rostered players only, as action rows (avatar, one line, ONE button: Swap / Lineup for a
- * starter, Read for a bench player). League-wide headlines never appear. "All alerts" opens the grouped roster-news feed
- * (and the watchlist). Read state syncs through lib/alertReads (server + device). `forceOpen` opens the full feed (and the
- * host scrolls here) when the route asks for focus 'alerts'. Web twin: components/DashboardAlerts.tsx.
+ * The full roster-news feed behind Today's News row (the row shows the newest item; this is "all alerts"): the watchlist
+ * rows first, the weekly recap / roundup cards, then every alert about YOUR rostered players, grouped by type. League-wide
+ * headlines never appear. The feed is read once by the screen (lib/useRosterAlerts.ts) for both the row and this panel.
+ * Web twin: components/DashboardAlerts.tsx.
  */
 export default function AlertsSection({
   leagueId,
   leagueName,
-  forceOpen = false,
-  unreadReported,
-  watchLines = [],
+  alerts,
   watchBody,
 }: {
   leagueId: string;
   leagueName: string;
-  forceOpen?: boolean;
-  /** The Dashboard's watchlist items, folded into this section: their players and headlines join the collapsed line. */
-  watchLines?: TodayAlertLine[];
-  /** The watchlist rows, shown at the top of the expanded section. */
+  alerts: Pick<ReturnType<typeof useRosterAlerts>, 'rostered' | 'roundupNotice' | 'recapReadyWeek' | 'markRead'>;
+  /** The watchlist rows, shown at the top of the panel. */
   watchBody?: React.ReactNode;
-  /** Lets the host (header bell, etc.) know the unread count. */
-  unreadReported?: (count: number) => void;
 }) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [items, setItems] = useState<AlertItem[]>([]);
-  const [roundupNotice, setRoundupNotice] = useState<RoundupNotice | null>(null);
-  const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const isRestoring = useIsRestoring();
-  // Shares its cache entry with Dashboard/Recap/GmOrb's own recap fetches (queryKeys.recap).
-  const recapQuery = useQuery({
-    queryKey: queryKeys.recap(leagueId),
-    queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: !isRestoring,
-  });
-  const recapReadyWeek =
-    recapQuery.data?.recap && !recapQuery.data.recap.incomplete ? recapQuery.data.recap.week : null;
-
-  const load = useCallback(async () => {
-    setError(null);
-    setNotReadyReason(null);
-    try {
-      const result = await api.getLeagueAlerts(leagueId, 12);
-      if (result.reason) {
-        setNotReadyReason(result.reason);
-      } else {
-        // `read` is the server's cross-device state (shared with the web app), overlaid with any read tapped
-        // here that hasn't synced yet.
-        const userId = await currentAlertReadUserId();
-        setItems(await alertReadSync.reconcile(userId, leagueId, result.items));
-        setRoundupNotice(result.roundup_notice ?? null);
-      }
-    } catch (err) {
-      setError(toUserErrorMessage(err, 'Failed to load alerts.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [leagueId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  // Only news tied to a player on this roster; the rest of the feed is not Today's business.
-  const rostered = useMemo(() => items.filter((item) => item.matched_player_id && item.roster_relationship), [items]);
+  const { rostered, roundupNotice, recapReadyWeek, markRead } = alerts;
   const groupedAlerts = useMemo(() => groupAlertsByType(rostered), [rostered]);
-  const unread = useMemo(() => rostered.filter((item) => !item.read).length, [rostered]);
-  useEffect(() => {
-    unreadReported?.(unread);
-  }, [unread, unreadReported]);
 
   const openAndMarkRead = (item: AlertItem) => {
-    if (!item.read) {
-      setItems((prev) => prev.map((row) => (row.alert_key === item.alert_key ? { ...row, read: true } : row)));
-      // Never blocks or errors the tap: remembered locally and retried on the next load if offline.
-      void currentAlertReadUserId().then((userId) => alertReadSync.markRead(userId, leagueId, item.alert_key));
-    }
+    if (!item.read) markRead(item.alert_key);
     if (item.link) void Linking.openURL(item.link);
   };
 
@@ -234,89 +162,43 @@ export default function AlertsSection({
     openQuickView(player, { leagueId, leagueName });
   };
 
-  const { rows, total: rowTotal } = todayAlertRows(rostered);
-  const [showAll, setShowAll] = useState(false);
-  const open = showAll || forceOpen;
-  const hasMore = rowTotal > rows.length || watchLines.length > 0 || recapReadyWeek != null || roundupNotice != null;
-  const act = (row: TodayAlertRow) => {
-    const item = items.find((i) => i.alert_key === row.alertKey);
-    if (item) {
-      if (!item.read) {
-        setItems((prev) => prev.map((r) => (r.alert_key === item.alert_key ? { ...r, read: true } : r)));
-        void currentAlertReadUserId().then((userId) => alertReadSync.markRead(userId, leagueId, item.alert_key));
-      }
-    }
-    if (row.target === 'matchup') navigation.navigate('Matchup', { leagueId, leagueName, plan: 'all' });
-    else if (row.link) void Linking.openURL(row.link);
-  };
-
-  if (loading && items.length === 0 && !error && !notReadyReason) return null;
-  if (notReadyReason) return null;
-  if (error) return <ErrorState compact title="Couldn't load alerts" message={error} onRetry={() => void load()} />;
-  if (rows.length === 0 && !hasMore) return null;
-
   return (
-    <View style={styles.section} testID="dashboard-alerts">
-      <SectionHeading title={unread > 0 ? `Alerts · ${unread} new` : 'Alerts'} />
-      {rows.length > 0 ? (
-        <ExpandRowGroup accent={rows.some((r) => r.tone === 'danger') ? colors.danger : colors.accent} testID="alert-rows">
-          {rows.map((r) => (
-            <ExpandRow
-              key={r.key}
-              testID="alert-row"
-              label={`${r.player.name}: ${r.reason}`}
-              leading={<PlayerAvatarSlot player={{ id: r.player.id, name: r.player.name, position: r.player.position, team: r.player.team, tier: r.player.tier }} tier="row" nonInteractive="the row is the tap target" />}
-              title={r.reason}
-              caption={r.unread ? 'New' : undefined}
-              action={<Button label={r.button} size="sm" onPress={() => act(r)} />}
-            />
-          ))}
-        </ExpandRowGroup>
+    <View style={styles.fullFeed} testID="dashboard-alerts">
+      {watchBody}
+      {recapReadyWeek != null ? (
+        <RecapReadyCard week={recapReadyWeek} onPress={() => navigation.navigate('News', { initialTab: 'league', leagueId, leagueName })} />
       ) : null}
-      {hasMore ? (
-        <PressableScale accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setShowAll((v) => !v)} style={styles.seeAll} testID="alerts-see-all">
-          <AppText style={styles.seeAllText}>{open ? 'Hide alerts' : `All alerts (${rowTotal + watchLines.length})`}</AppText>
-        </PressableScale>
+      {roundupNotice ? (
+        <RecapReadyCard
+          week={roundupNotice.week}
+          title={roundupNotice.title}
+          subtitle={roundupNotice.body}
+          icon="stats-chart-outline"
+          onPress={() => navigation.navigate('News', { initialTab: 'league', leagueId, leagueName, recapsTab: 'roundup', week: roundupNotice.week })}
+        />
       ) : null}
-      <Collapse open={open}>
-        <View style={styles.fullFeed}>
-          {watchBody}
-          {recapReadyWeek != null ? (
-            <RecapReadyCard week={recapReadyWeek} onPress={() => navigation.navigate('News', { initialTab: 'league', leagueId, leagueName })} />
-          ) : null}
-          {roundupNotice ? (
-            <RecapReadyCard
-              week={roundupNotice.week}
-              title={roundupNotice.title}
-              subtitle={roundupNotice.body}
-              icon="stats-chart-outline"
-              onPress={() => navigation.navigate('News', { initialTab: 'league', leagueId, leagueName, recapsTab: 'roundup', week: roundupNotice.week })}
-            />
-          ) : null}
-          {groupedAlerts.map((group) => {
-            const accentColor = eventBadgeColors(colors)[group.eventType ?? ''] ?? colors.textSecondary;
-            const icon = EVENT_BADGE_ICONS[group.eventType ?? ''] ?? 'information-circle-outline';
-            return (
-              <View key={`${group.eventType ?? 'other'}-${group.alerts[0]?.alert_key}`} style={styles.group}>
-                <View style={styles.groupHeaderRow}>
-                  <View style={[styles.groupAccentBar, { backgroundColor: accentColor }]} />
-                  <Ionicons name={icon} size={13} color={accentColor} style={styles.groupIcon} />
-                  <AppText style={[styles.groupLabel, { color: accentColor }]} numberOfLines={1}>
-                    {eventTypeLabel(group.eventType)}
-                  </AppText>
-                </View>
-                <View style={styles.groupCards}>
-                  {group.alerts.map((alert) => (
-                    <AccentCard key={alert.alert_key} accent={alert.read ? colors.border : accentColor} compact>
-                      <AlertRow alert={alert} showDivider={false} onPress={() => openAndMarkRead(alert)} onPressPlayer={() => openPlayer(alert)} />
-                    </AccentCard>
-                  ))}
-                </View>
-              </View>
-            );
-          })}
-        </View>
-      </Collapse>
+      {groupedAlerts.map((group) => {
+        const accentColor = eventBadgeColors(colors)[group.eventType ?? ''] ?? colors.textSecondary;
+        const icon = EVENT_BADGE_ICONS[group.eventType ?? ''] ?? 'information-circle-outline';
+        return (
+          <View key={`${group.eventType ?? 'other'}-${group.alerts[0]?.alert_key}`} style={styles.group}>
+            <View style={styles.groupHeaderRow}>
+              <View style={[styles.groupAccentBar, { backgroundColor: accentColor }]} />
+              <Ionicons name={icon} size={13} color={accentColor} style={styles.groupIcon} />
+              <AppText style={[styles.groupLabel, { color: accentColor }]} numberOfLines={1}>
+                {eventTypeLabel(group.eventType)}
+              </AppText>
+            </View>
+            <View style={styles.groupCards}>
+              {group.alerts.map((alert) => (
+                <AccentCard key={alert.alert_key} accent={alert.read ? colors.border : accentColor} compact>
+                  <AlertRow alert={alert} showDivider={false} onPress={() => openAndMarkRead(alert)} onPressPlayer={() => openPlayer(alert)} />
+                </AccentCard>
+              ))}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -426,9 +308,6 @@ function createRowStyles(colors: ThemeColors) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    section: { gap: spacing.sm },
-    seeAll: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    seeAllText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
     fullFeed: { gap: spacing.md },
     group: { marginBottom: spacing.xs },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },

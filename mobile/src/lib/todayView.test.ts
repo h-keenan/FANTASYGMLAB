@@ -12,12 +12,8 @@ import {
   todayTiles,
   bestTradeIdea,
   tradeGainLabel,
-  todayActionRow,
-  todayActions,
   todayAlertRows,
   todayMatchupMove,
-  todayStandingLine,
-  TODAY_ACTION_CAP,
   todayTradeIdea,
 } from './todayView.ts';
 import { slotsWithSwap } from './matchupPlanner.ts';
@@ -122,19 +118,6 @@ test('bestTradeIdea: biggest positive gain leads; a negative idea is never the h
   assert.equal(tradeGainLabel(mk(-125)), null);
 });
 
-test('todayActionRow: one short line per decision, lineup swaps collapse to one row', () => {
-  const p = (name: string) => ({ id: name, name, position: 'WR', team: null, tier: null, injuryStatus: null, note: null, stat: null });
-  const swap = (name: string, gain: number | null) => ({ key: name, out: p(name), status: 'OUT', reason: '', tone: 'danger' as const, replacement: p('Sam Ortiz'), gain });
-  const base = { key: 'k', kind: 'lineup' as const, tone: 'danger' as const, title: 'x', players: [], primary: { label: 'Open', target: 'matchup' as const } };
-  assert.equal(todayActionRow({ ...base, swaps: [swap('Ray Reyes', 4)] }).reason, 'Reyes out, start Ortiz');
-  const many = todayActionRow({ ...base, swaps: [swap('A B', 4), swap('C D', 2.5)] });
-  assert.equal(many.reason, '2 lineup swaps · +6.5');
-  assert.equal(many.button, 'Fix all');
-  const waiver = todayActionRow({ ...base, kind: 'waiver', swaps: [], players: [p('Gibbs')], title: 'Add Jahmyr Gibbs before waivers run tonight at midnight', primary: { label: 'Bid', target: 'waivers' as const } });
-  assert.equal(waiver.reason.split(' ').length <= 6, true);
-  assert.equal(waiver.player?.name, 'Gibbs');
-});
-
 test('todayRoomChips: marks and qualitative meter fill', () => {
   const chips = todayRoomChips([
     { position: 'QB', label: 'Needs help', tone: 'risk', weakest: true },
@@ -186,31 +169,6 @@ test('todayMatchupMove: the biggest-gain swap as one line; null without a fix', 
   assert.equal(todayMatchupMove([]), null);
 });
 
-test('todayActions: each lineup fix is its own row, ranked by urgency, the best trade joins, capped with a total', () => {
-  const moves = Array.from({ length: 6 }, (_, i) => move({ out: `o${i}`, inn: `s${i}`, gain: 10 - i }));
-  const all = todayActions(baseQueue(moves), tradeIdea);
-  assert.equal(all.total, 7);
-  assert.equal(all.rows.length, TODAY_ACTION_CAP);
-  assert.deepEqual(all.rows.map((r) => r.kind), ['swap', 'swap', 'swap', 'swap', 'swap']);
-  assert.equal(all.rows[0].button, 'Swap');
-  assert.equal(all.rows[0].player?.id, 'o0');
-  const small = todayActions(baseQueue([move({ out: 'o1', inn: 's1' })]), tradeIdea);
-  assert.deepEqual(small.rows.map((r) => r.kind), ['swap', 'trade']);
-  const trade = small.rows[1];
-  assert.equal(trade.button, 'Send offer');
-  assert.equal(trade.player?.name, 'C. Murray');
-  assert.equal(trade.reason, 'Get a QB from Team Iron');
-  assert.equal(todayActions(baseQueue([]), null).total, 0);
-});
-
-test('todayActions: an empty slot reads Fill and a trade never outranks a hurt starter', () => {
-  const q = baseQueue([{ start: p('s9', 'Sam Nine'), over: null, over_reason: 'empty_slot', gain: 3, locked: false }]);
-  const { rows } = todayActions(q, tradeIdea);
-  assert.equal(rows[0].button, 'Fill');
-  assert.equal(rows[0].player, null);
-  assert.equal(rows[1].kind, 'trade');
-});
-
 const alertOf = (over: Partial<Parameters<typeof todayAlertRows>[0][number]>) => ({
   alert_key: 'k', title: 'Reyes ejected', link: null, event_type: 'injury/status', read: false, matched_player: 'Jordan Reyes', matched_player_id: 'p1', matched_player_position: 'RB', matched_player_team: 'BUF', matched_player_tier: 'starter', roster_relationship: 'starter' as const, ...over,
 });
@@ -227,7 +185,3 @@ test('todayAlertRows: only rostered players; starters get Swap / Lineup, bench n
   assert.deepEqual(rows.map((r) => [r.alertKey, r.button, r.target]), [['hurt', 'Swap', 'matchup'], ['role', 'Lineup', 'matchup'], ['bench', 'Read', 'link']]);
 });
 
-test('todayStandingLine: the tiles on one line', () => {
-  const tiles = todayTiles({ standing: { place: '8th of 12', record: '6-4', playoffOdds: '72%', tone: 'neutral' } as never, teamRank: { value: '#3', of: 12 } });
-  assert.deepEqual(todayStandingLine(tiles).map((p) => p.text), ['8th of 12 · 6-4', 'Playoffs 72%', 'Rank #3']);
-});

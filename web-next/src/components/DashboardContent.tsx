@@ -9,16 +9,16 @@ import { useTeamStatusData, type TeamStatusPrefetch } from "@/lib/useTeamStatusD
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
-import { TodayStandingLine } from "@/components/TodayGlance";
+import { TodayOverview, swapHref } from "@/components/TodayOverview";
+import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
-import { DecisionQueue } from "@/components/DecisionQueue";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
 import { useWaiverCut } from "@/lib/useWaiverCut";
 import { notReadyReasonMessage } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
-import { bestTradeIdea, todayActions, todayMatchupMove, todayStandingLine, todayTiles, todayTradeIdea } from "@/lib/todayView";
-import { swapHref } from "@/components/DecisionQueue";
+import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
+import { buildTodayOverview, byeEntries, waiverBidLine } from "@/lib/todayOverview";
 
 // Below-the-fold and conditional modules load as their own chunks (after the above-the-fold content has hydrated), so they are not
 // part of Today's first-load JS. Each renders nothing until its chunk lands; none sits above the matchup card.
@@ -101,10 +101,10 @@ export function DashboardContent({
   // deadline, injuries, draft events). Until the matchup read has settled the queue is a skeleton, so nothing moves when
   // the lineup problems land.
   const matchupLine = buildTeamStatusMatchup(teamStatus.matchup);
-  const waiverCut = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items);
+  const waiverRead = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items);
   const queue = buildDecisionQueue({
     now: new Date(),
-    waiverCut,
+    waiverCut: waiverRead.cut,
     moves: teamStatus.matchup?.suggested_moves,
     openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
     thisWeek: data.this_week,
@@ -115,7 +115,7 @@ export function DashboardContent({
     nextGame: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : data.this_week?.week ? { week: data.this_week.week, opponentName: "" } : null,
     injuredStarters: snapshot?.injured_starters ?? null,
   });
-  // Holds the place only while the queue would otherwise read "nothing needs you" before the matchup has said otherwise.
+  // Holds the place only while the overview's lineup row would otherwise read "all starters active" before the matchup has said otherwise.
   const queuePending = !sample && !teamStatus.settled && queue.total === 0;
   // The glance modules read the standing / odds / rooms models once; each fact lives in exactly one module.
   const standing = buildTeamStatusStanding({
@@ -126,7 +126,6 @@ export function DashboardContent({
     odds: buildTeamStatusOdds(sim),
   });
   const deadlinePassed = Boolean(data.trade_window?.trade_deadline_passed);
-  const tiles = todayTiles({ standing, teamRank: snapshot && snapshot.power_rank != null ? { value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), of: teams && teams.length > 1 ? teams.length : null } : null });
   // The best trade: the biggest positive gain. An idea that costs the user value is never the headline (lib/todayView.ts).
   const ideas = tradeItems.map(todayTradeIdea);
   const idea = bestTradeIdea(ideas);
@@ -137,10 +136,31 @@ export function DashboardContent({
     ? gamePlanTileHref(GAME_PLAN_INTERNAL_ROUTES[ideaItem.destination] ?? "trade-hub", leagueId, leagueName, resolveGamePlanTargetPlayerId(ideaItem))
     : tradeHubHref;
 
-  // "Do this now": every lineup fix, the waiver add, deadline / draft / injuries and the best trade, ranked and capped.
-  const actions = todayActions(queue, idea && !deadlinePassed ? idea : null);
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === "lineup")?.swaps);
   const move = bestMove ? { text: bestMove.text, href: swapHref(bestMove.swap, leagueId, leagueName) } : null;
+
+  // The roster-news feed: read once for the News row and its "all alerts" panel.
+  const alerts = useTodayAlerts(leagueId, userId ?? "", !sample);
+  const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }) || null : null;
+  const lineupDecision = queue.all.find((d) => d.kind === "lineup");
+  const waiverDecision = queue.all.find((d) => d.kind === "waiver") ?? null;
+  const matchupLoaded = Boolean(matchupLine);
+  // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
+  const overview = buildTodayOverview({
+    unavailable: notReady,
+    lineup: {
+      known: teamStatus.settled && matchupLoaded,
+      unavailableReason: sample ? null : !teamStatus.settled ? "Reading your lineup" : teamStatus.matchup?.reason ? "No lineup to check right now" : "Lineup unavailable right now",
+      swaps: lineupDecision?.swaps ?? [],
+      openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
+    },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id) },
+    trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
+    news: { items: alerts.items, unavailableReason: sample ? "News is off in the sample league" : alerts.unavailable, nowMs: new Date().getTime() },
+    nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
+    playoffs: { standing, teamRank: snapshot && snapshot.power_rank != null ? { value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), of: teams && teams.length > 1 ? teams.length : null } : null },
+    decisions: queue.all,
+  });
 
   return (
     // coridian_, 2026-10-17 (screenshot): too much empty space above the
@@ -194,33 +214,24 @@ export function DashboardContent({
           dismissible, once per moment (modules/direction_checkin.py). */}
       {sample ? null : <DirectionCheckinCard leagueId={leagueId} />}
 
-      <DecisionQueue
-        queue={queue}
-        actions={actions}
-        tradeHref={ideaHref}
+      <TodayOverview
+        overview={overview}
         leagueId={leagueId}
         leagueName={leagueName}
+        userId={alerts.userId}
+        tradeHref={ideaHref}
         pending={queuePending}
+        proUpsell={queue.proUpsell}
         entitlement={data.entitlement}
-        emptyOverride={data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }) || undefined : undefined}
+        newsBody={!sample && alerts.data && alerts.items && (alerts.items.length > 0 || watchItems.length > 0) ? <DashboardAlerts leagueId={leagueId} leagueName={leagueName} data={{ ...alerts.data, items: alerts.items }} userId={alerts.userId} watchItems={watchItems} /> : undefined}
       />
 
       {/* First-run trial offer, after the person has seen their own Today
           briefing (paywall-after-connect). Dismissible; nothing is gated. */}
       {userId && !sample ? <FirstValueOfferCard userId={userId} isPremium={data.entitlement?.is_premium === true} /> : null}
 
-      {/* The standing is one slim line (Standing / Playoffs / Team rank) linking to My Team, which hosts the rank bars, tiles and position rooms.
-          The marker is the "dashboard rendered" signal. */}
-      {snapshot ? (
-        <section aria-label="Team summary" data-fgl-dashboard-complete="true">
-          {teamStatus.settled ? <TodayStandingLine parts={todayStandingLine(tiles)} href={`/my-team/${id}${query}`} /> : null}
-        </section>
-      ) : null}
-
       <GuillotineCard data={guillotine} />
 
-      {/* Alerts (with the watchlist folded in) is a section of Today: avatars + newest headline collapsed, unread count badge, tap to expand, `#alerts` opens it. */}
-      {sample ? null : <DashboardAlerts leagueId={leagueId} leagueName={leagueName} watchItems={watchItems} />}
     </Shell>
   );
 }

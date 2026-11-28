@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { AccentCard } from "@/components/AccentCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { Collapse } from "@/components/ui/Presence";
-import type { TodayRoomChip, TodayStandingPart } from "@/lib/todayView";
+import type { TodayRoomChip } from "@/lib/todayView";
 
 const TONE = {
   success: "var(--color-success)",
@@ -17,30 +17,6 @@ const TONE = {
 } as const;
 
 const KICKER_STYLE = { color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" } as const;
-
-/**
- * The standing as ONE slim line under "Do this now" ("8th of 12 · 6-4 · Playoffs 72% · Rank #3", model:
- * lib/todayView.ts todayStandingLine). A single link to My Team, which hosts the rank bars, position rooms and tiles.
- * Mobile twin: components/TodayGlance.tsx.
- */
-export function TodayStandingLine({ parts, href }: { parts: TodayStandingPart[]; href: string }) {
-  if (parts.length === 0) return null;
-  return (
-    <Link href={href} aria-label={`${parts.map((p) => p.text).join(", ")}. Open My Team`} className="glass-surface flex items-center gap-2 px-3" style={{ minHeight: 44, borderRadius: "var(--radius-card, 12px)", color: "inherit", textDecoration: "none" }} data-testid="today-tiles">
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm font-bold">
-        {parts.map((p, i) => (
-          <span key={p.key} className="inline-flex items-center gap-2" data-testid={`today-tile-${p.key}`}>
-            {i > 0 ? <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>·</span> : null}
-            <span style={{ color: TONE[p.tone === "muted" ? "muted" : p.tone] }}>{p.text}</span>
-          </span>
-        ))}
-      </span>
-      <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}>
-        →
-      </span>
-    </Link>
-  );
-}
 
 /**
  * Position rooms as small chips ("QB !  RB !  WR !  TE ✓") that open into one meter bar per room (concept C). The bars

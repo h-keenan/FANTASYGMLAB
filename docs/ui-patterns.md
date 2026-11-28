@@ -1125,6 +1125,40 @@ Nothing is dropped: an entry leaves the plain "Needs attention" card only when a
 the Lineup / Standing / Position rooms modules stay under the header. Rows reuse the existing `PlayerRow`; when the compact
 V1/V2 `PlayerRow` lands, swap it inside `AttentionRow` only.
 
+### This week overview (Today, 2026-11-28, owner: "a quick overview of your team ... at quick glance")
+Today lists problems only, so a fine week was nearly empty. Under the matchup card Today now shows the **This week** overview:
+ALWAYS the same six rows, in this order, built by ONE model (`lib/todayOverview.ts` `buildTodayOverview`, byte-identical web /
+app twin; web `components/TodayOverview.tsx`, app `components/TodayOverview.tsx`). Each row = status mark (green check =
+handled, amber ! = act, grey dash = unavailable; never red), label, one line, avatar(s) where a player is involved, at most
+ONE action. Rows never disappear: unavailable data is a muted one-line reason, nothing is estimated.
+
+| Row | Handled (green) | Act (amber) | Source |
+|---|---|---|---|
+| Lineup | All starters active | "N lineup issues" + Fix (planner), each fix as a detail line with its own Swap | matchup `suggested_moves` (server lock rule `modules/lineup_lock.py`: locked moves are never offered) and open slots; `lib/lineupLock.ts` `isActionableLineupIssue` when a starter list is given |
+| Waiver adds | No adds worth it | top add avatar, add -> drop pair, bid / priority, Claim | waiver decision from the Dashboard items; cut and bid from the waivers read (`waiverCutFor`, `waiverBidLine`) |
+| Trades | Nothing worth sending (+ deadline note) | best idea title, value gain, partner, deadline, View | Dashboard trade ideas (`bestTradeIdea`, never value-losing), `trade_window`; "Trade deadline passed" is muted with no button |
+| News | No news on your players | newest item about YOUR rostered players, avatar, age, Swap / Lineup / Read | alerts feed (`todayAlertRows` button rules); full feed + watchlist + recap / roundup behind the row's tap, `#alerts` opens it |
+| Next week | No byes to cover | starters on bye next week + Plan | "Bye Week Cover" items (`modules/bye_cover.py`, `byeEntries`); muted in the offseason. Tough matchups are not shown: no starter-level matchup data in any endpoint yet |
+| Playoffs | 50%+ odds or Clinched | standing, record, odds under 50% | `buildTeamStatusStanding` + season odds; My Team shortcut; "Out" is neutral grey |
+
+What the six rows do not cover (injury, draft, live draft, other briefing decisions) is counted behind "See all (N)" -> GM Plan.
+Feature parity vs the retired Today modules (no capability lost):
+
+| Before | Now |
+|---|---|
+| "Do this now" lineup swap rows (one per problem, Swap) | Lineup row (count + Fix); tap lists every fix with its own Swap; the matchup card keeps the best-move line |
+| "Do this now" waiver row (add -> drop) | Waiver adds row (add -> drop, bid, Claim) |
+| "Do this now" best trade row (Send offer) | Trades row (View -> Trade Hub), plus deadline status (old deadline decision) |
+| Deadline / draft / injury / other item rows | "See all (N)" -> GM Plan (deadline also in the Trades row) |
+| "See all (N)" / "Full GM Plan" link, "N more on Pro", Free limit note | kept under the overview, unchanged |
+| Empty state ("Nothing needs you", "No better lineup swaps", next game) | all-green rows; next game is on the matchup card; server not-ready reason is the muted row text |
+| Slim standing line (Standing / Playoffs / Rank, link to My Team) | Playoffs row (standing, record, odds, clinch / out note; power rank and projected record in its tap; My Team button) |
+| Alerts section (up to 3 action rows, unread badge, All alerts + watchlist, recap / roundup cards, `#alerts`) | News row (newest item, age, "N new", one action); its tap opens the full feed + watchlist + cards; `#alerts` opens it |
+| Beginner "?" on Do this now (help, nothing urgent, trade explainer) | "?" on This week (same three lines) |
+
+Retired: `components/DecisionQueue.tsx` (web, app), `todayActions` / `todayActionRow` / `TODAY_ACTION_CAP`, `todayStandingLine` /
+`TodayStandingLine`.
+
 ### Decision Queue (Today, 2026-11-14, UI pass 3 sheet 1 topic 1 V1)
 Today leads with ONE next action (the `StatusHeader` headline + primary button are the top decision) and a **Decision Queue**
 of at most **3** ranked decisions, each a `CompactModule` (kicker, title + one-line reason collapsed, one cyan primary action,
@@ -1411,7 +1445,7 @@ modules of one page emit the same fact.
 | My Team | Power / Long term / Starters / Bench / Avg age | Team Snapshot | not in the hero |
 | My Team | Biggest need, room status | Team Analysis | hero only shows lineup holes |
 | Today | Week, opponent, score, win chance | Matchup card (`TodayMatchupCard`) | the old "Today's strip" is gone; nothing else restates it |
-| Today | Standing, playoff odds, trade ideas | Tiles row | not in the Matchup card |
+| Today | Standing, playoff odds, trade ideas | This week overview (Playoffs / Trades rows) | not in the Matchup card |
 | Today | This season / Long term / Starters / Bench / Age | "My Team" module | tiles carry standing (record rank), not power rank |
 
 To add a fact, add it to `PAGE_FACT_OWNERS` under its owner; a second owner makes the test fail.

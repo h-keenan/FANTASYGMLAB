@@ -7,7 +7,7 @@ import PositionBadge from './PositionBadge';
 import { Collapse } from './Presence';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
-import type { TodayRoomChip, TodayStandingPart } from '../lib/todayView';
+import type { TodayRoomChip } from '../lib/todayView';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
 
 type Tone = 'success' | 'danger' | 'warning' | 'accent' | 'muted' | 'neutral';
@@ -21,30 +21,6 @@ function toneColor(tone: Tone, colors: ThemeColors): string {
     case 'muted': return colors.textTertiary;
     default: return colors.textPrimary;
   }
-}
-
-/**
- * The standing as ONE slim line under "Do this now" ("8th of 12 · 6-4 · Playoffs 72% · Rank #3", model:
- * lib/todayView.ts todayStandingLine). A single control that opens My Team (rank bars, position rooms, tiles). Web twin:
- * components/TodayGlance.tsx.
- */
-export function TodayStandingLine({ parts, onOpen }: { parts: TodayStandingPart[]; onOpen: () => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  if (parts.length === 0) return null;
-  return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={`${parts.map((p) => p.text).join(', ')}. Open My Team`} onPress={onOpen} style={styles.standingLine} testID="today-tiles">
-      <View style={styles.standingParts}>
-        {parts.map((p, i) => (
-          <View key={p.key} style={styles.standingPart} testID={`today-tile-${p.key}`}>
-            {i > 0 ? <AppText style={styles.standingDot}>·</AppText> : null}
-            <AppText style={[styles.standingText, { color: toneColor(p.tone === 'muted' ? 'neutral' : p.tone, colors) }]}>{p.text}</AppText>
-          </View>
-        ))}
-      </View>
-      <AppText style={styles.arrow}>›</AppText>
-    </PressableScale>
-  );
 }
 
 /** Position rooms as small chips that open into one meter bar per room (the bars draw the room's label, not a measurement). */
@@ -108,12 +84,6 @@ export function TodayRooms({ chips, onOpenTrades }: { chips: TodayRoomChip[]; on
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
-    standingLine: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingLeft: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
-    standingParts: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
-    standingPart: { flexDirection: 'row', alignItems: 'center' },
-    standingDot: { marginHorizontal: spacing.sm, color: colors.textTertiary, fontWeight: '800' },
-    standingText: { fontSize: 14, fontWeight: '800' },
-    arrow: { alignSelf: 'center', paddingRight: spacing.md, fontSize: 20, color: colors.accent },
     roomsHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     roomsText: { flex: 1, minWidth: 0, gap: 4 },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },

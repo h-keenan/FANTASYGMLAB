@@ -35,10 +35,12 @@ import TeamHealthContextBlock, { hasHealthContext } from '../components/TeamHeal
 import GuillotineCard from '../components/GuillotineCard';
 import DirectionCheckinCard from '../components/DirectionCheckinCard';
 import TodayMatchupCard from '../components/TodayMatchupCard';
-import { TodayStandingLine } from '../components/TodayGlance';
+import TodayOverview from '../components/TodayOverview';
+import { useRosterAlerts } from '../lib/useRosterAlerts';
+import { buildTodayOverview, byeEntries, waiverBidLine } from '../lib/todayOverview';
 import WeeklyMatchupCard from '../components/WeeklyMatchupCard';
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from '../lib/teamStatus';
-import { bestTradeIdea, todayActions, todayMatchupMove, todayStandingLine, todayTiles, todayTradeIdea } from '../lib/todayView';
+import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from '../lib/todayView';
 import StorylineSummaryCard from '../components/StorylineSummaryCard';
 import LeagueStandingStrips from '../components/LeagueStandingStrips';
 import {
@@ -82,7 +84,6 @@ import { isInSeason } from '../lib/seasonPhase';
 import { useDensity } from '../context/DensityContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { DashboardMore } from '../components/DashboardBlocks';
-import DecisionQueue from '../components/DecisionQueue';
 import { buildDecisionQueue, waiverCutFor, waiverLeadId } from '../lib/decisionQueue';
 import { isTradeItem } from '../lib/dashboardLayout';
 import InfoMark from '../components/InfoMark';
@@ -277,11 +278,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
     enabled: !isRestoring && firstPaintDone && waiverLead != null,
   });
 
+  // The roster-news feed: read once for the News row and its "all alerts" panel.
+  const rosterAlerts = useRosterAlerts(leagueId);
+
   const dashboardData = dashboardQuery.data;
   const items: DashboardItem[] | null = dashboardData?.items ?? null;
   const teamSnapshot: TeamSnapshot | null = dashboardData?.team_snapshot ?? null;
   const quiet = dashboardData?.quiet ?? false;
-  const quietReason = dashboardData?.quiet_reason ?? '';
   const entitlement: DashboardEntitlementInfo | null = dashboardData?.entitlement ?? null;
   const notReadyReason: string | null = dashboardData?.reason || null;
   const teamRankings: TeamRanking[] | null = teamRankingsQuery.data?.teams ?? null;
@@ -457,7 +460,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     nextGame: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : dashboardData?.this_week?.week ? { week: dashboardData.this_week.week, opponentName: '' } : null,
     injuredStarters: teamSnapshot?.injured_starters ?? null,
   });
-  // Holds the place only while the queue would otherwise read "nothing needs you" before the matchup has said otherwise.
+  // Holds the place only while the lineup row would otherwise read "all starters active" before the matchup has said otherwise.
   const queuePending = matchupQuery.isPending && queue.total === 0;
   // The glance modules read the standing / odds / rooms models once; each fact lives in exactly one module.
   const standing = buildTeamStatusStanding({
@@ -468,22 +471,30 @@ export default function DashboardScreen({ route, navigation }: Props) {
     odds: buildTeamStatusOdds(simQuery.data),
   });
   const deadlinePassed = Boolean(dashboardData?.trade_window?.trade_deadline_passed);
-  const tiles = todayTiles({ standing, teamRank: teamSnapshot && teamSnapshot.power_rank != null ? { value: formatRank(teamSnapshot.power_rank, teamSnapshot.power_rank_tied), of: teamRankings && teamRankings.length > 1 ? teamRankings.length : null } : null });
   // The best trade: the biggest positive gain. An idea that costs the user value is never the headline (lib/todayView.ts).
   const ideas = tradeItems.map(todayTradeIdea);
   const idea = bestTradeIdea(ideas);
-  // "Do this now": every lineup fix, the waiver add, deadline / draft / injuries and the best trade, ranked and capped.
-  const actions = todayActions(queue, idea && !deadlinePassed ? idea : null);
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === 'lineup')?.swaps);
   const watchItems = [...grouped.watch, ...grouped.opportunity];
-  const watchLines = watchItems.map((item) => ({
-    playerId: item.route_player_id || null,
-    name: item.route_player_name || null,
-    position: item.route_player_position || null,
-    team: item.route_player_team || null,
-    tier: item.route_player_tier || null,
-    title: item.headline,
-  }));
+  // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
+  const lineupDecision = queue.all.find((d) => d.kind === 'lineup');
+  const waiverDecision = queue.all.find((d) => d.kind === 'waiver') ?? null;
+  const overview = buildTodayOverview({
+    unavailable: null,
+    lineup: {
+      known: !matchupQuery.isPending && matchupLine != null,
+      unavailableReason: matchupQuery.isPending ? 'Reading your lineup' : matchup?.reason ? 'No lineup to check right now' : 'Lineup unavailable right now',
+      swaps: lineupDecision?.swaps ?? [],
+      openSlots: matchup?.open_slots?.length ?? 0,
+    },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id) },
+    trade: { idea: deadlinePassed ? null : idea, ideasLoading: false, tradeWindow: dashboardData?.trade_window },
+    news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
+    nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
+    playoffs: { standing, teamRank: teamSnapshot && teamSnapshot.power_rank != null ? { value: formatRank(teamSnapshot.power_rank, teamSnapshot.power_rank_tied), of: teamRankings && teamRankings.length > 1 ? teamRankings.length : null } : null },
+    decisions: queue.all,
+  });
+  const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   return (
     <View style={styles.root}>
       <GridBackground />
@@ -518,59 +529,50 @@ export default function DashboardScreen({ route, navigation }: Props) {
           dismissible, once per moment (modules/direction_checkin.py). Same slot on web. */}
       <DirectionCheckinCard leagueId={leagueId} />
 
-      <DecisionQueue
-        queue={queue}
-        actions={actions}
-        leagueId={leagueId}
-        leagueName={leagueName}
-        onNavigate={navigate}
-        pending={queuePending}
-        entitlement={entitlement}
-        emptyOverride={quietReason || undefined}
-        renderItemCard={(item) => (
-          <BriefingCard
-            item={item}
-            leagueId={leagueId}
-            leagueName={leagueName}
-            navigation={navigation}
-            isNew={newRecommendationIds.has(item.recommendation_id)}
-            showExplanations={showExplanations}
-          />
-        )}
-      />
-
-      {/* First-run trial offer, after the person has seen their own Today
-          briefing (paywall after connect). Dismissible; nothing is gated. */}
-      <FirstValueOfferCard isPremium={entitlement?.is_premium === true} />
-
-      {/* The snapshot strip (Standing / Playoffs / Team rank) is one control that opens My Team (rank bars, tiles, position rooms). */}
-      {teamSnapshot ? <TodayStandingLine parts={todayStandingLine(tiles)} onOpen={() => navigation.navigate('MyTeam', { leagueId, leagueName })} /> : null}
-      {guillotine ? <GuillotineCard data={guillotine} /> : null}
-
       <View
         onLayout={(event) => {
           alertsY.current = event.nativeEvent.layout.y;
           scrollToAlerts();
         }}
       >
-        <AlertsSection
+        <TodayOverview
+          overview={overview}
           leagueId={leagueId}
           leagueName={leagueName}
-          forceOpen={focusAlerts}
-          watchLines={watchLines}
-          watchBody={
-            <WatchlistRows
-              snapshot={null}
-              items={watchItems}
-              leagueId={leagueId}
-              leagueName={leagueName}
-              navigation={navigation}
-              newRecommendationIds={newRecommendationIds}
-              showExplanations={showExplanations}
-            />
+          onNavigate={navigate}
+          onReadAlert={rosterAlerts.markRead}
+          pending={queuePending}
+          proUpsell={queue.proUpsell}
+          entitlement={entitlement}
+          forceNewsOpen={focusAlerts}
+          newsBody={
+            hasNewsFeed ? (
+              <AlertsSection
+                leagueId={leagueId}
+                leagueName={leagueName}
+                alerts={rosterAlerts}
+                watchBody={
+                  <WatchlistRows
+                    snapshot={null}
+                    items={watchItems}
+                    leagueId={leagueId}
+                    leagueName={leagueName}
+                    navigation={navigation}
+                    newRecommendationIds={newRecommendationIds}
+                    showExplanations={showExplanations}
+                  />
+                }
+              />
+            ) : undefined
           }
         />
       </View>
+
+      {/* First-run trial offer, after the person has seen their own Today
+          briefing (paywall after connect). Dismissible; nothing is gated. */}
+      <FirstValueOfferCard isPremium={entitlement?.is_premium === true} />
+
+      {guillotine ? <GuillotineCard data={guillotine} /> : null}
 
       {/* Secondary modules stay collapsed behind "More" so the actionable ones
           above are reachable without scrolling past them. */}

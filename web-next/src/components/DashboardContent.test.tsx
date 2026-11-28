@@ -5,8 +5,8 @@ import { DashboardContent } from "./DashboardContent";
 import { collapsedModuleProblems } from "@/components/ui/assertCompactInformative";
 import { api, type DashboardResponse } from "@/lib/api";
 
-// The Alerts section fetches on its own and needs the auth context; it has its own test (DashboardAlerts.test.tsx).
-vi.mock("@/components/DashboardAlerts", () => ({ DashboardAlerts: () => <div data-testid="dashboard-alerts" /> }));
+// The full-feed panel behind the News row has its own test (DashboardAlerts.test.tsx); the News row reads the feed.
+vi.mock("@/components/DashboardAlerts", () => ({ DashboardAlerts: () => <div data-testid="dashboard-alerts" />, ALERTS_SECTION_HASH: "alerts" }));
 
 const FIXTURE: DashboardResponse = {
   ok: true,
@@ -73,28 +73,43 @@ function expandModule(title: RegExp | string) {
 }
 
 describe("DashboardContent", () => {
-  beforeEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.location.hash = "";
+    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [] });
+  });
 
-  it("renders the league name, Game Plan cards, and Team Snapshot tiles from real fixture data", async () => {
+  const ROW_KEYS = ["lineup", "waivers", "trades", "news", "nextWeek", "playoffs"];
+  const rowKeys = () => within(screen.getByTestId("overview-rows")).getAllByTestId(/^overview-(lineup|waivers|trades|news|nextWeek|playoffs)$/).map((el) => el.getAttribute("data-testid")!.replace("overview-", ""));
+  const matchupMock = (moves: unknown[] = []) =>
+    vi.spyOn(api, "getLeagueMatchup").mockResolvedValue({
+      ok: true,
+      week: 10,
+      reason: "",
+      my_team: { roster_id: "1", team_name: "Gridiron Gurus", avatar_url: null, starters: [], real_starters: [], open_slots: [], real_empty_slots: [], has_live_data: false },
+      opponent: { team_name: "Shiesty", owner_name: null, avatar_url: null, starters: [], real_starters: [], open_slots: [], real_empty_slots: [], has_live_data: false },
+      win_probability: { available: true, probability: 0.03, my_projected_total: 109.7, opponent_projected_total: 136.9 },
+      suggested_moves: moves,
+    } as unknown as Awaited<ReturnType<typeof api.getLeagueMatchup>>);
+  const player = (id: string, name: string, pos: string, injury = "") => ({ player_id: id, name, position: pos, team: "NE", tier: "starter", slot: pos, points: 10, projection_status: null, injury_label: injury });
+
+  it("renders the league name and the six-row This week overview from real fixture data", async () => {
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
 
     expect(screen.getByRole("heading", { name: "Dynasty Overlords" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Do this now · 1" })).toBeInTheDocument();
-    // The row is one short line (about six words); the full reason sits behind its tap.
-    expect(screen.getByText("Trade for a top-12 RB before…")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("decision-item-toggle"));
-    expect(screen.getByTestId("decision-full-title")).toHaveTextContent("Trade for a top-12 RB before the deadline");
-
-    // One snapshot strip (Standing / Playoffs / Team rank) that opens My Team; the rank bars live there now.
-    const strip = await screen.findByTestId("today-tiles");
-    expect(strip).toHaveAttribute("href", expect.stringContaining("/my-team/abc"));
-    expect(screen.getByTestId("today-tile-standing")).toHaveTextContent("7-6");
-    expect(screen.getByTestId("today-tile-rank")).toHaveTextContent("#2"); // power rank
-    expect(screen.queryByTestId("stat-strip-toggle")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "This week" })).toBeInTheDocument();
+    // The old "Do this now" list, the slim standing line and the standalone Alerts section are gone.
+    expect(screen.queryByTestId("decision-queue")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("today-tiles")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("overview-playoffs")).toHaveTextContent("7-6");
+    expect(rowKeys()).toEqual(ROW_KEYS);
+    // The briefing item no row covers is overflow behind See all -> GM Plan, never lost.
+    const seeAll = screen.getByTestId("overview-see-all");
+    expect(seeAll).toHaveTextContent("See all (1)");
+    expect(seeAll).toHaveAttribute("href", "/gm-plan/abc?name=Dynasty%20Overlords");
+    expect(screen.getByTestId("overview-overflow-lead")).toHaveTextContent("Trade for a top-12 RB before the deadline");
     expect(screen.queryByText("Starter Strength")).not.toBeInTheDocument();
-    // Plan ahead is gone from Today (GM Plan / Waivers / Trade Hub stay reachable from their own entry points).
     expect(screen.queryByText("Plan ahead")).not.toBeInTheDocument();
-
     expect(screen.getByText(/2 more moves? on Pro/)).toBeInTheDocument();
   });
 
@@ -109,191 +124,194 @@ describe("DashboardContent", () => {
     expect(screen.queryByText(/League data as of/)).toBeNull();
   });
 
-  it("shows the quiet-state copy instead of Game Plan cards when there's nothing urgent", async () => {
-    const quietFixture: DashboardResponse = {
-      ...FIXTURE,
-      quiet: true,
-      items: [],
-      entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 },
-    };
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={quietFixture} />);
-
-    expect(await screen.findByText("Nothing needs you this week")).toBeInTheDocument();
+  it("a quiet week still shows the same six rows, all handled, with no red and nothing invented", async () => {
+    matchupMock([]);
+    vi.spyOn(api, "getMyTeamNeeds").mockRejectedValue(new Error("x"));
+    vi.spyOn(api, "getTeamRankings").mockRejectedValue(new Error("x"));
+    const data: DashboardResponse = { ...FIXTURE, items: [], entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 }, this_week: { mode: "in_season", week: 10, rows: [], next_action: null } };
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
+    expect(await screen.findByTestId("overview-lineup")).toHaveTextContent("All starters active");
+    expect(rowKeys()).toEqual(ROW_KEYS);
+    expect(screen.getByTestId("overview-waivers")).toHaveTextContent("No adds worth it");
+    expect(screen.getByTestId("overview-trades")).toHaveTextContent("Nothing worth sending");
+    expect(await screen.findByText("No news on your players")).toBeInTheDocument();
+    expect(screen.getByTestId("overview-nextWeek")).toHaveTextContent("No byes to cover");
+    expect(screen.getByTestId("overview-see-all")).toHaveTextContent("Full GM Plan");
+    const marks = screen.getAllByTestId("overview-state");
+    expect(marks.map((m) => m.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "ok", "ok", "muted"]);
+    expect(within(screen.getByTestId("today-overview")).queryByTestId("overview-rows")!.innerHTML).not.toContain("--color-danger");
+    // Nothing is a button except the Playoffs row's My Team shortcut.
+    expect(screen.getAllByTestId("overview-primary").map((b) => b.textContent)).toEqual(["My Team"]);
+    expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
   });
 
-  it("orders modules: do this now (best trade is one of its rows), standing line, alerts; no More", async () => {
-    const data: DashboardResponse = {
-      ...FIXTURE,
-      entitlement: { ...FIXTURE.entitlement, free_limit: 1 },
-      trade_window: { trade_deadline_week: 11, current_week: 9, trade_deadline_passed: false, message: "" },
-      items: [...FIXTURE.items, { ...FIXTURE.items[0], category: "top_priority", headline: "Swap idea", recommendation_id: "rec-t", presentation: TRADE_PRESENTATION } as unknown as DashboardResponse["items"][number]],
-    };
-    const { container } = render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
-    await screen.findByTestId("today-tiles");
-    const html = container.innerHTML;
-    const at = (marker: string) => html.indexOf(marker);
-    const order = [at("decision-queue-heading"), at("decision-trade"), at("today-tiles"), at("dashboard-alerts")];
-    expect(order.every((i) => i > -1)).toBe(true);
-    expect([...order].sort((x, y) => x - y)).toEqual(order);
-    // League activity, the mini-games and League type moved off Today (League tab / My Team).
-    expect(at("dashboard-more")).toBe(-1);
-    // Free caps are one compact upsell row (no separate free-limit note).
-    expect(screen.getByTestId("more-moves-upsell")).toBeInTheDocument();
-  });
-
-  it("puts the best trade in Do this now as one row (receive avatar, short reason, Send offer) that opens Trade Hub", async () => {
+  it("puts the best trade in the Trades row (receive avatar, one line, value gain, deadline, View) that opens Trade Hub", async () => {
     const data: DashboardResponse = {
       ...FIXTURE,
       trade_window: { trade_deadline_week: 11, current_week: 9, trade_deadline_passed: false, message: "" },
       items: [{ ...FIXTURE.items[0], presentation: TRADE_PRESENTATION } as unknown as DashboardResponse["items"][number]],
     };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
-    const row = await screen.findByTestId("decision-trade");
+    const row = await screen.findByTestId("overview-trades");
     expect(row).toHaveTextContent("Get a QB from Team Iron");
-    const button = within(row).getByTestId("decision-primary");
-    expect(button).toHaveTextContent("Send offer");
+    expect(row).toHaveTextContent("+450 value");
+    expect(row).toHaveTextContent("Deadline Wk 11");
+    const button = within(row).getByTestId("overview-primary");
+    expect(button).toHaveTextContent("View");
     expect(button).toHaveAttribute("href", expect.stringContaining("/trade-hub/abc"));
-    // Its tap shows what you send and get, and the gain, in green-safe wording (never a negative figure).
-    fireEvent.click(within(row).getByTestId("decision-trade-toggle"));
-    expect(screen.getByTestId("decision-trade-detail")).toHaveTextContent("Send R. Walsh · Get C. Murray · +450 value");
-    // The old standalone trade card is gone (one place), and no trades tile.
+    // Its tap shows what you send and get.
+    fireEvent.click(within(row).getByTestId("overview-trades-toggle"));
+    const lines = within(row).getAllByTestId("overview-detail").map((d) => d.textContent);
+    expect(lines).toEqual(expect.arrayContaining([expect.stringContaining("Send R. Walsh"), expect.stringContaining("Get C. Murray")]));
     expect(screen.queryByTestId("today-trade-idea")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("today-tile-trades")).not.toBeInTheDocument();
   });
 
-  it("never headlines a trade that costs value: a negative idea is hidden, the best positive one leads, nothing is red", async () => {
+  it("never headlines a trade that costs value: a negative idea reads Nothing worth sending, the best positive one leads", async () => {
     const neg = { ...TRADE_PRESENTATION, trade_gain: -125 };
     const mk = (presentation: typeof TRADE_PRESENTATION, id: string) => ({ ...FIXTURE.items[0], presentation, recommendation_id: id }) as unknown as DashboardResponse["items"][number];
     const only = render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [mk(neg, "n")] }} />);
-    await screen.findByTestId("today-tiles");
-    expect(screen.queryByTestId("decision-trade")).not.toBeInTheDocument();
+    expect(await screen.findByTestId("overview-trades")).toHaveTextContent("Nothing worth sending");
     expect(only.container.textContent).not.toMatch(/-125/);
     only.unmount();
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [mk(neg, "n"), mk(TRADE_PRESENTATION, "p")] }} />);
-    fireEvent.click(await screen.findByTestId("decision-trade-toggle"));
-    expect(await screen.findByTestId("decision-trade-detail")).toHaveTextContent("+450 value");
+    expect(await screen.findByTestId("overview-trades")).toHaveTextContent("+450 value");
   });
 
-  it("lists urgent items once in the Decision Queue, linking to GM Plan / Matchup", () => {
+  it("shows the deadline as a muted status after it passes, with no trade button", async () => {
     const data: DashboardResponse = {
       ...FIXTURE,
-      trade_window: { trade_deadline_week: 11, current_week: 11, trade_deadline_passed: false, message: "" },
-      this_week: {
-        mode: "in_season",
-        week: 11,
-        rows: [{ key: "lineup", status: "Out", tone: "risk", headline: "Starter ruled out", why: "Replace him", cta_label: "Fix", route: "matchup", player_id: "" }],
-        next_action: null,
-      },
-    };
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
-    const block = screen.getByTestId("decision-queue");
-    expect(within(block).getByRole("heading", { name: /^Do this now/ })).toBeInTheDocument();
-    expect(within(block).getByText("Starter ruled out")).toBeInTheDocument();
-    expect(within(block).getByText(/Trade deadline: This week/)).toBeInTheDocument();
-    expect(within(screen.getByTestId("decision-lineup")).getByTestId("decision-primary")).toHaveAttribute("href", "/matchup/abc?name=Dynasty+Overlords");
-    expect(within(screen.getByTestId("decision-deadline")).getByTestId("decision-primary")).toHaveAttribute("href", "/gm-plan/abc?name=Dynasty%20Overlords");
-    // Shown once: the queue owns the lineup issue, nothing else repeats it.
-    expect(screen.getAllByText("Starter ruled out")).toHaveLength(1);
-  });
-
-  it("treats the server's top-priority non-trade tile as a queue decision and shows it once", () => {
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    const block = screen.getByTestId("decision-queue");
-    expect(within(block).getByText("Trade for a top-12 RB before…")).toBeInTheDocument();
-    expect(screen.getAllByText(/Trade for a top-12 RB/)).toHaveLength(1);
-  });
-
-  it("caps Do this now at five rows and sends the rest to the GM Plan with See all (N)", () => {
-    const many: DashboardResponse = {
-      ...FIXTURE,
-      items: Array.from({ length: 7 }, (_, i) => ({ ...FIXTURE.items[0], headline: `Decision ${i}`, recommendation_id: `r${i}`, route_player_score: 50 - i })),
-    };
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={many} />);
-    const block = screen.getByTestId("decision-queue");
-    expect(within(block).getAllByTestId("decision-primary")).toHaveLength(5);
-    expect(within(block).getByRole("heading", { name: /^Do this now · 7/ })).toBeInTheDocument();
-    expect(within(block).getByTestId("decision-see-all")).toHaveTextContent("See all (7)");
-    expect(within(block).getByTestId("decision-see-all")).toHaveAttribute("href", "/gm-plan/abc?name=Dynasty%20Overlords");
-  });
-
-  it("shows no decision rows when nothing is urgent", async () => {
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [] }} />);
-    expect(await screen.findByText("Nothing needs you this week")).toBeInTheDocument();
-    expect(screen.queryByTestId("decision-primary")).not.toBeInTheDocument();
-  });
-
-  it("never invents a deadline: no window means no deadline chip", () => {
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    expect(screen.queryByText(/Trade deadline/i)).not.toBeInTheDocument();
-  });
-
-  it("has no trade row after the deadline", async () => {
-    const data: DashboardResponse = {
-      ...FIXTURE,
+      items: [{ ...FIXTURE.items[0], presentation: TRADE_PRESENTATION } as unknown as DashboardResponse["items"][number]],
       trade_window: { trade_deadline_week: 11, current_week: 12, trade_deadline_passed: true, message: "x" },
     };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
-    await screen.findByTestId("today-tiles");
-    expect(screen.queryByTestId("today-tile-trades")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("decision-trade")).not.toBeInTheDocument();
+    const row = await screen.findByTestId("overview-trades");
+    expect(row).toHaveTextContent("Trade deadline passed");
+    expect(within(row).queryByTestId("overview-primary")).not.toBeInTheDocument();
   });
 
-  it("turns each lineup problem into its own one-line row (avatar, reason, Swap) and puts the best move on the matchup card", async () => {
-    const player = (id: string, name: string, pos: string, injury = "") => ({ player_id: id, name, position: pos, team: "NE", tier: "starter", slot: pos, points: 10, projection_status: null, injury_label: injury });
-    const spy = vi.spyOn(api, "getLeagueMatchup").mockResolvedValue({
-      ok: true,
-      week: 10,
-      reason: "",
-      my_team: { roster_id: "1", team_name: "Gridiron Gurus", avatar_url: null, starters: [], real_starters: [], open_slots: [], real_empty_slots: [], has_live_data: false },
-      opponent: { team_name: "Shiesty", owner_name: null, avatar_url: null, starters: [], real_starters: [], open_slots: [], real_empty_slots: [], has_live_data: false },
-      win_probability: { available: true, probability: 0.03, my_projected_total: 109.7, opponent_projected_total: 136.9 },
-      suggested_moves: [
-        { slot: "RB", start: player("s1", "Sam Ortiz", "RB"), over: player("o1", "Jordan Reyes", "RB", "Out"), over_reason: "ruled_out", gain: 11.2, locked: false },
-        { slot: "WR", start: player("s2", "Dre Kline", "WR"), over: player("o2", "Marcus Bell", "WR", "Questionable"), over_reason: null, gain: 9.8, locked: false },
-        { slot: "QB", start: player("s3", "Cal Murray", "QB"), over: player("o3", "Tyler Voss", "QB", "Doubtful"), over_reason: "ruled_out", gain: 14.1, locked: true },
-      ],
-    } as unknown as Awaited<ReturnType<typeof api.getLeagueMatchup>>);
+  it("never invents a deadline: no trade window means no deadline note", async () => {
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    await screen.findByTestId("overview-playoffs");
+    expect(screen.queryByText(/Deadline (Wk|this week|passed)|Trade deadline/i)).not.toBeInTheDocument();
+  });
+
+  it("counts each lineup problem in the Lineup row (Fix opens the planner) and puts the best move on the matchup card", async () => {
+    const spy = matchupMock([
+      { slot: "RB", start: player("s1", "Sam Ortiz", "RB"), over: player("o1", "Jordan Reyes", "RB", "Out"), over_reason: "ruled_out", gain: 11.2, locked: false },
+      { slot: "WR", start: player("s2", "Dre Kline", "WR"), over: player("o2", "Marcus Bell", "WR", "Questionable"), over_reason: null, gain: 9.8, locked: false },
+      { slot: "QB", start: player("s3", "Cal Murray", "QB"), over: player("o3", "Tyler Voss", "QB", "Doubtful"), over_reason: "ruled_out", gain: 14.1, locked: true },
+    ]);
     vi.spyOn(api, "getMyTeamNeeds").mockRejectedValue(new Error("x"));
     vi.spyOn(api, "getTeamRankings").mockRejectedValue(new Error("x"));
     try {
       render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [] }} />);
-      const rows = await screen.findAllByTestId("decision-lineup");
-      // The locked move (his game started) is never offered; biggest gain first.
-      expect(rows).toHaveLength(2);
-      expect(rows[0]).toHaveTextContent("Reyes out, start Ortiz");
-      expect(rows[0]).toHaveTextContent("+11.2 projected");
-      expect(rows[1]).toHaveTextContent("Bell questionable, start Kline");
-      expect(within(rows[0]).getByTestId("decision-primary")).toHaveTextContent("Swap");
-      expect(within(rows[0]).getByTestId("decision-primary")).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
-      // Its tap shows the replacement as a player card.
-      fireEvent.click(within(rows[0]).getByTestId("decision-lineup-toggle"));
-      expect(within(rows[0]).getByTestId("decision-player")).toHaveTextContent("Sam Ortiz");
+      const row = await screen.findByTestId("overview-lineup");
+      await within(row).findByText("2 lineup issues");
+      // The locked move (his game started: the shared lock rule) is never counted or offered.
+      expect(row).toHaveTextContent("Start Ortiz (+11.2)");
+      expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Fix");
+      expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", expect.stringContaining("plan=all"));
+      // Its tap lists each fix with its own Swap.
+      fireEvent.click(within(row).getByTestId("overview-lineup-toggle"));
+      const swaps = within(row).getAllByTestId("overview-detail-action");
+      expect(swaps).toHaveLength(2);
+      expect(swaps[0]).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
       // The matchup card's one best-move line opens the planner on the same swap.
       const move = screen.getByTestId("today-matchup-move");
       expect(move).toHaveTextContent("Start Ortiz over Reyes (+11.2)");
       expect(move).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
-      // Each fact once: the lineup problems are not repeated as a Lineup module, and nothing says "nothing needs you".
       expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
-      // The matchup ring card: win chance, scores, trailing chip; tap opens the detail.
       const card = screen.getByTestId("today-matchup");
       expect(card).toHaveTextContent("WK 10 · VS SHIESTY");
       expect(card).toHaveTextContent("109.7 vs 136.9");
       expect(screen.getByTestId("today-matchup-chip")).toHaveTextContent("trailing 27.2");
       expect(within(card).getByRole("button")).toHaveAttribute("aria-expanded", "false");
+      // The matchup card sits directly above the overview.
+      const html = document.body.innerHTML;
+      expect(html.indexOf("today-matchup")).toBeLessThan(html.indexOf("today-overview"));
     } finally {
       spy.mockRestore();
     }
   });
 
-  it("does not claim nothing needs you over injured starters", async () => {
-    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [], team_snapshot: { ...FIXTURE.team_snapshot!, injured_starters: 3 } }} />);
-    expect(await screen.findByText("No better lineup swaps")).toBeInTheDocument();
-    expect(screen.getByText(/3 starters are injured, but no bench player projects higher/)).toBeInTheDocument();
-    expect(screen.queryByText("Nothing needs you this week")).not.toBeInTheDocument();
+  it("shows the top waiver add with its cut and bid, and Claim opens Waivers on that player", async () => {
+    const wItem = { ...FIXTURE.items[0], headline: "Add Jo Add", destination: "waivers", route_player_id: "w1", route_player_name: "Jo Add", route_player_position: "WR", presentation: null } as unknown as DashboardResponse["items"][number];
+    vi.spyOn(api, "getLeagueWaivers").mockResolvedValue({
+      priority_adds: [{ player_id: "w1", faab: { low_bid: 4, high_bid: 7, dollars_known: true }, drop_suggestion: { drop: { player_id: "d1", name: "Dan Drop", position: "RB", action: "drop" } } }],
+      faab_enabled: true,
+    } as unknown as Awaited<ReturnType<typeof api.getLeagueWaivers>>);
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [wItem] }} />);
+    const row = await screen.findByTestId("overview-waivers");
+    await within(row).findByText(/Add Jo Add, drop Dan Drop/);
+    expect(row).toHaveTextContent("Bid $4–$7");
+    expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Claim");
+    expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", expect.stringContaining("/waivers/abc?name=Dynasty+Overlords&playerId=w1"));
   });
 
-  it("no collapsed module on Today is an empty header (module template rule)", () => {
+  it("News: the newest item about your players with its age and one action; league-wide headlines never appear", async () => {
+    const mk = (over: Record<string, unknown>) => ({ title: "t", link: null, source: "", summary: "", published_ts: Date.now() / 1000 - 3 * 3600, event_type: "injury/status", speculative: false, alert_key: "k", read: false, matched_player: "Jordan Reyes", matched_player_id: "p1", matched_player_position: "RB", matched_player_team: "SF", matched_player_tier: "starter", relevance_reason: "", roster_relationship: "starter", ...over });
+    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [mk({ alert_key: "lw", title: "League-wide headline", matched_player_id: null, matched_player: null, roster_relationship: null, published_ts: Date.now() / 1000 - 60 }), mk({ title: "Reyes ruled OUT" })] } as unknown as Awaited<ReturnType<typeof api.getLeagueAlerts>>);
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    const row = await screen.findByTestId("overview-news");
+    await within(row).findByText("Reyes ruled OUT");
+    expect(row).toHaveTextContent("3h ago · 1 new");
+    expect(row).not.toHaveTextContent("League-wide headline");
+    expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Swap");
+    expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", expect.stringContaining("/matchup/abc?name=Dynasty+Overlords&plan=all"));
+    // The full feed (and the watchlist) sits behind the row's tap.
+    fireEvent.click(within(row).getByTestId("overview-news-toggle"));
+    expect(await within(row).findByTestId("dashboard-alerts")).toBeInTheDocument();
+  });
+
+  it("News says why when the feed cannot load", async () => {
+    vi.spyOn(api, "getLeagueAlerts").mockRejectedValue(new Error("down"));
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    expect(await screen.findByText("News could not load. Try again soon.")).toBeInTheDocument();
+    expect(within(screen.getByTestId("overview-news")).getByTestId("overview-state")).toHaveAttribute("data-state", "muted");
+  });
+
+  it("#alerts (the header bell) opens the News row onto the full feed", async () => {
+    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [{ title: "Reyes ruled OUT", link: null, source: "", summary: "", published_ts: Date.now() / 1000, event_type: "injury/status", speculative: false, alert_key: "k", read: false, matched_player: "Jordan Reyes", matched_player_id: "p1", matched_player_position: "RB", matched_player_team: "SF", matched_player_tier: "starter", relevance_reason: "", roster_relationship: "starter" }] } as unknown as Awaited<ReturnType<typeof api.getLeagueAlerts>>);
+    window.location.hash = "#alerts";
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    const row = await screen.findByTestId("overview-news");
+    expect(row).toHaveAttribute("id", "alerts");
+    expect(await within(row).findByTestId("dashboard-alerts")).toBeInTheDocument();
+  });
+
+  it("Next week: a starter on bye next week is amber with a Plan button; a bye further out is not 'next week'", async () => {
+    const bye = (week: number) => ({ ...FIXTURE.items[0], category: "watch", headline: "Bye Week Cover", supporting_context: "Bye Week Cover", destination: "waivers", route_player_id: "cd", route_player_name: "Cee Dee", route_player_position: "WR", route_player_team: "DAL", presentation: { bye_cover: { week, slot_label: "WR1" } } }) as unknown as DashboardResponse["items"][number];
+    const base: DashboardResponse = { ...FIXTURE, this_week: { mode: "in_season", week: 8, rows: [], next_action: null } };
+    const a = render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...base, items: [bye(9)] }} />);
+    const row = await screen.findByTestId("overview-nextWeek");
+    expect(row).toHaveTextContent("Dee on bye");
+    expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Plan");
+    expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", "/gm-plan/abc?name=Dynasty%20Overlords");
+    a.unmount();
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...base, items: [bye(11)] }} />);
+    expect(await screen.findByTestId("overview-nextWeek")).toHaveTextContent("No byes to cover");
+  });
+
+  it("when the server has nothing for Today (not connected) the rows stay, muted, with the reason", async () => {
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [], team_snapshot: null, reason: "no_sleeper_username_linked" }} />);
+    await screen.findByTestId("overview-rows");
+    expect(rowKeys()).toEqual(ROW_KEYS);
+    const waivers = screen.getByTestId("overview-waivers");
+    expect(waivers).toHaveTextContent(/Sleeper/);
+    expect(within(waivers).getByTestId("overview-state")).toHaveAttribute("data-state", "muted");
+    expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("Standings not available yet");
+  });
+
+  it("the sample league keeps the six rows and says News is off", () => {
+    render(<DashboardContent leagueId="abc" leagueName="Sample" data={FIXTURE} sample={{ onBlockedLink: () => {} }} />);
+    expect(rowKeys()).toEqual(ROW_KEYS);
+    expect(screen.getByTestId("overview-news")).toHaveTextContent("News is off in the sample league");
+  });
+
+  it("no collapsed module on Today is an empty header (module template rule)", async () => {
+    matchupMock([{ slot: "RB", start: player("s1", "Sam Ortiz", "RB"), over: player("o1", "Jordan Reyes", "RB", "Out"), over_reason: "ruled_out", gain: 11.2, locked: false }]);
     const { container } = render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
+    await screen.findByTestId("overview-lineup-toggle");
     expect(container.querySelectorAll('button[aria-expanded="false"]').length).toBeGreaterThan(1);
     expect(collapsedModuleProblems(container)).toEqual([]);
   });
