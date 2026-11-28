@@ -1,13 +1,12 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { DashboardAlerts } from "./DashboardAlerts";
-import { api, type AlertItem, type BriefingItem } from "@/lib/api";
+import type { AlertItem, AlertsResponse, BriefingItem } from "@/lib/api";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
-vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ session: { user: { id: "u1" } } }) }));
 
-function alert(key: string, read: boolean, over: Partial<AlertItem> = {}): AlertItem {
+function alert(key: string, over: Partial<AlertItem> = {}): AlertItem {
   return {
     title: `Alert ${key}`,
     link: null,
@@ -17,7 +16,7 @@ function alert(key: string, read: boolean, over: Partial<AlertItem> = {}): Alert
     event_type: "injury/status",
     speculative: false,
     alert_key: key,
-    read,
+    read: false,
     matched_player: `Player ${key}`,
     matched_player_id: `p-${key}`,
     matched_player_position: "RB",
@@ -29,54 +28,20 @@ function alert(key: string, read: boolean, over: Partial<AlertItem> = {}): Alert
   } as AlertItem;
 }
 
-describe("DashboardAlerts", () => {
-  it("shows the unread count as a badge on the Alerts heading", async () => {
-    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [alert("a", false), alert("b", false), alert("c", true)] });
-    render(<DashboardAlerts leagueId="L1" leagueName="League" />);
-    await waitFor(() => expect(screen.getByTestId("dashboard-alerts-count")).toHaveTextContent("2"));
-    expect(screen.getByTestId("dashboard-alerts")).toBeInTheDocument();
-    expect(document.getElementById("alerts")).not.toBeNull();
+const feed = (items: AlertItem[]): AlertsResponse => ({ ok: true, reason: "", items });
+
+// The News row on Today owns the newest-item line and its one action (DashboardContent.test.tsx); this panel is "all alerts".
+describe("DashboardAlerts (the full feed behind the News row)", () => {
+  it("lists every alert about the roster", () => {
+    render(<DashboardAlerts leagueId="L1" leagueName="League" userId="u1" data={feed([alert("a"), alert("b", { read: true })])} />);
+    const panel = screen.getByTestId("dashboard-alerts");
+    expect(panel).toHaveTextContent("Alert a");
+    expect(panel).toHaveTextContent("Alert b");
   });
 
-  it("has no badge when everything is read", async () => {
-    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [alert("c", true)] });
-    render(<DashboardAlerts leagueId="L1" leagueName="League" />);
-    await waitFor(() => expect(screen.getByTestId("dashboard-alerts")).toHaveTextContent("Alert c"));
-    expect(screen.queryByTestId("dashboard-alerts-count")).toBeNull();
-  });
-
-  it("renders a rostered starter's news as an action row (avatar, one line, Swap that opens the lineup planner)", async () => {
-    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [alert("a", false, { title: "Reyes ruled OUT", matched_player: "Jordan Reyes", matched_player_id: "p1" })] });
-    render(<DashboardAlerts leagueId="L1" leagueName="League" />);
-    const row = await screen.findByTestId("alert-row");
-    expect(row).toHaveTextContent("Reyes ruled OUT");
-    const button = within(row).getByTestId("alert-primary");
-    expect(button).toHaveTextContent("Swap");
-    expect(button).toHaveAttribute("href", expect.stringContaining("/matchup/L1?name=League&plan=all"));
-  });
-
-  it("never shows news with no rostered player behind it, and a bench player's news is a Read link", async () => {
-    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({
-      ok: true,
-      reason: "",
-      items: [
-        alert("league", false, { title: "League-wide headline", matched_player: null, matched_player_id: null, roster_relationship: null }),
-        alert("bench", false, { title: "Bench WR limited", roster_relationship: "bench", link: "https://example.com/story" }),
-      ],
-    });
-    render(<DashboardAlerts leagueId="L1" leagueName="League" />);
-    const rows = await screen.findAllByTestId("alert-row");
-    expect(rows).toHaveLength(1);
-    expect(screen.getByTestId("dashboard-alerts")).not.toHaveTextContent("League-wide headline");
-    expect(within(rows[0]).getByTestId("alert-primary")).toHaveTextContent("Read");
-    expect(within(rows[0]).getByTestId("alert-primary")).toHaveAttribute("href", "https://example.com/story");
-  });
-
-  it("folds the watchlist into All alerts", async () => {
-    vi.spyOn(api, "getLeagueAlerts").mockResolvedValue({ ok: true, reason: "", items: [alert("a", false, { title: "Reyes ruled OUT", matched_player: "Jordan Reyes", matched_player_id: "p1" })] });
+  it("folds the watchlist in above the feed", async () => {
     const watch = [{ category: "watch", headline: "Watchlist: D. Mason", reason: "Now a free agent", destination: "waivers", route_player_id: "p3", route_player_name: "D. Mason", route_player_position: "WR", route_player_team: "SF", route_player_tier: "starter", mentioned_players: [], recommendation_id: "w1" }] as unknown as BriefingItem[];
-    render(<DashboardAlerts leagueId="L1" leagueName="League" watchItems={watch} />);
-    fireEvent.click(await screen.findByTestId("alerts-see-all"));
+    render(<DashboardAlerts leagueId="L1" leagueName="League" userId="u1" data={feed([alert("a")])} watchItems={watch} />);
     expect(await screen.findByTestId("watchlist-alerts")).toBeInTheDocument();
   });
 });

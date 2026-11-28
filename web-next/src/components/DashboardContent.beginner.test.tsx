@@ -6,8 +6,8 @@ import { DashboardContent } from "./DashboardContent";
 import { api, type DashboardResponse } from "@/lib/api";
 import { experienceCopy } from "@/lib/experienceCopy";
 
-// The Alerts section fetches on its own and needs the auth context; it has its own test (DashboardAlerts.test.tsx).
-vi.mock("@/components/DashboardAlerts", () => ({ DashboardAlerts: () => <div data-testid="dashboard-alerts" /> }));
+// The full-feed panel behind the News row has its own test (DashboardAlerts.test.tsx).
+vi.mock("@/components/DashboardAlerts", () => ({ DashboardAlerts: () => <div data-testid="dashboard-alerts" />, ALERTS_SECTION_HASH: "alerts" }));
 
 vi.mock("@/context/ExperienceLevelContext", () => ({
   useExperienceCopy: () => experienceCopy("beginner"),
@@ -68,25 +68,25 @@ function expandHelp() {
 
 describe("DashboardContent for a beginner", () => {
   beforeEach(() => window.localStorage.clear());
-  it("keeps the Do this now help; the rank-term glossary moved with the rank bars to My Team", async () => {
+  it("keeps the This week help; the rank-term glossary lives with the rank bars on My Team", async () => {
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    await screen.findByTestId("today-tiles");
+    await screen.findByTestId("overview-playoffs");
     expandHelp();
-    // The snapshot strip is one link (no "?" in it); the rank glossary lives on My Team.
-    expect(screen.getByLabelText("Team summary").querySelectorAll("[data-info-mark]")).toHaveLength(0);
+    // The Playoffs row is a plain row (no "?" in it); the rank glossary lives on My Team.
+    expect(screen.getByTestId("overview-playoffs").querySelectorAll("[data-info-mark]")).toHaveLength(0);
     expect(screen.queryByText(/What "This season" means/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^Today lists the roster moves/)).toBeInTheDocument(); // the Do this now help
+    expect(screen.getByText(/^This week checks six things at a glance/)).toBeInTheDocument(); // the This week help
   });
 
-  it("tells a beginner no move is needed when nothing is urgent", async () => {
+  it("tells a beginner no move is needed when no row needs action", async () => {
     const quiet: DashboardResponse = { ...FIXTURE, items: [], entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 } };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={quiet} />);
-    await screen.findByText("Nothing needs you this week");
+    await screen.findByText("No adds worth it");
     expandHelp();
     expect(screen.getByText(/No move is needed right now/)).toBeInTheDocument();
   });
 
-  it("explains trades to a beginner on the Do this now \"?\" when a trade row is in it; the stance line moved off Today (GM Plan owns it)", async () => {
+  it("explains trades to a beginner on the This week \"?\" when the Trades row has an idea; the stance line moved off Today (GM Plan owns it)", async () => {
     const withIdea: DashboardResponse = {
       ...FIXTURE,
       items: [
@@ -103,9 +103,9 @@ describe("DashboardContent for a beginner", () => {
       ],
     };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={withIdea} />);
-    await screen.findByTestId("decision-trade");
+    await screen.findByText("Get a QB from Team Iron");
     expandHelp();
-    expect(screen.getByText(/who you give, who you get/)).toBeInTheDocument(); // the Do this now "?" carries the trade explainer
+    expect(screen.getByText(/who you give, who you get/)).toBeInTheDocument(); // the This week "?" carries the trade explainer
     expect(screen.queryByTestId("dashboard-stance-line")).not.toBeInTheDocument();
   });
 });

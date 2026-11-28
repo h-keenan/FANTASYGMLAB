@@ -194,6 +194,7 @@ export const MIRRORED = [
   "tapForWhyContent.ts",
   "teamStatus.ts",
   "todayView.ts",
+  "todayOverview.ts",
   "useDelayedFlag.ts",
   "useSimLeagueRosters.ts",
   "valueHistoryPresentation.ts",

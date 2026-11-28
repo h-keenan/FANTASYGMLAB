@@ -79,7 +79,7 @@ async function visit(ctx, cold, label) {
   // Players, Waivers, Trades, Sim Home): <main> has real text and no skeleton (aria-busy) region left.
   const isToday = (process.env.PAGE || PAGE).startsWith("/dashboard");
   await page.waitForFunction((today) => today
-    ? document.querySelector('[data-testid="today-tiles"], [data-testid="today-matchup"], [data-testid="compact-summary"]') && !document.querySelector("main[aria-busy='true']")
+    ? document.querySelector('[data-testid="today-overview"], [data-testid="today-matchup"], [data-testid="compact-summary"]') && !document.querySelector("main[aria-busy='true']")
     : document.querySelector("main") && document.querySelector("main").innerText.trim().length > 150 && !document.querySelector("main [aria-busy='true'], main[aria-busy='true']"), isToday, { timeout: Number(process.env.WAIT_MS || 60000) }).catch(async () => { console.log("TIMEOUT", await page.evaluate(() => [...document.querySelectorAll("[data-testid]")].map((e) => e.getAttribute("data-testid")).slice(0, 12).join(",") + " busy=" + document.querySelector("main")?.getAttribute("aria-busy") + " path=" + location.pathname + " main=" + (document.querySelector("main")?.innerText || "").replace(/\s+/g, " ").slice(0, 160))); await page.screenshot({ path: "/private/tmp/claude-501/s/timeout.png" }); });
   const usefulMs = Date.now() - t0;
   await sleep(800);

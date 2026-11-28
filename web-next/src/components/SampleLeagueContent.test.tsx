@@ -29,11 +29,12 @@ describe("SampleLeagueContent", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     render(<SampleLeagueContent />);
     expect(screen.getByTestId("sample-dashboard")).toBeTruthy();
-    // Today hero with a top priority, rank strip, watchlist, team snapshot.
-    expect(screen.getByRole("heading", { name: /Do this now/ })).toBeTruthy();
+    // Today: the six-row This week overview (lineup, waivers, trades, news, next week, playoffs) and the top priority.
+    expect(screen.getByRole("heading", { name: "This week" })).toBeTruthy();
+    expect(screen.getByTestId("overview-rows").children).toHaveLength(6);
     expect(screen.getAllByText(/Sell Casey Placeholder/).length).toBeGreaterThan(0);
-    // The snapshot strip (Standing / Playoffs / Team rank) is one link to My Team (inert in the sample).
-    expect(screen.getByTestId("today-tiles")).toBeTruthy();
+    // Standing and playoff odds live in the Playoffs row (its My Team shortcut is inert in the sample).
+    expect(screen.getByTestId("overview-playoffs")).toBeTruthy();
     // League activity moved to the League tab: the sample Today no longer carries it.
     expect(screen.queryByTestId("league-pulse-card")).toBeNull();
     expect(screen.getByTestId("sample-banner")).toBeTruthy();
@@ -43,7 +44,7 @@ describe("SampleLeagueContent", () => {
   it("blocks Dashboard links in the sample and explains why", () => {
     render(<SampleLeagueContent />);
     expect(screen.queryByTestId("sample-blocked")).toBeNull();
-    fireEvent.click(screen.getByRole("link", { name: "Open the full GM Plan" }));
+    fireEvent.click(screen.getByTestId("overview-see-all"));
     expect(screen.getByTestId("sample-blocked").textContent).toContain("Connect your league");
   });
 
