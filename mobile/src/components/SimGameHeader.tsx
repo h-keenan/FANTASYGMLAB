@@ -41,7 +41,15 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
             testID="sim-team-chip"
           >
             <SimTeamLogo name={you.name} size='chip' />
-            <AppText style={styles.chipName}>{you.name}</AppText>
+            <View style={styles.chipText}>
+              <AppText style={styles.chipName}>{you.name}</AppText>
+              {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}
+              <AppText style={styles.chipSub} testID="game-heading">
+                <AppText style={[styles.chipSub, { color: colors.accent }]}>{simCompactWeek(game)}</AppText>
+                {season ? <AppText style={styles.chipSub} testID="dynasty-progress">{`  ${season}`}</AppText> : null}
+                {`  ${simFmtRecord(you)}`}
+              </AppText>
+            </View>
           </Pressable>
         ) : drafting ? (
           // The draft room's immersive minimal chrome: back + title on ONE line, no ribbon row under it.
@@ -57,22 +65,6 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
           <Ionicons name="ellipsis-horizontal" size={20} color={colors.textSecondary} />
         </Pressable>
       </View>
-      {/* The glanceable ribbon (UI pass 7): week, season, record. One 52px row above it, like the Desk header. */}
-      {drafting ? null : <View style={styles.ribbon}>
-        <View style={[styles.ribbonChip, { borderColor: colors.accent }]}>
-          <AppText style={[styles.ribbonText, { color: colors.accent }]} testID="game-heading">{simCompactWeek(game)}</AppText>
-        </View>
-        {season ? (
-          <View style={styles.ribbonChip}>
-            <AppText style={styles.ribbonText} testID="dynasty-progress">{season}</AppText>
-          </View>
-        ) : null}
-        {showTeam && you ? (
-          <View style={styles.ribbonChip}>
-            <AppText style={styles.ribbonText}>{simFmtRecord(you)}</AppText>
-          </View>
-        ) : null}
-      </View>}
     </View>
   );
 }
@@ -108,9 +100,6 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.xs },
     bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 52 },
-    ribbon: { flexDirection: 'row', gap: spacing.sm, paddingBottom: spacing.xs },
-    ribbonChip: { minHeight: 28, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset, justifyContent: 'center' },
-    ribbonText: { fontSize: 12.5, fontWeight: '800', color: colors.textSecondary },
     icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     week: { flexGrow: 1, flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
     season: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
@@ -129,7 +118,9 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.glassInset,
     },
-    chipName: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    chipText: { flex: 1, minWidth: 0 },
+    chipSub: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+    chipName: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     statusChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1 },
     statusLabel: { fontSize: 12.5, fontWeight: '700' },

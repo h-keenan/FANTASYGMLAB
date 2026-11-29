@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimGlyph } from "@/components/SimGlyph";
-import { ribbonCollapsed } from "@/lib/appHeader";
 import { simStatusChips, simCompactSeason, simCompactWeek } from "@/lib/bottomNav";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import { simFmtRecord, type SimGame } from "@/lib/simGame";
@@ -14,31 +13,16 @@ export const SIM_ICON_STYLE = { width: "var(--touch-target-min)", height: "var(-
 
 /**
  * The phone game header, on the same V2 anatomy as the Desk shell header (UI pass 7, docs/audits/2026-11-header-rewrite.md): ONE 52px row (back
- * to All games, your team as a tappable crest chip whose name wraps and never truncates, the bell, search, the game menu) plus a ribbon of
- * glanceable chips (week, season, record) that folds away after 24px of scroll. It used to be 97px at every width (an icon row plus a
- * full-width team row). Phones only (md:hidden); desktop keeps its own header. Mobile twin: mobile/src/components/SimGameHeader.tsx.
+ * to All games, your team as a tappable crest chip whose name wraps and never truncates, with the week, season and record as its second
+ * line, the bell, search, the game menu). The glance chips used to be a ribbon row of their own under it; merged, the game chrome is one bar. Phones only (md:hidden); desktop keeps its own header. Mobile twin: mobile/src/components/SimGameHeader.tsx.
  */
 export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: SimGame; onHub: () => void; onTeam: (teamId: string) => void; onMore: () => void; bell?: ReactNode }) {
   const you = game.you;
   const season = simCompactSeason(game.dynasty);
   const drafting = game.phase === "draft";
   const showTeam = Boolean(you) && !drafting;
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    let was = false;
-    const onScroll = () => {
-      const next = ribbonCollapsed(window.scrollY, was);
-      if (next !== was) {
-        was = next;
-        setCollapsed(next);
-      }
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
   return (
-    <header className="sim-game-header md:hidden" data-testid="sim-game-header" data-collapsed={collapsed ? "true" : "false"}>
+    <header className="sim-game-header md:hidden" data-testid="sim-game-header">
       <div className="sim-game-header-row">
         <button type="button" className={SIM_ICON_BTN} style={SIM_ICON_STYLE} onClick={onHub} aria-label="Back to all games">
           <svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -48,7 +32,15 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
         {showTeam && you ? (
           <button type="button" className="sim-team-chip" onClick={() => you.team_id && onTeam(you.team_id)} data-testid="sim-team-chip">
             <SimTeamLogo name={you.name} size="chip" />
-            <span className="min-w-0 flex-1 break-words text-sm font-extrabold leading-tight">{you.name}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="break-words text-sm font-extrabold leading-tight">{you.name}</span>
+              {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.6875rem] font-bold leading-tight" style={{ color: "var(--color-text-secondary)" }}>
+                <span style={{ color: "var(--color-accent)" }} data-testid="game-heading-phone">{simCompactWeek(game)}</span>
+                {season ? <span data-testid="dynasty-progress-phone" title="Season">{season}</span> : null}
+                <span>{simFmtRecord(you)}</span>
+              </span>
+            </span>
             <span className="sr-only">. Your team, open team</span>
           </button>
         ) : drafting ? (
@@ -72,15 +64,6 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
           </svg>
         </button>
       </div>
-      {drafting ? null : <div className="shell-header-ribbon" role="group" aria-label="This game at a glance">
-        <div className="shell-header-ribbon-inner" tabIndex={0}>
-          <h2 className="shell-header-chip" style={{ color: "var(--color-accent)" }} data-testid="game-heading-phone">{simCompactWeek(game)}</h2>
-          {season ? (
-            <span className="shell-header-chip" style={{ color: "var(--color-text-secondary)" }} data-testid="dynasty-progress-phone" title="Season">{season}</span>
-          ) : null}
-          {showTeam && you ? <span className="shell-header-chip" style={{ color: "var(--color-text-secondary)" }}>{simFmtRecord(you)}</span> : null}
-        </div>
-      </div>}
     </header>
   );
 }

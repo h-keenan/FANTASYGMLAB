@@ -1561,6 +1561,15 @@ export function simGamePreviewLine(preview: SimGamePreview | null | undefined): 
   return "1 free season: the draft, every week, the playoffs and your final grade.";
 }
 
+/**
+ * The gold "1 free season" strip is shown ONCE per game view: on the home tab (and in the draft, which has no tabs), not repeated
+ * over Team / Players / League / Trades. A paywalled game keeps it everywhere: that line says why Advance is locked.
+ */
+export function simPreviewBannerVisible(preview: SimGamePreview | null | undefined, tab: string, stage: string | null): boolean {
+  if (!simGamePreviewLine(preview)) return false;
+  return preview?.paywalled === true || tab === "home" || stage === "draft";
+}
+
 
 // ---------------------------------------------------------------------------
 // Advance blockers

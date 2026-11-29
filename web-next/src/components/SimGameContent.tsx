@@ -123,6 +123,7 @@ import {
   type SimToResponse,
   simSeasonText,
   simGatePreview,
+  simPreviewBannerVisible,
 } from "@/lib/simGame";
 import { simScrollKey, simShouldScrollTop } from "@/lib/simScroll";
 import { simToProgressLabel, simToRemaining } from "@/lib/simTo";
@@ -1098,7 +1099,7 @@ function GameScreen({
         <SimNotificationBell notif={notif} onOpenTab={onTab} />
       </div>
 
-      <SimPreviewBanner preview={preview} />
+      {simPreviewBannerVisible(preview, flow.tab, stage) ? <SimPreviewBanner preview={preview} /> : null}
       {flow.paywall ? <PaywallCard flow={flow} onDismiss={onDismissPaywall} /> : null}
       <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={clearNotice} />
       {inSeason && !recap && !paywalled && warnings.length > 0 ? (

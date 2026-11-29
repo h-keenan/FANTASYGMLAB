@@ -39,6 +39,7 @@ import {
   simGamePaywalled,
   simGatePreview,
   simGamePreviewLine,
+  simPreviewBannerVisible,
   simHeadshotId,
   simPlayerInitials,
   simPlayerSubline,
@@ -892,5 +893,17 @@ describe("simPickSlotText", () => {
     expect(simPickSlotText({ season: 2027, round: 4, slot: 8 })).toBe("2027 · 4.08");
     expect(simPickSlotText({ round: 4, slot: 8 })).toBe("R4 P8");
     expect(simPickLabelText({ id: "pick:2027:4:8" })).not.toMatch(/pick:/);
+  });
+});
+
+describe("simPreviewBannerVisible", () => {
+  const playing = { paywalled: false } as unknown as Parameters<typeof simGamePreviewLine>[0];
+  const locked = { paywalled: true } as unknown as Parameters<typeof simGamePreviewLine>[0];
+  it("shows the free-season strip on the home tab and in the draft only; a paywalled game keeps it on every tab", () => {
+    expect(simPreviewBannerVisible(playing, "home", "week")).toBe(true);
+    expect(simPreviewBannerVisible(playing, "team", "draft")).toBe(true);
+    for (const tab of ["team", "players", "trades", "league"]) expect(simPreviewBannerVisible(playing, tab, "week")).toBe(false);
+    expect(simPreviewBannerVisible(locked, "team", "week")).toBe(true);
+    expect(simPreviewBannerVisible(null, "home", "week")).toBe(false);
   });
 });

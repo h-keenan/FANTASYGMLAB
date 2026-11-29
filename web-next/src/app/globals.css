@@ -4539,7 +4539,6 @@ main > header:has(> h1.sr-only:only-child) {
 }
 /* One 52px row (back, team chip, bell, search, menu) plus the ribbon (week, season, record) that folds on scroll: the Desk header anatomy. */
 .sim-game-header-row { display: flex; align-items: center; gap: 0.25rem; min-height: var(--bar-header-height); min-width: 0; }
-.sim-game-header[data-collapsed="true"] .shell-header-ribbon { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 .sim-team-chip {
   display: inline-flex;
   min-width: 0;
