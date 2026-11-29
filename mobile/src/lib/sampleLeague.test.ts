@@ -28,7 +28,7 @@ test('sample roster ids are unique', () => {
 test('sample Today model is fully populated: no unavailable tile, a matchup line, faces, a drop pair and trade face stacks', async () => {
   const { sampleTodayModel } = await import('./sampleDashboard.ts');
   const { line, overview, move } = sampleTodayModel(1_800_000_000_000);
-  assert.equal(line.opponentName, 'Mock Mavericks');
+  assert.equal(line.opponentName, 'Example Eagles');
   assert.equal(line.winPercent, 62);
   assert.match(move.text, /^Start .* over /);
   const by = Object.fromEntries(overview.rows.map((r) => [r.key, r]));

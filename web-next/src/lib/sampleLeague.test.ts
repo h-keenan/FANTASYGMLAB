@@ -46,7 +46,7 @@ describe("sampleLeague", () => {
 
   it("builds a fully populated sample Today: matchup line, lineup faces, drop pair, trade face stacks, no unavailable tile", () => {
     const { line, overview, move } = sampleTodayModel(1_800_000_000_000);
-    expect(line.opponentName).toBe("Mock Mavericks");
+    expect(line.opponentName).toBe("Example Eagles");
     expect(line.winPercent).toBe(62);
     expect(move.text).toMatch(/^Start .* over /);
     const by = Object.fromEntries(overview.rows.map((r) => [r.key, r]));

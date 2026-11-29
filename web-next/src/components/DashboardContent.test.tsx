@@ -334,7 +334,7 @@ describe("DashboardContent", () => {
     render(<DashboardContent leagueId="abc" leagueName="Sample" data={FIXTURE} sample={{ onBlockedLink: () => {} }} />);
     expect(rowKeys()).toEqual(ROW_KEYS);
     const hero = screen.getByTestId("today-matchup");
-    expect(hero).toHaveTextContent("Mock Mavericks");
+    expect(hero).toHaveTextContent("Example Eagles");
     expect(hero).toHaveTextContent("62% to win");
     expect(screen.getByTestId("today-matchup-move")).toHaveTextContent("Start Taylor Exampleton over Morgan Testwell");
     expect(within(screen.getByTestId("overview-lineup")).getByTestId("overview-faces").children.length).toBeGreaterThan(1);
@@ -346,7 +346,7 @@ describe("DashboardContent", () => {
     const trades = screen.getByTestId("overview-trades");
     expect(trades).toHaveTextContent("Team Placeholder");
     expect(within(trades).getAllByTestId("overview-faces")).toHaveLength(2);
-    expect(screen.getByTestId("overview-news")).toHaveTextContent("snap share");
+    expect(screen.getByTestId("overview-news")).toHaveTextContent("Snap share");
     expect(screen.getByTestId("overview-nextWeek")).toHaveTextContent("1");
     // Nothing reads as unavailable or switched off, and every tile stays labelled sample through the page note.
     for (const key of ROW_KEYS) expect(screen.getByTestId(`overview-${key}`)).not.toHaveTextContent(/unavailable|is off/i);

@@ -235,7 +235,7 @@ export const SAMPLE_PULSE_TEAMS: SamplePulseTeam[] = [
 // ---------------------------------------------------------------------------
 
 export const SAMPLE_TODAY = {
-  opponent: { name: "Mock Mavericks", record: "3-3" },
+  opponent: { name: "Example Eagles", record: "3-3" },
   winPercent: 62,
   myProjected: 118.4,
   opponentProjected: 109.7,
@@ -247,9 +247,9 @@ export const SAMPLE_TODAY = {
     add: { id: "w1", name: "Pat Handcuffer", position: "RB", team: "SMP" },
     dropId: "s6",
     bid: "Bid $3\u2013$6",
-    reason: "Sample reasoning: backup to Riley Demoway, who carries most of the RB workload.",
+    reason: "Sample: Riley Demoway's backup",
   },
   trade: { gain: 14 },
-  news: { title: "Taylor Exampleton's snap share is climbing (sample)", playerId: "s5", publishedAgoSeconds: 7200 },
+  news: { title: "Snap share climbing (sample)", playerId: "s5", publishedAgoSeconds: 7200 },
   bye: { week: SAMPLE_DASHBOARD_WEEK + 1, playerId: "s7", slot: "TE" },
 } as const;

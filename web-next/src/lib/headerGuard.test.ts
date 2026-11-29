@@ -67,15 +67,17 @@ describe("header guard", () => {
     expect(read(APP, "lib/useScreenHeaderTitle.tsx")).toContain("headerTitleFor");
   });
 
-  it("the Sim game header is one 52px row plus a folding ribbon (web and app), never the old two-row 97px block", () => {
+  it("the Sim game header is ONE 52px row with week / season / record merged into the team chip (web and app): no ribbon row, never the old two-row 97px block", () => {
     const web = read(WEB, "components/SimGameHeader.tsx");
     expect(web).toContain("sim-game-header-row");
-    expect(web).toContain("ribbonCollapsed");
+    expect(web).not.toContain("shell-header-ribbon");
+    expect(web).toContain("game-heading-phone");
     const css = read(WEB, "app/globals.css");
     expect(css).toMatch(/\.sim-game-header \{[^}]*flex-direction: column/);
     expect(css).not.toMatch(/\.sim-game-header \{[^}]*flex-wrap: wrap/);
     const app = read(APP, "components/SimGameHeader.tsx");
-    expect(app).toContain("ribbon");
+    expect(app).not.toContain("styles.ribbon");
+    expect(app).toContain("simCompactWeek");
     expect(app).not.toMatch(/width: '100%'/);
   });
 });
