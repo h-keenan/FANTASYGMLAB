@@ -121,7 +121,7 @@ export function Tile({
           </span>
         </div>
       ) : (
-        <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col justify-start gap-1.5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">{children}</div>
+        <div className={`pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col ${span === 2 ? "justify-center" : "justify-start"} gap-1.5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}>{children}</div>
       )}
     </div>
   );
