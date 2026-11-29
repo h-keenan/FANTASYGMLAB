@@ -330,10 +330,34 @@ describe("DashboardContent", () => {
     expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("Standings not available yet");
   });
 
-  it("the sample league keeps the six rows and says News is off", () => {
+  it("the sample league's Today is fully populated from the fictional fixtures: matchup hero, lineup faces, playoffs ring, waiver add + drop, trade faces, news, next week", () => {
     render(<DashboardContent leagueId="abc" leagueName="Sample" data={FIXTURE} sample={{ onBlockedLink: () => {} }} />);
     expect(rowKeys()).toEqual(ROW_KEYS);
-    expect(screen.getByTestId("overview-news")).toHaveTextContent("News is off in the sample league");
+    const hero = screen.getByTestId("today-matchup");
+    expect(hero).toHaveTextContent("Mock Mavericks");
+    expect(hero).toHaveTextContent("62% to win");
+    expect(screen.getByTestId("today-matchup-move")).toHaveTextContent("Start Taylor Exampleton over Morgan Testwell");
+    expect(within(screen.getByTestId("overview-lineup")).getByTestId("overview-faces").children.length).toBeGreaterThan(1);
+    expect(screen.getByTestId("overview-lineup")).toHaveTextContent("starters active");
+    expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("3rd");
+    const waivers = screen.getByTestId("overview-waivers");
+    expect(waivers).toHaveTextContent("Pat Handcuffer");
+    expect(within(waivers).getByTestId("overview-drop")).toHaveTextContent("Testwell");
+    const trades = screen.getByTestId("overview-trades");
+    expect(trades).toHaveTextContent("Team Placeholder");
+    expect(within(trades).getAllByTestId("overview-faces")).toHaveLength(2);
+    expect(screen.getByTestId("overview-news")).toHaveTextContent("snap share");
+    expect(screen.getByTestId("overview-nextWeek")).toHaveTextContent("1");
+    // Nothing reads as unavailable or switched off, and every tile stays labelled sample through the page note.
+    for (const key of ROW_KEYS) expect(screen.getByTestId(`overview-${key}`)).not.toHaveTextContent(/unavailable|is off/i);
+    for (const key of ROW_KEYS) expect(screen.getByTestId(`overview-${key}`).getAttribute("data-tile-mode")).toBe("full");
+  });
+
+  it("sample links are inert: a tap on one reports the 'connect your league' prompt instead of navigating", () => {
+    const blocked = vi.fn();
+    render(<DashboardContent leagueId="abc" leagueName="Sample" data={FIXTURE} sample={{ onBlockedLink: blocked }} />);
+    fireEvent.click(screen.getByTestId("overview-see-all"));
+    expect(blocked).toHaveBeenCalledTimes(1);
   });
 
   it("no collapsed module on Today is an empty header (module template rule)", async () => {

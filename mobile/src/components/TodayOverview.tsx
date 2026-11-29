@@ -20,7 +20,7 @@ import { trackUse } from '../lib/analytics';
 import type { DecisionSwap } from '../lib/decisionQueue';
 import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
-import type { OverviewAction, OverviewDetail, OverviewKey, OverviewPlayer, OverviewRow, TodayOverview as Overview } from '../lib/todayOverview';
+import { isQuietRow, quietLine, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
 
 function ref(p: OverviewPlayer) {
@@ -298,6 +298,8 @@ export default function TodayOverview({
         kicker={r.key === 'waivers' ? 'Waiver add' : r.label}
         state={r.state}
         span={slot.span}
+        quiet={isQuietRow(r)}
+        summary={quietLine(r)}
         testID={`overview-${r.key}`}
         label={`${r.label}: ${r.status}`}
         onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}

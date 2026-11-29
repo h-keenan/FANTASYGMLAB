@@ -1,6 +1,6 @@
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import dynamic from "next/dynamic";
-import type { MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 
 import type { DashboardResponse, LeagueTeamRankingsResponse } from "@/lib/api";
 import { GuillotineCard, useGuillotineState } from "@/components/GuillotineCard";
@@ -18,6 +18,7 @@ import { notReadyReasonMessage } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
+import { sampleTodayModel } from "@/lib/sampleDashboard";
 import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor } from "@/lib/todayOverview";
 
 // Below-the-fold and conditional modules load as their own chunks (after the above-the-fold content has hydrated), so they are not
@@ -100,7 +101,10 @@ export function DashboardContent({
   // The Decision Queue (lib/decisionQueue.ts): ONE ranked, deduped list of what needs a decision (lineup swaps, waivers,
   // deadline, injuries, draft events). Until the matchup read has settled the queue is a skeleton, so nothing moves when
   // the lineup problems land.
-  const matchupLine = buildTeamStatusMatchup(teamStatus.matchup);
+  // The sample league's Today runs the same models over fictional fixtures (lib/sampleDashboard.ts sampleTodayModel).
+  const [sampleToday] = useState(() => (sample ? sampleTodayModel() : null));
+  const settled = sample ? true : teamStatus.settled;
+  const matchupLine = sampleToday ? sampleToday.line : buildTeamStatusMatchup(teamStatus.matchup);
   const waiverRead = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items);
   const queue = buildDecisionQueue({
     now: new Date(),
@@ -116,7 +120,7 @@ export function DashboardContent({
     injuredStarters: snapshot?.injured_starters ?? null,
   });
   // Holds the place only while the overview's lineup row would otherwise read "all starters active" before the matchup has said otherwise.
-  const queuePending = !sample && !teamStatus.settled && queue.total === 0;
+  const queuePending = !sample && !settled && queue.total === 0;
   // The glance modules read the standing / odds / rooms models once; each fact lives in exactly one module.
   const standing = buildTeamStatusStanding({
     snapshot,
@@ -137,7 +141,8 @@ export function DashboardContent({
     : tradeHubHref;
 
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === "lineup")?.swaps);
-  const move = bestMove ? { text: bestMove.text, href: swapHref(bestMove.swap, leagueId, leagueName) } : null;
+  const shownMove = sampleToday ? sampleToday.move : bestMove;
+  const move = shownMove ? { text: shownMove.text, href: swapHref(shownMove.swap, leagueId, leagueName) } : null;
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
   const alerts = useTodayAlerts(leagueId, userId ?? "", !sample);
@@ -146,18 +151,18 @@ export function DashboardContent({
   const waiverDecision = queue.all.find((d) => d.kind === "waiver") ?? null;
   const matchupLoaded = Boolean(matchupLine);
   // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
-  const overview = buildTodayOverview({
+  const overview = sampleToday ? sampleToday.overview : buildTodayOverview({
     unavailable: notReady,
     lineup: {
-      known: teamStatus.settled && matchupLoaded,
-      unavailableReason: sample ? null : !teamStatus.settled ? "Reading your lineup" : teamStatus.matchup?.reason ? "No lineup to check right now" : "Lineup unavailable right now",
+      known: settled && matchupLoaded,
+      unavailableReason: !settled ? "Reading your lineup" : teamStatus.matchup?.reason ? "No lineup to check right now" : "Lineup unavailable right now",
       swaps: lineupDecision?.swaps ?? [],
       openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
       roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
     waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
-    news: { items: alerts.items, unavailableReason: sample ? "News is off in the sample league" : alerts.unavailable, nowMs: new Date().getTime() },
+    news: { items: alerts.items, unavailableReason: alerts.unavailable, nowMs: new Date().getTime() },
     nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
     playoffs: { standing, teamRank: snapshot && snapshot.power_rank != null ? { value: formatRank(snapshot.power_rank, snapshot.power_rank_tied), of: teams && teams.length > 1 ? teams.length : null } : null },
     decisions: queue.all,
@@ -203,7 +208,7 @@ export function DashboardContent({
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
-      {!teamStatus.settled ? (
+      {!settled ? (
         <div aria-busy="true" data-testid="team-status-hero-loading">
           <SkeletonTodayHero />
         </div>

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { sampleDashboardResponse, sampleTeamRankings } from "./sampleDashboard";
+import { sampleDashboardResponse, sampleTeamRankings, sampleTodayModel } from "./sampleDashboard";
 import {
   SAMPLE_DASHBOARD_ITEMS,
   SAMPLE_PULSE_TEAMS,
@@ -42,6 +42,23 @@ describe("sampleLeague", () => {
     expect(data.team_snapshot?.power_rank).toBe(3);
     expect(data.entitlement.hidden_count).toBe(0);
     expect((await sampleTeamRankings()).teams.length).toBeGreaterThan(2);
+  });
+
+  it("builds a fully populated sample Today: matchup line, lineup faces, drop pair, trade face stacks, no unavailable tile", () => {
+    const { line, overview, move } = sampleTodayModel(1_800_000_000_000);
+    expect(line.opponentName).toBe("Mock Mavericks");
+    expect(line.winPercent).toBe(62);
+    expect(move.text).toMatch(/^Start .* over /);
+    const by = Object.fromEntries(overview.rows.map((r) => [r.key, r]));
+    expect(by.lineup.faces.length).toBeGreaterThan(1);
+    expect(by.playoffs.ring).not.toBeNull();
+    expect(by.waivers.players).toHaveLength(1);
+    expect(by.waivers.drop).not.toBeNull();
+    expect(by.trades.give.length).toBeGreaterThan(0);
+    expect(by.trades.get.length).toBeGreaterThan(0);
+    expect(by.news.players).toHaveLength(1);
+    expect(by.nextWeek.big).toBeTruthy();
+    for (const r of overview.rows) expect(r.status).not.toMatch(/unavailable|is off/i);
   });
 
   it("stays identical to the mobile copy", () => {
