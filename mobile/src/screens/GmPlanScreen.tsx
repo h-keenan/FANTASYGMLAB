@@ -569,7 +569,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             {roster.length > 0 ? (
               <CompactModule
                 id="gmplan.overview.core"
-                title="Protected core"
+                title="Protected Core"
                 icon="core"
                 tone="success"
                 value={protectedRows.length > 0 ? String(protectedRows.length) : undefined}

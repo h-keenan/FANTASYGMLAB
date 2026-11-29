@@ -794,7 +794,7 @@ export function GmPlanContent({
           {myTeam && leagueId && !noRoster ? (
             <CompactModule
               id="gmplan.overview.core"
-              title="Protected core"
+              title="Protected Core"
               icon="core"
               tone="success"
               value={protectedRows.length > 0 ? String(protectedRows.length) : undefined}

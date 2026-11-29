@@ -59,8 +59,6 @@ export const ALLOWED = {
   "web-next/src/lib/useSimCelebrations.ts": "device: animation toggle",
   "mobile/src/lib/useSimCelebrationsNative.ts": "device: animation toggle",
   "web-next/src/lib/useShellNav.ts": "device: navigation style",
-  "web-next/src/components/Collapsible.tsx": "device: section expanded state",
-  "mobile/src/components/Collapsible.tsx": "device: section expanded state",
   "web-next/src/components/ui/CompactModule.tsx": "device: module expanded state",
   "mobile/src/components/CompactModule.tsx": "device: module expanded state",
   "web-next/src/components/ui/PillOrb.tsx": "device: orb coachmark seen",
