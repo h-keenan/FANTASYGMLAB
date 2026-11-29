@@ -135,27 +135,26 @@ function expandRows() {
   for (const btn of Array.from(document.querySelectorAll("[data-testid^=roster-row] button[aria-expanded=false]"))) fireEvent.click(btn);
 }
 
+/** Open a Bench / IR / Taxi / IDP / Keepers row of the grouped roster list. */
 function open(title: string) {
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${title}:`) }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${title}[ ,]`) }));
 }
 
 beforeEach(() => window.localStorage.clear());
 
 describe("MyTeamContent need links", () => {
-  it("offers Waivers and Trade Hub under Team analysis when there is a real need", () => {
+  it("offers one primary action for the biggest need plus Trade ideas when there is a real need", () => {
     render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
-    open("Team analysis");
-    expect(screen.getByRole("link", { name: /Find a waiver add/ })).toHaveAttribute("href", "/waivers/L1?name=Dynasty%20Overlords");
-    expect(screen.getByRole("link", { name: /See trade ideas/ })).toHaveAttribute("href", "/trade-hub/L1?name=Dynasty%20Overlords");
+    expect(screen.getByRole("link", { name: "Find a WR" })).toHaveAttribute("href", "/waivers/L1?name=Dynasty%20Overlords");
+    expect(screen.getByRole("link", { name: "Trade ideas" })).toHaveAttribute("href", "/trade-hub/L1?name=Dynasty%20Overlords");
+    expect(screen.getByTestId("biggest-need")).toHaveTextContent("Biggest need: WR");
   });
 
-  it("makes every Team Snapshot tile a link to the rank board that explains it, Avg Age included", () => {
+  it("makes the hero chips and rank bars links to the rank board that explains them, Avg Age included", () => {
     render(<MyTeamContent leagueId="L1" leagueName="My League" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
-    // The compact tiles are links without expanding anything.
     expect(screen.getByRole("link", { name: /Record.*open your league standing/ })).toHaveAttribute("href", "/league-rankings/L1?name=My%20League#your-standing");
-    expect(screen.getByRole("link", { name: /Bench Strength.*Bench Depth rankings/ })).toBeInTheDocument();
-    // Average age is in the expanded body now (no Age tile): open the module, then its line links to the Roster Age board.
-    fireEvent.click(screen.getByTestId("stat-strip-team.snapshot").querySelector("button[aria-controls]") as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: /^Rank bars/ }));
+    expect(screen.getByRole("link", { name: /Bench.*Bench Depth rankings/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Average age.*open the Roster Age rankings/ })).toHaveAttribute("href", "/league-rankings/L1?name=My%20League#board-age");
   });
 
@@ -167,25 +166,29 @@ describe("MyTeamContent need links", () => {
 
   it("shows no links without a league id", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
-    expect(screen.queryByRole("link", { name: /Find a waiver add/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Find a WR/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Trade ideas" })).toBeNull();
   });
 });
 
-describe("MyTeamContent Team Snapshot (one tile set: the app's analytics merged in)", () => {
-  it("has one set of tiles incl. Draft Capital, links to the boards, and the archetype read when opened", () => {
+describe("MyTeamContent hero and rank bars", () => {
+  it("has a small hero with Record, Draft capital and Long term chips, and no Holes/Injured cards or 6-tile snapshot", () => {
     const ranking = { ...TEAM_RANKING, archetype_explanation: "Built to win now.", archetype_strengths: ["RB depth"], archetype_risks: ["Thin at TE"], archetype_recommendations: ["Add a TE"], trade_tendency: "Buyer", trade_tendency_buy_count: 3, trade_tendency_sell_count: 1 };
     render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={ranking} leagueSize={10} />);
-    expect(screen.queryByTestId("team-analytics")).toBeNull();
-    const snapshot = screen.getByTestId("stat-strip-team.snapshot");
-    for (const label of [/Record/, /Draft Capital/, /Starter/, /Bench/]) expect(snapshot).toHaveTextContent(label);
-    // Six tiles (2x3), no Age tile: average age lives in the expanded body.
-    expect(within(snapshot).getByTestId("stat-strip-tiles").children).toHaveLength(6);
-    expect(within(snapshot).getAllByRole("link").some((a) => (a.getAttribute("href") ?? "").includes("draft_capital"))).toBe(true);
-    fireEvent.click(snapshot.querySelector("button[aria-controls]") as HTMLElement);
-    expect(within(snapshot).getByTestId("team-average-age")).toHaveTextContent("Average age 26.4 · age rank #4");
-    expect(within(snapshot).getByText("Built to win now.")).toBeInTheDocument();
-    expect(within(snapshot).getByText("Add a TE")).toBeInTheDocument();
-    expect(within(snapshot).getByText(/Trade behavior: Buyer \(3 acquired · 1 sent\)/)).toBeInTheDocument();
+    const hero = screen.getByTestId("team-hero");
+    for (const label of [/Record/, /Draft capital/, /Long term/, /Win-Now Contender/, /team value/]) expect(hero).toHaveTextContent(label);
+    expect(within(hero).getByTestId("hero-chip-record")).toHaveTextContent("7-6");
+    expect(hero).not.toHaveTextContent(/Holes|Injured/);
+    expect(screen.queryByTestId("stat-strip-team.snapshot")).toBeNull();
+    expect(screen.queryByText("Team Snapshot")).toBeNull();
+    // Other ranks live in the Rank bars module, with the archetype read when opened.
+    fireEvent.click(screen.getByRole("button", { name: /^Rank bars/ }));
+    const bars = screen.getByTestId("rank-bars");
+    for (const label of [/This season/, /Starters/, /Bench/]) expect(bars).toHaveTextContent(label);
+    expect(within(bars).getByTestId("team-average-age")).toHaveTextContent("Average age 26.4 · age rank #4");
+    expect(within(bars).getByText("Built to win now.")).toBeInTheDocument();
+    expect(within(bars).getByText("Add a TE")).toBeInTheDocument();
+    expect(within(bars).getByText(/Trade behavior: Buyer \(3 acquired · 1 sent\)/)).toBeInTheDocument();
   });
 
   it("does not show a percentile against a tiny league", () => {
@@ -203,26 +206,38 @@ describe("MyTeamContent", () => {
     expect(collapsedModuleProblems(container)).toEqual([]);
   });
 
-  it("renders real starters/bench with OVR gauges and canonical position colors", () => {
+  it("renders real starters as a face grid and bench/IR behind their rows", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
     expect(screen.getByRole("heading", { name: "My Team" })).toBeInTheDocument();
-    expect(screen.getByText("Test Quarterback")).toBeInTheDocument();
-    expect(screen.getByText("Test Running Back")).toBeInTheDocument();
-    // Bench and IR players live behind their own tabs.
+    const grid = screen.getByTestId("lineup-faces");
+    expect(within(grid).getAllByTestId("lineup-face")).toHaveLength(2);
+    expect(within(grid).getByRole("button", { name: /Test Quarterback, QB/ })).toBeInTheDocument();
+    expect(within(grid).getAllByTestId("player-avatar-slot")).toHaveLength(2);
+    // Bench and IR players live behind their own rows.
     expect(screen.queryByText("Test Bench Receiver")).not.toBeInTheDocument();
     open("Bench");
     expect(screen.getByText("Test Bench Receiver")).toBeInTheDocument();
     open("IR");
     expect(screen.getByText("Test IR Tight End")).toBeInTheDocument();
+    // Bench / IR rows carry a face stack and a value chip.
+    expect(within(screen.getByTestId("roster-group-bench")).getByTestId("face-stack")).toBeInTheDocument();
+    expect(within(screen.getByTestId("roster-group-ir")).getByTestId("expand-value")).toHaveTextContent("2,000");
+    // Opened rows are accordions: the bench receiver's tile carries its real OVR.
+    const wr = screen.getAllByTestId("roster-row-muted").find((r) => r.textContent?.includes("Test Bench Receiver"))!;
+    fireEvent.click(wr.querySelector("button[aria-expanded]")!);
+    expect(within(wr).getByText("61")).toBeInTheDocument();
+  });
 
-    // Circular OVR gauges render a real rating, never a fabricated one for
-    // the null case (the IR tight end's overall_rating is null above).
-
-    // Rows are accordions: the QB's tile (one open at a time) carries its real OVR.
-    const qb = screen.getAllByTestId("roster-row").find((r) => r.textContent?.includes("Test Quarterback"))!;
-    fireEvent.click(qb.querySelector("button[aria-expanded]")!);
-    expect(within(qb).getByText("95")).toBeInTheDocument();
+  it("flags a locked, hurt starter with an amber ring and 'Left game', and an open slot as 'to fix'", () => {
+    const hurt = player({ player_id: "te9", name: "Chris Loveland", position: "TE", slot: "FLEX", injury_label: "Q", ruled_out: true, game_locked: true });
+    render(<MyTeamContent leagueId="L1" leagueName="L" myTeam={{ ...MY_TEAM, starters: [...MY_TEAM.starters, hurt], open_slots: ["K"] }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    const face = screen.getAllByTestId("lineup-face").find((f) => f.textContent?.includes("Loveland"))!;
+    expect(face).toHaveAttribute("data-flag", "Left game");
+    expect(face).toHaveTextContent("Left game");
+    expect(face).toHaveTextContent("FLEX");
+    expect(screen.getByTestId("lineup-health")).toHaveTextContent("1 to fix");
+    expect(screen.getByRole("status")).toHaveTextContent("Open slot this week: K");
   });
 
   // coridian_, 2026-10-18, screenshot: a row with no OVR rating left its
@@ -263,47 +278,45 @@ describe("MyTeamContent", () => {
     expect(indices).toEqual([...indices].sort((a, b) => a - b));
   });
 
-  it("renders Team analysis rows with a short status and the sentence only when expanded", () => {
+  it("renders ONE row of position tiles with amber/green chips (never red) and opens the room sentence on tap", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
-    // Collapsed it already says which rooms are strong or thin.
-    expect(screen.getByRole("button", { name: /^Team analysis: .*WR Thin/ })).toBeInTheDocument();
-    open("Team analysis");
-    expect(screen.getByText("Thin")).toBeInTheDocument();
+    const section = screen.getByTestId("position-strength");
+    expect(screen.queryByText("Team analysis")).toBeNull();
+    expect(within(section).getByTestId("strength-tile-WR")).toHaveTextContent("Thin");
+    expect(within(section).getByTestId("strength-tile-QB")).toHaveTextContent("Covered");
+    expect(within(section).getByTestId("strength-tile-WR").innerHTML).not.toContain("--color-danger");
+    expect(within(section).getAllByTestId("face-stack").length).toBeGreaterThan(0);
     expect(screen.queryByText("WR is below the league comparison baseline.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByText("Thin"));
+    fireEvent.click(within(section).getByTestId("strength-tile-WR"));
     expect(screen.getByText("WR is below the league comparison baseline.")).toBeInTheDocument();
   });
 
-  it("shows the snapshot tiles and the real team value total", () => {
+  it("shows the real team value total with the rank ring named by its rank", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
-    fireEvent.click(screen.getByTestId("stat-strip-toggle"));
-    expect(screen.getByText("Starter Strength")).toBeInTheDocument();
-    expect(screen.getByText("Bench Strength")).toBeInTheDocument();
-    expect(screen.getByText("Win-Now Contender")).toBeInTheDocument();
     // 4 players x 2000
-    expect(screen.getByTestId("team-hero")).toHaveTextContent("Team Value 8,000");
-    // The ring is the value rank, with its sentence as the accessible name ("rank 8th of 10 teams", never "percentile 22 of 10").
+    expect(screen.getByTestId("team-hero")).toHaveTextContent("8,000 team value");
     const label = within(screen.getByTestId("team-hero")).getByTestId("status-ring").getAttribute("aria-label");
     expect(label).toMatch(/^Team value rank \d+(st|nd|rd|th) of 10 teams$/);
   });
 
-  it("builds Roster composition from real values and omits Taxi when there is none", () => {
+  it("builds the value split from real values and omits Taxi when there is none", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
-    expect(screen.getByRole("button", { name: /^Roster composition: Starters 50% · Bench 25% · IR 25%/ })).toBeInTheDocument();
-    open("Roster composition");
-    expect(screen.getByRole("img", { name: "Starters 50%, Bench 25%, IR 25%" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Taxi" })).not.toBeInTheDocument();
+    const split = screen.getByTestId("value-split");
+    expect(split).toHaveTextContent("Where your value sits");
+    expect(split).toHaveTextContent("Starters 50% · Bench 25% · IR 25%");
+    expect(within(split).getByRole("img", { name: "Starters 50% · Bench 25% · IR 25%" })).toBeInTheDocument();
+    expect(screen.queryByTestId("roster-group-taxi")).not.toBeInTheDocument();
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
   });
 
   it("degrades gracefully when the best-effort roster-needs fetch fails", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={null} teamRanking={null} leagueSize={0} />);
 
-    expect(screen.getByText("Test Quarterback")).toBeInTheDocument();
-    expect(screen.queryByText("Team analysis")).not.toBeInTheDocument();
+    expect(screen.getByTestId("lineup-faces")).toHaveTextContent("Quarterback");
+    expect(screen.queryByTestId("position-strength")).toBeNull();
   });
 
   it("shows the roster-not-ready message instead of an empty lineup when `reason` is set", () => {
@@ -340,7 +353,7 @@ describe("MyTeamContent", () => {
       );
       const highlighted = container.querySelector('[data-highlighted="true"]');
       expect(highlighted).not.toBeNull();
-      expect(highlighted?.textContent).toContain("Test Running Back");
+      expect(highlighted?.textContent).toContain("Back");
     });
 
     it("highlights the named bench player, including one on Injured Reserve", () => {
@@ -371,7 +384,7 @@ describe("MyTeamContent", () => {
         />,
       );
       expect(container.querySelector('[data-highlighted="true"]')).toBeNull();
-      expect(screen.getByText("Test Quarterback")).toBeInTheDocument();
+      expect(screen.getByTestId("lineup-faces")).toHaveTextContent("Quarterback");
     });
   });
 
@@ -403,7 +416,8 @@ describe("MyTeamContent", () => {
     expandRows();
     expect(screen.getAllByText(/BYE/).length).toBeGreaterThan(0);
     expect(screen.getByRole("status")).toHaveTextContent("Open slot this week: TE");
-    expect(screen.getByText(/Week 7\. This week's lineup/)).toBeInTheDocument();
+    expect(screen.getByText(/This week's lineup: ranked by projected points/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Week 7 lineup" })).toBeInTheDocument();
   });
 
   it("shows no weekly notes for an older API response without the weekly fields", () => {
@@ -430,8 +444,8 @@ describe("MyTeamContent best ball", () => {
       />,
     );
     expect(screen.getByText("Best ball league: Sleeper sets your lineup automatically.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Starters:/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Roster:/ })).toBeInTheDocument();
+    expect(screen.queryByTestId("lineup-faces")).not.toBeInTheDocument();
+    open("Roster");
     // Suggested starters and active bench share the one roster list.
     expect(screen.getByText("Test Quarterback")).toBeInTheDocument();
     expect(screen.getByText("Test Bench Receiver")).toBeInTheDocument();
@@ -450,26 +464,27 @@ describe("MyTeamContent best ball", () => {
     open("IDP");
     expect(screen.getByText("Test Edge")).toBeInTheDocument();
     expect(screen.getByText("Test Backer")).toBeInTheDocument();
-    expect(screen.getByText("900")).toBeInTheDocument();
+    expect(screen.getAllByText("900").length).toBeGreaterThan(0);
   });
 
   it("renders a D/ST starter with identity only: no Quick View button", () => {
     const dst = player({ player_id: "SF", name: "49ers D/ST", position: "DEF", team: "SF", slot: "DEF", tier: null, score: null, overall_rating: null, age: null });
     render(
-      <MyTeamContent leagueName="L" myTeam={{ ...MY_TEAM, starters: [...MY_TEAM.starters, dst] }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={12} />,
+      <MyTeamContent leagueName="L" myTeam={{ ...MY_TEAM, bench: [...MY_TEAM.bench, { ...dst, slot: "BENCH", roster_slot: "bench", suggested_starter: false }] }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={12} />,
     );
+    open("Bench");
     expect(screen.getByText("49ers D/ST")).toBeInTheDocument();
-    const rows = screen.getAllByTestId("roster-row");
+    const rows = screen.getAllByTestId("roster-row-muted");
     const dstRow = rows.find((r) => r.textContent?.includes("49ers D/ST"))!;
     fireEvent.click(dstRow.querySelector("button[aria-expanded]")!);
     expect(within(dstRow).queryByRole("button", { name: "Open profile" })).not.toBeInTheDocument();
-    const qbRow = rows.find((r) => r.textContent?.includes("Test Quarterback"))!;
-    fireEvent.click(qbRow.querySelector("button[aria-expanded]")!);
-    expect(within(qbRow).getByRole("button", { name: "Open profile" })).toBeInTheDocument();
+    const wrRow = rows.find((r) => r.textContent?.includes("Test Bench Receiver"))!;
+    fireEvent.click(wrRow.querySelector("button[aria-expanded]")!);
+    expect(within(wrRow).getByRole("button", { name: "Open profile" })).toBeInTheDocument();
   });
 
-  it("shows no IDP tab in a non-IDP league", () => {
+  it("shows no IDP row in a non-IDP league", () => {
     render(<MyTeamContent leagueName="Std" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={12} />);
-    expect(screen.queryByRole("button", { name: "IDP" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("roster-group-idp")).not.toBeInTheDocument();
   });
 });

@@ -24,7 +24,8 @@ import ErrorState from '../components/ErrorState';
 import IconCircle from '../components/IconCircle';
 import LeagueCrest from '../components/LeagueCrest';
 import TeamAvatar from '../components/TeamAvatar';
-import { api, ApiError, type MeResponse, type PushCategory } from '../lib/api';
+import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
+import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
 import { supabase } from '../lib/supabase';
 import { maskShowcaseFields } from '../lib/showcaseMode';
@@ -112,7 +113,34 @@ const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; descript
   { value: 'sim_week_ready', label: 'Fantasy Sim week ready', description: 'Off by default: when your Fantasy Sim week has been waiting for you' },
 ];
 
-export default function MoreScreen({ navigation }: Props) {
+/** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
+function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName?: string }) {
+  const [data, setData] = useState<GuillotineResponse | null>(null);
+  const [nonce, setNonce] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getLeagueGuillotine(leagueId)
+      .then((res) => {
+        if (!cancelled) setData(res);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueId, nonce]);
+  if (!data?.ok || data.league_type_override === undefined) return null;
+  return (
+    <View style={{ gap: 8, marginBottom: 16 }} testID="league-settings">
+      <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
+      <AnimatedCard>
+        <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
+      </AnimatedCard>
+    </View>
+  );
+}
+
+export default function MoreScreen({ navigation, route }: Props) {
   const notify = useNotice();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
@@ -492,6 +520,8 @@ export default function MoreScreen({ navigation }: Props) {
             </View>
           </AnimatedCard>
         )}
+
+        {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
         <SectionHeading title="Account" topGap={isGuest ? 0 : 16} />
         <AnimatedCard style={styles.groupCard}>

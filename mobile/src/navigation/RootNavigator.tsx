@@ -115,7 +115,8 @@ export type RootStackParamList = {
     recapsTab?: 'recap' | 'roundup';
     week?: number;
   } | undefined;
-  More: undefined;
+  /** leagueId/leagueName: My Team links here so the league-type setting (League settings) stays reachable. */
+  More: { leagueId?: string; leagueName?: string } | undefined;
   /** Hidden design-system reference; reachable only by long-pressing the Legal heading on More. */
   Design: undefined;
   /** Static fictional demo league for users with no league connected yet. */
