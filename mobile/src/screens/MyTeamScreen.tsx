@@ -23,7 +23,6 @@ import { StatStripModule } from '../components/ModuleTemplates';
 import StatusHeader from '../components/StatusHeader';
 import { buildTeamStatusHeader, ordinalRank, rosterAttentionItems } from '../lib/statusHeader';
 import { isActionableLineupIssue, leftGame } from '../lib/lineupLock';
-import { listSummaryParts } from '../lib/moduleTemplates';
 import PositionBadge from '../components/PositionBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
 import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
@@ -58,6 +57,8 @@ import { buildTeamStatusPositions } from '../lib/teamStatus';
 import { todayRoomChips } from '../lib/todayView';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MyTeam'>;
+
+const ROSTER_TAB_ICON = { starters: 'roster', roster: 'roster', bench: 'bench', ir: 'injury', taxi: 'taxi', idp: 'team' } as const;
 
 const NO_LEAGUE_REASONS = new Set([
   'no_sleeper_username_linked',
@@ -305,7 +306,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         {analysisRows.length > 0 ? (
           <CompactModule
             id="team.analysis"
-            title="Team Analysis"
+            title="Team analysis"
+            icon="analyzer"
             tone="accent"
             parts={[
               ...analysisRows.slice(0, 4).map((row) => ({
@@ -335,15 +337,16 @@ export default function MyTeamScreen({ route, navigation }: Props) {
               key={`${tab.key}-${rosterTab === tab.key ? 'focus' : 'idle'}`}
               id={`team.roster.${tab.key}`}
               title={tab.label}
-              tone={tab.key === 'starters' ? 'accent' : 'muted'}
+              icon={ROSTER_TAB_ICON[tab.key as keyof typeof ROSTER_TAB_ICON] ?? 'team'}
+              value={tab.players.length > 0 ? String(tab.players.length) : undefined}
+              tone={tab.key === 'ir' ? 'warning' : tab.key === 'starters' ? 'accent' : 'muted'}
               persist={false}
               defaultOpen={index === 0 || rosterTab === tab.key}
-              parts={listSummaryParts({
-                count: tab.players.length,
-                noun: 'player',
-                none: emptyText,
-                highlights: [total > 0 ? `Value ${Math.round(total).toLocaleString()}` : null, names.length > 0 ? names.join(', ') : null],
-              })}
+              parts={
+                tab.players.length === 0
+                  ? [{ key: 'count', text: emptyText, tone: 'muted' as const }]
+                  : [total > 0 ? { key: 'value', text: `Value ${Math.round(total).toLocaleString()}` } : null, names.length > 0 ? { key: 'names', text: names.join(', ') } : null]
+              }
             >
               {tab.key === 'starters' && !bestBall && openSlotsMessage(myTeamData?.open_slots) ? (
                 <AppText style={[styles.disclaimer, { color: colors.premium }]}>{openSlotsMessage(myTeamData?.open_slots)}</AppText>
@@ -374,15 +377,17 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         {composition.length > 0 ? (
           <CompactModule
             id="team.composition"
-            title="Roster Composition"
+            title="Roster composition"
+            icon="exposure"
             tone="muted"
+            value={composition.length > 0 ? `${composition[0].label} ${composition[0].percent}%` : undefined}
             parts={composition.map((segment) => ({ key: segment.key, text: `${segment.label} ${segment.percent}%` }))}
           >
             <RosterCompositionBar segments={composition} />
           </CompactModule>
         ) : null}
         {guillotineQuery.data?.ok && guillotineQuery.data.league_type_override !== undefined ? (
-          <CompactModule id="team.league-settings" title="League settings" tone="muted" testID="league-settings" parts={[{ key: 'type', text: 'League type' }]}>
+          <CompactModule id="team.league-settings" title="League settings" icon="settings" tone="muted" testID="league-settings" parts={[{ key: 'type', text: 'League type' }]}>
             <LeagueTypeControl leagueId={leagueId} data={guillotineQuery.data} onChanged={() => void queryClient.invalidateQueries({ queryKey: queryKeys.guillotine(leagueId) })} />
           </CompactModule>
         ) : null}
@@ -658,15 +663,13 @@ function KeeperCandidatesSection({ keepers, leagueId }: { keepers: KeepersRespon
     <CompactModule
       id="team.keepers"
       title="Keeper candidates"
+      icon="awards"
       tone="success"
-      parts={listSummaryParts({
-        count: candidates.length,
-        noun: 'candidate',
-        highlights: [
-          keepers.keep_count != null ? `Keep up to ${keepers.keep_count}` : null,
-          (keepers.recommended_ids?.length ?? 0) > 0 ? `${keepers.recommended_ids?.length} recommended` : null,
-        ],
-      })}
+      value={String(candidates.length)}
+      parts={[
+        keepers.keep_count != null ? { key: 'keep', text: `Keep up to ${keepers.keep_count}` } : null,
+        (keepers.recommended_ids?.length ?? 0) > 0 ? { key: 'rec', text: `${keepers.recommended_ids?.length} recommended` } : { key: 'cands', text: `${candidates.length} candidates` },
+      ]}
     >
       <AppText style={styles.disclaimer}>
         {`Keep up to ${keepers.keep_count} ${KEEPER_BASIS_LABEL[keepers.keep_count_basis ?? ''] ?? ''}. Rounds and surplus are estimates.`}

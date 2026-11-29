@@ -76,20 +76,19 @@ export function edgeChips(edges: ReadonlyArray<MatchupEdgeInput> | null | undefi
     }));
 }
 
-/** Insights collapsed: the verdict, the best edge and the worst edge ("You're favored · RB +16.7 · WR -4.6"). */
-export function insightsParts(headline: string, edges: ReadonlyArray<MatchupEdgeInput> | null | undefined): CompactPart[] {
-  const sorted = [...(edges ?? [])].sort((a, b) => b.edge - a.edge);
-  const best = sorted[0];
-  const worst = sorted.length > 1 ? sorted[sorted.length - 1] : null;
-  const parts: Array<CompactPart | null> = [
-    { key: "verdict", text: headline.replace(/\.$/, ""), strong: true },
-    best && best.edge >= 0.05 ? { key: "best", text: `${best.position} ${signedPoints(best.edge)}`, tone: "success" as const } : null,
-    worst && worst.edge <= -0.05 ? { key: "worst", text: `${worst.position} ${signedPoints(worst.edge)}`, tone: "muted" as const } : null,
-  ];
-  return parts.filter((p): p is CompactPart => p != null);
+/** Insights collapsed: the verdict alone; the biggest position gap rides the row's value chip (`insightsValue`). */
+export function insightsParts(headline: string): CompactPart[] {
+  return [{ key: "verdict", text: headline.replace(/\.$/, "") }];
 }
 
-/** Teams and values collapsed: "Value 45,719 vs 48,673 · -2,954 · Proj margin +8.6". */
+/** The ONE value chip of the Insights row: the position with the widest gap ("TE -13.7"), green when it favors you, amber when it is your gap. */
+export function insightsValue(edges: ReadonlyArray<MatchupEdgeInput> | null | undefined): { text: string; tone: CompactTone } | null {
+  let pick: MatchupEdgeInput | null = null;
+  for (const e of edges ?? []) if (Math.abs(e.edge) >= 0.05 && (!pick || Math.abs(e.edge) > Math.abs(pick.edge))) pick = e;
+  return pick ? { text: `${pick.position} ${signedPoints(pick.edge)}`, tone: pick.edge > 0 ? "success" : "warning" } : null;
+}
+
+/** Teams and values collapsed: "Value 45,719 vs 48,673 · Proj margin +8.6"; the value margin is the row's chip (`teamsValuesValue`). */
 export function teamsValuesParts(input: {
   myValue: string;
   opponentValue: string;
@@ -97,10 +96,8 @@ export function teamsValuesParts(input: {
   edge: "you" | "opponent" | "even" | string;
   projectedMargin: number | null;
 }): CompactPart[] {
-  const tone: CompactTone = input.edge === "you" ? "success" : "muted";
   const parts: Array<CompactPart | null> = [
     { key: "value", text: `Value ${input.myValue} vs ${input.opponentValue}` },
-    { key: "margin", text: input.valueMargin, tone },
     input.projectedMargin != null
       ? { key: "proj", text: `Proj margin ${signedPoints(input.projectedMargin)}`, tone: input.projectedMargin >= 0.05 ? ("success" as const) : ("muted" as const) }
       : null,
@@ -108,7 +105,11 @@ export function teamsValuesParts(input: {
   return parts.filter((p): p is CompactPart => p != null);
 }
 
-/** Lineup comparison collapsed: "Suggested 118.3 vs 109.7 · +8.6 · 9 slots". */
+export function teamsValuesValue(input: { valueMargin: string; edge: "you" | "opponent" | "even" | string }): { text: string; tone: CompactTone } {
+  return { text: input.valueMargin, tone: input.edge === "you" ? "success" : "muted" };
+}
+
+/** Lineup comparison collapsed: "Suggested · 118.3 vs 109.7 · 9 slots"; the margin is the row's chip (`lineupValue`). */
 export function lineupParts(input: {
   view: "suggested" | "actual";
   mineTotal: number | null;
@@ -119,25 +120,31 @@ export function lineupParts(input: {
   if (input.slotCount === 0) return [{ key: "none", text: "No lineups posted for this week yet", tone: "muted" }];
   const m = fixed(input.mineTotal);
   const o = fixed(input.opponentTotal);
-  const margin = input.mineTotal != null && input.opponentTotal != null ? input.mineTotal - input.opponentTotal : null;
   const parts: Array<CompactPart | null> = [
     { key: "view", text: input.bestBall ? "Best ball" : input.view === "actual" ? "Actual" : "Suggested" },
-    m && o ? { key: "totals", text: `${m} vs ${o}`, strong: true } : null,
-    margin != null ? { key: "margin", text: signedPoints(margin), tone: margin >= 0.05 ? ("success" as const) : ("muted" as const) } : null,
+    m && o ? { key: "totals", text: `${m} vs ${o}` } : null,
     { key: "slots", text: `${input.slotCount} slots` },
   ];
   return parts.filter((p): p is CompactPart => p != null);
 }
 
-/** Suggested moves collapsed: "3 moves · Start Gibbs +4.2 pts". */
+/** The lineup row's chip: your total minus theirs ("-9.7"), green when ahead, neutral when behind (never red). */
+export function lineupValue(mineTotal: number | null, opponentTotal: number | null): { text: string; tone: CompactTone } | null {
+  if (mineTotal == null || opponentTotal == null) return null;
+  const margin = mineTotal - opponentTotal;
+  return { text: signedPoints(margin), tone: margin >= 0.05 ? "success" : "muted" };
+}
+
+/** Suggested moves collapsed: "Start Gibbs +4.2 pts"; the count is the row's chip (`movesValue`). */
 export function movesParts(moves: ReadonlyArray<{ startName: string; gain: number | null }> | null): CompactPart[] {
   if (moves === null) return [{ key: "wait", text: "Appear once Sleeper has your lineup", tone: "muted" }];
   if (moves.length === 0) return [{ key: "none", text: "Your lineup already matches ours", tone: "success" }];
   const top = [...moves].sort((a, b) => (b.gain ?? -Infinity) - (a.gain ?? -Infinity))[0];
-  return [
-    { key: "count", text: `${moves.length} move${moves.length === 1 ? "" : "s"}`, strong: true },
-    { key: "top", text: top.gain != null ? `Start ${top.startName} ${signedPoints(top.gain)} pts` : `Start ${top.startName}`, tone: top.gain != null && top.gain >= 0.05 ? "success" : "muted" },
-  ];
+  return [{ key: "top", text: top.gain != null ? `Start ${top.startName} ${signedPoints(top.gain)} pts` : `Start ${top.startName}`, tone: top.gain != null && top.gain >= 0.05 ? "success" : "muted" }];
+}
+
+export function movesValue(moves: ReadonlyArray<unknown> | null): string | null {
+  return moves && moves.length > 0 ? `${moves.length} move${moves.length === 1 ? "" : "s"}` : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

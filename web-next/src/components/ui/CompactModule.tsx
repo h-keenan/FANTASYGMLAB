@@ -4,7 +4,9 @@ import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Sheet } from "@/components/ui/Sheet";
-import { compactAriaLabel, compactParts, type CompactPart, type CompactTone } from "@/lib/compactModule";
+import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from "@/lib/compactModule";
+import { EXPAND_ROW_MIN_HEIGHT, EXPAND_TONE_COLOR, ExpandHeaderFace, ExpandPanel } from "@/components/ui/ExpandHeader";
+import type { TabIconName } from "@/lib/tabIcons";
 import { simOpenKey, simParseOpen } from "@/lib/simLayout";
 import { ModuleErrorBoundary } from "@/components/ModuleErrorBoundary";
 import { Money } from "@/components/Money";
@@ -13,14 +15,7 @@ import { Collapse } from "@/components/ui/Presence";
 
 const OPEN_EVENT = "fgl:sim-open-change";
 
-const TONE_COLOR: Record<CompactTone, string> = {
-  success: "var(--color-success)",
-  danger: "var(--color-danger)",
-  warning: "var(--color-warning)",
-  muted: "var(--color-text-muted)",
-  accent: "var(--color-accent)",
-  action: "var(--color-action)",
-};
+const TONE_COLOR = EXPAND_TONE_COLOR;
 
 function readStored(key: string): string | null {
   try {
@@ -45,6 +40,10 @@ export function CompactModule({
   parts,
   summary,
   tone = "accent",
+  icon,
+  iconNode,
+  value,
+  valueTone,
   accent,
   action,
   defaultOpen = false,
@@ -67,6 +66,13 @@ export function CompactModule({
   /** Legacy right-aligned node (used when there are no `parts`). Prefer `parts`. */
   summary?: ReactNode;
   tone?: CompactTone;
+  /** The tile icon (a tab-registry name). Defaults from the module id / title keywords. */
+  icon?: TabIconName;
+  /** A custom glyph drawn inside the tile instead of `icon` (the Fantasy Sim set). */
+  iconNode?: ReactNode;
+  /** The ONE value chip on the right ("TE -13.7", "42%", "3/9"). */
+  value?: ReactNode;
+  valueTone?: CompactTone;
   /** CSS colour expression; defaults from `tone`. */
   accent?: string;
   /** One trailing primary action, usable while collapsed. */
@@ -103,6 +109,8 @@ export function CompactModule({
   const shown = compactParts(summaryWhenCollapsed && open ? [] : (parts ?? []));
   const name = label ?? (typeof title === "string" ? title : "Details");
   const hasBody = children != null && children !== false;
+  /** The chip's value as plain text, so it is part of the button's accessible name. */
+  const valueText = typeof value === "string" || typeof value === "number" ? String(value) : "";
 
   function toggle() {
     const next = !open;
@@ -131,42 +139,41 @@ export function CompactModule({
           type="button"
           aria-expanded={hasBody ? open : undefined}
           aria-controls={hasBody && expandIn === "inline" ? bodyId : undefined}
-          aria-label={compactAriaLabel(name, shown, open)}
+          aria-label={compactAriaLabel(name, valueText ? [...shown, { key: "value", text: valueText }] : shown, open)}
           onClick={hasBody ? toggle : undefined}
           disabled={!hasBody}
           className="flex min-w-0 flex-1 items-center gap-2 text-left"
-          style={{ minHeight: "var(--touch-target-min)" }}
+          style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}
         >
-          <span className="flex min-w-0 flex-1 flex-col">
-            <span className="flex items-center gap-2">
-              <span className="min-w-0 break-words text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-                {title}
-              </span>
-              {shown.length === 0 && summary ? <span className="min-w-0 flex-1 text-right">{summary}</span> : null}
-            </span>
-            {shown.length > 0 ? (
-              <span className="text-sm leading-snug break-words" data-testid="compact-summary">
-                {shown.map((part, i) => (
-                  <span key={part.key}>
-                    {i > 0 ? <span style={{ color: "var(--color-text-muted)" }}>{" · "}</span> : null}
-                    <span style={{ color: part.tone ? TONE_COLOR[part.tone] : "var(--color-text-primary)", fontWeight: part.strong ? 800 : 600 }}><Money>{part.text}</Money></span>
-                  </span>
-                ))}
-              </span>
-            ) : null}
-          </span>
-          {hasBody ? (
-            <svg aria-hidden="true" width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="shrink-0" data-testid="compact-chevron" data-open={open && expandIn === "inline" ? "true" : "false"} style={{ color: "var(--color-text-muted)", transform: open && expandIn === "inline" ? "rotate(180deg)" : "none", transition: "transform var(--motion-fast, 160ms) ease" }}>
-              <path d="m6 9 6 6 6-6" />
-            </svg>
-          ) : null}
+          <ExpandHeaderFace
+            icon={icon ?? (moduleIconFor(id, typeof title === "string" ? title : name) as TabIconName)}
+            iconNode={iconNode}
+            tone={tone}
+            title={title}
+            value={value}
+            valueTone={valueTone}
+            open={open && expandIn === "inline"}
+            showChevron={hasBody}
+            summary={
+              shown.length > 0
+                ? shown.map((part, i) => (
+                    <span key={part.key}>
+                      {i > 0 ? <span>{" · "}</span> : null}
+                      <span style={part.tone ? { color: TONE_COLOR[part.tone], fontWeight: part.strong ? 700 : undefined } : part.strong ? { fontWeight: 700 } : undefined}><Money>{part.text}</Money></span>
+                    </span>
+                  ))
+                : shown.length === 0 && summary
+                  ? summary
+                  : null
+            }
+          />
         </button>
         {action ? <div className="shrink-0">{action}</div> : null}
       </div>
       {preview ? <div data-testid="compact-preview">{preview}</div> : null}
       {expandIn === "inline" ? (
         <Collapse open={open} id={bodyId} className="pt-1">
-          <div className="flex flex-col gap-3"><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></div>
+          <ExpandPanel tone={tone}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
         </Collapse>
       ) : (
         <Sheet open={open} onClose={() => setOverride(false)} title={name}>

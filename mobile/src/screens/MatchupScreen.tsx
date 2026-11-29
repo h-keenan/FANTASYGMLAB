@@ -37,7 +37,7 @@ import { MatchupHeroCard, type MatchupLiveSections } from '../components/Matchup
 import { liveGamesFromStarters, mergeLivePlays } from '../lib/matchupLive';
 import type { MatchupSwingPlayer } from '../lib/matchupModules';
 import { bandColor } from '../lib/verdictToneTheme';
-import { edgeChips, insightsParts, lineupParts, matchupCardModel, matchupSwingPlayers, movesParts, swingInputsFromMatchup, teamsValuesParts } from '../lib/matchupModules';
+import { edgeChips, insightsParts, insightsValue, lineupParts, lineupValue, matchupCardModel, matchupSwingPlayers, movesParts, movesValue, swingInputsFromMatchup, teamsValuesParts, teamsValuesValue } from '../lib/matchupModules';
 import RangeCompare from '../components/RangeCompare';
 import WeatherReasonChip from '../components/WeatherReasonChip';
 import { RANGE_CAPTION, leanLabel, rangeDisplayRows } from '../lib/startSitRange';
@@ -514,7 +514,8 @@ function MatchupHero({
         games: liveGamesFromStarters([...(mine.real_starters ?? []), ...(opponent.real_starters ?? [])]),
         plays: live || matchup.big_plays?.length ? mergeLivePlays(matchup.big_plays, feedEvents) : [],
         ageSeconds: ageSeconds ?? null,
-        projectedLine: model.detail,
+        projectedLine: null,
+        playersLeft: hasKickedOff(matchup) ? playersLeft : null,
         projected: myProjected != null && opponentProjected != null ? { mine: myProjected.toFixed(1), opponent: opponentProjected.toFixed(1) } : null,
       }
     : undefined;
@@ -552,6 +553,10 @@ function TeamsValues({
     <CompactModule
       id="matchup.teams"
       title="Teams & values"
+      icon="compare"
+      tone="muted"
+      value={teamsValuesValue({ valueMargin, edge: comparison.edge }).text}
+      valueTone={teamsValuesValue({ valueMargin, edge: comparison.edge }).tone}
       info={<InfoMark label="this matchup" beginnerOnly lines={[copy.help('matchupIntro'), copy.help('matchupWinProbability')]} />}
       testID="matchup-teams"
       parts={teamsValuesParts({
@@ -620,11 +625,14 @@ function Insights({ matchup }: { matchup: MatchupResponse }) {
   return (
     <CompactModule
       id="matchup.insights"
-      title="Matchup Insights"
+      title="Matchup insights"
+      icon="insights"
+      tone="warning"
+      value={insightsValue(edges)?.text}
+      valueTone={insightsValue(edges)?.tone}
       testID="matchup-insights"
       defaultOpen
-      tone="accent"
-      parts={insightsParts(verdict.headline, edges)}
+      parts={insightsParts(verdict.headline)}
     >
       <View style={{ gap: spacing.sm }}>
         <AppText style={styles.insightsBody}>{explanation ?? 'No position projections yet to compare.'}</AppText>
@@ -706,7 +714,11 @@ function LineupComparison({
   return (
     <CompactModule
       id="matchup.lineup"
-      title="Lineup Comparison"
+      title="Lineup comparison"
+      icon="compare"
+      tone="accent"
+      value={lineupValue(rows.length ? totals.mine : null, rows.length ? totals.opponent : null)?.text}
+      valueTone={lineupValue(rows.length ? totals.mine : null, rows.length ? totals.opponent : null)?.tone}
       info={<InfoMark label="Lineup Comparison" lines={[caption]} />}
       testID="matchup-lineup"
       defaultOpen
@@ -892,7 +904,11 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
   return (
     <CompactModule
       id="matchup.moves"
-      title="Suggested Moves"
+      title="Suggested moves"
+      icon="moves"
+      tone="success"
+      value={movesValue(moves)}
+      valueTone="success"
       testID="matchup-moves"
       parts={movesParts(moves ? moves.map((m) => ({ startName: m.start.name ?? 'player', gain: m.gain ?? null })) : null)}
     >

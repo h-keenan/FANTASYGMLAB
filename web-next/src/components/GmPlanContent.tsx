@@ -10,7 +10,8 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { LinkModule } from "@/components/ui/ModuleTemplates";
 import { listSummaryParts } from "@/lib/moduleTemplates";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
-import { tradeIdeaSummaryParts } from "@/lib/tradeIdeaSummary";
+import { tradeIdeaGainText, tradeIdeaSummaryParts } from "@/lib/tradeIdeaSummary";
+import { bandCompactTone, deltaBand } from "@/lib/verdictTone";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import { SectionHeading } from "@/components/SectionHeading";
@@ -195,12 +196,16 @@ function TradeOpportunityCard({ item, detailsHref }: { item: GmPlanTradeItem; de
     sendNames: item.send_assets.length > 0 ? item.send_assets.map((asset) => abbreviatePlayerName(asset.name)) : [abbreviatePlayerName(item.my_player)],
     receiveNames: item.receive_assets.length > 0 ? item.receive_assets.map((asset) => abbreviatePlayerName(asset.name)) : [abbreviatePlayerName(item.their_player)],
     confidenceLabel: item.trade_confidence_label,
-  }).filter((part) => hasGain || part.key !== "gain");
+  }).filter((part) => part.key !== "gain");
 
   return (
     <CompactModule
       id={`gmplan.trade.${item.my_player_id}.${item.their_player_id}`}
       title={item.partner_team_name || "Trade idea"}
+      icon="trades"
+      tone="accent"
+      value={hasGain ? tradeIdeaGainText(gain!) : undefined}
+      valueTone={hasGain ? bandCompactTone(deltaBand(gain!)) : undefined}
       parts={summary}
       accent={accent}
       persist={false}
@@ -249,26 +254,17 @@ function FocusItem({ item, detailsHref }: { item: GmPlanFocusItem; detailsHref?:
 
 function tradeIdeasParts(items: GmPlanTradeItem[], gated: boolean, watchFor?: string) {
   if (gated) return [{ key: "gate", text: "Locked until GM Plan is available for this league", tone: "muted" as const }];
-  return listSummaryParts({
-    count: items.length,
-    noun: "trade idea",
-    none: "No trade ideas right now",
-    highlights: items.length > 0
-      ? items.slice(0, 2).map((item) => `${item.partner_team_name || "Trade idea"}${item.trade_gain != null ? ` ${formatTradeGain(item.trade_gain)}` : ""}`)
-      : [watchFor],
-  });
+  if (items.length === 0) return listSummaryParts({ count: 0, noun: "trade idea", none: "No trade ideas right now", highlights: [watchFor] });
+  // The count rides the row's value chip; the line names the partners.
+  return [{ key: "partners", text: items.slice(0, 2).map((item) => `${item.partner_team_name || "Trade idea"}${item.trade_gain != null ? ` ${formatTradeGain(item.trade_gain)}` : ""}`).join(" · ") }];
 }
 
 function coreParts(protectedRows: ProtectRow[], otherRows: ProtectRow[]) {
-  return listSummaryParts({
-    count: protectedRows.length,
-    noun: "protected player",
-    none: "No protected players yet",
-    highlights: [
-      protectedRows.length > 0 ? protectedRows.slice(0, 3).map((row) => abbreviatePlayerName(row.player.name)).join(", ") : null,
-      otherRows.length > 0 ? `${otherRows.length} more on your roster` : null,
-    ],
-  });
+  if (protectedRows.length === 0) return [{ key: "none", text: "No protected players yet", tone: "muted" as const }];
+  return [
+    { key: "names", text: protectedRows.slice(0, 3).map((row) => abbreviatePlayerName(row.player.name)).join(", ") },
+    otherRows.length > 0 ? { key: "others", text: `${otherRows.length} more on your roster` } : null,
+  ].filter((p): p is { key: string; text: string } => p != null);
 }
 
 function focusAreaParts(area: GmPlanFocusArea) {
@@ -762,7 +758,7 @@ export function GmPlanContent({
           ) : null}
 
           {planGate ? (
-            <CompactModule id="gmplan.overview.trades" title="Trade ideas" parts={tradeIdeasParts(tradeItems, true)} defaultOpen>
+            <CompactModule id="gmplan.overview.trades" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts(tradeItems, true)} defaultOpen>
               {planGate}
             </CompactModule>
           ) : (
@@ -785,7 +781,7 @@ export function GmPlanContent({
           )}
 
           {!planGate && planWhy ? (
-            <CompactModule id="gmplan.overview.why" persist={false} title={planWhy.title} parts={[{ key: "w", text: planWhy.headline }]}>
+            <CompactModule id="gmplan.overview.why" persist={false} icon="info" tone="muted" title={planWhy.title} parts={[{ key: "w", text: planWhy.headline }]}>
               <ul className="list-disc pl-4 text-sm" style={{ color: "var(--color-text-secondary)" }}>
                 {planWhy.bullets.map((line) => (
                   <li key={line}>{line}</li>
@@ -798,7 +794,10 @@ export function GmPlanContent({
           {myTeam && leagueId && !noRoster ? (
             <CompactModule
               id="gmplan.overview.core"
-              title="Protected Core"
+              title="Protected core"
+              icon="core"
+              tone="success"
+              value={protectedRows.length > 0 ? String(protectedRows.length) : undefined}
               parts={coreParts(protectedRows, otherRows)}
             >
               {protectedRows.length > 0 ? protectedList(protectedRows.slice(0, 3)) : null}
@@ -826,6 +825,8 @@ export function GmPlanContent({
           <CompactModule
             id="gmplan.trades.ideas"
             title="Trade ideas"
+            icon="trades"
+            value={tradeItems.length > 0 ? String(tradeItems.length) : undefined}
             parts={tradeIdeasParts(tradeItems, Boolean(planGate), tradeArea?.watch_for)}
             defaultOpen
           >

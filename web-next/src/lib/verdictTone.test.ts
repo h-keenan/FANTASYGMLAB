@@ -73,7 +73,7 @@ describe("verdict sentences are neutral text", () => {
     const matchup = { game_state: "pre", win_probability: { available: true, probability: 0.03 } } as never;
     const verdict = matchupVerdict(matchup);
     expect(verdict.headline).toBe("Your opponent is favored.");
-    const parts = insightsParts(verdict.headline, [{ position: "QB", edge: 8.8 }, { position: "TE", edge: -14.6 }]);
+    const parts = insightsParts(verdict.headline);
     expect(parts[0].tone).toBeUndefined();
     expect(parts.some((p) => p.tone === "danger")).toBe(false);
   });

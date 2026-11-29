@@ -229,7 +229,7 @@ describe("MatchupContent", () => {
 
     expect(screen.getByRole("tab", { name: "Suggested" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Win probability appears once Sleeper posts both lineups.")).toBeInTheDocument();
-    openModule("Suggested Moves");
+    openModule("Suggested moves");
     expect(screen.getByText("Suggested moves appear once Sleeper has your lineup for this week.")).toBeInTheDocument();
     expect(screen.getByText(/projections for each team's suggested lineup/)).toBeInTheDocument();
     // Suggested starters show their projection in the table.
@@ -262,7 +262,11 @@ describe("MatchupContent", () => {
     expect(screen.getByLabelText("Games in progress")).toBeInTheDocument();
     expect(screen.getAllByText("42.3").length).toBeGreaterThan(0);
     expect(screen.getByText("Proj 124.8")).toBeInTheDocument();
-    expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("64% win · Favored");
+    // The win figure lives once: on the Win odds row's chip (the hero no longer repeats it, nor the projected-final line).
+    expect(screen.queryByTestId("matchup-win-chip")).toBeNull();
+    expect(screen.getByTestId("matchup-section-odds-toggle")).toHaveTextContent("Favored");
+    expect(screen.getByTestId("matchup-section-odds-toggle").querySelector('[data-testid="expand-value"]')).toHaveTextContent("64%");
+    expect(screen.queryByTestId("matchup-detail")).toBeNull();
     expect(container.querySelector("[aria-label='Win chance 64%'] > div")).toHaveStyle({ width: "64%" });
     expect(screen.getByText("You're on track to win")).toBeInTheDocument();
   });
@@ -374,7 +378,7 @@ describe("MatchupContent", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [MOVES[0], ...many] })} />);
     // Collapsed by default.
     expect(screen.queryByText("Aaron Jones Sr.")).not.toBeInTheDocument();
-    openModule("Suggested Moves");
+    openModule("Suggested moves");
     expect(screen.getByText("Aaron Jones Sr.")).toBeInTheDocument();
     expect(screen.getAllByText("Over Tyrone Tracy Jr. (Proj 7.4)").length).toBeGreaterThan(0);
     expect(screen.getByText("+8.3")).toBeInTheDocument();
@@ -388,7 +392,7 @@ describe("MatchupContent", () => {
 
   it("suggested moves: says so when the Sleeper lineup already matches", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [] })} />);
-    openModule("Suggested Moves");
+    openModule("Suggested moves");
     expect(screen.getByText("Your Sleeper lineup already matches our suggested lineup.")).toBeInTheDocument();
   });
 
@@ -469,7 +473,7 @@ describe("MatchupContent", () => {
     };
     render(<MatchupContent leagueName="My League" matchup={bestBall} />);
     expect(screen.queryByText("Suggested Lineup")).not.toBeInTheDocument();
-    expect(screen.queryByText("Suggested Moves")).not.toBeInTheDocument();
+    expect(screen.queryByText("Suggested moves")).not.toBeInTheDocument();
     expect(screen.getByText("Best ball sets your lineup for you.")).toBeInTheDocument();
   });
 });

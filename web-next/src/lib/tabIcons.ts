@@ -70,6 +70,20 @@ export const TAB_ICONS = {
   actual: "checkbox-outline",
   prospects: "school-outline",
   mine: "person-circle-outline",
+  // Module-row icons (ExpandHeader tiles)
+  insights: "scale-outline",
+  compare: "swap-vertical-outline",
+  odds: "locate-outline",
+  games: "american-football-outline",
+  bench: "albums-outline",
+  injury: "medkit-outline",
+  taxi: "bus-outline",
+  settings: "settings-outline",
+  moves: "flash-outline",
+  plan: "flag-outline",
+  alerts: "notifications-outline",
+  money: "cash-outline",
+  info: "information-circle-outline",
 } as const;
 
 export type TabIconName = keyof typeof TAB_ICONS;

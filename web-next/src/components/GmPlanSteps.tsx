@@ -14,7 +14,6 @@ import type { PlanStep } from "@/lib/gmPlanPlan";
 import { deltaBand } from "@/lib/verdictTone";
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from "@/lib/tradeIdeaSummary";
 
-const CHIP_COLOR = { accent: "var(--color-accent)", success: "var(--color-success)", muted: "var(--color-text-muted)" } as const;
 
 type Person = { id: string | null; name: string; position?: string; team?: string };
 
@@ -132,14 +131,6 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
   );
 }
 
-function StepNumber({ n }: { n: number }) {
-  return (
-    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[0.6875rem] font-extrabold" style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-accent) 18%, transparent)", color: "var(--color-accent)" }}>
-      {n}
-    </span>
-  );
-}
-
 /** The numbered action steps (GM Plan Overview, concept C). The trades step nests its ideas; an area step nests that area's items. */
 export function PlanSteps({
   steps,
@@ -172,10 +163,12 @@ export function PlanSteps({
             persist={false}
             defaultOpen={i === 0 && step.kind === "trades"}
             testId={`plan-step-${step.key}`}
-            title={<span className="flex items-center gap-2"><StepNumber n={i + 1} />{step.title}</span>}
-            label={step.title}
+            title={step.title}
+            iconNode={<span className="text-sm font-extrabold">{i + 1}</span>}
+            tone={step.chip?.tone === "success" ? "success" : "accent"}
             parts={[{ key: "s", text: step.summary }]}
-            action={step.chip ? <ToneBadge size="xs" label={step.chip.label} color={CHIP_COLOR[step.chip.tone]} /> : undefined}
+            value={step.chip?.label}
+            valueTone={step.chip ? step.chip.tone : undefined}
             preview={step.kind === "trades" && tradeItems.length > 0 ? <div className="pt-1"><Avatars people={tradeItems.slice(0, 3).flatMap((t) => tradeAvatarPeople(t).slice(1))} /></div> : undefined}
           >
             {body}

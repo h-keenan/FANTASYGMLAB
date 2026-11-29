@@ -55,7 +55,7 @@ import { isIdpPositionFilter, withIdpPositionOptions } from "@/lib/idpPresentati
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { DroppablePlayersSection, NeedsBreakdown, SharedDropNote, SuggestedDrop, SuggestedDropPair } from "@/components/SuggestedDrop";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { waiversHeaderParts } from "@/lib/waiversHeader";
+import { waiversHeaderParts, waiversHeaderValue } from "@/lib/waiversHeader";
 import { limitedDataNote, needsHeadline, teamNeedStat } from "@/lib/dropsPresentation";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerName } from "@/components/PlayerName";
@@ -237,7 +237,6 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
   const { openPlayer } = usePlayerQuickView();
   const moveParts: CompactPart[] = [
     { key: "move", text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : "Roster move and reasoning", strong: true },
-    ...(player.confidence_label ? [{ key: "conf", text: `${player.confidence_label} confidence` }] : []),
   ];
   return (
     <div className="flex flex-col gap-3" data-testid="top-waiver-target">
@@ -266,7 +265,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
           </Button>
         )}
       </AccentCard>
-      <CompactModule id="waivers.top.detail" title="Why and roster move" parts={moveParts}>
+      <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
         {player.recommendation_reason ? (
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-fit-reason">
             <span className="font-bold">Fit: </span>
@@ -714,7 +713,10 @@ export function WaiversContent({
           id="waivers.header"
           testId="waivers-header-module"
           title="Free agents"
+          icon="addDrop"
           tone="accent"
+          value={waiversHeaderValue(teamNeedStat(data))?.text}
+          valueTone={waiversHeaderValue(teamNeedStat(data))?.tone}
           parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data) })}
           action={
             leagueId && !isEspnLeagueId(leagueId) ? (

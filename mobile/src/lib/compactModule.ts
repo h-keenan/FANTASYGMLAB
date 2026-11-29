@@ -59,3 +59,38 @@ export function noticeDismissMs(tone: NoticeToastTone): number | null {
   if (tone === "warning") return 7000;
   return 4000;
 }
+
+/** Keyword -> tab-registry icon for a module whose call site did not pass one (matched against its id, then its title). */
+export const MODULE_ICON_RULES: ReadonlyArray<readonly [RegExp, string]> = [
+  [/insight/i, "insights"],
+  [/compar|versus|\bvs\b/i, "compare"],
+  [/odds|win ?chance|probab/i, "odds"],
+  [/project|forecast|outlook/i, "trends"],
+  [/game|score|live/i, "games"],
+  [/bench/i, "bench"],
+  [/\bir\b|injur|reserve|medical/i, "injury"],
+  [/taxi/i, "taxi"],
+  [/composition|breakdown|exposure|portfolio/i, "exposure"],
+  [/setting|rule|config|preference|account/i, "settings"],
+  [/move|swap|lineup|start/i, "moves"],
+  [/plan|step|goal|checklist/i, "plan"],
+  [/alert|notif|remind/i, "alerts"],
+  [/trade|offer/i, "trades"],
+  [/waiver|claim|add|free ?agent/i, "addDrop"],
+  [/draft|pick|prospect|rookie/i, "picks"],
+  [/news|headline|recap|story/i, "news"],
+  [/stand|rank|leader|table/i, "standings"],
+  [/history|record|log|season/i, "history"],
+  [/budget|salary|faab|cap|money|cash/i, "money"],
+  [/roster|team|depth|player/i, "team"],
+  [/sim|achievement/i, "sim"],
+];
+
+/** The registry icon name for a module: the explicit one if given, else the first keyword rule matching `id` then `title`, else "overview". */
+export function moduleIconFor(id: string, title?: string): string {
+  for (const text of [id, title ?? ""]) {
+    if (!text) continue;
+    for (const [rule, icon] of MODULE_ICON_RULES) if (rule.test(text)) return icon;
+  }
+  return "overview";
+}

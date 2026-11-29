@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { collapsedVerdict } from "./moduleTemplates";
 import { compactSummaryText, type CompactPart } from "./compactModule";
-import { edgeChips, insightsParts, lineupParts, matchupCardModel, matchupHeroModel, matchupSwingPlayers, matchupTickerParts, movesParts, simMatchupCardModel, teamsValuesParts } from "./matchupModules";
+import { edgeChips, insightsParts, insightsValue, lineupParts, lineupValue, matchupCardModel, matchupHeroModel, matchupSwingPlayers, matchupTickerParts, movesParts, movesValue, simMatchupCardModel, teamsValuesParts } from "./matchupModules";
 import { picksSummaryParts } from "./playersModules";
 
 const base = {
@@ -47,7 +47,7 @@ describe("collapsed summaries are never empty headers", () => {
     { position: "WR", edge: -4.6 },
   ];
   const cases: Record<string, CompactPart[]> = {
-    insights: insightsParts("You're on track to win.", edges),
+    insights: insightsParts("You're on track to win."),
     teams: teamsValuesParts({ myValue: "45,719", opponentValue: "48,673", valueMargin: "-2,954", edge: "opponent", projectedMargin: 8.6 }),
     lineup: lineupParts({ view: "suggested", mineTotal: 118.3, opponentTotal: 109.7, slotCount: 9 }),
     lineupEmpty: lineupParts({ view: "actual", mineTotal: null, opponentTotal: null, slotCount: 0 }),
@@ -61,11 +61,14 @@ describe("collapsed summaries are never empty headers", () => {
       expect(collapsedVerdict(parts).ok).toBe(true);
     });
   }
-  it("insights name the verdict, best and worst position", () => {
-    expect(compactSummaryText(cases.insights)).toBe("You're on track to win · RB +16.7 · WR -4.6");
+  it("insights name the verdict; the widest position gap is the chip", () => {
+    expect(compactSummaryText(cases.insights)).toBe("You're on track to win");
+    expect(insightsValue(edges)).toEqual({ text: "RB +16.7", tone: "success" });
+    expect(insightsValue([{ position: "TE", edge: -13.7 }, { position: "QB", edge: 5.6 }])).toEqual({ text: "TE -13.7", tone: "warning" });
   });
-  it("moves name the count and the biggest gain", () => {
-    expect(compactSummaryText(cases.moves)).toBe("2 moves · Start Gibbs +4.2 pts");
+  it("moves name the biggest gain; the count is the chip", () => {
+    expect(compactSummaryText(cases.moves)).toBe("Start Gibbs +4.2 pts");
+    expect(movesValue([{}, {}])).toBe("2 moves");
   });
   it("picks summarise count, seasons and the top pick", () => {
     expect(compactSummaryText(cases.picks)).toBe("2 picks · 2027-2028 · Top 2027 1st");
@@ -113,5 +116,13 @@ describe("matchup hero card and ticker", () => {
     expect(model.swing.map((s) => s.name)).toEqual(["P1", "P4"]);
     expect(model.swing[0].playerId).toBe("h1");
     expect(JSON.stringify(model)).not.toMatch(/overall|value_rank/);
+  });
+});
+
+describe("row chips", () => {
+  it("the lineup chip is the margin, neutral (never red) when behind", () => {
+    expect(lineupValue(128.3, 138)).toEqual({ text: "-9.7", tone: "muted" });
+    expect(lineupValue(138, 128.3)).toEqual({ text: "+9.7", tone: "success" });
+    expect(lineupValue(null, 1)).toBeNull();
   });
 });

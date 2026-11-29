@@ -91,14 +91,14 @@ export function TeamSituationCard({
   return (
     <CompactModule
       id="gmplan.situation"
-      title="Team Situation"
+      title="Team situation"
+      icon="plan"
       tone="action"
+      value={selected ? selected.label : "Not set"}
+      valueTone={selected ? "action" : "warning"}
       defaultOpen={!selected}
       parts={[
-        selected
-          ? { key: "stance", text: selected.label, strong: true, tone: "action" }
-          : { key: "stance", text: "Not set yet", tone: "warning" },
-        banner ? { key: "deadline", text: `Trade deadline Wk ${banner.week}` } : pastDeadline ? { key: "deadline", text: "Past the trade deadline", tone: "muted" } : null,
+        banner ? { key: "deadline", text: `Trade deadline Wk ${banner.week}` } : pastDeadline ? { key: "deadline", text: "Past the trade deadline", tone: "muted" } : { key: "how", text: "How you see this team" },
       ]}
     >
       <div className="flex items-center">

@@ -134,16 +134,6 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
   );
 }
 
-function StepNumber({ n }: { n: number }) {
-  const { colors } = useThemeMode();
-  const s = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={s.num}>
-      <AppText style={s.numText}>{n}</AppText>
-    </View>
-  );
-}
-
 /** The numbered action steps (GM Plan Overview, concept C). Web twin: components/GmPlanSteps.tsx. */
 export default function PlanSteps({
   steps,
@@ -159,7 +149,6 @@ export default function PlanSteps({
   tradeEmpty?: ReactNode;
 }) {
   const { colors } = useThemeMode();
-  const chipColor = { accent: colors.accent, success: colors.success, muted: colors.textTertiary } as const;
   return (
     <>
       {steps.map((step, i) => {
@@ -184,15 +173,12 @@ export default function PlanSteps({
             persist={false}
             defaultOpen={i === 0 && step.kind === 'trades'}
             testID={`plan-step-${step.key}`}
-            title={
-              <View style={styles.titleRow}>
-                <StepNumber n={i + 1} />
-                <AppText style={styles.titleText}>{step.title.toUpperCase()}</AppText>
-              </View>
-            }
-            label={step.title}
+            title={step.title}
+            iconNode={<AppText style={{ fontSize: 14, fontWeight: '800', color: step.chip?.tone === 'success' ? colors.success : colors.accent }}>{String(i + 1)}</AppText>}
+            tone={step.chip?.tone === 'success' ? 'success' : 'accent'}
             parts={[{ key: 's', text: step.summary }]}
-            action={step.chip ? <ToneBadge size="xs" label={step.chip.label} color={chipColor[step.chip.tone]} /> : undefined}
+            value={step.chip?.label}
+            valueTone={step.chip ? step.chip.tone : undefined}
             preview={
               step.kind === 'trades' && tradeItems.length > 0 ? (
                 <View style={styles.preview}>
@@ -211,8 +197,6 @@ export default function PlanSteps({
 
 const styles = StyleSheet.create({
   avatars: { flexDirection: 'row', alignItems: 'center' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  titleText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.5 },
   preview: { paddingTop: spacing.xs },
 });
 

@@ -9,7 +9,9 @@ import { PlayerTap } from './PlayerOpenContext';
 import { Collapse } from './Presence';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { compactSummaryText } from '../lib/compactModule';
+import { compactSummaryText, type CompactTone } from '../lib/compactModule';
+import type { TabIconName } from '../lib/tabIcons';
+import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel } from './ExpandHeader';
 import { matchupTickerParts, type MatchupCardModel, type MatchupSwingPlayer } from '../lib/matchupModules';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { feedAgeLabel, feedPointsLabel } from '../lib/liveFeed';
@@ -78,9 +80,11 @@ export interface MatchupLiveSections {
   ageSeconds: number | null;
   projectedLine: string | null;
   projected: { mine: string; opponent: string } | null;
+  /** Starters still to play (both sides); the Games row's value chip. */
+  playersLeft?: number | null;
 }
 
-function SectionRow({ id, title, summary, children, defaultOpen = false }: { id: string; title: string; summary: string; children: ReactNode; defaultOpen?: boolean }) {
+function SectionRow({ id, title, icon, tone, summary, value, valueTone, children, defaultOpen = false }: { id: string; title: string; icon: TabIconName; tone?: CompactTone; summary: string; value?: string | null; valueTone?: CompactTone; children: ReactNode; defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(defaultOpen);
@@ -88,19 +92,22 @@ function SectionRow({ id, title, summary, children, defaultOpen = false }: { id:
     <View style={styles.swing} testID={`matchup-section-${id}`}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${title}. ${summary}. ${open ? 'Collapse' : 'Expand'}`}
+        accessibilityLabel={`${title}: ${summary}${value ? `, ${value}` : ''}. ${open ? 'Collapse' : 'Expand'}`}
         accessibilityState={{ expanded: open }}
         onPress={() => setOpen((v) => !v)}
-        style={styles.bigHeader}
+        style={[styles.bigHeader, { gap: spacing.md, minHeight: EXPAND_ROW_MIN_HEIGHT }]}
         testID={`matchup-section-${id}-toggle`}
       >
-        <AppText style={[styles.swingTitle, { paddingTop: 0 }]}>{title}</AppText>
-        <AppText style={[styles.swingLabel, { flex: 1, textAlign: 'right', color: colors.textSecondary }]} numberOfLines={1}>{summary}</AppText>
-        <AppText style={[styles.swingLabel, { color: colors.accent }]}>{open ? 'Hide' : 'Show'}</AppText>
+        <ExpandHeaderFace icon={icon} tone={tone} title={title} summary={summary} value={value} valueTone={valueTone} open={open} />
       </Pressable>
-      <Collapse open={open} style={{ gap: spacing.sm, paddingBottom: spacing.sm }}>{children}</Collapse>
+      <Collapse open={open} style={{ paddingBottom: spacing.sm }}><ExpandPanel>{children}</ExpandPanel></Collapse>
     </View>
   );
+}
+
+function signedMargin(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
+  return Math.abs(n) < 0.05 ? 'Even' : `${n > 0 ? '+' : '-'}${Math.abs(n).toFixed(1)}`;
 }
 
 /**
@@ -123,14 +130,14 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
   return (
     <View testID="matchup-live-sections">
       {model.win ? (
-        <SectionRow id="odds" title="Win odds" summary={model.win.label}>
+        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word} value={`${model.win.pct}%`} valueTone={model.win.tone === 'danger' ? 'warning' : model.win.tone}>
           <AppText style={styles.detail}>
             {sections.live ? 'Updates as the games play: points so far plus what each player has left, on the real game clock.' : "Based on this week's projections."}
           </AppText>
         </SectionRow>
       ) : null}
       {sections.projected ? (
-        <SectionRow id="projected" title="Projected finals" summary={`${sections.projected.mine} - ${sections.projected.opponent}`}>
+        <SectionRow id="projected" title="Projected finals" icon="trends" tone="success" summary={`${mineName} ${sections.projected.mine} · ${opponentName} ${sections.projected.opponent}`} value={signedMargin(Number(sections.projected.mine) - Number(sections.projected.opponent))}>
           <View style={styles.scores}>
             <View style={styles.side}><AppText style={styles.detail}>{mineName}</AppText><AppText style={styles.swingNameText}>{sections.projected.mine}</AppText></View>
             <View style={[styles.side, styles.sideEnd]}><AppText style={styles.detail}>{opponentName}</AppText><AppText style={styles.swingNameText}>{sections.projected.opponent}</AppText></View>
@@ -139,7 +146,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
         </SectionRow>
       ) : null}
       {games.length > 0 ? (
-        <SectionRow id="games" title="Games" summary={liveGame?.clock ? `${liveGame.clock} · ${games.filter((g) => g.live).length} live` : `${games.length} played`} defaultOpen={Boolean(liveGame)}>
+        <SectionRow id="games" title="Games" icon="games" tone="muted" summary={[liveGame?.clock ? `${liveGame.clock} · ${games.filter((g) => g.live).length} live` : `${games.length} played`, sections.playersLeft ? `${sections.playersLeft} players left` : null].filter(Boolean).join(' · ')} value={sections.playersLeft ? `${sections.playersLeft} left` : null} defaultOpen={Boolean(liveGame)}>
           {games.map((g) => (
             <View key={g.key} testID="matchup-game">
               <View style={styles.bigRow}>
@@ -152,7 +159,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
         </SectionRow>
       ) : null}
       {sections.live || plays.length > 0 ? (
-        <SectionRow id="plays" title="Plays" summary={playsSummary} defaultOpen={realPlays.length > 0}>
+        <SectionRow id="plays" title="Plays" icon="feed" tone="accent" value={plays.length > 0 ? String(plays.length) : null} summary={playsSummary} defaultOpen={realPlays.length > 0}>
           {plays.length === 0 ? (
             <AppText style={styles.detail} testID="matchup-plays-quiet">{quietLabel(sections.ageSeconds)}</AppText>
           ) : (
@@ -210,7 +217,7 @@ export function MatchupHeroCard({
       <View testID={testID} style={styles.stack}>
         <View style={styles.kickerRow}>
           <AppText style={styles.kicker} testID="matchup-kicker">{model.kicker}</AppText>
-          {model.win ? <ToneBadge label={model.win.label} color={winTone} /> : null}
+          {model.win && !liveSections ? <ToneBadge label={model.win.label} color={winTone} /> : null}
         </View>
         <View style={styles.scores} accessible accessibilityLabel={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
           <View style={styles.side}>
@@ -228,7 +235,7 @@ export function MatchupHeroCard({
             <View style={[styles.barFill, { width: `${model.bar}%` }]} />
           </View>
         ) : null}
-        {model.detail || model.basis === 'projected' ? (
+        {!liveSections && (model.detail || model.basis === 'projected') ? (
           <AppText style={styles.detail} testID="matchup-detail">
             {[model.basis === 'projected' ? 'Projected points' : null, model.detail].filter(Boolean).join(' · ')}
           </AppText>
@@ -270,7 +277,7 @@ function createStyles(colors: ThemeColors) {
     score: { fontSize: 30, fontWeight: '800', color: colors.textPrimary },
     name: { fontSize: 14, color: colors.textSecondary },
     vs: { fontSize: 12, fontWeight: '800', color: colors.textTertiary, paddingBottom: 6 },
-    barTrack: { height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.dangerMuted },
+    barTrack: { height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
     barFill: { height: '100%', backgroundColor: colors.success },
     detail: { fontSize: 13, color: colors.textTertiary },
     swing: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
