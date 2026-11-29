@@ -478,6 +478,32 @@ function playoffRow(input: OverviewPlayoffInput): OverviewRow {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Quiet tiles
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * A tile with nothing to draw (no figure, face or player: empty, unavailable, or "all handled" with no figure). It renders
+ * compact and centred (lib/todayBento.ts) instead of as a tall tile with text stuck top-left. Mirrors exactly what the tile
+ * bodies draw: a body that would fall back to its one status line is quiet.
+ */
+export function isQuietRow(r: OverviewRow): boolean {
+  switch (r.key) {
+    case "waivers":
+    case "news":
+      return r.players.length === 0;
+    case "trades":
+      return r.state !== "act";
+    default:
+      return !r.big;
+  }
+}
+
+/** The one line a quiet tile shows (status, plus the trade deadline when the tile is wide). */
+export function quietLine(r: OverviewRow): string {
+  return r.key === "trades" && r.caption && r.caption !== r.status ? `${r.status} · ${r.caption}` : r.status;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The overview
 // ---------------------------------------------------------------------------------------------------------------------
 

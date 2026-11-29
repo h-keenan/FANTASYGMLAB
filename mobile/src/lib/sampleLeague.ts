@@ -130,9 +130,8 @@ export function sampleTradeVerdict(trade: SampleTrade): SampleVerdict {
 // ---------------------------------------------------------------------------
 
 export const SAMPLE_DASHBOARD_WEEK = 6;
-export const SAMPLE_DASHBOARD_NOTE =
-  "Sample Today: every card, rank and number below is made up. Taps are turned off here; connect your league to open them.";
-export const SAMPLE_BLOCKED_MESSAGE = "That opens in your real league. Connect your league to use it.";
+export const SAMPLE_DASHBOARD_NOTE = "Sample Today: every card and number is made up.";
+export const SAMPLE_BLOCKED_MESSAGE = "Connect your league to use this.";
 
 export interface SampleThisWeekRow {
   key: "lineup" | "waiver" | "trade";
@@ -227,3 +226,30 @@ export const SAMPLE_PULSE_TEAMS: SamplePulseTeam[] = [
   { team_name: "Example Eagles", transaction_activity_count: 3, current_streak: -3 },
   { team_name: SAMPLE_TEAM_NAME, transaction_activity_count: 5, current_streak: 2 },
 ];
+
+// ---------------------------------------------------------------------------
+// Sample Today, the bento model (matchup hero + the six tiles). Fictional
+// inputs only; lib/sampleDashboard.ts feeds them through the REAL
+// buildTodayOverview / buildTeamStatusMatchup, so the demo exercises the same
+// presentation as a connected league. Players come from SAMPLE_ROSTER ids.
+// ---------------------------------------------------------------------------
+
+export const SAMPLE_TODAY = {
+  opponent: { name: "Example Eagles", record: "3-3" },
+  winPercent: 62,
+  myProjected: 118.4,
+  opponentProjected: 109.7,
+  /** Sample starters (SAMPLE_ROSTER ids), drawn as the lineup face stack. */
+  starterIds: ["s1", "s2", "s4", "s5", "s7", "s3"],
+  move: { startId: "s5", sitId: "s6", gain: 4.2 },
+  standing: { place: "3rd of 12", odds: "78%", projectedRecord: "10-4" },
+  waiver: {
+    add: { id: "w1", name: "Pat Handcuffer", position: "RB", team: "SMP" },
+    dropId: "s6",
+    bid: "Bid $3\u2013$6",
+    reason: "Sample: Riley Demoway's backup",
+  },
+  trade: { gain: 14 },
+  news: { title: "Snap share climbing (sample)", playerId: "s5", publishedAgoSeconds: 7200 },
+  bye: { week: SAMPLE_DASHBOARD_WEEK + 1, playerId: "s7", slot: "TE" },
+} as const;

@@ -108,7 +108,7 @@
   --color-tier-depth-developmental: #626a75;
 
   /* Position identity */
-  --color-position-qb: #fb7185;
+  --color-position-qb: #a3e635;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;
   --color-position-te: #fb923c;
@@ -331,7 +331,7 @@
     --color-tier-committee-role: #2b701a;
     --color-tier-depth-developmental: #52525b;
 
-    --color-position-qb: #be123c;
+    --color-position-qb: #4d7c0f;
     --color-position-rb: #15803d;
     --color-position-wr: #0369a1;
     --color-position-te: #c2410c;
@@ -429,7 +429,7 @@
   --color-tier-committee-role: #2b701a;
   --color-tier-depth-developmental: #52525b;
 
-  --color-position-qb: #be123c;
+  --color-position-qb: #4d7c0f;
   --color-position-rb: #15803d;
   --color-position-wr: #0369a1;
   --color-position-te: #c2410c;
@@ -2228,7 +2228,7 @@ body:has(.fd-landing-dark) {
   --color-tier-contributor: #d7dbe2;
   --color-tier-committee-role: #51c534;
   --color-tier-depth-developmental: #626a75;
-  --color-position-qb: #fb7185;
+  --color-position-qb: #a3e635;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;
   --color-position-te: #fb923c;
@@ -4539,7 +4539,6 @@ main > header:has(> h1.sr-only:only-child) {
 }
 /* One 52px row (back, team chip, bell, search, menu) plus the ribbon (week, season, record) that folds on scroll: the Desk header anatomy. */
 .sim-game-header-row { display: flex; align-items: center; gap: 0.25rem; min-height: var(--bar-header-height); min-width: 0; }
-.sim-game-header[data-collapsed="true"] .shell-header-ribbon { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 .sim-team-chip {
   display: inline-flex;
   min-width: 0;

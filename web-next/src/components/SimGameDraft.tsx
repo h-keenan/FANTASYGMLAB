@@ -251,7 +251,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   /** ONE trailing action: Draft while you are on the clock. The Queue toggle is a small chip at the end of the chips line. */
   const boardActions = (player: SimGamePlayer) =>
     onClock ? (
-      <SimIconButton size={44} width={48} label={`Draft ${player.name}`} primary busy={busy === "pick"} onClick={() => pick(player)}>
+      <SimIconButton label={`Draft ${player.name}`} primary filled={queue.ids[0] === player.id} busy={busy === "pick"} onClick={() => pick(player)}>
         <SimDraftGlyph name="draft" />
       </SimIconButton>
     ) : null;
@@ -304,7 +304,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
                 onOpen={ctx.openPlayer}
                 trailing={
                   onClock ? (
-                    <Button size="sm" loading={busy === "pick"} onClick={() => pick(player)} aria-label={`Draft ${player.name}`}>
+                    <Button size="sm" variant={index === 0 ? "primary" : "secondary"} loading={busy === "pick"} onClick={() => pick(player)} aria-label={`Draft ${player.name}`}>
                       <SimDraftGlyph name="draft" />
                       <span className="ml-1">Draft</span>
                     </Button>
@@ -401,7 +401,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       id="draft.clock"
       title={draft.status === "complete" ? "Draft" : "Draft clock"}
       testId="draft-clock-module"
-      tone={onClock ? "action" : "accent"}
+      tone="accent"
       glow={onClock}
       persist={false}
       parts={simDraftSummaryParts(draft, game.settings.teams, need, { picking: Boolean(optimistic) })}

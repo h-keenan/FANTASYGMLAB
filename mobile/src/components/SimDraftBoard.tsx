@@ -49,15 +49,19 @@ export function SimDraftIconButton({
   active = false,
   disabled = false,
   primary = false,
-  size = 40,
-  width,
+  filled = false,
+  size = 36,
+  width = 40,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void | Promise<unknown>;
   active?: boolean;
   disabled?: boolean;
+  /** The row's main action: a compact accent-outlined secondary button. Solid accent is reserved for `filled`. */
   primary?: boolean;
+  /** Solid accent fill: only the selected / next player's action (one per list), never every row. */
+  filled?: boolean;
   size?: number;
   width?: number;
 }) {
@@ -66,7 +70,7 @@ export function SimDraftIconButton({
   const inflight = useRef(false);
   const [pending, setPending] = useState(false);
   const off = disabled || pending;
-  const tint = off ? colors.textTertiary : primary ? colors.onAccent : active ? colors.accent : colors.textSecondary;
+  const tint = off ? colors.textTertiary : filled ? colors.onAccent : primary || active ? colors.accent : colors.textSecondary;
   const run = async () => {
     if (inflight.current || disabled) return;
     inflight.current = true;
@@ -90,10 +94,11 @@ export function SimDraftIconButton({
         styles.iconButton,
         { width: width ?? size, height: size },
         active && { backgroundColor: colors.accentMuted },
-        primary && { backgroundColor: colors.accent },
+        primary && { borderWidth: 1, borderColor: colors.accent, backgroundColor: colors.accentMuted },
+        filled && { backgroundColor: colors.accent },
       ]}
     >
-      <Ionicons name={pending ? 'hourglass-outline' : icon} size={20} color={tint} />
+      <Ionicons name={pending ? 'hourglass-outline' : icon} size={18} color={tint} />
     </PressableScale>
   );
 }

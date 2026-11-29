@@ -1561,6 +1561,15 @@ export function simGamePreviewLine(preview: SimGamePreview | null | undefined): 
   return "1 free season: the draft, every week, the playoffs and your final grade.";
 }
 
+/**
+ * The gold "1 free season" strip is shown ONCE per game view: on the home tab (and in the draft, which has no tabs), not repeated
+ * over Team / Players / League / Trades. A paywalled game keeps it everywhere: that line says why Advance is locked.
+ */
+export function simPreviewBannerVisible(preview: SimGamePreview | null | undefined, tab: string, stage: string | null): boolean {
+  if (!simGamePreviewLine(preview)) return false;
+  return preview?.paywalled === true || tab === "home" || stage === "draft";
+}
+
 
 // ---------------------------------------------------------------------------
 // Advance blockers
@@ -2408,13 +2417,13 @@ export function simStreakTone(streak: string | undefined | null): SimGameTone {
   return "muted";
 }
 
-/** Matchup card tone from the projection gap: favored green, behind red, toss-up or bye amber/accent. */
+/** Matchup card tone from the projection gap: favored green, behind or toss-up the neutral accent (never red: trailing is not an error), a bye amber. */
 export function simMatchupTone(week: SimGameThisWeek | null | undefined): SimGameTone {
   if (!week) return "muted";
   if (week.bye || !week.opponent) return "warning";
   const diff = week.your_projection - week.opponent_projection;
   if (Math.abs(diff) < 1) return "accent";
-  return diff > 0 ? "success" : "danger";
+  return diff > 0 ? "success" : "accent";
 }
 
 /** Glyph for a notice by tone (shared by every in-game message strip). */

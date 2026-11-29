@@ -21,7 +21,7 @@ import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { DecisionSwap } from "@/lib/decisionQueue";
-import type { OverviewAction, OverviewDetail, OverviewKey, OverviewPlayer, OverviewRow, TodayOverview as Overview } from "@/lib/todayOverview";
+import { isQuietRow, quietLine, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
@@ -345,6 +345,8 @@ export function TodayOverview({
                 kicker={r.key === "waivers" ? "Waiver add" : r.label}
                 state={r.state}
                 span={slot.span}
+                quiet={isQuietRow(r)}
+                summary={quietLine(r)}
                 testId={`overview-${r.key}`}
                 id={r.key === "news" ? ALERTS_SECTION_HASH : undefined}
                 label={`${r.label}: ${r.status}`}

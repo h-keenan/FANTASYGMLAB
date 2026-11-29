@@ -32,7 +32,10 @@ describe("SampleLeagueContent", () => {
     // Today: the six-row This week overview (lineup, waivers, trades, news, next week, playoffs) and the top priority.
     expect(screen.getByRole("heading", { name: "This week" })).toBeTruthy();
     expect(screen.getByTestId("overview-rows").children).toHaveLength(6);
-    expect(screen.getAllByText(/Sell Casey Placeholder/).length).toBeGreaterThan(0);
+    // The sample Today is fully populated (matchup hero, a waiver add with its drop, a trade with its partner), not "unavailable" tiles.
+    expect(screen.getByTestId("today-matchup")).toHaveTextContent("Example Eagles");
+    expect(screen.getByTestId("overview-waivers")).toHaveTextContent("Pat Handcuffer");
+    expect(screen.getByTestId("overview-trades")).toHaveTextContent("Team Placeholder");
     // Standing and playoff odds live in the Playoffs row (its My Team shortcut is inert in the sample).
     expect(screen.getByTestId("overview-playoffs")).toBeTruthy();
     // League activity moved to the League tab: the sample Today no longer carries it.

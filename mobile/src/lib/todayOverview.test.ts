@@ -5,6 +5,8 @@ import {
   OVERVIEW_KEYS,
   buildTodayOverview,
   byeEntries,
+  isQuietRow,
+  quietLine,
   overviewAge,
   tradeDeadlineNote,
   waiverBidLine,
@@ -279,4 +281,15 @@ test('Today waiver tile: a steal shows "Steal available now" with Add now, and n
   assert.equal(none.chip, 'Bid $4–$7');
   const idle = buildTodayOverview(quiet({ waiver: { decision: null, bid: null, steal: null } })).rows[1];
   assert.equal(idle.status, 'No adds worth it');
+});
+
+test('quiet rows: nothing-to-draw tiles are flagged so they render compact; rows with a figure/player stay full', () => {
+  const o = buildTodayOverview(quiet({ waiver: { decision: { title: 'Add', players: [p('Jo Add')], drop: null }, bid: null } }));
+  const byKey = Object.fromEntries(o.rows.map((r) => [r.key, r]));
+  assert.equal(isQuietRow(byKey.waivers), false);
+  assert.equal(isQuietRow(byKey.playoffs), false);
+  assert.equal(isQuietRow({ ...byKey.news, players: [] }), true);
+  assert.equal(isQuietRow(byKey.trades), true);
+  assert.equal(quietLine({ ...byKey.trades, status: 'Nothing worth sending', caption: 'Deadline Wk 12' }), 'Nothing worth sending · Deadline Wk 12');
+  assert.equal(quietLine({ ...byKey.news, status: 'No news' }), 'No news');
 });

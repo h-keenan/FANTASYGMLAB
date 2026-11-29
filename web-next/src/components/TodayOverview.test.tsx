@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { SkeletonBentoGrid, SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayOverview } from "@/components/TodayOverview";
-import { BENTO_HERO_HEIGHT, BENTO_SLOTS, bentoHeight } from "@/lib/todayBento";
+import { BENTO_HERO_HEIGHT, BENTO_QUIET_WIDE_HEIGHT, BENTO_SLOTS, bentoHeight, bentoMinHeight } from "@/lib/todayBento";
 import { buildTodayOverview, type TodayOverviewInput } from "@/lib/todayOverview";
 
 function input(over: Partial<TodayOverviewInput> = {}): TodayOverviewInput {
@@ -31,15 +31,34 @@ describe("Today bento tiles", () => {
     const loadedTiles = BENTO_SLOTS.map((s) => grid.getByTestId(`overview-${s.key}`));
     expect(loadedTiles).toHaveLength(skeletonTiles.length);
     BENTO_SLOTS.forEach((slot, i) => {
-      for (const tile of [skeletonTiles[i], loadedTiles[i]]) {
-        expect(tile.getAttribute("data-tile-span")).toBe(String(slot.span));
-        expect(tile.style.height).toBe(`${bentoHeight(slot.span)}px`);
-      }
+      // The skeleton is only ever the loading mode: the full heights.
+      expect(skeletonTiles[i].getAttribute("data-tile-span")).toBe(String(slot.span));
+      expect(skeletonTiles[i].style.height).toBe(`${bentoHeight(slot.span, "loading")}px`);
+      expect(loadedTiles[i].getAttribute("data-tile-span")).toBe(String(slot.span));
     });
     // Same container grid in both states.
     expect(screen.getByTestId("overview-rows").className).toBe("grid grid-cols-2");
     loaded.unmount();
     expect(render(<SkeletonBentoGrid />).getByTestId("skeleton-bento").className).toBe("grid grid-cols-2");
+  });
+
+  it("a tile with content keeps the loading height (no jump); a quiet one collapses, centred with a status icon", () => {
+    const standing = { record: "6-4", place: "3rd of 12", playoffStatus: null, powerRank: 3, playoffOdds: "82%", projectedRecord: null, tone: "neutral" as const };
+    render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing } }))} {...props} />);
+    const full = screen.getByTestId("overview-playoffs");
+    expect(full.getAttribute("data-tile-mode")).toBe("full");
+    expect(full.style.height).toBe(`${bentoHeight(1, "loading")}px`);
+    const quietHalf = screen.getByTestId("overview-news");
+    expect(quietHalf.getAttribute("data-tile-mode")).toBe("quiet");
+    expect(quietHalf.style.height).toBe("");
+    expect(quietHalf.style.minHeight).toBe(`${bentoMinHeight(1, "quiet")}px`);
+    expect(within(quietHalf).getByTestId("tile-quiet-icon")).toBeTruthy();
+    expect(quietHalf.querySelector(".justify-center")).not.toBeNull();
+    const quietWide = screen.getByTestId("overview-waivers");
+    expect(quietWide.getAttribute("data-tile-mode")).toBe("quiet");
+    expect(quietWide.style.height).toBe(`${BENTO_QUIET_WIDE_HEIGHT}px`);
+    expect(bentoHeight(2, "quiet")).toBeLessThan(bentoHeight(2, "full") as number);
+    expect(within(quietWide).getByTestId("overview-status")).toHaveTextContent("No adds worth it");
   });
 
   it("the hero skeleton is the loaded hero's fixed height", () => {

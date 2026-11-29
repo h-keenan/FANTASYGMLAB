@@ -123,6 +123,7 @@ import {
   type SimToResponse,
   simSeasonText,
   simGatePreview,
+  simPreviewBannerVisible,
 } from "@/lib/simGame";
 import { simScrollKey, simShouldScrollTop } from "@/lib/simScroll";
 import { simToProgressLabel, simToRemaining } from "@/lib/simTo";
@@ -1077,7 +1078,7 @@ function GameScreen({
     <SimRowAccordion>
     {/* Phones: a 100dvh flex column. Compact header on top, content flex-1, and the action pill + bottom tab bar as an in-flow
         sticky footer (no position:fixed, no JS placement), so iOS Safari viewport quirks cannot float it. */}
-    <div className={`flex flex-auto flex-col gap-3 max-md:gap-2 ${showBar || showOffBar ? "pb-3 max-md:pb-[var(--bottom-clearance,0px)]" : "pb-6 max-md:pb-[calc(var(--bottom-clearance,0px)+1.5rem)]"} md:pb-3`}>
+    <div className={`flex flex-auto flex-col gap-3 max-md:gap-2 dock-clear md:pb-3`}>
       <SimGameHeader game={game} onHub={onHub} onTeam={(id) => ctx.openTeam(id)} onMore={() => setMoreOpen(true)} bell={<SimNotificationBell notif={notif} onOpenTab={onTab} />} />
       <div className="hidden items-center justify-between gap-2 md:flex">
         <div className="flex min-w-0 flex-col">
@@ -1098,7 +1099,7 @@ function GameScreen({
         <SimNotificationBell notif={notif} onOpenTab={onTab} />
       </div>
 
-      <SimPreviewBanner preview={preview} />
+      {simPreviewBannerVisible(preview, flow.tab, stage) ? <SimPreviewBanner preview={preview} /> : null}
       {flow.paywall ? <PaywallCard flow={flow} onDismiss={onDismissPaywall} /> : null}
       <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={clearNotice} />
       {inSeason && !recap && !paywalled && warnings.length > 0 ? (

@@ -3,7 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import LeaguePulseCard from './LeaguePulseCard';
-import TodayHero from './TodayHero';
+import TodayMatchupCard from './TodayMatchupCard';
+import TodayOverview from './TodayOverview';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
@@ -16,11 +17,9 @@ import {
   sampleDashboardItems,
   samplePulseTeams,
   sampleTeamSnapshot,
-  sampleThisWeek,
+  sampleTodayModel,
 } from '../lib/sampleDashboard';
 import {
-  BriefingCard,
-  DashboardStatStrip,
   TeamSnapshotRow,
   WatchlistAlertsSection,
   type DashboardNavigation,
@@ -39,7 +38,7 @@ export default function SampleDashboard() {
   const { showExplanations } = useDensity();
   const [blocked, setBlocked] = React.useState(false);
   const items = useMemo(sampleDashboardItems, []);
-  const thisWeek = useMemo(sampleThisWeek, []);
+  const today = useMemo(() => sampleTodayModel(), []);
   const snapshot = useMemo(sampleTeamSnapshot, []);
   const pulseTeams = useMemo(samplePulseTeams, []);
   const block = () => setBlocked(true);
@@ -49,7 +48,6 @@ export default function SampleDashboard() {
   );
   const leagueId = SAMPLE_DASHBOARD_LEAGUE_ID;
   const leagueName = SAMPLE_LEAGUE_NAME;
-  const topPriority = items.filter((item) => item.category === 'top_priority');
   const watchItems = items.filter((item) => item.category !== 'top_priority');
 
   return (
@@ -60,25 +58,9 @@ export default function SampleDashboard() {
           {SAMPLE_BLOCKED_MESSAGE}
         </AppText>
       ) : null}
-      <TodayHero
-        thisWeek={thisWeek}
-        items={topPriority}
-        leagueId={leagueId}
-        leagueName={leagueName}
-        onNavigate={block}
-        renderCard={(item, index) => (
-          <BriefingCard
-            key={`top-priority-${index}`}
-            item={item}
-            leagueId={leagueId}
-            leagueName={leagueName}
-            navigation={navigation}
-            isNew={false}
-            showExplanations={showExplanations}
-          />
-        )}
-      />
-      <DashboardStatStrip snapshot={snapshot} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+      {/* The real Today models over fictional fixtures; every navigation is the blocked-tap prompt. */}
+      <TodayMatchupCard line={today.line} matchup={null} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={block} move={{ text: today.move.text, onPress: block }} />
+      <TodayOverview overview={today.overview} leagueId={leagueId} leagueName={leagueName} onNavigate={block} />
       <WatchlistAlertsSection
         snapshot={snapshot}
         items={watchItems}

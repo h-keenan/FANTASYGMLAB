@@ -36,7 +36,9 @@ export function AppContentShell({ children }: { children: ReactNode }) {
   const { barVisible } = useShellNav();
   const gameStackShown = useSimGameOwnsOrb();
   return (
-    <div className={`app-shell flex flex-col flex-auto ${session ? `md:pl-60 md:pb-0 ${pathOwnsBottomStack(pathname, gameStackShown) ? "" : barVisible ? "max-md:pb-[var(--bottom-clearance,4.5rem)]" : "pb-12"}` : ""}`}>
+    // Phone: every page under a dock (the signed-in pill, the sample league's tabs) pads by the dock's measured height (`dock-clear`);
+    // the signed-in pill keeps a 4.5rem floor until the dock has measured itself. A game that owns its own stack pads its own column.
+    <div className={`app-shell flex flex-col flex-auto ${session ? `md:pl-60 md:pb-0 ${pathOwnsBottomStack(pathname, gameStackShown) ? "" : barVisible ? "dock-clear" : "pb-12"}` : "dock-clear"}`}>
       {espnLeagueId ? (
         // EspnUnavailableState reads ?name= (useSearchParams), which Next
         // requires to sit under a Suspense boundary.

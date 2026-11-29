@@ -322,10 +322,11 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
   const items = home.checklist ?? [];
   const { done, total } = simChecklistProgress(items);
   const allDone = total > 0 && done === total;
-  const accent = allDone ? colors.success : colors.warning;
+  // Progress is cyan (action) until it is all done, then green: the orange bar read as a warning on a to-do list.
+  const accent = allDone ? colors.success : colors.accent;
   return (
     <AccentCard accent={accent}>
-      <SimSectionTitle glyph="checklist" tone={allDone ? 'success' : 'warning'} title="What to do this week" right={<ToneBadge label={`${done}/${total} done`} color={accent} />} />
+      <SimSectionTitle glyph="checklist" tone={allDone ? 'success' : 'accent'} title="What to do this week" right={<ToneBadge label={`${done}/${total} done`} color={accent} />} />
       <View style={styles.thinTrack}>
         <View style={[styles.thinFill, { width: total ? `${(done / total) * 100}%` : '0%', backgroundColor: accent }]} />
       </View>
