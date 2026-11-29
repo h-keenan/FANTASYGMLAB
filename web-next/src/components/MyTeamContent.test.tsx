@@ -142,9 +142,9 @@ function open(title: string) {
 beforeEach(() => window.localStorage.clear());
 
 describe("MyTeamContent need links", () => {
-  it("offers Waivers and Trade Hub under Team Analysis when there is a real need", () => {
+  it("offers Waivers and Trade Hub under Team analysis when there is a real need", () => {
     render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
-    open("Team Analysis");
+    open("Team analysis");
     expect(screen.getByRole("link", { name: /Find a waiver add/ })).toHaveAttribute("href", "/waivers/L1?name=Dynasty%20Overlords");
     expect(screen.getByRole("link", { name: /See trade ideas/ })).toHaveAttribute("href", "/trade-hub/L1?name=Dynasty%20Overlords");
   });
@@ -263,12 +263,12 @@ describe("MyTeamContent", () => {
     expect(indices).toEqual([...indices].sort((a, b) => a - b));
   });
 
-  it("renders Team Analysis rows with a short status and the sentence only when expanded", () => {
+  it("renders Team analysis rows with a short status and the sentence only when expanded", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
     // Collapsed it already says which rooms are strong or thin.
-    expect(screen.getByRole("button", { name: /^Team Analysis: .*WR Thin/ })).toBeInTheDocument();
-    open("Team Analysis");
+    expect(screen.getByRole("button", { name: /^Team analysis: .*WR Thin/ })).toBeInTheDocument();
+    open("Team analysis");
     expect(screen.getByText("Thin")).toBeInTheDocument();
     expect(screen.queryByText("WR is below the league comparison baseline.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByText("Thin"));
@@ -289,11 +289,11 @@ describe("MyTeamContent", () => {
     expect(label).toMatch(/^Team value rank \d+(st|nd|rd|th) of 10 teams$/);
   });
 
-  it("builds Roster Composition from real values and omits Taxi when there is none", () => {
+  it("builds Roster composition from real values and omits Taxi when there is none", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 
-    expect(screen.getByRole("button", { name: /^Roster Composition: Starters 50% · Bench 25% · IR 25%/ })).toBeInTheDocument();
-    open("Roster Composition");
+    expect(screen.getByRole("button", { name: /^Roster composition: Starters 50% · Bench 25% · IR 25%/ })).toBeInTheDocument();
+    open("Roster composition");
     expect(screen.getByRole("img", { name: "Starters 50%, Bench 25%, IR 25%" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Taxi" })).not.toBeInTheDocument();
     expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
@@ -303,7 +303,7 @@ describe("MyTeamContent", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={null} teamRanking={null} leagueSize={0} />);
 
     expect(screen.getByText("Test Quarterback")).toBeInTheDocument();
-    expect(screen.queryByText("Team Analysis")).not.toBeInTheDocument();
+    expect(screen.queryByText("Team analysis")).not.toBeInTheDocument();
   });
 
   it("shows the roster-not-ready message instead of an empty lineup when `reason` is set", () => {

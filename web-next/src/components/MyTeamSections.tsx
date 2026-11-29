@@ -11,11 +11,12 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import type { KeeperPlayerInfo, LineupPlayer } from "@/lib/api";
 import type { CompositionSegment, TeamAnalysisRow } from "@/lib/myTeamAnalysis";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { listSummaryParts } from "@/lib/moduleTemplates";
 import { formatScore, lineupIneligibleTag, sumScore } from "@/lib/myTeamPresentation";
 import { EmptyState } from "@/components/EmptyState";
 import { playerSurname } from "@/lib/playerNameDisplay";
 import { Collapse } from "@/components/ui/Presence";
+
+const ROSTER_TAB_ICON = { starters: "roster", bench: "bench", ir: "injury", taxi: "taxi", idp: "team" } as const;
 
 const TONE_VAR: Record<TeamAnalysisRow["tone"], string> = {
   success: "var(--color-success)",
@@ -204,16 +205,16 @@ export function RosterSections({
             key={tab.value}
             id={`team.roster.${tab.value}`}
             title={tab.label}
+            icon={ROSTER_TAB_ICON[tab.value]}
+            value={tab.players.length > 0 ? String(tab.players.length) : undefined}
             testId={`roster-section-${tab.value}`}
-            tone={tab.muted ? "muted" : "accent"}
+            tone={tab.value === "ir" ? "warning" : tab.muted ? "muted" : "accent"}
             defaultOpen={highlighted ? highlighted === tab.value : index === 0}
-            parts={listSummaryParts({
-              count: tab.players.length,
-              noun: "player",
-              none: emptyText,
-              highlights: [total > 0 ? `Value ${formatScore(total)}` : null, names.length > 0 ? names.join(", ") : null],
-              maxHighlights: 2,
-            })}
+            parts={
+              tab.players.length === 0
+                ? [{ key: "count", text: emptyText, tone: "muted" }]
+                : [total > 0 ? { key: "value", text: `Value ${formatScore(total)}` } : null, names.length > 0 ? { key: "names", text: names.join(", ") } : null]
+            }
           >
             {index === 0 ? topNote : null}
             {tab.players.length === 0 ? (

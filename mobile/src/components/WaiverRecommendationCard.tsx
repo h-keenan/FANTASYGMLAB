@@ -253,7 +253,6 @@ export default function WaiverRecommendationCard({
 
   const moveParts: CompactPart[] = [
     { key: 'move', text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : 'Roster move and reasoning', strong: true },
-    ...(player.confidence_label ? [{ key: 'conf', text: `${player.confidence_label} confidence` }] : []),
   ];
 
   if (isPrimary) {
@@ -291,7 +290,7 @@ export default function WaiverRecommendationCard({
         {addNowButton}
         <Button label="Review add" variant={addNowButton ? 'secondary' : undefined} onPress={onPress} />
       </AnimatedCard>
-        <CompactModule id="waivers.top.detail" title="Why and roster move" parts={moveParts}>
+        <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
         {/* Evidence-backed "why" for the bid (or the claim guidance in
             non-FAAB leagues) — modules/faab.py FaabGuidance.why. */}
         {player.recommendation_reason ? (

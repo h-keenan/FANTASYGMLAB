@@ -4,6 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
+import { EXPAND_ROW_MIN_HEIGHT, ExpandPanel, IconTile, ValueChip } from './ExpandHeader';
+import { Ionicons } from '@expo/vector-icons';
+import type { CompactTone } from '../lib/compactModule';
+import type { TabIconName } from '../lib/tabIcons';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors } from '../theme';
 
@@ -14,6 +18,10 @@ import { radii, spacing, type ThemeColors } from '../theme';
  * never a card per row). Used by Today's "This week" overview rows.
  */
 export function ExpandRow({
+  icon,
+  tone,
+  value,
+  valueTone,
   leading,
   title,
   caption,
@@ -24,6 +32,12 @@ export function ExpandRow({
   label,
   defaultOpen = false,
 }: {
+  /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
+  icon?: TabIconName;
+  tone?: CompactTone;
+  /** The ONE value chip before the chevron. */
+  value?: ReactNode;
+  valueTone?: CompactTone;
   leading?: ReactNode;
   title: string;
   /** A short line (string) or a node (Today's add -> drop pair). */
@@ -42,7 +56,7 @@ export function ExpandRow({
   const hasBody = children != null && children !== false;
   const line = (
     <>
-      {leading}
+      {leading ?? (icon ? <IconTile icon={icon} tone={tone} /> : null)}
       <View style={styles.text}>
         <AppText style={styles.title}>{title}</AppText>
         {caption ? (typeof caption === 'string' ? <AppText style={styles.caption}>{caption}</AppText> : caption) : null}
@@ -56,16 +70,17 @@ export function ExpandRow({
         {hasBody ? (
           <PressableScale accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. ${open ? 'Hide' : 'Show'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
             {line}
-            <AppText style={styles.chevron}>{open ? '⌃' : '⌄'}</AppText>
+            {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
           </PressableScale>
         ) : (
-          <View style={styles.toggle}>{line}</View>
+          <View style={styles.toggle}>{line}{value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}</View>
         )}
         {action}
       </View>
       {hasBody ? (
         <Collapse open={open}>
-          <View style={styles.body}>{children}</View>
+          <ExpandPanel>{children}</ExpandPanel>
         </Collapse>
       ) : null}
     </View>
@@ -92,10 +107,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     group: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, borderLeftWidth: 3, backgroundColor: colors.surface, paddingHorizontal: spacing.md },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
-    toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 48 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
+    toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     text: { flex: 1, minWidth: 0 },
-    title: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
     caption: { fontSize: 12.5, color: colors.textTertiary },
     chevron: { fontSize: 14, color: colors.textTertiary },

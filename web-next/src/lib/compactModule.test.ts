@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { compactAriaLabel, compactCount, compactParts, compactSummaryText, noticeDismissMs } from "./compactModule";
+import { compactAriaLabel, compactCount, compactParts, compactSummaryText, MODULE_ICON_RULES, moduleIconFor, noticeDismissMs } from "./compactModule";
+import { TAB_ICONS } from "./tabIcons";
 
 describe("compactModule", () => {
   it("drops empty parts and caps the line", () => {
@@ -23,5 +24,19 @@ describe("compactModule", () => {
     expect(noticeDismissMs("success")).toBe(4000);
     expect(noticeDismissMs("warning")).toBeGreaterThan(4000);
     expect(noticeDismissMs("danger")).toBeNull();
+  });
+});
+
+describe("moduleIconFor", () => {
+  it("every icon a keyword rule can return is a real registry icon (and the default too)", () => {
+    for (const [, icon] of MODULE_ICON_RULES) expect(Object.keys(TAB_ICONS), icon).toContain(icon);
+    expect(Object.keys(TAB_ICONS)).toContain(moduleIconFor("nothing.matches"));
+  });
+  it("picks the icon from the id first, then the title", () => {
+    expect(moduleIconFor("team.roster.bench")).toBe("bench");
+    expect(moduleIconFor("team.roster.ir")).toBe("injury");
+    expect(moduleIconFor("team.roster.taxi")).toBe("taxi");
+    expect(moduleIconFor("matchup.insights")).toBe("insights");
+    expect(moduleIconFor("x.y", "Win odds")).toBe("odds");
   });
 });

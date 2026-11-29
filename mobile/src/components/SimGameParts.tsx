@@ -718,12 +718,9 @@ export function SimFold({ id, glyph, tone = 'accent', title, summary, parts, ope
       defaultOpen={openOnPhone}
       label={title}
       parts={parts}
-      title={
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
-          <SimGlyph name={glyph} color={color} size={16} />
-          <AppText style={{ fontSize: 14, fontWeight: '800', textTransform: 'uppercase', color: colors.textPrimary }}>{title}</AppText>
-        </View>
-      }
+      title={title}
+      iconNode={<SimGlyph name={glyph} color={color} size={18} />}
+      tone={tone === 'accent' || tone === 'success' || tone === 'warning' || tone === 'danger' ? tone : 'muted'}
       summary={summary}
     >
       {children}

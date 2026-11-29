@@ -1,7 +1,7 @@
-import type { CompactPart } from "./compactModule";
+import type { CompactPart, CompactTone } from "./compactModule";
 
 /**
- * Summary line of the one compact Waivers header module: "394 available · $81 FAAB · Need QB". Everything the old
+ * Summary line of the one compact Waivers header module (the team need is its value chip): "394 available · $81 FAAB". Everything the old
  * header said (explainer, stat tiles, needs sentence, helper copy) sits in the module body, one tap away.
  * Twin of web-next/src/lib/waiversHeader.ts.
  */
@@ -9,9 +9,12 @@ export function waiversHeaderParts(input: { available: number | null | undefined
   const parts: CompactPart[] = [];
   if (input.available != null) parts.push({ key: "available", text: `${input.available} available` });
   if (input.faab && input.faab !== "—") parts.push({ key: "faab", text: `${input.faab} ${input.faabLabel}`.trim() });
-  if (input.need && input.need !== "—") {
-    const covered = /^covered$/i.test(input.need);
-    parts.push({ key: "need", text: covered ? "Needs covered" : `Need ${input.need}`, tone: covered ? "success" : "warning", strong: !covered });
-  }
   return parts;
+}
+
+/** The header row's one value chip: the team need ("Need QB", amber) or "Covered" (green); null when unknown. */
+export function waiversHeaderValue(need: string): { text: string; tone: CompactTone } | null {
+  if (!need || need === "—") return null;
+  const covered = /^covered$/i.test(need);
+  return { text: covered ? "Covered" : `Need ${need}`, tone: covered ? "success" : "warning" };
 }

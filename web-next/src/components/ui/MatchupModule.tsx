@@ -14,6 +14,9 @@ import { playerSurname } from "@/lib/playerNameDisplay";
 import { feedAgeLabel, feedPointsLabel } from "@/lib/liveFeed";
 import { quietLabel, type LiveGame, type LivePlay } from "@/lib/matchupLive";
 import { Collapse } from "@/components/ui/Presence";
+import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel } from "@/components/ui/ExpandHeader";
+import type { CompactTone } from "@/lib/compactModule";
+import type { TabIconName } from "@/lib/tabIcons";
 
 /**
  * THE matchup module (docs/ui-patterns.md, "Matchup hero and ticker"). One model (`matchupCardModel`), two forms:
@@ -84,38 +87,38 @@ export interface MatchupLiveSections {
   projectedLine: string | null;
   /** Projected totals per side, for the Projected finals section. */
   projected: { mine: string; opponent: string } | null;
+  /** Starters still to play (both sides); the Games row's value chip. */
+  playersLeft?: number | null;
 }
 
-function SectionRow({ id, title, summary, children, defaultOpen = false }: { id: string; title: string; summary: string; children: ReactNode; defaultOpen?: boolean }) {
+function SectionRow({ id, title, icon, tone, summary, value, valueTone, children, defaultOpen = false }: { id: string; title: string; icon: TabIconName; tone?: CompactTone; summary: string; value?: string | null; valueTone?: CompactTone; children: ReactNode; defaultOpen?: boolean }) {
   const [open, setOpen] = useState(defaultOpen);
   return (
     <div className="flex flex-col" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid={`matchup-section-${id}`}>
       <button
         type="button"
-        className="flex w-full items-center justify-between gap-2 text-left"
-        style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
+        className="flex w-full items-center gap-3 text-left"
+        style={{ color: "inherit", minHeight: EXPAND_ROW_MIN_HEIGHT }}
         aria-expanded={open}
         aria-controls={`matchup-section-body-${id}`}
+        aria-label={`${title}: ${summary}${value ? `, ${value}` : ""}. ${open ? "Collapse" : "Expand"}`}
         onClick={() => setOpen((v) => !v)}
         data-testid={`matchup-section-${id}-toggle`}
       >
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          {title}
-        </span>
-        <span className="min-w-0 flex-1 truncate text-right text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>
-          {summary}
-        </span>
-        <span className="text-xs font-bold" style={{ color: "var(--color-accent)" }} aria-hidden="true">
-          {open ? "Hide" : "Show"}
-        </span>
+        <ExpandHeaderFace icon={icon} tone={tone} title={title} summary={summary} value={value} valueTone={valueTone} open={open} />
       </button>
       <Collapse open={open}>
-        <div id={`matchup-section-body-${id}`} className="flex flex-col gap-2 pb-2">
-          {children}
+        <div id={`matchup-section-body-${id}`} className="pb-2">
+          <ExpandPanel tone={tone}>{children}</ExpandPanel>
         </div>
       </Collapse>
     </div>
   );
+}
+
+function signedMargin(n: number): string | null {
+  if (!Number.isFinite(n)) return null;
+  return Math.abs(n) < 0.05 ? "Even" : `${n > 0 ? "+" : "-"}${Math.abs(n).toFixed(1)}`;
 }
 
 /**
@@ -132,18 +135,20 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
   }, []);
   const { plays, games } = sections;
   const realPlays = plays.filter((p) => !p.soFar);
+  const liveClock = games.find((g) => g.live)?.clock ?? null;
+  const projectedMargin = sections.projected ? signedMargin(Number(sections.projected.mine) - Number(sections.projected.opponent)) : null;
   const playsSummary = plays.length === 0 ? quietLabel(sections.ageSeconds) : realPlays.length > 0 ? `${playerSurname(realPlays[0].name) || realPlays[0].name} · ${realPlays[0].detail}` : `${plays.length} so far`;
   return (
     <div className="flex flex-col" data-testid="matchup-live-sections">
       {model.win ? (
-        <SectionRow id="odds" title="Win odds" summary={model.win.label}>
+        <SectionRow id="odds" title="Win odds" icon="odds" tone="accent" summary={model.win.word} value={`${model.win.pct}%`} valueTone={model.win.tone === "danger" ? "warning" : model.win.tone}>
           <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {sections.live ? "Updates as the games play: points so far plus what each player has left, on the real game clock." : "Based on this week's projections."}
           </p>
         </SectionRow>
       ) : null}
       {sections.projected ? (
-        <SectionRow id="projected" title="Projected finals" summary={`${sections.projected.mine} - ${sections.projected.opponent}`}>
+        <SectionRow id="projected" title="Projected finals" icon="trends" tone="success" summary={`${mineName} ${sections.projected.mine} · ${opponentName} ${sections.projected.opponent}`} value={projectedMargin}>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <span className="flex flex-col"><span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{mineName}</span><span className="font-extrabold tabular-nums">{sections.projected.mine}</span></span>
             <span className="flex flex-col items-end"><span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{opponentName}</span><span className="font-extrabold tabular-nums">{sections.projected.opponent}</span></span>
@@ -152,7 +157,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
         </SectionRow>
       ) : null}
       {games.length > 0 ? (
-        <SectionRow id="games" title="Games" summary={games.find((g) => g.live)?.clock ? `${games.find((g) => g.live)?.clock} · ${games.filter((g) => g.live).length} live` : `${games.length} played`} defaultOpen={games.some((g) => g.live)}>
+        <SectionRow id="games" title="Games" icon="games" tone="muted" summary={[liveClock ? `${liveClock} · ${games.filter((g) => g.live).length} live` : `${games.length} played`, sections.playersLeft ? `${sections.playersLeft} players left` : null].filter(Boolean).join(" · ")} value={sections.playersLeft ? `${sections.playersLeft} left` : null} defaultOpen={games.some((g) => g.live)}>
           <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
             {games.map((g) => (
               <li key={g.key} className="flex flex-col text-xs" data-testid="matchup-game">
@@ -167,7 +172,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
         </SectionRow>
       ) : null}
       {sections.live || plays.length > 0 ? (
-        <SectionRow id="plays" title="Plays" summary={playsSummary} defaultOpen={realPlays.length > 0}>
+        <SectionRow id="plays" title="Plays" icon="feed" tone="accent" summary={playsSummary} value={plays.length > 0 ? String(plays.length) : null} defaultOpen={realPlays.length > 0}>
           {plays.length === 0 ? (
             <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="matchup-plays-quiet">{quietLabel(sections.ageSeconds)}</p>
           ) : (
@@ -236,7 +241,7 @@ export function MatchupHeroCard({
         <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
           {model.kicker}
         </span>
-        {model.win ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
+        {model.win && !liveSections ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2" role="group" aria-label={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
         <span className="flex min-w-0 flex-col">
@@ -262,16 +267,18 @@ export function MatchupHeroCard({
       {model.bar != null ? (
         <div
           className="h-2 w-full overflow-hidden"
-          style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-danger) 28%, var(--color-surface-muted))" }}
+          style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-muted) 30%, var(--color-surface-muted))" }}
           role="img"
           aria-label={`Win chance ${model.bar}%`}
         >
           <div className="h-full" style={{ width: `${model.bar}%`, background: "var(--color-success)" }} />
         </div>
       ) : null}
+      {liveSections ? null : (
       <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="matchup-detail">
         {[model.basis === "projected" ? "Projected points" : null, model.detail].filter(Boolean).join(" · ")}
       </p>
+      )}
       <SwingPlayers swing={model.swing} onOpenPlayer={onOpenPlayer} />
       {liveSections ? <MatchupLiveSectionsView model={model} sections={liveSections} mineName={model.mine.name} opponentName={model.opponent.name} /> : null}
       {action}

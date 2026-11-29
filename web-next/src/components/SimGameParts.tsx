@@ -775,14 +775,9 @@ export function SimFold({
       label={title}
       parts={parts}
       summary={summary}
-      title={
-        <span className="inline-flex items-center gap-2">
-          <span className="inline-flex" style={{ color: simToneColor(tone) }}>
-            <SimGlyph name={glyph} size={16} />
-          </span>
-          {title}
-        </span>
-      }
+      title={title}
+      iconNode={<SimGlyph name={glyph} size={18} />}
+      tone={tone === "accent" || tone === "success" || tone === "warning" || tone === "danger" ? tone : "muted"}
     >
       {children}
     </CompactModule>

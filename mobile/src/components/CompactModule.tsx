@@ -1,13 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { compactAriaLabel, compactParts, type CompactPart, type CompactTone } from '../lib/compactModule';
+import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from '../lib/compactModule';
+import type { TabIconName } from '../lib/tabIcons';
+import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel, expandToneColor } from './ExpandHeader';
 import { simOpenKey, simParseOpen } from '../lib/simLayout';
 import { spacing, type ThemeColors } from '../theme';
 import ModuleErrorBoundary from './ModuleErrorBoundary';
@@ -15,17 +16,7 @@ import Money from './Money';
 import { SkeletonModule, SkeletonRegion } from './Skeleton';
 import { Collapse } from './Presence';
 
-function toneColor(tone: CompactTone | undefined, colors: ThemeColors): string {
-  switch (tone) {
-    case 'success': return colors.success;
-    case 'danger': return colors.danger;
-    case 'warning': return colors.warning;
-    case 'accent': return colors.accent;
-    case 'action': return colors.accent;
-    case 'muted': return colors.textTertiary;
-    default: return colors.textPrimary;
-  }
-}
+const toneColor = expandToneColor;
 
 /**
  * THE compact module (mirrors web-next/src/components/ui/CompactModule.tsx; docs/ui-patterns.md). Collapsed it is a
@@ -40,6 +31,10 @@ export default function CompactModule({
   parts,
   summary,
   tone = 'accent',
+  icon,
+  iconNode,
+  value,
+  valueTone,
   accent,
   action,
   info,
@@ -61,6 +56,13 @@ export default function CompactModule({
   /** Legacy right-aligned node (used when there are no `parts`). Prefer `parts`. */
   summary?: ReactNode;
   tone?: CompactTone;
+  /** The tile icon (a tab-registry name). Defaults from the module id / title keywords. */
+  icon?: TabIconName;
+  /** A custom glyph drawn inside the tile instead of `icon` (the Fantasy Sim set). */
+  iconNode?: ReactNode;
+  /** The ONE value chip on the right ("TE -13.7", "42%", "3/9"). */
+  value?: ReactNode;
+  valueTone?: CompactTone;
   accent?: string;
   action?: ReactNode;
   /** The module's one InfoMark, inline directly after the title. */
@@ -86,6 +88,8 @@ export default function CompactModule({
   const shown = compactParts(summaryWhenCollapsed && open ? [] : (parts ?? []));
   const name = label ?? (typeof title === 'string' ? title : 'Details');
   const hasBody = children != null && children !== false;
+  /** The chip's value as plain text, so it is part of the button's accessible name. */
+  const valueText = typeof value === 'string' || typeof value === 'number' ? String(value) : '';
 
   useEffect(() => {
     if (!persist || expandIn === 'sheet') return;
@@ -130,37 +134,42 @@ export default function CompactModule({
       <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={compactAriaLabel(name, shown, open)}
+          accessibilityLabel={compactAriaLabel(name, valueText ? [...shown, { key: 'value', text: valueText }] : shown, open)}
           accessibilityState={{ expanded: hasBody ? open : undefined, disabled: !hasBody }}
           onPress={hasBody ? toggle : undefined}
           style={styles.toggle}
           testID={testID}
         >
-          <View style={styles.text}>
-            <View style={styles.titleRow}>
-              {typeof title === 'string' ? <AppText style={styles.title}>{title}</AppText> : title}
-              {info}
-              {shown.length === 0 && summary ? <View style={styles.summary}>{summary}</View> : null}
-            </View>
-            {shown.length > 0 ? (
-              <AppText style={styles.parts} testID="compact-summary">
-                {shown.map((part, i) => (
-                  <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '800' } : null]}>
-                    {i > 0 ? <AppText style={styles.sep}>{' · '}</AppText> : null}
-                    <Money>{part.text}</Money>
-                  </AppText>
-                ))}
-              </AppText>
-            ) : null}
-          </View>
-          {hasBody ? <Ionicons name={open && expandIn === 'inline' ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} /> : null}
+          <ExpandHeaderFace
+            icon={icon ?? (moduleIconFor(id, typeof title === 'string' ? title : name) as TabIconName)}
+            iconNode={iconNode}
+            tone={tone}
+            title={title}
+            info={info}
+            value={value}
+            valueTone={valueTone}
+            open={open && expandIn === 'inline'}
+            showChevron={hasBody}
+            summary={
+              shown.length > 0 ? (
+                <AppText style={styles.parts} numberOfLines={1}>
+                  {shown.map((part, i) => (
+                    <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '700' } : null]}>
+                      {i > 0 ? ' · ' : ''}
+                      <Money>{part.text}</Money>
+                    </AppText>
+                  ))}
+                </AppText>
+              ) : summary ? summary : null
+            }
+          />
         </Pressable>
         {action ? <View style={styles.action}>{action}</View> : null}
       </View>
       {preview ? <View testID="compact-preview">{preview}</View> : null}
       {expandIn === 'inline' ? (
         <Collapse open={open && hasBody}>
-          <View style={{ gap: spacing.md }}><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></View>
+          <ExpandPanel><ModuleErrorBoundary name={name}>{children}</ModuleErrorBoundary></ExpandPanel>
         </Collapse>
       ) : (
         <Sheet open={open} onClose={() => setOpen(false)} title={name}>
@@ -174,14 +183,9 @@ export default function CompactModule({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    toggle: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    text: { flex: 1, minWidth: 0 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    title: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
-    summary: { flex: 1, minWidth: 0, alignItems: 'flex-end' },
-    parts: { fontSize: 14, lineHeight: 19, color: colors.textPrimary },
-    part: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
-    sep: { color: colors.textTertiary, fontWeight: '400' },
+    toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    parts: { fontSize: 12.5, color: colors.textTertiary },
+    part: { fontSize: 12.5, color: colors.textTertiary },
     action: { flexShrink: 0 },
   });
 }

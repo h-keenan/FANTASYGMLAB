@@ -3,6 +3,9 @@
 import { useId, useState, type ReactNode } from "react";
 
 import { Collapse } from "@/components/ui/Presence";
+import { EXPAND_ROW_MIN_HEIGHT, ExpandChevron, ExpandPanel, IconTile, ValueChip } from "@/components/ui/ExpandHeader";
+import type { CompactTone } from "@/lib/compactModule";
+import type { TabIconName } from "@/lib/tabIcons";
 
 /**
  * THE one-line expandable row (docs/ui-patterns.md, "ExpandRow"): a leading mark (usually a player avatar), ONE short
@@ -11,6 +14,10 @@ import { Collapse } from "@/components/ui/Presence";
  * a card per row). Used by Today's "This week" overview rows. Mobile twin: components/ExpandRow.tsx.
  */
 export function ExpandRow({
+  icon,
+  tone,
+  value,
+  valueTone,
   leading,
   title,
   caption,
@@ -22,6 +29,12 @@ export function ExpandRow({
   defaultOpen = false,
   id,
 }: {
+  /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
+  icon?: TabIconName;
+  tone?: CompactTone;
+  /** The ONE value chip before the chevron. */
+  value?: ReactNode;
+  valueTone?: CompactTone;
   leading?: ReactNode;
   /** The one short line (at most about six words). */
   title: ReactNode;
@@ -45,9 +58,9 @@ export function ExpandRow({
   const hasBody = children != null && children !== false;
   const line = (
     <>
-      {leading}
+      {leading ?? (icon ? <IconTile icon={icon} tone={tone} /> : null)}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-sm font-bold leading-snug">{title}</span>
+        <span className="text-[0.9375rem] font-semibold leading-snug">{title}</span>
         {caption ? (
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             {caption}
@@ -59,22 +72,21 @@ export function ExpandRow({
   );
   return (
     <li id={id} className="flex flex-col" style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
-      <div className="flex items-center gap-2" style={{ minHeight: 48 }}>
+      <div className="flex items-center gap-2" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: 48, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
+          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
             {line}
-            <span aria-hidden="true" className="shrink-0 text-sm" style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : undefined }}>
-              ⌄
-            </span>
+            {value != null && value !== "" ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
+            <ExpandChevron open={open} />
           </button>
         ) : (
-          <span className="flex min-w-0 flex-1 items-center gap-2">{line}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-2">{line}{value != null && value !== "" ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}</span>
         )}
         {action ? <span className="shrink-0">{action}</span> : null}
       </div>
       {hasBody ? (
         <Collapse open={open} id={bodyId}>
-          <div className="flex flex-col gap-2 pb-2 pt-1">{children}</div>
+          <ExpandPanel tone={tone}>{children}</ExpandPanel>
         </Collapse>
       ) : null}
     </li>

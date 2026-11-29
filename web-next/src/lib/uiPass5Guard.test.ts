@@ -45,7 +45,8 @@ describe("ui pass 5 picks", () => {
 
   it("D6: a module's trailing control is one chevron (expand) or the row arrow (navigate): no +/- glyph, no 'Open ->' / 'All ->' header links", () => {
     const web = read(WEB, "components/ui/CompactModule.tsx");
-    expect(web).toContain('data-testid="compact-chevron"');
+    expect(web).toContain("ExpandHeaderFace");
+    expect(read(WEB, "components/ui/ExpandHeader.tsx")).toContain('data-testid="compact-chevron"');
     expect(web).not.toMatch(/"−" : "\+"/);
     expect(read(APP, "components/CompactModule.tsx")).not.toMatch(/'−' : '\+'/);
     expect(read(WEB, "components/DashboardContent.tsx")).not.toMatch(/label2=/);

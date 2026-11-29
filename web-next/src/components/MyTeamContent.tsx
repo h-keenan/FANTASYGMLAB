@@ -16,7 +16,6 @@ import { StatusHeader } from "@/components/ui/StatusHeader";
 import { buildTeamStatusHeader, ordinalRank, rosterAttentionItems } from "@/lib/statusHeader";
 import { isActionableLineupIssue, leftGame } from "@/lib/lineupLock";
 import { playerSurname } from "@/lib/playerNameDisplay";
-import { listSummaryParts } from "@/lib/moduleTemplates";
 import { buildRosterComposition, buildTeamAnalysisRows } from "@/lib/myTeamAnalysis";
 import type { ReactNode } from "react";
 import { PillRow } from "@/components/PillRow";
@@ -250,7 +249,6 @@ export function MyTeamContent({
     hrefs: { lineup: lineupHref },
   });
   const analysisParts = [
-    needs?.biggest_need ? { key: "need", text: `Biggest need: ${needs.biggest_need.value}`, tone: "warning" as const, strong: true } : null,
     ...analysisRows.slice(0, 4).map((row) => ({
       key: row.position,
       text: `${row.position} ${row.status}`,
@@ -291,7 +289,7 @@ export function MyTeamContent({
       {roomChips.length > 0 && leagueId ? <TodayRooms chips={roomChips} tradeHref={`/trade-hub/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`} /> : null}
 
       {analysisRows.length > 0 ? (
-        <CompactModule id="team.analysis" title="Team Analysis" testId="team-analysis" parts={analysisParts}>
+        <CompactModule id="team.analysis" title="Team analysis" icon="analyzer" value={needs?.biggest_need ? `Need ${needs.biggest_need.value}` : undefined} valueTone="warning" testId="team-analysis" parts={analysisParts}>
           <TeamAnalysisList rows={analysisRows} />
           {observations.length > 0 || needs?.biggest_need ? (
             <div className="flex items-center">
@@ -362,8 +360,10 @@ export function MyTeamContent({
       {composition.length > 0 ? (
         <CompactModule
           id="team.composition"
-          title="Roster Composition"
+          title="Roster composition"
+          icon="exposure"
           tone="muted"
+          value={composition.length > 0 ? `${composition[0].label} ${composition[0].percent}%` : undefined}
           parts={composition.map((segment) => ({ key: segment.key, text: `${segment.label} ${segment.percent}%` }))}
         >
           <RosterCompositionBar segments={composition} />
@@ -374,15 +374,13 @@ export function MyTeamContent({
         <CompactModule
           id="team.keepers"
           title="Keeper candidates"
+          icon="awards"
           tone="success"
-          parts={listSummaryParts({
-            count: keeperList.length,
-            noun: "candidate",
-            highlights: [
-              keepers.keep_count != null ? `Keep up to ${keepers.keep_count}` : null,
-              (keepers.recommended_ids?.length ?? 0) > 0 ? `${keepers.recommended_ids?.length} recommended` : null,
-            ],
-          })}
+          value={String(keeperList.length)}
+          parts={[
+            keepers.keep_count != null ? { key: "keep", text: `Keep up to ${keepers.keep_count}` } : null,
+            (keepers.recommended_ids?.length ?? 0) > 0 ? { key: "rec", text: `${keepers.recommended_ids?.length} recommended` } : { key: "cands", text: `${keeperList.length} candidates` },
+          ]}
         >
           <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             Keep up to {keepers.keep_count} {KEEPER_BASIS_LABEL[keepers.keep_count_basis ?? ""] ?? ""}. Rounds and surplus are estimates.
@@ -419,7 +417,7 @@ export function MyTeamContent({
       ) : null}
       {/* League settings (moved here from Today's More): the league-type override. Renders nothing until the status has loaded. */}
       {leagueId && guillotine.data?.ok && guillotine.data.league_type_override !== undefined ? (
-        <CompactModule id="team.league-settings" title="League settings" testId="league-settings" tone="muted" parts={[{ key: "type", text: "League type" }]}>
+        <CompactModule id="team.league-settings" title="League settings" icon="settings" testId="league-settings" tone="muted" parts={[{ key: "type", text: "League type" }]}>
           <LeagueTypeControl leagueId={leagueId} data={guillotine.data} onChanged={guillotine.reload} />
         </CompactModule>
       ) : null}

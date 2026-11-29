@@ -43,6 +43,39 @@ describe("CompactModule", () => {
   });
 });
 
+describe("CompactModule row anatomy", () => {
+  it("is icon tile + title + ONE truncated summary line + ONE value chip + chevron, with the chip in the accessible name", () => {
+    render(
+      <CompactModule id="matchup.insights" title="Matchup insights" icon="insights" tone="warning" value="TE -13.7" valueTone="warning" persist={false} parts={[{ key: "v", text: "Opponent favored" }, { key: "g", text: "TE is your gap" }]}>
+        <p>body</p>
+      </CompactModule>,
+    );
+    const header = screen.getByRole("button", { name: /Matchup insights: Opponent favored · TE is your gap · TE -13.7\. Expand/ });
+    expect(header.querySelectorAll('[data-testid="expand-tile"]')).toHaveLength(1);
+    expect(header.querySelector('[data-testid="expand-tile"] use')?.getAttribute("href")).toContain("#scale-outline");
+    expect(header.querySelectorAll('[data-testid="expand-value"]')).toHaveLength(1);
+    expect(header.querySelector('[data-testid="expand-value"]')).toHaveTextContent("TE -13.7");
+    expect(header.querySelector('[data-testid="compact-summary"]')?.className).toContain("truncate");
+    expect(header.querySelectorAll('[data-testid="compact-chevron"]')).toHaveLength(1);
+    // Regular weight title, never a tiny caps label.
+    expect(screen.getByText("Matchup insights").className).not.toContain("uppercase");
+  });
+
+  it("every module has the same min-height, picks an icon from its id when none is passed, and expands into a tinted panel", () => {
+    render(
+      <>
+        <CompactModule id="team.roster.bench" title="Bench" persist={false} parts={[{ key: "a", text: "Value 6,120 · Gibbs" }]}><p>bench body</p></CompactModule>
+        <CompactModule id="x.plain" title="Plain" persist={false} parts={[{ key: "a", text: "Nothing special here" }]}><p>plain body</p></CompactModule>
+      </>,
+    );
+    const heights = screen.getAllByRole("button").map((b) => (b as HTMLElement).style.minHeight);
+    expect(new Set(heights)).toEqual(new Set(["58px"]));
+    expect(screen.getByRole("button", { name: /Bench/ }).querySelector("use")?.getAttribute("href")).toContain("#albums-outline");
+    fireEvent.click(screen.getByRole("button", { name: /Bench/ }));
+    expect(screen.getByTestId("expand-panel")).toContainElement(screen.getByText("bench body"));
+  });
+});
+
 describe("SimNotice toast", () => {
   it("a confirmation the player caused removes itself after a few seconds", () => {
     vi.useFakeTimers();

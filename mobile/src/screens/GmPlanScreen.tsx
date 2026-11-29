@@ -17,7 +17,8 @@ import CompactModule from '../components/CompactModule';
 import { LinkModule } from '../components/ModuleTemplates';
 import { listSummaryParts } from '../lib/moduleTemplates';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
-import { tradeIdeaSummaryParts } from '../lib/tradeIdeaSummary';
+import { tradeIdeaGainText, tradeIdeaSummaryParts } from '../lib/tradeIdeaSummary';
+import { bandCompactTone, deltaBand } from '../lib/verdictTone';
 import AnimatedCard from '../components/AnimatedCard';
 import AppText from '../components/AppText';
 import EmptyState from '../components/EmptyState';
@@ -348,15 +349,10 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const tradeIdeasParts = () =>
     gateNotice
       ? [{ key: 'gate', text: 'Locked until GM Plan is available for this league', tone: 'muted' as const }]
-      : listSummaryParts({
-          count: tradeItems.length,
-          noun: 'trade idea',
-          none: 'No trade ideas right now',
-          highlights:
-            tradeItems.length > 0
-              ? tradeItems.slice(0, 2).map((item) => `${item.partner_team_name || 'Trade idea'}${item.trade_gain != null ? ` ${item.trade_gain > 0 ? '+' : ''}${Math.round(item.trade_gain).toLocaleString()}` : ''}`)
-              : [tradeArea?.watch_for],
-        });
+      : tradeItems.length === 0
+        ? listSummaryParts({ count: 0, noun: 'trade idea', none: 'No trade ideas right now', highlights: [tradeArea?.watch_for] })
+        : // The count rides the row's value chip; the line names the partners.
+          [{ key: 'partners', text: tradeItems.slice(0, 2).map((item) => `${item.partner_team_name || 'Trade idea'}${item.trade_gain != null ? ` ${item.trade_gain > 0 ? '+' : ''}${Math.round(item.trade_gain).toLocaleString()}` : ''}`).join(' · ') }];
 
   const tradeCards = (limit?: number) =>
     gateNotice ??
@@ -457,7 +453,10 @@ export default function GmPlanScreen({ route, navigation }: Props) {
           <>
             <CompactModule
               id="gmplan.situation"
-              title="Team Situation"
+              title="Team situation"
+              icon="plan"
+              value={TEAM_STANCE_OPTIONS.find((o) => o.value === stance)?.label ?? 'Not set'}
+              valueTone={TEAM_STANCE_OPTIONS.find((o) => o.value === stance) ? 'action' : 'warning'}
               info={
                 <InfoMark
                   label="your team stance"
@@ -468,10 +467,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               tone="action"
               defaultOpen={!TEAM_STANCE_OPTIONS.find((o) => o.value === stance)}
               parts={[
-                TEAM_STANCE_OPTIONS.find((o) => o.value === stance)
-                  ? { key: 'stance', text: TEAM_STANCE_OPTIONS.find((o) => o.value === stance)!.label, strong: true, tone: 'action' }
-                  : { key: 'stance', text: 'Not set yet', tone: 'warning' },
-                weekAhead !== null ? { key: 'deadline', text: `Trade deadline Wk ${weekAhead}` } : pastDeadline ? { key: 'deadline', text: 'Past the trade deadline', tone: 'muted' } : null,
+                weekAhead !== null ? { key: 'deadline', text: `Trade deadline Wk ${weekAhead}` } : pastDeadline ? { key: 'deadline', text: 'Past the trade deadline', tone: 'muted' } : { key: 'how', text: 'How you see this team' },
               ]}
             >
             <View style={styles.situation}>
@@ -542,7 +538,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             ) : null}
 
             {gateNotice ? (
-              <CompactModule id="gmplan.overview.trades" title="Trade ideas" parts={tradeIdeasParts()} defaultOpen>
+              <CompactModule id="gmplan.overview.trades" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts()} defaultOpen>
                 {gateNotice}
               </CompactModule>
             ) : (
@@ -559,7 +555,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             )}
 
             {!gateNotice && planWhy ? (
-              <CompactModule id="gmplan.overview.why" persist={false} title={planWhy.title} parts={[{ key: 'w', text: planWhy.headline }]}>
+              <CompactModule id="gmplan.overview.why" persist={false} icon="info" tone="muted" title={planWhy.title} parts={[{ key: 'w', text: planWhy.headline }]}>
                 {planWhy.bullets.map((line) => (
                   <AppText key={line} style={styles.caption}>
                     {'\u2022 '}
@@ -574,15 +570,17 @@ export default function GmPlanScreen({ route, navigation }: Props) {
               <CompactModule
                 id="gmplan.overview.core"
                 title="Protected Core"
-                parts={listSummaryParts({
-                  count: protectedRows.length,
-                  noun: 'protected player',
-                  none: 'No protected players yet',
-                  highlights: [
-                    protectedRows.length > 0 ? protectedRows.slice(0, 3).map((p) => abbreviatePlayerName(p.name)).join(', ') : null,
-                    otherRows.length > 0 ? `${otherRows.length} more on your roster` : null,
-                  ],
-                })}
+                icon="core"
+                tone="success"
+                value={protectedRows.length > 0 ? String(protectedRows.length) : undefined}
+                parts={
+                  protectedRows.length === 0
+                    ? [{ key: 'none', text: 'No protected players yet', tone: 'muted' as const }]
+                    : [
+                        { key: 'names', text: protectedRows.slice(0, 3).map((p) => abbreviatePlayerName(p.name)).join(', ') },
+                        otherRows.length > 0 ? { key: 'others', text: `${otherRows.length} more on your roster` } : null,
+                      ]
+                }
               >
                 {protectedRows.length > 0 ? (
                   <AnimatedCard style={styles.listCard}>
@@ -608,7 +606,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
 
         {tab === 'trades' ? (
           <>
-            <CompactModule id="gmplan.trades.ideas" title="Trade ideas" parts={tradeIdeasParts()} defaultOpen>
+            <CompactModule id="gmplan.trades.ideas" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts()} defaultOpen>
               {tradeCards()}
               <ModuleMore label="View all trade ideas" onPress={openTradeHub} />
             </CompactModule>
@@ -784,11 +782,15 @@ function TradeIdeaCard({ item, onViewDetails }: { item: GmPlanTradeItem; onViewD
     sendNames: send.length > 0 ? send.map((asset) => abbreviatePlayerName(asset.name)) : [abbreviatePlayerName(item.my_player)],
     receiveNames: receive.length > 0 ? receive.map((asset) => abbreviatePlayerName(asset.name)) : [abbreviatePlayerName(item.their_player)],
     confidenceLabel: item.trade_confidence_label,
-  }).filter((part) => gain != null || part.key !== 'gain');
+  }).filter((part) => part.key !== 'gain');
   return (
     <CompactModule
       id={`gmplan.trade.${item.my_player_id}.${item.their_player_id}`}
       title={item.partner_team_name || 'Trade idea'}
+      icon="trades"
+      tone="accent"
+      value={gain != null ? tradeIdeaGainText(gain) : undefined}
+      valueTone={gain != null ? bandCompactTone(deltaBand(gain)) : undefined}
       parts={summary}
       accent={colors.accent}
       persist={false}
