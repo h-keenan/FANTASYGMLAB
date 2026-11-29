@@ -676,6 +676,11 @@
   :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); }
 }
 :where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); }
+/* Phone content clearance under the fixed dock: its measured height (--bottom-clearance, published by BottomDock; 0 when no dock is
+   mounted) plus breathing room, so the last row is never cut by the pill. The ONE rule: the app shell and the game column use it. */
+@media (max-width: 767px) {
+  .dock-clear { padding-bottom: calc(var(--bottom-clearance, 0px) + var(--space-md, 12px)); }
+}
 .bottom-stack {
   /* Inline fallback (before hydration, md+): sticky at the end of the column. On phones BottomDock portals it to <body> and
      [data-dock="fixed"] below pins it to the viewport. */
