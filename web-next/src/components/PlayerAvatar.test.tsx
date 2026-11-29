@@ -8,13 +8,13 @@ import { PlayerAvatar } from "./PlayerAvatar";
 // accessibility tree, so these query the DOM directly rather than by role.
 describe("PlayerAvatar", () => {
   it("titles the ring with the resolved tier's semantic label", () => {
-    const { container } = render(<PlayerAvatar playerId="p1" tier="generational" />);
+    const { container } = render(<PlayerAvatar playerId="4046" tier="generational" />);
 
     expect(container.querySelector("img")).toHaveAttribute("title", "Generational");
   });
 
   it("omits the title when no caller passed a tier at all", () => {
-    const { container } = render(<PlayerAvatar playerId="p1" />);
+    const { container } = render(<PlayerAvatar playerId="4046" />);
 
     expect(container.querySelector("img")).not.toHaveAttribute("title");
   });
@@ -29,28 +29,28 @@ describe("PlayerAvatar", () => {
   // player PFP's" — a flat 2px border read fine at small list-row sizes
   // but was proportionally thin on PQV's 112px hero avatar.
   it("thickens the ring for larger hero-sized avatars without changing small list-row sizes", () => {
-    const small = render(<PlayerAvatar playerId="p1" tier="starter" size={32} />);
+    const small = render(<PlayerAvatar playerId="4046" tier="starter" size={32} />);
     expect(small.container.querySelector("img")?.style.border).toContain("2px");
 
-    const hero = render(<PlayerAvatar playerId="p1" tier="starter" size={112} />);
+    const hero = render(<PlayerAvatar playerId="4046" tier="starter" size={112} />);
     expect(hero.container.querySelector("img")?.style.border).toContain("5px");
   });
 
   // coridian_, 2026-10-19 (queued cosmetic): only the top three tiers glow.
   it("glows the top three tiers, not starter and below", () => {
-    const generational = render(<PlayerAvatar playerId="p1" tier="generational" />);
+    const generational = render(<PlayerAvatar playerId="4046" tier="generational" />);
     expect(generational.container.querySelector(".prestige-glow > img")).not.toBeNull();
 
-    const elite = render(<PlayerAvatar playerId="p1" tier="elite" />);
+    const elite = render(<PlayerAvatar playerId="4046" tier="elite" />);
     expect(elite.container.querySelector(".prestige-glow > img")).not.toBeNull();
 
-    const impactStarter = render(<PlayerAvatar playerId="p1" tier="impact_starter" />);
+    const impactStarter = render(<PlayerAvatar playerId="4046" tier="impact_starter" />);
     expect(impactStarter.container.querySelector(".prestige-glow > img")).not.toBeNull();
 
-    const starter = render(<PlayerAvatar playerId="p1" tier="starter" />);
+    const starter = render(<PlayerAvatar playerId="4046" tier="starter" />);
     expect(starter.container.querySelector(".prestige-glow")).toBeNull();
 
-    const noTier = render(<PlayerAvatar playerId="p1" />);
+    const noTier = render(<PlayerAvatar playerId="4046" />);
     expect(noTier.container.querySelector(".prestige-glow")).toBeNull();
   });
 
@@ -99,5 +99,19 @@ describe("PlayerAvatar shape", () => {
   it("gives a made-up player (no id) initials, not an empty circle", () => {
     const { container } = render(<PlayerAvatar playerId={null} name="Ranked Player 0" position="WR" />);
     expect(container.querySelector("[data-avatar-fallback]")?.textContent).toBe("R0");
+  });
+
+  it("shows initials, never an <img>, for a made-up sample id", () => {
+    const { container } = render(<PlayerAvatar playerId="s1" name="Alex Sampleton" position="QB" />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(container.querySelector("[data-avatar-fallback]")?.textContent).toBe("AS");
+  });
+
+  it("keeps the photo invisible until it loads, so a failing one never flashes the broken glyph", () => {
+    const { container } = render(<PlayerAvatar playerId="4046" name="Patrick Mahomes" />);
+    const img = container.querySelector("img") as HTMLImageElement;
+    expect(img.style.opacity).toBe("0");
+    fireEvent.load(img);
+    expect(img.style.opacity).toBe("1");
   });
 });

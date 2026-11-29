@@ -100,7 +100,7 @@ export default function Tile({
           </AppText>
         </View>
       ) : (
-        <View style={styles.content}>{children}</View>
+        <View style={[styles.content, span === 2 && styles.contentWide]}>{children}</View>
       )}
     </>
   );
@@ -131,6 +131,7 @@ function createStyles(colors: ThemeColors) {
     head: { flexDirection: 'row', alignItems: 'center', height: 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: 12, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
+    contentWide: { justifyContent: 'center' },
     content: { flex: 1, minHeight: 0, gap: 6, justifyContent: 'flex-start' },
   });
 }

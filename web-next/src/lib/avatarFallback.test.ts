@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { avatarChain, avatarMonogram, pickAvatarSource, teamLogoUrl } from "./avatarFallback";
+import { isRealHeadshotId, avatarChain, avatarMonogram, pickAvatarSource, teamLogoUrl } from "./avatarFallback";
 
 describe("avatar fallback chain", () => {
   it("real player: headshot, then monogram", () => {
@@ -32,5 +32,13 @@ describe("avatar fallback chain", () => {
   it("rejects non-team codes for logos", () => {
     expect(teamLogoUrl("")).toBeNull();
     expect(teamLogoUrl("12")).toBeNull();
+  });
+});
+
+describe("sample / made-up ids", () => {
+  it("never get a headshot URL (it can only 404): monogram only", () => {
+    expect(isRealHeadshotId("s1")).toBe(false);
+    expect(isRealHeadshotId("4046")).toBe(true);
+    expect(avatarChain({ playerId: "w1", name: "Pat Handcuffer" }).map((s) => s.kind)).toEqual(["monogram"]);
   });
 });

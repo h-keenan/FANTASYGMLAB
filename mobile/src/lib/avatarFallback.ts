@@ -24,6 +24,11 @@ export interface AvatarFallbackInput {
   team?: string | null;
 }
 
+/** Sleeper's real player ids are numeric. Sample / generated players use made-up ids ("s1", "w1") that can only 404 on the CDN. */
+export function isRealHeadshotId(id: string | null | undefined): boolean {
+  return !!id && /^\d+$/.test(id.trim());
+}
+
 const DEFENSE_POSITIONS = new Set(["DEF", "DST", "D/ST", "DEFENSE"]);
 
 export function isDefensePosition(position: string | null | undefined): boolean {
@@ -61,7 +66,7 @@ export function avatarChain(input: AvatarFallbackInput): AvatarSource[] {
   const id = input.playerId?.trim() || null;
   const defense = isDefensePosition(input.position);
   // A defense's Sleeper id is its team code, which has no headshot, so it goes straight to the logo.
-  if (id && !defense) chain.push({ kind: "headshot", key: `headshot:${id}`, url: `${SLEEPER_HEADSHOT_BASE}/${id}.jpg` });
+  if (isRealHeadshotId(id) && !defense) chain.push({ kind: "headshot", key: `headshot:${id}`, url: `${SLEEPER_HEADSHOT_BASE}/${id}.jpg` });
   if (defense) {
     const logo = teamLogoUrl(input.team ?? id);
     if (logo) chain.push({ kind: "teamLogo", key: `logo:${logo}`, url: logo });

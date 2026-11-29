@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ReactElement } from "react";
+import { useCallback, useState, type CSSProperties, type ReactElement } from "react";
 
 import { pickAvatarSource } from "@/lib/avatarFallback";
 import { positionColorVar } from "@/lib/playerPresentation";
@@ -66,6 +66,19 @@ export function PlayerAvatar({
   const [failed, setFailed] = useState<{ id: string | null | undefined; keys: string[] }>({ id: playerId, keys: [] });
   const failedKeys = failed.id === playerId ? failed.keys : [];
   const source = pickAvatarSource({ playerId, name, label: fallbackLabel, position, team }, failedKeys);
+  // The <img> is server-rendered, so a bad URL can fail BEFORE React hydrates and attaches onError (the event is lost and the
+  // browser's broken-image glyph stays). The ref callback checks `complete` at attach time to catch that case; until the photo
+  // has loaded the img is invisible, so a failing one never flashes the broken glyph before the initials appear.
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const imgRef = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (!img || !img.complete || !img.getAttribute("src")) return;
+      if (img.naturalWidth > 0) setLoadedKey(img.getAttribute("src"));
+      else if (source.kind !== "monogram") setFailed({ id: playerId, keys: [...failedKeys, source.key] });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [source.key, playerId],
+  );
   const tierIdentity = resolvePlayerTier(tier);
   const ringColor = `var(${tierIdentity.colorVar})`;
   // --sim-scale is set by the Fantasy Sim shell at desktop widths so photos grow with the screen; 1 everywhere else.
@@ -149,6 +162,7 @@ export function PlayerAvatar({
   return wrap(
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      ref={imgRef}
       src={source.url}
       alt=""
       title={title}
@@ -159,8 +173,9 @@ export function PlayerAvatar({
       // so deferring the load shifts nothing.
       loading="lazy"
       decoding="async"
-      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined }}
+      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === source.url ? 1 : 0 }}
       className="shrink-0"
+      onLoad={() => setLoadedKey(source.url)}
       onError={() => setFailed({ id: playerId, keys: [...failedKeys, source.key] })}
     />,
   );
