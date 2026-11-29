@@ -2186,6 +2186,28 @@ def get_transactions(league_id: str, round_num: int) -> List[Dict[str, Any]]:
     return _get_transactions_cached(league_id, round_num, _live_league_cache_bucket())
 
 
+def get_transactions_or_none(league_id: str, round_num: int) -> List[Dict[str, Any]] | None:
+    """Like ``get_transactions`` but ``None`` when the feed could not be read.
+
+    ``get_transactions`` flattens a failure into ``[]``, which is
+    indistinguishable from "no moves"; callers that must not treat an unseen
+    drop as absent (modules.acquisition_status) use this one."""
+
+    if not league_id or _is_espn_league(league_id):
+        return None
+    try:
+        round_num = int(round_num)
+    except Exception:
+        return None
+    if round_num <= 0:
+        return None
+    try:
+        payload = _live_league_json("sleeper_transactions", f"{SLEEPER_BASE}/league/{league_id}/transactions/{round_num}")
+    except Exception:
+        return None
+    return payload if isinstance(payload, list) else None
+
+
 def clear_live_league_endpoint_caches() -> None:
     """Drop in-process LRU for live Sleeper league endpoints.
 

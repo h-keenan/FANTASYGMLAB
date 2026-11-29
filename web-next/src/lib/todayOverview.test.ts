@@ -8,6 +8,7 @@ import {
   overviewAge,
   tradeDeadlineNote,
   waiverBidLine,
+  waiverStealFor,
   type OverviewNewsItem,
   type TodayOverviewInput,
 } from './todayOverview';
@@ -246,4 +247,36 @@ test('tile fields: lineup, playoffs, next week, waiver and trade carry only real
   const muted = buildTodayOverview(quiet({ playoffs: { standing: null }, lineup: { known: false, swaps: [], openSlots: 0 } }));
   assert.equal(muted.rows.find((r) => r.key === 'playoffs')!.big, null);
   assert.equal(muted.rows.find((r) => r.key === 'lineup')!.big, null);
+});
+
+
+test('waiverStealFor: only a server-flagged free agent is a steal', () => {
+  const add = (over: Record<string, unknown>) => ({ player_id: 'a', name: 'Jo Add', position: 'WR', team: 'KC', tier: null, acquisition: 'free_agent_now', steal_available: true, ...over });
+  assert.equal(waiverStealFor({ priority_adds: [add({})] })?.name, 'Jo Add');
+  assert.equal(waiverStealFor({ priority_adds: [add({ steal_available: false })] }), null);
+  assert.equal(waiverStealFor({ priority_adds: [add({ acquisition: 'on_waivers' })] }), null);
+  assert.equal(waiverStealFor({ priority_adds: [add({ acquisition: 'unknown' })] }), null);
+  assert.equal(waiverStealFor({ priority_adds: [add({ acquisition: 'locked_until_waivers' })] }), null);
+  assert.equal(waiverStealFor({ priority_adds: [add({ acquisition: undefined })] }), null);
+  assert.equal(waiverStealFor(null), null);
+});
+
+test('Today waiver tile: a steal shows "Steal available now" with Add now, and no steal leaves the claim tile alone', () => {
+  const decision = { title: 'Add', players: [p('Jo Add')], drop: p('Dan Drop') };
+  const steal = { id: 'joadd', name: 'Jo Add', position: 'WR', team: 'KC', tier: null };
+  const lead = buildTodayOverview(quiet({ waiver: { decision, bid: 'Bid $4–$7', steal } })).rows[1];
+  assert.equal(lead.status, 'Steal available now: add Jo Add, drop Dan Drop');
+  assert.equal(lead.chip, 'Free agent · add now');
+  assert.equal(lead.action?.label, 'Add now');
+  assert.equal(lead.state, 'act');
+  assert.ok(!/bid/i.test(`${lead.note} ${lead.chip}`));
+  const other = buildTodayOverview(quiet({ waiver: { decision, bid: 'Bid $4–$7', steal: { ...steal, id: 'zed', name: 'Zed Free' } } })).rows[1];
+  assert.equal(other.status, 'Steal available now: add Zed Free');
+  assert.equal(other.drop, null);
+  assert.deepEqual(other.details.map((d) => d.text), ['Also: add Jo Add']);
+  const none = buildTodayOverview(quiet({ waiver: { decision, bid: 'Bid $4–$7', steal: null } })).rows[1];
+  assert.equal(none.action?.label, 'Claim');
+  assert.equal(none.chip, 'Bid $4–$7');
+  const idle = buildTodayOverview(quiet({ waiver: { decision: null, bid: null, steal: null } })).rows[1];
+  assert.equal(idle.status, 'No adds worth it');
 });

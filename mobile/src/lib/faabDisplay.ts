@@ -8,11 +8,16 @@ import { formatMoney, formatMoneyRange } from './money.ts';
  * leagues without FAAB (Sleeper rolling / reverse-standings waivers) or when
  * the bid is missing — a claim label with no dollar figure at all.
  */
-export function faabDisplayText(faab: WaiverFaabGuidance | null | undefined): {
+export function faabDisplayText(
+  faab: WaiverFaabGuidance | null | undefined,
+  acquisition?: string | null,
+): {
   isBid: boolean;
   primary: string;
   secondary: string;
 } {
+  // A free agent is an instant add: no bid, whatever the league's waiver system is.
+  if (acquisition === 'free_agent_now') return { isBid: false, primary: 'No bid', secondary: 'Free agent' };
   if (faab == null || faab.applicable === false) {
     const secondary =
       faab?.waiver_mode === 'rolling'

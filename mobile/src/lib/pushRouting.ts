@@ -73,7 +73,7 @@ export function resolvePushTapTarget(data: unknown): PushTapTarget {
       ...(Number.isInteger(week) && week > 0 ? { week } : {}),
     };
   }
-  if (category === 'waiver_reminder') return { screen: 'Waivers', leagueId, leagueName };
+  if (category === 'waiver_reminder' || category === 'waiver_steal') return { screen: 'Waivers', leagueId, leagueName };
   // "Week N recap is ready" opens the recap itself (News > My League), same screen the web link lands on.
   if (category === 'recap') return { screen: 'News', initialTab: 'league', leagueId, leagueName, recapsTab: 'recap' };
 

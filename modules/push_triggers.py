@@ -37,7 +37,7 @@ from contextlib import contextmanager
 
 from modules import injury_status as injury_table
 from modules import notification_decider, notification_events, notification_prefs, partner_context
-from modules import alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
+from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
 PLAYERS_DB_PATH = "data/players.db"
@@ -58,6 +58,8 @@ DEFAULT_OFF_PUSH_CATEGORIES = frozenset({"sim_week_ready"})
 # push item category -> the preference key that gates it. Only the two
 # one-off pushes differ from their category name.
 PREFERENCE_KEY_BY_CATEGORY = {
+    # The steal alert is a waiver notification: it follows the user's "Waiver reminders" toggle.
+    "waiver_steal": "waiver_reminder",
     "gm_stance_reminder": "team_situation",
     "trade_followup": "trade_followup",
 }
@@ -69,6 +71,7 @@ PUSH_PRIORITY_ORDER = (
     "trade_deadline",
     "top_priority",
     "watch",
+    "waiver_steal",
     "waiver_reminder",
     "trade_followup",
     "weekly_roundup",
@@ -121,6 +124,7 @@ PUSH_TITLE_BY_CATEGORY = {
     "trade_followup": "Did this trade happen?",
     "lineup_lock": "Lineup Lock",
     "waiver_reminder": "Waivers Process Soon",
+    "waiver_steal": "Steal Available Now",
     "trade_deadline": "Trade Deadline",
     "weekly_roundup": "Weekly Roundup",
     "sim_week_ready": "Fantasy Sim",
@@ -1392,6 +1396,80 @@ def waiver_reminder_push_item(
     }
 
 
+def waiver_steal_push_item(
+    *,
+    league_id: str,
+    league_name: str,
+    league: Mapping[str, Any],
+    my_roster: Mapping[str, Any],
+    rosters: list[Mapping[str, Any]],
+    players_df: pd.DataFrame,
+    score_field: str,
+    now: datetime,
+) -> dict[str, Any] | None:
+    """"A starter-level free agent can be added right now" (no claim, no bid), else None.
+
+    Real signals only: the player must be ``free_agent_now`` by
+    ``modules.acquisition_status`` (Sleeper rules, not on waivers, game not
+    kicked off) and the shared ranker must flag him ``steal_available``
+    (fills a lineup need or is a bigger upgrade, with a game still ahead this
+    week). Throttling is the sweep's own: one send per player per week via the
+    ``recommendation_id``, the user's "Waiver reminders" toggle, quiet hours
+    and the daily / weekly caps."""
+
+    if not league_calendar.is_in_season(league):
+        return None
+    roster_ids = {str(pid) for pid in (my_roster.get("players") or [])}
+    if not roster_ids or players_df is None or players_df.empty:
+        return None
+    try:
+        week = int((league.get("settings") or {}).get("leg") or 0)
+    except (TypeError, ValueError):
+        return None
+    if week <= 0:
+        return None
+    all_rostered: set[str] = set()
+    for roster in rosters or ():
+        all_rostered.update(str(pid) for pid in (roster.get("players") or []))
+    free_agents = players_df[~players_df["player_id"].astype(str).isin(all_rostered)]
+    if free_agents.empty:
+        return None
+    free_agents = acquisition_status.annotate_league_wire(
+        free_agents, league_id, league, current_week=week, season=sleeper.default_player_stats_season(), now=now
+    )
+    free_agents = free_agents[free_agents["acquisition"] == acquisition_status.FREE_AGENT_NOW]
+    if free_agents.empty:
+        return None
+    league_settings = league_value_settings.detect_league_value_settings_from_payload(league)
+    roster_df = players_df[players_df["player_id"].astype(str).isin(roster_ids)].copy()
+    league_needs = roster_value_model.league_needs(
+        valued=players_df, rosters=rosters or [], league=league, settings=league_settings, score_field=score_field
+    )
+    assessment = dashboard_engine.build_team_needs_assessment(
+        league_needs.for_roster(my_roster.get("roster_id")), status=league_needs.status
+    )
+    needed = dashboard_engine.get_needed_positions(assessment, include_fallback=False)
+    if not needed:
+        return None
+    top = dashboard_engine.select_top_waiver_opportunity(
+        free_agents, roster_df, league_settings, score_field, needed_positions=needed,
+        league=league, rosters=rosters, roster_id=my_roster.get("roster_id"), valued=players_df,
+    )
+    if top is None or getattr(top, "empty", True) or not bool(top.get("steal_available")):
+        return None
+    name = _safe_text(top.get("name")) or "A free agent"
+    position = _safe_text(top.get("position"))
+    where = f" at {position}" if position else ""
+    return {
+        "league_id": league_id,
+        "league_name": league_name,
+        "category": "waiver_steal",
+        "headline": f"{name} is a free agent right now and fits your need{where}. Add him before his game starts, no bid needed.",
+        "player_id": _safe_text(top.get("player_id")),
+        "recommendation_id": f"waiver_steal:{league_id}:{week}:{_safe_text(top.get('player_id'))}",
+    }
+
+
 def trade_deadline_push_item(
     *,
     league_id: str,
@@ -1744,6 +1822,18 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                         )
                         if waiver_item:
                             push_items.append(waiver_item)
+                        steal_item = waiver_steal_push_item(
+                            league_id=league_id,
+                            league_name=league_name,
+                            league=league_payload,
+                            my_roster=my_roster,
+                            rosters=league_rosters,
+                            players_df=players_df,
+                            score_field=score_field,
+                            now=now,
+                        )
+                        if steal_item:
+                            push_items.append(steal_item)
             except Exception as exc:
                 stats["errors"].append(f"{user_id}/{league_id}: lineup/waiver reminder check failed ({exc})")
 

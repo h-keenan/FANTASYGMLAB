@@ -25,8 +25,36 @@ export function biggerUpgradeChip(lineupPpw: number | null | undefined): string 
     : 'Bigger than your need';
 }
 
+/** The "add now" chip: a free agent needs no bid and no waiting (modules/acquisition_status.py). */
+export const FREE_AGENT_CHIP = 'Free agent · add now';
+
+export type AcquisitionKind = 'free_agent' | 'waivers' | 'locked' | 'unknown' | 'none';
+
+/** What the server's `acquisition` means for the UI. Missing status (older server) is "none": the row renders as
+ * before. Web twin: lib/waiversPresentation.ts. */
+export function acquisitionView(player: { acquisition?: string | null; acquisition_reason?: string | null }): {
+  kind: AcquisitionKind;
+  addNow: boolean;
+  reason: string;
+} {
+  const reason = (player.acquisition_reason ?? '').trim();
+  switch (player.acquisition) {
+    case 'free_agent_now':
+      return { kind: 'free_agent', addNow: true, reason };
+    case 'on_waivers':
+      return { kind: 'waivers', addNow: false, reason };
+    case 'locked_until_waivers':
+      return { kind: 'locked', addNow: false, reason };
+    case 'unknown':
+      return { kind: 'unknown', addNow: false, reason };
+    default:
+      return { kind: 'none', addNow: false, reason };
+  }
+}
+
 export function waiverReasonChips(
   player: {
+    acquisition?: string | null;
     faab?: { reasons?: string[] } | null;
     sleeper_trending_add?: boolean;
     injury_replacement_fit?: boolean;
@@ -40,6 +68,7 @@ export function waiverReasonChips(
 ): string[] {
   const hits = new Map<string, number>();
   // One line, always first: the add outprices what the team's need would fetch.
+  if (player.acquisition === 'free_agent_now') hits.set(FREE_AGENT_CHIP, -2);
   if (player.bigger_upgrade) hits.set(biggerUpgradeChip(player.lineup_ppw), -1);
   if (player.sleeper_trending_add) hits.set('Trending', 0);
   for (const reason of player.faab?.reasons ?? []) {

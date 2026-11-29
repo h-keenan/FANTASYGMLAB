@@ -66,6 +66,13 @@ test('waiver reminder push routes to Waivers', () => {
   });
 });
 
+test('steal-available push routes to Waivers', () => {
+  assert.deepEqual(
+    resolvePushTapTarget({ league_id: 'L1', league_name: 'X', category: 'waiver_steal', player_id: 'p9' }),
+    { screen: 'Waivers', leagueId: 'L1', leagueName: 'X' },
+  );
+});
+
 test('weekly roundup push opens News > My League on the Roundup tab', () => {
   assert.deepEqual(resolvePushTapTarget({ league_id: 'L1', league_name: 'X', category: 'weekly_roundup', week: 9 }), {
     screen: 'News',

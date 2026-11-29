@@ -1,6 +1,7 @@
 import time
 from typing import Any, Mapping
 import pandas as pd
+from modules import acquisition_status
 from modules import age_profile
 from modules import derived_cache
 from modules import injury_status
@@ -303,6 +304,27 @@ def candidate_availability(row) -> tuple[bool, float, str]:
     label = designation if designation and designation.lower() not in {"nan", "none"} else status
     out_now = bool(cls.ruled_out or cls.p_play <= injury_status.LIKELY_OUT_P_PLAY)
     return out_now, float(cls.p_play), label
+
+
+def free_agent_urgency(row, *, starter_level: bool, injury_cover: bool) -> tuple[int, bool]:
+    """``(urgency_points, steal_available)`` for one candidate.
+
+    Only a free agent (an instant add, no claim to wait for) earns urgency,
+    from several real signals together: a starter-level add (he fills a need
+    or is a bigger upgrade, by the lineup model), cover for a hurt starter,
+    Sleeper's trending adds, and a game still ahead this week so he can start.
+    ``steal_available`` is the strongest read: starter-level AND can start
+    this week. The points only reorder otherwise-comparable adds."""
+
+    if _safe_text(row.get("acquisition")) != acquisition_status.FREE_AGENT_NOW:
+        return 0, False
+    can_start = bool(row.get("acquisition_can_start_this_week"))
+    points = 0
+    points += 2 if starter_level else 0
+    points += 2 if injury_cover else 0
+    points += 1 if bool(row.get("sleeper_trending_add")) else 0
+    points += 1 if can_start else 0
+    return points, bool(starter_level and can_start)
 
 
 def waiver_recommendation(row, position_rank: int) -> tuple[str, str, str, str]:
@@ -779,6 +801,10 @@ def rank_priority_add_candidates(
         candidates = player_state_authority.filter_waiver_actionable_players(free_agents)
     else:
         candidates = free_agents.copy()
+    if "acquisition" in candidates.columns:
+        # A player whose game has kicked off is locked until the league's next
+        # waiver clear day (modules.acquisition_status): not an add this week.
+        candidates = candidates[candidates["acquisition"] != acquisition_status.LOCKED_UNTIL_WAIVERS].copy()
     if candidates.empty:
         return candidates
     settings = league_settings or {}
@@ -912,6 +938,8 @@ def rank_priority_add_candidates(
 
     need_fit = []
     insurance_flags: list[bool] = []
+    urgency_values: list[int] = []
+    steal_flags: list[bool] = []
     edge_values: list[int] = []
     stash_flags: list[bool] = []
     bigger_flags: list[bool] = []
@@ -982,6 +1010,13 @@ def rank_priority_add_candidates(
             injured = False
             is_insurance = False
             is_elite_value = bool(is_elite_value and not redraft)
+        urgency, steal = free_agent_urgency(
+            row,
+            starter_level=bool((is_need or is_bigger) and not candidate_availability(row)[0]),
+            injury_cover=bool(cover_for or injured),
+        )
+        urgency_values.append(urgency)
+        steal_flags.append(steal)
         insurance_flags.append(is_insurance)
         edge_values.append(int(_row_number(row, "playoff_edge") or 0))
         bigger_flags.append(is_bigger)
@@ -1001,6 +1036,8 @@ def rank_priority_add_candidates(
     positive["priority_stash_for_need"] = stash_flags
     positive["priority_insurance"] = insurance_flags
     positive["_playoff_edge"] = edge_values
+    positive["_fa_urgency"] = urgency_values
+    positive["steal_available"] = steal_flags
     positive["priority_bigger_upgrade"] = bigger_flags
     positive["priority_wire_ppw"] = [
         wire_ppw.get(str(pid)) for pid in positive["player_id"]
@@ -1024,9 +1061,9 @@ def rank_priority_add_candidates(
         # points (within half a point a week): the same pts/wk, a better path.
         positive["_ppw_band"] = (positive["_ppw"] * 2).round() / 2
         positive = positive.sort_values(
-            ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_ppw_band",
+            ["_bigger_ppw", "priority_need_fit", "priority_stash_for_need", "_need_rank", "_fa_urgency", "_ppw_band",
              "_playoff_edge", "_ppw", "priority_insurance", "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, True, False, False, False, False, False, False],
+            ascending=[False, False, False, True, False, False, False, False, False, False, False],
         )
     else:
         # Scores within 5% of the best count as a tie, so a friendlier playoff
@@ -1034,9 +1071,9 @@ def rank_priority_add_candidates(
         top_score = max(float(positive["_priority_score"].max()), 1.0)
         positive["_score_band"] = (positive["_priority_score"] / (0.05 * top_score)).round()
         positive = positive.sort_values(
-            ["_injury_fit", "priority_need_fit", "_score_band", "_playoff_edge", "priority_insurance",
+            ["_injury_fit", "priority_need_fit", "_score_band", "_fa_urgency", "_playoff_edge", "priority_insurance",
              "priority_value_opportunity", "_priority_score"],
-            ascending=[False, False, False, False, False, False, False],
+            ascending=[False, False, False, False, False, False, False, False],
         )
 
     # Soft diversity: prefer decision utility across rooms without a rigid 1-of-each rule.
@@ -1073,7 +1110,7 @@ def rank_priority_add_candidates(
                 break
 
     result = positive.loc[selected_indices].copy()
-    drop_cols = [col for col in ("_priority_score", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band") if col in result.columns]
+    drop_cols = [col for col in ("_priority_score", "_injury_fit", "_need_rank", "_ppw", "_ppw_band", "_playoff_edge", "_score_band", "_fa_urgency") if col in result.columns]
     if drop_cols:
         result = result.drop(columns=drop_cols)
     return result.reset_index(drop=True)

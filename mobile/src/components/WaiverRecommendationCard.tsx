@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -18,7 +18,7 @@ import PlayerIdentityRow from './PlayerIdentityRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WaiverPriorityAdd } from '../lib/api';
 import { SuggestedDrop, SuggestedDropPair } from './SuggestedDrop';
-import { waiverReasonChips, waiverReasonLine } from '../lib/waiverChips';
+import { acquisitionView, waiverReasonChips, waiverReasonLine } from '../lib/waiverChips';
 import { faabDisplayText } from '../lib/faabDisplay';
 import PositionBadge from './PositionBadge';
 import { injuryTone } from '../lib/injuryDisplay';
@@ -199,7 +199,10 @@ export default function WaiverRecommendationCard({
   open = false,
   onToggle,
   sharedDropId = null,
+  addNowUrl = null,
 }: {
+  /** The league's Sleeper link, where a free agent is added (no per-player add link is documented); null hides "Add now". */
+  addNowUrl?: string | null;
   player: WaiverPriorityAdd;
   onPress: () => void;
   variant?: 'primary' | 'compact';
@@ -239,6 +242,15 @@ export default function WaiverRecommendationCard({
     />
   );
 
+  const acquisition = acquisitionView(player);
+  const addNow = acquisition.addNow && addNowUrl ? addNowUrl : null;
+  const addNowButton = addNow ? (
+    <Button
+      label="Add now in Sleeper"
+      onPress={() => void Linking.openURL(addNow)}
+    />
+  ) : null;
+
   const moveParts: CompactPart[] = [
     { key: 'move', text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : 'Roster move and reasoning', strong: true },
     ...(player.confidence_label ? [{ key: 'conf', text: `${player.confidence_label} confidence` }] : []),
@@ -250,7 +262,9 @@ export default function WaiverRecommendationCard({
       <AnimatedCard style={styles.primaryCard} onPress={onPress}>
         <View style={styles.actionRow}>
           <Ionicons name="swap-horizontal-outline" size={13} color={colors.accent} />
-          <AppText style={styles.actionLabel}>Top waiver target · {player.recommendation_label} #1</AppText>
+          <AppText style={styles.actionLabel}>
+            {player.steal_available ? 'Steal available now' : `Top waiver target · ${player.recommendation_label} #1`}
+          </AppText>
           <InfoMark
             label="this waiver target"
             beginnerOnly
@@ -272,9 +286,10 @@ export default function WaiverRecommendationCard({
           </View>
           <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} size="md" />
           <View style={styles.metricsDivider} />
-          <FAABGuidance faab={player.faab} size="prominent" />
+          <FAABGuidance faab={player.faab} acquisition={player.acquisition} size="prominent" />
         </View>
-        <Button label="Review add" onPress={onPress} />
+        {addNowButton}
+        <Button label="Review add" variant={addNowButton ? 'secondary' : undefined} onPress={onPress} />
       </AnimatedCard>
         <CompactModule id="waivers.top.detail" title="Why and roster move" parts={moveParts}>
         {/* Evidence-backed "why" for the bid (or the claim guidance in
@@ -327,7 +342,7 @@ export default function WaiverRecommendationCard({
     );
   }
 
-  const { isBid, primary, secondary } = faabDisplayText(player.faab);
+  const { isBid, primary, secondary } = faabDisplayText(player.faab, player.acquisition);
   const chips = waiverReasonChips(player, 6);
   const reasonLine = waiverReasonLine(player);
   const flag = player.usage_flag;
@@ -383,13 +398,19 @@ export default function WaiverRecommendationCard({
             <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} />
             <View style={styles.metricsDivider} />
             <View style={styles.compactSpacer}>
-              <FAABGuidance faab={player.faab} size="compact" />
+              <FAABGuidance faab={player.faab} acquisition={player.acquisition} size="compact" />
             </View>
           </View>
           {player.recommendation_reason ? (
             <AppText style={styles.faabWhy} testID="waiver-fit-reason">
               <AppText style={{ fontWeight: '700' }}>Fit: </AppText>
               {player.recommendation_reason}
+            </AppText>
+          ) : null}
+          {acquisition.reason ? (
+            <AppText style={styles.faabWhy} testID="waiver-acquisition-reason">
+              <AppText style={{ fontWeight: '700' }}>Availability: </AppText>
+              {acquisition.reason}
             </AppText>
           ) : null}
           {player.faab?.why ? <Money style={styles.faabWhy}>{player.faab.why}</Money> : null}
@@ -400,6 +421,7 @@ export default function WaiverRecommendationCard({
             </AppText>
           ) : null}
           {player.drop_suggestion && !(sharedDropId != null && ownDrop?.player_id === sharedDropId) ? <SuggestedDrop suggestion={player.drop_suggestion} bare /> : null}
+          {addNowButton}
           <PressableScale
             style={styles.detailsButton}
             onPress={onPress}

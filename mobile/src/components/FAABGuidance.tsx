@@ -22,8 +22,11 @@ import Money from './Money';
  */
 export default function FAABGuidance({
   faab,
+  acquisition,
   size = 'compact',
 }: {
+  /** The player's `acquisition`: a free agent has no bid. */
+  acquisition?: string | null;
   /** Null / `applicable: false` in leagues without FAAB (Sleeper rolling or
    * reverse-standings waivers): renders a claim label, never dollars. */
   faab: WaiverFaabGuidance | null | undefined;
@@ -35,7 +38,7 @@ export default function FAABGuidance({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const prominent = size === 'prominent';
-  const { isBid, primary, secondary } = faabDisplayText(faab);
+  const { isBid, primary, secondary } = faabDisplayText(faab, acquisition);
   return (
     <View style={styles.wrap}>
       <View style={styles.primaryRow}>

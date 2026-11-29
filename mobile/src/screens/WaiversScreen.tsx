@@ -552,6 +552,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                       <WaiverRecommendationCard
                         player={topPriority}
                         variant="primary"
+                        addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
                         onPress={() => openPlayer(topPriority)}
                       />
                     </HighlightFrame>
@@ -581,6 +582,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                             <WaiverRecommendationCard
                               player={player}
                               variant="compact"
+                              addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
                               rank={index + 2}
                               showDivider={index < visibleSecondary.length - 1}
                               onPress={() => openPlayer(player)}

@@ -222,16 +222,58 @@ export function waiverBidLine(waivers: WaiverBidSource | null | undefined, addId
   return null;
 }
 
+/** The slice of a waivers response the steal read needs (web WaiversResponse and mobile WaiversResponse both satisfy it). */
+export interface WaiverStealSource {
+  priority_adds: ReadonlyArray<{
+    player_id: string;
+    name?: string | null;
+    position?: string | null;
+    team?: string | null;
+    tier?: string | null;
+    acquisition?: string | null;
+    steal_available?: boolean;
+  }>;
+}
+
+/** A starter-level free agent that can be added right now (instant add, game still ahead this week), else null.
+ * The server decides (`steal_available`, modules/waivers_logic.free_agent_urgency); this only picks the first one, and
+ * never one that is not actually a free agent. */
+export function waiverStealFor(waivers: WaiverStealSource | null | undefined): OverviewPlayer | null {
+  const hit = waivers?.priority_adds.find((p) => p.steal_available === true && p.acquisition === "free_agent_now" && p.name);
+  return hit ? { id: hit.player_id, name: hit.name as string, position: hit.position ?? null, team: hit.team ?? null, tier: hit.tier ?? null } : null;
+}
+
+export const STEAL_STATUS = "Steal available now";
+export const FREE_AGENT_ADD_CHIP = "Free agent · add now";
+
 export interface OverviewWaiverInput {
   /** The queue's single waiver decision (lead add, other adds, cut); null when the dashboard names no add. */
   decision: Pick<Decision, "players" | "drop" | "title"> & Partial<Pick<Decision, "summary">> | null;
   /** waiverBidLine for the lead add; null when unknown. */
   bid: string | null;
+  /** waiverStealFor: a starter-level free agent who can be added now (no bid); null / absent when there is none. */
+  steal?: OverviewPlayer | null;
 }
 
 function waiverRow(input: OverviewWaiverInput): OverviewRow {
   const adds = (input.decision?.players ?? []).filter((p) => p.name);
   const lead = adds[0] ?? null;
+  const steal = input.steal ?? null;
+  if (steal) {
+    // "Steal available now": an instant add (no bid, no waiting). When it is the lead add the cut still applies.
+    const isLead = lead?.id != null && lead.id === steal.id;
+    const drop = isLead ? input.decision?.drop ?? null : null;
+    return row("waivers", "Waiver adds", "act", `${STEAL_STATUS}: add ${steal.name}${drop ? `, drop ${drop.name}` : ""}`, {
+      note: FREE_AGENT_ADD_CHIP,
+      chip: FREE_AGENT_ADD_CHIP,
+      caption: [steal.position, steal.team].filter(Boolean).join(" · ") || null,
+      reason: "A starter-level free agent. Add him now, no bid and no waiting.",
+      players: [steal],
+      drop: drop ? toPlayer(drop) : null,
+      action: NO_ACTION("Add now", "waivers", { playerId: steal.id }),
+      details: isLead || !lead ? adds.slice(1).map((p) => ({ text: `Also: add ${p.name}`, player: toPlayer(p), swap: null })) : [{ text: `Also: add ${lead.name}`, player: toPlayer(lead), swap: null }],
+    });
+  }
   if (!input.decision || !lead) return row("waivers", "Waiver adds", "ok", "No adds worth it");
   const drop = input.decision.drop ?? null;
   return row("waivers", "Waiver adds", "act", `Add ${lead.name}${drop ? `, drop ${drop.name}` : ""}`, {
