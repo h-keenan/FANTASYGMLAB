@@ -2,7 +2,9 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+import { resetPublicBillingBody } from "@/lib/publicBillingBody";
 import { clearRequestCache } from "@/lib/requestCache";
+import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 
 // Explicit unmount between tests: @testing-library/react's own auto-cleanup
 // only self-registers when `afterEach` is a global, which this project's
@@ -17,4 +19,7 @@ afterEach(() => {
   // Module-level read cache (lib/requestCache.ts): never let one test's fetch
   // results answer the next test's identical request.
   clearRequestCache();
+  // Same for the shared saved-leagues and public billing-plans reads.
+  resetSavedLeaguesCache();
+  resetPublicBillingBody();
 });

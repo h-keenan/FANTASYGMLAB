@@ -23,6 +23,7 @@ import { clearPortfolioSnapshots } from "@/lib/portfolioSnapshot";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { clearSessionEnded, isForcedSignOut, markSessionEnded, readSessionEnded } from "@/lib/sessionEnded";
 import { supabase } from "@/lib/supabase";
+import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 import { applySessionUser } from "@/lib/userStorage";
 
 /** Current in-app location (path + query + hash) to come back to after auth. */
@@ -118,6 +119,22 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+/**
+ * Supabase re-emits auth events with a brand-new session object for the same signed-in user (TOKEN_REFRESHED, and SIGNED_IN
+ * each time the tab regains focus, which on a phone is every app switch). Almost every page keys its data effect on `session`,
+ * so each emit refetched the whole page. Hand back the previous object while it is still the same account: nothing reads the
+ * token from context (lib/api.ts asks the auth client per request), and a real profile change (USER_UPDATED) bumps `updated_at`.
+ */
+export function stableSession(prev: Session | null, next: Session | null): Session | null {
+  if (!prev || !next) return next;
+  const a = prev.user;
+  const b = next.user;
+  if (a?.id !== b?.id || a?.updated_at !== b?.updated_at || a?.email !== b?.email || Boolean(a?.is_anonymous) !== Boolean(b?.is_anonymous)) return next;
+  if ((a?.identities?.length ?? 0) !== (b?.identities?.length ?? 0)) return next;
+  if (JSON.stringify(a?.user_metadata) !== JSON.stringify(b?.user_metadata) || JSON.stringify(a?.app_metadata) !== JSON.stringify(b?.app_metadata)) return next;
+  return prev;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -178,7 +195,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       sessionRef.current = data.session;
       // A forced sign-out followed by a reload: the note must still be there when the sign-in form shows.
       if (!data.session && readSessionEnded(safeSessionStorage())) setSessionEnded(true);
-      setSession(data.session);
+      setSession((prev) => stableSession(prev, data.session));
       setLoading(false);
     })();
 
@@ -196,8 +213,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSessionEnded(false);
       }
       if (event === "SIGNED_OUT") userSignOutRef.current = false;
+      // The saved-leagues read the headers share belongs to one account.
+      if ((sessionRef.current?.user?.id ?? null) !== (nextSession?.user?.id ?? null)) resetSavedLeaguesCache();
       sessionRef.current = nextSession;
-      setSession(nextSession);
+      setSession((prev) => stableSession(prev, nextSession));
       setLoading(false);
       // Account events for EVERY path (Google/Apple/email-confirmation/guest), deduped per account. Deferred a tick so
       // the analytics call never runs inside the auth callback (supabase-js holds its lock there).

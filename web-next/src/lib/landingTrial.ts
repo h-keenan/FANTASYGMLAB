@@ -7,6 +7,8 @@
  * Edge Function as `trial_days`. DEFAULT_TRIAL_DAYS below is only the
  * pre-fetch / offline fallback; keep it equal to that constant.
  */
+import { fetchPublicBillingBody } from "@/lib/publicBillingBody";
+
 export const DEFAULT_TRIAL_DAYS = 3;
 
 export function trialHeadline(days: number): string {
@@ -22,16 +24,9 @@ export async function fetchPublicTrialDays(signal?: AbortSignal): Promise<number
   const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
   if (!base || !anonKey) return null;
-  try {
-    const response = await fetch(`${base}/functions/v1/billing-plans`, {
-      headers: { apikey: anonKey },
-      signal,
-    });
-    if (!response.ok) return null;
-    const body = (await response.json()) as { trial_days?: unknown };
-    const days = typeof body.trial_days === "number" ? Math.trunc(body.trial_days) : NaN;
-    return Number.isFinite(days) && days >= 0 && days <= 90 ? days : null;
-  } catch {
-    return null;
-  }
+  if (signal?.aborted) return null;
+  const body = await fetchPublicBillingBody(base, anonKey);
+  if (!body || signal?.aborted) return null;
+  const days = typeof body.trial_days === "number" ? Math.trunc(body.trial_days) : NaN;
+  return Number.isFinite(days) && days >= 0 && days <= 90 ? days : null;
 }
