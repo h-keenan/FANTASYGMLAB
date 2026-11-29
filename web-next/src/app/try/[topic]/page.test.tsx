@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DynastyValues, Playoffs } from "@/components/try/TryServerDemos";
@@ -25,7 +25,12 @@ const REAL = parseTryExamples(REAL_PAYLOAD);
 
 async function renderTopic(topic: string) {
   const ui = await TryPage({ params: Promise.resolve({ topic }) });
-  return render(ui);
+  const view = render(ui);
+  // The demos are code-split (components/try/TryDemos.tsx): let the one on this page finish loading before the assertions.
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+  return view;
 }
 
 describe("/try/[topic]", () => {

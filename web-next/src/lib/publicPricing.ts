@@ -1,5 +1,6 @@
 import type { BillingPlan } from "@/lib/api";
 import { env } from "@/lib/env";
+import { fetchPublicBillingBody } from "@/lib/publicBillingBody";
 import { formatMoney } from "./money";
 
 /**
@@ -24,29 +25,21 @@ export async function fetchPublicBillingPlans(signal?: AbortSignal): Promise<Bil
   const base = (env.supabaseUrl ?? "").replace(/\/+$/, "");
   const anonKey = env.supabaseAnonKey ?? "";
   if (!base || !anonKey) return null;
-  try {
-    const response = await fetch(`${base}/functions/v1/billing-plans`, {
-      headers: { apikey: anonKey },
-      signal,
-    });
-    if (!response.ok) return null;
-    const body = (await response.json()) as { plans?: unknown };
-    if (!Array.isArray(body.plans)) return null;
-    const plans = body.plans.filter(
-      (p): p is BillingPlan =>
-        !!p &&
-        typeof p === "object" &&
-        typeof (p as BillingPlan).tier === "string" &&
-        typeof (p as BillingPlan).interval === "string" &&
-        typeof (p as BillingPlan).label === "string" &&
-        typeof (p as BillingPlan).price === "string" &&
-        typeof (p as BillingPlan).cadence === "string" &&
-        Array.isArray((p as BillingPlan).features),
-    );
-    return plans.length > 0 ? plans : null;
-  } catch {
-    return null;
-  }
+  if (signal?.aborted) return null;
+  const body = await fetchPublicBillingBody(base, anonKey);
+  if (!body || signal?.aborted || !Array.isArray(body.plans)) return null;
+  const plans = body.plans.filter(
+    (p): p is BillingPlan =>
+      !!p &&
+      typeof p === "object" &&
+      typeof (p as BillingPlan).tier === "string" &&
+      typeof (p as BillingPlan).interval === "string" &&
+      typeof (p as BillingPlan).label === "string" &&
+      typeof (p as BillingPlan).price === "string" &&
+      typeof (p as BillingPlan).cadence === "string" &&
+      Array.isArray((p as BillingPlan).features),
+  );
+  return plans.length > 0 ? plans : null;
 }
 
 /** Offline/error fallback only -- mirrors supabase/functions/billing-plans's

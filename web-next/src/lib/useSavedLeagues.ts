@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { supabase } from "@/lib/supabase";
+import { shareSavedLeaguesRead } from "@/lib/savedLeaguesShare";
 import { maskSavedLeagueRows } from "@/lib/privacy";
 
 export interface SavedLeagueRow {
@@ -12,10 +13,19 @@ export interface SavedLeagueRow {
 
 export type SavedLeaguesStatus = "idle" | "loading" | "ready" | "error";
 
+type RawRows = SavedLeagueRow[];
+
+const fetchRows = (): Promise<RawRows> =>
+  Promise.resolve(supabase.from("saved_leagues").select("league_id, league_name")).then(({ data, error }) => {
+    if (error) throw error;
+    return (data ?? []) as RawRows;
+  });
+
 /**
  * The signed-in user's saved leagues for the header and the league switcher. Fetched once per league page (not lazily when the
  * switcher opens, so the header can resolve a league id to its real name when a link forgot `?name=`), with a real status:
- * a failed load is `error` with `reload()`, never an empty list that reads as "no other leagues".
+ * a failed load is `error` with `reload()`, never an empty list that reads as "no other leagues". Callers within
+ * a few seconds share one read; `reload()` always goes to the network.
  */
 export function useSavedLeagues(enabled: boolean): { rows: SavedLeagueRow[]; status: SavedLeaguesStatus; reload: () => void } {
   const [rows, setRows] = useState<SavedLeagueRow[]>([]);
@@ -27,14 +37,10 @@ export function useSavedLeagues(enabled: boolean): { rows: SavedLeagueRow[]; sta
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setStatus("loading");
-    Promise.resolve(supabase.from("saved_leagues").select("league_id, league_name"))
-      .then(({ data, error }) => {
+    shareSavedLeaguesRead(fetchRows, attempt > 0)
+      .then((data) => {
         if (cancelled) return;
-        if (error) {
-          setStatus("error");
-          return;
-        }
-        setRows(maskSavedLeagueRows((data ?? []) as SavedLeagueRow[]));
+        setRows(maskSavedLeagueRows(data.map((row) => ({ ...row }))));
         setStatus("ready");
       })
       .catch(() => {
