@@ -65,7 +65,7 @@ export function Tile({
       {onToggle && !loading ? (
         <button type="button" onClick={onToggle} aria-expanded={expanded} aria-controls={controls} aria-label={label ?? kicker} data-testid={testId ? `${testId}-toggle` : undefined} className="absolute inset-0 h-full w-full" style={{ background: "transparent", border: 0, borderRadius: "inherit" }} />
       ) : null}
-      <div className="pointer-events-none relative flex min-w-0 items-center justify-between gap-2">
+      <div className="pointer-events-none relative flex h-5 min-w-0 shrink-0 items-center justify-between gap-2 leading-none">
         <span className="truncate text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {kicker}
         </span>
@@ -74,7 +74,7 @@ export function Tile({
           {state ? <StatusDot state={state} /> : null}
         </span>
       </div>
-      <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col gap-1.5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">{children}</div>
+      <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col justify-start gap-1.5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">{children}</div>
     </div>
   );
 }

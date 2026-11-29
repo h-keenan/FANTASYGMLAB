@@ -83,9 +83,9 @@ export default function Tile({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm, overflow: 'hidden' },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    head: { flexDirection: 'row', alignItems: 'center', height: 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: 12, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
-    content: { flex: 1, minHeight: 0, gap: 6 },
+    content: { flex: 1, minHeight: 0, gap: 6, justifyContent: 'flex-start' },
   });
 }
