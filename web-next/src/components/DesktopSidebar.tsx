@@ -8,6 +8,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { SAMPLE_ACTIVE_EVENT, SAMPLE_SELECT_EVENT, demoUsableDestinations, isSamplePath } from "@/lib/sampleSidebar";
 import { SAMPLE_CONNECT_ROUTE, SAMPLE_CTA_LABEL, SAMPLE_LEAGUE_NAME, SAMPLE_TABS, type SampleTab } from "@/lib/sampleLeague";
 
+import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import { useAuth } from "@/context/AuthContext";
 import { useHydrated } from "@/lib/useHydrated";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
@@ -55,6 +56,7 @@ export function DesktopSidebar() {
   const founderCapable = isFounderSession(session);
 
   return (
+    <OverlayPortal>
     <nav
       className="hidden md:flex md:flex-col md:gap-5 md:overflow-y-auto"
       style={{
@@ -116,6 +118,7 @@ export function DesktopSidebar() {
         <SidebarSection label="Founder" destinations={[FOUNDER_DESTINATION]} pathname={pathname} showPro={showProMarkers} />
       ) : null}
     </nav>
+    </OverlayPortal>
   );
 }
 

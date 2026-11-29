@@ -103,7 +103,7 @@ function StatusText({ r }: { r: OverviewRow }) {
 function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
   return (
     <span className="flex min-w-0 flex-col">
-      <span className="truncate text-3xl font-extrabold leading-none tabular-nums" style={{ color: color ?? "var(--color-text-primary)" }} data-testid="overview-big">
+      <span className="flex h-8 items-center truncate text-3xl font-extrabold leading-none tabular-nums" style={{ color: color ?? "var(--color-text-primary)" }} data-testid="overview-big">
         {r.big}
       </span>
       {r.caption ? (
@@ -218,7 +218,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             <span className="truncate text-base font-extrabold" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
             {r.caption ? <span className="line-clamp-2 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>
-          {action}
+          {action ? <span className="flex shrink-0 items-center self-stretch" data-testid="overview-action-slot">{action}</span> : null}
         </span>
       );
     }

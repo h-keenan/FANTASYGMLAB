@@ -19,9 +19,9 @@ const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", w
 /** One side of the hero: avatar over name (the shared team tap target, so a tap opens the team sheet), then the record. */
 function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
   return (
-    <span className="flex min-w-0 flex-col items-center" style={{ flex: "1 1 0" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
+    <span className="flex min-w-0 flex-col items-center text-center" style={{ width: "100%" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
       <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} className="max-w-full flex-col gap-0.5 text-center text-base font-bold no-underline">
-        <span className="block max-w-full break-words" title={name}>{shown}</span>
+        <span className="block max-w-full text-center [overflow-wrap:anywhere]" title={name}>{shown}</span>
       </TeamNameLink>
       <span className="h-4 text-xs leading-4" style={{ color: "var(--color-text-muted)" }}>{record ?? ""}</span>
     </span>
@@ -53,7 +53,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         </span>
         {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}
       </span>
-      <span className="flex w-full items-start justify-between gap-1">
+      <span className="grid w-full items-start gap-1" style={{ gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)" }} data-testid="today-matchup-teams">
         <HeroTeam name={line.myName} shown="You" avatar={line.myAvatar} record={line.myRecord} rosterId={matchup?.my_team?.roster_id ?? null} ownerName={matchup?.my_team?.owner_name} leagueId={leagueId} leagueName={leagueName} you />
         <button
           type="button"
@@ -62,7 +62,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           aria-controls={bodyId}
           aria-label={[ring.kicker, ring.scoreLine, ring.winLabel, ring.chip?.label].filter(Boolean).join(". ")}
           data-testid="today-matchup-toggle"
-          className="flex shrink-0 flex-col items-center gap-1.5 pt-1.5 text-left"
+          className="flex shrink-0 flex-col items-center gap-1.5 pt-1.5 text-center"
           style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
         >
           {ring.mine != null ? (
