@@ -1,13 +1,26 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { api, type MeResponse, type PushCategory, type ReferralStatusResponse } from "@/lib/api";
 import { AccountContent } from "@/components/AccountContent";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { LeagueTypeControl, useGuillotineState } from "@/components/GuillotineCard";
+
+/** League settings (moved here from My Team): the league-type override for the league My Team linked from. */
+function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; leagueName: string | null }) {
+  const guillotine = useGuillotineState(leagueId);
+  if (!guillotine.data?.ok || guillotine.data.league_type_override === undefined) return null;
+  return (
+    <section id="league-settings" className="glass-surface flex flex-col gap-2 p-4" aria-label="League settings" data-testid="league-settings">
+      <h2 className="text-sm font-bold">League settings{leagueName ? ` · ${leagueName}` : ""}</h2>
+      <LeagueTypeControl leagueId={leagueId} data={guillotine.data} onChanged={guillotine.reload} />
+    </section>
+  );
+}
 
 /**
  * Account/Settings (coridian_, 2026-10-19) — the single place to see "this
@@ -43,6 +56,14 @@ export default function AccountPage() {
   const [referralRetryToken, setReferralRetryToken] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
+  // My Team links here with ?league=<id>&name=<name> so the league-type setting stays reachable.
+  const search = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => "",
+  );
+  const leagueParams = new URLSearchParams(search);
+  const leagueParam = leagueParams.get("league") ? { id: leagueParams.get("league") as string, name: leagueParams.get("name") } : null;
 
   useEffect(() => {
     if (authLoading) return;
@@ -167,6 +188,7 @@ export default function AccountPage() {
       onExportData={handleExportData}
       onDeleteAccount={handleDeleteAccount}
       onSignOut={handleSignOut}
+      leagueSettings={leagueParam ? <LeagueSettingsSection leagueId={leagueParam.id} leagueName={leagueParam.name} /> : undefined}
     />
   );
 }

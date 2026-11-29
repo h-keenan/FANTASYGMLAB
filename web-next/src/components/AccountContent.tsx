@@ -600,7 +600,10 @@ export function AccountContent({
   onExportData,
   onDeleteAccount,
   onSignOut,
+  leagueSettings,
 }: {
+  /** League settings for the league My Team linked from (?league=); absent when Account is opened directly. */
+  leagueSettings?: React.ReactNode;
   user: MeResponse["user"];
   communityOptedOut: boolean;
   onToggleCommunityOptOut: (next: boolean) => void;
@@ -641,6 +644,8 @@ export function AccountContent({
           ]}
         </RowList>
       </SettingsGroup>
+
+      {leagueSettings}
 
       <SavedLeaguesSection />
 

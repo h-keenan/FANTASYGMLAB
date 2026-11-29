@@ -41,6 +41,7 @@ export const IDENTICAL = [
   "commissionerLineups.ts",
   "statusHeader.ts",
   "lineupLock.ts",
+  "myTeamCompact.ts",
   "connectFlow.ts",
   "yahooConnect.ts",
   "recapCard.ts",
