@@ -119,7 +119,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     chipText: { flex: 1, minWidth: 0 },
-    chipSub: { fontSize: 11, fontWeight: '700', color: colors.textSecondary },
+    chipSub: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
     chipName: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     statusChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1 },
