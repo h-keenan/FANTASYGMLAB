@@ -1469,6 +1469,12 @@ export interface WaiverPlayer {
   overall_rank: number | null;
   stale_free_agent: boolean;
   injury_replacement_fit: boolean;
+  /** How this player can be acquired right now (modules/acquisition_status.py, from Sleeper's waiver rules): an instant add, on waivers, game-locked until the league's waiver day, or unknown. Null/absent on an older server. */
+  acquisition?: 'free_agent_now' | 'on_waivers' | 'locked_until_waivers' | 'unknown' | null;
+  /** Why, in one plain sentence (never empty when `acquisition` is set). */
+  acquisition_reason?: string;
+  /** Latest time a waiver hold ends (on_waivers only); never guessed for locked players. */
+  acquisition_until?: string | null;
   /** True when the lineup model says this add fills a need; false for value / stash rows. */
   fills_need?: boolean;
   /** Best stash at the top need when no one on the wire would start there. */
@@ -1540,6 +1546,8 @@ export interface WaiverFaabGuidance {
 export type WaiverMode = "faab" | "rolling" | "reverse_standings" | "unknown";
 
 export interface WaiverPriorityAdd extends WaiverPlayer {
+  /** A starter-level free agent with a game still ahead this week: add him now, no bid. */
+  steal_available?: boolean;
   recommendation_label: string;
   recommendation_tone: string;
   /** Null-safe: clients must render a missing/non-applicable bid. */

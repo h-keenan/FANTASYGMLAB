@@ -1431,3 +1431,59 @@ def test_weekly_roundup_not_rebuilt_once_sent():
     item, built = _roundup_item(sent=True)
     assert item is None
     built.assert_not_called()
+
+
+# --- "steal available now" -----------------------------------------------------------------------
+
+
+def _steal_item(monkeypatch, *, acquisition="free_agent_now", steal=True, needed=("RB",)):
+    players = pd.DataFrame(
+        [
+            {"player_id": "p1", "name": "Mine", "position": "WR", "team": "KC"},
+            {"player_id": "fa1", "name": "Free Back", "position": "RB", "team": "BUF"},
+        ]
+    )
+
+    def fake_annotate(frame, league_id, league, **kw):
+        out = frame.copy()
+        out["acquisition"] = acquisition
+        return out
+
+    monkeypatch.setattr(push_triggers.acquisition_status, "annotate_league_wire", fake_annotate)
+    monkeypatch.setattr(push_triggers.league_value_settings, "detect_league_value_settings_from_payload", lambda lg: {})
+    monkeypatch.setattr(push_triggers.roster_value_model, "league_needs", lambda **k: league_needs({}))
+    monkeypatch.setattr(push_triggers.dashboard_engine, "build_team_needs_assessment", lambda *a, **k: object())
+    monkeypatch.setattr(push_triggers.dashboard_engine, "get_needed_positions", lambda *a, **k: list(needed))
+    monkeypatch.setattr(
+        push_triggers.dashboard_engine,
+        "select_top_waiver_opportunity",
+        lambda *a, **k: pd.Series({"player_id": "fa1", "name": "Free Back", "position": "RB", "steal_available": steal}),
+    )
+    return push_triggers.waiver_steal_push_item(
+        league_id="L1", league_name="Secret League", league=_league(waiver_type=0),
+        my_roster={"players": ["p1"]}, rosters=[{"players": ["p1"]}], players_df=players,
+        score_field="dynasty_score", now=_TUESDAY_3PM_ET,
+    )
+
+
+def test_steal_alert_item_shape(monkeypatch):
+    item = _steal_item(monkeypatch)
+    assert item["category"] == "waiver_steal"
+    assert item["recommendation_id"] == "waiver_steal:L1:7:fa1"
+    assert "Secret League" not in item["headline"] and "no bid" in item["headline"]
+
+
+def test_steal_alert_skips_non_steals_waivers_locked_unknown_and_no_need(monkeypatch):
+    assert _steal_item(monkeypatch, steal=False) is None
+    for status in ("on_waivers", "locked_until_waivers", "unknown"):
+        assert _steal_item(monkeypatch, acquisition=status) is None
+    assert _steal_item(monkeypatch, needed=()) is None
+
+
+def test_steal_alert_respects_the_waiver_toggle_title_and_cap_order():
+    assert push_triggers.PUSH_TITLE_BY_CATEGORY["waiver_steal"] == "Steal Available Now"
+    prefs = {"u1": {"waiver_reminder": False}}
+    assert not push_triggers.push_item_allowed(prefs, user_id="u1", category="waiver_steal")
+    assert push_triggers.push_item_allowed({"u1": {"waiver_reminder": True}}, user_id="u1", category="waiver_steal")
+    # Not time-critical: it never takes the last reserved weekly slot.
+    assert push_triggers.apply_weekly_cap([{"category": "waiver_steal"}], sent_this_week=3, cap=4) == []

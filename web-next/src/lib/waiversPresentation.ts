@@ -145,8 +145,48 @@ export function biggerUpgradeChip(lineupPpw: number | null | undefined): string 
     : "Bigger than your need";
 }
 
+/** The "add now" chip: a free agent needs no bid and no waiting (modules/acquisition_status.py). */
+export const FREE_AGENT_CHIP = "Free agent · add now";
+
+export type AcquisitionKind = "free_agent" | "waivers" | "locked" | "unknown" | "none";
+
+/** What the server's `acquisition` means for the UI: the status kind, whether the row's action is "Add now" (free agent)
+ * or a claim, and the one-line reason. Missing status (older server) is "none": the row renders as before. Mobile twin:
+ * lib/waiverChips.ts. */
+export function acquisitionView(player: { acquisition?: string | null; acquisition_reason?: string | null }): {
+  kind: AcquisitionKind;
+  addNow: boolean;
+  reason: string;
+} {
+  const reason = (player.acquisition_reason ?? "").trim();
+  switch (player.acquisition) {
+    case "free_agent_now":
+      return { kind: "free_agent", addNow: true, reason };
+    case "on_waivers":
+      return { kind: "waivers", addNow: false, reason };
+    case "locked_until_waivers":
+      return { kind: "locked", addNow: false, reason };
+    case "unknown":
+      return { kind: "unknown", addNow: false, reason };
+    default:
+      return { kind: "none", addNow: false, reason };
+  }
+}
+
+/** The bid pill's text: a free agent has no bid, everyone else keeps the bid/claim range. */
+export function waiverBidPillText(player: { acquisition?: string | null; faab?: WaiverFaabGuidance | null }): {
+  primary: string;
+  secondary: string;
+  isBid: boolean;
+} {
+  if (player.acquisition === "free_agent_now") return { primary: "No bid", secondary: "Free agent", isBid: false };
+  const { primary, secondary } = faabRangeText(player.faab);
+  return { primary, secondary, isBid: faabIsBid(player.faab) };
+}
+
 export function waiverReasonChips(
   player: {
+    acquisition?: string | null;
     faab?: { reasons?: string[] } | null;
     sleeper_trending_add?: boolean;
     injury_replacement_fit?: boolean;
@@ -162,6 +202,7 @@ export function waiverReasonChips(
   // order the server listed the reasons in.
   const hits = new Map<string, number>();
   // One line, always first: the add outprices what the team's need would fetch.
+  if (player.acquisition === "free_agent_now") hits.set(FREE_AGENT_CHIP, -2);
   if (player.bigger_upgrade) hits.set(biggerUpgradeChip(player.lineup_ppw), -1);
   if (player.sleeper_trending_add) hits.set("Trending", 0);
   for (const reason of player.faab?.reasons ?? []) {

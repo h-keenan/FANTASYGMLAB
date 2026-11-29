@@ -583,3 +583,30 @@ describe("Waiver StatStrip count-up", () => {
     expect(screen.queryByTestId("faab-tick")).toBeNull();
   });
 });
+
+describe("WaiversContent acquisition states", () => {
+  const withAdd = (add: WaiverPriorityAdd) => (
+    <WaiversContent leagueName="L" leagueId="L123" data={{ ...BASE_RESPONSE, priority_adds: [add] }} />
+  );
+
+  it("a free agent steal shows the steal label, the chip, no bid and an Add now link to Sleeper", () => {
+    renderOpen(withAdd(priorityAdd({ acquisition: "free_agent_now", acquisition_reason: "Instant add.", steal_available: true })));
+    expect(screen.getByText("Steal available now")).toBeTruthy();
+    expect(screen.getAllByText("Free agent · add now").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("waiver-add-now")).toHaveAttribute("href", "https://sleeper.com/leagues/L123");
+    expect(screen.getByText("No bid")).toBeTruthy();
+  });
+
+  it("an on-waivers add keeps the Review add action and the bid, with no Add now", () => {
+    renderOpen(withAdd(priorityAdd({ acquisition: "on_waivers", acquisition_reason: "Dropped." })));
+    expect(screen.queryByTestId("waiver-add-now")).toBeNull();
+    expect(screen.queryByText("Free agent · add now")).toBeNull();
+    expect(screen.queryByText("Steal available now")).toBeNull();
+    expect(screen.getByRole("button", { name: "Review add" })).toBeTruthy();
+  });
+
+  it("unknown status has no Add now either", () => {
+    renderOpen(withAdd(priorityAdd({ acquisition: "unknown", acquisition_reason: "Daily waivers." })));
+    expect(screen.queryByTestId("waiver-add-now")).toBeNull();
+  });
+});

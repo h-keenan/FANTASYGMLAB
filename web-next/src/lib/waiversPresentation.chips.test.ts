@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { filterByRecommendation, waiverReasonChips, waiverReasonLine } from "./waiversPresentation";
+import { acquisitionView, filterByRecommendation, waiverBidPillText, waiverReasonChips, waiverReasonLine } from "./waiversPresentation";
 
 describe("waiverReasonChips", () => {
   it("maps real catalyst and need reasons, catalysts first, capped at 2", () => {
@@ -58,5 +58,34 @@ describe("waiverReasonLine", () => {
   it("falls back to the usage flag and is empty with no signals", () => {
     expect(waiverReasonLine({ usage_flag: { label: "Role growing" } })).toEqual({ line: "Role growing", more: 0 });
     expect(waiverReasonLine({})).toEqual({ line: null, more: 0 });
+  });
+});
+
+describe("acquisition states", () => {
+  it("free agent: first chip, add-now action, no bid", () => {
+    const fa = { acquisition: "free_agent_now", sleeper_trending_add: true, faab: { reasons: [] as string[] } };
+    expect(waiverReasonChips(fa)).toEqual(["Free agent · add now", "Trending"]);
+    expect(acquisitionView({ acquisition: "free_agent_now", acquisition_reason: " Instant. " })).toEqual({ kind: "free_agent", addNow: true, reason: "Instant." });
+    expect(waiverBidPillText({ acquisition: "free_agent_now", faab: null })).toEqual({ primary: "No bid", secondary: "Free agent", isBid: false });
+  });
+
+  it("on waivers keeps the claim and the bid; no add-now, no free-agent chip", () => {
+    const faab = { applicable: true, dollars_known: true, remaining: 80, low_bid: 4, high_bid: 7, pct_low: 5, pct_high: 9 } as never;
+    expect(acquisitionView({ acquisition: "on_waivers" })).toMatchObject({ kind: "waivers", addNow: false });
+    expect(waiverReasonChips({ acquisition: "on_waivers" })).toEqual([]);
+    const bid = waiverBidPillText({ acquisition: "on_waivers", faab });
+    expect(bid.isBid).toBe(true);
+    expect(bid.primary).toContain("4");
+  });
+
+  it("locked and unknown are never an add-now action", () => {
+    expect(acquisitionView({ acquisition: "locked_until_waivers", acquisition_reason: "Game started." })).toEqual({ kind: "locked", addNow: false, reason: "Game started." });
+    expect(acquisitionView({ acquisition: "unknown" })).toMatchObject({ kind: "unknown", addNow: false });
+    expect(waiverReasonChips({ acquisition: "unknown" })).toEqual([]);
+  });
+
+  it("an older server (no status) renders as before", () => {
+    expect(acquisitionView({})).toEqual({ kind: "none", addNow: false, reason: "" });
+    expect(waiverReasonChips({})).toEqual([]);
   });
 });

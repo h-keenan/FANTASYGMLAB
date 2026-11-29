@@ -18,7 +18,7 @@ import { notReadyReasonMessage } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
-import { buildTodayOverview, byeEntries, waiverBidLine } from "@/lib/todayOverview";
+import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor } from "@/lib/todayOverview";
 
 // Below-the-fold and conditional modules load as their own chunks (after the above-the-fold content has hydrated), so they are not
 // part of Today's first-load JS. Each renders nothing until its chunk lands; none sits above the matchup card.
@@ -155,7 +155,7 @@ export function DashboardContent({
       openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
       roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id) },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
     news: { items: alerts.items, unavailableReason: sample ? "News is off in the sample league" : alerts.unavailable, nowMs: new Date().getTime() },
     nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },

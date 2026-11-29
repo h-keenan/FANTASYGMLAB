@@ -199,6 +199,7 @@ _CATEGORY_PATH = {
     "lineup_lock": "/matchup/{league}",
     "trade_deadline": "/trade-hub/{league}",
     "waiver_reminder": "/waivers/{league}",
+    "waiver_steal": "/waivers/{league}",
     # League Recaps is News > My League (2026-11-16 nav consolidation); the league rides along as `?league=`.
     "recap": "/news?tab=league&league={league}",
 }

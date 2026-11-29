@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { filterByRecommendation, waiverReasonChips, waiverReasonLine } from './waiverChips.ts';
+import { acquisitionView, filterByRecommendation, waiverReasonChips, waiverReasonLine } from './waiverChips.ts';
+import { faabDisplayText } from './faabDisplay.ts';
 
 describe('waiverReasonChips', () => {
   it('maps real signals, catalysts first, capped at 2', () => {
@@ -62,5 +63,37 @@ describe('waiverReasonLine', () => {
   it('falls back to the usage flag and is empty with no signals', () => {
     assert.deepEqual(waiverReasonLine({ usage_flag: { label: 'Role growing' } }), { line: 'Role growing', more: 0 });
     assert.deepEqual(waiverReasonLine({}), { line: null, more: 0 });
+  });
+});
+
+describe('acquisition states', () => {
+  it('free agent: first chip, add-now action, no bid', () => {
+    assert.deepEqual(waiverReasonChips({ acquisition: 'free_agent_now', sleeper_trending_add: true }), [
+      'Free agent · add now',
+      'Trending',
+    ]);
+    assert.deepEqual(acquisitionView({ acquisition: 'free_agent_now', acquisition_reason: ' Instant. ' }), {
+      kind: 'free_agent',
+      addNow: true,
+      reason: 'Instant.',
+    });
+    assert.deepEqual(faabDisplayText(null, 'free_agent_now'), { isBid: false, primary: 'No bid', secondary: 'Free agent' });
+  });
+
+  it('on waivers keeps the claim and the bid; no add-now, no free-agent chip', () => {
+    assert.equal(acquisitionView({ acquisition: 'on_waivers' }).addNow, false);
+    assert.deepEqual(waiverReasonChips({ acquisition: 'on_waivers' }), []);
+    assert.equal(faabDisplayText(null, 'on_waivers').primary, 'Waiver claim');
+  });
+
+  it('locked and unknown are never an add-now action', () => {
+    assert.equal(acquisitionView({ acquisition: 'locked_until_waivers' }).kind, 'locked');
+    assert.equal(acquisitionView({ acquisition: 'locked_until_waivers' }).addNow, false);
+    assert.equal(acquisitionView({ acquisition: 'unknown' }).addNow, false);
+    assert.deepEqual(waiverReasonChips({ acquisition: 'unknown' }), []);
+  });
+
+  it('an older server (no status) renders as before', () => {
+    assert.deepEqual(acquisitionView({}), { kind: 'none', addNow: false, reason: '' });
   });
 });

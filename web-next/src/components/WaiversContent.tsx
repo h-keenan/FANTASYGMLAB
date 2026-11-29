@@ -38,7 +38,8 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import {
   confidenceColor,
   faabIsBid,
-  faabRangeText,
+  acquisitionView,
+  waiverBidPillText,
   filterByRecommendation,
   formatWaiverScore,
   freeAgentContextLine,
@@ -181,8 +182,7 @@ function UsageFlagChip({ player }: { player: WaiverPriorityAdd }) {
 }
 
 function FaabRange({ player, prominent = false }: { player: WaiverPriorityAdd; prominent?: boolean }) {
-  const { primary, secondary } = faabRangeText(player.faab);
-  const isBid = faabIsBid(player.faab);
+  const { primary, secondary, isBid } = waiverBidPillText(player);
   return (
     <div className="flex flex-col items-end gap-0.5" title={player.faab?.why || undefined}>
       <span
@@ -232,7 +232,8 @@ function ViewDetailsButton({ player }: { player: WaiverPlayer }) {
  * stack under it (why, usage, this add's roster move, confidence, the two explainers) lives in one CompactModule below, so the
  * top of the page is short and gold is gone.
  */
-function TopWaiverTargetCard({ player }: { player: WaiverPriorityAdd }) {
+function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd; addNowHref: string | null }) {
+  const acquisition = acquisitionView(player);
   const { openPlayer } = usePlayerQuickView();
   const moveParts: CompactPart[] = [
     { key: "move", text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : "Roster move and reasoning", strong: true },
@@ -242,7 +243,7 @@ function TopWaiverTargetCard({ player }: { player: WaiverPriorityAdd }) {
     <div className="flex flex-col gap-3" data-testid="top-waiver-target">
       <AccentCard accent="var(--color-accent)" as="article">
         <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          Top waiver target · {player.recommendation_label} #1
+          {player.steal_available ? "Steal available now" : `Top waiver target · ${player.recommendation_label} #1`}
         </span>
         <WaiverIdentity player={player} avatarSize={48} />
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
@@ -252,9 +253,18 @@ function TopWaiverTargetCard({ player }: { player: WaiverPriorityAdd }) {
           <ValueWithRing player={player} big />
           <FaabRange player={player} prominent />
         </div>
-        <Button fullWidth onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
-          Review add
-        </Button>
+        {acquisition.addNow && addNowHref ? (
+          <AddNowLink href={addNowHref} steal={player.steal_available === true} />
+        ) : null}
+        {acquisition.addNow && addNowHref ? (
+          <Button fullWidth variant="accentOutline" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
+            Review add
+          </Button>
+        ) : (
+          <Button fullWidth onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
+            Review add
+          </Button>
+        )}
       </AccentCard>
       <CompactModule id="waivers.top.detail" title="Why and roster move" parts={moveParts}>
         {player.recommendation_reason ? (
@@ -281,6 +291,22 @@ function TopWaiverTargetCard({ player }: { player: WaiverPriorityAdd }) {
         ) : null}
       </CompactModule>
     </div>
+  );
+}
+
+/** A free agent is an instant add (no claim): hand off to the player's Sleeper league, where the add happens. */
+function AddNowLink({ href, steal }: { href: string; steal: boolean }) {
+  return (
+    <ButtonLink
+      fullWidth
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      data-testid="waiver-add-now"
+      aria-label={steal ? "Add now in Sleeper, steal available" : "Add now in Sleeper"}
+    >
+      Add now in Sleeper ↗
+    </ButtonLink>
   );
 }
 
@@ -311,6 +337,7 @@ function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind
  * the whole group shares is shown once above the list (SharedDropNote); a row only mentions its cut when it differs.
  */
 function RecommendedRow({
+  addNowHref,
   player,
   rank,
   showDivider,
@@ -319,6 +346,7 @@ function RecommendedRow({
   onToggle,
   barFraction = 0,
 }: {
+  addNowHref: string | null;
   player: WaiverPriorityAdd;
   rank: number;
   /** Bid (or value) as a 0..1 share of the biggest in the list: the bar row's mini bar. */
@@ -330,8 +358,8 @@ function RecommendedRow({
 }) {
   const injury = waiverInjuryDisplay(player.injury_status);
   const contextLine = freeAgentContextLine(player);
-  const { primary, secondary } = faabRangeText(player.faab);
-  const isBid = faabIsBid(player.faab);
+  const { primary, secondary, isBid } = waiverBidPillText(player);
+  const acquisition = acquisitionView(player);
   const chips = waiverReasonChips(player, 6);
   const reasonLine = waiverReasonLine(player);
   const flag = player.usage_flag;
@@ -424,7 +452,18 @@ function RecommendedRow({
             </p>
           ) : null}
           {player.drop_suggestion && !sharesGroupDrop ? <SuggestedDrop suggestion={player.drop_suggestion} bare /> : null}
-          <div className="flex">
+          {acquisition.reason ? (
+            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-acquisition-reason">
+              <span className="font-bold">Availability: </span>
+              {acquisition.reason}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            {acquisition.addNow && addNowHref ? (
+              <ButtonLink size="sm" href={addNowHref} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now">
+                Add now ↗
+              </ButtonLink>
+            ) : null}
             <ViewDetailsButton player={player} />
           </div>
         </div>
@@ -514,6 +553,8 @@ export function WaiversContent({
   /** Needed only for the Watchlist tab (Watchlist lookup). */
   leagueId?: string;
 }) {
+  // Sleeper has no documented per-player add link, so "Add now" hands off to the league (same handoff as the claim note).
+  const addNowHref = leagueId && !isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null;
   // A GM Plan/Dashboard deep link to a player who isn't on the Recommended
   // tab opens Explore so the highlighted free agent is visible.
   const [tab, setTab] = useState<WaiverTab>(() => {
@@ -792,7 +833,7 @@ export function WaiversContent({
               </p>
             ) : (
               <HighlightTarget active={topPriority.player_id === highlightPlayerId}>
-                <TopWaiverTargetCard player={topPriority} />
+                <TopWaiverTargetCard player={topPriority} addNowHref={addNowHref} />
               </HighlightTarget>
             )}
           </section>
@@ -821,6 +862,7 @@ export function WaiversContent({
                   {visibleSecondary.map((player, index) => (
                     <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
                       <RecommendedRow
+                        addNowHref={addNowHref}
                         player={player}
                         rank={index + 2}
                         barFraction={secondaryBarFractions[index] ?? 0}

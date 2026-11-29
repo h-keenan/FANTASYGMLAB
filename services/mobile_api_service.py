@@ -285,6 +285,7 @@ from modules import (
     verdict_assumptions,
     verdict_feedback,
     waivers_logic,
+    acquisition_status,
     weekly_box_scores,
     weekly_roundup,
 )
@@ -18325,6 +18326,11 @@ def _project_waiver_row(
         # agents would rate every free agent far too generously against the
         # true, rostered-players-included position pool the hero ring uses.
         "overall_rating": _clean_json_value(row.get("_overall_rating_col")),
+        # "free_agent_now" | "on_waivers" | "locked_until_waivers" | "unknown" plus the reason
+        # (modules.acquisition_status). Null on a row from a path that did not classify it.
+        "acquisition": _clean_json_value(row.get("acquisition")),
+        "acquisition_reason": _clean_json_value(row.get("acquisition_reason")) or "",
+        "acquisition_until": _clean_json_value(row.get("acquisition_until")),
     }
 
 
@@ -18393,6 +18399,11 @@ def _project_priority_add(
         "reasons": list(guidance.reasons),
         "data_confidence": guidance.data_confidence,
     }
+    # A free agent is an instant add: no bid, no claim to wait on.
+    projected["steal_available"] = bool(row.get("steal_available"))
+    if projected.get("acquisition") == acquisition_status.FREE_AGENT_NOW:
+        projected["faab"]["applicable"] = False
+        projected["faab"]["why"] = "Free agent: add him instantly, no bid needed."
     return projected
 
 
@@ -18707,6 +18718,7 @@ def get_league_waivers(
         current_week = 0
     if league_calendar.is_offseason(league):
         current_week = 0  # last season's final week is not an upcoming opponent
+    season_for_acquisition = sleeper.default_player_stats_season()
     if current_week > 0:
         season = sleeper.default_player_stats_season()
         games_df = nfl_schedule.load_games()
@@ -18731,6 +18743,12 @@ def get_league_waivers(
             )
         except Exception:
             defense_strength_by_position = {}
+
+    # How each player can be acquired right now (free agent / on waivers / game-locked / unknown),
+    # from the league's waiver settings, its recent drops and the real kickoff times.
+    free_agents = acquisition_status.annotate_league_wire(
+        free_agents, league_id, league, current_week=current_week, season=season_for_acquisition
+    )
 
     limited = free_agents.head(max(1, min(limit, 300)))
     players = [

@@ -11181,6 +11181,64 @@ def test_waivers_attaches_this_weeks_real_opponent_context_only(monkeypatch):
     assert target["overall_rank"] == 1
 
 
+def test_waivers_stamps_acquisition_status_from_kickoff(monkeypatch):
+    """opponent is sourced from modules.nfl_schedule and never touches
+    score/position_rank/overall_rank — per coridian_'s explicit "should not
+    be overweighted" instruction for this data."""
+
+    client = _client(monkeypatch)
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
+
+    my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
+    roster_frame = _fake_roster_frame()
+    roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
+    league_with_week = {**_TRADE_ANALYZER_LEAGUE, "settings": {"type": 2, "leg": 3}}
+
+    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
+            with patch(
+                "modules.sleeper.get_rosters",
+                return_value=[
+                    {"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids},
+                    {"roster_id": 2, "owner_id": "sleeper-user-2", "players": []},
+                ],
+            ):
+                with patch("modules.sleeper.get_league", return_value=league_with_week), patch(
+                    "modules.sleeper.get_transactions_or_none", return_value=[]
+                ):
+                    with patch("modules.sleeper.default_player_stats_season", return_value=2026):
+                        with patch("modules.nfl_schedule.load_games", return_value=pd.DataFrame()):
+                            with patch(
+                                "modules.nfl_schedule.team_matchup_for_week",
+                                return_value={"week": 3, "opponent": "BUF", "is_home": True, "kickoff_at": "2999-01-01T18:00:00+00:00"},
+                            ):
+                                with patch("modules.rankings.load_players", return_value=roster_frame):
+                                    with patch(
+                                        "modules.player_eligibility.filter_current_fantasy_players",
+                                        side_effect=lambda df, **kwargs: df,
+                                    ):
+                                        with patch(
+                                            "modules.player_state_authority.filter_current_fantasy_players",
+                                            side_effect=lambda df, **kwargs: df,
+                                        ):
+                                            response = client.get(
+                                                "/v1/leagues/abc/waivers",
+                                                headers={"Authorization": "Bearer good-token"},
+                                            )
+
+    assert response.status_code == 200
+    body = response.json()
+    target = body["players"][0]
+    # Kickoff is far ahead and nothing was dropped: an instant add, never a claim.
+    assert target["acquisition"] == "free_agent_now"
+    assert target["acquisition_reason"]
+    assert target["acquisition_until"] is None
+
+
 def test_waivers_attaches_opponent_matchup_difficulty_tier_context_only(monkeypatch):
     """Waivers already showed a free agent's upcoming opponent, but not
     whether that matchup is actually good or bad — even though
