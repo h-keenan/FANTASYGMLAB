@@ -285,7 +285,7 @@ export const colors = darkColors;
 // Sleeper's rose-red QB / violet K, and RB/WR were noticeably more washed
 // out than Sleeper's bolder fills.
 export const positionColors: Record<string, string> = {
-  QB: '#FB7185',
+  QB: '#A3E635',
   RB: '#4ADE80',
   WR: '#38BDF8',
   TE: '#FB923C',
@@ -306,7 +306,7 @@ export const positionColors: Record<string, string> = {
 // hues pushed several steps darker/more saturated so PositionBadge's chip
 // text stays legible on light backgrounds too.
 export const positionColorsLight: Record<string, string> = {
-  QB: '#BE123C',
+  QB: '#4D7C0F',
   RB: '#15803D',
   WR: '#0369A1',
   TE: '#C2410C',

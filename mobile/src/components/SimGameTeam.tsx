@@ -527,7 +527,7 @@ export function SimPlayersTab({
   const queuedIds = new Set(claims.map((c) => c.add.id));
   const actions = (player: SimGamePlayer) => {
     if (player.owner?.type === 'free_agent') {
-      return queuedIds.has(player.id) ? <SimToneBadge label="Claim queued" tone="accent" /> : <Button size="sm" label="Add" onPress={() => setClaiming(player)} />;
+      return queuedIds.has(player.id) ? <SimToneBadge label="Claim queued" tone="accent" /> : <Button size="sm" variant="secondary" label="Add" onPress={() => setClaiming(player)} />;
     }
     if (player.owner?.type === 'ai' && game.can_trade) {
       return <Button size="sm" variant="secondary" label="Trade" onPress={() => onTradeFor(player)} />;

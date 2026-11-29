@@ -445,16 +445,20 @@ export function SimIconButton({
   onClick,
   pressed,
   primary = false,
+  filled = false,
   disabled = false,
   busy = false,
-  size = 44,
-  width,
+  size = 36,
+  width = 40,
   children,
 }: {
   label: string;
   onClick: () => void | Promise<unknown>;
   pressed?: boolean;
+  /** The row's main action: a compact accent-outlined secondary button. Solid cyan is reserved for `filled`. */
   primary?: boolean;
+  /** Solid accent fill: only the selected / next player's action (one per list), never every row. */
+  filled?: boolean;
   disabled?: boolean;
   busy?: boolean;
   /** Height in px (also the width unless `width` is set). */
@@ -463,7 +467,7 @@ export function SimIconButton({
   children: ReactNode;
 }) {
   const { pending, run } = useSimPending();
-  const on = primary || pressed;
+  const on = primary || filled || pressed;
   const working = busy || pending;
   return (
     <button
@@ -482,8 +486,8 @@ export function SimIconButton({
         height: size,
         borderRadius: "var(--radius-control)",
         border: `var(--border-width-default) solid ${on ? "var(--color-accent)" : "transparent"}`,
-        background: primary ? "var(--color-accent-strong)" : pressed ? "var(--color-accent-soft)" : "var(--color-surface-muted)",
-        color: primary ? "var(--color-on-accent)" : on ? "var(--color-accent)" : "var(--color-text-secondary)",
+        background: filled ? "var(--color-accent-strong)" : primary || pressed ? "var(--color-accent-soft)" : "var(--color-surface-muted)",
+        color: filled ? "var(--color-on-accent)" : on ? "var(--color-accent)" : "var(--color-text-secondary)",
         opacity: disabled && !working ? 0.5 : 1,
         cursor: disabled || working ? "default" : "pointer",
         transition: "transform 90ms ease-out",

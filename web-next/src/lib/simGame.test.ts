@@ -769,6 +769,12 @@ describe("sim presentation helpers", () => {
     expect(simStreakTone("")).toBe("muted");
     expect(simNoticeGlyph("danger")).toBe("injury");
     expect(simMatchupTone(null)).toBe("muted");
+    // Trailing is never red: favored is green, behind keeps the neutral accent, a bye is amber.
+    const wk = (mine: number, theirs: number, extra: object = {}) => ({ your_projection: mine, opponent_projection: theirs, opponent: { team_id: "t", name: "Opp" }, bye: false, ...extra }) as unknown as Parameters<typeof simMatchupTone>[0];
+    expect(simMatchupTone(wk(110, 100))).toBe("success");
+    expect(simMatchupTone(wk(100, 103))).toBe("accent");
+    expect(simMatchupTone(wk(100, 100.4))).toBe("accent");
+    expect(simMatchupTone(wk(0, 0, { bye: true }))).toBe("warning");
   });
 });
 

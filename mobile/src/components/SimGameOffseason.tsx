@@ -418,7 +418,7 @@ function RookieStage({
         id="rookie.clock"
         title="Rookie draft"
         testID="rookie-clock-module"
-        tone={d.your_turn ? 'action' : 'accent'}
+        tone="accent"
         persist={false}
         parts={simRookieSummaryParts(d, toMake)}
         preview={<SimRosterStrip roster={rosterPlayers} slots={ctx.game.settings.slots} rosterLimit={ctx.game.settings.roster_limit} bench={ctx.game.settings.bench} onOpen={ctx.openPlayer} />}
@@ -463,7 +463,7 @@ function RookieStage({
                 onOpen={ctx.openPlayer}
                 onGeneratedInfo={() => setNotice(true)}
                 suppressBadges={suppressed}
-                actions={d.your_turn ? <SimDraftIconButton icon="checkmark" size={44} width={48} primary label={`Draft ${player.name}`} disabled={busy !== null} onPress={() => onPick(player)} /> : null}
+                actions={d.your_turn ? <SimDraftIconButton icon="checkmark" primary label={`Draft ${player.name}`} disabled={busy !== null} onPress={() => onPick(player)} /> : null}
               />
             ))}
           </View>

@@ -751,18 +751,18 @@ export function SimIconButton({ label, onPress, pressed, primary = false, disabl
       accessibilityLabel={label}
       accessibilityState={{ selected: pressed, disabled }}
       style={{
-        width: 44,
-        height: 44,
+        width: 40,
+        height: 36,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radii.md,
         borderWidth: 1,
         borderColor: on ? colors.accent : colors.borderStrong ?? colors.border,
-        backgroundColor: primary ? colors.accent : pressed ? colors.accentSoft ?? 'transparent' : 'transparent',
+        backgroundColor: primary || pressed ? colors.accentSoft ?? 'transparent' : 'transparent',
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <SimGlyph name={glyph} color={primary ? colors.onAccent ?? colors.background : on ? colors.accent : colors.textSecondary} size={16} />
+      <SimGlyph name={glyph} color={on ? colors.accent : colors.textSecondary} size={16} />
     </Pressable>
   );
 }

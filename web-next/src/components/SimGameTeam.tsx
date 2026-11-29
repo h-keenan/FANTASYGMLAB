@@ -496,7 +496,7 @@ export function SimPlayersTab({
       return queuedIds.has(player.id) ? (
         <SimToneBadge label="Claim queued" tone="accent" />
       ) : (
-        <Button size="sm" onClick={() => setClaiming(player)} aria-label={`Add ${player.name}`}>
+        <Button size="sm" variant="secondary" onClick={() => setClaiming(player)} aria-label={`Add ${player.name}`}>
           Add
         </Button>
       );

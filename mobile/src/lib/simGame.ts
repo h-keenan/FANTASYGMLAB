@@ -2417,13 +2417,13 @@ export function simStreakTone(streak: string | undefined | null): SimGameTone {
   return "muted";
 }
 
-/** Matchup card tone from the projection gap: favored green, behind red, toss-up or bye amber/accent. */
+/** Matchup card tone from the projection gap: favored green, behind or toss-up the neutral accent (never red: trailing is not an error), a bye amber. */
 export function simMatchupTone(week: SimGameThisWeek | null | undefined): SimGameTone {
   if (!week) return "muted";
   if (week.bye || !week.opponent) return "warning";
   const diff = week.your_projection - week.opponent_projection;
   if (Math.abs(diff) < 1) return "accent";
-  return diff > 0 ? "success" : "danger";
+  return diff > 0 ? "success" : "accent";
 }
 
 /** Glyph for a notice by tone (shared by every in-game message strip). */

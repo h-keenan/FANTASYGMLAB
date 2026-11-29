@@ -345,12 +345,13 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
   const { done, total } = simChecklistProgress(items);
   const allDone = total > 0 && done === total;
   return (
-    <AccentCard accent={allDone ? "var(--color-success)" : "var(--color-warning)"} as="section">
-      <SimSectionTitle glyph="checklist" tone={allDone ? "success" : "warning"} action={<ToneBadge label={`${done}/${total} done`} color={allDone ? "var(--color-success)" : "var(--color-warning)"} />}>
+    // Progress is cyan (action) until it is all done, then green: the orange bar read as a warning on a to-do list.
+    <AccentCard accent={allDone ? "var(--color-success)" : "var(--color-accent)"} as="section">
+      <SimSectionTitle glyph="checklist" tone={allDone ? "success" : "accent"} action={<ToneBadge label={`${done}/${total} done`} color={allDone ? "var(--color-success)" : "var(--color-accent)"} />}>
         What to do this week
       </SimSectionTitle>
       <div className="h-1.5 w-full overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} aria-hidden="true">
-        <div className="h-full" style={{ width: total ? `${(done / total) * 100}%` : 0, background: allDone ? "var(--color-success)" : "var(--color-warning)" }} />
+        <div className="h-full" style={{ width: total ? `${(done / total) * 100}%` : 0, background: allDone ? "var(--color-success)" : "var(--color-accent)" }} />
       </div>
       {onAuto ? (
         <Button variant="secondary" size="sm" loading={autoBusy} disabled={optimal} onClick={onAuto} data-testid="auto-lineup">

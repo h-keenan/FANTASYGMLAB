@@ -264,7 +264,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
 
   /** ONE trailing action: Draft while you are on the clock. The Queue toggle is a small chip at the end of the chips line. */
   const boardActions = (player: SimGamePlayer) =>
-    onClock ? <SimDraftIconButton icon="checkmark" size={44} width={48} primary label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : null;
+    onClock ? <SimDraftIconButton icon="checkmark" primary filled={queue.ids[0] === player.id} label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : null;
   const boardChipsExtra = (player: SimGamePlayer) => {
     const inQueue = queue.ids.includes(player.id);
     return (
@@ -311,7 +311,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
                 key={player.id}
                 player={player}
                 onOpen={ctx.openPlayer}
-                trailing={onClock ? <SimDraftIconButton icon="checkmark-circle" primary label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : undefined}
+                trailing={onClock ? <SimDraftIconButton icon="checkmark-circle" primary filled={index === 0} label={`Draft ${player.name}`} disabled={busy === 'pick'} onPress={() => pick(player)} /> : undefined}
                 expandedExtra={
                   <View style={common.wrapRow} testID="queue-controls">
                     <SimDraftIconButton icon="chevron-up" label={`Move ${player.name} up`} disabled={index === 0} onPress={() => dispatchQueue({ type: 'move', id: player.id, delta: -1 })} />
@@ -397,7 +397,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         id="draft.clock"
         title={draft.status === 'complete' ? 'Draft' : 'Draft clock'}
         testID="draft-clock-module"
-        tone={onClock ? 'action' : 'accent'}
+        tone="accent"
         persist={false}
         parts={simDraftSummaryParts(draft, game.settings.teams, needPills, { picking: Boolean(optimistic) })}
         preview={

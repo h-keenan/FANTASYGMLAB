@@ -413,7 +413,7 @@ function RookieStage({
         id="rookie.clock"
         title="Rookie draft"
         testId="rookie-clock-module"
-        tone={d.your_turn ? "action" : "accent"}
+        tone="accent"
         glow={d.your_turn}
         persist={false}
         parts={simRookieSummaryParts(d, toMake)}
@@ -466,7 +466,7 @@ function RookieStage({
                 onGeneratedInfo={() => setNotice(true)}
                 actions={
                   d.your_turn ? (
-                    <SimIconButton size={44} width={48} primary label={`Draft ${player.name}`} busy={busy === "pick"} disabled={busy !== null && busy !== "pick"} onClick={() => onPick(player)}>
+                    <SimIconButton primary label={`Draft ${player.name}`} busy={busy === "pick"} disabled={busy !== null && busy !== "pick"} onClick={() => onPick(player)}>
                       <SimDraftGlyph name="draft" />
                     </SimIconButton>
                   ) : null

@@ -93,7 +93,7 @@ DESIGN_TOKEN_CSS = """
        QB and K were previously swapped hues (QB pale violet, K pale pink)
        against Sleeper's rose-red QB / violet K, and RB/WR were noticeably
        more washed out than Sleeper's bolder fills. */
-    --color-position-qb: #fb7185;
+    --color-position-qb: #a3e635;
     --color-position-rb: #4ade80;
     --color-position-wr: #38bdf8;
     --color-position-te: #fb923c;
@@ -338,7 +338,7 @@ LIGHT_MODE_TOKENS: dict[str, str] = {
     # mobile's own comment documents for the *dark* position table
     # ("byte-identical... matched to Sleeper's own position colors"), so the
     # light table stays byte-identical to mobile's for the same reason.
-    "--color-position-qb": "#BE123C",
+    "--color-position-qb": "#4D7C0F",
     "--color-position-rb": "#15803D",
     "--color-position-wr": "#0369A1",
     "--color-position-te": "#C2410C",
