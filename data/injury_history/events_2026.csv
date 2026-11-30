@@ -804,3 +804,7 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-11-30T00:39:10Z,2026,12,8135,WAS,WR,Active,Questionable,Hip,,,sleeper_live
 2026-11-30T00:39:10Z,2026,12,9480,JAX,TE,Active,Out,Concussion,,,sleeper_live
 2026-11-30T00:39:10Z,2026,12,9753,SEA,RB,Active,Questionable,Shoulder,,,sleeper_live
+2026-11-30T09:40:13Z,2026,12,11617,CLE,WR,Active,Questionable,Thigh,,,sleeper_live
+2026-11-30T09:40:13Z,2026,12,4017,CLE,QB,Active,Questionable,Undisclosed,,,sleeper_live
+2026-11-30T09:40:13Z,2026,12,4995,LV,TE,Active,Questionable,Ankle,,,sleeper_live
+2026-11-30T09:40:13Z,2026,12,5872,SF,WR,Active,Questionable,Shoulder,,,sleeper_live
