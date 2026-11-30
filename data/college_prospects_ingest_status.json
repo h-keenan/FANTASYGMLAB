@@ -1,16 +1,16 @@
 {
   "cfbd_usage": {
-    "calls": 747,
+    "calls": 897,
     "month": "2026-11"
   },
   "classes": {
     "extended_columns": true,
-    "fetched": 867,
+    "fetched": 896,
     "status": "ok",
-    "upserted": 867
+    "upserted": 896
   },
   "ok": true,
-  "ran_at": "2026-11-23T20:55:06+00:00",
+  "ran_at": "2026-11-30T22:02:27+00:00",
   "retire": {
     "picks_seen": 514,
     "retired": 0,
@@ -22,7 +22,7 @@
     "errors": [
       "game_log:HTTPError"
     ],
-    "rows": 867,
+    "rows": 896,
     "slow": false,
     "status": "ok"
   }
