@@ -10,8 +10,14 @@ name: Injury History Ingest
 # The Sleeper-side history (change events + twice-weekly snapshots) is NOT here:
 # it is captured inside injury-status-sync.yml's every-30-minutes run.
 #
-# Schedule (UTC): Tue 15:30 (Monday Night Football report is final) and
-# Sat 15:30 (Friday's final designations are in). Off-season runs are no-ops.
+# Schedule (UTC): daily 15:30, plus every 3 hours Wed-Sat (practice reports Wed/Thu,
+# final designations Fri/Sat) so first_seen_at is close to the real publication. Each
+# run also records data/injury_history/official_report_status.json (when we last
+# checked) and stamps first_seen_at on rows new to us (see
+# modules/nflverse_injury_reports.py). Off-season runs are no-ops.
+# The daily/manual run first rebuilds data/gsis_crosswalk.csv (nflverse rosters +
+# DynastyProcess ids; scripts/build_gsis_crosswalk.py) and commits it with the reports;
+# a failed fetch is non-fatal and leaves the committed crosswalk untouched.
 #
 # Required secrets: none beyond the built-in GITHUB_TOKEN (same push model as
 # advanced-stats-refresh.yml / players-db-refresh.yml: plain fast-forward push to
@@ -20,8 +26,8 @@ name: Injury History Ingest
 
 on:
   schedule:
-    - cron: "30 15 * * 2"
-    - cron: "30 15 * * 6"
+    - cron: "30 15 * * *"
+    - cron: "0 */3 * * 3-6"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -57,9 +63,13 @@ jobs:
           GITHUB_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPO_SLUG: ${{ github.repository }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
           args=""
-          [ "$INPUT_DRY_RUN" = "true" ] && args="--dry-run"
+          # the id crosswalk is rebuilt on the daily run and manual runs, not the 3-hourly ones
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_SCHEDULE" = "30 15 * * *" ]; then args="--with-crosswalk"; fi
+          [ "$INPUT_DRY_RUN" = "true" ] && args="$args --dry-run"
           python scripts/ingest_nflverse_injuries.py $args
       - name: Alert on ingest failure
         if: failure() && github.event_name == 'schedule'

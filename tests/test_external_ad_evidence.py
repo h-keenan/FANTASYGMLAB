@@ -238,6 +238,8 @@ def _patch_providers(monkeypatch, *, official=None, events=None, news=None, dp=N
     monkeypatch.setattr(A, "clock_info", lambda today=None: {"season": 2026, "phase": "regular", "week": 15, "source": "sleeper"})
     monkeypatch.setattr(A, "load_identity_sources", lambda: (F.ID_DUMP, F.DP_ROWS if dp is None else dp, None))
     monkeypatch.setattr(A, "load_official_reports", lambda season: (F.OFFICIAL_ROWS if official is None else official, None))
+    monkeypatch.setattr(A, "load_official_status", lambda season: F.OFFICIAL_STATUS)
+    monkeypatch.setattr(A, "load_gsis_crosswalk", lambda: {})
     monkeypatch.setattr(A, "load_status_events", lambda season: (F.STATUS_EVENTS if events is None else events, None))
     monkeypatch.setattr(A, "load_news_reports", lambda db, now: (F.NEWS_REPORTS if news is None else news, None))
 
@@ -350,3 +352,94 @@ def test_providers_fail_soft_with_reasons(tmp_path, monkeypatch):
     assert A.load_status_events(2026)[1].startswith("status_change_log_for_2026")
     dump, dp, reason = A.load_identity_sources()
     assert dp == {} and reason == "dynastyprocess_id_table_not_cached_on_this_server"
+    assert A.load_official_status(2026) is None
+    assert A.load_gsis_crosswalk() == {}
+
+
+# --- first-observation freshness (nflverse rows carry no date_modified) ----
+
+
+def _seen(hours_ago, **over):
+    stamp = (NOW - timedelta(hours=hours_ago)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return _official(date_modified="", first_seen_at=stamp, **over)
+
+
+def test_official_row_first_seen_inside_window_is_confirmed_and_eligible():
+    avail, claim, _ = _claim(_ctx(official=[_seen(6)], events=F.STATUS_EVENTS))
+    src = avail["sources"][0]
+    assert src["observed_at"] == src["verified_at"] == "2026-12-08T09:00:00+00:00"
+    assert src["source_published_at"] is None
+    assert src["unavailable_reasons"]["source_published_at"] == "report_row_has_no_date_modified"
+    assert "first observed by FantasyDesk" in src["verified_at_meaning"]
+    assert claim["claim_status"] == "confirmed" and claim["auto_publish_eligible"] is True
+    ev = claim["evidence"][0]
+    assert ev["timestamp_kind"] == "first_observed_by_fantasydesk" and "not the NFL publish time" in ev["timestamp_meaning"]
+    assert claim["auto_publish"]["evidence_age_hours"] == pytest.approx(6.0)
+
+
+def test_official_row_first_seen_outside_window_is_blocked():
+    _, claim, _ = _claim(_ctx(official=[_seen(60)], events=F.STATUS_EVENTS))
+    assert claim["claim_status"] == "confirmed" and claim["auto_publish_eligible"] is False
+    assert "official_source_older_than_freshness_window" in claim["auto_publish"]["blockers"]
+
+
+def test_first_seen_row_for_a_non_current_week_is_blocked():
+    _, claim, _ = _claim(_ctx(official=[_seen(6)], week=16), week=15)
+    assert claim["auto_publish_eligible"] is False
+    assert "claim_week_is_not_the_current_week" in claim["auto_publish"]["blockers"]
+
+
+def test_row_never_observed_by_us_is_not_fresh():
+    avail, claim, _ = _claim(_ctx(official=[_official(date_modified="", first_seen_at="")]))
+    assert claim["auto_publish_eligible"] is False
+    assert "official_source_timestamp_unavailable" in claim["auto_publish"]["blockers"]
+    assert avail["sources"][0]["unavailable_reasons"]["observed_at"] == "first_observation_not_recorded_for_this_row"
+
+
+def test_missing_gsis_blocks_official_join_with_a_reason():
+    dump = {k: dict(v) for k, v in F.ID_DUMP.items()}
+    dump["100"].pop("gsis_id", None)
+    dp = {k: {kk: vv for kk, vv in v.items() if kk != "gsis_id"} for k, v in F.DP_ROWS.items()}
+    row = _seen(1)
+    row["sleeper_id"] = ""  # the report row can only be joined on gsis
+    avail, claim, _ = _claim(_ctx(official=[row], events=F.STATUS_EVENTS, dump=dump, dp=dp))
+    assert avail["sources_not_available"]["official_team_report"].startswith("official_report_join_blocked_gsis_id_unmapped:")
+    assert claim["claim_status"] == "reported" and claim["auto_publish_eligible"] is False
+    assert "official_join_blocked_gsis_id_unmapped" in claim["auto_publish"]["blockers"]
+
+
+def test_crosswalk_gsis_enables_the_official_join_and_disagreement_nulls_it():
+    dump = {"100": {k: v for k, v in F.ID_DUMP["100"].items() if k != "gsis_id"}}
+    ok = EV.IdentityResolver(dump, {}, gsis_crosswalk={"100": {"gsis_id": "00-0034001", "null_reason": ""}})
+    got = ok.resolve("100")
+    assert got["ids"]["gsis_id"] == "00-0034001" and "gsis_crosswalk" in got["id_sources"]["gsis_id"]
+    clash = EV.IdentityResolver(
+        {"100": {**dump["100"], "gsis_id": "00-0034999"}}, {}, gsis_crosswalk={"100": {"gsis_id": "00-0034001"}}
+    ).resolve("100")
+    assert clash["ids"]["gsis_id"] is None and clash["ids_unavailable_reasons"]["gsis_id"] == "sources_disagree"
+    nulled = EV.IdentityResolver(dump, {}, gsis_crosswalk={"100": {"gsis_id": "", "null_reason": "sources_disagree"}}).resolve("100")
+    assert nulled["ids_unavailable_reasons"]["gsis_id"] == "gsis_crosswalk:sources_disagree"
+
+
+def test_news_only_is_never_eligible_even_with_a_fresh_official_feed():
+    _, claim, _ = _claim(_ctx(official=[], news=_news()))
+    assert claim["claim_status"] == "reported" and claim["auto_publish_eligible"] is False
+
+
+def test_stale_sync_check_blocks_and_is_reported_honestly():
+    ctx = _ctx(official=[_seen(6)], events=F.STATUS_EVENTS)
+    ctx.official_status = {"season": 2026, "checked_at": (NOW - timedelta(hours=40)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    _, claim, _ = _claim(ctx)
+    assert claim["auto_publish_eligible"] is False and "official_report_sync_check_stale" in claim["auto_publish"]["blockers"]
+    fresh = EV.official_freshness(ctx)
+    assert fresh["stale"] is True and fresh["hours_since_check"] == 40.0 and fresh["latest_week_loaded"] == 15
+    ctx.official_status = {"season": 2026, "checked_at": (NOW - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    assert _claim(ctx)[1]["auto_publish_eligible"] is True
+    assert EV.official_freshness(ctx)["stale"] is False
+
+
+def test_official_file_lagging_the_clock_week_is_reported_stale():
+    ctx = _ctx(official=[_official(week="14")], week=15)
+    ctx.official_status = {"checked_at": NOW.strftime("%Y-%m-%dT%H:%M:%SZ")}
+    f = EV.official_freshness(ctx)
+    assert f["weeks_behind"] == 1 and f["stale"] is True

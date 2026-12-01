@@ -42,6 +42,12 @@ FUTURE_TOLERANCE = timedelta(minutes=5)
 
 OFFICIAL_SOURCE_NAME = "NFL official injury report (via nflverse)"
 OFFICIAL_URL_TEMPLATE = "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_{season}.csv"
+FIRST_OBSERVED_MEANING = (
+    "first observed by FantasyDesk: the time our sync first saw this exact report row; "
+    "not the NFL publish time, which was at or before it"
+)
+# The sync job must have checked upstream this recently, or a changed designation could be missed.
+OFFICIAL_CHECK_MAX_AGE_HOURS = 30.0
 PLATFORM_SOURCE_NAME = "Sleeper player directory"
 
 # Cross-platform ids we expose. field -> (sleeper dump key, DynastyProcess column or None)
@@ -124,7 +130,11 @@ class IdentityResolver:
         dp_rows: Mapping[str, Mapping[str, Any]] | None = None,
         *,
         dp_unavailable_reason: str | None = None,
+        gsis_crosswalk: Mapping[str, Mapping[str, Any]] | None = None,
     ):
+        # sleeper_id -> row of data/gsis_crosswalk.csv (modules.gsis_id_crosswalk):
+        # exact-id or unique name+team+position matches only; null rows carry a reason.
+        self._xwalk = {str(k): v for k, v in (gsis_crosswalk or {}).items() if isinstance(v, Mapping)}
         self._dump = {str(k): v for k, v in (sleeper_dump or {}).items() if isinstance(v, Mapping)}
         self._dp = {str(k): v for k, v in (dp_rows or {}).items() if isinstance(v, Mapping)}
         self._dp_reason = dp_unavailable_reason if not self._dp else None
@@ -138,6 +148,10 @@ class IdentityResolver:
                 value = _clean_id(rec.get(dp_key)) if dp_key else ""
                 if value:
                     self._owners.setdefault((name, value), set()).add(sid)
+        for sid, rec in self._xwalk.items():
+            value = _clean_id(rec.get("gsis_id"))
+            if value:
+                self._owners.setdefault(("gsis_id", value), set()).add(sid)
 
     def _field(self, name: str, sid: str) -> tuple[str | None, str | None, str | None]:
         """-> (value, source, reason)."""
@@ -152,6 +166,12 @@ class IdentityResolver:
             value = _clean_id(self._dp[sid].get(dp_key))
             if value:
                 candidates.append((value, "dynastyprocess_db_playerids"))
+        if name == "gsis_id" and sid in self._xwalk:
+            value = _clean_id(self._xwalk[sid].get("gsis_id"))
+            if value:
+                candidates.append((value, "gsis_crosswalk"))
+            elif not candidates:
+                return None, None, "gsis_crosswalk:" + (_text(self._xwalk[sid].get("null_reason")) or "id_not_mapped")
         if not candidates:
             if dp_key and not sleeper_key and self._dp_reason:
                 return None, None, self._dp_reason
@@ -242,6 +262,7 @@ class EvidenceContext:
     identity: IdentityResolver = field(default_factory=IdentityResolver)
     official: OfficialIndex | None = None
     official_unavailable_reason: str | None = "official_reports_not_loaded"
+    official_status: Mapping[str, Any] | None = None  # official_report_status.json: when WE last checked upstream
     observations: dict[str, Mapping[str, Any]] = field(default_factory=dict)
     observations_unavailable_reason: str | None = "status_change_log_not_loaded"
     news: dict[str, list[Mapping[str, Any]]] = field(default_factory=dict)
@@ -298,12 +319,26 @@ def _official_source(rows: Sequence[Mapping[str, Any]], season: int, week: int) 
         return None, False
     designations = {_text(r.get("report_status")) for r in rows if _text(r.get("report_status"))}
     conflict = len(designations) > 1
-    rows = sorted(rows, key=lambda r: (_text(r.get("date_modified")), _text(r.get("report_status"))))
+    rows = sorted(rows, key=lambda r: (_text(r.get("date_modified")), _text(r.get("first_seen_at")), _text(r.get("report_status"))))
     row = rows[-1]
     designation = _text(row.get("report_status")) or None
-    stamped = parse_ts(_text(row.get("date_modified")))
-    reasons: dict[str, str] = {"observed_at": "ingest_time_not_recorded"}
-    if stamped is None:
+    published = parse_ts(_text(row.get("date_modified")))
+    first_seen = parse_ts(_text(row.get("first_seen_at")))
+    reasons: dict[str, str] = {}
+    extra: dict[str, Any] = {}
+    if published is not None:
+        # upstream stamped the row: that is the publication time
+        stamped, observed = published, None
+        reasons["observed_at"] = "ingest_time_not_recorded"
+    elif first_seen is not None:
+        # nflverse stamps nothing: our own first observation of this exact row is the
+        # only time we can prove. It is NOT the NFL publish time (that was at or before it).
+        stamped, observed = first_seen, first_seen
+        reasons["source_published_at"] = "report_row_has_no_date_modified"
+        extra["verified_at_meaning"] = FIRST_OBSERVED_MEANING
+    else:
+        stamped, observed = None, None
+        reasons["observed_at"] = "first_observation_not_recorded_for_this_row"
         reasons["verified_at"] = "report_row_has_no_date_modified"
         reasons["source_published_at"] = "report_row_has_no_date_modified"
     if designation is None:
@@ -316,10 +351,11 @@ def _official_source(rows: Sequence[Mapping[str, Any]], season: int, week: int) 
             is_official=True,
             status=designation,
             designation=_norm_designation(designation) or None,
-            observed_at=None,
+            observed_at=_iso(observed) if observed else None,
             verified_at=_iso(stamped) if stamped else None,
-            source_published_at=_iso(stamped) if stamped else None,
+            source_published_at=_iso(published) if published else None,
             unavailable=reasons,
+            **extra,
             practice_status=_text(row.get("practice_status")) or None,
             injury=_text(row.get("report_primary_injury") or row.get("practice_primary_injury")) or None,
             report_week=_week_int(row.get("week")),
@@ -356,11 +392,14 @@ def build_availability(
         official_src, _ = _official_source(ctx.official.rows_for(pid, gsis, week), season, week)
         if official_src is None:
             latest = ctx.official.latest_week
-            skipped["official_team_report"] = (
-                "no_official_report_row_for_player_this_week"
-                if latest is not None and latest >= week
-                else f"official_reports_loaded_through_week_{latest}_not_yet_week_{week}"
-            )
+            if latest is None or latest < week:
+                skipped["official_team_report"] = f"official_reports_loaded_through_week_{latest}_not_yet_week_{week}"
+            elif not gsis:
+                # the official file is keyed on gsis_id: without one we cannot prove a miss, let alone a match
+                gsis_reason = (identity.get("ids_unavailable_reasons") or {}).get("gsis_id", "id_not_mapped")
+                skipped["official_team_report"] = f"official_report_join_blocked_gsis_id_unmapped:{gsis_reason}"
+            else:
+                skipped["official_team_report"] = "no_official_report_row_for_player_this_week"
     if official_src:
         sources.append(official_src)
 
@@ -461,6 +500,46 @@ def build_availability(
 # --------------------------------------------------------------------------
 
 
+def official_check_age_hours(ctx: "EvidenceContext") -> float | None:
+    """Hours since OUR sync last fetched the official file; None when unknown."""
+
+    checked = parse_ts((ctx.official_status or {}).get("checked_at"))
+    if checked is None:
+        return None
+    return round(max(0.0, (ctx.now - checked).total_seconds()) / 3600.0, 1)
+
+
+def official_freshness(ctx: "EvidenceContext") -> dict[str, Any]:
+    """Honest staleness report for the official feed, for ``evidence_contract``."""
+
+    status = ctx.official_status or {}
+    latest = ctx.official.latest_week if ctx.official else None
+    age = official_check_age_hours(ctx)
+    reasons: list[str] = []
+    if not status:
+        reasons.append("sync_check_time_not_recorded")
+    elif age is not None and age > OFFICIAL_CHECK_MAX_AGE_HOURS:
+        reasons.append(f"last_sync_check_{age}h_ago")
+    behind = None
+    if latest is not None and ctx.clock_week is not None and ctx.clock_phase == "regular":
+        behind = ctx.clock_week - latest
+        if behind > 0:
+            reasons.append(f"official_file_{behind}_week(s)_behind_current_week")
+    elif ctx.official is None:
+        reasons.append(ctx.official_unavailable_reason or "official_reports_not_loaded")
+    return {
+        "checked_at": status.get("checked_at"),
+        "hours_since_check": age,
+        "checked_at_meaning": "when FantasyDesk last fetched the nflverse file; not an NFL publish time",
+        "last_new_rows_at": status.get("last_new_rows_at"),
+        "latest_week_loaded": latest,
+        "clock_week": ctx.clock_week,
+        "weeks_behind": behind,
+        "stale": bool(reasons),
+        "stale_reasons": reasons,
+    }
+
+
 def _stable(*parts: object) -> str:
     import hashlib
 
@@ -470,6 +549,8 @@ def _stable(*parts: object) -> str:
 def _evidence_from_source(src: Mapping[str, Any]) -> dict[str, Any]:
     ts = src.get("source_published_at") or src.get("observed_at")
     kind = "source_published_at" if src.get("source_published_at") else ("observed_at" if src.get("observed_at") else None)
+    if kind == "observed_at" and src.get("verified_at_meaning"):
+        kind = "first_observed_by_fantasydesk"
     out = {
         "source_type": src["source_type"],
         "source": src["source_name"],
@@ -479,6 +560,8 @@ def _evidence_from_source(src: Mapping[str, Any]) -> dict[str, Any]:
         "is_official": bool(src.get("is_official")),
         "detail": src.get("status") or src.get("headline"),
     }
+    if src.get("verified_at_meaning"):
+        out["timestamp_meaning"] = src["verified_at_meaning"]
     if ts is None:
         out["timestamp_unavailable_reason"] = (src.get("unavailable_reasons") or {}).get(
             "source_published_at", "timestamp_not_recorded"
@@ -592,7 +675,13 @@ def build_availability_claim(
         return None, availability.get("unavailable_reason") or "no_source_supports_an_availability_claim"
 
     blockers: list[str] = []
+    join_blocked = (availability.get("sources_not_available") or {}).get("official_team_report", "")
+    if join_blocked.startswith("official_report_join_blocked_gsis_id_unmapped"):
+        blockers.append("official_join_blocked_gsis_id_unmapped")
     if official is not None:
+        check_age = official_check_age_hours(ctx)
+        if check_age is not None and check_age > OFFICIAL_CHECK_MAX_AGE_HOURS:
+            blockers.append("official_report_sync_check_stale")
         evidence = [_evidence_from_source(official)]
         status = "confirmed"
         confidence = "high"

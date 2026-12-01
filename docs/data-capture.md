@@ -14,7 +14,7 @@ overwritten every 30 minutes by `scripts/sync_injury_status.py`.
 | --- | --- | --- | --- |
 | Change events (player, status, injury designation, body part, practice status, week, timestamp, source) | `data/injury_history/events_<season>.csv` | `injury-status-sync.yml` (same run and commit as the players.db patch) | every 30 min, only when a tracked player's state **changed** |
 | Snapshots of every tracked player that is not fully healthy | `data/injury_history/snapshots_<season>.csv` + `snapshot_index.csv` | same run | Tuesday 14:00 UTC and Friday 21:00 UTC, September to January |
-| Official weekly NFL injury reports (practice status + game designation, all positions) | `data/injury_history/nflverse_reports_<season>.csv.gz` | `injury-history-ingest.yml` | Tuesday and Saturday 15:30 UTC; first run backfills 2021 to now |
+| Official weekly NFL injury reports (practice status + game designation, all positions) | `data/injury_history/nflverse_reports_<season>.csv.gz` | `injury-history-ingest.yml` | Daily 15:30 UTC plus every 3 hours Wed-Sat; first run backfills 2021 to now. Rows carry `first_seen_at` (when we first observed that row; blank for rows that predate the log). `official_report_status.json` records when we last checked. `data/gsis_crosswalk.csv` (Sleeper id to gsis_id) is rebuilt on the daily run |
 
 How to read it:
 

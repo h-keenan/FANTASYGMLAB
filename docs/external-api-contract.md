@@ -2640,7 +2640,7 @@ claims and are never eligible.
             "source_published_at": null,
             "sources": [],
             "sources_not_available": {
-              "official_team_report": "no_official_report_row_for_player_this_week",
+              "official_team_report": "official_report_join_blocked_gsis_id_unmapped:id_not_mapped_in_sources",
               "news_report": "no_recent_availability_headline_matched_this_player"
             },
             "unavailable_reason": "No designation is on record from a source that applies to this week. The absence of a designation is not evidence the player is healthy.",
@@ -2701,8 +2701,8 @@ claims and are never eligible.
             "source_name": "NFL official injury report (via nflverse)",
             "source_url": "https://github.com/nflverse/nflverse-data/releases/download/injuries/injuries_2026.csv",
             "is_official": true,
-            "observed_at": null,
-            "verified_at": null,
+            "observed_at": "2026-12-08T09:00:00+00:00",
+            "verified_at": "2026-12-08T09:00:00+00:00",
             "source_published_at": null,
             "sources": [
               {
@@ -2712,14 +2712,13 @@ claims and are never eligible.
                 "is_official": true,
                 "status": "Questionable",
                 "designation": "questionable",
-                "observed_at": null,
-                "verified_at": null,
+                "observed_at": "2026-12-08T09:00:00+00:00",
+                "verified_at": "2026-12-08T09:00:00+00:00",
                 "source_published_at": null,
                 "unavailable_reasons": {
-                  "observed_at": "ingest_time_not_recorded",
-                  "verified_at": "report_row_has_no_date_modified",
                   "source_published_at": "report_row_has_no_date_modified"
                 },
+                "verified_at_meaning": "first observed by FantasyDesk: the time our sync first saw this exact report row; not the NFL publish time, which was at or before it",
                 "practice_status": "Limited Participation in Practice",
                 "injury": "Ankle",
                 "report_week": 15,
@@ -2869,7 +2868,18 @@ claims and are never eligible.
       "loaded": true,
       "latest_week_loaded": 15,
       "source": "NFL official injury report (via nflverse)",
-      "unavailable_reason": null
+      "unavailable_reason": null,
+      "freshness": {
+        "checked_at": "2026-12-08T12:00:00Z",
+        "hours_since_check": 3.0,
+        "checked_at_meaning": "when FantasyDesk last fetched the nflverse file; not an NFL publish time",
+        "last_new_rows_at": "2026-12-08T09:00:00Z",
+        "latest_week_loaded": 15,
+        "clock_week": 15,
+        "weeks_behind": 0,
+        "stale": false,
+        "stale_reasons": []
+      }
     },
     "status_change_log": {
       "loaded": true,
@@ -3124,7 +3134,18 @@ claims and are never eligible.
       "loaded": true,
       "latest_week_loaded": 15,
       "source": "NFL official injury report (via nflverse)",
-      "unavailable_reason": null
+      "unavailable_reason": null,
+      "freshness": {
+        "checked_at": "2026-12-08T12:00:00Z",
+        "hours_since_check": 3.0,
+        "checked_at_meaning": "when FantasyDesk last fetched the nflverse file; not an NFL publish time",
+        "last_new_rows_at": "2026-12-08T09:00:00Z",
+        "latest_week_loaded": 15,
+        "clock_week": 15,
+        "weeks_behind": 0,
+        "stale": false,
+        "stale_reasons": []
+      }
     },
     "status_change_log": {
       "loaded": true,
@@ -3807,19 +3828,35 @@ secret or dependency is introduced.
    says an id is missing, post nothing that depends on it. A missing id is not a reason to match by name.
 6. Join to other systems on `identity.ids`, preferring `gsis_id` (NFL) then `sleeper_id`; only use ids that are
    non-null. `team` is the current Sleeper team and can lag a trade by hours.
-7. **Today's reality (2026-11-28):** because the 2026 nflverse injury file carries no `date_modified`, no real
-   claim can reach `auto_publish_eligible: true` yet; alerts come back `reported` (Sleeper) with the reason in
-   `auto_publish_blockers`. The pipeline's first auto-publishable alerts need either upstream timestamps or an
-   ingest-time record on our side (not built; see "Known gaps").
+7. **How an official claim becomes eligible (2026-12):** nflverse stamps no publication time on injury rows, so
+   our sync records `first_seen_at` for each official report row: the time FantasyDesk first observed that exact
+   (season_type, week, player, report_status, practice_status) row. On the claim evidence this appears as
+   `timestamp_kind: "first_observed_by_fantasydesk"` (and `availability.verified_at` / `observed_at`, with
+   `verified_at_meaning`). It is an observation time, never the NFL publish time (which was at or before it, by at
+   most the polling interval). The claim is `confirmed` and `auto_publish_eligible: true` only when ALL hold:
+   the row's `first_seen_at` (or a real upstream `date_modified`) is within 48 hours; the report week is the current
+   regular-season week; our sync last checked upstream within 30 hours (`evidence_contract.official_reports.freshness`);
+   Sleeper, if it has a designation, agrees; and the player has a `gsis_id` (the official file is keyed on it).
+   Rows that were already in the file before logging began, every row of a first-ever download, and rows that first
+   appear after more than 36 hours without a successful check (an outage), have no `first_seen_at` and stay blocked with `official_source_timestamp_unavailable`. A changed designation is a new row
+   and gets a new `first_seen_at`.
+8. Blockers to expect: `official_join_blocked_gsis_id_unmapped` (no `gsis_id`; see
+   `availability.sources_not_available.official_team_report` for the reason),
+   `official_source_older_than_freshness_window`, `claim_week_is_not_the_current_week`,
+   `official_report_sync_check_stale`, `sources_disagree`. Sleeper-only status stays `reported`; news and model
+   verdicts are never eligible.
 
 ### Known gaps (not guessed, not built)
 
-- Official report timestamps: nflverse dropped `date_modified` from 2025, so freshness of official rows cannot be
-  proven. Fix needs the ingest job to record when each row first appeared.
-- Official report cadence: ingested Tuesday and Saturday 15:30 UTC only, and nflverse lags (week 11 loaded while
-  Sleeper events already show week 12). Weekday and Sunday-inactive designations have no official source.
+- Official report timestamps: nflverse dropped `date_modified` from 2025. We now record `first_seen_at` (see rule 7),
+  which is only an upper bound on the NFL publish time and is blank for rows that predate the log.
+- Official report cadence: pulled daily 15:30 UTC and every 3 hours Wed-Sat, but nflverse itself lags (week 11
+  loaded while Sleeper events already showed week 12). When it lags, `freshness.weeks_behind` is positive and the
+  claim week check blocks eligibility. Sunday-inactive designations have no official source.
 - No league-transaction feed (IR moves, activations, waivers) and no official game-day inactive list.
-- `espn_id`, `yahoo_id`, `gsis_id` coverage is partial; `pfr_id` / `fantasypros_id` depend on the DynastyProcess
+- `gsis_id` is joined from Sleeper, DynastyProcess and nflverse rosters via exact ids or a unique name+team+position
+  match (`data/gsis_crosswalk.csv`, rebuilt daily; ~97% of active QB/RB/WR/TE/K); the rest are null with a reason.
+  `espn_id`, `yahoo_id` coverage is partial; `pfr_id` / `fantasypros_id` depend on the DynastyProcess
   table being cached on the server.
 - `/trades/interesting` items and the player-level routes (`projections`, `news`, `rating-history`,
   `background`, `week-result`, `recap`) do not carry the new `identity` block; `news` has its own `player_ids`
