@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from datetime import datetime, timezone
 
 from modules import external_ad_api as ads
@@ -132,3 +134,48 @@ def test_in_season_payload_is_cached_for_the_week_but_empty_is_not(monkeypatch):
     monkeypatch.setattr(ads, "week_matchups", lambda *a: {})
     empty = T.get_public_try_examples("unused", now=NOW)
     assert empty["start_sit"] is None and empty["waivers"] is None and empty["unavailable_reason"] and not T._cache
+
+
+def _stub_inputs(monkeypatch):
+    monkeypatch.setattr(ads, "clock_info", lambda: {"season": 2026, "phase": "regular", "week": 12, "source": "t"})
+    monkeypatch.setattr(ads, "load_board", lambda db, fmt: (BOARD, "x"))
+    monkeypatch.setattr(ads, "load_trending", lambda: TRENDING)
+    monkeypatch.setattr(ads, "load_roster_pct", lambda ids, **kw: PCT if kw.get("require_baseline") is False else {})
+    monkeypatch.setattr(ads, "load_games", lambda: None)
+    monkeypatch.setattr(ads, "_team_aliases", lambda: {})
+    monkeypatch.setattr(ads, "week_matchups", lambda games, s, w, a: MATCHUPS)
+    monkeypatch.setattr(ads, "load_defense", lambda s: DEFENSE)
+    monkeypatch.setattr("modules.player_projections.project_player_week", lambda pid, week, season=None: project(pid))
+
+
+def test_warm_builds_the_week_so_the_first_visitor_gets_a_cache_hit(monkeypatch):
+    T._cache.clear()
+    _stub_inputs(monkeypatch)
+    T.warm("db")
+    assert (2026, 12) in T._cache
+    monkeypatch.setattr(ads, "load_board", lambda db, fmt: (_ for _ in ()).throw(AssertionError("visitor rebuilt")))
+    assert T.get_public_try_examples("db")["start_sit"]
+
+
+def test_expired_entry_is_served_at_once_and_rebuilt_in_the_background(monkeypatch):
+    T._cache.clear()
+    _stub_inputs(monkeypatch)
+    first = T.get_public_try_examples("db")
+    stale_at = T._cache[(2026, 12)][0] - T.CACHE_TTL_SECONDS - 5
+    T._cache[(2026, 12)] = (stale_at, first)
+    rebuilt = threading.Event()
+    real_load = ads.load_board
+
+    def counting(db, fmt):
+        rebuilt.set()
+        return real_load(db, fmt)
+
+    monkeypatch.setattr(ads, "load_board", counting)
+    again = T.get_public_try_examples("db")
+    assert again is first  # served stale, did not wait for a rebuild
+    assert rebuilt.wait(5)
+    for _ in range(100):
+        if T._cache[(2026, 12)][0] > stale_at:
+            break
+        time.sleep(0.05)
+    assert T._cache[(2026, 12)][0] > stale_at

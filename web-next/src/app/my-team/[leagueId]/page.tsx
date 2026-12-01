@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { KeyedByLens, useValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { api, type KeepersResponse, type MyTeamNeedsResponse, type MyTeamResponse, type TeamRanking } from "@/lib/api";
+import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { MyTeamContent } from "@/components/MyTeamContent";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
@@ -63,6 +64,7 @@ function MyTeamPageBody() {
   }, [session, leagueId]);
 
   const [myTeam, setMyTeam] = useState<MyTeamResponse | null>(null);
+  useSiblingTabPrefetch(leagueId, lens, "my-team", lensReady && myTeam !== null);
   // Best-effort supplements — a Strength & Pressure/Team Snapshot field
   // simply doesn't render if either of these fails, same "degrade, don't
   // block the lineup" contract the mobile MyTeamScreen follows for its own

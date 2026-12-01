@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useValuationLens } from "@/context/ValuationLensContext";
 import { trackFeatureUse } from "@/lib/analytics";
 import { api, type WaiversResponse } from "@/lib/api";
+import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { WaiversContent } from "@/components/WaiversContent";
 import { parseWaiverTab } from "@/lib/pageTabs";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
@@ -35,6 +36,7 @@ export default function WaiversPage() {
   }, [session, leagueId]);
 
   const [waivers, setWaivers] = useState<WaiversResponse | null>(null);
+  useSiblingTabPrefetch(leagueId, lens, "waivers", lensReady && waivers !== null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {

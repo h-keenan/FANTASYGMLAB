@@ -16,6 +16,8 @@ stable content. No user, league or roster data is read.
 from __future__ import annotations
 
 import hashlib
+import logging
+import os
 import threading
 import time
 from datetime import datetime, timezone
@@ -38,8 +40,18 @@ WAIVER_RANK_SLACK = 1.6
 WAIVER_PICKS = 2
 FAAB_BUDGET = 100
 
+# Past the TTL an entry is still served (the content is week-scoped and stable by design) while ONE background thread
+# rebuilds it, so no visitor waits on the ~2.7 s cold build; the boot/scheduled warm below keeps it from ever expiring.
+STALE_GRACE_SECONDS = 24 * 60 * 60
+WARM_INTERVAL_SECONDS = CACHE_TTL_SECONDS - 30 * 60
+WARM_BOOT_DELAY_SECONDS = 5.0
+
+logger = logging.getLogger("fantasygm.public_try_examples")
 _lock = threading.Lock()
+_build_lock = threading.Lock()  # single flight: concurrent cold requests share one build
+_refreshing: set[tuple[int, int]] = set()
 _cache: dict[tuple[int, int], tuple[float, dict[str, Any]]] = {}
+_warm_started = False
 
 
 def _pick_key(season: int, week: int, *ids: str) -> str:
@@ -273,7 +285,8 @@ def _unavailable(reason: str, clock: Mapping[str, Any], now: datetime) -> dict[s
 
 
 def get_public_try_examples(db_path: str, *, now: datetime | None = None) -> dict[str, Any]:
-    """Cached for the week; never caches an answer with neither section."""
+    """Cached for the week; never caches an answer with neither section. A stale entry is served at once while one
+    background thread rebuilds it; a cold miss builds under a single-flight lock."""
 
     now = now or datetime.now(timezone.utc)
     clock = ads.clock_info()
@@ -286,6 +299,33 @@ def get_public_try_examples(db_path: str, *, now: datetime | None = None) -> dic
         hit = _cache.get(key)
         if hit and mono - hit[0] < CACHE_TTL_SECONDS:
             return hit[1]
+        if hit and mono - hit[0] < CACHE_TTL_SECONDS + STALE_GRACE_SECONDS and key not in _refreshing:
+            _refreshing.add(key)
+            threading.Thread(target=_refresh, args=(db_path, key), name="try-examples-refresh", daemon=True).start()
+        if hit and mono - hit[0] < CACHE_TTL_SECONDS + STALE_GRACE_SECONDS:
+            return hit[1]
+    with _build_lock:
+        with _lock:
+            hit = _cache.get(key)
+            if hit and time.monotonic() - hit[0] < CACHE_TTL_SECONDS:
+                return hit[1]
+        return _build(db_path, now, clock, season, week, key)
+
+
+def _refresh(db_path: str, key: tuple[int, int]) -> None:
+    try:
+        with _build_lock:
+            clock = ads.clock_info()
+            _build(db_path, datetime.now(timezone.utc), clock, key[0], key[1], key)
+    except Exception:  # noqa: BLE001 - best effort; the stale entry keeps serving
+        logger.debug("try-examples background refresh failed", exc_info=True)
+    finally:
+        with _lock:
+            _refreshing.discard(key)
+
+
+def _build(db_path: str, now: datetime, clock: Mapping[str, Any], season: int, week: int, key: tuple[int, int]) -> dict[str, Any]:
+    mono = time.monotonic()
     board, _ = ads.load_board(db_path, "1qb")
     if not board:
         return _unavailable("The public dynasty board is unavailable.", clock, now)
@@ -311,3 +351,37 @@ def get_public_try_examples(db_path: str, *, now: datetime | None = None) -> dic
     with _lock:
         _cache[key] = (mono, out)
     return out
+
+
+def warm(db_path: str) -> None:
+    """Build this week's examples now (boot and the scheduled refresh), expiring the entry first so it is rebuilt fresh."""
+
+    clock = ads.clock_info()
+    if clock["phase"] != season_clock.PHASE_REGULAR or not clock.get("week"):
+        return
+    key = (int(clock["season"]), int(clock["week"]))
+    with _build_lock:
+        _build(db_path, datetime.now(timezone.utc), clock, key[0], key[1], key)
+
+
+def start_background(db_path: str) -> None:
+    """Warm at boot, then keep the entry fresh before it can expire. Off under tests; never raises."""
+
+    global _warm_started
+    if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("DYNASTYGM_TEST_MODE"):
+        return
+    with _lock:
+        if _warm_started:
+            return
+        _warm_started = True
+
+    def loop() -> None:
+        time.sleep(WARM_BOOT_DELAY_SECONDS)
+        while True:
+            try:
+                warm(db_path)
+            except Exception:  # noqa: BLE001
+                logger.debug("try-examples warm failed", exc_info=True)
+            time.sleep(WARM_INTERVAL_SECONDS)
+
+    threading.Thread(target=loop, name="try-examples-warm", daemon=True).start()

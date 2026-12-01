@@ -10,14 +10,11 @@ import { ErrorState } from "@/components/ErrorState";
 import { Input, Select } from "@/components/Input";
 import { PageTitle } from "@/components/PageTitle";
 import { PillRow } from "@/components/PillRow";
-import { SimWatchPlayback, SimWatchReportCard, SimWatchSliders } from "@/components/SimWatch";
 import { simWatchSliders } from "@/lib/simWatch";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimHomeTab } from "@/components/SimGameHome";
-import { SimPlayerSheet } from "@/components/SimGamePlayers";
-import { SimPickSheet } from "@/components/SimPickSheet";
 import type { PickTapRef } from "@/components/ui/PlayerOpenContext";
 import { BottomDock } from "@/components/ui/BottomDock";
 import { SimPillHost } from "@/components/SimPillHost";
@@ -32,23 +29,29 @@ import { SimHub } from "@/components/SimHub";
 import { Sheet } from "@/components/ui/Sheet";
 import { simAttachAchievements } from "@/lib/simAchievements";
 import { SimNotificationBell, useSimNotifications } from "@/components/SimNotificationBell";
-import { SimOffseasonBar } from "@/components/SimOffseasonBar";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { simMenuHero, simRulesParts } from "@/lib/simSummaries";
 import { Hero } from "@/components/ui/ModuleTemplates";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, SimTeamLink, type SimCtx } from "@/components/SimGameParts";
-import { SimBlockToggle } from "@/components/SimTradeBlock";
-import { SimTeamSheet } from "@/components/SimGameTeamSheet";
-import { SimRealismModule } from "@/components/SimRealism";
-import { SimToSheet, type SimToRequest } from "@/components/SimToControl";
+import type { SimToRequest } from "@/components/SimToControl";
 import {
   SimDraftRecapView,
   SimFinalView,
   SimGameDraft,
   SimGameOffseason,
+  SimBlockToggle,
   SimLeagueTab,
+  SimOffseasonBar,
+  SimPickSheet,
+  SimPlayerSheet,
   SimPlayersTab,
+  SimRealismModule,
+  SimTeamSheet,
+  SimToSheet,
+  SimWatchPlayback,
+  SimWatchReportCard,
+  SimWatchSliders,
   SimTeamTab,
   SimToResultView,
   SimTradesTab,
@@ -60,7 +63,7 @@ import { DifficultyTiles, SetupCard, SetupField, SetupNote, SetupStepper, SetupS
 import { MotionIn } from "@/components/Motion";
 import { simHubPresets } from "@/lib/simHubPresets";
 import { SIM_DIFFICULTY_FOOTNOTE, SIM_SETUP_STEPS, SIM_SETUP_TABS, simSetupCardSummaries, simSetupChips, simSetupHeadline, type SimSetupTab } from "@/lib/simSetupView";
-import { ReviewGlyphChip } from "@/components/SeasonReviewSections";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { overlayStack } from "@/lib/overlayStack";
 import { api } from "@/lib/api";
 import {
@@ -1184,7 +1187,7 @@ function GameScreen({
         {showOffBar ? <SimOffseasonBar ctx={ctx} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
         {showBar ? <SimActionBar ctx={ctx} paywalled={paywalled} advancing={advancing} onAdvance={onAdvance} onSimTo={onSimTo} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
       </BottomDock>
-      <SimToSheet ctx={ctx} open={simToOpen} onClose={onSimToClose} onRun={onRunSimTo} />
+      {simToOpen ? <SimToSheet ctx={ctx} open={simToOpen} onClose={onSimToClose} onRun={onRunSimTo} /> : null}
       {simToBusy ? (
         <div className="fixed inset-x-0 bottom-24 z-40 mx-auto flex w-fit max-w-[90vw] items-center gap-2 glass-surface px-4 py-2 text-sm font-bold" role="status" aria-live="polite" data-testid="sim-to-progress">
           <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />

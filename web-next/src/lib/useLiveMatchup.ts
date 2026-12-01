@@ -55,7 +55,7 @@ export function useLiveMatchup(leagueId: string, lens: string, enabled: boolean)
       if (manual) setRefreshing(true);
       let retryAfter: number | undefined;
       try {
-        const result = await api.getLeagueMatchup(leagueId, lens);
+        const result = await api.getLeagueMatchup(leagueId, lens, { fresh: manual || latest.current !== null });
         if (cancelled.current || !isCurrent()) return;
         failures.current = 0;
         latest.current = result;

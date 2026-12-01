@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { clearRequestCache, coalesceRead, isCacheablePath, REFERENCE_TTL_MS } from "./requestCache";
+import { clearRequestCache, coalesceRead, hasTabSnapshot, isCacheablePath, isTabPath, REFERENCE_TTL_MS, TAB_FRESH_MS, TAB_STALE_MS } from "./requestCache";
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -95,5 +95,65 @@ describe("requestCache", () => {
     expect(isCacheablePath(`/v1/sim/games/${id}/lineup`)).toBe(true);
     expect(isCacheablePath(`/v1/sim/games/${id}`)).toBe(false);
     expect(isCacheablePath(`/v1/sim/games/${id}/players`)).toBe(false);
+  });
+});
+
+
+describe("requestCache tab stale-while-revalidate", () => {
+  beforeEach(() => clearRequestCache());
+  const swr = { enabled: true };
+
+  it("recognises only the four league tab reads", () => {
+    expect(isTabPath("/v1/leagues/1/dashboard?lens=Dynasty")).toBe(true);
+    expect(isTabPath("/v1/leagues/1/my-team?lens=Dynasty")).toBe(true);
+    expect(isTabPath("/v1/leagues/1/matchup?lens=Dynasty")).toBe(true);
+    expect(isTabPath("/v1/leagues/1/waivers?lens=Dynasty&limit=150")).toBe(true);
+    expect(isTabPath("/v1/leagues/1/dashboard?lens=Dynasty&defer_trade_ideas=true")).toBe(false);
+    expect(isTabPath("/v1/leagues/1/matchup/what-if")).toBe(false);
+    expect(isTabPath("/v1/leagues/1/rankings")).toBe(false);
+  });
+
+  it("serves a fresh copy with no request, and a stale copy at once while one background request refreshes it", async () => {
+    let clock = 0;
+    const now = () => clock;
+    let calls = 0;
+    const load = async () => ({ n: ++calls });
+    expect(await coalesceRead("k", false, load, now, swr)).toEqual({ n: 1 });
+    clock = TAB_FRESH_MS - 1;
+    expect(await coalesceRead("k", false, load, now, swr)).toEqual({ n: 1 });
+    expect(calls).toBe(1);
+    clock = TAB_FRESH_MS + 1;
+    expect(await coalesceRead("k", false, load, now, swr)).toEqual({ n: 1 }); // stale, answered at once
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls).toBe(2); // exactly one revalidation
+    clock = TAB_FRESH_MS + 2;
+    expect(await coalesceRead("k", false, load, now, swr)).toEqual({ n: 2 }); // the refreshed copy
+  });
+
+  it("refetches once the copy is too old, and never serves a live payload from the store", async () => {
+    let clock = 0;
+    const now = () => clock;
+    let calls = 0;
+    await coalesceRead("old", false, async () => ({ n: ++calls }), now, swr);
+    clock = TAB_STALE_MS + 1;
+    expect(await coalesceRead("old", false, async () => ({ n: ++calls }), now, swr)).toEqual({ n: 2 });
+
+    let liveCalls = 0;
+    await coalesceRead("live", false, async () => ({ live: true, n: ++liveCalls }), now, swr);
+    expect(hasTabSnapshot("live", now)).toBe(false);
+    expect(await coalesceRead("live", false, async () => ({ live: true, n: ++liveCalls }), now, swr)).toEqual({ live: true, n: 2 });
+  });
+
+  it("fresh bypasses the stored copy, a write clears the store, and callers never share an object", async () => {
+    let calls = 0;
+    const load = async () => ({ rows: [++calls] });
+    const a = await coalesceRead("k", false, load, Date.now, swr);
+    a.rows.push(99);
+    expect((await coalesceRead("k", false, load, Date.now, swr)).rows).toEqual([1]);
+    expect((await coalesceRead("k", false, load, Date.now, { enabled: true, fresh: true })).rows).toEqual([2]);
+    clearRequestCache();
+    expect(hasTabSnapshot("k")).toBe(false);
+    expect((await coalesceRead("k", false, load, Date.now, swr)).rows).toEqual([3]);
   });
 });

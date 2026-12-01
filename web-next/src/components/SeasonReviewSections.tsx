@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 import { AccentCard } from "@/components/AccentCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
-import { ReviewGlyphIcon } from "@/components/SimReviewGlyph";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { RecapCard } from "@/components/ui/RecapCard";
 import { RECAP_CARD_ROWS, recapCardModel } from "@/lib/recapCard";
@@ -17,7 +17,6 @@ import { reviewSectionParts } from "@/lib/simReview";
 import type {
   ReviewCard,
   ReviewGameRow,
-  ReviewGlyph,
   ReviewLeaderGroup,
   ReviewPathStep,
   ReviewPlayer,
@@ -25,6 +24,8 @@ import type {
   ReviewStat,
   ReviewTone,
 } from "@/lib/simReview";
+
+export { ReviewGlyphChip };
 
 /**
  * The data-driven Season in Review body: renders a typed `ReviewSection[]`.
@@ -51,19 +52,6 @@ const ROLE_BADGE: Record<string, { label: string; tone: ReviewTone }> = {
   boom: { label: "Boom", tone: "success" },
   bust: { label: "Bust", tone: "danger" },
 };
-
-export function ReviewGlyphChip({ glyph, tone, size = 28 }: { glyph: ReviewGlyph; tone: ReviewTone; size?: number }) {
-  const color = simToneColor(tone);
-  return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, borderRadius: "var(--radius-pill)", color, background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)` }}
-    >
-      <ReviewGlyphIcon glyph={glyph} size={Math.round(size * 0.58)} />
-    </span>
-  );
-}
 
 export function ReviewDeltaText({ text, tone, size = "lg" }: { text: string; tone: ReviewTone; size?: "lg" | "sm" }) {
   return (

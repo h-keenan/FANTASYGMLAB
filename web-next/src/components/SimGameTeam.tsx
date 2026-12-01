@@ -17,7 +17,7 @@ import { SimPickLine, useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimReserveGroups, useSimRosterMoves, type SimRowMoveOptions } from "@/components/SimGameReserves";
 import type { SimMoveHandle } from "@/components/SimMoveStrip";
 import { SimFold, SimIconButton, SimPlayerChip, SimPlayerNameTap, SimRosterLine, SimSectionTitle, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
-import { ReviewGlyphChip } from "@/components/SeasonReviewSections";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Hero } from "@/components/ui/ModuleTemplates";
 import { simBenchParts, simLineupParts } from "@/lib/simSummaries";

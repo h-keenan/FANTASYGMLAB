@@ -130,6 +130,7 @@ an oversight.
 
 from __future__ import annotations
 
+import threading
 import time
 from typing import Any, Dict, Iterable, List, Optional, Sequence
 
@@ -690,7 +691,32 @@ def _team_qb_quality_multiplier(
     return max(low, min(high, raw_multiplier)), True
 
 
+# One-slot identity memo for ``team_qb_pass_attempts_by_week``. The inputs are the process-wide player dump and season
+# stats (``sleeper.get_players`` / ``get_season_player_stats`` hand back the same parsed objects until the file changes),
+# so every my-team / matchup / dashboard request used to rescan ~11k players for an answer that only changes when those
+# objects do. The slot holds strong references to both inputs, so an identity hit can never be a recycled ``id``; any
+# other object (a copy, a refreshed dump, a test double) misses and computes exactly as before. The stored map is
+# treated as read-only by every caller (they only ``.get`` from it), and a lock keeps the slot consistent across threads.
+_QB_ATTEMPTS_SLOT: tuple[object, object, Dict[str, Dict[int, Dict[str, float]]]] | None = None
+_QB_ATTEMPTS_LOCK = threading.Lock()
+
+
 def team_qb_pass_attempts_by_week(
+    players: Dict[str, Any],
+    weekly_stats: Dict[str, Dict[str, Any]],
+) -> Dict[str, Dict[int, Dict[str, float]]]:
+    global _QB_ATTEMPTS_SLOT
+    with _QB_ATTEMPTS_LOCK:
+        slot = _QB_ATTEMPTS_SLOT
+    if slot is not None and slot[0] is players and slot[1] is weekly_stats and players:
+        return slot[2]
+    built = _build_team_qb_pass_attempts_by_week(players, weekly_stats)
+    with _QB_ATTEMPTS_LOCK:
+        _QB_ATTEMPTS_SLOT = (players, weekly_stats, built)
+    return built
+
+
+def _build_team_qb_pass_attempts_by_week(
     players: Dict[str, Any],
     weekly_stats: Dict[str, Dict[str, Any]],
 ) -> Dict[str, Dict[int, Dict[str, float]]]:

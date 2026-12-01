@@ -14,7 +14,7 @@ import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { EmptyState } from "@/components/EmptyState";
 import { Input, Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
-import { ReviewGlyphChip } from "@/components/SeasonReviewSections";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SimDraftRow } from "@/components/SimDraftBoard";
 import { SimPager, SimToneBadge, useSimDebounced, useSimWide } from "@/components/SimGameParts";
 import { SkeletonRows } from "@/components/Skeleton";

@@ -27,7 +27,7 @@ import { matchupTickerParts, simMatchupCardModel } from "@/lib/matchupModules";
 import { buildSimStatusHeader, simHomeAttentionItems } from "@/lib/statusHeader";
 import { simLeagueParts } from "@/lib/simSummaries";
 import { useSimAutoSet } from "@/components/useSimAutoSet";
-import { ClaimSheet } from "@/components/SimGameTeam";
+import { ClaimSheet } from "@/components/simLazy";
 import { SimRealismBanner } from "@/components/SimRealism";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ToneBadge } from "@/components/ToneBadge";

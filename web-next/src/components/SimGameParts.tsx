@@ -16,7 +16,7 @@ import { simAccordionRowModel, simHasMove } from "@/lib/simMove";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import type { PlayerListStat, PlayerListTag } from "@/lib/playerListRow";
 import type { BadgeKind } from "@/lib/playerBadges";
-import { ReviewGlyphChip } from "@/components/SeasonReviewSections";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SheetHandle } from "@/components/SheetHandle";
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from "@/components/ui/PlayerOpenContext";

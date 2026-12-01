@@ -87,6 +87,8 @@ def endpoints(n: int) -> list[tuple[str, str, str, dict | None]]:
         ("trade_finder", "GET", f"{L}/trade-finder", None),
         ("my_roster", "GET", f"{L}/my-roster", None),
         ("my_team", "GET", f"{L}/my-team", None),
+        ("my_team_needs", "GET", f"{L}/my-team-needs", None),
+        ("alerts", "GET", f"{L}/alerts", None),
         ("player_rank", "GET", f"{L}/players/{mine[0]}/rank", None),
         ("player_quick_view", "GET", f"/v1/players/{mine[0]}/quick-view", None),
         ("player_search", "GET", f"{L}/players/search?q=jo&limit=25", None),

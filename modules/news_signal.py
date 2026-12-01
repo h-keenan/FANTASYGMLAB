@@ -12,7 +12,7 @@ import hashlib
 import re
 from dataclasses import asdict, dataclass
 from functools import lru_cache
-from typing import Any, Dict, Iterable, List, Mapping, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 from modules.player_names import GENERATIONAL_SUFFIXES, normalize_player_name as _canonical_player_name
 
@@ -402,12 +402,22 @@ def article_text(item: Mapping[str, Any] | None, *extra: str) -> str:
     return " ".join(chunks)
 
 
-def classify_contexts(text: str) -> List[str]:
+@lru_cache(maxsize=2048)
+def _classify_contexts_cached(text: str) -> Tuple[str, ...]:
     matches: List[str] = []
     for label, phrases in CONTEXT_PHRASES.items():
         if any(contains_phrase(text, phrase) for phrase in phrases):
             matches.append(label)
-    return matches
+    return tuple(matches)
+
+
+def classify_contexts(text: str) -> List[str]:
+    # Pure function of the article text and the constant phrase table; the same
+    # articles are classified on every Alerts / News / My Team request, so the
+    # result is memoised by text (a fresh list each call, callers may mutate it).
+    if not isinstance(text, str):
+        return list(_classify_contexts_cached(str(text or "")))
+    return list(_classify_contexts_cached(text))
 
 
 def classify_source_quality(source: str | None) -> str:

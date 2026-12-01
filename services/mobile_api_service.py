@@ -700,6 +700,7 @@ async def _lifespan(_app: FastAPI):
     _warm_players_cache_at_startup()
     stats_self_heal.start_background()  # background; never blocks startup/readiness
     league_prewarm.start_background(PLAYERS_DB_PATH)  # Round 4: re-warm recently active leagues at boot and on a schedule
+    public_try_examples.start_background(PLAYERS_DB_PATH)  # the public /try examples are built before the first visitor asks
     yield
 
 
