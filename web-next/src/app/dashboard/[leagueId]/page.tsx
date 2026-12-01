@@ -8,6 +8,7 @@ import { useAuth } from "@/context/AuthContext";
 import { KeyedByLens, useValuationLens } from "@/context/ValuationLensContext";
 import type { TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { api, type DashboardResponse, type LeagueTeamRankingsResponse } from "@/lib/api";
+import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
 import { DashboardContent } from "@/components/DashboardContent";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -40,6 +41,7 @@ function DashboardPageBody() {
   const userId = session?.user?.id;
 
   const [data, setData] = useState<DashboardResponse | null>(null);
+  useSiblingTabPrefetch(leagueId, lens, "dashboard", lensReady && data !== null);
   // League Pulse's source, started in the same tick as the Dashboard request
   // (it used to start only after the Dashboard rendered, a full round trip
   // later). Handed down as a promise so the tile renders whenever it lands.

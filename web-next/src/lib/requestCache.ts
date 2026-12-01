@@ -20,6 +20,8 @@
  * response (sorting in place, say) can never leak into another's.
  */
 
+import { registerAccountCacheReset } from "./accountCaches";
+
 /** How long an allowlisted reference read is reused. Mobile's React Query
  * layer uses 30 s of staleness; the web stays well under that. */
 export const REFERENCE_TTL_MS = 10_000;
@@ -35,6 +37,43 @@ const CACHEABLE_PATH = new RegExp(
     // 2nd round trip behind the slowest request on the page); the sections mounted later reuse the answer.
     "|^/v1/leagues/[^/?]+/trade-ideas/multi(\\?|$)|^/v1/players/value-signals$",
 );
+
+/**
+ * Stale-while-revalidate for the four league tab reads (Today, My Team, Matchup, Waivers). Moving between tabs and
+ * coming back to one used to wait on a full server round trip each time; now a recent answer is served at once and a
+ * background request refreshes it for the next visit. Bounds: younger than TAB_FRESH_MS is served as is; up to
+ * TAB_STALE_MS old is served and revalidated; older refetches normally. A payload the server marks `live` (games in
+ * progress) is never served stale beyond the short reference window, and a caller that must see the newest answer
+ * (live-score polling, manual refresh) passes `fresh`. Any write clears the store, as for the reference reads, and so
+ * does an account switch (registerAccountCacheReset); keys already carry the access token and privacy view.
+ */
+export const TAB_FRESH_MS = 15_000;
+export const TAB_STALE_MS = 3 * 60_000;
+const TAB_PATH = /^\/v1\/leagues\/[^/?]+\/(dashboard|my-team|matchup|waivers)(\?|$)/;
+
+/** The progressive first Dashboard call (`defer_trade_ideas=true`) is the page's own fresh-first-paint request and always
+ * goes to the server; the full Dashboard read that follows it is the one held here. */
+export function isTabPath(path: string): boolean {
+  return TAB_PATH.test(path) && !path.includes("defer_trade_ideas=true");
+}
+
+const tabStore = new Map<string, { at: number; value: unknown }>();
+
+function isLive(value: unknown): boolean {
+  return typeof value === "object" && value !== null && (value as { live?: unknown }).live === true;
+}
+
+/** True when a usable (fresh or stale-but-servable) copy of this tab read is already in memory. */
+export function hasTabSnapshot(key: string, now: () => number = Date.now): boolean {
+  const hit = tabStore.get(key);
+  return Boolean(hit && !isLive(hit.value) && now() - hit.at < TAB_STALE_MS);
+}
+
+/** True only while the stored copy is young enough to need no revalidation. */
+export function tabSnapshotFresh(key: string, now: () => number = Date.now): boolean {
+  const hit = tabStore.get(key);
+  return Boolean(hit && !isLive(hit.value) && now() - hit.at < TAB_FRESH_MS);
+}
 
 const inflight = new Map<string, Promise<unknown>>();
 const recent = new Map<string, { at: number; value: unknown }>();
@@ -57,13 +96,33 @@ export function clearRequestCache(): void {
   generation += 1;
   inflight.clear();
   recent.clear();
+  tabStore.clear();
 }
+
+registerAccountCacheReset(clearRequestCache);
 
 /**
  * Runs `load` for `key`, sharing one request between concurrent callers and
  * (for `reusable` keys) reusing a successful result for REFERENCE_TTL_MS.
  */
-export function coalesceRead<T>(key: string, reusable: boolean, load: () => Promise<T>, now: () => number = Date.now): Promise<T> {
+export function coalesceRead<T>(
+  key: string,
+  reusable: boolean,
+  load: () => Promise<T>,
+  now: () => number = Date.now,
+  swr: { enabled: boolean; fresh?: boolean } = { enabled: false },
+): Promise<T> {
+  if (swr.enabled && !swr.fresh) {
+    const snap = tabStore.get(key);
+    const age = snap ? now() - snap.at : Infinity;
+    if (snap && !isLive(snap.value) && age < TAB_STALE_MS) {
+      if (age >= TAB_FRESH_MS && !inflight.has(key)) {
+        // Revalidate in the background; a failure keeps the older copy (it simply ages out).
+        void coalesceRead<T>(key, reusable, load, now, { enabled: true, fresh: true }).catch(() => undefined);
+      }
+      return Promise.resolve(cloneBody(snap.value as T));
+    }
+  }
   if (reusable) {
     const hit = recent.get(key);
     if (hit) {
@@ -79,6 +138,7 @@ export function coalesceRead<T>(key: string, reusable: boolean, load: () => Prom
     (value) => {
       if (inflight.get(key) === request) inflight.delete(key);
       if (reusable && startedIn === generation) recent.set(key, { at: now(), value });
+      if (swr.enabled && startedIn === generation) tabStore.set(key, { at: now(), value: cloneBody(value) });
       return value;
     },
     (error: unknown) => {
@@ -88,5 +148,5 @@ export function coalesceRead<T>(key: string, reusable: boolean, load: () => Prom
   );
   inflight.set(key, request);
   // The first caller keeps the original object; followers and later hits get copies.
-  return reusable ? request.then(cloneBody) : request;
+  return reusable || swr.enabled ? request.then(cloneBody) : request;
 }

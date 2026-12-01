@@ -22,7 +22,7 @@ const API_MS = Number(process.env.API_MS || 60);
 const RUNS = Number(process.env.RUNS || 3);
 const OUT = process.env.OUT || "";
 const only = process.argv[2] || "";
-const PROFILES = { "4g": { latency: 70, down: 9e6 / 8, up: 4.5e6 / 8 }, fast3g: { latency: 150, down: 1.6e6 / 8, up: 0.75e6 / 8 }, none: null };
+const PROFILES = { "4g": { latency: 70, down: 9e6 / 8, up: 4.5e6 / 8 }, owner4g: { latency: 150, down: 9e6 / 8, up: 1.5e6 / 8 }, fast3g: { latency: 150, down: 1.6e6 / 8, up: 0.75e6 / 8 }, none: null };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const session = { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 99999, expires_at: Math.floor(Date.now() / 1000) + 99999, user: { id: "u1", aud: "authenticated", role: "authenticated", email: "t@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } };
 

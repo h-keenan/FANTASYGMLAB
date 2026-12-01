@@ -30,7 +30,7 @@ import type { MultiTeamTradeResponse, MultiTransfer } from "./multiTeamTrade";
 import type { MultiTeamIdeasResponse } from "./multiTeamIdeas";
 import { isServerBusyError, parseRetryAfterSeconds, withServerBusyRetry } from "./busyRetry";
 import { earlyOrFetch, takeEarlyFetch } from "./earlyFetch";
-import { clearRequestCache, coalesceRead, isCacheablePath } from "./requestCache";
+import { clearRequestCache, coalesceRead, hasTabSnapshot, isCacheablePath, isTabPath } from "./requestCache";
 
 /**
  * Client for services/mobile_api_service.py. Mirrors mobile/src/lib/api.ts's
@@ -182,7 +182,7 @@ async function requireAccessToken(): Promise<{ accessToken: string; userId?: str
 
 async function authorizedRequest<T>(
   path: string,
-  init?: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; jsonBody?: unknown; signal?: AbortSignal; idempotent?: boolean },
+  init?: { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; jsonBody?: unknown; signal?: AbortSignal; idempotent?: boolean; fresh?: boolean },
 ): Promise<T> {
   const { accessToken, userId } = await requireAccessToken();
   const method = init?.method ?? "GET";
@@ -193,9 +193,40 @@ async function authorizedRequest<T>(
   }
   if (init?.signal) return performRequest<T>(path, init, accessToken, userId);
   // Same user + same privacy view + same path: one request, however many callers (see requestCache.ts).
-  return coalesceRead<T>(`${accessToken}|${isPrivacyMode() ? "p" : "-"}|${path}`, isCacheablePath(path), () =>
-    performRequest<T>(path, init, accessToken, userId),
+  return coalesceRead<T>(
+    `${accessToken}|${isPrivacyMode() ? "p" : "-"}|${path}`,
+    isCacheablePath(path),
+    () => performRequest<T>(path, init, accessToken, userId),
+    Date.now,
+    { enabled: isTabPath(path), fresh: init?.fresh },
   );
+}
+
+export type LeagueTab = "dashboard" | "my-team" | "matchup" | "waivers";
+
+/** The exact request paths the four tab pages issue (same strings as their api getters, so the cache keys match). */
+function leagueTabPath(leagueId: string, lens: string, tab: LeagueTab): string {
+  const base = `/v1/leagues/${encodeURIComponent(leagueId)}/${tab}?lens=${encodeURIComponent(lens)}`;
+  return tab === "waivers" ? `${base}&limit=150` : base;
+}
+
+/**
+ * Warms the sibling tabs' reads (one at a time, skipping any already held) so moving to them paints from memory.
+ * Best effort: a failed warm is ignored and the page fetches normally.
+ */
+export async function prefetchLeagueTabs(leagueId: string, lens: string, current: LeagueTab, isCancelled: () => boolean): Promise<void> {
+  const tabs: LeagueTab[] = ["dashboard", "my-team", "matchup", "waivers"];
+  for (const tab of tabs) {
+    if (tab === current || isCancelled()) continue;
+    try {
+      const { accessToken } = await requireAccessToken();
+      const path = leagueTabPath(leagueId, lens, tab);
+      if (hasTabSnapshot(`${accessToken}|${isPrivacyMode() ? "p" : "-"}|${path}`)) continue;
+      await authorizedRequest<unknown>(path);
+    } catch {
+      /* best effort */
+    }
+  }
 }
 
 /** Stripe web-billing call (plans / checkout / portal): same session lookup as
@@ -4975,9 +5006,10 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/waivers?lens=${encodeURIComponent(lens)}&limit=${limit}`,
     ),
 
-  getLeagueMatchup: (leagueId: string, lens: string = "Dynasty") =>
+  getLeagueMatchup: (leagueId: string, lens: string = "Dynasty", options?: { fresh?: boolean }) =>
     authorizedRequest<MatchupResponse>(
       `/v1/leagues/${encodeURIComponent(leagueId)}/matchup?lens=${encodeURIComponent(lens)}`,
+      { fresh: options?.fresh },
     ),
 
   postMatchupWhatIf: (

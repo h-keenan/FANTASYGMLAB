@@ -356,11 +356,22 @@ class FaabCompetition:
     needing_budgets: tuple[int, ...] = ()
 
 
+def _narrow(frame, columns: Sequence[str]):
+    """``frame`` cut to the listed columns that exist (row dicts then carry only what the caller reads; a missing
+    column reads as absent either way). Falls back to the frame itself when its labels are not unique."""
+
+    if not getattr(frame.columns, "is_unique", False):
+        return frame
+    present = [c for c in dict.fromkeys(columns) if c in frame.columns]
+    return frame[present]
+
+
 def _healthy_scores_by_position(frame, score_field: str) -> dict[str, tuple[float, ...]]:
     out: dict[str, list[float]] = {}
     if frame is None or getattr(frame, "empty", True):
         return {}
-    for row in frame_records(frame):
+    # Only these columns are read below; converting the 140-column player frame to row dicts was the cost.
+    for row in frame_records(_narrow(frame, ("position", "status", "injury_status", score_field))):
         pos = str(row.get("position") or "").strip().upper()
         if pos not in _SKILL_POSITIONS:
             continue
@@ -433,7 +444,7 @@ def build_faab_market(
 
     wire: dict[str, list[float]] = {}
     if free_agents is not None and not getattr(free_agents, "empty", True):
-        for row in frame_records(free_agents):
+        for row in frame_records(_narrow(free_agents, ("stale_free_agent", "position", score_field))):
             if bool(row.get("stale_free_agent") or False):
                 continue
             pos = str(row.get("position") or "").strip().upper()

@@ -6,7 +6,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
-import { ReviewGlyphChip } from "@/components/SeasonReviewSections";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SimPlayerChip, SimSectionTitle, SimSeeAll, SimSheet, SimTeamLink, SimToneBadge, simToneColor, simToneInk, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { CountUp, MotionIn } from "@/components/Motion";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
