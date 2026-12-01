@@ -71,7 +71,10 @@ export function ComparisonHeader({
   sort,
   onSort,
   leagueId,
+  desk = false,
 }: {
+  /** Desktop: the hero above already states both scores and the win chance, so only the margin, legend and sort show here. */
+  desk?: boolean;
   leagueId?: string | null;
   mine: MatchupSide;
   opponent: MatchupSide;
@@ -90,6 +93,7 @@ export function ComparisonHeader({
   const hasDeciding = slots.some((slot) => slot.decides);
   return (
     <div className="flex flex-col gap-2" data-testid="comparison-header">
+      {desk ? null : (
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <div className="flex flex-col min-w-0">
           <span className="text-[11px] font-bold break-words" style={{ color: "var(--color-accent)" }}>
@@ -126,8 +130,10 @@ export function ComparisonHeader({
           ) : null}
         </div>
       </div>
+      )}
       <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]" style={{ color: "var(--color-text-muted)" }}>
-        <span>
+        <span className="inline-flex items-center gap-2">
+          {desk ? <ToneBadge label={marginNowLabel(totals.marginNow, formatSigned(totals.marginNow))} color={leadTone(totals.marginNow)} title="Your margin on the lineups' current totals (the win chance projects the whole week)" /> : null}
           You lead {leads} slot{leads === 1 ? "" : "s"}, trail {trails}
           {ageSeconds != null ? (
             <>

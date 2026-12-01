@@ -60,7 +60,7 @@ export function StatusRingMark({ ring, size = 54 }: { ring: StatusRing; size?: n
           />
         ) : null}
       </svg>
-      <span className="absolute text-sm font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }} aria-hidden="true">
+      <span className="absolute whitespace-nowrap font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)", fontSize: `${Math.max(10, Math.round((size - stroke * 2) * 0.3))}px`, letterSpacing: "-0.03em", lineHeight: 1 }} aria-hidden="true">
         {ring.center}
       </span>
     </span>

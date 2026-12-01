@@ -30,17 +30,26 @@ describe("desktop system CSS contract", () => {
     expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*:root \{ --page-gutter: 32px; --page-gap: 20px; \}/);
   });
 
-  it("reflows the Today bento 2 / 3 / 4 columns at 768 / 1280 / 1600, the hero spanning two, loaded and skeleton alike", () => {
+  it("reflows the Today bento 2 / 3 / 4 columns at 768 / 1280 / 1600, the hero its own full row, loaded and skeleton alike", () => {
     expect(media(768)).toContain("repeat(2, minmax(0, 1fr))");
     expect(media(1280)).toContain("repeat(3, minmax(0, 1fr))");
     expect(media(1600)).toContain("repeat(4, minmax(0, 1fr))");
     const base = media(768);
     expect(base).toContain('[data-testid="today-matchup"]');
     expect(base).toContain('[data-testid="team-status-hero-loading"]');
-    expect(base).toContain("grid-column: span 2");
+    expect(base).toContain("grid-column: 1 / -1");
     // The skeleton tiles follow the same placement rules as the loaded ones.
     expect(media(1600)).toContain('[data-testid="skeleton-tile-news"]');
     expect(media(1280)).toContain('[data-testid="skeleton-tile-nextWeek"]');
+  });
+
+  it("packs every bento row full: 3 columns are three wide tiles each beside one half tile, 4 columns 1+1+2 then 2+1+1", () => {
+    const span = (css: string, key: string) => css.match(new RegExp(`\\[data-testid="overview-${key}"\\][^{]*\\{[^}]*grid-column: span (\\d)`))?.[1];
+    const three = media(1280);
+    expect(["waivers", "trades", "news"].map((k) => span(three, k))).toEqual(["2", "2", "2"]);
+    expect(["lineup", "playoffs", "nextWeek"].map((k) => span(three, k))).toEqual(["1", "1", "1"]);
+    const four = media(1600);
+    expect(["trades", "news", "waivers"].map((k) => span(four, k))).toEqual(["2", "1", "2"]);
   });
 
   it("grows hero numerals from 1280 and never changes phone type", () => {
