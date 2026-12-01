@@ -25,13 +25,15 @@ import { NextSteps } from "@/components/NextSteps";
 import { PlannerBar, SwapSheet, useLineupPlanner } from "@/components/MatchupPlanner";
 import { ComparisonHeader, SlotList } from "@/components/MatchupLineup";
 import { feedKey, liveFeedStore } from "@/lib/liveFeed";
-import { liveGamesFromStarters, mergeLivePlays } from "@/lib/matchupLive";
+import { mergeLivePlays } from "@/lib/matchupLive";
+import { playersLeftFromMatchup } from "@/lib/matchupPlayersLeft";
+import { useIsDesktop } from "@/components/useIsDesktop";
 import { PlayerCard } from "@/components/PlayerCardKit";
 import { playerCardFromStarter } from "@/lib/playerCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { StatStrip } from "@/components/StatStrip";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { MatchupHeroCard, type MatchupLiveSections } from "@/components/ui/MatchupModule";
+import { MatchupHeroCard, MatchupLiveSectionsView, PlayersLeftModule, SwingPlayers, WinOddsModule, type MatchupLiveSections } from "@/components/ui/MatchupModule";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { bandColorVar } from "@/lib/verdictToneCss";
 import { deltaBand } from "@/lib/verdictTone";
@@ -197,12 +199,13 @@ function scoreboardFacts(matchup: MatchupResponse) {
  */
 const EMPTY_FEED: ReturnType<typeof liveFeedStore.events> = [];
 
-function MatchupHero({ matchup, leagueId, ageSeconds }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null }) {
+/** One read of the matchup for the hero and (from 1024) the right-hand cards, so both show the same numbers. */
+function useMatchupHeroModel(matchup: MatchupResponse, leagueId?: string | null, ageSeconds?: number | null) {
   const mine = matchup.my_team!;
   const opponent = matchup.opponent!;
-  const { openPlayer } = usePlayerQuickView();
   const { myPct, myProjected, opponentProjected } = scoreboardFacts(matchup);
   const { inputs: swingInputs, playersLeft } = swingInputsFromMatchup(mine, opponent);
+  const kicked = hasKickedOff(matchup);
   const model = matchupCardModel({
     week: matchup.week,
     live: matchup.game_state === "live",
@@ -214,8 +217,8 @@ function MatchupHero({ matchup, leagueId, ageSeconds }: { matchup: MatchupRespon
     myProjected,
     opponentProjected,
     winPercent: myPct,
-    kickedOff: hasKickedOff(matchup),
-    playersLeft: hasKickedOff(matchup) ? playersLeft : null,
+    kickedOff: kicked,
+    playersLeft: kicked ? playersLeft : null,
     swing: matchupSwingPlayers(swingInputs, opponent.team_name),
     omitWeek: true,
   });
@@ -225,23 +228,41 @@ function MatchupHero({ matchup, leagueId, ageSeconds }: { matchup: MatchupRespon
     () => EMPTY_FEED,
   );
   const live = matchup.game_state === "live";
-  const kicked = hasKickedOff(matchup);
+  const projected = myProjected != null && opponentProjected != null ? { mine: myProjected.toFixed(1), opponent: opponentProjected.toFixed(1) } : null;
   const liveSections: MatchupLiveSections | undefined = kicked
     ? {
         live,
-        games: liveGamesFromStarters([...(mine.real_starters ?? []), ...(opponent.real_starters ?? [])]),
+        left: playersLeftFromMatchup(mine, opponent),
         plays: live || matchup.big_plays?.length ? mergeLivePlays(matchup.big_plays, feedEvents) : [],
         ageSeconds: ageSeconds ?? null,
         projectedLine: null,
-        playersLeft: hasKickedOff(matchup) ? playersLeft : null,
-        projected: myProjected != null && opponentProjected != null ? { mine: myProjected.toFixed(1), opponent: opponentProjected.toFixed(1) } : null,
+        projected,
       }
     : undefined;
+  return { model, liveSections, projected, myPct };
+}
+
+function WinProbabilityNote({ matchup, myPct }: { matchup: MatchupResponse; myPct: number | null }) {
+  return myPct == null ? (
+    <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
+      {winProbabilityUnavailableMessage(matchup)}
+    </p>
+  ) : winProbabilityNote(matchup) ? (
+    <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
+      {winProbabilityNote(matchup)}
+    </p>
+  ) : null;
+}
+
+function MatchupHero({ matchup, leagueId, ageSeconds, desk = false }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null; desk?: boolean }) {
+  const { openPlayer } = usePlayerQuickView();
+  const { model, liveSections, myPct } = useMatchupHeroModel(matchup, leagueId, ageSeconds);
   return (
     <>
       <MatchupHeroCard
         model={model}
-        liveSections={liveSections}
+        liveSections={desk ? undefined : liveSections}
+        desk={desk}
         onOpenPlayer={(p) => p.playerId && openPlayer({ player_id: p.playerId, name: p.name, position: p.position, team: p.team, tier: p.tier })}
         action={
           <Button
@@ -253,14 +274,29 @@ function MatchupHero({ matchup, leagueId, ageSeconds }: { matchup: MatchupRespon
           </Button>
         }
       />
-      {myPct == null ? (
-        <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {winProbabilityUnavailableMessage(matchup)}
-        </p>
-      ) : winProbabilityNote(matchup) ? (
-        <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {winProbabilityNote(matchup)}
-        </p>
+      <WinProbabilityNote matchup={matchup} myPct={myPct} />
+    </>
+  );
+}
+
+/** From 1024: the live reads beside the hero. Players left (both rosters only), win odds and projection, swing players, then the plays feed. */
+function MatchupDeskAside({ matchup, leagueId, ageSeconds }: { matchup: MatchupResponse; leagueId?: string | null; ageSeconds?: number | null }) {
+  const { openPlayer } = usePlayerQuickView();
+  const { model, liveSections, projected } = useMatchupHeroModel(matchup, leagueId, ageSeconds);
+  const left = liveSections?.left;
+  return (
+    <>
+      {left && !(matchup.game_state === "final") ? <PlayersLeftModule left={left} mineName="You" opponentName={model.opponent.name} /> : null}
+      <WinOddsModule model={model} projected={projected} />
+      {model.swing.length > 0 ? (
+        <section className="glass-surface flex flex-col p-4" data-testid="matchup-swing-module">
+          <SwingPlayers bare swing={model.swing} onOpenPlayer={(p) => p.playerId && openPlayer({ player_id: p.playerId, name: p.name, position: p.position, team: p.team, tier: p.tier })} />
+        </section>
+      ) : null}
+      {liveSections && (liveSections.live || liveSections.plays.length > 0) ? (
+        <section className="glass-surface flex flex-col px-4 py-2" data-testid="matchup-plays-module">
+          <MatchupLiveSectionsView model={model} sections={liveSections} mineName={model.mine.name} opponentName={model.opponent.name} onlyPlays />
+        </section>
       ) : null}
     </>
   );
@@ -776,6 +812,7 @@ export function MatchupContent({
   onRefresh?: () => void;
 }) {
   const router = useRouter();
+  const desktop = useIsDesktop();
   const guillotineData = useGuillotine(leagueId, lens);
   const guillotine = guillotineData?.is_guillotine ? guillotineData : null;
   const ready = matchup.ok && matchup.my_team && matchup.opponent && matchup.comparison;
@@ -845,23 +882,8 @@ export function MatchupContent({
     );
   }
 
-  return (
-    <main className="page-shell page-shell-wide">
-      {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} ageSeconds={ageSeconds} onRefresh={onRefresh} refreshing={refreshing} />
-      {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} className="block text-xs" /> : null}
-      <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
-      {matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
-        <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="unmapped-starters">
-          Not matched to a FantasyDesk player, so left out of the lineups and win odds:{" "}
-          {matchup.unmapped_players.map((p) => `${p.name} (${p.fantasy_team})`).join(", ")}.
-        </p>
-      ) : null}
-      <div className="matchup-grid" data-testid="matchup-grid">
-      <div className="matchup-col-main lg:col-start-1">
-        <MatchupInsights matchup={shown} />
-      </div>
-      <div className="matchup-col-lineup flex flex-col gap-[var(--page-gap)] min-w-0 lg:col-start-2 lg:row-start-1 lg:row-span-3">
+  const lineup = (
+    <>
       <LineupComparison
         matchup={matchup}
         view={view}
@@ -878,20 +900,62 @@ export function MatchupContent({
           onClose={planner.closeSheet}
         />
       ) : null}
-      </div>
-      <div className="lg:col-start-1"><TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} /></div>
-      <div className="lg:col-start-1">
-      {matchup.best_ball ? (
-        // Best ball: Sleeper sets both lineups from the highest weekly
-        // scorers, so there is no suggested lineup or start/sit call.
-        <p className="glass-surface text-sm p-4" style={{ color: "var(--color-text-secondary)" }}>
-          {matchup.lineup_advice_message}
-        </p>
+    </>
+  );
+  const moves = matchup.best_ball ? (
+    // Best ball: Sleeper sets both lineups from the highest weekly
+    // scorers, so there is no suggested lineup or start/sit call.
+    <p className="glass-surface text-sm p-4" style={{ color: "var(--color-text-secondary)" }}>
+      {matchup.lineup_advice_message}
+    </p>
+  ) : (
+    <SuggestedMoves matchup={matchup} />
+  );
+  const unmapped =
+    matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
+      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="unmapped-starters">
+        Not matched to a FantasyDesk player, so left out of the lineups and win odds:{" "}
+        {matchup.unmapped_players.map((p) => `${p.name} (${p.fantasy_team})`).join(", ")}.
+      </p>
+    ) : null;
+
+  return (
+    <main className="page-shell page-shell-app">
+      {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
+      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} ageSeconds={ageSeconds} onRefresh={onRefresh} refreshing={refreshing} />
+      {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} className="block text-xs" /> : null}
+      {desktop ? (
+        // From 1024: hero + lineup comparison on the left, the live reads (players left, win odds, swing, plays) and the
+        // insight modules on the right. Phone keeps the single stack below.
+        <div className="matchup-desk" data-testid="matchup-desk">
+          <div className="matchup-desk-main">
+            <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk />
+            {unmapped}
+            {lineup}
+          </div>
+          <div className="matchup-desk-aside">
+            <MatchupDeskAside matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
+            <MatchupInsights matchup={shown} />
+            <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
+            {moves}
+          </div>
+        </div>
       ) : (
-        <SuggestedMoves matchup={matchup} />
+        <>
+          <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
+          {unmapped}
+          <div className="matchup-grid" data-testid="matchup-grid">
+            <div className="matchup-col-main">
+              <MatchupInsights matchup={shown} />
+            </div>
+            <div className="matchup-col-lineup flex flex-col gap-[var(--page-gap)] min-w-0">{lineup}</div>
+            <div>
+              <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
+            </div>
+            <div>{moves}</div>
+          </div>
+        </>
       )}
-      </div>
-      </div>
       {leagueId ? (
         <NextSteps
           title="Fix a weak spot"

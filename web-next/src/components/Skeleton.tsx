@@ -168,7 +168,7 @@ export function SkeletonTodayHero() {
  */
 export function SkeletonBentoGrid() {
   return (
-    <div className="grid grid-cols-2" style={{ gap: BENTO_GAP }} aria-hidden="true" data-testid="skeleton-bento">
+    <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} aria-hidden="true" data-testid="skeleton-bento">
       {BENTO_SLOTS.map((slot) => (
         <Tile key={slot.key} kicker="" span={slot.span} loading testId={`skeleton-tile-${slot.key}`}>
           <SkeletonBlock width={slot.span === 2 ? "46%" : "52%"} height={slot.span === 2 ? 22 : 28} />

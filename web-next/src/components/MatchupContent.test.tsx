@@ -271,6 +271,35 @@ describe("MatchupContent", () => {
     expect(screen.getByText("You're on track to win")).toBeInTheDocument();
   });
 
+  it("phone: the live hero holds a Players left row (both rosters only) and no NFL Games scoreboard", () => {
+    render(<MatchupContent leagueName="My League" matchup={liveResponse()} />);
+    expect(screen.queryByTestId("matchup-section-games-toggle")).toBeNull();
+    expect(screen.queryByTestId("matchup-game")).toBeNull();
+    expect(screen.getByTestId("matchup-section-players-left-toggle")).toHaveTextContent(/You \d+ . Them \d+/);
+    expect(screen.queryByTestId("matchup-desk")).toBeNull();
+  });
+
+  it("desktop (1024+): hero and lineup on the left; players left, win odds and insights on the right", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("min-width: 1024px"), media: query, addEventListener: () => {}, removeEventListener: () => {} })) as unknown as typeof window.matchMedia;
+    try {
+      render(<MatchupContent leagueName="My League" matchup={liveResponse()} />);
+      const desk = screen.getByTestId("matchup-desk");
+      const main = desk.querySelector(".matchup-desk-main") as HTMLElement;
+      const aside = desk.querySelector(".matchup-desk-aside") as HTMLElement;
+      expect(within(main).getByTestId("matchup-hero")).toBeInTheDocument();
+      expect(within(main).getByTestId("matchup-lineup")).toBeInTheDocument();
+      expect(within(aside).getByTestId("matchup-players-left-module")).toHaveTextContent("Players left");
+      expect(within(aside).getByTestId("matchup-win-odds-module")).toHaveTextContent("Win odds");
+      expect(within(aside).getByTestId("matchup-insights")).toBeInTheDocument();
+      // The hero is only the scoreboard: no inline expand rows, no NFL scoreboard anywhere.
+      expect(within(main).queryByTestId("matchup-live-sections")).toBeNull();
+      expect(screen.queryByTestId("matchup-game")).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
   it("between games: no LIVE badge even though the week has started", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ game_state: "between_games" })} />);
     expect(screen.queryByLabelText("Games in progress")).not.toBeInTheDocument();

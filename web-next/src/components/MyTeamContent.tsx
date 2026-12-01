@@ -1,3 +1,4 @@
+import { useIsDesktop } from "@/components/useIsDesktop";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
@@ -113,6 +114,8 @@ export function MyTeamContent({
   const guillotine = useGuillotineState(leagueId || undefined);
   const accordion = usePlayerAccordion();
   const { openPlayer } = usePlayerQuickView();
+  // From 1024 the bench is a rail beside the lineup, so it starts open.
+  const desktop = useIsDesktop();
   const pageHelp = usePageHelp([BEGINNER_HELP.myTeamIntro, BEGINNER_HELP.myTeamValueTiers]);
   const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason) : null;
   if (notice) {
@@ -297,7 +300,7 @@ export function MyTeamContent({
     ) : null;
 
   return (
-    <main className="page-shell">
+    <main className="page-shell page-shell-app">
       {/* The page's one tab row. Everything below is one hero plus small modules that read while collapsed. */}
       {leagueId ? <PageTabBar family="team" active="roster" leagueId={leagueId} leagueName={leagueName} /> : null}
       <header className="flex flex-col gap-1">
@@ -305,6 +308,8 @@ export function MyTeamContent({
         {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
       </header>
 
+      {/* Phone: one column. From 1024: hero beside position strength, a 3-wide lineup beside the bench rail (globals.css .myteam-grid). */}
+      <div className="myteam-grid" data-testid="myteam-grid">
       <TeamHeroCompact ring={heroModel.ring} archetype={teamRanking?.archetype_label} value={formatScore(teamTotalValue)} context={heroContext} chips={heroChips} league={leagueId ? { id: leagueId, name: leagueName } : undefined} />
 
       {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} tradeHref={tradeHref} notes={notesNode} /> : null}
@@ -347,7 +352,7 @@ export function MyTeamContent({
       <RosterGroups
         groups={summaries}
         renderRows={rowsFor}
-        highlightGroup={highlightGroup}
+        highlightGroup={highlightGroup ?? (desktop ? "bench" : undefined)}
         split={composition.length > 1 ? { segments: composition, color: (key) => COMPOSITION_COLOR[key] ?? "var(--color-text-muted)", line: valueSplitLine(composition) } : null}
         extraRows={
           <>
@@ -406,6 +411,8 @@ export function MyTeamContent({
       />
 
       <RankBarsModule bars={rankBars} league={leagueId ? { id: leagueId, name: leagueName } : undefined} footer={teamRanking && hasArchetypeRead(teamRanking) ? <TeamArchetypeRead team={teamRanking} league={leagueId ? { id: leagueId, name: leagueName } : undefined} /> : undefined} />
+
+      </div>
 
       <ValuesCredit freshness={["values", "injuries"]} />
     </main>

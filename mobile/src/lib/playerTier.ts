@@ -34,7 +34,7 @@ export const PLAYER_TIER_LADDER: PlayerTierIdentity[] = [
   // color (#A78BFA, hue 255deg) the audit separately flagged as already
   // crowding that lavender-purple family. Re-hued to a royal
   // magenta/orchid at hue 300deg: 64deg clear of `violet`, 45deg clear of K,
-  // well clear of QB's lime (#A3E635, hue 82deg; it was a red-rose until 2026-11, red is banned) on the other side. Reads
+  // well clear of QB's chartreuse (#D8F34A, hue 70deg; QB was a red-rose until 2026-11, red is banned) on the other side. Reads
   // as a distinct "prestige" purple rather than either violet's
   // informational meaning or K's position color. 8.06:1 against
   // `background`, 6.36:1 against `backgroundElevated`.

@@ -10,6 +10,7 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { useIsPhone } from "@/components/useIsPhone";
+import { useIsDesktop } from "@/components/useIsDesktop";
 import {
   headlinePoints,
   playerGameStatusLine,
@@ -457,7 +458,10 @@ export function SlotList({
 }) {
   const pulses = usePointPulses(slots);
   const ordered = useMemo(() => sortSlots(slots, sort), [slots, sort]);
-  const phone = useIsPhone();
+  // Phone and the 1024+ two-column page both use the compact face rows (the tall side-by-side cards need the full single-column width).
+  const isPhone = useIsPhone();
+  const isDesktop = useIsDesktop();
+  const phone = isPhone || isDesktop;
   const [openKey, setOpenKey] = useState<string | null>(null);
   if (phone) {
     return (

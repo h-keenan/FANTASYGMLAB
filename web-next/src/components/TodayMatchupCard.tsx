@@ -67,9 +67,9 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         >
           {ring.mine != null ? (
             <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="today-matchup-score">
-              <span className="text-3xl font-extrabold leading-none">{ring.mine}</span>
+              <span className="hero-numeral text-3xl font-extrabold leading-none">{ring.mine}</span>
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <span className="text-3xl font-extrabold leading-none">{ring.theirs}</span>
+              <span className="hero-numeral text-3xl font-extrabold leading-none">{ring.theirs}</span>
             </span>
           ) : (
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">Score not available yet</span>

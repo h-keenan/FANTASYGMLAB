@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { SAMPLE_ACTIVE_EVENT, SAMPLE_SELECT_EVENT, demoUsableDestinations, isSamplePath } from "@/lib/sampleSidebar";
+import { SAMPLE_ACTIVE_EVENT, SAMPLE_SELECT_EVENT, SAMPLE_PATH, demoUsableDestinations, isSamplePath, signedOutSidebarPath } from "@/lib/sampleSidebar";
 import { SAMPLE_CONNECT_ROUTE, SAMPLE_CTA_LABEL, SAMPLE_LEAGUE_NAME, SAMPLE_TABS, type SampleTab } from "@/lib/sampleLeague";
 
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
@@ -50,7 +50,9 @@ export function DesktopSidebar() {
   }, [sample]);
 
   // Gate on hydration: the session resolves client-side and can land before this Suspense boundary hydrates (React #418).
-  if (!hydrated || !session) return null;
+  if (!hydrated || (!session && !signedOutSidebarPath(pathname))) return null;
+  // Signed out (the sample league and the league-free pages): the demo-usable destinations only, so nothing here needs an account.
+  const demoOnly = sample || !session;
   // Founder-only (app_metadata.founder_ops); session is already resolved
   // here so non-founders never see a flash.
   const founderCapable = isFounderSession(session);
@@ -100,6 +102,10 @@ export function DesktopSidebar() {
         </div>
       ) : leagueId ? (
         <SidebarSection label={leagueName || "League"} destinations={coreLeagueDestinations} pathname={pathname} showPro={showProMarkers} />
+      ) : !session ? (
+        <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+          {SAMPLE_LEAGUE_NAME}
+        </Link>
       ) : (
         <p className="text-xs px-1" style={{ color: "var(--color-text-muted)" }}>
           Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.
@@ -110,9 +116,9 @@ export function DesktopSidebar() {
         <SidebarSection label="GM Tools" destinations={gmToolsDestinations} pathname={pathname} showPro={showProMarkers} />
       ) : null}
 
-      <SidebarSection label="General" destinations={sample ? demoUsableDestinations(generalDestinations) : generalDestinations} pathname={pathname} showPro={showProMarkers} />
+      <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(generalDestinations) : generalDestinations} pathname={pathname} showPro={showProMarkers} />
 
-      <SidebarSection label="Account" destinations={sample ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
+      <SidebarSection label="Account" destinations={demoOnly ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
 
       {founderCapable ? (
         <SidebarSection label="Founder" destinations={[FOUNDER_DESTINATION]} pathname={pathname} showPro={showProMarkers} />

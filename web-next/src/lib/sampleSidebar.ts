@@ -19,6 +19,18 @@ export function isSamplePath(pathname: string | null | undefined): boolean {
   return pathname === SAMPLE_PATH || pathname === `${SAMPLE_PATH}/`;
 }
 
+/**
+ * Signed-out visitors get the same desktop sidebar as everyone else on the pages that work without an account (the sample league
+ * and the league-free destinations), so the shell never changes between a signed-out and a signed-in app page. The landing page,
+ * onboarding and the legal / SEO pages stay full-bleed. One rule shared by the sidebar and the content shell's left padding.
+ */
+export function signedOutSidebarPath(pathname: string | null | undefined): boolean {
+  if (!pathname) return false;
+  if (isSamplePath(pathname)) return true;
+  for (const path of DEMO_USABLE_PATHS) if (pathname === path || pathname.startsWith(`${path}/`)) return true;
+  return false;
+}
+
 /** Keep only the destinations a visitor with no league can actually use. */
 export function demoUsableDestinations(destinations: readonly NavDestination[]): NavDestination[] {
   return destinations.filter((destination) => DEMO_USABLE_PATHS.has(destination.path.split(/[?#]/)[0]));

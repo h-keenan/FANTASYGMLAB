@@ -108,7 +108,7 @@
   --color-tier-depth-developmental: #626a75;
 
   /* Position identity */
-  --color-position-qb: #a3e635;
+  --color-position-qb: #d8f34a;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;
   --color-position-te: #fb923c;
@@ -331,7 +331,7 @@
     --color-tier-committee-role: #2b701a;
     --color-tier-depth-developmental: #52525b;
 
-    --color-position-qb: #4d7c0f;
+    --color-position-qb: #687a1f;
     --color-position-rb: #15803d;
     --color-position-wr: #0369a1;
     --color-position-te: #c2410c;
@@ -429,7 +429,7 @@
   --color-tier-committee-role: #2b701a;
   --color-tier-depth-developmental: #52525b;
 
-  --color-position-qb: #4d7c0f;
+  --color-position-qb: #687a1f;
   --color-position-rb: #15803d;
   --color-position-wr: #0369a1;
   --color-position-te: #c2410c;
@@ -2228,7 +2228,7 @@ body:has(.fd-landing-dark) {
   --color-tier-contributor: #d7dbe2;
   --color-tier-committee-role: #51c534;
   --color-tier-depth-developmental: #626a75;
-  --color-position-qb: #a3e635;
+  --color-position-qb: #d8f34a;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;
   --color-position-te: #fb923c;
@@ -4112,7 +4112,7 @@ main > header:has(> h1.sr-only:only-child) {
   padding: var(--page-pad-y) var(--page-gutter);
   padding-top: var(--page-top-gap);
   width: 100%;
-  max-width: 48rem;
+  max-width: var(--prose-max);
   margin-inline: auto;
 }
 /* One compact page sub-line (ui/PageStatusLine.tsx): context left, freshness + refresh icon right, ~32px tall; the negative bottom
@@ -4818,20 +4818,83 @@ main > header:has(> h1.sr-only:only-child) {
   .md\:hidden { display: none !important; }
 }
 
-/* Wide page shell (Matchup): two columns from lg, one column on phone. */
-@media (min-width: 1024px) {
-  .page-shell-wide { max-width: 72rem; }
-}
 /* Sample league (public demo): one column on phone; from lg the view plus a sticky right rail, so the page uses the width. */
 .sample-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
 @media (min-width: 1024px) {
   .sample-grid { grid-template-columns: minmax(0, 2fr) minmax(16rem, 1fr); align-items: start; }
   .sample-rail { position: sticky; top: 4.5rem; display: flex; flex-direction: column; gap: var(--page-gap); }
+  .sample-grid-solo { grid-template-columns: minmax(0, 1fr); }
+  .sample-grid-solo .sample-rail { display: none; }
 }
-.matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
+
+/* ---- Desktop system (web only; below 768px nothing here applies) --------------------------------------------------------
+   Breakpoints (media queries cannot read custom properties, so these are the one written list): 768 sidebar + 2 columns,
+   1024 two-column pages + 32/20 gutters/gaps, 1280 three-column bento + desktop type, 1600 four-column bento.
+   Width tokens: --content-max (app pages, centred in the area right of the sidebar) and --prose-max (reading pages).
+   `.page-shell` is the prose width; `.page-shell-app` is the app width (Today, Matchup, My Team, the sample league). */
+:root { --content-max: 72rem; --prose-max: 46rem; }
+.page-shell-app { max-width: var(--content-max); }
 @media (min-width: 1024px) {
-  .matchup-grid { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: min-content min-content 1fr; align-items: start; }
+  :root { --page-gutter: 32px; --page-gap: 20px; }
 }
+/* Hero numerals grow from 1280 (grow the grid, not the body text). */
+@media (min-width: 1280px) {
+  .hero-numeral { font-size: 2.75rem; line-height: 1; }
+}
+
+/* Today: hero + the bento tiles share one grid (2 columns from 768, 3 from 1280, 4 from 1600). The overview section and its
+   row container are `display: contents` so each tile is a direct grid item; the hero spans two columns; every other child
+   (notices, heading, "See all", upsells) spans the row. Tiles stretch to their row, so their fixed phone heights become floors. */
+@media (min-width: 768px) {
+  .today-shell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-content: start; gap: 20px; }
+  .today-shell > * { grid-column: 1 / -1; }
+  .today-shell > [data-testid="today-matchup"],
+  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 2; }
+  .today-shell .today-overview, .today-shell .bento-rows { display: contents; }
+  .today-shell .today-overview > * { grid-column: 1 / -1; }
+  .today-shell .today-overview > :first-child { margin-bottom: -12px; }
+  .today-shell .today-overview > :last-child:not(.bento-rows) { margin-top: -12px; }
+  /* One desktop floor (taller than the phone heights) so loaded content never outgrows its skeleton: rows are the same height before and after. */
+  .today-shell [data-tile-span] { height: auto !important; min-height: 176px; }
+  .today-shell [data-tile-span="2"] { grid-column: span 2 !important; }
+  .today-shell [data-tile-mode="quiet"][data-tile-span="1"] { min-height: 96px; }
+  .today-shell [data-tile-mode="quiet"][data-tile-span="2"] { min-height: 52px; }
+}
+@media (min-width: 1280px) {
+  .today-shell { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .today-shell > [data-testid="today-matchup"],
+  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 2; }
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 3 !important; }
+}
+@media (min-width: 1600px) {
+  .today-shell { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"],
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 2 !important; }
+}
+
+/* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
+.matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
+.matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--page-gap); align-items: start; }
+.matchup-desk-main, .matchup-desk-aside { display: flex; flex-direction: column; gap: var(--page-gap); min-width: 0; }
+.players-left-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 12px 16px; }
+
+/* My Team: phone is one column; from 1024 the hero beside position strength, a 3-wide lineup grid beside a bench rail. */
+.myteam-grid { display: flex; flex-direction: column; gap: var(--page-gap); }
+@media (min-width: 1024px) {
+  .myteam-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: row dense; gap: var(--page-gap); }
+  .myteam-grid > * { grid-column: 1 / -1; min-width: 0; }
+  .myteam-grid > [data-testid="team-hero"] { grid-column: span 5; }
+  .myteam-grid > [data-testid="position-strength"] { grid-column: span 7; }
+  .myteam-grid > [data-testid="lineup-faces"] { grid-column: span 8; }
+  .myteam-grid > .roster-rail { grid-column: span 4; align-self: start; }
+  .myteam-grid .lineup-faces-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .myteam-grid .lineup-face-btn { flex-direction: row; gap: 10px; padding: 8px 10px; text-align: left; background: color-mix(in srgb, var(--color-text-primary) 5%, transparent); border: 1px solid var(--glass-border, var(--color-border)) !important; border-radius: var(--radius-card, 12px); }
+  .myteam-grid .lineup-face-name { display: flex; flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: flex-start; }
+  .myteam-grid .lineup-face-name > :first-child { text-align: left; }
+  .myteam-grid .lineup-face-sub { display: block; }
+}
+.lineup-face-name { display: contents; }
+.lineup-face-sub { display: none; }
 
 /* Trade scale (ui/TradeScale): the "+" tile collapses away when the offer is ready for Send / Tweak and grows back on Tweak.
    Reduced motion: it simply appears or disappears. */

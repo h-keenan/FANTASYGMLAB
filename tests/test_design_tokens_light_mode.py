@@ -75,7 +75,7 @@ def test_every_dark_leaf_color_token_has_an_independent_light_value():
 
 def test_position_table_matches_mobiles_already_audited_light_colors():
     # Ported verbatim for cross-platform identity — see mobile/src/theme.ts positionColorsLight.
-    assert LIGHT_MODE_TOKENS["--color-position-qb"] == "#4D7C0F"
+    assert LIGHT_MODE_TOKENS["--color-position-qb"] == "#687A1F"
     assert LIGHT_MODE_TOKENS["--color-position-rb"] == "#15803D"
     assert LIGHT_MODE_TOKENS["--color-position-wr"] == "#0369A1"
     assert LIGHT_MODE_TOKENS["--color-position-te"] == "#C2410C"

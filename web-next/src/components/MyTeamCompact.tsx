@@ -266,20 +266,23 @@ export function LineupFaces({
         <ToneBadge label={health.label} color={health.tone === "success" ? "var(--color-success)" : "var(--color-warning)"} testId="lineup-health" />
       </div>
       {notes}
-      <ul className="m-0 grid list-none grid-cols-5 gap-x-1 gap-y-2 p-0">
+      <ul className="lineup-faces-grid m-0 grid list-none grid-cols-5 gap-x-1 gap-y-2 p-0">
         {faces.map((face) => {
           const flagged = face.flag != null;
           return (
             <li key={face.player.player_id} data-testid="lineup-face" data-flag={face.flag ?? undefined} className="min-w-0">
               <HighlightTarget active={face.player.player_id === highlightPlayerId}>
-                <button type="button" onClick={() => onOpen(face.player)} aria-label={`${face.player.name ?? "Player"}, ${face.slot}${face.flag ? `, ${face.flag}` : ""}. Open player`} className="flex w-full flex-col items-center gap-0.5" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 }}>
+                <button type="button" onClick={() => onOpen(face.player)} aria-label={`${face.player.name ?? "Player"}, ${face.slot}${face.flag ? `, ${face.flag}` : ""}. Open player`} className="lineup-face-btn flex w-full flex-col items-center gap-0.5" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 }}>
                   <span className="relative inline-flex rounded-full" style={flagged ? { boxShadow: "0 0 0 2px var(--color-warning)" } : undefined}>
                     <PlayerAvatarSlot player={ref(face.player)} tier="card" nonInteractive="the whole tile opens the player" />
                     <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1 text-[0.6875rem] font-extrabold leading-4" style={{ background: "var(--color-surface-elevated, var(--color-surface-muted))", color: "var(--color-text-primary)", border: "1px solid var(--color-border)" }}>
                       {face.slot}
                     </span>
                   </span>
-                  <span className="mt-1 w-full truncate text-center text-xs font-semibold">{face.surname}</span>
+                  <span className="lineup-face-name">
+                    <span className="mt-1 w-full truncate text-center text-xs font-semibold lineup-face-surname">{face.surname}</span>
+                    <span className="lineup-face-sub text-xs" style={{ color: "var(--color-text-muted)" }}>{[face.player.position, face.player.team].filter(Boolean).join(" \u00B7 ")}</span>
+                  </span>
                   <span className="text-xs font-bold tabular-nums" style={{ color: flagged ? "var(--color-warning)" : "var(--color-accent)" }}>
                     {face.flag ?? face.figure}
                   </span>
@@ -308,7 +311,7 @@ export function RosterGroups({
   split?: { segments: { key: string; label: string; percent: number }[]; color: (key: string) => string; line: string } | null;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="roster-rail flex flex-col gap-1.5">
       <ExpandRowGroup accent="var(--color-accent)" testId="roster-groups">
         {groups.map((g) => (
           <ExpandRow

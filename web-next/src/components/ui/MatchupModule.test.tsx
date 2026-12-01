@@ -34,7 +34,15 @@ describe("MatchupModule", () => {
     const now = Date.now();
     const sections = {
       live: true,
-      games: [{ key: "HOU-IND", score: "IND 3 - 14 HOU", clock: "Q2 5:54", situation: "2nd & 7 at HOU 25", live: true }],
+      left: {
+        mine: [
+          { key: "m1", playerId: "11", name: "Ja'Marr Chase", position: "WR", team: "CIN", tier: null, status: "live" as const, clock: "Q2 5:54", points: 14.2, projected: 18 },
+          { key: "m2", playerId: "12", name: "Joe Burrow", position: "QB", team: "CIN", tier: null, status: "upcoming" as const, clock: "Sun 4:25 PM", points: null, projected: 21.4 },
+        ],
+        opponent: [{ key: "o1", playerId: "22", name: "James Cook", position: "RB", team: "BUF", tier: null, status: "live" as const, clock: "Q2 5:54", points: 8.6, projected: 12 }],
+        liveGames: 1,
+        clock: "Q2 5:54",
+      },
       plays: [
         { id: "a", at: now - 120_000, playerId: "11", name: "Ja'Marr Chase", side: "mine" as const, points: 9.8, detail: "38-yd TD catch", approx: false, clock: "Q2 6:32", soFar: false },
         { id: "b", at: now - 600_000, playerId: "22", name: "James Cook", side: "opponent" as const, points: 4.2, detail: "TD run and 45 yds", approx: true, clock: null, soFar: false },
@@ -47,9 +55,17 @@ describe("MatchupModule", () => {
     const { rerender } = render(<MatchupHeroCard model={model} liveSections={sections} />);
     // one module: no separate big-play card or live feed card
     expect(screen.queryByTestId("live-feed")).toBeNull();
-    expect(screen.getByTestId("matchup-section-games-toggle")).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByTestId("matchup-game")).toHaveTextContent("Q2 5:54");
-    expect(screen.getByTestId("matchup-game")).toHaveTextContent("2nd & 7 at HOU 25");
+    // Players left replaces the all-NFL scoreboard: only players on the two rosters, with their game clock and points.
+    expect(screen.queryByTestId("matchup-section-games-toggle")).toBeNull();
+    expect(screen.getByTestId("matchup-section-players-left-toggle")).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByTestId("matchup-section-players-left-toggle")).toHaveTextContent("You 2 · Them 1");
+    const left = screen.getAllByTestId("matchup-left-player");
+    expect(left).toHaveLength(3);
+    expect(left[0]).toHaveTextContent("Q2 5:54");
+    expect(left[0]).toHaveTextContent("14.2");
+    expect(left[1]).toHaveTextContent("Sun 4:25 PM");
+    expect(left[1]).toHaveTextContent("proj");
+    expect(screen.getByTestId("matchup-left-opponent")).toHaveTextContent("Cook");
     expect(screen.getByTestId("matchup-section-projected-toggle")).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByTestId("matchup-section-projected-toggle"));
     expect(screen.getByTestId("matchup-section-projected-toggle")).toHaveAttribute("aria-expanded", "true");

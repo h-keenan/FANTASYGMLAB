@@ -37,7 +37,7 @@ export const SHARE_TOKEN_HEX = {
   "--color-tier-contributor": "#d7dbe2",
   "--color-tier-committee-role": "#51c534",
   "--color-tier-depth-developmental": "#626a75",
-  "--color-position-qb": "#a3e635",
+  "--color-position-qb": "#d8f34a",
   "--color-position-rb": "#4ade80",
   "--color-position-wr": "#38bdf8",
   "--color-position-te": "#fb923c",

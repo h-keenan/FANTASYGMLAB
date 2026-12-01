@@ -134,7 +134,7 @@ function DashboardPageBody() {
     // skeletons, and League Pulse as soon as its own request lands, instead
     // of a splash until the slowest request finishes.
     return (
-      <main className="page-shell" aria-busy="true">
+      <main className="page-shell page-shell-app" aria-busy="true">
         <h1 className="sr-only">{leagueName}</h1>
         {/* Same shape and order as the loaded page (status header, then compact modules) so nothing jumps when the data lands. */}
         <SkeletonRegion label="Today" className="flex flex-col gap-[var(--page-gap)]">
