@@ -513,6 +513,7 @@ function LineupComparison({
     : lineupComparisonRows(mine.starters, opponent.starters)), [plan, actual, mine, opponent, matchup]);
   const slots = useMemo(() => compareLineupSlots(rows), [rows]);
   const [sort, setSort] = useState<SlotSortMode>("lineup");
+  const desktop = useIsDesktop();
   const caption = plan
     ? "Tap one of your players to see who could take the slot. A planner only: make the final change in Sleeper."
     : actual
@@ -610,6 +611,7 @@ function LineupComparison({
             sort={sort}
             onSort={setSort}
             leagueId={leagueId}
+            desk={desktop}
           />
           <SlotList
             slots={slots}
@@ -932,12 +934,12 @@ export function MatchupContent({
             <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk />
             {unmapped}
             {lineup}
+            <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
+            {moves}
           </div>
           <div className="matchup-desk-aside">
             <MatchupDeskAside matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
             <MatchupInsights matchup={shown} />
-            <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
-            {moves}
           </div>
         </div>
       ) : (
