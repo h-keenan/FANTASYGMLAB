@@ -75,7 +75,7 @@ DP_ROWS = {
 }
 
 # One official NFL report row per row below (nflverse injuries). Alex Hurt's row is
-# stamped inside the freshness window; Cy Stream's has no date_modified (as the real 2026 file today).
+# stamped inside the freshness window; Cy Stream's has no date_modified (as the real 2026 file) so only our own first_seen_at proves it fresh.
 OFFICIAL_ROWS = [
     {"season": "2026", "season_type": "REG", "week": "15", "team": "AAA", "gsis_id": "00-0034001", "sleeper_id": "100", "position": "WR",
      "full_name": "Alex Hurt", "report_status": "Out", "report_primary_injury": "Hamstring", "report_secondary_injury": "",
@@ -84,8 +84,10 @@ OFFICIAL_ROWS = [
     {"season": "2026", "season_type": "REG", "week": "15", "team": "CCC", "gsis_id": "00-0034002", "sleeper_id": "102", "position": "WR",
      "full_name": "Cy Stream", "report_status": "Questionable", "report_primary_injury": "Ankle", "report_secondary_injury": "",
      "practice_status": "Limited Participation in Practice", "practice_primary_injury": "Ankle", "practice_secondary_injury": "",
-     "date_modified": ""},
+     "date_modified": "", "first_seen_at": "2026-12-08T09:00:00Z"},
 ]
+# Our sync's last check of the nflverse file (data/injury_history/official_report_status.json).
+OFFICIAL_STATUS = {"season": 2026, "checked_at": "2026-12-08T12:00:00Z", "latest_week_loaded": 15, "last_new_rows_at": "2026-12-08T09:00:00Z"}
 STATUS_EVENTS = [
     {"captured_at": "2026-12-06T08:30:00Z", "season": "2026", "week": "14", "player_id": "100", "team": "AAA", "position": "WR",
      "status": "Active", "injury_status": "Out", "body_part": "Hamstring", "practice": "", "practice_desc": "", "source": "sleeper_live"},

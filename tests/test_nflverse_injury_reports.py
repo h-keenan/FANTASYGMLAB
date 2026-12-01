@@ -68,3 +68,77 @@ def test_completed_season_too_small_and_shrink_guard(tmp_path):
     nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(10, s))
     with pytest.raises(nir.InjuryReportError):
         nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(2, s))
+
+
+# --- first-seen log + check status ------------------------------------------
+
+from datetime import datetime, timezone  # noqa: E402
+
+T1 = datetime(2026, 12, 4, 14, 0, tzinfo=timezone.utc)
+T2 = datetime(2026, 12, 5, 14, 0, tzinfo=timezone.utc)
+
+
+def _read(tmp_path, season=2026):
+    return {(r["week"], r["gsis_id"], r["report_status"]): r["first_seen_at"] for r in nir.read_existing(nir.report_path(tmp_path, season))}
+
+
+def test_first_download_is_unknown_then_new_rows_are_stamped_and_old_ones_keep_their_stamp(tmp_path):
+    r1 = nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(2, s), now=T1)
+    assert r1["new_rows"] == 0 and set(_read(tmp_path).values()) == {""}  # cannot know when these appeared
+    r2 = nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(3, s), now=T2)
+    assert r2["new_rows"] == 1 and r2["latest_week"] == 3
+    seen = _read(tmp_path)
+    assert seen[("3", "00-0000003", "Out")] == "2026-12-05T14:00:00Z"
+    assert seen[("1", "00-0000001", "Out")] == "" and seen[("2", "00-0000002", "Out")] == ""
+    r3 = nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(3, s), now=datetime(2026, 12, 9, tzinfo=timezone.utc))
+    assert r3["new_rows"] == 0 and not r3["changed"]
+    assert _read(tmp_path)[("3", "00-0000003", "Out")] == "2026-12-05T14:00:00Z"  # first sighting is never overwritten
+
+
+def test_changed_designation_is_a_new_observation(tmp_path):
+    nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(1, s), now=T1)
+    changed = _csv(1, 2026).replace(",Out,", ",Questionable,")
+    r = nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: changed, now=T2)
+    assert r["new_rows"] == 1
+    assert _read(tmp_path) == {("1", "00-0000001", "Questionable"): "2026-12-05T14:00:00Z"}
+
+
+def test_old_format_file_without_first_seen_column_is_upgraded_without_inventing_times(tmp_path):
+    rows = nir.parse_reports(_csv(2, 2026), 2026)
+    path = nir.report_path(tmp_path, 2026)
+    path.parent.mkdir(parents=True)
+    import csv, io
+    buf = io.StringIO()
+    cols = [c for c in nir.OUTPUT_COLUMNS if c != "first_seen_at"]
+    w = csv.DictWriter(buf, fieldnames=cols, lineterminator="\n")
+    w.writeheader()
+    for r in rows:
+        w.writerow({c: r[c] for c in cols})
+    path.write_bytes(gzip.compress(buf.getvalue().encode()))
+    r = nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(3, s), now=T1)
+    # even the genuinely new week-3 row stays unknown: the old file may be days behind upstream
+    assert r["new_rows"] == 0 and set(_read(tmp_path).values()) == {""}
+
+
+def test_long_gap_since_last_check_blocks_stamping_new_rows(tmp_path):
+    nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(1, s), now=T1)
+    nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(2, s), now=T2, stamp_new_rows=False)
+    assert _read(tmp_path)[("2", "00-0000002", "Out")] == ""
+    nir.update_status(tmp_path, [{"season": 2026, "status": "ok"}], current_season=2026, now=T1)
+    assert nir.check_gap_ok(tmp_path, datetime(2026, 12, 5, 0, 0, tzinfo=timezone.utc)) is True
+    assert nir.check_gap_ok(tmp_path, datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)) is False
+    assert nir.check_gap_ok(tmp_path / "none", T2) is False
+
+
+def test_status_records_check_time_and_last_new_rows(tmp_path):
+    res = [nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(2, s), now=T1)]
+    nir.update_status(tmp_path, res, current_season=2026, now=T1)
+    res = [nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(3, s), now=T2)]
+    nir.update_status(tmp_path, res, current_season=2026, now=T2)
+    res = [nir.sync_season(tmp_path, 2026, current_season=2026, fetch=lambda s: _csv(3, s), now=datetime(2026, 12, 6, tzinfo=timezone.utc))]
+    nir.update_status(tmp_path, res, current_season=2026, now=datetime(2026, 12, 6, tzinfo=timezone.utc))
+    status = nir.read_status(nir.status_path(tmp_path))
+    assert status["checked_at"] == "2026-12-06T00:00:00Z"
+    assert status["last_new_rows_at"] == "2026-12-05T14:00:00Z" and status["latest_week_loaded"] == 3
+    assert "not an NFL publish time" in status["meaning"]
+    assert nir.update_status(tmp_path, [], current_season=2026, now=T1) is None

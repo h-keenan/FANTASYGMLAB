@@ -47,6 +47,8 @@ def examples() -> dict:
         }
         A.load_identity_sources = lambda: (F.ID_DUMP, F.DP_ROWS, None)
         A.load_official_reports = lambda season: (F.OFFICIAL_ROWS, None)
+        A.load_official_status = lambda season: F.OFFICIAL_STATUS
+        A.load_gsis_crosswalk = lambda: {}
         A.load_status_events = lambda season: (F.STATUS_EVENTS, None)
         A.load_news_reports = lambda db, now: (F.NEWS_REPORTS, None)
         A.clock_info = _clock()

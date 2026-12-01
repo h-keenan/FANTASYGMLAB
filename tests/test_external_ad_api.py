@@ -26,6 +26,8 @@ def _evidence_providers_use_fixtures(monkeypatch):
 
     monkeypatch.setattr(A, "load_identity_sources", lambda: (F.ID_DUMP, F.DP_ROWS, None))
     monkeypatch.setattr(A, "load_official_reports", lambda season: (F.OFFICIAL_ROWS, None))
+    monkeypatch.setattr(A, "load_official_status", lambda season: F.OFFICIAL_STATUS)
+    monkeypatch.setattr(A, "load_gsis_crosswalk", lambda: {})
     monkeypatch.setattr(A, "load_status_events", lambda season: (F.STATUS_EVENTS, None))
     monkeypatch.setattr(A, "load_news_reports", lambda db, now: (F.NEWS_REPORTS, None))
 

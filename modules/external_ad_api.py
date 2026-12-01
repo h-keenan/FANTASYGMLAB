@@ -1466,6 +1466,21 @@ def load_official_reports(season: int) -> tuple[list[dict[str, str]], str | None
     return list(rows), (None if rows else f"official_report_file_for_{season}_is_empty")
 
 
+def load_official_status(season: int) -> Mapping[str, Any] | None:
+    """When our sync last checked the official file (data/injury_history/official_report_status.json)."""
+
+    from modules import nflverse_injury_reports as R
+
+    data = _cached(R.status_path(_REPO_ROOT), R.read_status)
+    return data if data and data.get("season") == season else None
+
+
+def load_gsis_crosswalk() -> dict[str, dict[str, str]]:
+    from modules import gsis_id_crosswalk as X
+
+    return _cached(_REPO_ROOT / X.CROSSWALK_PATH, X.read_crosswalk)
+
+
 def load_status_events(season: int) -> tuple[list[dict[str, str]], str | None]:
     """Our own log of when Sleeper's designation changed (data/injury_history/events_<season>.csv)."""
 
@@ -1526,7 +1541,7 @@ def load_evidence_context(
     dump, dp_rows, dp_reason = load_identity_sources()
     ctx = EV.EvidenceContext(
         now=now, clock_season=clock.get("season"), clock_week=clock.get("week"), clock_phase=clock.get("phase"),
-        identity=EV.IdentityResolver(dump, dp_rows, dp_unavailable_reason=dp_reason),
+        identity=EV.IdentityResolver(dump, dp_rows, dp_unavailable_reason=dp_reason, gsis_crosswalk=load_gsis_crosswalk()),
     )
     if identity_only:
         return ctx
@@ -1535,6 +1550,7 @@ def load_evidence_context(
         rows, reason = load_official_reports(int(use_season))
         ctx.official = EV.OfficialIndex(rows, int(use_season)) if rows else None
         ctx.official_unavailable_reason = reason
+        ctx.official_status = load_official_status(int(use_season))
         events, ev_reason = load_status_events(int(use_season))
         latest: dict[str, Mapping[str, Any]] = {}
         for e in events:
@@ -1558,6 +1574,7 @@ def evidence_contract(ctx: "EV.EvidenceContext | None") -> dict[str, Any]:
             "latest_week_loaded": ctx.official.latest_week if ctx.official else None,
             "source": EV.OFFICIAL_SOURCE_NAME,
             "unavailable_reason": None if ctx.official else ctx.official_unavailable_reason,
+            "freshness": EV.official_freshness(ctx),
         },
         "status_change_log": {"loaded": bool(ctx.observations), "unavailable_reason": None if ctx.observations else ctx.observations_unavailable_reason},
         "news": {"loaded": bool(ctx.news), "unavailable_reason": None if ctx.news else ctx.news_unavailable_reason},
