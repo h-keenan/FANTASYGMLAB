@@ -308,7 +308,7 @@ export function TodayOverview({
 
   if (pending) {
     return (
-      <section aria-busy="true" data-testid="today-overview-loading">
+      <section className="today-overview" aria-busy="true" data-testid="today-overview-loading">
         <SkeletonBentoGrid />
       </section>
     );
@@ -317,14 +317,14 @@ export function TodayOverview({
   const { overflow } = overview;
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
+    <section className="today-overview flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
       <SectionHeading
         id="today-overview-heading"
         help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} beginnerOnly />}
       >
         This week
       </SectionHeading>
-      <div className="grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
+      <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
         {(() => {
           // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
           const out: ReactNode[] = [];

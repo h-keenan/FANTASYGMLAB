@@ -10,6 +10,7 @@ import { pathOwnsBottomStack } from "@/lib/bottomNav";
 import { useSimGameOwnsOrb } from "@/lib/simGameChrome";
 import { useShellNav } from "@/lib/useShellNav";
 import { espnUnavailableLeagueId } from "@/lib/leaguePlatform";
+import { signedOutSidebarPath } from "@/lib/sampleSidebar";
 
 /**
  * coridian_, 2026-10-19, screenshot: "still weird clipping and scaling on
@@ -38,7 +39,7 @@ export function AppContentShell({ children }: { children: ReactNode }) {
   return (
     // Phone: every page under a dock (the signed-in pill, the sample league's tabs) pads by the dock's measured height (`dock-clear`);
     // the signed-in pill keeps a 4.5rem floor until the dock has measured itself. A game that owns its own stack pads its own column.
-    <div className={`app-shell flex flex-col flex-auto ${session ? `md:pl-60 md:pb-0 ${pathOwnsBottomStack(pathname, gameStackShown) ? "" : barVisible ? "dock-clear" : "pb-12"}` : "dock-clear"}`}>
+    <div className={`app-shell flex flex-col flex-auto ${session ? `md:pl-60 md:pb-0 ${pathOwnsBottomStack(pathname, gameStackShown) ? "" : barVisible ? "dock-clear" : "pb-12"}` : `dock-clear ${signedOutSidebarPath(pathname) ? "md:pl-60" : ""}`}`}>
       {espnLeagueId ? (
         // EspnUnavailableState reads ?name= (useSearchParams), which Next
         // requires to sit under a Suspense boundary.

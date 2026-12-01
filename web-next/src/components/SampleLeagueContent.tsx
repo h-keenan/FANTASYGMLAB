@@ -205,7 +205,7 @@ export function SampleLeagueContent() {
   }, [tab]);
   return (
     <>
-      <main className="page-shell page-shell-wide">
+      <main className="page-shell page-shell-app">
         <SampleLeagueBanner />
         <div className="flex flex-col gap-1">
           <h1 style={{ font: "var(--font-page-title)" }}>{SAMPLE_TEAM_NAME}</h1>
@@ -213,8 +213,8 @@ export function SampleLeagueContent() {
             {SAMPLE_LEAGUE_NAME} (sample)
           </p>
         </div>
-        {/* Phone: one column. From lg: the view on the left, a sticky rail on the right with the one way to get the real thing. */}
-        <div className="sample-grid">
+        {/* Phone: one column. From lg: the view on the left, a sticky rail on the right with the one way to get the real thing. The Today view fills the whole width instead (it is the 2 / 3 / 4-column bento; the sidebar and banner carry the connect link). */}
+        <div className={tab === "dashboard" ? "sample-grid sample-grid-solo" : "sample-grid"}>
           <div className="flex min-w-0 flex-col gap-[var(--page-gap)]">
             <div className="sticky z-20 max-md:hidden" style={{ top: "3.25rem" }} data-testid="sample-tab-strip">
               <PillRow

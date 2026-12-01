@@ -34,6 +34,18 @@ describe("AppContentShell", () => {
     expect(wrapper.className).not.toContain("pl-60");
   });
 
+  it("reserves the same sidebar space for a signed-out visitor on the sample league, so the shell never changes between app pages", () => {
+    vi.mocked(useAuth).mockReturnValue({ session: null } as ReturnType<typeof useAuth>);
+    navigation.pathname = "/sample-league";
+    render(
+      <AppContentShell>
+        <span>Sample</span>
+      </AppContentShell>,
+    );
+    expect((screen.getByText("Sample").parentElement as HTMLElement).className).toContain("md:pl-60");
+    navigation.pathname = "/";
+  });
+
   it("reserves sidebar space when signed in, matching DesktopSidebar's own visibility", () => {
     vi.mocked(useAuth).mockReturnValue({ session: { user: { id: "u1" } } } as ReturnType<typeof useAuth>);
     render(

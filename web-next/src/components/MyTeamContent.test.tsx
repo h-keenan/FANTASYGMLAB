@@ -143,6 +143,14 @@ function open(title: string) {
 beforeEach(() => window.localStorage.clear());
 
 describe("MyTeamContent need links", () => {
+  it("lays the hero, position strength, lineup and bench rail out as direct children of one grid that the 1024+ CSS places", () => {
+    render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    const grid = screen.getByTestId("myteam-grid");
+    for (const id of ["team-hero", "position-strength", "lineup-faces"]) expect(grid).toContainElement(screen.getByTestId(id));
+    expect(grid.querySelector(":scope > .roster-rail")).not.toBeNull();
+    expect(screen.getByTestId("lineup-faces").querySelector(".lineup-faces-grid")).not.toBeNull();
+  });
+
   it("offers one primary action for the biggest need plus Trade ideas when there is a real need", () => {
     render(<MyTeamContent leagueId="L1" leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
     expect(screen.getByRole("link", { name: "Find a WR" })).toHaveAttribute("href", "/waivers/L1?name=Dynasty%20Overlords");

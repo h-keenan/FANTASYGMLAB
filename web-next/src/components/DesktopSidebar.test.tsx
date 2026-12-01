@@ -58,3 +58,26 @@ describe("DesktopSidebar on the sample league", () => {
     expect(screen.getByText("Founder Analytics")).toBeInTheDocument();
   });
 });
+
+describe("DesktopSidebar signed out", () => {
+  it("shows the sample views for a signed-out visitor on the sample league, with only league-free destinations", async () => {
+    vi.resetModules();
+    vi.doMock("next/navigation", () => ({ usePathname: () => "/sample-league", useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
+    const { DesktopSidebar: Sidebar } = await import("./DesktopSidebar");
+    const { useAuth: auth } = await import("@/context/AuthContext");
+    vi.mocked(auth).mockReturnValue({ session: null, loading: false } as never);
+    render(<Sidebar />);
+    expect(screen.getByTestId("sample-sidebar-views")).toBeInTheDocument();
+    expect(screen.queryByText("Founder Analytics")).not.toBeInTheDocument();
+  });
+
+  it("stays off the landing page", async () => {
+    vi.resetModules();
+    vi.doMock("next/navigation", () => ({ usePathname: () => "/", useParams: () => ({}), useSearchParams: () => new URLSearchParams() }));
+    const { DesktopSidebar: Sidebar } = await import("./DesktopSidebar");
+    const { useAuth: auth } = await import("@/context/AuthContext");
+    vi.mocked(auth).mockReturnValue({ session: null, loading: false } as never);
+    const { container } = render(<Sidebar />);
+    expect(container.querySelector("nav")).toBeNull();
+  });
+});

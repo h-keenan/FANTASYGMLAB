@@ -37,9 +37,9 @@ describe("Today bento tiles", () => {
       expect(loadedTiles[i].getAttribute("data-tile-span")).toBe(String(slot.span));
     });
     // Same container grid in both states.
-    expect(screen.getByTestId("overview-rows").className).toBe("grid grid-cols-2");
+    expect(screen.getByTestId("overview-rows").className).toBe("bento-rows grid grid-cols-2");
     loaded.unmount();
-    expect(render(<SkeletonBentoGrid />).getByTestId("skeleton-bento").className).toBe("grid grid-cols-2");
+    expect(render(<SkeletonBentoGrid />).getByTestId("skeleton-bento").className).toBe("bento-rows grid grid-cols-2");
   });
 
   it("a tile with content keeps the loading height (no jump); a quiet one collapses, centred with a status icon", () => {
