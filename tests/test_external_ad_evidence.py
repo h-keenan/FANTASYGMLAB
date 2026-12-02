@@ -27,7 +27,7 @@ def _official(**over):
 def _ctx(*, official=None, events=None, news=None, week=15, phase="regular", dump=None, dp=None, dp_reason=None):
     ctx = EV.EvidenceContext(
         now=NOW, clock_season=2026, clock_week=week, clock_phase=phase,
-        identity=EV.IdentityResolver(F.ID_DUMP if dump is None else dump, F.DP_ROWS if dp is None else dp, dp_unavailable_reason=dp_reason),
+        identity=EV.IdentityResolver(F.ID_DUMP if dump is None else dump, F.ID_MAP_ROWS if dp is None else dp, id_map_unavailable_reason=dp_reason),
     )
     if official is not None:
         ctx.official = EV.OfficialIndex(official, 2026)
@@ -63,15 +63,17 @@ def test_identity_maps_only_ids_present_in_sources_and_explains_nulls():
     assert (full["name"], full["team"], full["position"]) == ("Alex Hurt", "AAA", "WR")
     assert full["ids"] == {
         "sleeper_id": "100", "gsis_id": "00-0034001", "espn_id": "4000100", "yahoo_id": "31000",
-        "pfr_id": "HurtAl00", "fantasypros_id": "20100", "sportradar_id": "sr-100", "rotowire_id": "9100",
+        "pfr_id": "HurtAl00", "fantasypros_id": None, "sportradar_id": "sr-100", "rotowire_id": "9100",
     }
-    assert full["ids_unavailable_reasons"] == {}
+    # FantasyPros ids are in neither Sleeper's dump nor nflverse: always null, with a reason
+    assert full["ids_unavailable_reasons"] == {"fantasypros_id": "fantasypros_id_not_in_our_id_sources"}
     partial = A.identity_for(F.BOARD[1], ctx)  # Bo Backup
-    assert partial["ids"]["gsis_id"] is None and partial["ids_unavailable_reasons"]["gsis_id"] == "id_not_mapped_in_sources"
+    assert partial["ids"]["gsis_id"] is None and partial["ids_unavailable_reasons"]["gsis_id"] == "player_id_map:no_id_in_sources"
     assert "gsis_id" not in partial["id_sources"]
     unknown = A.identity_for({"player_id": "999", "name": "Nobody", "team": "AAA", "position": "WR"}, ctx)
     assert all(v is None for k, v in unknown["ids"].items() if k != "sleeper_id")
-    assert set(unknown["ids_unavailable_reasons"].values()) == {"player_not_in_crosswalk_sources"}
+    assert {k: v for k, v in unknown["ids_unavailable_reasons"].items() if k != "fantasypros_id"}.keys() == set(unknown["ids"]) - {"sleeper_id", "fantasypros_id"}
+    assert {v for k, v in unknown["ids_unavailable_reasons"].items() if k != "fantasypros_id"} == {"player_not_in_crosswalk_sources"}
 
 
 def test_identity_never_guesses_when_sources_disagree_or_ids_collide_or_are_malformed():
@@ -88,11 +90,11 @@ def test_identity_never_guesses_when_sources_disagree_or_ids_collide_or_are_malf
     assert r.resolve("3")["ids_unavailable_reasons"]["gsis_id"] == "gsis_malformed"
 
 
-def test_identity_reports_missing_dynastyprocess_table_for_dp_only_ids():
-    r = EV.IdentityResolver(F.ID_DUMP, None, dp_unavailable_reason="dynastyprocess_id_table_not_cached_on_this_server")
+def test_identity_reports_missing_id_map_for_map_only_ids():
+    r = EV.IdentityResolver(F.ID_DUMP, None, id_map_unavailable_reason="player_id_map_not_present_on_this_server")
     ident = r.resolve("100")
     assert ident["ids"]["pfr_id"] is None
-    assert ident["ids_unavailable_reasons"]["pfr_id"] == "dynastyprocess_id_table_not_cached_on_this_server"
+    assert ident["ids_unavailable_reasons"]["pfr_id"] == "player_id_map_not_present_on_this_server"
     assert ident["ids"]["gsis_id"] == "00-0034001"  # still served from the Sleeper dump
 
 
@@ -236,10 +238,9 @@ def _patch_providers(monkeypatch, *, official=None, events=None, news=None, dp=N
     monkeypatch.setattr(A, "load_trending", lambda: F.TRENDING)
     monkeypatch.setattr(A, "load_roster_pct", lambda ids: F.ROSTER_PCT)
     monkeypatch.setattr(A, "clock_info", lambda today=None: {"season": 2026, "phase": "regular", "week": 15, "source": "sleeper"})
-    monkeypatch.setattr(A, "load_identity_sources", lambda: (F.ID_DUMP, F.DP_ROWS if dp is None else dp, None))
+    monkeypatch.setattr(A, "load_identity_sources", lambda: (F.ID_DUMP, F.ID_MAP_ROWS if dp is None else dp, None))
     monkeypatch.setattr(A, "load_official_reports", lambda season: (F.OFFICIAL_ROWS if official is None else official, None))
     monkeypatch.setattr(A, "load_official_status", lambda season: F.OFFICIAL_STATUS)
-    monkeypatch.setattr(A, "load_gsis_crosswalk", lambda: {})
     monkeypatch.setattr(A, "load_status_events", lambda season: (F.STATUS_EVENTS if events is None else events, None))
     monkeypatch.setattr(A, "load_news_reports", lambda db, now: (F.NEWS_REPORTS if news is None else news, None))
 
@@ -341,9 +342,9 @@ def test_no_endpoint_output_ever_has_an_eligible_claim_that_is_not_confirmed_and
 
 def test_evidence_inputs_are_not_mutated(monkeypatch):
     _patch_providers(monkeypatch)
-    before = copy.deepcopy((F.OFFICIAL_ROWS, F.ID_DUMP, F.DP_ROWS, F.NEWS_REPORTS, F.STATUS_EVENTS))
+    before = copy.deepcopy((F.OFFICIAL_ROWS, F.ID_DUMP, F.ID_MAP_ROWS, F.NEWS_REPORTS, F.STATUS_EVENTS))
     A.endpoint_waiver_replacements(db_path="x", fmt="superflex", limit=5, now=NOW)
-    assert before == (F.OFFICIAL_ROWS, F.ID_DUMP, F.DP_ROWS, F.NEWS_REPORTS, F.STATUS_EVENTS)
+    assert before == (F.OFFICIAL_ROWS, F.ID_DUMP, F.ID_MAP_ROWS, F.NEWS_REPORTS, F.STATUS_EVENTS)
 
 
 def test_providers_fail_soft_with_reasons(tmp_path, monkeypatch):
@@ -351,9 +352,8 @@ def test_providers_fail_soft_with_reasons(tmp_path, monkeypatch):
     assert A.load_official_reports(2026) == ([], "official_report_file_for_2026_not_present_on_this_server")
     assert A.load_status_events(2026)[1].startswith("status_change_log_for_2026")
     dump, dp, reason = A.load_identity_sources()
-    assert dp == {} and reason == "dynastyprocess_id_table_not_cached_on_this_server"
+    assert dp == {} and reason == "player_id_map_not_present_on_this_server"
     assert A.load_official_status(2026) is None
-    assert A.load_gsis_crosswalk() == {}
 
 
 # --- first-observation freshness (nflverse rows carry no date_modified) ----
@@ -399,7 +399,7 @@ def test_row_never_observed_by_us_is_not_fresh():
 def test_missing_gsis_blocks_official_join_with_a_reason():
     dump = {k: dict(v) for k, v in F.ID_DUMP.items()}
     dump["100"].pop("gsis_id", None)
-    dp = {k: {kk: vv for kk, vv in v.items() if kk != "gsis_id"} for k, v in F.DP_ROWS.items()}
+    dp = {k: {kk: vv for kk, vv in v.items() if kk != "gsis_id"} for k, v in F.ID_MAP_ROWS.items()}
     row = _seen(1)
     row["sleeper_id"] = ""  # the report row can only be joined on gsis
     avail, claim, _ = _claim(_ctx(official=[row], events=F.STATUS_EVENTS, dump=dump, dp=dp))
@@ -408,17 +408,19 @@ def test_missing_gsis_blocks_official_join_with_a_reason():
     assert "official_join_blocked_gsis_id_unmapped" in claim["auto_publish"]["blockers"]
 
 
-def test_crosswalk_gsis_enables_the_official_join_and_disagreement_nulls_it():
+def test_id_map_gsis_enables_the_official_join_and_disagreement_nulls_it():
     dump = {"100": {k: v for k, v in F.ID_DUMP["100"].items() if k != "gsis_id"}}
-    ok = EV.IdentityResolver(dump, {}, gsis_crosswalk={"100": {"gsis_id": "00-0034001", "null_reason": ""}})
+    ok = EV.IdentityResolver(dump, {"100": {"sleeper_id": "100", "gsis_id": "00-0034001"}})
     got = ok.resolve("100")
-    assert got["ids"]["gsis_id"] == "00-0034001" and "gsis_crosswalk" in got["id_sources"]["gsis_id"]
+    assert got["ids"]["gsis_id"] == "00-0034001" and got["id_sources"]["gsis_id"] == "player_id_map"
     clash = EV.IdentityResolver(
-        {"100": {**dump["100"], "gsis_id": "00-0034999"}}, {}, gsis_crosswalk={"100": {"gsis_id": "00-0034001"}}
+        {"100": {**dump["100"], "gsis_id": "00-0034999"}}, {"100": {"sleeper_id": "100", "gsis_id": "00-0034001"}}
     ).resolve("100")
     assert clash["ids"]["gsis_id"] is None and clash["ids_unavailable_reasons"]["gsis_id"] == "sources_disagree"
-    nulled = EV.IdentityResolver(dump, {}, gsis_crosswalk={"100": {"gsis_id": "", "null_reason": "sources_disagree"}}).resolve("100")
-    assert nulled["ids_unavailable_reasons"]["gsis_id"] == "gsis_crosswalk:sources_disagree"
+    nulled = EV.IdentityResolver(
+        dump, {"100": {"sleeper_id": "100", "gsis_id": "", "null_reasons": "gsis_id=sources_disagree"}}
+    ).resolve("100")
+    assert nulled["ids_unavailable_reasons"]["gsis_id"] == "player_id_map:sources_disagree"
 
 
 def test_news_only_is_never_eligible_even_with_a_fresh_official_feed():

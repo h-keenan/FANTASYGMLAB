@@ -69,9 +69,9 @@ ID_DUMP = {
     "103": {"player_id": "103", "gsis_id": "00-0034003"},
     "104": {"player_id": "104", "gsis_id": "00-0034004"},
 }
-DP_ROWS = {
-    "100": {"sleeper_id": "100", "gsis_id": "00-0034001", "espn_id": "4000100", "yahoo_id": "31000", "pfr_id": "HurtAl00", "fantasypros_id": "20100"},
-    "101": {"sleeper_id": "101", "gsis_id": "", "espn_id": "4000101", "yahoo_id": "31001", "pfr_id": "", "fantasypros_id": "20101"},
+ID_MAP_ROWS = {
+    "100": {"sleeper_id": "100", "gsis_id": "00-0034001", "espn_id": "4000100", "yahoo_id": "31000", "pfr_id": "HurtAl00", "sportradar_id": "sr-100", "rotowire_id": "9100", "null_reasons": ""},
+    "101": {"sleeper_id": "101", "gsis_id": "", "espn_id": "4000101", "yahoo_id": "31001", "pfr_id": "", "null_reasons": "gsis_id=no_id_in_sources;pfr_id=no_id_in_sources"},
 }
 
 # One official NFL report row per row below (nflverse injuries). Alex Hurt's row is

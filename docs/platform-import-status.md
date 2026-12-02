@@ -52,8 +52,8 @@ ownership). Not done: Fleaflicker/ESPN live per-player points are not used for E
   keeper/dynasty flag, draft picks, transactions. Weekly matchup data is read lazily for
   Dashboard/Matchup (see above): `FetchLeagueScoreboard` and `FetchRoster`, at most 3 calls
   per page load, 0.5s apart, cached 30s.
-- Player ids map through DynastyProcess' `fleaflicker_id` column, then unambiguous
-  name + position + team. Everything else is listed as unmapped.
+- Player ids map by unambiguous name + position + team (neither Sleeper's dump nor nflverse carries a
+  Fleaflicker id, so there is no exact-id step). Everything else is listed as unmapped.
 
 ## MyFantasyLeague
 
@@ -70,7 +70,8 @@ ownership). Not done: Fleaflicker/ESPN live per-player points are not used for E
   fixed User-Agent).
 - Not imported: scoring values, keeper settings, draft picks. Dashboard/Matchup read
   `TYPE=liveScoring` lazily (1 call, 30s cache, same 1.1s spacing).
-- Player ids map through DynastyProcess' `mfl_id` column, then name + position + team.
+- Player ids map by name + position + team (neither Sleeper's dump nor nflverse carries an MFL id,
+  so there is no exact-id step).
 
 ## ESPN private leagues
 

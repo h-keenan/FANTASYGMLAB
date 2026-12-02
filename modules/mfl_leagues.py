@@ -187,9 +187,9 @@ sleeper_players_provider: Callable[[], dict[str, Any]] = lambda: espn_leagues.sl
 
 
 def _default_crosswalk() -> dict[str, str]:
-    from modules import espn_player_crosswalk
-
-    return espn_player_crosswalk.load_platform_crosswalk("mfl_id")
+    # Neither Sleeper's dump nor nflverse carries mfl_id, so there is no exact-id
+    # crosswalk: players map by name + position + team only (never guessed).
+    return {}
 
 
 crosswalk_provider: Callable[[], dict[str, str]] = _default_crosswalk

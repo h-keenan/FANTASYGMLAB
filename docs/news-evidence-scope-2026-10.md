@@ -25,6 +25,11 @@ behaviour is unchanged on merge. This document records what was verified on
 | nflverse `players` release (`nflverse/nflverse-data`, tag `players`) | Yes (described as the go-to ID mapping) | Release page states no licence. nflverse site: code is MIT, "NFL data ... belong to their respective owners, and are governed by their terms of use." Repo `LICENSE.md` is CC BY 4.0 (the repo already cites CC BY 4.0 for the contracts release in `DEPENDENCIES.md`) but applicability to the players file is not stated | **Licence unclear: not fetched, needs human review** |
 | DynastyProcess `db_playerids.csv` (already fetched for ESPN ids in `modules/espn_player_crosswalk.py`) | Believed to (not confirmed from README) | Repo-wide GPL-3.0; README states no data usage terms. GPL copyleft on a data file is an open question | **Not fetched for GSIS; needs human review** |
 
+**Update (2026-12):** owner decision to build our own id map instead of using DynastyProcess. The
+DynastyProcess table is no longer fetched anywhere. The nflverse `rosters` and `players` releases are now
+used (CC BY 4.0, `nflverse/nflverse-data`, attribution to nflverse), together with the Sleeper dump, in
+`modules/player_id_map.py` -> `data/player_id_map.csv`. The text below is the original 2026-10 decision.
+
 Decision: the crosswalk is built only from the Sleeper dump. Closing the
 coverage gap (rookies and 2nd-year players) needs the nflverse players file;
 once someone confirms its licence it can be added as a hash-pinned download

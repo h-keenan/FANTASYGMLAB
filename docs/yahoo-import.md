@@ -54,7 +54,7 @@ Same as ESPN/Fleaflicker/MFL: My Team, Trade Analyzer (players only), Players, L
 Dashboard and Matchup (current-week pairings, scores and lineups from the same load). Imported:
 teams, managers, record, points, rosters, lineup slots (IR as reserve), roster positions, and
 scoring for pass/rush/rec yards and TDs, receptions, INT, fumbles lost (other stat ids are left to
-FantasyDesk defaults, never guessed). Player ids map through DynastyProcess' `yahoo_id` column,
+FantasyDesk defaults, never guessed). Player ids map through `yahoo_id` in our own `data/player_id_map.csv`,
 then unambiguous name + position + team; D/ST maps by NFL team; everything else is listed as
 unmapped and left off.
 

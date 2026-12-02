@@ -13,8 +13,8 @@ not platform specific live here:
 * a small TTL snapshot cache and the import preview payload.
 
 Player mapping never guesses. In order: an exact platform-id -> Sleeper-id
-crosswalk (DynastyProcess' public id table, columns ``mfl_id`` and
-``fleaflicker_id``), then a name match that must be unique after narrowing by
+crosswalk (our own ``data/player_id_map.csv``; it has no MFL/Fleaflicker ids, so
+those two platforms skip this step), then a name match that must be unique after narrowing by
 position and NFL team (``modules.platforms.espn``' resolver, shared with ESPN).
 Anything else is listed as unmapped (or ambiguous) and left off the roster.
 
