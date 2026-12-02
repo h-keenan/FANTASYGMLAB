@@ -2807,6 +2807,17 @@ def resolve_league_path_id(
     league_id: str,
     user: dict[str, Any] = Depends(require_user),
 ) -> str:
+    resolved = _resolve_league_path_id_impl(league_id, user)
+    # Any league-scoped request keeps the league in the pre-warm active set (debounced; one Redis write a minute per process).
+    if resolved and not external_leagues.is_external_league_key(resolved):
+        league_prewarm.note_activity(resolved)
+    return resolved
+
+
+def _resolve_league_path_id_impl(
+    league_id: str,
+    user: dict[str, Any],
+) -> str:
     """Shared FastAPI dependency for (almost) every `/v1/leagues/{league_id}`
     route below: resolves a raw path `league_id` forward across a Sleeper
     season rollover BEFORE the route body runs, reusing the exact same

@@ -31,6 +31,7 @@ from typing import Any, Mapping
 import pandas as pd
 
 from modules import keepers as keepers_module
+from modules import league_prewarm
 from modules import league_rankings
 from modules import league_value_settings
 from modules import model_status
@@ -981,6 +982,22 @@ def generate_trade_idea_records_cached(
         f"|{usage_roles_targets_module.fingerprint_token(usage_roles_pro)}",
     )
     cache_key = redis_cache.build_cache_key("trade_hub_ideas", *key)
+    # Hot leagues re-run exactly this search ahead of the user (modules.league_prewarm); only ids, one entry per roster.
+    league_prewarm.record_trade_recipe(
+        league_id,
+        lens,
+        roster_id,
+        {
+            "league_id": league_id,
+            "roster_id": roster_id,
+            "strategy": strategy,
+            "lens": lens,
+            "untouchable_player_ids": sorted({str(pid) for pid in untouchable_player_ids if str(pid)}),
+            "gm_target_player_ids": sorted({str(pid) for pid in gm_target_player_ids if str(pid)}),
+            "keeper_round_penalty": keeper_round_penalty,
+            "usage_roles_pro": bool(usage_roles_pro),
+        },
+    )
     records = swr_cache.redis_swr_cache(
         cache_key=cache_key,
         fresh_ttl_seconds=TRADE_HUB_IDEAS_TTL_SECONDS,

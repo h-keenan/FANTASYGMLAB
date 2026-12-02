@@ -48,6 +48,8 @@ sys.path.insert(0, str(ROOT))
 from scripts import load_test_local as lt  # noqa: E402
 
 ENDPOINT_FILTER: set[str] = set()
+PREWARM_SEEN = False  # --prewarm-seen: the user has opened this league's dashboard before (idea-search recipe recorded)
+PREWARM = False  # --prewarm: run the scheduler's warm step for the league before its first ("cold") request
 VOLATILE = {"playoff_probability", "generated_at", "as_of", "timestamp", "ts", "elapsed_ms", "server_time", "cached_at", "age_seconds", "request_id", "timing", "timings", "_timing"}
 
 
@@ -146,13 +148,41 @@ async def call(client, name, method, path, body, n):
     return res
 
 
+async def _prewarm(league_id):
+    """What the scheduler does for a league that has been seen before (warm tier, ensure mode), off the request path."""
+
+    from modules import league_prewarm
+    from services import mobile_api_service
+
+    if PREWARM_SEEN:
+        # The user opened the dashboard before (this records the idea-search recipe), then the per-roster tile entries expired.
+        n = int(league_id[1:])
+        hdr = {"Authorization": f"Bearer user-{n}.x.y"}
+        await _bench_client.get(f"/v1/leagues/{league_id}/dashboard", headers=hdr, timeout=300)
+        import redis as _redis
+
+        rc = _redis.Redis.from_url(os.environ["REDIS_URL"])
+        for key in list(rc.scan_iter("*dashboard_trade_independent_tiles*")):
+            rc.delete(key)
+        await asyncio.to_thread(league_prewarm.prewarm_league, league_id, "", mobile_api_service.PLAYERS_DB_PATH, hot=False)
+        return
+    await asyncio.to_thread(league_prewarm.prewarm_league, league_id, "", mobile_api_service.PLAYERS_DB_PATH, hot=False)
+
+
+_bench_client = None
+
+
 async def run_single(client, reps, first_league=1):
+    global _bench_client
+    _bench_client = client
     out = {}
     for i, (name, method, path, body) in enumerate(endpoints(first_league)):
         league_n = 4 * (100 + i)  # fresh league per endpoint => truly cold; n%4==0 => stub Pro user (no free-tier gates)
         _, m, p, b = endpoints(league_n)[i]
         calls_before = dict(UPSTREAM_CALLS)
         paths_before = len(UPSTREAM_PATHS)
+        if PREWARM:
+            await _prewarm(f"L{league_n}")
         cold = await call(client, name, m, p, b, league_n)
         cold_paths = UPSTREAM_PATHS[paths_before:]
         cold_calls = {k: UPSTREAM_CALLS[k] - calls_before[k] for k in UPSTREAM_CALLS}
@@ -389,6 +419,8 @@ async def run_profile(client, top):
             _, m, p, b = endpoints(league_n)[i]
             if phase == "warm":
                 await call(client, name, m, p, b, league_n)
+            if PREWARM and phase == "cold":
+                await _prewarm(f"L{league_n}")
             pr = cProfile.Profile()
             pr.enable()
             await call(client, name, m, p, b, league_n)
@@ -421,9 +453,13 @@ def main():
     ap.add_argument("--endpoints", default="", help="comma-separated endpoint names to run (default all)")
     ap.add_argument("--bodies-dir", default="", help="write canonical (volatile-stripped) response bodies here for before/after diffing")
     ap.add_argument("--prof-dir", default="", help="with --profile: keep raw per-endpoint .prof files here (pstats/snakeviz)")
+    ap.add_argument("--prewarm-seen", action="store_true", help="with --prewarm: the user already opened the dashboard once and only the per-roster tile entries are gone")
+    ap.add_argument("--prewarm", action="store_true", help="warm each league with league_prewarm before its cold request")
     ap.add_argument("--out", default="")
     a = ap.parse_args()
-    global BODIES_DIR, PROF_DIR, PORTFOLIO_PROFILE
+    global BODIES_DIR, PROF_DIR, PORTFOLIO_PROFILE, PREWARM, PREWARM_SEEN
+    PREWARM = a.prewarm or a.prewarm_seen
+    PREWARM_SEEN = a.prewarm_seen
     PORTFOLIO_PROFILE = a.profile
     if a.prof_dir:
         PROF_DIR = Path(a.prof_dir)
