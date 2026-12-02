@@ -296,4 +296,3 @@ def load_id_map_rows() -> tuple[dict[str, dict[str, str]], str | None]:
         return {}, "player_id_map_not_present_on_this_server"
     rows = read_map(p)
     return rows, (None if rows else "player_id_map_unreadable_or_empty")
-
