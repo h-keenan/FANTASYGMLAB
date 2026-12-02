@@ -14,6 +14,7 @@ dashboard 4.2 s). ``redis_swr_cache`` keeps ``redis_single_flight_cache``'s guar
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import logging
 import os
@@ -21,7 +22,7 @@ import pickle
 import threading
 import time
 import uuid
-from typing import Any, Callable, TypeVar
+from typing import Any, Callable, Iterator, TypeVar
 
 from modules import redis_cache
 from modules.redis_cache import redis_exceptions
@@ -36,9 +37,31 @@ _inflight: set[str] = set()
 _failed_until: dict[str, float] = {}
 
 
+# Warm-up mode for the scheduled league pre-warm (``modules.league_prewarm``), set per thread/context:
+#   ("ahead", seconds): a hit whose remaining fresh life is under ``seconds`` is refreshed now, in the calling (warm-up) thread,
+#                       so pacing is the scheduler's and an entry is replaced BEFORE a user ever sees it stale.
+#   ("ensure", 0):      a hit is returned as is even when stale (the entry exists; a user hit refreshes it); only a missing key,
+#                       i.e. a changed input fingerprint, is computed.
+_warm_mode: contextvars.ContextVar[tuple[str, float] | None] = contextvars.ContextVar("swr_warm_mode", default=None)
+
+
+@contextlib.contextmanager
+def warm_mode(kind: str, seconds: float = 0.0) -> Iterator[None]:
+    if kind not in {"ahead", "ensure"}:
+        raise ValueError(kind)
+    token = _warm_mode.set((kind, float(seconds)))
+    try:
+        yield
+    finally:
+        _warm_mode.reset(token)
+
+
 def _spawn_refresh(target: Callable[[], None]) -> None:
     """Run ``target`` off the request path. Tests replace this with a synchronous or captured runner."""
 
+    if _warm_mode.get() is not None:  # the scheduler is already off the request path: refresh inline, paced by it
+        target()
+        return
     ctx = contextvars.copy_context()
     threading.Thread(target=lambda: ctx.run(target), name="dgm-swr-refresh", daemon=True).start()
 
@@ -128,7 +151,11 @@ def redis_swr_cache(
 
     if entry is not None:
         stamped, value = entry
-        if clock() - stamped >= fresh_ttl_seconds:
+        age = clock() - stamped
+        mode = _warm_mode.get()
+        if mode is not None and mode[0] == "ensure":
+            return value
+        if age >= fresh_ttl_seconds or (mode is not None and age >= fresh_ttl_seconds - mode[1]):
             _refresh_in_background(client, cache_key, stale_ttl_seconds, compute, lock_timeout_seconds, clock)
         return value
 

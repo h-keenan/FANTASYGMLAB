@@ -1,4 +1,3 @@
-import time
 from typing import Any, Mapping
 import pandas as pd
 from modules import acquisition_status
@@ -16,6 +15,7 @@ from modules import league_value_settings
 from modules import rankings
 from modules import waiver_context
 from modules import redis_cache
+from modules import swr_cache
 from modules import sleeper
 from modules import roster_value_model
 from modules.roster_value_model import FILLS_NEED_MIN_PPW
@@ -36,8 +36,10 @@ from modules.roster_value_model import FILLS_NEED_MIN_PPW
 WAIVER_POOL_TTL_SECONDS = 120
 
 
-def _waiver_pool_cache_bucket() -> int:
-    return int(time.time() // WAIVER_POOL_TTL_SECONDS)
+# Served stale-while-revalidate (modules.swr_cache) and keyed on the league-state fingerprint, not a clock bucket: a bucket made
+# every visit after a 2 minute lull a cold ~0.4 s rebuild; now an aged pool is returned at once while one worker rebuilds it, and
+# an add/drop/trade/players-file change is a different key (never served stale).
+WAIVER_POOL_STALE_TTL_SECONDS = 1800
 
 
 # Redis-backed single-flight + cache (modules.redis_cache.redis_single_flight_cache)
@@ -162,11 +164,12 @@ def build_waiver_free_agent_pool_cached(
     see modules.redis_cache.redis_single_flight_cache and this module's own
     comment above `_build_waiver_free_agent_pool_cached`."""
 
-    key = (league_id, lens, players_db_path, _waiver_pool_cache_bucket())
+    key = (league_id, lens, players_db_path, league_value_settings.league_state_fingerprint(league_id, players_db_path))
     cache_key = redis_cache.build_cache_key("waiver_free_agent_pool", *key)
-    valued, free_agents = redis_cache.redis_single_flight_cache(
+    valued, free_agents = swr_cache.redis_swr_cache(
         cache_key=cache_key,
-        ttl_seconds=WAIVER_POOL_TTL_SECONDS,
+        fresh_ttl_seconds=WAIVER_POOL_TTL_SECONDS,
+        stale_ttl_seconds=WAIVER_POOL_STALE_TTL_SECONDS,
         compute=lambda: _build_waiver_free_agent_pool_cached(*key),
         lock_timeout_seconds=_WAIVER_POOL_LOCK_TIMEOUT_SECONDS,
     )

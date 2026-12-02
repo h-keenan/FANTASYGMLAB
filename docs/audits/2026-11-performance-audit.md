@@ -336,3 +336,61 @@ Sim Home carries 423 KB of JS (the sim game bundle), the heaviest route measured
 - `plan_trade_overflow` (about 3 s of leagues-glance cold): only -5% here; the weekly lineup solves dominate (see section 2). Needs the shared before-side solve, not a cache.
 - Sim Home 423 KB JS; Today's critical path is still the framework + shell (about 250 KB gzip before any Today code).
 - fast3g Today is download-bound (about 2.5 s to the first API request).
+
+## Round 5 (2026-12-01): no real user should hit a cold per-league build
+
+Method: `scripts/bench_endpoints.py` (stub Sleeper/Supabase at 30 ms, throwaway redis-server, throwaway `data/` copy, one process, `--only conc` = single user phase),
+cold = first request for a never-seen league. New flags: `--prewarm` runs `league_prewarm.prewarm_league` for the league first (what the scheduler does to a league it
+already knows); `--prewarm-seen` additionally models "this user opened the dashboard before" (the idea-search recipe is recorded) and the per-roster tile entries are gone.
+
+### Why users still hit cold builds
+
+1. Coverage: `league_prewarm` warmed at most 12 leagues per 90 s tick and at boot (most recent first). Every active league after the 12th was never warmed.
+2. Scope: only the valued frame, rankings and draft capital were warmed. The waiver pool was a clock-bucket cache (`time // 120` in the key), so every Waivers visit after a
+   2 minute lull was a cold 0.4 s rebuild and nothing could be stale-served; the Trade Hub / Dashboard idea search (2-3 s, per roster) was never warmed.
+3. Fingerprint changes (an add, drop or trade) make a new key; nothing rebuilt it before the next user.
+4. The "active" registry lives only in Redis, which is ephemeral here (no volume, `maxmemory 200mb` + `allkeys-lru`): after a Redis restart no league was known until each user returned.
+5. Workers: each uvicorn worker has its own process-local memos (`league_needs`, QB pass-attempt memo, player dump); a restarted worker pays those on its first user.
+
+### What changed
+
+- `modules/league_prewarm.py`: the active set is fed by every league-scoped request (`resolve_league_path_id` -> `note_activity`) plus league open / dashboard, window 3 days
+  (`LEAGUE_PREWARM_ACTIVE_DAYS`), up to 400 leagues (`LEAGUE_PREWARM_MAX_LEAGUES`). Each worker runs the same pass every 15 s; a per-league Redis lease (`lock:prewarm:lease:*`)
+  makes one worker do each league per interval. Hot leagues (active in the last 30 min): every 60 s with refresh-ahead (an entry within 45 s of its 120 s fresh TTL is rebuilt
+  inline, so a user only sees a fresh hit). Warm leagues: every 10 min in *ensure* mode (build a missing key only; an existing entry is left to stale-while-revalidate).
+  Pacing: one low-priority thread per worker, 250 ms between leagues, 40 s budget per pass, and the pass stops while `sleeper_budget.over_soft_threshold()` (70% of 1000 calls/min).
+- Per-roster idea searches: `trade_hub_engine.generate_trade_idea_records_cached` records its exact arguments (ids only) per league/roster; the scheduler replays them in the same
+  mode. The cache key still embeds that roster's GM targets / untouchables, so a user's entry is never served to another user (test).
+- `modules/swr_cache.py`: `warm_mode("ahead", s)` / `warm_mode("ensure")` (contextvar, only set by the scheduler).
+- `modules/waivers_logic.py`: the waiver pool is now stale-while-revalidate keyed on `league_state_fingerprint`, not a clock bucket.
+- Registry snapshot to `DYNASTYGM_STATS_CACHE_DIR` (already a named volume) every 2 min, restored at boot when Redis is empty.
+- Boot: every worker builds the most recent league once in its own process, then the pass covers the rest.
+- First request while cold: unchanged (and now 4.2 s -> 1.0 s once the league is warmed), the Dashboard's `defer_trade_ideas=true` first call (both clients already send it) returns without the idea search.
+
+### Numbers (ms, cold first request; before = origin/main)
+
+| Endpoint | never warmed (before) | league warmed by the scheduler | returning user (recipe recorded) |
+|---|---:|---:|---:|
+| dashboard | 5534 | 2313 | 295 |
+| dashboard (deferred first call) | 4222 | 1009 | |
+| waivers | 1512 | 946 | 346 |
+| team-rankings | 668 | 221 | |
+| my-team | 589 | 559 | |
+| matchup | 595 | 493 | |
+
+my-team and matchup do not move much: what is left there (about 0.12 s of 0.25-0.35 s) is the caller's own saved-league rollover lookup (per user, Supabase + Sleeper), which is
+correctly not shared. Warm calls are unchanged (dashboard 35, waivers 96, my-team 23, matchup 43, team-rankings 16).
+
+### Not covered (stated plainly)
+
+- A brand-new (user, league) pair's FIRST ever dashboard idea search and Waivers bundle (about 1.5 s): nothing to replay yet. The deferred first call keeps the dashboard's first paint fast;
+  Waivers has no deferred mode.
+- The per-roster dashboard tile entry (`dashboard_trade_independent_tiles`) and the waiver roster bundle are keyed on the caller's roster and posture and are not replayed.
+
+### Owner steps (none are code; not changed here: compose/Caddy/supabase are off limits for this change)
+
+1. Redis memory: `docker-compose.yml` runs `redis-server --maxmemory 200mb --maxmemory-policy allkeys-lru` (`mem_limit 256m`). Pickled valued/waiver frames are MBs per league and lens;
+   400 warmed leagues will not fit and LRU eviction turns warmed entries back into cold ones. Suggest `--maxmemory 768mb`, `mem_limit: 1g` (the 16 GB box has about 8 GB free by the
+   compose header). Check `redis-cli info stats | grep evicted_keys` after a day; it should stay near 0.
+2. Optional env on `mobile-api`: `LEAGUE_PREWARM_ACTIVE_DAYS` (default 3), `LEAGUE_PREWARM_MAX_LEAGUES` (default 400), `LEAGUE_PREWARM=0` kill switch.
+3. After deploy, watch `sleeper_budget` calls/min: the warm pass stops at the soft threshold, so it can only borrow idle budget.

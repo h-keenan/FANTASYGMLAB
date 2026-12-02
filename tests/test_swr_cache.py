@@ -193,3 +193,38 @@ def test_miss_that_predates_another_callers_store_does_not_recompute():
     )
     assert calls == []
     assert out == {"from": "A"}
+
+
+# --- scheduled warm-up modes (modules.league_prewarm): refresh-ahead and ensure -------------------------------------------------
+def test_refresh_ahead_replaces_an_entry_before_it_goes_stale_inline_in_the_warming_thread():
+    clock, calls = Clock(), []
+    compute = lambda: calls.append(1) or {"n": len(calls)}
+    _call("ka", compute, clock)
+    clock.now += 80  # fresh (TTL 120) but within 45 s of expiring
+    assert _call("ka", compute, clock) == {"n": 1} and len(calls) == 1  # a user request never triggers it
+    with swr_cache.warm_mode("ahead", 45):
+        assert _call("ka", compute, clock) == {"n": 1}  # the warm-up call returns what was cached ...
+    assert len(calls) == 2  # ... and rebuilt it inline, no thread
+    assert _call("ka", compute, clock) == {"n": 2}  # the next user hit gets the new fresh entry
+    clock.now += 30  # young entry, outside the ahead window: untouched
+    with swr_cache.warm_mode("ahead", 45):
+        _call("ka", compute, clock)
+    assert len(calls) == 2
+
+
+def test_ensure_mode_builds_a_missing_key_but_leaves_a_stale_entry_to_the_user_path(refreshes):
+    clock, calls = Clock(), []
+    compute = lambda: calls.append(1) or {"n": len(calls)}
+    with swr_cache.warm_mode("ensure"):
+        assert _call("ke", compute, clock) == {"n": 1}  # missing (changed fingerprint): computed
+        clock.now += 500
+        assert _call("ke", compute, clock) == {"n": 1}
+    assert len(calls) == 1 and refreshes == []  # stale but present: not rebuilt by the quiet-league warm-up
+
+
+def test_warm_mode_never_serves_across_a_changed_fingerprint():
+    clock, calls = Clock(), []
+    with swr_cache.warm_mode("ahead", 45):
+        assert _call("fp1", lambda: calls.append("a") or "A", clock) == "A"
+        assert _call("fp2", lambda: calls.append("b") or "B", clock) == "B"  # a different input key is a miss, computed, not A
+    assert calls == ["a", "b"]
