@@ -15,9 +15,8 @@ name: Injury History Ingest
 # run also records data/injury_history/official_report_status.json (when we last
 # checked) and stamps first_seen_at on rows new to us (see
 # modules/nflverse_injury_reports.py). Off-season runs are no-ops.
-# The daily/manual run first rebuilds data/gsis_crosswalk.csv (nflverse rosters +
-# DynastyProcess ids; scripts/build_gsis_crosswalk.py) and commits it with the reports;
-# a failed fetch is non-fatal and leaves the committed crosswalk untouched.
+# Sleeper ids for official-report rows come from data/player_id_map.csv, which the
+# separate player-id-map.yml workflow rebuilds daily.
 #
 # Required secrets: none beyond the built-in GITHUB_TOKEN (same push model as
 # advanced-stats-refresh.yml / players-db-refresh.yml: plain fast-forward push to
@@ -63,12 +62,8 @@ jobs:
           GITHUB_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPO_SLUG: ${{ github.repository }}
           INPUT_DRY_RUN: ${{ inputs.dry_run }}
-          EVENT_NAME: ${{ github.event_name }}
-          EVENT_SCHEDULE: ${{ github.event.schedule }}
         run: |
           args=""
-          # the id crosswalk is rebuilt on the daily run and manual runs, not the 3-hourly ones
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_SCHEDULE" = "30 15 * * *" ]; then args="--with-crosswalk"; fi
           [ "$INPUT_DRY_RUN" = "true" ] && args="$args --dry-run"
           python scripts/ingest_nflverse_injuries.py $args
       - name: Alert on ingest failure

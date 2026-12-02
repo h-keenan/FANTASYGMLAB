@@ -41,22 +41,22 @@ ROOT = pw.ROOT
 SEASON_LEN = 20  # time index spacing so the offseason is a gap between seasons
 SCORED = range(4, 18)
 NV_BASE = "https://" + "git" + "hub.com/nflverse/nflverse-data/releases/download/"
-IDS_URL = "https://raw." + "git" + "hubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv"
 
 
 # ------------------------------------------------------------------ data
 def fetch_signals(d: Path, last_season: int) -> None:
     d.mkdir(parents=True, exist_ok=True)
     jobs = [(f"{NV_BASE}{k}/{k}_{s}.csv", d / f"{k}_{s}.csv") for k in ("injuries", "depth_charts")
-            for s in range(pw.FIRST_SEASON, last_season + 1)] + [(IDS_URL, d / "db_playerids.csv")]
+            for s in range(pw.FIRST_SEASON, last_season + 1)]
     for url, path in jobs:
         if not path.exists():
             path.write_bytes(urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "FantasyDesk-walkforward/1.0"}), timeout=300).read())
 
 
 def id_map(d: Path) -> dict:
-    df = pd.read_csv(d / "db_playerids.csv", usecols=["sleeper_id", "gsis_id"]).dropna()
-    m = {str(int(float(a))): g for a, g in zip(df.sleeper_id, df.gsis_id)}
+    # our own id map (data/player_id_map.csv: Sleeper dump + nflverse rosters); retired players absent from it fall back to the dump below
+    df = pd.read_csv(ROOT / "data" / "player_id_map.csv", usecols=["sleeper_id", "gsis_id"], dtype=str).dropna()
+    m = {str(a): g for a, g in zip(df.sleeper_id, df.gsis_id)}
     try:
         sp = json.loads((ROOT / "data" / "sleeper_players.json").read_text())
         for pid, v in sp.items():

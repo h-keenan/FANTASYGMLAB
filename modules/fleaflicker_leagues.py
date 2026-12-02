@@ -170,9 +170,9 @@ def _default_sleeper_players() -> dict[str, Any]:
 
 
 def _default_crosswalk() -> dict[str, str]:
-    from modules import espn_player_crosswalk
-
-    return espn_player_crosswalk.load_platform_crosswalk("fleaflicker_id")
+    # Neither Sleeper's dump nor nflverse carries fleaflicker_id, so there is no exact-id
+    # crosswalk: players map by name + position + team only (never guessed).
+    return {}
 
 
 players_frame_provider: Callable[[], pd.DataFrame] = _default_players_frame

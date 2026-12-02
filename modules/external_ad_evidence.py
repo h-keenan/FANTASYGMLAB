@@ -50,17 +50,17 @@ FIRST_OBSERVED_MEANING = (
 OFFICIAL_CHECK_MAX_AGE_HOURS = 30.0
 PLATFORM_SOURCE_NAME = "Sleeper player directory"
 
-# Cross-platform ids we expose. field -> (sleeper dump key, DynastyProcess column or None)
+# Cross-platform ids we expose. field -> (sleeper dump key, data/player_id_map.csv column), either may be None
 ID_FIELDS: dict[str, tuple[str | None, str | None]] = {
     "gsis_id": ("gsis_id", "gsis_id"),
     "espn_id": ("espn_id", "espn_id"),
     "yahoo_id": ("yahoo_id", "yahoo_id"),
     "pfr_id": (None, "pfr_id"),
-    "fantasypros_id": (None, "fantasypros_id"),
-    "sportradar_id": ("sportradar_id", None),
-    "rotowire_id": ("rotowire_id", None),
+    "fantasypros_id": (None, None),  # in neither Sleeper's dump nor nflverse: always null, with a reason
+    "sportradar_id": ("sportradar_id", "sportradar_id"),
+    "rotowire_id": ("rotowire_id", "rotowire_id"),
 }
-DP_COLUMNS = tuple(dp for _, dp in ID_FIELDS.values() if dp) + ("sleeper_id",)
+FANTASYPROS_REASON = "fantasypros_id_not_in_our_id_sources"
 
 _GSIS_RE = re.compile(r"^00-\d{7}$")
 _MISSING = {"", "nan", "none", "null", "na", "n/a"}
@@ -118,64 +118,67 @@ def designations_agree(a: str, b: str) -> bool:
 # --------------------------------------------------------------------------
 
 
+def _map_reason_for(row: Mapping[str, Any], column: str | None) -> str:
+    """The reason data/player_id_map.csv gives for a null ``column`` ("" when none)."""
+
+    for part in _text(row.get("null_reasons")).split(";"):
+        key, _, why = part.partition("=")
+        if key == column:
+            return why
+    return ""
+
+
 class IdentityResolver:
-    """Cross-platform ids from the Sleeper player dump plus (optionally) the
-    DynastyProcess id table. An id is returned only when it is unambiguous:
-    sources that disagree, or one platform id shared by several players, give
-    null with a reason."""
+    """Cross-platform ids from the Sleeper player dump plus our own id map
+    (``data/player_id_map.csv``, modules.player_id_map; rows keyed by Sleeper id).
+    An id is returned only when it is unambiguous: sources that disagree, or one
+    platform id shared by several players, give null with a reason. The map's own
+    nulls carry their reason (``player_id_map:<reason>``)."""
 
     def __init__(
         self,
         sleeper_dump: Mapping[str, Any] | None = None,
-        dp_rows: Mapping[str, Mapping[str, Any]] | None = None,
+        id_map: Mapping[str, Mapping[str, Any]] | None = None,
         *,
-        dp_unavailable_reason: str | None = None,
-        gsis_crosswalk: Mapping[str, Mapping[str, Any]] | None = None,
+        id_map_unavailable_reason: str | None = None,
     ):
-        # sleeper_id -> row of data/gsis_crosswalk.csv (modules.gsis_id_crosswalk):
-        # exact-id or unique name+team+position matches only; null rows carry a reason.
-        self._xwalk = {str(k): v for k, v in (gsis_crosswalk or {}).items() if isinstance(v, Mapping)}
         self._dump = {str(k): v for k, v in (sleeper_dump or {}).items() if isinstance(v, Mapping)}
-        self._dp = {str(k): v for k, v in (dp_rows or {}).items() if isinstance(v, Mapping)}
-        self._dp_reason = dp_unavailable_reason if not self._dp else None
+        self._map = {str(k): v for k, v in (id_map or {}).items() if isinstance(v, Mapping)}
+        self._map_reason = id_map_unavailable_reason if not self._map else None
         self._owners: dict[tuple[str, str], set[str]] = {}
-        for name, (sleeper_key, dp_key) in ID_FIELDS.items():
+        for name, (sleeper_key, map_key) in ID_FIELDS.items():
             for sid, rec in self._dump.items():
                 value = _clean_id(rec.get(sleeper_key)) if sleeper_key else ""
                 if value:
                     self._owners.setdefault((name, value), set()).add(sid)
-            for sid, rec in self._dp.items():
-                value = _clean_id(rec.get(dp_key)) if dp_key else ""
+            for sid, rec in self._map.items():
+                value = _clean_id(rec.get(map_key)) if map_key else ""
                 if value:
                     self._owners.setdefault((name, value), set()).add(sid)
-        for sid, rec in self._xwalk.items():
-            value = _clean_id(rec.get("gsis_id"))
-            if value:
-                self._owners.setdefault(("gsis_id", value), set()).add(sid)
 
     def _field(self, name: str, sid: str) -> tuple[str | None, str | None, str | None]:
         """-> (value, source, reason)."""
 
-        sleeper_key, dp_key = ID_FIELDS[name]
+        sleeper_key, map_key = ID_FIELDS[name]
+        if not sleeper_key and not map_key:
+            return None, None, FANTASYPROS_REASON
         candidates: list[tuple[str, str]] = []
         if sleeper_key and sid in self._dump:
             value = _clean_id(self._dump[sid].get(sleeper_key))
             if value:
                 candidates.append((value, "sleeper_player_directory"))
-        if dp_key and sid in self._dp:
-            value = _clean_id(self._dp[sid].get(dp_key))
+        if map_key and sid in self._map:
+            value = _clean_id(self._map[sid].get(map_key))
             if value:
-                candidates.append((value, "dynastyprocess_db_playerids"))
-        if name == "gsis_id" and sid in self._xwalk:
-            value = _clean_id(self._xwalk[sid].get("gsis_id"))
-            if value:
-                candidates.append((value, "gsis_crosswalk"))
-            elif not candidates:
-                return None, None, "gsis_crosswalk:" + (_text(self._xwalk[sid].get("null_reason")) or "id_not_mapped")
+                candidates.append((value, "player_id_map"))
         if not candidates:
-            if dp_key and not sleeper_key and self._dp_reason:
-                return None, None, self._dp_reason
-            if sid not in self._dump and sid not in self._dp:
+            if self._map_reason and not sleeper_key:
+                return None, None, self._map_reason
+            if sid in self._map:
+                why = _map_reason_for(self._map[sid], map_key)
+                if why:
+                    return None, None, "player_id_map:" + why
+            if sid not in self._dump and sid not in self._map:
                 return None, None, "player_not_in_crosswalk_sources"
             return None, None, "id_not_mapped_in_sources"
         if len({v for v, _ in candidates}) > 1:

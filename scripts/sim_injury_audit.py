@@ -1,7 +1,7 @@
 """Injury audit on the committed real-history panel joined to nflverse weekly injury reports (read-only).
 
 The panel (the sim calibration panel file (``calibration/data/panel.json.gz``), read as plain JSON) says only whether a player played each
-week. nflverse ``injuries_<season>.csv`` (public; download into ``--inj-dir``, never committed, plus optional ids.csv from dynastyprocess/data db_playerids.csv for the sleeper_id -> gsis_id map) lists the weekly report
+week. nflverse ``injuries_<season>.csv`` (public; download into ``--inj-dir``, never committed, gsis ids come from the Sleeper dump plus our own data/player_id_map.csv) lists the weekly report
 status (Out / Doubtful / Questionable) so a missed game can be classed as injury-listed or unexplained (bench, rest,
 suspension, cut, or a long IR stay that left the weekly report). Joined through ``data/sleeper_players.json`` gsis_id.
 
@@ -35,7 +35,7 @@ def load(inj_dir: Path):
     rows = json.load(gzip.open(PANEL, "rt"))["rows"]
     sl = json.loads(SLEEPER.read_text())
     gsis = {str(pid): v.get("gsis_id") for pid, v in sl.items()}
-    ids = inj_dir / "ids.csv"  # dynastyprocess db_playerids.csv: sleeper_id -> gsis_id for retired / unmatched players
+    ids = SLEEPER.parent / "player_id_map.csv"  # our own id map: sleeper_id -> gsis_id for players the dump lacks
     if ids.exists():
         for r in csv.DictReader(open(ids)):
             if r["sleeper_id"] and r["gsis_id"] and not gsis.get(r["sleeper_id"]):

@@ -60,9 +60,10 @@ feed, trades and the adaptive advertising API (see "Change history").
 | `identity.player_id` / `ids.sleeper_id` | **Reliable** | Our id is the Sleeper id; every board player has one. |
 | `identity.name`, `team`, `position` | **Reliable** | From the public board (Sleeper directory). Team is the current Sleeper team. |
 | `ids.sportradar_id`, `ids.rotowire_id` | Reliable for active offense (about 99% / 92% in the committed Sleeper dump) | Sleeper's own dump. |
-| `ids.espn_id`, `ids.yahoo_id` | **Partial** (about 46% / 48% of active QB/RB/WR/TE in the Sleeper dump alone) | Sleeper's dump is sparse; DynastyProcess fills the rest only when its table is cached on the server. Null carries a reason. |
-| `ids.gsis_id` | **Partial** (about 31% of active QB/RB/WR/TE in the Sleeper dump alone) | Same. Rookies and recent additions are usually null. A null gsis also means the official injury report cannot be joined to the player, so that player cannot be `confirmed`. |
-| `ids.pfr_id`, `ids.fantasypros_id` | **Conditional** | Exist only in the DynastyProcess table; `null` with `dynastyprocess_id_table_not_cached_on_this_server` when that file is absent. Never in the Sleeper dump. |
+| `ids.espn_id`, `ids.yahoo_id` | **Partial** (about 46% / 48% of active QB/RB/WR/TE in the Sleeper dump alone) | Sleeper's dump is sparse; our own `data/player_id_map.csv` (Sleeper dump + nflverse rosters/players, rebuilt daily) fills the rest: about 97% / 63% of active QB/RB/WR/TE/K (espn / yahoo). Yahoo ids are mostly absent from nflverse. Null carries a reason. |
+| `ids.gsis_id` | **Reliable** (about 97% of active QB/RB/WR/TE/K via `data/player_id_map.csv`; about 31% in the Sleeper dump alone) | Same. Rookies and recent additions are usually null. A null gsis also means the official injury report cannot be joined to the player, so that player cannot be `confirmed`. |
+| `ids.pfr_id` | Reliable (about 97%) | From nflverse rosters/players via `data/player_id_map.csv`; `null` with `player_id_map_not_present_on_this_server` when that file is absent. Never in the Sleeper dump. |
+| `ids.fantasypros_id` | **Not available** | Always `null` with `fantasypros_id_not_in_our_id_sources`: neither Sleeper's dump nor nflverse carries it. The key is kept so clients do not break. |
 | `availability` from **Sleeper** status (`platform_status`) | Reliable as "what Sleeper shows now", **not verified** | `is_official: false`, `verified_at: null`. `observed_at` is when our 30-minute sync first recorded the designation (change log), not a last-checked time. |
 | `availability` from the **official NFL injury report** (`official_team_report`) | **Official but currently cannot prove freshness** | nflverse rows are the NFL's own weekly report, ingested Tue and Sat 15:30 UTC. Since 2025 nflverse no longer publishes `date_modified`, so `verified_at` / `source_published_at` are `null` and **nothing can be `auto_publish_eligible` from the real 2026 file today**. Also lags: Friday designations land on the Saturday run, so a mid-week alert has no official row yet. |
 | `availability` from **news headlines** | Reported only | Headline + URL + publish time from RSS; the article is never fetched. Never parsed into a designation. |
@@ -1962,17 +1963,18 @@ Existing fields keep their names, values and order; the new keys come after them
   "player_id": "100", "id_namespace": "sleeper",       // our id (the Sleeper id)
   "name": "...", "team": "...", "position": "...",
   "ids": {"sleeper_id", "gsis_id", "espn_id", "yahoo_id", "pfr_id", "fantasypros_id", "sportradar_id", "rotowire_id"},
-  "id_sources": {"gsis_id": "dynastyprocess_db_playerids+sleeper_player_directory", ...},   // only for non-null ids
+  "id_sources": {"gsis_id": "player_id_map+sleeper_player_directory", ...},   // only for non-null ids
   "ids_unavailable_reasons": {"gsis_id": "id_not_mapped_in_sources", ...}                     // only for null ids
 }
 ```
 
-Sources: Sleeper's own `players/nfl` dump, plus the DynastyProcess `db_playerids` table when it is cached
-on the server (the same file the ESPN import uses; never fetched during a request). A **null id means not
+Sources: Sleeper's own `players/nfl` dump, plus our own committed id map `data/player_id_map.csv`
+(`modules/player_id_map.py`, built daily by `scripts/build_player_id_map.py` from the Sleeper dump and the open
+nflverse `rosters`/`players` data; never fetched during a request). A **null id means not
 mapped**; an id is never guessed from a name. Reasons: `player_not_in_crosswalk_sources`,
 `id_not_mapped_in_sources`, `sources_disagree` (two sources give different ids: both dropped),
 `id_shared_by_multiple_players` (one platform id on several players: dropped), `gsis_malformed`,
-`dynastyprocess_id_table_not_cached_on_this_server` / `_unreadable` (for `pfr_id`, `fantasypros_id`).
+`player_id_map:<reason>` (the map's own reason for a null: `no_id_in_sources`, `sources_disagree`, `linked_records_disagree`, `id_shared_by_multiple_sleeper_ids`, `malformed`), `player_id_map_not_present_on_this_server` / `_unreadable` (for `pfr_id`), `fantasypros_id_not_in_our_id_sources`.
 
 #### `availability`
 
@@ -2487,21 +2489,22 @@ claims and are never eligible.
             "espn_id": "4000100",
             "yahoo_id": "31000",
             "pfr_id": "HurtAl00",
-            "fantasypros_id": "20100",
+            "fantasypros_id": null,
             "sportradar_id": "sr-100",
             "rotowire_id": "9100"
           },
           "id_sources": {
             "sleeper_id": "sleeper_player_directory",
-            "gsis_id": "dynastyprocess_db_playerids+sleeper_player_directory",
-            "espn_id": "dynastyprocess_db_playerids+sleeper_player_directory",
-            "yahoo_id": "dynastyprocess_db_playerids+sleeper_player_directory",
-            "pfr_id": "dynastyprocess_db_playerids",
-            "fantasypros_id": "dynastyprocess_db_playerids",
-            "sportradar_id": "sleeper_player_directory",
-            "rotowire_id": "sleeper_player_directory"
+            "gsis_id": "player_id_map+sleeper_player_directory",
+            "espn_id": "player_id_map+sleeper_player_directory",
+            "yahoo_id": "player_id_map+sleeper_player_directory",
+            "pfr_id": "player_id_map",
+            "sportradar_id": "player_id_map+sleeper_player_directory",
+            "rotowire_id": "player_id_map+sleeper_player_directory"
           },
-          "ids_unavailable_reasons": {}
+          "ids_unavailable_reasons": {
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources"
+          }
         },
         "availability": {
           "status": "Out",
@@ -2605,20 +2608,20 @@ claims and are never eligible.
               "espn_id": "4000101",
               "yahoo_id": "31001",
               "pfr_id": null,
-              "fantasypros_id": "20101",
+              "fantasypros_id": null,
               "sportradar_id": "sr-101",
               "rotowire_id": null
             },
             "id_sources": {
               "sleeper_id": "sleeper_player_directory",
-              "espn_id": "dynastyprocess_db_playerids",
-              "yahoo_id": "dynastyprocess_db_playerids+sleeper_player_directory",
-              "fantasypros_id": "dynastyprocess_db_playerids",
+              "espn_id": "player_id_map",
+              "yahoo_id": "player_id_map+sleeper_player_directory",
               "sportradar_id": "sleeper_player_directory"
             },
             "ids_unavailable_reasons": {
-              "gsis_id": "id_not_mapped_in_sources",
-              "pfr_id": "id_not_mapped_in_sources",
+              "gsis_id": "player_id_map:no_id_in_sources",
+              "pfr_id": "player_id_map:no_id_in_sources",
+              "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
               "rotowire_id": "id_not_mapped_in_sources"
             }
           },
@@ -2640,7 +2643,7 @@ claims and are never eligible.
             "source_published_at": null,
             "sources": [],
             "sources_not_available": {
-              "official_team_report": "official_report_join_blocked_gsis_id_unmapped:id_not_mapped_in_sources",
+              "official_team_report": "official_report_join_blocked_gsis_id_unmapped:player_id_map:no_id_in_sources",
               "news_report": "no_recent_availability_headline_matched_this_player"
             },
             "unavailable_reason": "No designation is on record from a source that applies to this week. The absence of a designation is not evidence the player is healthy.",
@@ -2683,7 +2686,7 @@ claims and are never eligible.
             "ids_unavailable_reasons": {
               "yahoo_id": "id_not_mapped_in_sources",
               "pfr_id": "id_not_mapped_in_sources",
-              "fantasypros_id": "id_not_mapped_in_sources",
+              "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
               "sportradar_id": "id_not_mapped_in_sources",
               "rotowire_id": "id_not_mapped_in_sources"
             }
@@ -3011,7 +3014,7 @@ claims and are never eligible.
             "espn_id": "id_not_mapped_in_sources",
             "yahoo_id": "id_not_mapped_in_sources",
             "pfr_id": "id_not_mapped_in_sources",
-            "fantasypros_id": "id_not_mapped_in_sources",
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
           }
@@ -3244,20 +3247,20 @@ claims and are never eligible.
             "espn_id": "4000101",
             "yahoo_id": "31001",
             "pfr_id": null,
-            "fantasypros_id": "20101",
+            "fantasypros_id": null,
             "sportradar_id": "sr-101",
             "rotowire_id": null
           },
           "id_sources": {
             "sleeper_id": "sleeper_player_directory",
-            "espn_id": "dynastyprocess_db_playerids",
-            "yahoo_id": "dynastyprocess_db_playerids+sleeper_player_directory",
-            "fantasypros_id": "dynastyprocess_db_playerids",
+            "espn_id": "player_id_map",
+            "yahoo_id": "player_id_map+sleeper_player_directory",
             "sportradar_id": "sleeper_player_directory"
           },
           "ids_unavailable_reasons": {
-            "gsis_id": "id_not_mapped_in_sources",
-            "pfr_id": "id_not_mapped_in_sources",
+            "gsis_id": "player_id_map:no_id_in_sources",
+            "pfr_id": "player_id_map:no_id_in_sources",
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "rotowire_id": "id_not_mapped_in_sources"
           }
         }
@@ -3343,7 +3346,7 @@ claims and are never eligible.
             "espn_id": "id_not_mapped_in_sources",
             "yahoo_id": "id_not_mapped_in_sources",
             "pfr_id": "id_not_mapped_in_sources",
-            "fantasypros_id": "id_not_mapped_in_sources",
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
           }
@@ -3461,7 +3464,7 @@ claims and are never eligible.
             "espn_id": "player_not_in_crosswalk_sources",
             "yahoo_id": "player_not_in_crosswalk_sources",
             "pfr_id": "player_not_in_crosswalk_sources",
-            "fantasypros_id": "player_not_in_crosswalk_sources",
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "player_not_in_crosswalk_sources",
             "rotowire_id": "player_not_in_crosswalk_sources"
           }
@@ -3573,7 +3576,7 @@ claims and are never eligible.
             "espn_id": "id_not_mapped_in_sources",
             "yahoo_id": "id_not_mapped_in_sources",
             "pfr_id": "id_not_mapped_in_sources",
-            "fantasypros_id": "id_not_mapped_in_sources",
+            "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
           }
@@ -3854,10 +3857,10 @@ secret or dependency is introduced.
   loaded while Sleeper events already showed week 12). When it lags, `freshness.weeks_behind` is positive and the
   claim week check blocks eligibility. Sunday-inactive designations have no official source.
 - No league-transaction feed (IR moves, activations, waivers) and no official game-day inactive list.
-- `gsis_id` is joined from Sleeper, DynastyProcess and nflverse rosters via exact ids or a unique name+team+position
-  match (`data/gsis_crosswalk.csv`, rebuilt daily; ~97% of active QB/RB/WR/TE/K); the rest are null with a reason.
-  `espn_id`, `yahoo_id` coverage is partial; `pfr_id` / `fantasypros_id` depend on the DynastyProcess
-  table being cached on the server.
+- `gsis_id` is joined from Sleeper and nflverse via exact ids or a unique name+team+position
+  match (`data/player_id_map.csv`, rebuilt daily; ~97% of active QB/RB/WR/TE/K); the rest are null with a reason.
+  `espn_id` (~97%), `pfr_id` (~97%) come from the same map; `yahoo_id` coverage is partial (~63%);
+  `fantasypros_id` is always null (not in our sources).
 - `/trades/interesting` items and the player-level routes (`projections`, `news`, `rating-history`,
   `background`, `week-result`, `recap`) do not carry the new `identity` block; `news` has its own `player_ids`
   (`sleeper`, `gsis`) block with the same null-with-reason rule.

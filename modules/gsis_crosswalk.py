@@ -2,10 +2,9 @@
 
 Source: Sleeper's own ``players/nfl`` dump (``data/sleeper_players.json``,
 the same public API the app already calls) carries a ``gsis_id`` for many
-players. No third-party file is downloaded: nflverse ``players`` and
-DynastyProcess ``db_playerids`` also carry GSIS ids, but their data licence is
-not clearly stated (see ``docs/news-evidence-scope-2026-10.md``), so they are
-deliberately NOT fetched here.
+players. No other file is downloaded here. The broader id map built from the
+Sleeper dump plus the open nflverse rosters/players data is
+``data/player_id_map.csv`` (``modules/player_id_map.py``).
 
 Rules (honest nulls, never guessed):
 * GSIS must match ``^00-\\d{7}$`` after whitespace trim.

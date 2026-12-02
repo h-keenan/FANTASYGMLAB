@@ -552,7 +552,7 @@ def _default_espn_crosswalk(sleeper_players: dict[str, Any]) -> dict[str, str]:
 
 # Indirection points for tests: the real factory hits ESPN's API, the real
 # frame reads data/players.db, the Sleeper dump reads data/sleeper_players.json
-# and the crosswalk fetches DynastyProcess's public player id table.
+# and the crosswalk reads our own data/player_id_map.csv.
 league_factory_provider: Callable[[], Callable[..., Any]] = _default_league_factory
 players_frame_provider: Callable[[], pd.DataFrame] = _default_players_frame
 sleeper_players_provider: Callable[[], dict[str, Any]] = _default_sleeper_players

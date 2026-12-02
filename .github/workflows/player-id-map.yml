@@ -1,0 +1,64 @@
+name: Player ID Map
+
+# Rebuilds data/player_id_map.csv, our own cross-platform player-id map, from sources
+# with clear terms only: Sleeper's public player dump (data/sleeper_players.json) and
+# nflverse's open rosters / players releases (CC BY 4.0, https://www.nflverse.com/).
+# Rules (exact id joins first, unique name+team+position only when no id links the
+# player, conflicts -> null with a reason): modules/player_id_map.py. Commits only
+# when the content changed; a failed fetch leaves the committed map untouched.
+# Same push model as injury-history-ingest.yml (built-in GITHUB_TOKEN, fast-forward
+# push to main, no new secrets). To pause: disable this workflow in the Actions tab.
+on:
+  schedule:
+    - cron: "40 9 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: player-id-map
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+      - name: Build and commit the player id map
+        env:
+          GITHUB_PUSH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO_SLUG: ${{ github.repository }}
+        run: python scripts/build_player_id_map.py --push
+      - name: Alert on build failure
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Player ID map build is failing"
+          body="Scheduled Player ID Map build failed: ${RUN_URL} ($(date -u +%FT%TZ)). The committed data/player_id_map.csv is left untouched."
+          num=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then
+            gh issue comment "$num" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
+      - name: Close alert issue after recovery
+        if: success() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for num in $(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search '"Player ID map build is failing" in:title' --json number --jq '.[].number'); do
+            gh issue close "$num" --repo "$GITHUB_REPOSITORY" --comment "Build succeeded again: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          done

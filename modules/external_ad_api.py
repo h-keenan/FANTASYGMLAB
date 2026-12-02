@@ -31,6 +31,7 @@ from typing import Any, Mapping, Sequence
 from urllib.parse import urlencode
 
 from modules import brand_identity, external_ad_evidence as EV, league_calendar, season_clock
+from modules import player_id_map as PM
 from modules.coerce import float_nan_to_none as _num
 
 CONTRACT_VERSION = "ad-api-v1"
@@ -1389,7 +1390,6 @@ def load_rating_snapshots(days: int) -> dict[str, Any]:
 # --------------------------------------------------------------------------
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-DP_IDS_CACHE = "data/dynastyprocess_playerids.csv"
 NEWS_LOOKBACK_HOURS = 48
 NEWS_MAX_PAGES = 5
 
@@ -1416,10 +1416,9 @@ def _cached(path: Path, build: Any) -> Any:
 
 
 def load_identity_sources() -> tuple[Mapping[str, Any], dict[str, dict[str, str]], str | None]:
-    """(Sleeper dump, DynastyProcess rows keyed by sleeper id, reason the DP table is missing).
+    """(Sleeper dump, our id map rows keyed by sleeper id, reason the id map is unusable).
 
-    Disk reads only; the DynastyProcess table is the same cached file the ESPN
-    import uses and is never fetched from a request."""
+    Disk reads only: the committed data/player_id_map.csv (scripts/build_player_id_map.py)."""
 
     dump: Mapping[str, Any] = {}
     try:
@@ -1428,27 +1427,14 @@ def load_identity_sources() -> tuple[Mapping[str, Any], dict[str, dict[str, str]
         dump = _cached(_REPO_ROOT / sleeper.PLAYERS_CACHE_PATH, lambda p: sleeper.load_cached_players_disk(str(p))[0] or {})
     except Exception:
         dump = {}
-    path = _REPO_ROOT / DP_IDS_CACHE
-
-    def _read(p: Path) -> dict[str, dict[str, str]]:
-        import pandas as pd
-
-        header = pd.read_csv(p, nrows=0).columns
-        cols = [c for c in EV.DP_COLUMNS if c in header]
-        if "sleeper_id" not in cols:
-            return {}
-        frame = pd.read_csv(p, usecols=cols, dtype=str, keep_default_na=False)
-        frame = frame[frame["sleeper_id"].str.strip() != ""]
-        frame = frame.drop_duplicates(subset="sleeper_id", keep=False)  # a sleeper id listed twice is ambiguous
-        return {str(r["sleeper_id"]).strip(): {k: v for k, v in r.items()} for r in frame.to_dict("records")}
-
+    path = _REPO_ROOT / PM.MAP_PATH
     if not path.exists():
-        return dump, {}, "dynastyprocess_id_table_not_cached_on_this_server"
+        return dump, {}, "player_id_map_not_present_on_this_server"
     try:
-        rows = _cached(path, _read)
+        rows = _cached(path, lambda p: PM.read_map(p))
     except Exception:
-        return dump, {}, "dynastyprocess_id_table_unreadable"
-    return dump, rows, (None if rows else "dynastyprocess_id_table_has_no_usable_rows")
+        return dump, {}, "player_id_map_unreadable"
+    return dump, rows, (None if rows else "player_id_map_has_no_usable_rows")
 
 
 def load_official_reports(season: int) -> tuple[list[dict[str, str]], str | None]:
@@ -1473,12 +1459,6 @@ def load_official_status(season: int) -> Mapping[str, Any] | None:
 
     data = _cached(R.status_path(_REPO_ROOT), R.read_status)
     return data if data and data.get("season") == season else None
-
-
-def load_gsis_crosswalk() -> dict[str, dict[str, str]]:
-    from modules import gsis_id_crosswalk as X
-
-    return _cached(_REPO_ROOT / X.CROSSWALK_PATH, X.read_crosswalk)
 
 
 def load_status_events(season: int) -> tuple[list[dict[str, str]], str | None]:
@@ -1538,10 +1518,10 @@ def load_news_reports(db_path: str, now: datetime) -> tuple[dict[str, list[dict[
 def load_evidence_context(
     db_path: str, now: datetime, clock: Mapping[str, Any], *, season: int | None = None, week: int | None = None, identity_only: bool = False
 ) -> "EV.EvidenceContext":
-    dump, dp_rows, dp_reason = load_identity_sources()
+    dump, id_map_rows, id_map_reason = load_identity_sources()
     ctx = EV.EvidenceContext(
         now=now, clock_season=clock.get("season"), clock_week=clock.get("week"), clock_phase=clock.get("phase"),
-        identity=EV.IdentityResolver(dump, dp_rows, dp_unavailable_reason=dp_reason, gsis_crosswalk=load_gsis_crosswalk()),
+        identity=EV.IdentityResolver(dump, id_map_rows, id_map_unavailable_reason=id_map_reason),
     )
     if identity_only:
         return ctx

@@ -34,7 +34,7 @@ a separate output, not the weekly point estimate.
 Data (throwaway cache, nothing committed): nflverse `injuries_<season>.csv` (final weekly report;
 `report_status` and `practice_status`), nflverse `depth_charts_<season>.csv` (weekly files 2021-24;
 daily snapshots 2025+, the latest snapshot on or before the week's Thursday is used), and
-Sleeper-to-GSIS ids from the dynastyprocess `db_playerids` table (fallback `data/sleeper_players.json`).
+Sleeper-to-GSIS ids from our own `data/player_id_map.csv` (fallback `data/sleeper_players.json`).
 Scoring is on players who played (as in v3), so injury signals measure "how does he do **given** he
 plays".
 
