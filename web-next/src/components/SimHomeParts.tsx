@@ -20,6 +20,8 @@ import {
   type SimThisWeekModel,
 } from "@/lib/simHomeView";
 import { SimAchievementBadge } from "@/components/SimAchievements";
+import { SimRaceBlock } from "@/components/SimArcParts";
+import type { SimArc } from "@/lib/simGame";
 import { simAchievementColor } from "@/lib/simAchievements";
 
 /** The glass card every identity-home block sits on (existing `glass-surface` token; no new surface). */
@@ -220,8 +222,8 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: 
 // Season arc and milestone
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Current standing and the margin over the playoff cut. The engine keeps no per-week rank history for Home, so no history line is drawn. */
-export function SimArcCard({ model, onOpen }: { model: SimArcModel; onOpen: () => void }) {
+/** Current standing, the margin over the playoff cut and (when the engine has two stored weeks) the rank-by-week race. Tap opens the full arc. */
+export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: SimArc | null; onOpen: () => void }) {
   if (model.rank == null && !model.line) return null;
   return (
     <section className={CARD} aria-label="Season arc" data-testid="sim-season-arc">
@@ -235,8 +237,9 @@ export function SimArcCard({ model, onOpen }: { model: SimArcModel; onOpen: () =
           <Delta value={model.rankDelta} hideFlat label={model.rankDelta != null && model.rankDelta !== 0 ? (Math.abs(model.rankDelta) === 1 ? "spot" : "spots") : undefined} testId="sim-arc-delta" />
         </span>
         <span className="min-w-0 pb-1 text-right text-sm" style={{ color: "var(--color-text-secondary)" }}>{model.line}</span>
-        <span className="sr-only">. Open standings</span>
+        <span className="sr-only">. Open the season arc</span>
       </button>
+      {arc ? <SimRaceBlock arc={arc} /> : null}
     </section>
   );
 }
@@ -251,6 +254,7 @@ export function SimMilestoneCard({ model }: { model: SimMilestoneModel }) {
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color }}>{model.eyebrow}</span>
         <span className="break-words text-title-sm font-extrabold leading-tight">{model.name}</span>
         {model.next ? <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{model.next}</span> : null}
+        {model.nextPct != null ? <SimProgressBar done={model.nextPct} total={100} tone="accent" label={`${Math.round(model.nextPct)}% of the way to the next badge`} /> : null}
       </div>
     </section>
   );

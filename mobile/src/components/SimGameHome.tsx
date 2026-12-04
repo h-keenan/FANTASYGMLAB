@@ -11,6 +11,7 @@ import SimGlyph from './SimGlyph';
 import { SimMoreNote } from './SimMoreNote';
 import { MatchupHeroCard } from './MatchupModule';
 import { simMatchupCardModel } from '../lib/matchupModules';
+import { SimSeasonArcBody } from './SimArcParts';
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
 import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
 import CompactModule from './CompactModule';
@@ -67,6 +68,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [matchupOpen, setMatchupOpen] = useState(false);
+  const [arcOpen, setArcOpen] = useState(false);
   const [claiming, setClaiming] = useState<{ player: SimGamePlayer; roster: SimGamePlayer[] } | null>(null);
   const teamId = ctx.game.you?.team_id;
 
@@ -160,7 +162,12 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
         </SimSheet>
       ) : null}
       <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onFull={() => onTab('league')} />
-      {arc ? <SimArcCard model={arc} onOpen={() => onTab('league')} /> : null}
+      {arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab('league'))} /> : null}
+      {arcOpen && home.arc ? (
+        <SimSheet title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} onClose={() => setArcOpen(false)}>
+          <SimSeasonArcBody arc={home.arc} youName={youName} youId={teamId} onOpenPlayer={ctx.openPlayer} />
+        </SimSheet>
+      ) : null}
       {milestone ? <SimMilestoneCard model={milestone} /> : null}
       <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />
       <SimReservesStrip home={home} onTab={onTab} />

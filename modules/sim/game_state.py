@@ -95,6 +95,13 @@ class GameState:
         self.manual_lineup_week = 0
         # wrapped_v 1+: the projection shown going into each week, {pid: {"week": proj}}. Inert (and out of the digest) while empty.
         self.proj_hist: dict[str, dict[str, float]] = {}
+        # Phase-2 history (display only, never part of the digest, absent in an old checkpoint = empty): the weekly awards,
+        # [{"season_no", "week", "items": [...]}] (newest last, capped), and the user's head-to-head record against each team across
+        # seasons, {tid: {"w","l","t","pf","pa","closest": [margin, season_no, week] | None, "last": [season_no, week, yours, theirs]}},
+        # with ``h2h_since`` the {"season_no", "week"} it started being recorded from (earlier games are honestly not counted).
+        self.awards: list[dict[str, Any]] = []
+        self.h2h_user: dict[str, dict[str, Any]] = {}
+        self.h2h_since: dict[str, int] | None = None
 
     # --------------------------------------------------------------- views
 
@@ -181,6 +188,8 @@ class GameState:
         for key in ("pick_owner", "created_picks", "spent_picks", "seasons", "rookie_log", "retired", "role_hist", "proj_hist", "block", "rules", "out_kind", "posture"):
             if not raw[key]:
                 del raw[key]
+        for key in ("awards", "h2h_user", "h2h_since"):  # display history: left out always, so a save keeps its fingerprint whether or not it has any
+            del raw[key]
         if raw["auto_manage"] is None:
             del raw["auto_manage"]
         if not raw["manual_lineup_week"]:
@@ -211,9 +220,10 @@ def _plain_player(p: Any) -> Any:
 def _digest_recap(rc: dict[str, Any]) -> dict[str, Any]:
     """A recap without its display-only fields (see ``GameState.digest``)."""
     out = dict(rc)
+    out.pop("awards", None)  # phase 2: the week's awards (kept in ``state.awards``) and the pre-week win chance below
     g = rc.get("your_game")
     if isinstance(g, dict):
-        g = dict(g)
+        g = {k: v for k, v in g.items() if k != "win_prob"}
         for part in ("starters", "bench", "opp_starters"):
             if g.get(part):
                 g[part] = [{**{k: v for k, v in r.items() if k not in _DISPLAY_ROW_KEYS}, **({"player": _plain_player(r["player"])} if "player" in r else {})} for r in g[part]]
@@ -498,6 +508,7 @@ def _week_scored(state, snap, week, p):
         if state.out[pid] <= 0:
             del state.out[pid]
             state.out_kind.pop(pid, None)
+    _record_user_h2h(state, snap, week, games)
     if kind == "regular":
         _record_games(state, games)
     else:
@@ -526,6 +537,30 @@ def _record_games(state: GameState, games: Iterable[Mapping[str, Any]]) -> None:
             rec["wlt".index(r)] += 1
             s = state.streak[me]
             state.streak[me] = (s[0] + str(int(s[1:] or 0) + 1)) if s and s[0] == r.upper() else r.upper() + "1"
+
+
+from modules.sim.game_awards import MAX_AWARD_WEEKS  # noqa: E402
+
+
+def _record_user_h2h(state: GameState, snap: GameSnapshot, week: int, games: Iterable[Mapping[str, Any]]) -> None:
+    """The user's head-to-head against each team across seasons, playoffs included. Recorded from the first week this runs."""
+
+    user = snap.user_team.tid
+    for g in games:
+        if user not in (g["home"], g["away"]):
+            continue
+        mine, theirs = (float(g["home_pts"]), float(g["away_pts"])) if g["home"] == user else (float(g["away_pts"]), float(g["home_pts"]))
+        opp = g["away"] if g["home"] == user else g["home"]
+        if state.h2h_since is None:
+            state.h2h_since = {"season_no": state.season_no, "week": week}
+        row = state.h2h_user.setdefault(opp, {"w": 0, "l": 0, "t": 0, "pf": 0.0, "pa": 0.0, "closest": None, "last": None})
+        row["wlt"[0 if mine > theirs + 1e-9 else 1 if mine < theirs - 1e-9 else 2]] += 1
+        row["pf"] = round(row["pf"] + mine, 2)
+        row["pa"] = round(row["pa"] + theirs, 2)
+        margin = round(abs(mine - theirs), 1)
+        if row["closest"] is None or margin < row["closest"][0]:
+            row["closest"] = [margin, state.season_no, week]
+        row["last"] = [state.season_no, week, round(mine, 1), round(theirs, 1)]
 
 
 def _result(hs: float, aws: float) -> str:
@@ -665,6 +700,9 @@ def _posture(state, snap, week, p):
 
 def _week_advanced(state, snap, week, p):
     state.recaps[str(p["week"])] = p["recap"]
+    if p.get("awards"):
+        state.awards.append({"season_no": state.season_no, "week": int(p["week"]), "items": copy.deepcopy(p["awards"])})
+        del state.awards[:-MAX_AWARD_WEEKS]
     state.week = int(p["next_week"])
     state.claims = []
     state.offer_keys = []

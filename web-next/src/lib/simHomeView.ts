@@ -402,6 +402,8 @@ export interface SimMilestoneModel {
   rarity: SimAchievement["rarity"];
   unlocked: boolean;
   achievement: SimAchievement;
+  /** How far along the next badge is (0 to 100) for the progress bar; null when none is in progress. */
+  nextPct: number | null;
 }
 
 /** The newest unlocked badge (with the closest locked one as "Next"), or, with none unlocked, the locked badge nearest to done. */
@@ -415,9 +417,9 @@ export function simMilestoneModel(payload: SimAchievementsPayload | null | undef
   const rarityWord = (r: SimAchievement["rarity"]) => (r === "epic" ? "Epic" : r === "rare" ? "Rare" : "Common");
   if (unlocked[0]) {
     const a = unlocked[0];
-    return { eyebrow: `New milestone · ${rarityWord(a.rarity)}`, name: a.name, next: nextLine, rarity: a.rarity, unlocked: true, achievement: a };
+    return { eyebrow: `New milestone · ${rarityWord(a.rarity)}`, name: a.name, next: nextLine, rarity: a.rarity, unlocked: true, achievement: a, nextPct: nextAch ? simAchievementProgressPct(nextAch.progress) : null };
   }
-  if (nextAch) return { eyebrow: `Next milestone · ${rarityWord(nextAch.rarity)}`, name: nextAch.name, next: nextAch.progress?.text ?? null, rarity: nextAch.rarity, unlocked: false, achievement: nextAch };
+  if (nextAch) return { eyebrow: `Next milestone · ${rarityWord(nextAch.rarity)}`, name: nextAch.name, next: nextAch.progress?.text ?? null, rarity: nextAch.rarity, unlocked: false, achievement: nextAch, nextPct: simAchievementProgressPct(nextAch.progress) };
   return null;
 }
 

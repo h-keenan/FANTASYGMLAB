@@ -205,7 +205,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
     <SimFold
       id="home.injuries"
       glyph="injury"
-      tone={list.length ? "danger" : "muted"}
+      tone={list.length ? "warning" : "muted"}
       title="Injury report"
       parts={simInjuryParts(list)}
     >
@@ -219,7 +219,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
                 <SimPlayerChip player={i.player} size={28} />
               </div>
               <span className="flex shrink-0 flex-col items-end gap-1">
-                <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="danger" />
+                <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="warning" />
                 <span className="text-caption" style={{ color: i.starting ? "var(--color-warning)" : "var(--color-text-muted)" }}>{i.starting ? "In your lineup" : i.note}</span>
               </span>
             </li>
@@ -235,7 +235,7 @@ export function SimStandingsCard({ standings, onTab }: { standings: SimHomeRespo
   if (!standings) return null;
   const rows = simStandingsWindow(standings.rows, 6);
   const margin = simMarginLine(standings);
-  const mTone = standings.margin == null ? "var(--color-text-secondary)" : standings.margin >= 0 ? "var(--color-success)" : "var(--color-danger)";
+  const mTone = standings.margin == null ? "var(--color-text-secondary)" : standings.margin >= 0 ? "var(--color-success)" : "var(--color-warning)";
   return (
     <SimFold
       id="home.standings"

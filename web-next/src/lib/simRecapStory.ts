@@ -6,7 +6,7 @@ import type { SimGamePlayer, SimRecapScore, SimRecapStarter, SimWeekRecap } from
 
 export const STORY_ITEMS = 3;
 
-export type SimRecapPageKey = "result" | "achievements" | "matchup" | "injuries" | "league" | "standings" | "season" | "next";
+export type SimRecapPageKey = "result" | "achievements" | "awards" | "matchup" | "injuries" | "league" | "standings" | "season" | "next";
 
 export interface SimRecapFacts {
   youId?: string | null;
@@ -33,6 +33,7 @@ export function simRecapPageKeys(recap: SimWeekRecap, facts: SimRecapFacts): Sim
   const keys: SimRecapPageKey[] = ["result"];
   // (inline, not imported: the app runs these libs under node:test, which needs no runtime import between twins)
   if (recap.achievements && (recap.achievements.new.length > 0 || recap.achievements.milestones.length > 0)) keys.push("achievements");
+  if (recap.kind === "regular" && (recap.awards ?? []).length > 0) keys.push("awards");
   if (recap.your_game && recap.your_game.result !== "bye" && recap.your_game.starters.length > 0) keys.push("matchup");
   const hurt = (recap.injuries ?? []).length > 0;
   const flagged = (recap.your_game?.starters ?? []).some((s) => s.flag != null);
@@ -295,6 +296,8 @@ export function simRecapPageTitle(key: SimRecapPageKey, recap: SimWeekRecap, opt
     }
     case "achievements":
       return { eyebrow, title: "Achievement Unlocked", subtitle: null };
+    case "awards":
+      return { eyebrow, title: "Weekly Awards", subtitle: `Week ${recap.week}` };
     case "matchup":
       return { eyebrow, title: "How You Scored", subtitle: g && g.optimal_pts != null ? `Best possible lineup: ${fmt(g.optimal_pts)}` : null };
     case "injuries":

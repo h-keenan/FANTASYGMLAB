@@ -1,7 +1,12 @@
 "use client";
 
 import { SimWeekStamp } from "@/components/SimMoments";
-import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
+
+import { SimAwardsList, SimRivalryCard } from "@/components/SimArcParts";
+import { SimGameDayRows } from "@/components/SimGameDay";
+import { api } from "@/lib/api";
+import type { SimArc } from "@/lib/simGame";
 
 import { Button } from "@/components/Button";
 import { CountUp, Confetti, MotionIn } from "@/components/Motion";
@@ -43,6 +48,7 @@ import {
 const KICKER: Record<SimRecapPageKey, string> = {
   result: "Result",
   achievements: "Achievement unlocked",
+  awards: "Weekly awards",
   matchup: "Matchup breakdown",
   injuries: "Injuries and lineup",
   league: "Around the league",
@@ -104,7 +110,7 @@ const gradeStat = (player: SimGamePlayer | null | undefined) => {
 /** One standings row: rank (or seed), logo + name, record, PF and the movement since last week. */
 function StandingsRow({ row }: { row: SimStandingsRow }) {
   const text = simMovementText(row.delta);
-  const tone = row.delta == null || row.delta === 0 ? "var(--color-text-muted)" : row.delta > 0 ? "var(--color-success)" : "var(--color-danger)";
+  const tone = row.delta == null || row.delta === 0 ? "var(--color-text-muted)" : row.delta > 0 ? "var(--color-success)" : "var(--color-warning)";
   return (
     <li className="ui-recap-standing" data-status={row.status} data-you={row.isYou ? "true" : undefined} data-testid="recap-standing-row">
       <span className="ui-recap-standing-rank">{row.rank}</span>
@@ -177,6 +183,21 @@ export function SimWeekRecapStory({
 }) {
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
+  // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
+  const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
+  const wantsRivalry = (recap.awards ?? []).length > 0;
+  useEffect(() => {
+    if (!wantsRivalry) return undefined;
+    let cancelled = false;
+    Promise.resolve(api.getSimHome(ctx.gameId))
+      .then((body) => {
+        if (!cancelled && body && !body.reason && body.arc) setArcForRivalry(body.arc);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsRivalry, ctx.gameId, recap.week]);
   const facts = useMemo(() => recapFacts(recap, ctx), [recap, ctx]);
   const keys = useMemo(() => simRecapPageKeys(recap, facts), [recap, facts]);
   const last = index + 1 >= total;
@@ -239,10 +260,21 @@ export function SimWeekRecapStory({
           </HeroZone>
           {result.kind === "game" ? (
             <div className="ui-recap-rows">
-              {result.best ? performer("Best performer", result.best, ctx, "var(--color-success)") : null}
-              {result.worst ? performer("Worst performer", result.worst, ctx, "var(--color-danger)") : null}
+              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} />
+              {result.worst ? performer("Lowest scorer", result.worst, ctx, "var(--color-warning)") : null}
             </div>
           ) : null}
+        </Page>
+      );
+    }
+    if (key === "awards") {
+      return (
+        <Page tone="premium">
+          <HeroZone>
+            <p className="ui-recap-headline" style={{ color: "var(--color-premium)" }} data-testid="recap-awards-headline">{`Week ${recap.week} awards`}</p>
+          </HeroZone>
+          <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
+          {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} /> : null}
         </Page>
       );
     }
@@ -325,17 +357,17 @@ export function SimWeekRecapStory({
       const hero = m.yours > 0 ? `${m.yours}` : m.items.length > 0 ? `${m.items.length} hurt` : `${facts.lineupWarnings}`;
       const bad = m.yours > 0 || facts.lineupWarnings > 0;
       return (
-        <Page tone={bad ? "danger" : "accent"}>
+        <Page tone={bad ? "warning" : "accent"}>
           <HeroZone>
-            <Hero value={hero} caption={m.yours > 0 ? "of your players got hurt" : m.items.length > 0 ? "injuries around the league" : "lineup issues to fix"} color={bad ? "var(--color-danger)" : undefined} />
+            <Hero value={hero} caption={m.yours > 0 ? "of your players got hurt" : m.items.length > 0 ? "injuries around the league" : "lineup issues to fix"} color={bad ? "var(--color-warning)" : undefined} />
           </HeroZone>
           <ul className="ui-recap-rows">
             {m.items.map((inj, i) => (
               <MotionIn key={i} as="li" index={i} count={m.items.length}>
-                <div className="ui-recap-fact" style={{ "--accent": inj.is_yours ? "var(--color-danger)" : "var(--color-border-strong)" } as CSSProperties}>
+                <div className="ui-recap-fact" style={{ "--accent": inj.is_yours ? "var(--color-warning)" : "var(--color-border-strong)" } as CSSProperties}>
                   {/* ONE marker per player: the chip says OUT, the trailing text only how long. */}
                   <SimPlayerChip player={{ ...inj.player, status: "out", out_weeks: inj.weeks, injury: inj.injury }} onOpen={ctx.openPlayer} />
-                  <span className="shrink-0 text-xs font-bold" style={{ color: inj.is_yours ? "var(--color-danger)" : "var(--color-text-secondary)" }}>{inj.detail}</span>
+                  <span className="shrink-0 text-xs font-bold" style={{ color: inj.is_yours ? "var(--color-warning)" : "var(--color-text-secondary)" }}>{inj.detail}</span>
                 </div>
               </MotionIn>
             ))}
@@ -354,14 +386,14 @@ export function SimWeekRecapStory({
             <Hero value={h.hero?.value ? <CountUp value={Number(h.hero.value)} /> : ""} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color="var(--color-success)" />
             {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" label /> : null}
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: "Around the league", rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === "closest" ? ("warning" as const) : it.key === "blowout" ? ("danger" as const) : undefined }))) })} />
+          <RecapCard model={recapCardModel({ kicker: "Around the league", rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === "closest" ? ("warning" as const) : it.key === "blowout" ? ("warning" as const) : undefined }))) })} />
         </Page>
       );
     }
     if (key === "standings") {
       const m = simRecapStandingsModel(recap, facts);
       const you = m.you;
-      const moveColor = !you || you.delta == null || you.delta === 0 ? "var(--color-text-muted)" : you.delta > 0 ? "var(--color-success)" : "var(--color-danger)";
+      const moveColor = !you || you.delta == null || you.delta === 0 ? "var(--color-text-muted)" : you.delta > 0 ? "var(--color-success)" : "var(--color-warning)";
       return (
         <Page tone={you && you.seed != null ? "success" : "accent"}>
           <HeroZone>

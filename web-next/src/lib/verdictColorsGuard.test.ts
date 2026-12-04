@@ -113,4 +113,20 @@ describe("verdict colour guard", () => {
     // Position colours (TE is orange-red-adjacent in light) are not a tier / grade / team token.
     expect(tokens("mobile/src/theme.ts", "  TE: '#C2410C',")).toHaveLength(0);
   });
+
+  it("flags a red sim team crest colour (phase 2 red cleanup)", () => {
+    const scan = (text: string) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["-e", `import(${JSON.stringify(script)}).then((m) => console.log(JSON.stringify(m.scanTokenText("web-next/src/lib/simCrest.ts", ${JSON.stringify(text)}))))`],
+          { encoding: "utf8" },
+        ),
+      ) as string[];
+    expect(scan('  ["#b91c1c", "#f8fafc"],')).toHaveLength(1); // the old red "S" crest
+    expect(scan('  ["#c2410c", "#1e293b"],')).toHaveLength(1); // the old orange-red "A" crest
+    expect(scan('  ["#9f1239", "#fda4af"],')).toHaveLength(1);
+    expect(scan('  ["#b0788c", "#f8fafc"],')).toHaveLength(0); // dusty rose
+    expect(scan('  ["#b7791f", "#1e293b"],')).toHaveLength(0); // amber
+  });
 });
