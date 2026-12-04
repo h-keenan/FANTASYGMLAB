@@ -8,6 +8,9 @@ import AnimatedCard from './AnimatedCard';
 import AdpLine, { AdpCredit } from './AdpLine';
 import { adpContext } from '../lib/adpPresentation';
 import AppText from './AppText';
+import { AdpDetailLine, AdpFaceSignals } from './AdpSignals';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { adpSignals, mySlotLabel, teamValueLine } from '../lib/dataSurface';
 import CompactModule from './CompactModule';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SkeletonList } from './Skeleton';
@@ -344,6 +347,7 @@ function DraftBoard({
     state.league_settings.qb_format,
     state.league_settings.league_format,
     state.score_label,
+    mySlotLabel(state.my_slot),
   ].filter(Boolean);
 
   return (
@@ -539,6 +543,7 @@ function RecommendationCard({
         <ToneBadge label={rec.recommendation_role} color={colors.accent} size="xs" />
         {!primary ? <ToneBadge label={`${rec.confidence} confidence`} color={colors.textSecondary} size="xs" /> : null}
         {rec.position_need_impact ? <ToneBadge label={rec.position_need_impact} color={colors.success} size="xs" /> : null}
+        {primary ? <AdpFaceSignals signals={adpSignals(rec)} /> : null}
       </View>
       {primary ? (
         <View style={styles.recDetail}>
@@ -554,6 +559,7 @@ function RecommendationCard({
             />
           ) : null}
           {rec.adp_read ? <AppText style={styles.muted}>{rec.adp_read}</AppText> : null}
+          <AdpDetailLine signals={adpSignals(rec)} />
           <AppText style={styles.muted}>Confidence: {rec.confidence}</AppText>
           {(rec.context_notes ?? []).map((note) => (
             <AppText key={note} style={styles.muted}>
@@ -633,6 +639,11 @@ function RankingsBoard({
                   onPress={() => onOpen(row)}
                   showDivider={false}
                 />
+                {adpSignals(row)?.verdict || adpSignals(row)?.riser != null ? (
+                  <View style={styles.adpFace}>
+                    <AdpFaceSignals signals={adpSignals(row)} />
+                  </View>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityState={{ expanded: open }}
@@ -646,6 +657,7 @@ function RankingsBoard({
                 </Pressable>
                 <Collapse open={open}>
                   <View style={styles.breakdown}>
+                    <AdpDetailLine signals={adpSignals(row)} />
                     <View style={styles.chipRow}>
                       {SCORE_BREAKDOWN_FIELDS.map(({ key, label }) => (
                         <ToneBadge
@@ -686,9 +698,13 @@ function TeamRankingRow({
   styles: Styles;
   colors: ThemeColors;
 }) {
-  const moveColor = row.movement >= 2 ? colors.success : row.movement <= -2 ? colors.danger : colors.textTertiary;
-  return (
-    <View style={[styles.teamRow, row.is_mine && styles.mineBg, !last && styles.divider]}>
+  const [open, setOpen] = useState(false);
+  const moveColor = row.movement >= 2 ? colors.success : row.movement <= -2 ? colors.deltaDown : colors.textTertiary;
+  const valueLine = teamValueLine(row);
+  const hasTop = Boolean(row.top_player_id && row.top_player && row.top_player !== 'No players yet');
+  const expandable = hasTop || valueLine !== null;
+  const face = (
+    <View style={styles.teamRow}>
       <AppText style={styles.rank}>#{row.team_rank}</AppText>
       <View style={styles.flex}>
         <View style={styles.nameLine}>
@@ -705,12 +721,33 @@ function TeamRankingRow({
         <AppText style={styles.muted}>{row.pick_count} picks</AppText>
         <AppText style={[styles.move, { color: moveColor }]}>{movementGlyph(row.movement)}</AppText>
       </View>
+      {expandable ? <AppText style={styles.muted}>{open ? '\u25B4' : '\u25BE'}</AppText> : null}
+    </View>
+  );
+  return (
+    <View style={[row.is_mine && styles.mineBg, !last && styles.divider]} testID="team-ranking-row">
+      {expandable ? (
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${row.team_name}: ${open ? 'hide' : 'show'} roster value`} onPress={() => setOpen((v) => !v)}>
+          {face}
+        </Pressable>
+      ) : (
+        face
+      )}
+      <Collapse open={open}>
+        <View style={styles.teamDetail} testID="team-row-detail">
+          {hasTop ? <PlayerAvatarSlot player={{ id: row.top_player_id, name: row.top_player }} tier="dense" nonInteractive="the team row opens the roster value" /> : null}
+          {hasTop ? <AppText style={[styles.muted, { fontWeight: '700' }]}>{row.top_player}</AppText> : null}
+          {valueLine ? <AppText style={styles.muted}>{valueLine}</AppText> : null}
+        </View>
+      </Collapse>
     </View>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    adpFace: { paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+    teamDetail: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
     content: { gap: spacing.lg },
     center: { alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
     flex: { flex: 1 },

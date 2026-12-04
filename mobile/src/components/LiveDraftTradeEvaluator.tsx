@@ -125,6 +125,9 @@ interface EvaluatorResult {
   receive: LiveDraftTradeAsset[];
   delta: number;
   verdict: string;
+  /** Each side's total value; null on an older server (no total is drawn). */
+  sendTotal: number | null;
+  receiveTotal: number | null;
 }
 
 export default function LiveDraftTradeEvaluator({
@@ -223,6 +226,8 @@ export default function LiveDraftTradeEvaluator({
           receive: response.receive_assets ?? [],
           delta: response.delta ?? 0,
           verdict: response.verdict ?? 'Fair',
+          sendTotal: typeof response.send_total === 'number' ? response.send_total : null,
+          receiveTotal: typeof response.receive_total === 'number' ? response.receive_total : null,
         });
       }
     } catch (err) {
@@ -335,10 +340,12 @@ export default function LiveDraftTradeEvaluator({
 
               {result ? (
                 <View style={styles.resultBox}>
-                  <AppText style={[styles.sideTitle, { color: colors.danger }]}>You send</AppText>
+                  <AppText style={[styles.sideTitle, { color: colors.textTertiary }]}>
+                    You send{result.sendTotal !== null ? ` \u00b7 ${Math.round(result.sendTotal).toLocaleString()}` : ''}
+                  </AppText>
                   <AssetList assets={result.send} styles={styles} />
                   <AppText style={[styles.sideTitle, { color: colors.success, marginTop: spacing.md }]}>
-                    You receive
+                    You receive{result.receiveTotal !== null ? ` \u00b7 ${Math.round(result.receiveTotal).toLocaleString()}` : ''}
                   </AppText>
                   <AssetList assets={result.receive} styles={styles} />
                   <View style={styles.verdictRow}>

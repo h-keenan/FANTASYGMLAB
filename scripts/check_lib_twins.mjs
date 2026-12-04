@@ -61,6 +61,7 @@ export const IDENTICAL = [
   "gmPlanHeader.ts",
   "computedSurface.ts",
   "dataSurface.ts",
+  "leagueRecapsPresentation.ts",
   "gmTargetsPresentation.ts",
   "tradeIdeaPick.ts",
   "trackRecordView.ts",
