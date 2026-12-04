@@ -102,6 +102,13 @@ describe("axes", () => {
     const s = prepareSeries([row(1, 97), row(2, 98), row(3, 99), row(4, 98)], { yPad: 3, clamp: [0, 99] });
     expect(s.yDomain[1]).toBeLessThanOrEqual(99);
   });
+  it("a clamped domain always contains every point, even when the clamp end is off the tick grid", () => {
+    // Ja'Marr Chase shape: 90..99. Step 5 gives ticks 90, 95; the domain must still reach 99 or the line plots above the chart.
+    const s = prepareSeries([row(1, 91), row(2, 94), row(3, 99), row(4, 97)], { yPad: 3, clamp: [0, 99] });
+    expect(s.yDomain[1]).toBe(99);
+    for (const p of s.played) expect(p.y).toBeLessThanOrEqual(s.yDomain[1]);
+    for (const p of s.played) expect(p.y).toBeGreaterThanOrEqual(s.yDomain[0]);
+  });
   it("a flat series still has a real span", () => {
     const s = prepareSeries([row(1, 5), row(2, 5), row(3, 5), row(4, 5)]);
     expect(s.yDomain[1]).toBeGreaterThan(s.yDomain[0]);

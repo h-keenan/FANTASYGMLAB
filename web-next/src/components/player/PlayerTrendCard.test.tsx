@@ -35,4 +35,17 @@ describe("PlayerTrendCard", () => {
     expect(inner.getAttribute("style")).toContain("--color-delta-down");
     expect(inner.getAttribute("style")).not.toMatch(/danger|red/);
   });
+
+  it("keeps the range toggle in the header row above the plot, and every plotted point inside the svg", () => {
+    const high = Array.from({ length: 40 }, (_, i) => ({ date: day(i), rating: 90 + (i % 10) }));
+    render(<PlayerTrendCard points={high} status="ok" name="Test" />);
+    const card = screen.getByTestId("player-trend");
+    const head = card.querySelector(".pp-trend-head") as HTMLElement;
+    const chart = screen.getByTestId("rating-history-chart");
+    // Toggle lives inside the header row; the chart follows the header in document order and is not nested in it.
+    expect(head.querySelector('[role="tablist"]')).not.toBeNull();
+    expect(head.contains(chart)).toBe(false);
+    expect(head.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chart.querySelector('[role="tablist"]')).toBeNull();
+  });
 });

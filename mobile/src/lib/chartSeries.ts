@@ -139,7 +139,9 @@ export function niceDomain(lo: number, hi: number, count: number, clamp?: [numbe
   }
   const ticks: number[] = [];
   for (let t = start; t <= end + step * 1e-6; t += step) ticks.push(Math.round(t * 1e6) / 1e6);
-  return { domain: [ticks[0], ticks[ticks.length - 1]], ticks };
+  // A clamped end need not sit on a tick (0-99 with step 5 ends at 99, last tick 95): the domain still reaches it,
+  // otherwise points above the last tick plot outside the chart and ride over the header above it.
+  return { domain: [ticks[0], clamp ? Math.max(ticks[ticks.length - 1], end) : ticks[ticks.length - 1]], ticks };
 }
 
 /** An exact domain: its two ends plus nice ticks strictly inside (never crowding an end). */
