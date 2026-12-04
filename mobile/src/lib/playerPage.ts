@@ -218,15 +218,11 @@ export function playerSections(input: {
   decisionFit?: string | null;
   availabilityLabel?: string | null;
   age?: number | null;
-  position?: string | null;
   primeLabel?: string | null;
   contract?: string | null;
   score?: number | null;
-  overallRank?: number | null;
-  positionRank?: number | null;
   tradeScore?: number | null;
 }): PlayerSectionModel[] {
-  const pos = (input.position ?? "").toUpperCase();
   const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
   const scouting: PlayerSectionModel = {
     id: "scouting",
@@ -246,17 +242,19 @@ export function playerSections(input: {
     summary: joinBits([input.age != null ? `Age ${input.age}` : null, input.primeLabel, input.contract]) || "Age curve for his position",
     chip: input.primeLabel ? input.primeLabel.split(" · ")[0] : input.age != null ? `Age ${input.age}` : null,
   };
+  // The hero owns the dynasty value and the ranks, so this row never repeats them: it says only what the trade market adds,
+  // the price after the age curve relative to the value.
+  const gap = input.tradeScore != null && input.score != null ? Math.round(input.tradeScore) - Math.round(input.score) : null;
   const trade: PlayerSectionModel = {
     id: "trade",
     title: "Trade value context",
     summary:
-      joinBits([
-        input.score != null ? `Value ${fmt(input.score)}` : null,
-        input.tradeScore != null && input.score != null && Math.round(input.tradeScore) !== Math.round(input.score) ? `trade price ${fmt(input.tradeScore)} with the age curve` : null,
-        input.positionRank ? `${pos || "Position"}${input.positionRank}` : null,
-        input.overallRank ? `#${input.overallRank} overall` : null,
-      ]) || "How the market prices him",
-    chip: input.score != null ? fmt(input.score) : null,
+      gap == null
+        ? "How the market prices him"
+        : gap === 0
+          ? `Trade price ${fmt(input.tradeScore as number)}, in line with his value`
+          : `Trade price ${fmt(input.tradeScore as number)}, ${fmt(Math.abs(gap))} ${gap < 0 ? "below" : "above"} his value with the age curve`,
+    chip: gap == null ? null : gap === 0 ? "Even" : `${gap > 0 ? "+" : "-"}${fmt(Math.abs(gap))}`,
   };
   return [scouting, news, contract, trade];
 }
@@ -268,4 +266,36 @@ export function primeWindowLabel(window: { start_age?: unknown; end_age?: unknow
   if (window.status === "before") return `Enters Prime · ${range}`;
   if (window.status === "after") return `Past Prime · ${range}`;
   return `In Prime · ${range}`;
+}
+
+/** The value-trend tile: first-to-last change over the last `days` stored days (null with under two stored days: no tile, no made-up number). */
+export function valueTrendTile(points: readonly TrendPoint[] | null | undefined, days = 90): PlayerTile | null {
+  const slice = sliceByRange(points ?? [], days);
+  const delta = trendDelta(slice);
+  if (!delta) return null;
+  const arrow = delta.direction === "up" ? "\u2191" : delta.direction === "down" ? "\u2193" : "\u2192";
+  return {
+    key: "valuetrend",
+    label: `${days}-day value trend`,
+    value: `${arrow} ${formatDelta(delta.delta)}`,
+    sub: `${delta.from} to ${delta.to} over ${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`,
+    tone: delta.direction === "up" ? "good" : "neutral",
+  };
+}
+
+/** The type ramp steps a big tile value steps down through, largest first (names match the ramp tokens). */
+export const TILE_VALUE_STEPS = ["display", "headline", "title"] as const;
+export type TileValueStep = (typeof TILE_VALUE_STEPS)[number];
+
+/**
+ * The ramp step a big tile value should use: the largest whose longest word fits `width`. A value only wraps at spaces, so a
+ * single long word ("Generational") steps down instead of breaking mid-word. `sizes` are the step font sizes (px) and `charEm`
+ * the average glyph width in em. Falls back to the smallest step.
+ */
+export function fitTileValueStep(value: string, width: number, sizes: Record<TileValueStep, number>, charEm = 0.6): TileValueStep {
+  const longest = value.split(/\s+/).reduce((m, w) => Math.max(m, w.length), 0);
+  for (const step of TILE_VALUE_STEPS) {
+    if (longest * sizes[step] * charEm <= width) return step;
+  }
+  return "title";
 }

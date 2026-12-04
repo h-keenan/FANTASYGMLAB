@@ -1190,17 +1190,45 @@ a {
   padding: var(--space-sm) var(--space-md);
   border-radius: var(--radius-panel);
 }
+/* Big tile values never break inside a word: they wrap only at spaces, and components/ui/FitText.tsx steps the font down
+   the type ramp (display, headline, title) until the longest word fits the tile width. */
 .pp-tile-value {
   font-size: var(--text-display);
   line-height: 1.1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: break-word;
+  overflow-wrap: normal;
+  word-break: keep-all;
+  hyphens: none;
 }
-/* A word value ("Generational") steps down one ramp step instead of breaking mid-word. */
-.pp-tile-value--long {
-  font-size: var(--text-title);
-  line-height: 1.2;
+.seo-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-sm);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.seo-tool-chip {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: var(--touch-target-min);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-panel);
+  color: var(--color-text-primary);
+  font-size: var(--text-body-sm);
+  font-weight: 700;
+  text-decoration: none;
+}
+.seo-tool-chip-icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-accent);
+}
+.seo-tool-chip-label {
+  min-width: 0;
+  overflow-wrap: normal;
 }
 .pp-actions {
   display: flex;
@@ -1748,7 +1776,8 @@ a {
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: keep-all;
 }
 .pqv-stat-tile-value--empty {
   color: var(--color-text-muted);
@@ -1762,7 +1791,7 @@ a {
 }
 .pqv-stat-tile-note {
   max-width: 100%;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   font-size: var(--text-caption);
   color: var(--color-text-muted);
 }

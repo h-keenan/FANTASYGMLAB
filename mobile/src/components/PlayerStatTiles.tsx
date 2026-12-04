@@ -1,10 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { useThemeMode } from '../context/ThemeModeContext';
-import type { PlayerTile } from '../lib/playerPage';
+import { fitTileValueStep, type PlayerTile } from '../lib/playerPage';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /** The 3-4 big-number tiles under the hero (PPG, usage, last four weeks, next game). Models come from lib/playerPage; nothing renders when none is known. Never red. Web twin: components/player/PlayerStatTiles.tsx. */
@@ -19,13 +19,29 @@ export default function PlayerStatTiles({ tiles }: { tiles: readonly PlayerTile[
         <View key={tile.key} style={styles.cell} testID={`player-tile-${tile.key}`}>
           <GlassCard radius="lg" padding="md">
             <AppText style={styles.label}>{tile.label.toUpperCase()}</AppText>
-            <AppText style={[styles.value, { color: tone[tile.tone] }]} numberOfLines={1} adjustsFontSizeToFit>
-              {tile.value}
-            </AppText>
+            <FitValue value={tile.value} color={tone[tile.tone]} />
             {tile.sub ? <AppText style={styles.sub}>{tile.sub}</AppText> : null}
           </GlassCard>
         </View>
       ))}
+    </View>
+  );
+}
+
+const STEP_SIZE = { display: FS.display, headline: FS.headline, title: FS.title } as const;
+
+/**
+ * The big tile value: never breaks inside a word (it wraps only at spaces) and steps down the type ramp
+ * (display, headline, title) until its longest word fits the tile width. Web twin: components/ui/FitText.tsx.
+ */
+function FitValue({ value, color }: { value: string; color: string }) {
+  const [width, setWidth] = useState(0);
+  const step = width > 0 ? fitTileValueStep(value, width, STEP_SIZE) : 'display';
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      <AppText style={{ fontSize: STEP_SIZE[step], fontWeight: '800', color }} numberOfLines={2} testID="player-tile-value">
+        {value}
+      </AppText>
     </View>
   );
 }
@@ -35,7 +51,6 @@ function createStyles(colors: ThemeColors) {
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     cell: { flexBasis: '48%', flexGrow: 1 },
     label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-    value: { fontSize: FS.display, fontWeight: '800' },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

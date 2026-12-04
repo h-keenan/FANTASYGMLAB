@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { NavDestinationGlyph, type NavGlyphName } from "@/components/NavDestinationGlyph";
 import { TrackedCtaLink } from "@/components/TrackedCtaLink";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import {
@@ -53,26 +54,25 @@ export function SpokeNav({ className = "" }: { className?: string }) {
   const moment = seasonMoment();
   const links = [
     // Season-gated pages are linked only while they are timely (and have data).
-    ...(playoffSosInSeason(moment) ? [{ href: PLAYOFF_SOS_PATH, label: "Fantasy playoff strength of schedule" }] : []),
-    ...(rookieContentInSeason(moment) ? [{ href: ROOKIE_RANKINGS_PATH, label: "Dynasty rookie rankings" }] : []),
-    ...SEO_POSITIONS.map((p) => ({ href: RANKINGS_PATH(p), label: `Dynasty ${POSITION_NAMES[p].upper} rankings` })),
-    { href: TRADE_ANALYZER_PUBLIC_PATH, label: "Fantasy football trade analyzer" },
-    { href: CHART_PATH, label: "Dynasty trade value chart" },
-    { href: HUB_PATH, label: "All dynasty tools" },
-    { href: "/methodology", label: "How we value players" },
+    ...(playoffSosInSeason(moment) ? [{ href: PLAYOFF_SOS_PATH, label: "Fantasy playoff strength of schedule", glyph: "playoffOdds" as NavGlyphName }] : []),
+    ...(rookieContentInSeason(moment) ? [{ href: ROOKIE_RANKINGS_PATH, label: "Dynasty rookie rankings", glyph: "collegeScouting" as NavGlyphName }] : []),
+    ...SEO_POSITIONS.map((p) => ({ href: RANKINGS_PATH(p), label: `Dynasty ${POSITION_NAMES[p].upper} rankings`, glyph: "leagueRankings" as NavGlyphName })),
+    { href: TRADE_ANALYZER_PUBLIC_PATH, label: "Fantasy football trade analyzer", glyph: "tradeAnalyzer" as NavGlyphName },
+    { href: CHART_PATH, label: "Dynasty trade value chart", glyph: "tradeHub" as NavGlyphName },
+    { href: HUB_PATH, label: "All dynasty tools", glyph: "dashboard" as NavGlyphName },
+    { href: "/methodology", label: "How we value players", glyph: "news" as NavGlyphName },
   ];
   return (
     <nav aria-label="More dynasty tools" className={`flex flex-col gap-2 ${className}`.trim()}>
       <h2 style={{ font: "var(--type-section-title)" }}>More dynasty tools</h2>
-      <ul className="flex flex-wrap gap-2">
+      <ul className="seo-tool-grid" data-testid="seo-tool-grid">
         {links.map((link) => (
           <li key={link.href}>
-            <Link
-              href={link.href}
-              className="inline-flex items-center min-h-[var(--touch-target-min)] px-3 text-sm font-bold underline"
-              style={{ color: "var(--color-accent)" }}
-            >
-              {link.label}
+            <Link href={link.href} className="glass-surface seo-tool-chip">
+              <span className="seo-tool-chip-icon">
+                <NavDestinationGlyph name={link.glyph} size={18} />
+              </span>
+              <span className="seo-tool-chip-label">{link.label}</span>
             </Link>
           </li>
         ))}

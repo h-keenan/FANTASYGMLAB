@@ -1,3 +1,4 @@
+import { FitText } from "@/components/ui/FitText";
 import type { PlayerTile } from "@/lib/playerPage";
 
 const TONE_COLOR = { good: "var(--color-success)", neutral: "var(--color-text-primary)", muted: "var(--color-text-secondary)" } as const;
@@ -16,9 +17,9 @@ export function PlayerStatTiles({ tiles, label = "Season at a glance" }: { tiles
           <span className="text-caption font-bold uppercase tracking-[0.08em]" style={{ color: "var(--color-text-muted)" }}>
             {tile.label}
           </span>
-          <span className={`pp-tile-value${tile.value.length > 8 ? " pp-tile-value--long" : ""}`} style={{ color: TONE_COLOR[tile.tone] }}>
+          <FitText className="pp-tile-value" style={{ color: TONE_COLOR[tile.tone] }} testId={`player-tile-${tile.key}-value`}>
             {tile.value}
-          </span>
+          </FitText>
           {tile.sub ? (
             <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
               {tile.sub}
