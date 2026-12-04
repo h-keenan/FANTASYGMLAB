@@ -76,7 +76,7 @@ test('odds tone follows how comfortable the position is', () => {
   assert.equal(simOddsTone(0.8), 'success');
   assert.equal(simOddsTone(0.4), 'accent');
   assert.equal(simOddsTone(0.2), 'warning');
-  assert.equal(simOddsTone(0.02), 'danger');
+  assert.equal(simOddsTone(0.02), 'warning'); // never red
 });
 
 test('ordinals, ranges and swings read naturally', () => {

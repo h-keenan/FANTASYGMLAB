@@ -13,7 +13,7 @@
  * docs/fantasy-sim-api.md.
  */
 
-import { bandSimTone, probabilityBand } from "./verdictTone.ts";
+import { bandSimNoRedTone, probabilityBand } from "./verdictTone.ts";
 
 export interface SimUpsell {
   title: string;
@@ -145,7 +145,7 @@ export type SimTone = "success" | "accent" | "warning" | "danger";
 
 /** Odds colour: how comfortable the position is. */
 export function simOddsTone(probability: number | undefined): SimTone {
-  return bandSimTone(probabilityBand(probability));
+  return bandSimNoRedTone(probabilityBand(probability));
 }
 
 /** Whole-percent odds, never a false 0% or 100%. */

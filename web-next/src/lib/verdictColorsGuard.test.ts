@@ -129,4 +129,34 @@ describe("verdict colour guard", () => {
     expect(scan('  ["#b0788c", "#f8fafc"],')).toHaveLength(0); // dusty rose
     expect(scan('  ["#b7791f", "#1e293b"],')).toHaveLength(0); // amber
   });
+
+  it("flags a red sim loss / elimination / drop / long shot (sim red cleanup, 2026-12-04)", () => {
+    const scanAs = (file: string, text: string) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["-e", `import(${JSON.stringify(script)}).then((m) => console.log(JSON.stringify(m.scanText(${JSON.stringify(file)}, ${JSON.stringify(text)}))))`],
+          { encoding: "utf8" },
+        ),
+      ) as string[];
+    const f = "web-next/src/components/SimRecapStory.tsx";
+    // The recap result page: a loss tone mapped to danger, the Home matchup tint, the "Dropping" label, the Lost badge, a losing streak.
+    expect(scanAs("web-next/src/lib/simGame.ts", '  if (result === "loss") return "danger";')).toHaveLength(1);
+    expect(scanAs("web-next/src/lib/simRecapStory.ts", 'headline: "Loss", sub: "", tone: "danger", trophy: false')).toHaveLength(1);
+    expect(scanAs("web-next/src/components/SimGameHome.tsx", 'const tint = win ? "var(--color-success)" : lose ? "var(--color-danger)" : "x";')).toHaveLength(1);
+    expect(scanAs(f, '<span style={{ color: "var(--color-danger)" }}>Dropping</span>')).toHaveLength(1);
+    expect(scanAs(f, '<SimToneBadge label={w.ok ? "Won" : "Lost"} tone={w.ok ? "success" : "danger"} />')).toHaveLength(1);
+    expect(scanAs("mobile/src/components/SimToControl.tsx", "color: w.result === 'l' ? colors.danger : colors.textPrimary")).toHaveLength(1);
+    expect(scanAs("web-next/src/lib/simGame.ts", '  if (first === "L") return "danger";')).toHaveLength(1);
+    expect(scanAs("web-next/src/lib/simGame.ts", '    case "eliminated":\n      return "danger";')).toHaveLength(1);
+    expect(scanAs("web-next/src/lib/simGame.ts", '    case "out":\n    case "eliminated":\n      return "danger";')).toHaveLength(1);
+    expect(scanAs("web-next/src/components/SimHomeParts.tsx", "const band = bandSimTone(percentBand(pct));")).toHaveLength(1);
+    // Slate / amber / the no-red helper pass; an injury keeps its alert tone.
+    expect(scanAs("web-next/src/lib/simGame.ts", '  if (result === "loss") return "muted";')).toHaveLength(0);
+    expect(scanAs(f, '<span style={{ color: "var(--color-text-secondary)" }}>Dropping</span>')).toHaveLength(0);
+    expect(scanAs(f, "const band = bandSimNoRedTone(percentBand(pct));")).toHaveLength(0);
+    expect(scanAs("web-next/src/components/SimGameRecap.tsx", '<SimToneBadge label="Your team" tone="danger" /> // injury')).toHaveLength(0);
+    // Outside the sim files the rule does not apply.
+    expect(scanAs("web-next/src/lib/injuryTone.ts", '  if (result === "loss") return "danger";')).toHaveLength(0);
+  });
 });

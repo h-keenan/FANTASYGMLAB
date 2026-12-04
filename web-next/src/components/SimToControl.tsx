@@ -181,7 +181,7 @@ export function SimToResultView({
               <li key={w.week} className="flex items-center justify-between gap-2 text-sm" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)", minHeight: 36 }}>
                 <span className="flex items-center gap-2">
                   <SimToneBadge label={w.kind === "playoff" ? `Rd ${w.round ?? ""}`.trim() : `Wk ${w.week}`} tone="muted" />
-                  <span className="font-bold" style={{ color: w.result === "w" ? "var(--color-success)" : w.result === "l" ? "var(--color-danger)" : undefined }}>{simToWeekLine(w)}</span>
+                  <span className="font-bold" style={{ color: w.result === "w" ? "var(--color-success)" : w.result === "l" ? "var(--color-text-secondary)" : undefined }}>{simToWeekLine(w)}</span>
                 </span>
                 {w.auto_filled.length > 0 ? <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>auto-filled {w.auto_filled.join(", ")}</span> : null}
               </li>

@@ -414,7 +414,7 @@ export function ClaimSheet({
           </Select>
           {roster.find((p) => p.id === dropId) ? (
             <span className="flex items-center gap-2 pt-1" data-testid="claim-drop-preview">
-              <span className="shrink-0 text-xs font-bold" style={{ color: "var(--color-danger)" }}>Dropping</span>
+              <span className="shrink-0 text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>Dropping</span>
               <SimPlayerChip player={roster.find((p) => p.id === dropId)!} size={32} />
             </span>
           ) : null}
@@ -529,7 +529,7 @@ export function SimPlayersTab({
                     <ReviewGlyphChip glyph="waiver" tone="success" size={24} />
                     <SimPlayerChip player={claim.add} />
                   </div>
-                  {claim.drop ? <span className="text-xs font-semibold" style={{ color: "var(--color-danger)" }}>Drops <SimPlayerNameTap player={claim.drop}>{claim.drop.name}</SimPlayerNameTap> ({claim.drop.pos})</span> : null}
+                  {claim.drop ? <span className="text-xs font-semibold" style={{ color: "var(--color-text-secondary)" }}>Drops <SimPlayerNameTap player={claim.drop}>{claim.drop.name}</SimPlayerNameTap> ({claim.drop.pos})</span> : null}
                   {claim.start_slot ? <span className="text-xs font-semibold" style={{ color: "var(--color-success)" }}>Starts at {claim.start_slot}</span> : null}
                 </div>
                 <Button size="sm" variant="ghost" onClick={() => cancel(claim)}>Cancel</Button>

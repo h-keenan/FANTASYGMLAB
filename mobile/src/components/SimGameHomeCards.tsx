@@ -72,9 +72,9 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
       {shown.map((a) => (
         <View key={`${a.week}-${a.player.id}`} style={common.tight} testID="bye-alert">
           <View style={common.wrapRow}>
-            <ToneBadge label={a.weeks_away === 0 ? 'This week' : `Week ${a.week}`} color={a.weeks_away === 0 ? colors.danger : colors.warning} size="xs" />
+            <ToneBadge label={a.weeks_away === 0 ? 'This week' : `Week ${a.week}`} color={colors.warning} size="xs" />
             <PositionBadge position={a.player.pos} label={a.pos_label} />
-            <ToneBadge label={a.covered ? 'Covered' : 'Needs cover'} color={a.covered ? colors.success : colors.danger} size="xs" />
+            <ToneBadge label={a.covered ? 'Covered' : 'Needs cover'} color={a.covered ? colors.success : colors.warning} size="xs" />
           </View>
           <SimPlayerChip player={{ ...a.player, status: 'bye' }} size={32} hidePosition quick />
           <AppText style={common.small}>{a.message}</AppText>
@@ -140,7 +140,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
             ))}
             {s.drop ? (
               <AppText style={common.muted}>
-                <AppText style={{ color: colors.danger, fontWeight: '800' }}>- </AppText>
+                <AppText style={{ color: colors.textTertiary, fontWeight: '800' }}>- </AppText>
                 Your roster is full: drop {s.drop.name} ({s.drop.pos})
               </AppText>
             ) : null}

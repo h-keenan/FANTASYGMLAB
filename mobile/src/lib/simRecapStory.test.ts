@@ -46,6 +46,7 @@ test('result variants: regular, playoff advance/eliminated/bye, champion and run
   const g = (result: string) => ({ ...recap.your_game, result });
   assert.equal(simRecapOutcome(recap, '9').variant, 'win');
   assert.equal(simRecapOutcome({ ...recap, your_game: g('loss') }, '9').variant, 'loss');
+  assert.equal(simRecapOutcome({ ...recap, your_game: g('loss') }, '9').tone, 'muted'); // a loss is slate, never red
   const po = { ...recap, kind: 'playoff', round: 1 };
   assert.deepEqual([simRecapOutcome(po, '9').variant, simRecapOutcome(po, '9').trophy, simRecapOutcome(po, '9').celebrate], ['advance', true, false]);
   assert.equal(simRecapOutcome({ ...po, your_game: g('loss') }, '9').variant, 'eliminated');

@@ -158,7 +158,7 @@ export function reviewFmt(value: number): string {
 }
 
 export function reviewToneForSign(value: number, threshold = 0): ReviewTone {
-  return value > threshold ? "success" : value < -threshold ? "danger" : "muted";
+  return value > threshold ? "success" : value < -threshold ? "warning" : "muted";
 }
 
 /** "+12.3 pts" / "-4 pts" with the tone that matches its sign. */
@@ -202,11 +202,11 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
   let delta: ReviewDelta | null = null;
   if (kind === "lineup") {
     const left = /(\d+(?:\.\d+)?) points sat/.exec(str(d.title));
-    delta = left ? { text: `-${left[1]} pts`, tone: "danger" } : null;
+    delta = left ? { text: `-${left[1]} pts`, tone: "warning" } : null;
   } else if (wins != null && ppg != null) {
     delta = { text: `${wins > 0 ? "+" : wins < 0 ? "-" : ""}${reviewFmt(Math.abs(wins))} W · ${ppg >= 0 ? "+" : "-"}${reviewFmt(Math.abs(ppg))} PPG`, tone: reviewToneForSign(value ?? wins, 0.1) };
   }
-  const tone: ReviewTone = kind === "lineup" ? "warning" : value == null ? "accent" : value >= 0.25 ? "success" : value <= -0.25 ? "danger" : "muted";
+  const tone: ReviewTone = kind === "lineup" ? "warning" : value == null ? "accent" : value >= 0.25 ? "success" : value <= -0.25 ? "warning" : "muted";
   const outcomeRaw = str(impact?.playoff_result_with);
   const outcomeLabel: Record<string, string> = {
     champion: "Won the title", runner_up: "Runner-up", semifinal: "Semifinals", missed: "Missed playoffs",
@@ -222,7 +222,7 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
     players: players(d.players),
     delta,
     detail: str(d.detail),
-    chip: kind !== "lineup" && outcome ? { label: outcome, tone: outcomeRaw === "champion" ? "success" : outcomeRaw === "missed" ? "danger" : "accent" } : null,
+    chip: kind !== "lineup" && outcome ? { label: outcome, tone: outcomeRaw === "champion" ? "success" : outcomeRaw === "missed" ? "muted" : "accent" } : null,
   };
 }
 
@@ -232,7 +232,7 @@ export function reviewDecisionCard(raw: unknown, index: number): ReviewCard | nu
 function awardCard(raw: Obj, index: number): ReviewCard | null {
   if (!raw.headline && !raw.label) return null;
   const kind = str(raw.kind);
-  const tone: ReviewTone = raw.tone === "good" ? "success" : raw.tone === "bad" ? "danger" : "accent";
+  const tone: ReviewTone = raw.tone === "good" ? "success" : raw.tone === "bad" ? "warning" : "accent";
   const outcome = str(raw.outcome);
   return {
     id: str(raw.key, `award-${index}`),
@@ -252,7 +252,7 @@ function statItems(raw: unknown): ReviewStat[] {
     label: str(s.label),
     value: str(s.value),
     sub: str(s.sub) || undefined,
-    tone: (s.tone === "good" ? "success" : s.tone === "bad" ? "danger" : "muted") as ReviewTone,
+    tone: (s.tone === "good" ? "success" : s.tone === "bad" ? "warning" : "muted") as ReviewTone,
     player: reviewPlayer(s.player),
   })).filter((s) => s.label && s.value);
 }
@@ -287,8 +287,8 @@ function gameRow(g: Obj, youId?: boolean): ReviewGameRow {
     label: `${home} vs ${away}`,
     sub: `${phase} ${num(g.week) ?? ""}`.trim() + (num(g.margin) != null ? ` · decided by ${reviewFmt(num(g.margin) as number)}` : ""),
     score: `${reviewFmt(num(g.home_pts) ?? 0)}-${reviewFmt(num(g.away_pts) ?? 0)}`,
-    tone: yours ? (won ? "success" : lost ? "danger" : "muted") : "muted",
-    chip: yours ? { label: won ? "You won" : lost ? "You lost" : "You tied", tone: won ? "success" : lost ? "danger" : "muted" } : null,
+    tone: yours ? (won ? "success" : lost ? "muted" : "muted") : "muted",
+    chip: yours ? { label: won ? "You won" : lost ? "You lost" : "You tied", tone: won ? "success" : lost ? "muted" : "muted" } : null,
   };
 }
 
@@ -303,7 +303,7 @@ export function buildSimReviewSections(input: { decisions?: unknown; review?: un
     return {
       label: str(c.label), value: score == null ? "" : String(Math.round(score)),
       sub: weight == null ? undefined : `${Math.round(weight * 100)}% of grade`,
-      tone: score == null ? "muted" : score >= 70 ? "success" : score >= 45 ? "warning" : "danger",
+      tone: score == null ? "muted" : score >= 70 ? "success" : score >= 45 ? "warning" : "warning",
     } as ReviewStat;
   }).filter((s) => s.label && s.value);
   if (parts.length) out.push({ id: "grade", kind: "stats", glyph: "trophy", title: "How your grade was built", note: "Each part is scored 0 to 100.", items: parts });
@@ -589,7 +589,7 @@ export function reviewSectionParts(section: ReviewSection): ReviewSummaryPart[] 
       const wins = section.steps.filter((s) => s.result === "win").length;
       const losses = section.steps.filter((s) => s.result === "loss").length;
       const bye = section.steps.some((s) => s.result === "bye");
-      const out: ReviewSummaryPart[] = [{ key: "res", text: `${wins}-${losses}${bye ? " after a bye" : ""}`, strong: true, tone: losses > 0 ? "danger" : "success" }];
+      const out: ReviewSummaryPart[] = [{ key: "res", text: `${wins}-${losses}${bye ? " after a bye" : ""}`, strong: true, tone: losses > 0 ? "muted" : "success" }];
       out.push({ key: "rounds", text: `${section.steps.length} ${section.steps.length === 1 ? "round" : "rounds"}` });
       if (section.caption) out.push({ key: "cap", text: clip(section.caption, 44), tone: "muted" });
       return out;
@@ -601,9 +601,9 @@ export function reviewSectionParts(section: ReviewSection): ReviewSummaryPart[] 
       const best = Math.min(...ranks);
       const worst = Math.max(...ranks);
       return [
-        { key: "arc", text: `#${first} → #${last}`, strong: true, tone: last < first ? "success" : last > first ? "danger" : undefined },
+        { key: "arc", text: `#${first} → #${last}`, strong: true, tone: last < first ? "success" : last > first ? "warning" : undefined },
         { key: "peak", text: `Peak #${best}`, tone: "success" },
-        { key: "low", text: `Low #${worst}`, tone: "danger" },
+        { key: "low", text: `Low #${worst}`, tone: "warning" },
         { key: "wk", text: `${section.points.length} weeks`, tone: "muted" },
       ];
     }

@@ -27,7 +27,7 @@ const banner = (over: Partial<SimMilestoneBanner> = {}): SimMilestoneBanner => (
 describe("colours", () => {
   it("is gold only for epic good badges, never for bad luck, muted when locked", () => {
     expect(simAchievementColor(ach({ rarity: "epic" }))).toBe("var(--color-premium)");
-    expect(simAchievementColor(ach({ rarity: "epic", tone: "bad" }))).toBe("var(--color-danger)");
+    expect(simAchievementColor(ach({ rarity: "epic", tone: "bad" }))).toBe("var(--color-warning)");
     expect(simAchievementColor(ach({ rarity: "rare" }))).toBe("var(--color-accent)");
     expect(simAchievementColor(ach({ rarity: "common" }))).toBe("var(--color-success)");
     expect(simAchievementColor(ach({ rarity: "epic", unlocked: false }))).toBe("var(--color-text-muted)");
@@ -94,7 +94,7 @@ describe("recap banner", () => {
   });
   it("is sympathetic, never gold and never confetti, for a winless season", () => {
     const yes = simRecapAchievementModel({ new: [ach({ key: "winless", tone: "bad", rarity: "rare", name: "Winless Season", detail: "0-14: not a single win. The #1 pick is yours." })], milestones: [] })!;
-    expect(yes).toMatchObject({ headline: "Winless... the #1 pick is yours", tone: "danger", celebrate: false, trophy: false });
+    expect(yes).toMatchObject({ headline: "Winless... the #1 pick is yours", tone: "muted", celebrate: false, trophy: false });
     expect(yes.sub).not.toMatch(/#1 pick is yours/);
     const no = simRecapAchievementModel({ new: [ach({ key: "winless", tone: "bad", name: "Winless Season", detail: "0-14: not a single win." })], milestones: [] })!;
     expect(no.headline).toBe("Winless... it happens to the best of us");
@@ -103,7 +103,7 @@ describe("recap banner", () => {
     const m = simRecapAchievementModel({ new: [], milestones: [banner(), banner({ kind: "win_number", headline: "WIN #10" })] })!;
     expect(m).toMatchObject({ headline: "WIN #10, still perfect", eyebrow: "Milestone", celebrate: false, items: [] });
     expect(m.banners).toHaveLength(1);
-    expect(simRecapAchievementModel({ new: [], milestones: [banner({ tone: "bad", kind: "winless_watch", headline: "Still hunting win #1 (0-5)" })] })!.tone).toBe("danger");
+    expect(simRecapAchievementModel({ new: [], milestones: [banner({ tone: "bad", kind: "winless_watch", headline: "Still hunting win #1 (0-5)" })] })!.tone).toBe("muted");
   });
   it("tones a bad-luck badge warning, an epic good one premium, a rare accent", () => {
     expect(simRecapAchievementModel({ new: [ach({ key: "heartbreaker", tone: "bad", rarity: "rare" })], milestones: [] })!.tone).toBe("warning");

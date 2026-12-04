@@ -11,7 +11,7 @@
  * reads or writes real league data.
  */
 
-import { bandSimTone, probabilityBand } from "./verdictTone.ts";
+import { bandSimNoRedTone, probabilityBand } from "./verdictTone.ts";
 import { SIM_WATCH_DEFAULTS } from "./simWatch.ts";
 import { gradeBand } from "./colorMeaning.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
@@ -2116,7 +2116,7 @@ export function simTradePayload(draft: SimTradeDraft): { partner: string; give: 
 export function simTradeDecisionTone(decision: SimTradeDecision): SimGameTone {
   if (decision === "accept") return "success";
   if (decision === "counter") return "warning";
-  return "danger";
+  return "muted";
 }
 
 export function simTradeDecisionLabel(decision: SimTradeDecision): string {
@@ -2264,7 +2264,7 @@ export function simResultLabel(result: SimGameResultKind | undefined): string {
 
 export function simResultTone(result: SimGameResultKind | undefined): SimGameTone {
   if (result === "win") return "success";
-  if (result === "loss") return "danger";
+  if (result === "loss") return "muted";
   if (result === "tie") return "warning";
   return "muted";
 }
@@ -2309,7 +2309,7 @@ export function simPlayoffStatusLabel(status: string | undefined): string {
   }
 }
 
-/** Playoff outcome color: champion green, a deep run blue, early exit amber, missed red. */
+/** Playoff outcome color: champion green, a deep run blue, early exit amber, missed slate (never red). */
 export function simPlayoffOutcomeTone(result: string | undefined): SimGameTone {
   switch (result) {
     case "champion":
@@ -2318,7 +2318,7 @@ export function simPlayoffOutcomeTone(result: string | undefined): SimGameTone {
     case "semifinal":
       return "accent";
     case "missed":
-      return "danger";
+      return "muted";
     case "lost_round_1":
     case "lost_round_2":
     case "lost_round_3":
@@ -2375,7 +2375,7 @@ export function simTransactionGlyph(row: Pick<SimTransaction, "type" | "kind">):
   if (kind === "rules") return { glyph: "stats", tone: "accent" };
   if (kind.includes("trade")) return { glyph: "trade", tone: "accent" };
   if (kind.includes("injur")) return { glyph: "injury", tone: "danger" };
-  if (kind.includes("drop") || kind.includes("cut") || kind.includes("release")) return { glyph: "bust", tone: "danger" };
+  if (kind.includes("drop") || kind.includes("cut") || kind.includes("release")) return { glyph: "bust", tone: "warning" };
   if (kind.includes("waiver") || kind.includes("add") || kind.includes("claim") || kind.includes("sign")) return { glyph: "waiver", tone: "success" };
   return { glyph: "stats", tone: "muted" };
 }
@@ -2388,13 +2388,13 @@ export function simTransactionRoleTone(role: string | undefined): SimGameTone {
       return "success";
     case "drop":
     case "give":
-      return "danger";
+      return "muted";
     default:
       return "muted";
   }
 }
 
-/** Playoff-race chip color: in/clinched/bye green, out/eliminated red, anything else muted. */
+/** Playoff-race chip color: in/clinched/bye green, out/eliminated slate (never red), anything else muted. */
 export function simPlayoffStatusTone(status: string | undefined): SimGameTone {
   switch (status) {
     case "in":
@@ -2403,7 +2403,7 @@ export function simPlayoffStatusTone(status: string | undefined): SimGameTone {
       return "success";
     case "out":
     case "eliminated":
-      return "danger";
+      return "muted";
     case "bubble":
       return "warning";
     default:
@@ -2411,11 +2411,11 @@ export function simPlayoffStatusTone(status: string | undefined): SimGameTone {
   }
 }
 
-/** Streak color from text like "W3" / "L2": wins green, losses red, anything else muted. */
+/** Streak color from text like "W3" / "L2": wins green, losses slate (never red), anything else muted. */
 export function simStreakTone(streak: string | undefined | null): SimGameTone {
   const first = (streak ?? "").trim().charAt(0).toUpperCase();
   if (first === "W") return "success";
-  if (first === "L") return "danger";
+  if (first === "L") return "muted";
   return "muted";
 }
 
@@ -3211,7 +3211,7 @@ export function simWinChanceLabel(prob: number | null | undefined): string {
 }
 
 export function simWinChanceTone(prob: number | null | undefined): SimGameTone {
-  return prob == null ? "muted" : bandSimTone(probabilityBand(prob));
+  return prob == null ? "muted" : bandSimNoRedTone(probabilityBand(prob));
 }
 
 /** Green up / amber down trend text, e.g. "+6.1" with a matching arrow. A decline is never red. */
@@ -3240,7 +3240,7 @@ export function simChecklistProgress(items: Pick<SimChecklistItem, "done">[] | u
 }
 
 export function simLevelTone(level: SimNeedLevel): SimGameTone {
-  return level === "strength" ? "success" : level === "need" ? "danger" : "muted";
+  return level === "strength" ? "success" : level === "need" ? "warning" : "muted";
 }
 
 export function simLevelLabel(level: SimNeedLevel): string {

@@ -108,7 +108,7 @@ export function SimStandingsList({ rows, regularWeeks, playoffTeams }: { rows: S
  */
 export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; names: Record<string, string>; youId?: string; onOpen: () => void }) {
   const mine = g.home === youId || g.away === youId;
-  const mineTone = !mine || !g.winner ? "accent" : g.winner === youId ? "success" : "danger";
+  const mineTone = !mine || !g.winner ? "accent" : g.winner === youId ? "success" : "muted";
   const status = simMatchupStatus(g);
   const side = (id: string, pts: number | null) => {
     const won = g.winner === id;

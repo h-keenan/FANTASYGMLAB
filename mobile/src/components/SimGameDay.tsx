@@ -12,7 +12,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { shareLink } from '../lib/shareLinks';
 import { simGameDayModel, simWeekShareModel } from '../lib/simArcView';
 import { simFmtPts, type SimWeekRecap } from '../lib/simGame';
-import { bandSimTone, percentBand } from '../lib/verdictTone';
+import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
@@ -29,7 +29,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
   const day = simGameDayModel(recap, youId);
   const shareModel = useMemo(() => simWeekShareModel(recap, youName, youId), [recap, youName, youId]);
   if (!day) return null;
-  const winTone = day.winPct != null ? bandSimTone(percentBand(day.winPct)) : 'accent';
+  const winTone = day.winPct != null ? bandSimNoRedTone(percentBand(day.winPct)) : 'accent';
   return (
     <View style={{ gap: spacing.md, alignSelf: 'stretch' }} testID="sim-gameday">
       {day.winPct != null ? (

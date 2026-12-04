@@ -4,7 +4,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import type { SimStoryEntry } from "@/lib/simGame";
 import { simStoryGroups, simStorySummaryParts, simStoryToneKey, simStoryWhen } from "@/lib/simStory";
 
-const TONE_COLOR = { success: "var(--color-success)", danger: "var(--color-danger)", muted: "var(--color-text-muted)" } as const;
+const TONE_COLOR = { success: "var(--color-success)", warning: "var(--color-warning)", muted: "var(--color-text-muted)" } as const;
 
 /**
  * "What is this guy's story?" in a Fantasy Sim player's quick view: a plain-language timeline per season (his depth slot

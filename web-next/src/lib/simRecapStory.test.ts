@@ -99,13 +99,13 @@ describe("simRecapOutcome (result variants)", () => {
   const game = (result: string) => ({ ...recap().your_game!, result }) as never;
   it("regular season: win, loss, tie, bye, no trophy and no confetti", () => {
     expect(simRecapOutcome(recap(), "9")).toMatchObject({ variant: "win", tone: "success", trophy: false, celebrate: false });
-    expect(simRecapOutcome(recap({ your_game: game("loss") }), "9")).toMatchObject({ variant: "loss", tone: "danger" });
+    expect(simRecapOutcome(recap({ your_game: game("loss") }), "9")).toMatchObject({ variant: "loss", tone: "muted" });
     expect(simRecapOutcome(recap({ your_game: game("tie") }), "9").variant).toBe("tie");
     expect(simRecapOutcome(recap({ your_game: null }), "9")).toMatchObject({ variant: "bye", trophy: false });
   });
   it("playoffs: advance, eliminated and bye show the trophy but never confetti", () => {
     expect(simRecapOutcome(playoff({}), "9")).toMatchObject({ variant: "advance", trophy: true, celebrate: false });
-    expect(simRecapOutcome(playoff({ your_game: game("loss") }), "9")).toMatchObject({ variant: "eliminated", tone: "danger", trophy: true, celebrate: false });
+    expect(simRecapOutcome(playoff({ your_game: game("loss") }), "9")).toMatchObject({ variant: "eliminated", tone: "muted", trophy: true, celebrate: false });
     expect(simRecapOutcome(playoff({ your_game: null }), "9")).toMatchObject({ variant: "playoff_bye", trophy: true });
   });
   it("the championship: champion celebrates once, the finalist who lost is runner-up, nobody else is crowned", () => {

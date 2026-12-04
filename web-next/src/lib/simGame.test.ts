@@ -687,7 +687,7 @@ describe("home dashboard helpers", () => {
     expect(simWinChanceLabel(1)).toBe("99%");
     expect(simWinChanceLabel(null)).toBe("-");
     expect(simWinChanceTone(0.7)).toBe("success");
-    expect(simWinChanceTone(0.1)).toBe("danger");
+    expect(simWinChanceTone(0.1)).toBe("warning"); // a long shot is amber, never red
     expect(simWinChanceTone(0.5)).toBe("accent");
   });
 
@@ -715,7 +715,7 @@ describe("home dashboard helpers", () => {
   it("explains strengths, needs and the cut line", () => {
     expect(simStrengthNeedLine(["RB", "WR"], ["TE"])).toBe("Strong at RB, WR. Needs TE.");
     expect(simStrengthNeedLine([], [])).toBe("");
-    expect(simLevelTone("need")).toBe("danger");
+    expect(simLevelTone("need")).toBe("warning");
     expect(simLevelLabel("ok")).toBe("Solid");
     expect(simMarginLine({ margin: 1, in_playoffs: true, playoff_spots: 6, games_left: 1 })).toBe("1 win clear of the cut line, 1 game left.");
     expect(simMarginLine({ margin: -2, in_playoffs: false, playoff_spots: 6, games_left: 5 })).toBe("2 wins behind the cut line, 5 games left.");
@@ -744,6 +744,9 @@ describe("simShortName", () => {
 import {
   simMatchupTone,
   simNoticeGlyph,
+  simPlayoffOutcomeTone,
+  simResultTone,
+  simTradeDecisionTone,
   simPlayoffStatusTone,
   simStreakTone,
   simTransactionGlyph,
@@ -754,18 +757,18 @@ describe("sim presentation helpers", () => {
   it("maps transaction kinds to glyph and tone", () => {
     expect(simTransactionGlyph({ type: "trade" })).toEqual({ glyph: "trade", tone: "accent" });
     expect(simTransactionGlyph({ kind: "waiver_claim" })).toEqual({ glyph: "waiver", tone: "success" });
-    expect(simTransactionGlyph({ type: "drop" })).toEqual({ glyph: "bust", tone: "danger" });
+    expect(simTransactionGlyph({ type: "drop" })).toEqual({ glyph: "bust", tone: "warning" });
     expect(simTransactionGlyph({ type: "injury" })).toEqual({ glyph: "injury", tone: "danger" });
     expect(simTransactionGlyph({})).toEqual({ glyph: "stats", tone: "muted" });
   });
   it("tones roles, playoff status, streaks and matchups", () => {
     expect(simTransactionRoleTone("add")).toBe("success");
-    expect(simTransactionRoleTone("give")).toBe("danger");
+    expect(simTransactionRoleTone("give")).toBe("muted");
     expect(simPlayoffStatusTone("clinched")).toBe("success");
-    expect(simPlayoffStatusTone("eliminated")).toBe("danger");
+    expect(simPlayoffStatusTone("eliminated")).toBe("muted");
     expect(simPlayoffStatusTone(undefined)).toBe("muted");
     expect(simStreakTone("W3")).toBe("success");
-    expect(simStreakTone("L1")).toBe("danger");
+    expect(simStreakTone("L1")).toBe("muted");
     expect(simStreakTone("")).toBe("muted");
     expect(simNoticeGlyph("danger")).toBe("injury");
     expect(simMatchupTone(null)).toBe("muted");
@@ -911,5 +914,28 @@ describe("simPreviewBannerVisible", () => {
     for (const tab of ["team", "players", "trades", "league"]) expect(simPreviewBannerVisible(playing, tab, "week")).toBe(false);
     expect(simPreviewBannerVisible(locked, "team", "week")).toBe(true);
     expect(simPreviewBannerVisible(null, "home", "week")).toBe(false);
+  });
+});
+
+describe("fantasy sim tones are never red for a loss or a negative", () => {
+  it("a loss, elimination, miss, long shot, give / drop and losing streak are slate or amber", () => {
+    const tones = [
+      simResultTone("loss"),
+      simPlayoffOutcomeTone("missed"),
+      simPlayoffOutcomeTone("lost_round_1"),
+      simPlayoffStatusTone("out"),
+      simPlayoffStatusTone("eliminated"),
+      simStreakTone("L4"),
+      simTransactionRoleTone("drop"),
+      simTransactionRoleTone("give"),
+      simTradeDecisionTone("decline"),
+      simLevelTone("need"),
+      simWinChanceTone(0.02),
+      simTransactionGlyph({ type: "drop" }).tone,
+      simTransactionGlyph({ type: "cut" }).tone,
+    ];
+    for (const tone of tones) expect(tone).not.toBe("danger");
+    expect(simResultTone("win")).toBe("success");
+    expect(simResultTone("loss")).toBe("muted");
   });
 });

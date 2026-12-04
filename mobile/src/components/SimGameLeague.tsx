@@ -88,7 +88,7 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
 export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; names: Record<string, string>; youId?: string; onOpen: () => void }) {
   const { colors } = useThemeMode();
   const mine = g.home === youId || g.away === youId;
-  const mineTone = !mine || !g.winner ? 'accent' : g.winner === youId ? 'success' : 'danger';
+  const mineTone = !mine || !g.winner ? 'accent' : g.winner === youId ? 'success' : 'muted';
   const status = simMatchupStatus(g);
   const side = (id: string, pts: number | null) => ({ id, pts, won: g.winner === id, lost: Boolean(g.winner) && g.winner !== id });
   const left = side(g.home, g.home_pts);

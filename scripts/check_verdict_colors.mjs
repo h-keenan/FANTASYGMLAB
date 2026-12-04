@@ -153,6 +153,21 @@ export function scanTokenText(rel, text) {
   return problems;
 }
 
+// Fantasy Sim results (2026-12-04): a loss, elimination, missed playoffs, a losing streak, a long shot, a declined offer or a dropped /
+// given player is slate or amber, never red. PR #2309 still shipped a red "LOSS" headline and red score on the recap result page,
+// red "Dropping" text and red loss tints on the Home matchup rows. Three shapes in any sim file (Sim*.tsx, sim*.ts):
+//   12a. a line that names a loss / elimination / streak / drop / give / reject and yields a red token (a tone "danger", a
+//        var(--color-danger), colors.danger): route it through the sim tone helpers (simResultTone, simStreakTone, ...) or text-secondary;
+//   12b. a case "loss" / "eliminated" / "out" / "missed" / "drop" / "give" whose return, a few lines down, is "danger";
+//   12c. bandSimTone( (its bad band is danger): sim code uses bandSimNoRedTone (a long shot is amber).
+// Injuries and error notices are not results, so they keep danger (their lines do not name a result word).
+const SIM_FILE = /(^|\/)[Ss]im[A-Za-z]*\.tsx?$/;
+const SIM_RESULT_WORDS = /\b(loss|lose|loses|lost|loser|losing|eliminat\w*|streak\w*|reject\w*|dropping|drops?|give|missed)\b|\bw\.result\b|["']L["']|\bsad\b|\.tone\s*===\s*["']bad["']|\bbanner\.tone\b/i;
+const SIM_RED = /(["'`])danger\1|var\(--color-danger\)|\bcolors\.danger\b/;
+const SIM_CASE_NEG = /\bcase\s+["'](loss|lost|lose|eliminated|out|missed|drop|give|reject\w*)["']\s*:/;
+const SIM_RETURN_DANGER = /\breturn\s+["']danger["']|tone:\s*["']danger["']/;
+const SIM_BAND_RED = /\bbandSimTone\s*\(/;
+
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     if (name === "node_modules" || name.startsWith(".")) continue;
@@ -168,6 +183,24 @@ export function scanText(rel, text) {
   lines.forEach((line, i) => {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
     if (OK.test(line) || (i > 0 && OK.test(lines[i - 1]))) return;
+    if (SIM_FILE.test(rel)) {
+      if (SIM_RESULT_WORDS.test(line) && SIM_RED.test(line) && !/\binj\w*/i.test(line)) {
+        problems.push(`${rel}:${i + 1}: a sim loss / elimination / streak / drop / give is red (${line.trim().slice(0, 80)}); a loss is slate or amber: use simResultTone / simStreakTone (muted) or text-secondary, never red`);
+        return;
+      }
+      if (SIM_CASE_NEG.test(line) && lines.slice(i + 1, i + 4).some((l) => SIM_RETURN_DANGER.test(l) && !/\bcase\b/.test(l.split(SIM_RETURN_DANGER)[0]))) {
+        const next = lines.slice(i + 1, i + 4);
+        const stop = next.findIndex((l) => /\bcase\b|\bdefault\b/.test(l));
+        if ((stop === -1 ? next : next.slice(0, stop)).some((l) => SIM_RETURN_DANGER.test(l))) {
+          problems.push(`${rel}:${i + 1}: a sim loss / out / drop / give case returns danger (red); return "muted" or "warning"`);
+          return;
+        }
+      }
+      if (SIM_BAND_RED.test(line)) {
+        problems.push(`${rel}:${i + 1}: bandSimTone can return danger (red) in a sim file; use bandSimNoRedTone (a long shot is amber)`);
+        return;
+      }
+    }
     if (TONE_KEY_RED.test(line) || (GRADE_TONE_FILE.test(rel) && TONE_KEY_DANGER_SLUG.test(line))) {
       problems.push(`${rel}:${i + 1}: a risk / decline tone maps to a red token (${line.trim().slice(0, 80)}); use toneToken from verdictTone.ts (risk is amber, never red)`);
       return;

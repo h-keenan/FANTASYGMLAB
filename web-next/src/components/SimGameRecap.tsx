@@ -172,11 +172,11 @@ export function SimWeekRecapView({
         <section className="flex flex-col gap-1" aria-label="Your waiver claims">
           <SectionHeading><span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="waiver" tone="success" size={24} />Your waiver claims</span></SectionHeading>
           {recap.waivers!.filter((w) => w.team_id === youId).map((w, i) => (
-            <AccentCard key={i} accent={w.ok ? "var(--color-success)" : "var(--color-danger)"} compact as="div">
+            <AccentCard key={i} accent={w.ok ? "var(--color-success)" : "var(--color-border-strong)"} compact as="div">
               <SimPlayerChip player={w.add} />
               <p className="flex flex-wrap items-center gap-2 text-xs">
-                <SimToneBadge label={w.ok ? "Won" : "Lost"} tone={w.ok ? "success" : "danger"} />
-                {w.drop ? <span className="font-semibold" style={{ color: "var(--color-danger)" }}>dropping <SimPlayerNameTap player={w.drop}>{w.drop.name}</SimPlayerNameTap></span> : null}
+                <SimToneBadge label={w.ok ? "Won" : "Lost"} tone={w.ok ? "success" : "muted"} />
+                {w.drop ? <span className="font-semibold" style={{ color: "var(--color-text-secondary)" }}>dropping <SimPlayerNameTap player={w.drop}>{w.drop.name}</SimPlayerNameTap></span> : null}
                 {!w.ok && w.reason ? <span style={{ color: "var(--color-text-muted)" }}>({w.reason.replace(/_/g, " ")})</span> : null}
               </p>
             </AccentCard>

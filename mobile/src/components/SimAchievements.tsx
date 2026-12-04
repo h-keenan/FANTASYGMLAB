@@ -33,6 +33,7 @@ export function useAchievementColor() {
     const token = simAchievementColor(a);
     if (token.includes('premium')) return colors.premium;
     if (token.includes('danger')) return colors.danger;
+    if (token.includes('warning')) return colors.warning;
     if (token.includes('success')) return colors.success;
     if (token.includes('accent')) return colors.accent;
     return colors.textTertiary;

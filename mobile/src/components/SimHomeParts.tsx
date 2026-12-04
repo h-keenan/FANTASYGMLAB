@@ -13,7 +13,7 @@ import { SimProgressBar, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge, { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { bandSimTone, percentBand } from '../lib/verdictTone';
+import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import type { SimArcModel, SimChip, SimFeedItem, SimHeroModel, SimMilestoneModel, SimThisWeekModel } from '../lib/simHomeView';
@@ -104,8 +104,8 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
     );
   }
   const pct = model.winProb == null ? 50 : Math.round(model.winProb * 100);
-  const band = bandSimTone(percentBand(pct));
-  const tone = band === 'danger' ? 'warning' : band; // the shared verdict map, but a long shot is amber, never red
+  const band = bandSimNoRedTone(percentBand(pct));
+  const tone = band;
   return (
     <GlassCard testID="sim-this-week">
       <View style={styles.gap}>

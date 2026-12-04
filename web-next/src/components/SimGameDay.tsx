@@ -10,7 +10,7 @@ import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { simGameDayModel, simWeekShareModel } from "@/lib/simArcView";
 import { simFmtPts, type SimWeekRecap } from "@/lib/simGame";
 import { useShareImage } from "@/lib/useShareImage";
-import { bandSimTone, percentBand } from "@/lib/verdictTone";
+import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 
 const EYEBROW = "text-label font-extrabold uppercase";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
@@ -46,7 +46,7 @@ export function SimWeekShareButton({ recap, youName, youId, gameId }: { recap: S
 export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; ctx: SimCtx; youName: string }) {
   const day = simGameDayModel(recap, ctx.game.you?.team_id);
   if (!day) return null;
-  const winTone = day.winPct != null ? simToneColor(bandSimTone(percentBand(day.winPct))) : "var(--color-accent)";
+  const winTone = day.winPct != null ? simToneColor(bandSimNoRedTone(percentBand(day.winPct))) : "var(--color-accent)";
   return (
     <div className="flex w-full flex-col gap-3" data-testid="sim-gameday">
       {day.winPct != null ? (
@@ -55,7 +55,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
             <span className="text-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>Win probability going in</span>
             <span className="text-lg font-extrabold tabular-nums" style={{ color: winTone }}>{`${day.winPct}%`}</span>
           </div>
-          <SimProgressBar done={day.winPct} total={100} tone={bandSimTone(percentBand(day.winPct))} label={`${day.winPct}% win probability before the game`} />
+          <SimProgressBar done={day.winPct} total={100} tone={bandSimNoRedTone(percentBand(day.winPct))} label={`${day.winPct}% win probability before the game`} />
         </section>
       ) : null}
       <section className="flex flex-col gap-2" aria-label="Top performers" data-testid="gameday-performers">

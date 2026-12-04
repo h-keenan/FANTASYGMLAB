@@ -327,7 +327,7 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
 }
 
 function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: "left" | "right"; ctx: SimCtx }) {
-  const tint = win ? "var(--color-success)" : lose ? "var(--color-danger)" : "var(--color-text-secondary)";
+  const tint = win ? "var(--color-success)" : lose ? "var(--color-text-muted)" : "var(--color-text-secondary)";
   const end = align === "right";
   if (!player) {
     return <span className={`text-xs ${end ? "text-right" : ""}`} style={{ color: "var(--color-text-muted)" }}>Empty</span>;
