@@ -5081,7 +5081,7 @@ main > header:has(> h1.sr-only:only-child) {
 }
 /* Every row is full at every width. 2 columns (768 to 1023): the phone's own slots (1+1, 2, 2, 1+1). From 1024 the Today page is the
    desktop cockpit on a 12-column grid: the hero spans 8 beside the Top-moves rail on 4 (the hero's row; both stretch to the taller),
-   then the tiles pack full 12-wide rows: lineup 3 + playoffs 3 + waivers 6, then trades 6 + news 3 + next week 3. The hero is always
+   then ONE 12-wide row of tiles: lineup 3 + playoffs 3 + news 3 + next week 3 (waiver and trade live in the rail, so they are not repeated). The hero is always
    its own row, so "This week" sits above every overview tile. `order` carries the sequence (tiles 2n, their open panel 2n+1,
    See all / upsell 20, anything after Today's overview 30), and `dense` backfills a panel's row. The rail is desktop-only. */
 .today-rail, .today-hero-desktop { display: none; }
@@ -5096,6 +5096,9 @@ main > header:has(> h1.sr-only:only-child) {
    two-up face rows under it and the tiles keep their 2-column slots. The 12-column cockpit starts at 1280. */
 @media (min-width: 1024px) {
   .today-shell > .today-rail { display: flex; grid-column: 1 / -1; min-width: 0; }
+  /* One home per action: the rail owns the waiver add and the trade, so their tiles step aside (the hero strip owns the lineup move). */
+  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"],
+  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { display: none !important; }
   .today-rail > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .today-hero-desktop { display: flex; }
   /* A little more life than the phone hero: a soft accent aurora in the glass, the same tokens as the page background. */
@@ -5105,16 +5108,15 @@ main > header:has(> h1.sr-only:only-child) {
   .today-shell { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .today-shell > [data-testid="today-matchup"],
   .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 8; }
-  .today-shell > .today-rail { grid-column: span 4; }
+  .today-shell > .today-rail { grid-column: span 4; align-self: start; }
+  .today-shell > [data-testid="today-matchup"], .today-shell > [data-testid="team-status-hero-loading"] { align-self: start; }
   .today-shell > .today-rail.today-rail-solo { grid-column: 1 / -1; }
   .today-rail > ul { display: flex; }
-  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"],
-  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { grid-column: span 6 !important; }
   .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"],
   .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"],
   .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"],
   .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 3 !important; }
-  /* Row 1: lineup, playoffs, waivers (3+3+6). Row 2: trades, news, next week (6+3+3). */
+  /* One 4-across row: lineup, playoffs, news, next week (3+3+3+3); the waiver and trade tiles live in the rail. */
   .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"] { order: 2; }
   .today-shell [data-testid="overview-lineup-panel"] { order: 3; }
   .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"] { order: 4; }

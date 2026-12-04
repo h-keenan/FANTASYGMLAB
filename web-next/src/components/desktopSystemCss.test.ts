@@ -40,7 +40,7 @@ describe("desktop system CSS contract", () => {
     const desk = media(1280);
     // The hero (and its skeleton) spans 8 of 12 beside the 4-wide rail.
     expect(desk).toMatch(/\[data-testid="today-matchup"\],\s*\.today-shell > \[data-testid="team-status-hero-loading"\] \{ grid-column: span 8; \}/);
-    expect(desk).toMatch(/\.today-rail \{ grid-column: span 4; \}/);
+    expect(desk).toMatch(/\.today-rail \{ grid-column: span 4; align-self: start; \}/);
     // The skeleton tiles follow the same placement rules as the loaded ones.
     expect(desk).toContain('[data-testid="skeleton-tile-news"]');
     expect(desk).toContain('[data-testid="skeleton-tile-nextWeek"]');
@@ -49,12 +49,14 @@ describe("desktop system CSS contract", () => {
     expect(media(1600)).not.toContain("repeat(4, minmax(0, 1fr))");
   });
 
-  it("packs every bento row full on the 12-column grid: 3+3+6, then 6+3+3", () => {
+  it("packs the 12-column bento into one full 3+3+3+3 row; waiver and trade tiles step aside for the rail", () => {
     const span = (css: string, key: string) => css.match(new RegExp(`\\[data-testid="overview-${key}"\\][^{]*\\{[^}]*grid-column: span (\\d+)`))?.[1];
     const desk = media(1280);
-    expect(["lineup", "playoffs", "waivers"].map((k) => Number(span(desk, k))).reduce((a, b) => a + b, 0)).toBe(12);
-    expect(["trades", "news", "nextWeek"].map((k) => Number(span(desk, k))).reduce((a, b) => a + b, 0)).toBe(12);
-    expect(["lineup", "playoffs", "waivers", "trades", "news", "nextWeek"].map((k) => span(desk, k))).toEqual(["3", "3", "6", "6", "3", "3"]);
+    expect(["lineup", "playoffs", "news", "nextWeek"].map((k) => span(desk, k))).toEqual(["3", "3", "3", "3"]);
+    expect(span(desk, "waivers")).toBeUndefined();
+    const from1024 = media(1024);
+    for (const key of ["overview-waivers", "skeleton-tile-waivers", "overview-trades", "skeleton-tile-trades"]) expect(from1024).toContain(`[data-testid="${key}"]`);
+    expect(from1024).toMatch(/display: none !important/);
   });
 
   it("shows the rail and the hero's desktop extras only from 1024 (a full row under the hero until 1280)", () => {

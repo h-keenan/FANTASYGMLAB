@@ -25,7 +25,7 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
       </h2>
       {rows.length === 0 ? (
         <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="today-rail-empty">
-          Nothing needs a decision right now.
+          No waiver or trade moves right now.
         </p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">

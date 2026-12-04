@@ -222,7 +222,7 @@ export function DashboardContent({
       {queuePending || !settled ? (
         <TodayTopMovesRailSkeleton />
       ) : (
-        <TodayTopMovesRail rows={buildTopMovesRail(overview, shownMove)} leagueId={leagueId} leagueName={leagueName} tradeHref={ideaHref} userId={alerts.userId} solo={!matchupLine} />
+        <TodayTopMovesRail rows={buildTopMovesRail(overview)} leagueId={leagueId} leagueName={leagueName} tradeHref={ideaHref} userId={alerts.userId} solo={!matchupLine} />
       )}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,

@@ -50,7 +50,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
   const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(" · ");
   return (
-    <section className="glass-surface glass-surface--primary today-hero flex flex-col gap-2 p-3.5 lg:justify-between" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
+    <section className="glass-surface glass-surface--primary today-hero flex flex-col gap-2 p-3.5" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
         <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
