@@ -189,7 +189,13 @@ async function authorizedRequest<T>(
   if (method !== "GET") {
     // A write may change what any read returns: never serve a reused read after one.
     clearRequestCache();
-    return performRequest<T>(path, init, accessToken, userId);
+    try {
+      return await performRequest<T>(path, init, accessToken, userId);
+    } finally {
+      // A read that started while the write was still running saw the game mid-change (Start season: the lineup read
+      // saw the draft): drop whatever it left behind now that the write is done.
+      clearRequestCache();
+    }
   }
   if (init?.signal) return performRequest<T>(path, init, accessToken, userId);
   // Same user + same privacy view + same path: one request, however many callers (see requestCache.ts).

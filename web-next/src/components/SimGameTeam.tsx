@@ -19,7 +19,7 @@ import type { SimMoveHandle } from "@/components/SimMoveStrip";
 import { SimFold, SimIconButton, SimPlayerChip, SimPlayerNameTap, SimRosterLine, SimSectionTitle, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { CompactModule } from "@/components/ui/CompactModule";
-import { Hero } from "@/components/ui/ModuleTemplates";
+import { SimTeamProfileHero } from "@/components/SimTeamProfileHero";
 import { simBenchParts, simLineupParts } from "@/lib/simSummaries";
 import { SkeletonCard } from "@/components/Skeleton";
 import { api } from "@/lib/api";
@@ -34,7 +34,6 @@ import {
   simClaimPayload,
   simLineupPayload,
   simMatchupLine,
-  simMatchupTone,
   simNeedsDrop,
   simPicksOf,
   simPicksSummaryLine,
@@ -193,15 +192,11 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
 
   return (
     <div className="flex flex-col gap-3">
-      {week ? (
-        <Hero
-          label={week.opponent ? `Week ${week.week} vs ${week.opponent.name}` : `Week ${week.week} · Bye week`}
-          value={simFmtPts(week.your_projection)}
-          context={`${week.opponent ? `Opponent ${simFmtPts(week.opponent_projection)}. ` : ""}${simMatchupLine(week)} The full head-to-head is on Home.`}
-          tone={simMatchupTone(week) as "success" | "danger" | "warning" | "muted" | "accent"}
-          testId="sim-team-hero"
-        />
-      ) : null}
+      <SimTeamProfileHero
+        ctx={ctx}
+        roster={[...slots.map((sl) => sl.player), ...bench].filter((p): p is SimGamePlayer => Boolean(p))}
+        weekLine={week ? `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}` : undefined}
+      />
 
       {overLimit ? (
         <AccentCard accent={limitBlocks ? "var(--color-danger)" : "var(--color-warning)"} compact as="div">

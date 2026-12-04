@@ -82,7 +82,7 @@ const home: SimHomeResponse = {
   bye_alerts: [{ week: 7, weeks_away: 3, slot: "WR", pos_label: "WR1", player: star("3", "WR", "Wes Receiver", { bye_week: 7 }), covered: false, covered_by: null, replacements: [star("11", "WR", "Fill Ford")], message: "Your WR1 Wes Receiver is on bye in Week 7. Look at the wire for a fill-in: Fill Ford." }],
   injuries: [{ player: star("2", "RB", "Hurt Harry", { status: "out", out_weeks: 2 }), out_weeks: 2, starting: true, note: "Hurt in Week 3" }],
   hot_cold: { hot: [{ player: star("1", "QB", "Quinn Back"), last_week: 30.2, delta: 9.1, avg: 22 }], cold: [], wire: [] },
-  standings: { rows: [{ rank: 1, team_id: "7", name: "Rivals", is_you: false, wins: 2, losses: 1, ties: 0, pf: 340, pa: 300, streak: "W2" }, { rank: 2, team_id: "3", name: "My Team", is_you: true, wins: 2, losses: 1, ties: 0, pf: 361.4, pa: 330.2, streak: "L1" }], playoff_spots: 6, games_left: 11, your_rank: 2, margin: 1, in_playoffs: true },
+  standings: { rows: [{ rank: 1, team_id: "7", name: "Rivals", is_you: false, wins: 2, losses: 1, ties: 0, pf: 340, pa: 300, streak: "W2" }, { rank: 2, team_id: "3", name: "My Team", is_you: true, wins: 2, losses: 1, ties: 0, pf: 361.4, pa: 330.2, streak: "L2" }], playoff_spots: 6, games_left: 11, your_rank: 2, margin: 1, in_playoffs: true },
   league: { recent: [], spotlight: null },
 };
 
@@ -116,24 +116,31 @@ describe("SimGameContent", () => {
     await openFirstGame();
     expect(await screen.findByTestId("sim-home")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Home" })).toHaveAttribute("aria-selected", "true");
-    // One compact matchup module: collapsed it is a one-line ticker; the card (chip, scores, swing players) opens on tap.
-    fireEvent.click(screen.getByRole("button", { name: /^This week's matchup/ }));
-    expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("62% win · Favored");
-    expect(screen.getByTestId("sim-matchup-hero")).toHaveTextContent("Projected points");
-    // Phone layout: lineups and the secondary cards start collapsed, summary first.
-    expect(screen.queryByRole("list", { name: "Lineups head to head" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Show lineups/ }));
+    // The identity hero leads (crest, name, record, streak, rank, playoff chip), then this week's game card.
+    const hero = screen.getByTestId("sim-identity-hero");
+    expect(within(hero).getByTestId("sim-crest")).toBeInTheDocument();
+    expect(within(hero).getByText("My Team")).toBeInTheDocument();
+    expect(within(hero).getByTestId("sim-hero-record")).toHaveTextContent("2-1");
+    expect(within(hero).getByTestId("sim-hero-streak")).toHaveAttribute("data-delta", "down");
+    expect(within(hero).getByText("#2 of 2")).toBeInTheDocument();
+    expect(within(hero).getByText("In +1")).toBeInTheDocument();
+    const week = screen.getByTestId("sim-this-week");
+    expect(within(week).getByTestId("sim-this-week-win")).toHaveTextContent("62% win");
+    expect(within(week).getByTestId("sim-this-week-faces")).toBeInTheDocument();
+    // The Matchup button opens the head to head (lineups, projections) in a sheet.
+    fireEvent.click(within(week).getByRole("button", { name: "Matchup" }));
+    expect(await screen.findByTestId("sim-matchup-hero")).toHaveTextContent("Projected points");
+    expect(screen.getByRole("list", { name: "Lineups head to head" }).querySelectorAll("li")).toHaveLength(2);
+    expect(screen.getByText("Otis Opp")).toBeInTheDocument();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    // Phone layout: the working modules start collapsed, summary first.
     fireEvent.click(screen.getByRole("button", { name: /Bye-week cover/ }));
     fireEvent.click(screen.getByRole("button", { name: /Injury report/ }));
     expect(screen.getByRole("button", { name: /Injury report/ })).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("list", { name: "Lineups head to head" }).querySelectorAll("li")).toHaveLength(2);
-    expect(screen.getByText("Otis Opp")).toBeInTheDocument();
-    expect(screen.getByText("What to do this week")).toBeInTheDocument();
-    // The checklist step and the status header's one action both say it.
-    expect(screen.getAllByText("Set your lineup").length).toBe(2);
-    expect(screen.getByTestId("status-primary")).toHaveTextContent("Set your lineup");
-    // The hero leads with the user's team logo.
-    expect(within(screen.getByTestId("sim-status-header")).getByTestId("sim-crest")).toBeInTheDocument();
+    // The to-do list is one compact row (chip "0/2"); its steps open inline.
+    const todoRow = screen.getByRole("button", { name: /What to do this week/ });
+    if (todoRow.getAttribute("aria-expanded") !== "true") fireEvent.click(todoRow);
+    expect(screen.getAllByText("Set your lineup").length).toBeGreaterThan(0);
     expect(screen.getByTestId("bye-alert")).toHaveTextContent("Look at the wire for a fill-in: Fill Ford");
     expect(screen.getByTestId("waiver-suggestion")).toHaveTextContent("Covers Hurt Harry (out)");
     expect(screen.getByTestId("home-injury")).toHaveTextContent("Out 2 wk");
@@ -176,6 +183,8 @@ describe("SimGameContent", () => {
     });
     render(<SimGameContent />);
     await openFirstGame();
+    const todo = await screen.findByRole("button", { name: /What to do this week/ }); // the to-do row holds Auto-set; its open state is remembered
+    if (todo.getAttribute("aria-expanded") !== "true") fireEvent.click(todo);
     fireEvent.click(await screen.findByTestId("auto-lineup"));
     expect(await screen.findByText(/Swapped Hurt Harry for Wally Wire, \+8\.0 proj/)).toBeInTheDocument();
     expect(mocked.autoSimLineup).toHaveBeenCalledTimes(1);
@@ -197,7 +206,6 @@ describe("SimGameContent", () => {
     mocked.getSimGameTeam.mockResolvedValue(detail);
     render(<SimGameContent />);
     await openFirstGame();
-    fireEvent.click(await screen.findByRole("button", { name: /^This week's matchup/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Rivals. Open team" }))[0]);
     const sheet = await screen.findByTestId("team-sheet-name");
     expect(sheet).toHaveTextContent("Rivals");
@@ -225,7 +233,6 @@ describe("SimGameContent", () => {
     });
     render(<SimGameContent />);
     await openFirstGame();
-    fireEvent.click(await screen.findByRole("button", { name: /^This week's matchup/ }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Rivals. Open team" }))[0]);
     await screen.findByTestId("team-sheet-name");
     expect(screen.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");

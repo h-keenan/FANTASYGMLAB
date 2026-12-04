@@ -735,7 +735,7 @@ export function SimTeamLink({
       style={{ minHeight: "var(--touch-target-min)" }}
     >
       {body}
-      <span className="sr-only">. Open team</span>
+      <span className="sr-only">{hideName ? `${name}. Open team` : ". Open team"}</span>
     </button>
   );
 }

@@ -40,6 +40,8 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/player/PlayerHeroPanel.tsx": "the hero of the player's own page (public SEO page and in-app profile): the photo and name ARE the page, there is no other player sheet to open",
   "web-next/src/components/TodayOverview.tsx": "the waiver tile's name sits inside the tile's expand toggle (decorative there); every player opens the quick view from the tile's detail lines (PlayerAvatarSlot, tappable)",
   "mobile/src/components/TodayOverview.tsx": "the waiver tile's name sits inside the tile's expand toggle (decorative there); every player opens the quick view from the tile's detail lines (PlayerAvatarSlot, tappable)",
+  "web-next/src/components/SimHomeParts.tsx": "draws its own identity markup (SimFace / SimFaceTile) and wires its own tap through ctx.openPlayer, like SimGameParts",
+  "mobile/src/components/SimHomeParts.tsx": "draws its own identity markup (SimFace / SimFaceTile) and wires its own tap through ctx.openPlayer, like SimGameParts",
   "web-next/src/components/SimMoments.tsx": "the pick reveal is a full-screen moment: the revealed player is the card itself (the board rows below use SimPlayerChip, tappable); a sheet would open underneath it",
   "mobile/src/components/SimMoments.tsx": "the pick reveal is a full-screen moment: the revealed player is the card itself (the board rows below use SimPlayerChip, tappable); a sheet would open underneath it",
   "web-next/src/components/SeasonWrapped.tsx": "the full-screen Season Wrapped story: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",

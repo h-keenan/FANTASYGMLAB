@@ -156,4 +156,23 @@ describe("requestCache tab stale-while-revalidate", () => {
     expect(hasTabSnapshot("k")).toBe(false);
     expect((await coalesceRead("k", false, load, Date.now, swr)).rows).toEqual([3]);
   });
+
+  it("never reuses a gate answer (reason set): the Team tab must not replay the draft-phase lineup read after Start season", async () => {
+    // The action bar reads /lineup while the Start season write is still running, so the server answers wrong_phase.
+    let phase: "draft" | "season" = "draft";
+    let calls = 0;
+    const load = async () => {
+      calls += 1;
+      return phase === "draft" ? { ok: true, reason: "wrong_phase", phase: "draft" } : { ok: true, reason: "", slots: [1] };
+    };
+    const during = await coalesceRead("lineup", true, load);
+    expect(during.reason).toBe("wrong_phase");
+    phase = "season";
+    const after = await coalesceRead("lineup", true, load);
+    expect(after).toEqual({ ok: true, reason: "", slots: [1] });
+    expect(calls).toBe(2);
+    // a real answer is still reused
+    await coalesceRead("lineup", true, load);
+    expect(calls).toBe(2);
+  });
 });

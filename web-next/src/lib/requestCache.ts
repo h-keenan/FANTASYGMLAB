@@ -81,6 +81,12 @@ const recent = new Map<string, { at: number; value: unknown }>();
  * write landed is not stored as if it were fresh. */
 let generation = 0;
 
+/** A 200 body that says why it is not the data (`reason` set): never reused from the short result cache. */
+function isGateAnswer(value: unknown): boolean {
+  const reason = typeof value === "object" && value !== null ? (value as { reason?: unknown }).reason : undefined;
+  return typeof reason === "string" && reason !== "";
+}
+
 export function cloneBody<T>(value: T): T {
   if (value === null || typeof value !== "object") return value;
   if (typeof structuredClone === "function") return structuredClone(value);
@@ -137,7 +143,9 @@ export function coalesceRead<T>(
   const request = load().then(
     (value) => {
       if (inflight.get(key) === request) inflight.delete(key);
-      if (reusable && startedIn === generation) recent.set(key, { at: now(), value });
+      // A gate answer (`reason`: wrong_phase, premium_required...) describes the game at that instant, not the data. Reusing it
+      // is how a lineup read that raced the Start season write painted "Could not load your lineup" on the Team tab.
+      if (reusable && startedIn === generation && !isGateAnswer(value)) recent.set(key, { at: now(), value });
       if (swr.enabled && startedIn === generation) tabStore.set(key, { at: now(), value: cloneBody(value) });
       return value;
     },

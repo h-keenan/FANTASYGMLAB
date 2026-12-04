@@ -20,7 +20,7 @@ import { SimPlayerBrowser } from './SimGamePlayers';
 import { SimReserveGroups, useSimRosterMoves, type SimRowMoveOptions } from './SimGameReserves';
 import type { SimMoveHandle } from './SimMoveStrip';
 import CompactModule from './CompactModule';
-import { Hero } from './ModuleTemplates';
+import { SimTeamProfileHero } from './SimTeamProfileHero';
 import { simBenchParts, simLineupParts } from '../lib/simSummaries';
 import { SimFold, SimIconButton, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -38,7 +38,6 @@ import {
   simSlotRepeatsPosition,
   simLineupPayload,
   simMatchupLine,
-  simMatchupTone,
   simNeedsDrop,
   simPicksOf,
   simPicksSummaryLine,
@@ -217,15 +216,11 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
 
   return (
     <View style={common.stack}>
-      {week ? (
-        <Hero
-          label={week.opponent ? `Week ${week.week} vs ${week.opponent.name}` : `Week ${week.week} · Bye week`}
-          value={simFmtPts(week.your_projection)}
-          context={`${week.opponent ? `Opponent ${simFmtPts(week.opponent_projection)}. ` : ''}${simMatchupLine(week)} The full head-to-head is on Home.`}
-          tone={simMatchupTone(week) as 'success' | 'danger' | 'warning' | 'muted' | 'accent'}
-          testID="sim-team-hero"
-        />
-      ) : null}
+      <SimTeamProfileHero
+        ctx={ctx}
+        roster={[...slots.map((sl) => sl.player), ...bench].filter((p): p is SimGamePlayer => Boolean(p))}
+        weekLine={week ? `${week.opponent ? `Week ${week.week} projection ${simFmtPts(week.your_projection)} to ${simFmtPts(week.opponent_projection)}. ` : `Week ${week.week} bye. `}${simMatchupLine(week)}` : undefined}
+      />
 
       {overLimit ? (
         <AccentCard accent={limitBlocks ? colors.danger : colors.warning} compact>
