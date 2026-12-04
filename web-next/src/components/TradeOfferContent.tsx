@@ -1,5 +1,7 @@
 "use client";
 
+import { GainSplit } from "@/components/ui/GainSplit";
+import { offerGainLines } from "@/lib/computedSurface";
 import { bandColorVar } from "@/lib/verdictToneCss";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -154,6 +156,7 @@ export function OfferCard({ offer, leagueId, leagueName }: { offer: TradeTargetO
           {offer.price_note}
         </p>
       ) : null}
+      <GainSplit gains={offerGainLines(offer)} />
       <ul className="flex flex-col gap-1 list-disc pl-5 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {offer.why.map((line) => (
           <li key={line}>{line}</li>

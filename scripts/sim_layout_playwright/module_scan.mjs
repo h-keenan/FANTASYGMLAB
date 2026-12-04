@@ -100,6 +100,23 @@ const wDrop = { player_id: "d1", name: "Tutu Atwell", position: "WR", team: "LAR
 const wAdd = (id, name, pos, team, score, lo, hi, why) => ({ player_id: id, name, position: pos, team, age: 24, status: "Active", injury_status: "", tier: "starter", opportunity_label: "Strong Opportunity", score, position_rank: 30, overall_rank: 90, stale_free_agent: false, injury_replacement_fit: false, sleeper_trending_add: id !== "w3", sleeper_trending_add_count: 900, sleeper_trending_add_rank: 4, overall_rating: 75, recommendation_label: "Add", recommendation_tone: "opportunity", faab: { low_bid: lo, high_bid: hi, pct_low: lo, pct_high: hi, remaining: 81, dollars_known: true, label: "", reasons: [why], why }, confidence_label: "High", confidence_reason: "", usage_flag: id === "w1" || id === "w2" ? { label: "Usage +40%", tone: "positive", explanation: "Snap share up 40% over four weeks." } : null, drop_suggestion: { status: "ok", add: { player_id: id, name, position: pos }, roster: { active_limit: 22, active_count: 22, open_spots: 0, is_full: true, reserve_slots: 3, reserve_used: 1, taxi_slots: 0, taxi_used: 0 }, drop_required: true, drop: wDrop, alternatives: [], no_good_drop: false, why: "" } });
 const WA = [wAdd("w0", "Jalen Nailor", "WR", "LV", 2608, 8, 12, "Best on the wire for your WR need"), wAdd("w1", "Marvin Mims Jr.", "WR", "DEN", 1786, 3, 5, "Rival demand: two teams need WR"), wAdd("w2", "Khalil Herbert", "RB", "ATL", 1283, 2, 4, "Role rising"), wAdd("w3", "John Metchie III", "WR", "CAR", 1223, 1, 3, "Rival demand"), wAdd("w4", "Coleman Owen", "WR", "GB", 1100, 1, 2, "Role rising")];
 FIX.waivers = { ok: true, reason: "", players: WA, priority_adds: WA, needed_positions: ["WR"], available_count: 120, avg_wire_score: 650, injured_starters: 0, injury_positions: [], stash_candidates: [], watchlist_candidates: [], faab_targets: [], entitlement: { is_premium: true } };
+// Surfaced computed fields (data-surfacing pass, 2026-12): fixtures carry the fields the pages used to drop, so the scan renders them.
+{
+  const inDays = new Date(Date.now() + 5 * 86400000).toISOString();
+  Object.assign(WA[0], { handcuff_of: "Bijan Robinson", injury_cover_for: "Colston Loveland", fills_need: true, schedule_note: "Bye wk 9", acquisition: "on_waivers", acquisition_until: inDays });
+  Object.assign(WA[1], { schedule_note: "Soft playoff matchups (wk 16 @ BAL)", fills_need: true });
+  WA[1].faab = { ...WA[1].faab, data_confidence: "low" };
+  for (const a of WA) {
+    if (a.drop_suggestion?.drop) a.drop_suggestion.drop = { ...a.drop_suggestion.drop, start_share: 0.12, effect: { ...a.drop_suggestion.drop.effect, lineup_points_per_week: -0.8 } };
+  }
+  FIX.waivers.roster_state = { active_limit: 22, active_count: 20, open_spots: 2, is_full: false, reserve_slots: 3, reserve_used: 1, taxi_slots: 0, taxi_used: 0 };
+  FIX.matchup.win_probability = { ...FIX.matchup.win_probability, imputed_starters: { my: 1, opponent: 1 }, note: "2 starters without projection data counted at a replacement-level week, so this chance is less certain." };
+  FIX.matchup.suggested_moves[0].start.weather_reason = "Heavy rain forecast: passing outlook lowered";
+  FIX.matchup.my_team.lineup_basis_label = "this week's projections";
+  FIX.matchup.opponent.lineup_basis_label = "this week's projections";
+  FIX.dashboard.quiet_reason = "Nothing needs you before kickoff.";
+  FIX.roundup = { ok: true, reason: "", max_completed_week: 9, week: 9, roundup: { week: 9, actual_points: 95, optimal_points: 113, left_on_bench: 18, foreseeable_points: 18, lineup: [], swaps: [], unattributed_points: 0, takeaway: "This miss was visible before kickoff." }, season: { weeks_reviewed: 6, total_left_on_bench: 49.8, avg_left_on_bench: 8.3, foreseeable_points: 31, foreseeable_share: 0.62, weeks: [7, 8, 9].map((w) => ({ week: w, actual_points: 95, optimal_points: 110, left_on_bench: 15 - (w - 7) * 3, foreseeable_points: 9 })), summary: "Over 6 weeks you left 49.8 pts on the bench (8.3 per week); about 62% of that was foreseeable." }, method: "Predictability uses retroactive point-in-time projections.", is_premium: true, upsell: null };
+}
 FIX.rankings = { ok: true, players: Array.from({ length: 12 }, (_, i) => ({ player_id: `r${i}`, name: `Ranked Player ${i}`, position: ["QB", "RB", "WR", "TE"][i % 4], team: "DET", age: 24 + (i % 5), status: "Active", injury_status: null, tier: "starter", score: 5000 - i * 200, overall_rank: i + 1, position_rank: Math.floor(i / 4) + 1, rank_unavailable_reason: null, opportunity_label: null, overall_rating: 90 - i })) };
 
 // Pass 3 fixtures: GM Plan, Games, Draft Center (Recaps / Trade Analyzer use the generic empty shapes).
@@ -194,7 +211,7 @@ const ROUTES = [
   { name: "news-league", path: `/news?tab=league&league=${LID}&name=Donk`, overflowOnly: true },
   { name: "news-league-history", path: `/news?tab=league&recaps=history&league=${LID}&name=Donk`, overflowOnly: true },
   { name: "news-league-storylines", path: `/news?tab=league&recaps=storylines&league=${LID}&name=Donk`, overflowOnly: true },
-  { name: "news-league-roundup", path: `/news?tab=league&recaps=roundup&league=${LID}&name=Donk`, overflowOnly: true },
+  { name: "news-league-roundup", path: `/news?tab=league&recaps=roundup&league=${LID}&name=Donk`, overflowOnly: true, expectText: "of your lost points were foreseeable" },
   { name: "games-pickem", path: `/games/${LID}?name=Donk&tab=pickem`, overflowOnly: true },
   { name: "players-prospects", path: `/players/${LID}?name=Donk&tab=prospects`, overflowOnly: true, expectText: "Test College Quarterback" },
   { name: "waivers-explore", path: `/waivers/${LID}?name=Donk&tab=explore`, overflowOnly: true },

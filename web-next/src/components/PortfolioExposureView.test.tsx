@@ -115,3 +115,21 @@ describe("PortfolioExposureView", () => {
     expect(screen.queryByText("Bijan Robinson")).toBeNull();
   });
 });
+
+describe("PortfolioExposureView total value", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("shows the total dynasty value as a tile, and hides it when the server sent none", async () => {
+    vi.mocked(api.getPortfolioExposure).mockResolvedValue(response());
+    const { unmount } = render(<PortfolioExposureView />);
+    await waitFor(() => expect(screen.getByText("Bijan Robinson")).toBeTruthy());
+    expect(screen.getByText("Total value")).toBeTruthy();
+    expect(screen.getByText("40,000")).toBeTruthy();
+    unmount();
+    const base = response();
+    vi.mocked(api.getPortfolioExposure).mockResolvedValue({ ...base, exposure: { ...base.exposure!, total_value: 0 } });
+    render(<PortfolioExposureView />);
+    await waitFor(() => expect(screen.getByText("Bijan Robinson")).toBeTruthy());
+    expect(screen.queryByText("Total value")).toBeNull();
+  });
+});

@@ -1,4 +1,6 @@
 import TeamNameLink from './TeamNameLink';
+import { WeatherNoteLine } from './CaveatChip';
+import { weatherNote } from '../lib/computedSurface';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -252,6 +254,12 @@ function PulseRing({ pulseKey }: { pulseKey: number }) {
   );
 }
 
+/** The applied forecast-weather reason (and the points it cost) on a starter's own projection; null when none applied. */
+function sourceWeatherNote(source: unknown) {
+  const projection = (source as { projection?: { point_estimate?: number | null; weather?: { applied?: boolean; reason?: string | null; points_before?: number | null } | null } | null }).projection;
+  return weatherNote(projection?.weather, projection?.point_estimate);
+}
+
 /** Phone row: [my player] [slot label + lead bar + margin, tap to expand] [opponent mirrored]. */
 export function SlotRow({
   slot,
@@ -318,14 +326,16 @@ export function SlotRow({
         <View style={{ gap: 6, paddingTop: 6 }} testID="slot-expanded">
           {([['mine', slot.mine], ['opponent', slot.opponent]] as const).map(([side, cell]) =>
             cell.kind === 'player' ? (
-              <PlayerCard
-                key={side}
-                variant="matchup"
-                model={cell.card}
-                emphasis={emphasis(side)}
-                sideTag={side === 'mine' ? 'you' : 'opp'}
-                onPress={() => onPressPlayer(cell.source)}
-              />
+              <View key={side} style={{ gap: 4 }}>
+                <PlayerCard
+                  variant="matchup"
+                  model={cell.card}
+                  emphasis={emphasis(side)}
+                  sideTag={side === 'mine' ? 'you' : 'opp'}
+                  onPress={() => onPressPlayer(cell.source)}
+                />
+                <WeatherNoteLine note={sourceWeatherNote(cell.source)} />
+              </View>
             ) : null,
           )}
         </View>

@@ -89,3 +89,15 @@ describe("acquisition states", () => {
     expect(waiverReasonChips({})).toEqual([]);
   });
 });
+
+describe("waiver chips with a named cover and a low-confidence bid", () => {
+  it("a named injury cover replaces the bare 'Injury cover' reason chip", () => {
+    expect(waiverReasonChips({ injury_replacement_fit: true, injury_cover_for: "Colston Loveland" }, 6)).toEqual([]);
+    expect(waiverReasonChips({ injury_replacement_fit: true }, 6)).toEqual(["Injury cover"]);
+  });
+  it("draws a low-confidence bid wider and leaves other confidences alone", () => {
+    const faab = { low_bid: 8, high_bid: 14, pct_low: 8, pct_high: 14, remaining: 100, dollars_known: true, label: "x" };
+    expect(waiverBidPillText({ faab: { ...faab, data_confidence: "low" as const } }).primary).toBe("$6–$18");
+    expect(waiverBidPillText({ faab: { ...faab, data_confidence: "high" as const } }).primary).toBe("$8–$14");
+  });
+});

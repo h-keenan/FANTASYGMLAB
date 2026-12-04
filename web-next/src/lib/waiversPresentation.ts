@@ -13,6 +13,7 @@ import { injuryTone } from "./myTeamPresentation";
 import { formatMoney, formatMoneyRange } from "./money";
 import { notReadyReasonMessage } from "./notReadyMessages";
 import type { WaiverFaabGuidance, WaiverPlayer } from "./api";
+import { faabBand } from "./computedSurface";
 
 /** Same not-ready `reason` values GET .../leagues/{id}/waivers can return —
  * copy matches mobile's WaiversScreen.tsx `reasonMessage` exactly. Shared
@@ -73,8 +74,9 @@ export function waiverClaimText(faab: WaiverFaabGuidance | null | undefined): { 
 export function faabRangeText(faab: WaiverFaabGuidance | null | undefined): { primary: string; secondary: string } {
   if (!faabIsBid(faab)) return waiverClaimText(faab);
   const hasDollars = faab.dollars_known && faab.remaining != null;
+  const band = faabBand(faab);
   return {
-    primary: hasDollars ? formatMoneyRange(faab.low_bid, faab.high_bid) : `${faab.pct_low}–${faab.pct_high}%`,
+    primary: hasDollars ? formatMoneyRange(band.low, band.high) : `${faab.pct_low}–${faab.pct_high}%`,
     secondary: hasDollars && faab.remaining != null ? `of ${formatMoney(faab.remaining)} remaining` : "of remaining FAAB",
   };
 }
@@ -190,6 +192,8 @@ export function waiverReasonChips(
     faab?: { reasons?: string[] } | null;
     sleeper_trending_add?: boolean;
     injury_replacement_fit?: boolean;
+    /** Names the starter this add covers for; the row then says "Covers: X" instead of a bare "Injury cover". */
+    injury_cover_for?: string | null;
     /** Server: best stash at your top need when nobody on the wire would start there. */
     stash_for_need?: boolean;
     /** Server: worth far more lineup points than the best fix at the biggest need. */
@@ -212,7 +216,7 @@ export function waiverReasonChips(
       return Boolean(match);
     });
   }
-  if (player.injury_replacement_fit) hits.set("Injury cover", CHIP_RULES.length);
+  if (player.injury_replacement_fit && !player.injury_cover_for) hits.set("Injury cover", CHIP_RULES.length);
   if (player.stash_for_need) hits.set("Stash for need", CHIP_RULES.length + 1);
   return [...hits.entries()].sort((x, y) => x[1] - y[1]).map(([chip]) => chip).slice(0, max);
 }

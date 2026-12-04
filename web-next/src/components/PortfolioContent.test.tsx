@@ -529,3 +529,16 @@ describe("PortfolioContent", () => {
     expect(container.querySelector("[data-portfolio-sentinel]")).toBeNull();
   });
 });
+
+describe("PortfolioContent surfaced fields", () => {
+  it("shows the roster-value rank and the top asset, and hides both when the server sent none", () => {
+    const withData = league({ power_rank: 5, roster_value_rank: 3, roster_value_rank_tied: false, top_asset: { player_id: "p9", name: "Bijan Robinson", position: "RB", team: "ATL", tier: null, score: 9000 } });
+    const { unmount } = render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [withData] }} />);
+    expect(screen.getByTestId("portfolio-value-rank")).toHaveTextContent("Roster value #3");
+    expect(screen.getByTestId("portfolio-top-asset")).toHaveTextContent("Bijan Robinson");
+    unmount();
+    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 5, roster_value_rank: null, top_asset: null })] }} />);
+    expect(screen.queryByTestId("portfolio-value-rank")).toBeNull();
+    expect(screen.queryByTestId("portfolio-top-asset")).toBeNull();
+  });
+});

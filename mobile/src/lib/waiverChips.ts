@@ -58,6 +58,8 @@ export function waiverReasonChips(
     faab?: { reasons?: string[] } | null;
     sleeper_trending_add?: boolean;
     injury_replacement_fit?: boolean;
+    /** Names the starter this add covers for; the row then says "Covers: X" instead of a bare "Injury cover". */
+    injury_cover_for?: string | null;
     /** Server: best stash at your top need when nobody on the wire would start there. */
     stash_for_need?: boolean;
     /** Server: worth far more lineup points than the best fix at the biggest need. */
@@ -81,7 +83,7 @@ export function waiverReasonChips(
       return Boolean(match);
     });
   }
-  if (player.injury_replacement_fit) hits.set('Injury cover', CHIP_RULES.length);
+  if (player.injury_replacement_fit && !player.injury_cover_for) hits.set('Injury cover', CHIP_RULES.length);
   if (player.stash_for_need) hits.set('Stash for need', CHIP_RULES.length + 1);
   return [...hits.entries()]
     .sort((a, b) => a[1] - b[1])

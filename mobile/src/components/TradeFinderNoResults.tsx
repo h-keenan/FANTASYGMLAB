@@ -1,4 +1,6 @@
 import React, { useMemo, type ReactNode } from 'react';
+import Delta from './Delta';
+import { partnersCheckedLabel } from '../lib/computedSurface';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -57,6 +59,11 @@ export default function TradeFinderNoResults({
         }
         subtitle={search?.headline || undefined}
       />
+      {partnersCheckedLabel(search?.partners_checked) ? (
+        <AppText style={styles.checked} testID="partners-checked">
+          {partnersCheckedLabel(search?.partners_checked)}
+        </AppText>
+      ) : null}
       {reasons.length > 0 ? (
         <View style={styles.reasons}>
           {reasons.map((reason) => (
@@ -80,8 +87,19 @@ export default function TradeFinderNoResults({
 export function TradeFinderSummary({ search }: { search?: TradeFinderSearch }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!search?.headline) return null;
-  return <AppText style={styles.summary}>{search.headline}</AppText>;
+  const checked = partnersCheckedLabel(search?.partners_checked);
+  if (!search?.headline && !checked) return null;
+  return (
+    <AppText style={styles.summary}>
+      {search?.headline}
+      {checked ? (
+        <AppText style={styles.checked} testID="partners-checked">
+          {search?.headline ? ' · ' : ''}
+          {checked}
+        </AppText>
+      ) : null}
+    </AppText>
+  );
 }
 
 /** Label + reason above a Trade Finder card ('We added', 'Overpay',
@@ -93,6 +111,7 @@ export function TradeFinderNoteRow({ note, fallbackLabel }: { note?: TradeFinder
   return (
     <View style={styles.noteRow}>
       <ToneBadge label={note?.label ?? fallbackLabel ?? ''} color={note?.stage === 'we_added' ? colors.accent : colors.warning} />
+      <Delta value={note?.value_gap} suffix=" value" epsilon={0.5} hideFlat size={FS.caption} testID="value-gap" />
       {note?.reason ? <AppText style={styles.noteText}>{note.reason}</AppText> : null}
     </View>
   );
@@ -135,5 +154,6 @@ function createStyles(colors: ThemeColors) {
     noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     noteText: { flex: 1, fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
     summary: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
+    checked: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
   });
 }

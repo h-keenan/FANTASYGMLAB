@@ -1,5 +1,6 @@
 "use client";
 
+import { quietReasonLine } from "@/lib/computedSurface";
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -309,7 +310,10 @@ export function TodayOverview({
   pending = false,
   proUpsell,
   entitlement,
+  quietReason,
 }: {
+  /** The dashboard's `quiet_reason`: said as one muted line when every tile is quiet. */
+  quietReason?: string | null;
   overview: Overview;
   leagueId: string;
   leagueName: string;
@@ -347,6 +351,7 @@ export function TodayOverview({
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   const { overflow } = overview;
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
+  const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== "act"));
   return (
     <section className="today-overview flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
       <SectionHeading
@@ -402,6 +407,11 @@ export function TodayOverview({
           return out;
         })()}
       </div>
+      {quietReasonText ? (
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="overview-quiet-reason">
+          {quietReasonText}
+        </p>
+      ) : null}
       <Link href={planHref} aria-label={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : "Open the full GM Plan"} className="tap-link flex min-w-0 items-center gap-2 text-sm font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="overview-see-all">
         {overflow.count > 0 && overflow.lead ? (
           <span className="min-w-0 truncate font-normal" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-overflow-lead">

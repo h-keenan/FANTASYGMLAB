@@ -1,8 +1,41 @@
+"use client";
+
 import { StatRowsCard } from "@/components/StatRows";
+import { useState } from "react";
+import { Collapse } from "@/components/ui/Presence";
+import { usageWhy, type UsageWhy } from "@/lib/computedSurface";
 import { UsageProTeaser } from "@/components/UsageProTeaser";
 import type { UsageProfile } from "@/lib/api";
 import { poolCaption, usageRows } from "@/lib/statRowsPresentation";
 import { hasUsageContent, usageDataNote } from "@/lib/usageProfilePresentation";
+
+/** "Why this flag": the numbers behind a role flag (last 4 vs season, games of data, raw totals, percentile caveat), one tap away. */
+function WhyThisFlag({ why }: { why: UsageWhy | undefined }) {
+  const [open, setOpen] = useState(false);
+  if (!why) return null;
+  return (
+    <div data-testid="usage-why">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} className="text-xs font-semibold" style={{ background: "none", border: "none", padding: 0, color: "var(--color-accent)", cursor: "pointer", minHeight: "var(--touch-target-min)" }}>
+        {open ? "Hide why" : "Why this flag"}
+      </button>
+      <Collapse open={open}>
+        <ul className="flex flex-col gap-1 m-0 p-0 list-none text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="usage-why-rows">
+          {why.rows.map((row) => (
+            <li key={row.key}>
+              <span className="font-bold">{row.label}: </span>
+              {row.text}
+            </li>
+          ))}
+          {why.sample ? (
+            <li style={{ color: "var(--color-text-muted)" }} data-testid="usage-why-sample">
+              {why.sample}
+            </li>
+          ) : null}
+        </ul>
+      </Collapse>
+    </div>
+  );
+}
 
 /** Usage card shared by Player Quick View and the full profile: the role flag in
  * plain English, then the five usage numbers as the same percentile rows every
@@ -20,6 +53,7 @@ export function PlayerUsageBlock({
 }) {
   if (!hasUsageContent(profile)) return null;
   const rows = usageRows(profile, position);
+  const why = usageWhy(profile);
   const showNote = !profile.gated && (profile.status === "ok" || profile.status === "building_sample" || profile.status === "low_usage");
   const note = showNote ? usageDataNote(profile) : null;
   return (
@@ -34,6 +68,7 @@ export function PlayerUsageBlock({
           <div key={flag.key} className={`sr-flag sr-flag--${flag.tone}`}>
             <span className={`pqv-chip pqv-chip--${flag.tone === "positive" ? "positive" : "warning"}`}>{flag.label}</span>
             <p>{flag.explanation}</p>
+            <WhyThisFlag why={why.find((w) => w.flagKey === flag.key)} />
           </div>
         ))}
         {profile.flags.length === 0 && profile.status_note ? <p className="sr-note">{profile.status_note}</p> : null}

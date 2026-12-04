@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { TradeOfferContent } from "./TradeOfferContent";
+import { OfferCard, TradeOfferContent } from "./TradeOfferContent";
 import { api, type TradeTargetOffer, type TradeTargetResponse } from "@/lib/api";
 
 vi.mock("@/lib/api", async () => {
@@ -133,5 +133,24 @@ describe("TradeOfferContent", () => {
     await act(async () => pending[1]({ ...body, headline: "NEWER", offers: [OFFER] }));
     await act(async () => pending[0]({ ...body, headline: "OLDER", offers: [OFFER] }));
     expect(screen.getByTestId("offer-headline")).toHaveTextContent("NEWER");
+  });
+});
+
+describe("OfferCard who-gains", () => {
+  it("shows what each side gains in the server's words with your lineup points as a Delta, and hides empty sides", () => {
+    const withGains = { ...OFFER, you_gain: "Fills your RB2 hole.", they_gain: "Covers their WR depth.", lineup_points: 8 };
+    const { unmount } = render(<OfferCard offer={withGains} leagueId="L1" leagueName="Dynasty Overlords" />);
+    expect(screen.getByTestId("gain-you")).toHaveTextContent("Fills your RB2 hole.");
+    expect(screen.getByTestId("gain-you-delta")).toHaveAttribute("data-delta", "up");
+    expect(screen.getByTestId("gain-they")).toHaveTextContent("Covers their WR depth.");
+    unmount();
+    render(<OfferCard offer={{ ...OFFER, lineup_points: null }} leagueId="L1" leagueName="Dynasty Overlords" />);
+    expect(screen.queryByTestId("gain-split")).toBeNull();
+  });
+
+  it("does not repeat a gain line the offer's why list already says", () => {
+    render(<OfferCard offer={{ ...OFFER, you_gain: OFFER.why[0], lineup_points: null, they_gain: "Covers their WR depth." }} leagueId="L1" leagueName="Dynasty Overlords" />);
+    expect(screen.queryByTestId("gain-you")).toBeNull();
+    expect(screen.getByTestId("gain-they")).toBeInTheDocument();
   });
 });

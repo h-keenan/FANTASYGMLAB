@@ -1,5 +1,7 @@
 "use client";
 
+import { WeatherNoteLine } from "@/components/ui/CaveatChip";
+import { weatherNote } from "@/lib/computedSurface";
 import { probabilityColorVar } from "@/lib/verdictToneCss";
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +41,12 @@ import { Collapse } from "@/components/ui/Presence";
  */
 
 /** Which players' live points just changed between two payloads (drives the card pulse). */
+/** The applied forecast-weather reason (and the points it cost) on a starter's own projection; null when none applied. */
+function sourceWeatherNote(source: unknown) {
+  const projection = (source as { projection?: { point_estimate?: number | null; weather?: { applied?: boolean; reason?: string | null; points_before?: number | null } | null } | null }).projection;
+  return weatherNote(projection?.weather, projection?.point_estimate);
+}
+
 export function usePointPulses(slots: SlotComparison[]): Map<string, number> {
   const previous = useRef<SlotComparison[] | null>(null);
   const [pulses, setPulses] = useState<Map<string, number>>(() => new Map());
@@ -206,7 +214,8 @@ export function SlotRow({
     if (value.kind === "none") return <div />;
     if (value.kind === "empty") return <EmptySlotCard onEdit={side === "mine" ? onEditMine : undefined} />;
     const card = value.card;
-    return (
+    const weather = sourceWeatherNote(value.source);
+    const playerCard = (
       <PlayerCard
         variant="matchup"
         model={card}
@@ -217,6 +226,14 @@ export function SlotRow({
         identity={{ ...value.source, sourceLabel: "Matchup" }}
         onEdit={side === "mine" ? onEditMine : undefined}
       />
+    );
+    return weather ? (
+      <div className="flex flex-col gap-1 min-w-0">
+        {playerCard}
+        <WeatherNoteLine note={weather} />
+      </div>
+    ) : (
+      playerCard
     );
   };
   return (
@@ -411,14 +428,16 @@ export function CompactSlotRow({
         <div className="flex flex-col gap-1.5 pt-1.5 pb-1" data-testid="slot-expanded">
           {([["mine", slot.mine], ["opponent", slot.opponent]] as const).map(([side, cell]) =>
             cell.kind === "player" ? (
-              <PlayerCard
-                key={side}
-                variant="matchup"
-                model={cell.card}
-                emphasis={emphasis(side)}
-                sideTag={side === "mine" ? "you" : "opp"}
-                identity={{ ...cell.source, sourceLabel: "Matchup" }}
-              />
+              <div key={side} className="flex flex-col gap-1 min-w-0">
+                <PlayerCard
+                  variant="matchup"
+                  model={cell.card}
+                  emphasis={emphasis(side)}
+                  sideTag={side === "mine" ? "you" : "opp"}
+                  identity={{ ...cell.source, sourceLabel: "Matchup" }}
+                />
+                <WeatherNoteLine note={sourceWeatherNote(cell.source)} />
+              </div>
             ) : null,
           )}
         </div>

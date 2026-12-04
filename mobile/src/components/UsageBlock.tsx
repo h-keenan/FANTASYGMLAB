@@ -1,4 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
+import PressableScale from './PressableScale';
+import { Collapse } from './Presence';
+import { usageWhy, type UsageWhy } from '../lib/computedSurface';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -10,6 +13,35 @@ import { poolCaption, usageRows } from '../lib/statRows';
 import { hasUsageContent, usageDataNote } from '../lib/usageProfile';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { toneColor } from '../lib/verdictToneTheme';
+
+/** "Why this flag": the numbers behind a role flag, one tap away. Web twin: PlayerUsageBlock's WhyThisFlag. */
+function WhyThisFlag({ why }: { why: UsageWhy | undefined }) {
+  const { colors } = useThemeMode();
+  const [open, setOpen] = useState(false);
+  if (!why) return null;
+  return (
+    <View testID="usage-why">
+      <PressableScale onPress={() => setOpen((v) => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <AppText style={{ fontSize: FS.label, fontWeight: '700', color: colors.accent }}>{open ? 'Hide why' : 'Why this flag'}</AppText>
+      </PressableScale>
+      <Collapse open={open}>
+        <View style={{ gap: spacing.xs }} testID="usage-why-rows">
+          {why.rows.map((row) => (
+            <AppText key={row.key} style={{ fontSize: FS.label, lineHeight: 18, color: colors.textSecondary }}>
+              <AppText style={{ fontWeight: '700' }}>{`${row.label}: `}</AppText>
+              {row.text}
+            </AppText>
+          ))}
+          {why.sample ? (
+            <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }} testID="usage-why-sample">
+              {why.sample}
+            </AppText>
+          ) : null}
+        </View>
+      </Collapse>
+    </View>
+  );
+}
 
 /**
  * Usage card for the quick view sheet and player detail: the role flag in plain
@@ -31,6 +63,7 @@ export default function UsageBlock({
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (!hasUsageContent(profile)) return null;
   const rows = usageRows(profile, position);
+  const why = usageWhy(profile);
   const showNote = !profile.gated && (profile.status === 'ok' || profile.status === 'building_sample' || profile.status === 'low_usage');
   const note = showNote ? usageDataNote(profile) : null;
   const caption = rows.some((row) => row.percentile != null) ? poolCaption(position, profile.season) : null;
@@ -46,6 +79,7 @@ export default function UsageBlock({
             <View key={flag.key} style={[styles.flag, { borderColor: tint }]}>
               <AppText style={[styles.flagLabel, { color: tint }]}>{flag.label.toUpperCase()}</AppText>
               <AppText style={styles.flagText}>{flag.explanation}</AppText>
+              <WhyThisFlag why={why.find((w) => w.flagKey === flag.key)} />
             </View>
           );
         })}

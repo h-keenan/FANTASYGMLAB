@@ -610,3 +610,78 @@ describe("WaiversContent acquisition states", () => {
     expect(screen.queryByTestId("waiver-add-now")).toBeNull();
   });
 });
+
+describe("WaiversContent surfaced computed fields", () => {
+  const CONTEXT = {
+    handcuff_of: "Bijan Robinson",
+    injury_cover_for: "Colston Loveland",
+    fills_need: true,
+    schedule_note: "Bye wk 9",
+  };
+
+  it("shows at most two context chips on the face row and the rest in the expansion", () => {
+    const rows = [priorityAdd({ name: "Top Add" }), priorityAdd({ player_id: "p2", name: "Second Add", ...CONTEXT })];
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
+    const row = screen.getByTestId("waiver-rec-row");
+    const face = within(row).getByTestId("waiver-context-chips");
+    expect(within(face).getAllByTestId("surface-chip").map((c) => c.textContent)).toEqual(["Handcuff: Robinson", "Covers: Loveland"]);
+    expect(face).toHaveTextContent("+2");
+    fireEvent.click(within(row).getByRole("button", { name: /show details/ }));
+    const more = within(row).getByTestId("waiver-context-more");
+    expect(within(more).getAllByTestId("surface-chip").map((c) => c.textContent)).toEqual(["Fills RB need", "Bye wk 9"]);
+    // Nothing is said twice: the bare "Injury cover" reason chip gives way to "Covers: Loveland".
+    expect(screen.queryByText("Injury cover")).toBeNull();
+  });
+
+  it("hides every context chip when the fields are null or empty", () => {
+    const rows = [priorityAdd({}), priorityAdd({ player_id: "p2", name: "Second Add", handcuff_of: "", injury_cover_for: "", schedule_note: "", fills_need: false })];
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
+    expect(screen.queryByTestId("waiver-context-chips")).toBeNull();
+    expect(screen.queryByTestId("waiver-context-more")).toBeNull();
+  });
+
+  it("says when waivers clear for a player on waivers, and never for a free agent", () => {
+    const until = "2026-12-09T08:00:00Z";
+    const rows = [priorityAdd({}), priorityAdd({ player_id: "p2", name: "Second Add", acquisition: "on_waivers", acquisition_until: until }), priorityAdd({ player_id: "p3", name: "Third Add", acquisition: "free_agent_now", acquisition_until: until })];
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
+    expect(screen.getAllByText("Waivers clear Wed")).toHaveLength(1);
+  });
+
+  it("shows open roster spots or 'Roster full' in the Waivers header, and nothing when the limit is unknown", () => {
+    const room = (open_spots: number | null, is_full: boolean, active_limit: number | null) => ({ active_limit, active_count: 20, open_spots, is_full, reserve_slots: 0, reserve_used: 0, taxi_slots: 0, taxi_used: 0 });
+    const { unmount } = render(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, roster_state: room(2, false, 22) }} />);
+    expect(screen.getByRole("button", { name: /^Free agents:.*2 open spots/ })).toBeInTheDocument();
+    unmount();
+    const full = render(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, roster_state: room(0, true, 22) }} />);
+    expect(screen.getByRole("button", { name: /^Free agents:.*Roster full/ })).toBeInTheDocument();
+    full.unmount();
+    render(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, roster_state: room(null, false, null) }} />);
+    expect(screen.getByRole("button", { name: /^Free agents:/ }).getAttribute("aria-label") ?? screen.getByRole("button", { name: /^Free agents:/ }).textContent).not.toMatch(/open spot|Roster full/);
+  });
+
+  it("widens the bid range and explains it when data_confidence is low, and leaves it alone otherwise", () => {
+    const faab = { low_bid: 8, high_bid: 14, pct_low: 8, pct_high: 14, remaining: 100, dollars_known: true, label: "x" };
+    const low = render(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [priorityAdd({ faab: { ...faab, data_confidence: "low" } })] }} />);
+    expect(screen.getAllByText("$6–$18").length).toBeGreaterThan(0);
+    low.unmount();
+    const lowOpen = renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [priorityAdd({ faab: { ...faab, data_confidence: "low" } })] }} />);
+    expect(screen.getByTestId("faab-low-confidence")).toHaveTextContent(/Low confidence/);
+    lowOpen.unmount();
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [priorityAdd({ faab: { ...faab, data_confidence: "high" } })] }} />);
+    expect(screen.queryByTestId("faab-low-confidence")).toBeNull();
+    expect(screen.getAllByText("$8–$14").length).toBeGreaterThan(0);
+  });
+
+  it("shows the drop's lineup cost per week as a Delta and how often he starts, hiding both when missing", () => {
+    const withCost = { ...DROP_SUGGESTION, drop: { ...DROP_SUGGESTION.drop!, start_share: 0.12, effect: { ...DROP_EFFECT, lineup_points_per_week: -0.8 } } };
+    const { unmount } = renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [priorityAdd({ drop_suggestion: withCost })] }} />);
+    expect(screen.getByTestId("swap-per-week")).toHaveAttribute("data-delta", "down");
+    expect(screen.getByTestId("swap-per-week")).toHaveTextContent("0.8 pts/wk");
+    expect(screen.getByTestId("swap-start-share")).toHaveTextContent("Starts 12% of weeks");
+    unmount();
+    const bare = { ...DROP_SUGGESTION, drop: { ...DROP_SUGGESTION.drop!, start_share: undefined as unknown as number, effect: { ...DROP_EFFECT, lineup_points_per_week: undefined as unknown as number } } };
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [priorityAdd({ drop_suggestion: bare })] }} />);
+    expect(screen.queryByTestId("swap-per-week")).toBeNull();
+    expect(screen.queryByTestId("swap-start-share")).toBeNull();
+  });
+});

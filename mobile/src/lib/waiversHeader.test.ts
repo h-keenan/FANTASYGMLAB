@@ -10,3 +10,9 @@ test('waivers header summary', () => {
   assert.deepEqual(waiversHeaderValue('Covered'), { text: 'Covered', tone: 'success' });
   assert.equal(waiversHeaderValue('—'), null);
 });
+
+test('waivers header adds the roster-room part when given, and omits it when null', () => {
+  const room = { label: '2 open spots', tone: 'success' as const };
+  assert.deepEqual(waiversHeaderParts({ available: 10, faabLabel: 'FAAB', faab: '$81', need: 'QB', room }).map((p) => p.text), ['10 available', '$81 FAAB', '2 open spots']);
+  assert.deepEqual(waiversHeaderParts({ available: 10, faabLabel: 'FAAB', faab: '$81', need: 'QB', room: null }).map((p) => p.text), ['10 available', '$81 FAAB']);
+});

@@ -97,3 +97,15 @@ describe('acquisition states', () => {
     assert.deepEqual(acquisitionView({}), { kind: 'none', addNow: false, reason: '' });
   });
 });
+
+it('a named injury cover replaces the bare "Injury cover" reason chip', () => {
+  assert.deepEqual(waiverReasonChips({ injury_replacement_fit: true, injury_cover_for: 'Colston Loveland' }, 6), []);
+  assert.deepEqual(waiverReasonChips({ injury_replacement_fit: true }, 6), ['Injury cover']);
+});
+
+it('a low-confidence FAAB bid is drawn wider; other confidences are unchanged', () => {
+  const faab = { low_bid: 8, high_bid: 14, pct_low: 8, pct_high: 14, remaining: 100, dollars_known: true, label: 'x' };
+  assert.equal(faabDisplayText({ ...faab, data_confidence: 'low' }).primary, '$6–$18');
+  assert.equal(faabDisplayText({ ...faab, data_confidence: 'high' }).primary, '$8–$14');
+  assert.equal(faabDisplayText(faab).primary, '$8–$14');
+});

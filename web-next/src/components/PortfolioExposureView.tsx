@@ -1,5 +1,6 @@
 "use client";
 
+import { exposureTotalValue } from "@/lib/computedSurface";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -171,6 +172,7 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
   }
 
   const { exposure } = data;
+  const totalValue = exposureTotalValue(exposure.total_value);
   const positions = exposure.by_position
     .filter((p) => p.share_of_value >= 0.01)
     .map((p) => `${p.position} ${percent(p.share_of_value)}`)
@@ -179,8 +181,9 @@ export function PortfolioExposureView({ lens = "Dynasty" }: { lens?: string }) {
   return (
     <section className="flex flex-col gap-4">
       <StatStrip
-        columns={3}
+        columns={totalValue ? 4 : 3}
         items={[
+          ...(totalValue ? [{ glyph: "power" as const, label: "Total value", value: totalValue }] : []),
           {
             glyph: "franchise",
             label: "Leagues",

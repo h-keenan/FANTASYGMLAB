@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import Delta from './Delta';
+import { roundupHero } from '../lib/computedSurface';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-query';
 
@@ -192,7 +194,23 @@ function RoundupBody({
         <View style={styles.stack}>
           <AppText style={styles.sectionTitle}>Bench regret, season to date</AppText>
           <AccentCard accent={colors.violet}>
-            <AppText style={styles.body}>{data.season.summary}</AppText>
+            {(() => {
+              const hero = roundupHero(data.season);
+              return hero ? (
+                <View style={{ gap: 2 }} testID="season-hero">
+                  <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 12 }}>
+                    <AppText style={{ fontSize: FS.display, fontWeight: '800', color: colors.textPrimary }} testID="season-hero-share">
+                      {hero.share}
+                    </AppText>
+                    <Delta value={hero.avgLostPerWeek} decimals={1} suffix=" / wk" label="left on the bench" testID="season-hero-delta" />
+                  </View>
+                  <AppText style={styles.body}>of your lost points were foreseeable</AppText>
+                  <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{hero.caption}</AppText>
+                </View>
+              ) : (
+                <AppText style={styles.body}>{data.season!.summary}</AppText>
+              );
+            })()}
             {(() => {
               const worst = Math.max(0, ...data.season.weeks.map((w) => w.left_on_bench));
               return data.season.weeks.map((w) => (

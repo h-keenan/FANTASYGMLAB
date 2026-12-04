@@ -23,6 +23,8 @@ import {
 } from '../lib/dropsPresentation';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
+import Delta from './Delta';
+import { dropPointsPerWeek, startShareLabel } from '../lib/computedSurface';
 
 /**
  * Suggested drops (modules/drop_candidates.py). Mirrors web-next's
@@ -156,6 +158,12 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
         {effectPills(selected.effect, colors).map((pill) => (
           <ToneBadge key={pill.label} label={pill.label} color={pill.color} />
         ))}
+        <Delta value={dropPointsPerWeek(selected.effect)} decimals={1} suffix=" pts/wk" epsilon={0.05} size={FS.caption} testID="swap-per-week" />
+        {startShareLabel(selected.start_share) ? (
+          <AppText style={styles.meta} testID="swap-start-share">
+            {startShareLabel(selected.start_share)}
+          </AppText>
+        ) : null}
       </View>
       {selected.reasons.length > 0 ? (
         <View style={styles.pillRow} testID="swap-reasons">

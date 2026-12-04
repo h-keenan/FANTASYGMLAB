@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { CaveatChip, WeatherNoteLine } from '../components/CaveatChip';
+import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from '../lib/computedSurface';
 import { AppState, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import TeamNameLink from '../components/TeamNameLink';
 import PressableScale from '../components/PressableScale';
@@ -522,7 +524,14 @@ function MatchupHero({
   return (
     <>
       <MatchupHeroCard model={model} liveSections={liveSections} onOpenPlayer={onOpenPlayer} action={<Button label="Open lineup" onPress={onOpenLineup} />} testID="matchup-hero" />
-      {myPct == null ? <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(matchup)}</AppText> : winProbabilityNote(matchup) ? <AppText style={styles.oddsUnavailable}>{winProbabilityNote(matchup)}</AppText> : null}
+      {myPct == null ? (
+        <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(matchup)}</AppText>
+      ) : imputedCaveat(matchup.win_probability) ? (
+        // The caveat chip says it (the server's note is one tap away), so the plain note line is not repeated.
+        <CaveatChip label={imputedCaveat(matchup.win_probability)!.label} note={imputedCaveat(matchup.win_probability)!.note} testID="imputed-caveat" />
+      ) : winProbabilityNote(matchup) ? (
+        <AppText style={styles.oddsUnavailable}>{winProbabilityNote(matchup)}</AppText>
+      ) : null}
     </>
   );
 }
@@ -653,6 +662,16 @@ function Insights({ matchup }: { matchup: MatchupResponse }) {
           </View>
         ) : null}
         <AppText style={styles.footnote}>{basis}</AppText>
+        {edgeCountsLine(edges) ? (
+          <AppText style={styles.footnote} testID="edge-counts">
+            {edgeCountsLine(edges)}
+          </AppText>
+        ) : null}
+        {lineupBasisLine(matchup.my_team, matchup.opponent) ? (
+          <AppText style={styles.footnote} testID="lineup-basis">
+            {lineupBasisLine(matchup.my_team, matchup.opponent)}
+          </AppText>
+        ) : null}
       </View>
     </CompactModule>
   );
@@ -856,6 +875,8 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
           {moveOverLine(move)}
         </AppText>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
+        {!move.weather_notes?.some((note) => note.applied && note.role === 'start') && move.start.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.start.weather_reason })} /> : null}
+        {!move.weather_notes?.some((note) => note.applied && note.role === 'over') && move.over?.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.over.weather_reason })} testID="weather-note-over" /> : null}
       </View>
       <View style={[styles.gainBox, { borderColor: gainColor }]}>
         <AppText style={[styles.gainValue, { color: gainColor }]}>

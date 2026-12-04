@@ -1,5 +1,8 @@
 "use client";
 
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PositionBadge } from "@/components/PositionBadge";
+import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
 import Link from "next/link";
@@ -280,7 +283,9 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
   // (mirrors modules/portfolio_page.py: `rank_text` is only set when there's
   // no `rank_badge`).
   const showRankBadge = league.power_rank != null && league.power_rank <= 3;
+  const valueRank = rosterValueRankLabel(league.roster_value_rank, league.roster_value_rank_tied);
   const metadata = [record, showRankBadge ? "" : rankLabel(league)].filter(Boolean).join(" · ");
+  const topAsset = league.top_asset?.name ? league.top_asset : null;
   const games = (league.wins ?? 0) + (league.losses ?? 0) + (league.ties ?? 0);
   const winFill = games > 0 ? ((league.wins ?? 0) + (league.ties ?? 0) / 2) / games : null;
   const showHealthFlag = Boolean(league.health_flag) && league.health_flag !== "Stable";
@@ -307,10 +312,28 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
                 {metadata}
               </span>
             ) : null}
+            {valueRank ? (
+              <span className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="portfolio-value-rank">
+                {valueRank}
+              </span>
+            ) : null}
           </div>
         </div>
         {showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : null}
       </div>
+
+      {topAsset ? (
+        <div className="flex items-center gap-2 mt-2 min-w-0" data-testid="portfolio-top-asset">
+          <PlayerAvatarSlot player={{ id: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }} tier="row" />
+          <span className="text-caption font-extrabold uppercase shrink-0" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            Top asset
+          </span>
+          <span className="text-sm font-bold min-w-0 break-words" style={{ color: "var(--color-text-primary)" }}>
+            {topAsset.name}
+          </span>
+          {topAsset.position ? <PositionBadge position={topAsset.position} /> : null}
+        </div>
+      ) : null}
 
       {winFill !== null ? (
         <div className="mt-2" data-testid="portfolio-record-bar">

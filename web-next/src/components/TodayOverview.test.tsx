@@ -104,3 +104,18 @@ describe("Today bento alignment", () => {
     expect(hero).not.toContain("[overflow-wrap:anywhere]");
   });
 });
+
+describe("Today quiet reason", () => {
+  it("says the server's quiet_reason once when no tile needs you, and never when something needs you or no reason came", () => {
+    const quiet = buildTodayOverview(input());
+    const { unmount } = render(<TodayOverview overview={quiet} {...props} quietReason="Nothing needs you before kickoff." />);
+    expect(screen.getByTestId("overview-quiet-reason")).toHaveTextContent("Nothing needs you before kickoff.");
+    unmount();
+    const { unmount: again } = render(<TodayOverview overview={quiet} {...props} quietReason="" />);
+    expect(screen.queryByTestId("overview-quiet-reason")).toBeNull();
+    again();
+    const decision = { title: "Add", summary: "Backup to an injured starter", players: [{ id: "w1", name: "Tanner McKee", position: "QB", team: "PHI", tier: null, injuryStatus: null, note: null, stat: null }], drop: null };
+    render(<TodayOverview overview={buildTodayOverview(input({ waiver: { decision, bid: "Bid $4" } }))} {...props} quietReason="Nothing needs you before kickoff." />);
+    expect(screen.queryByTestId("overview-quiet-reason")).toBeNull();
+  });
+});

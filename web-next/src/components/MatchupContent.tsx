@@ -1,5 +1,7 @@
 "use client";
 
+import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
+import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { PageTabBar } from "@/components/PageTabBar";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
@@ -243,6 +245,9 @@ function useMatchupHeroModel(matchup: MatchupResponse, leagueId?: string | null,
 }
 
 function WinProbabilityNote({ matchup, myPct }: { matchup: MatchupResponse; myPct: number | null }) {
+  const caveat = myPct == null ? null : imputedCaveat(matchup.win_probability);
+  // The caveat chip says it (and holds the server's note one tap away), so the plain note line is not repeated.
+  if (caveat) return <CaveatChip label={caveat.label} note={caveat.note} testId="imputed-caveat" />;
   return myPct == null ? (
     <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
       {winProbabilityUnavailableMessage(matchup)}
@@ -467,6 +472,16 @@ function MatchupInsights({ matchup }: { matchup: MatchupResponse }) {
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {basis}
         </p>
+        {edgeCountsLine(edges) ? (
+          <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="edge-counts">
+            {edgeCountsLine(edges)}
+          </p>
+        ) : null}
+        {lineupBasisLine(matchup.my_team, matchup.opponent) ? (
+          <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="lineup-basis">
+            {lineupBasisLine(matchup.my_team, matchup.opponent)}
+          </p>
+        ) : null}
       </div>
     </CompactModule>
   );
@@ -683,6 +698,8 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
           {moveOverLine(move)}
         </span>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
+        {!move.weather_notes?.some((note) => note.applied && note.role === "start") && move.start.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.start.weather_reason })} /> : null}
+        {!move.weather_notes?.some((note) => note.applied && note.role === "over") && move.over?.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.over.weather_reason })} testId="weather-note-over" /> : null}
       </div>
       <div className="flex flex-col items-center gap-1 shrink-0">
         <div
