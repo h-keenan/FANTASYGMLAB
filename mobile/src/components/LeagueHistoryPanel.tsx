@@ -123,8 +123,10 @@ export default function LeagueHistoryPanel({ leagueId, bottomInset, leading = nu
   const controls = (
     <View style={styles.controls}>
       {leading}
+      {/* view-select-ok: five fixed history filters, too many for tabs */}
       <ViewSelect<string> label="Filter" options={HISTORY_FILTERS as readonly string[]} value={filter} onChange={setFilter} testID="history-filter" />
       {seasons.length > 1 ? (
+        // view-select-ok: seasons
         <ViewSelect<string>
           label="Season"
           options={seasonLabels}
