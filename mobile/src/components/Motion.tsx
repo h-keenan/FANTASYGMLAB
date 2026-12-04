@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { COUNT_MS, EASE, MOTION_MS, PROGRESS_MS, RANK_CHIP_MS, SPRING, confettiAllowed, confettiPieces, countUpValue, flipOffset, progressScale, rankChange, shouldAnimateList, staggerDelay } from '../lib/motion';
+import { haptic } from '../lib/haptic';
 import { useReducedMotion } from '../lib/useMotion';
 
 const easeOut = Easing.bezier(...EASE.out);
@@ -196,6 +197,10 @@ export function SuccessCheck({ size = 28, label = 'Done' }: { size?: number; lab
   const { colors } = useThemeMode();
   const reduced = useReducedMotion();
   const scale = useRef(new Animated.Value(reduced ? 1 : 0.4)).current;
+  // A claim / save / trade landed: the one success haptic, from the shared check so every confirmation gets it.
+  useEffect(() => {
+    haptic('success');
+  }, []);
   useEffect(() => {
     if (reduced) return;
     Animated.spring(scale, { toValue: 1, ...SPRING.settle, useNativeDriver: true }).start();

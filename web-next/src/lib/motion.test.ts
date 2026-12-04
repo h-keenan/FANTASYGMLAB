@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import { COUNT_MS, MAX_ANIMATED_ROWS, MAX_STAGGER_MS, MOTION_MS, confettiAllowed, confettiPieces, PRESS, TRANSITION_MS, countUpValue, easeCss, pressFeedback, flashDirection, motionMs, shouldAnimateList, staggerDelay } from "./motion";
 
 describe("motion vocabulary", () => {
-  it("keeps every duration in the 120-300ms band, ascending", () => {
+  it("keeps every duration in the 120-320ms band (120 / 180 / 240 / 300 / 320), ascending", () => {
     const all = Object.values(MOTION_MS);
     expect(Math.min(...all)).toBeGreaterThanOrEqual(120);
-    expect(Math.max(...all)).toBeLessThanOrEqual(300);
+    expect(Math.max(...all)).toBeLessThanOrEqual(320);
+    expect(MOTION_MS.emphasized).toBe(320);
     expect([...all].sort((a, b) => a - b)).toEqual(all);
     expect(COUNT_MS).toBeGreaterThan(300); // a count-up is the one deliberate exception, still under half a second
     expect(COUNT_MS).toBeLessThan(500);
@@ -67,8 +68,8 @@ import { MAX_CONCURRENT_TWEENS, MAX_FLIP_ROWS, MOTION_ROLE, PROGRESS_MS, SPRING,
 
 describe("motion kit 2", () => {
   it("maps the three roles onto existing durations", () => {
-    expect(MOTION_ROLE).toEqual({ micro: 120, standard: 180, emphasized: 300 });
-    expect(PROGRESS_MS).toBe(300);
+    expect(MOTION_ROLE).toEqual({ micro: 120, standard: 180, emphasized: 320 });
+    expect(PROGRESS_MS).toBe(320);
   });
   it("clamps a progress percent to a 0-1 scale", () => {
     expect(progressScale(50)).toBe(0.5);

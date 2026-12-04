@@ -105,6 +105,9 @@ export function CompactModule({
     () => null,
   );
   const [override, setOverride] = useState<boolean | null>(null);
+  // Skeleton -> content: once this module has been behind its skeleton, the loaded card fades in (opacity only, .content-reveal).
+  const [sawLoading, setSawLoading] = useState(loading);
+  if (loading && !sawLoading) setSawLoading(true);
   const open = override ?? simParseOpen(stored, defaultOpen);
   const shown = compactParts(summaryWhenCollapsed && open ? [] : (parts ?? []));
   const name = label ?? (typeof title === "string" ? title : "Details");
@@ -133,8 +136,8 @@ export function CompactModule({
   }
 
   return (
-    <AccentCard accent={accent ?? TONE_COLOR[tone]} as="section" compact glow={glow} className="min-w-0" data-testid={testId}>
-      <div className="flex items-center gap-2">
+    <AccentCard accent={accent ?? TONE_COLOR[tone]} as="section" compact glow={glow} className={sawLoading ? "min-w-0 content-reveal" : "min-w-0"} data-testid={testId}>
+      <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined}>
         <button
           type="button"
           aria-expanded={hasBody ? open : undefined}

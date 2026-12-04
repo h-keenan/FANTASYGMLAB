@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 /**
  * The one status pill: a small uppercase rounded pill tinted from one
  * semantic color (15% fill of the same color as the text). Owner decision
@@ -14,6 +16,7 @@ export function ToneBadge({
   size = "sm",
   title,
   srLabel,
+  display,
   testId,
   wrap = false,
   truncate = false,
@@ -25,6 +28,8 @@ export function ToneBadge({
   title?: string;
   /** Full text for screen readers when `label` is an abbreviation. */
   srLabel?: string;
+  /** What is drawn in place of `label` (a number that tweens, a TickNumber). `label` stays the text used for sizing, the tooltip and tests. */
+  display?: ReactNode;
   testId?: string;
   /** Let a long sentence-style label wrap inside its container instead of widening the page. Multi-word labels wrap on their own (200% text, narrow rows). */
   wrap?: boolean;
@@ -50,11 +55,11 @@ export function ToneBadge({
     >
       {srLabel ? (
         <>
-          <span aria-hidden="true">{label}</span>
+          <span aria-hidden="true">{display ?? label}</span>
           <span className="sr-only">{srLabel}</span>
         </>
       ) : (
-        label
+        (display ?? label)
       )}
     </span>
   );

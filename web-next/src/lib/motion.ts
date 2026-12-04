@@ -5,7 +5,8 @@
 // app reads them from here. Every animation is opacity/transform only and respects reduced motion.
 
 /** Short, consistent durations in ms (120-300). `instant` is a press/hover response, `slow` the longest entrance. */
-export const MOTION_MS = { instant: 120, fast: 180, base: 240, slow: 300 } as const;
+/** Tokens: 120 / 180 / 240 / 320 (`emphasized`, an entrance or a landing); `slow` 300 is the older name for the long entrance and stays. */
+export const MOTION_MS = { instant: 120, fast: 180, base: 240, slow: 300, emphasized: 320 } as const;
 export type MotionSpeed = keyof typeof MOTION_MS;
 
 /** Easing curves (cubic-bezier control points), the same on web (CSS `--ease-*`) and the app (`Easing.bezier`). */
@@ -13,8 +14,10 @@ export const EASE = {
   out: [0.2, 0.9, 0.3, 1],
   inOut: [0.4, 0, 0.2, 1],
   in: [0.4, 0, 1, 1],
-  /** Hero entrances (app-only use). */
+  /** Named roles (the CSS `--ease-standard` / `--ease-emphasized` / `--ease-exit`): standard = between two on-screen states, emphasized = a hero landing (the number roll), exit = leaving. Entrances (sheet, tab, route) use `out`. */
+  standard: [0.4, 0, 0.2, 1],
   emphasized: [0.2, 0, 0, 1],
+  exit: [0.4, 0, 1, 1],
 } as const;
 export const easeCss = (name: keyof typeof EASE): string => `cubic-bezier(${EASE[name].join(", ")})`;
 
@@ -107,7 +110,7 @@ export function confettiPieces(count = 24): { x: number; y: number; rotate: numb
 // ---------------------------------------------------------------------------
 
 /** The three roles every animation picks from (no new numbers): micro = a press or hover, standard = most state changes, emphasized = an entrance or a landing. */
-export const MOTION_ROLE = { micro: MOTION_MS.instant, standard: MOTION_MS.fast, emphasized: MOTION_MS.slow } as const;
+export const MOTION_ROLE = { micro: MOTION_MS.instant, standard: MOTION_MS.fast, emphasized: MOTION_MS.emphasized } as const;
 
 /** A progress fill grows over the emphasized duration. It animates `transform: scaleX`, never `width` (compositor-only). */
 export const PROGRESS_MS = MOTION_ROLE.emphasized;

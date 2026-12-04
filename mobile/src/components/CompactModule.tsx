@@ -6,6 +6,7 @@ import AccentCard from './AccentCard';
 import AppText from './AppText';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { haptic } from '../lib/haptic';
 import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
 import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel, expandToneColor } from './ExpandHeader';
@@ -114,6 +115,7 @@ export default function CompactModule({
   }, [forceOpen]);
 
   function toggle() {
+    haptic('select');
     const next = !open;
     // The inline body animates itself (Collapse: measured height + opacity; none under Reduce Motion).
     setTouched(true);

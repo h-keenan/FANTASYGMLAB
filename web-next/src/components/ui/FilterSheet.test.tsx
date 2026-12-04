@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -25,7 +25,7 @@ describe("FilterSheet", () => {
     expect(screen.getByRole("button", { name: "Filters, 3 active" })).toHaveTextContent("Filters3");
   });
 
-  it("edits a draft and commits only on Apply", () => {
+  it("edits a draft and commits only on Apply", async () => {
     const onApply = vi.fn();
     render(<FilterSheet groups={GROUPS} values={{}} onApply={onApply} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
@@ -34,16 +34,17 @@ describe("FilterSheet", () => {
     expect(onApply).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Apply" }));
     expect(onApply).toHaveBeenCalledWith({ pos: ["QB"], tags: ["b"] });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("discards the draft when closed without Apply", () => {
+  it("discards the draft when closed without Apply", async () => {
     const onApply = vi.fn();
     render(<FilterSheet groups={GROUPS} values={{}} onApply={onApply} />);
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
     fireEvent.click(screen.getByRole("radio", { name: "QB" }));
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     expect(onApply).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: /Filters/ }));
     expect(screen.getByRole("radio", { name: "QB" })).toHaveAttribute("aria-checked", "false");
     expect(screen.getByRole("radio", { name: "Any" })).toHaveAttribute("aria-checked", "true");

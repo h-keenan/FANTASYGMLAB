@@ -4811,17 +4811,24 @@ main > header:has(> h1.sr-only:only-child) {
   --motion-instant: 120ms;
   --motion-base: 240ms;
   --motion-slow: 300ms;
+  /* Motion tokens (design audit step 2): durations 120 / 180 / 240 / 320 and three named easings. Mobile reads the same
+     numbers from lib/motion.ts (MOTION_MS, EASE). Use these, never a literal ms or cubic-bezier. */
+  --motion-emphasized: 320ms;
   --ease-out: cubic-bezier(0.2, 0.9, 0.3, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: var(--ease-in-out);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit: var(--ease-in);
+  --motion-rise: 6px;
 }
 /* Route transition: opacity-only fade of the page container (app/template.tsx). */
 @keyframes route-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from { opacity: 0; transform: translate3d(0, var(--motion-rise), 0); }
+  to { opacity: 1; transform: none; }
 }
 .route-fade {
-  animation: route-fade var(--motion-base) var(--ease-out) backwards;
+  animation: route-fade var(--motion-standard) var(--ease-out) backwards;
 }
 @media (prefers-reduced-motion: reduce) {
   .route-fade { animation: none; }
@@ -4858,7 +4865,7 @@ main > header:has(> h1.sr-only:only-child) {
 
 /* Press feedback: THE one press for every tappable (lib/motion.ts PRESS). Zero specificity (:where) so a component's own
    :active still wins; `scale` is its own property so it never fights a component's `transform`. Opt out: data-no-press. */
-:root { --press-scale: 0.97; --press-opacity: 0.88; }
+:root { --press-scale: 0.97; --press-opacity: 0.88; --press-scale-card: 0.98; }
 :where(button, [role="button"], [role="tab"], [role="menuitem"], summary, a[href], label[for], [data-press]):not(:disabled):not([aria-disabled="true"]):not([data-no-press]) {
   transition: scale var(--motion-instant) var(--ease-out), opacity var(--motion-instant) var(--ease-out);
 }
@@ -4867,12 +4874,31 @@ main > header:has(> h1.sr-only:only-child) {
   opacity: var(--press-opacity);
 }
 
+/* Tappable cards and rows (data-press="card": Tile, CompactModule / ExpandRow headers): the host presses as a whole, scale .98 plus a
+   soft highlight, 120ms, even when the hit target is an inner or full-bleed button (:active also matches ancestors). Transform-free
+   highlight is an inset shadow on the host; opacity is left alone so glass text never greys. Reduced motion: highlight only. */
+[data-press="card"]:not([data-no-press]) { transition: scale var(--motion-instant) var(--ease-out), box-shadow var(--motion-instant) var(--ease-out); }
+[data-press="card"]:not([data-no-press]):active {
+  scale: var(--press-scale-card);
+  opacity: 1;
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+}
+@media (prefers-reduced-motion: reduce) { :root { --press-scale-card: 1; } }
+
+/* Content arriving: tab / route bodies and swapped-in content rise 6px and fade (--motion-standard). One class so every shell inherits it. */
+@keyframes content-in { from { opacity: 0; transform: translate3d(0, var(--motion-rise), 0); } to { opacity: 1; transform: none; } }
+.content-in { animation: content-in var(--motion-standard) var(--ease-out) both; }
+/* Skeleton -> content: the loaded content fades in over the same spot instead of snapping (opacity only, no layout change). */
+@keyframes content-reveal { from { opacity: 0; } to { opacity: 1; } }
+.content-reveal { animation: content-reveal var(--motion-standard) var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .content-in, .content-reveal { animation: none; } }
+
 /* Presence (components/ui/Presence.tsx, lib/presence.ts): THE appear / disappear motion. Durations come from the inline
    --presence-enter / --presence-exit (120-300ms, clamped in JS). Opacity and transform only; "collapse" also animates a measured
    height, written by the component. Reduced motion: no animation (JS also drops the durations to 0, so nothing lingers). */
 @keyframes presence-in { from { opacity: 0; transform: translate3d(0, var(--presence-dy, 0px), 0) scale(var(--presence-scale, 1)); } to { opacity: 1; transform: none; } }
 @keyframes presence-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translate3d(0, var(--presence-dy, 0px), 0) scale(var(--presence-scale, 1)); } }
-.presence[data-variant="rise"] { --presence-dy: 8px; }
+.presence[data-variant="rise"] { --presence-dy: var(--motion-rise); }
 .presence[data-variant="pop"] { --presence-scale: 0.94; }
 .presence[data-variant="fade"][data-presence="entering"],
 .presence[data-variant="rise"][data-presence="entering"],

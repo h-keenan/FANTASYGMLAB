@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { EASE, TRANSITION_MS } from '../lib/motion';
 import PressableScale from './PressableScale';
 import Reanimated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue } from 'react-native-reanimated';
 
@@ -80,7 +81,7 @@ export default function SegmentedTabBar<T extends string>({
       placed.current = true;
       return;
     }
-    const config = { duration: 180, easing: Easing.out(Easing.cubic), useNativeDriver: false };
+    const config = { duration: TRANSITION_MS.tab, easing: Easing.bezier(...EASE.standard), useNativeDriver: false };
     Animated.parallel([Animated.timing(slideX, { toValue: target.x, ...config }), Animated.timing(slideW, { toValue: target.width, ...config })]).start();
   }, [target, reduceMotion, slideX, slideW]);
   // Swipe-follow: how far the indicator travels toward each neighbour (measured), scaled by the live swipe progress.

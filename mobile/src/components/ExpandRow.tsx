@@ -68,7 +68,7 @@ export function ExpandRow({
     <View testID={testID}>
       <View style={styles.row}>
         {hasBody ? (
-          <PressableScale accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. ${open ? 'Hide' : 'Show'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
+          <PressableScale accessibilityRole="button" haptic="select" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. ${open ? 'Hide' : 'Show'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
             {line}
             {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />

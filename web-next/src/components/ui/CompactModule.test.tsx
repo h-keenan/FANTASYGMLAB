@@ -120,3 +120,16 @@ describe("SimNotice toast", () => {
     vi.useRealTimers();
   });
 });
+
+describe("CompactModule skeleton -> content", () => {
+  it("fades the loaded card in only after it was behind its skeleton", () => {
+    const { rerender } = render(<CompactModule id="t.load" title="Loading one" persist={false} loading><p>body</p></CompactModule>);
+    expect(document.querySelector(".content-reveal")).toBeNull();
+    rerender(<CompactModule id="t.load" title="Loading one" persist={false} loading={false}><p>body</p></CompactModule>);
+    expect(document.querySelector(".content-reveal")).not.toBeNull();
+  });
+  it("does not animate content that was never behind a skeleton", () => {
+    render(<CompactModule id="t.direct" title="Direct" persist={false}><p>body</p></CompactModule>);
+    expect(document.querySelector(".content-reveal")).toBeNull();
+  });
+});

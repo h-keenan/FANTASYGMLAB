@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Animated, Easing, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { haptic } from '../lib/haptic';
+import { EASE, TRANSITION_MS } from '../lib/motion';
 import Reanimated, { runOnJS, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import SegmentedTabBar from './SegmentedTabBar';
@@ -61,7 +62,7 @@ export function useTabs({ id, tabs, initial, onChange }: { id: string; tabs: rea
       return;
     }
     slide.setValue(0);
-    Animated.timing(slide, { toValue: 1, duration: 160, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(slide, { toValue: 1, duration: TRANSITION_MS.tab, easing: Easing.bezier(...EASE.emphasized), useNativeDriver: true }).start();
   }, [current, reduceMotion, slide]);
 
   const options = useMemo(() => tabs.map((t) => ({ key: t.key, label: t.label, glyph: t.glyph, count: t.count })), [tabs]);

@@ -6,6 +6,7 @@ import { useId, useState } from "react";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { SwingPlayers } from "@/components/ui/MatchupModule";
 import { Collapse } from "@/components/ui/Presence";
+import { TickNumber } from "@/components/TickNumber";
 import { ToneBadge } from "@/components/ToneBadge";
 import type { MatchupResponse } from "@/lib/api";
 import { matchupSwingPlayers, swingInputsFromMatchup } from "@/lib/matchupModules";
@@ -67,14 +68,14 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         >
           {ring.mine != null ? (
             <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="today-matchup-score">
-              <span className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl">{ring.mine}</span>
+              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl" />
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <span className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl">{ring.theirs}</span>
+              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl" />
             </span>
           ) : (
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">Score not available yet</span>
           )}
-          {ring.winLabel ? <ToneBadge label={ring.winLabel} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
+          {ring.winLabel ? <ToneBadge label={ring.winLabel} display={ring.pct != null ? <><TickNumber value={ring.pct} decimals={0} />{"% to win"}</> : undefined} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
         </button>
         <HeroTeam name={line.opponentName} shown={line.opponentName} avatar={line.opponentAvatar} record={line.opponentRecord} rosterId={matchup?.opponent?.roster_id ?? null} ownerName={matchup?.opponent?.owner_name} leagueId={leagueId} leagueName={leagueName} />
       </span>

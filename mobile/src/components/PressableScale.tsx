@@ -1,7 +1,10 @@
 import React, { forwardRef } from 'react';
 import { AccessibilityInfo, Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 
+import { haptic } from '../lib/haptic';
+import type { HapticIntent } from '../lib/hapticCore';
 import { pressFeedback } from '../lib/motion';
+import { pressHaptic } from '../lib/pressHaptics';
 
 /**
  * THE tappable (twin of web-next's global press rule, lib/motion.ts PRESS): a drop-in for TouchableOpacity that shows the one
@@ -28,14 +31,25 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   style?: StyleProp<ViewStyle>;
   /** false: no press feedback (the control animates itself). */
   pressFeedback?: boolean;
+  /** The haptic this press plays (lib/hapticCore intents). Default: a selection tick for tab / radio / switch / toggle roles, none otherwise; `false` opts out. Honors the Settings "Haptics" switch. */
+  haptic?: HapticIntent | false;
 }
 
-const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, disabled, ...rest }, ref) {
+const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, ...rest }, ref) {
   ensureReducedMotionWatch();
+  const intent = pressHaptic({ explicit: hapticProp, role: rest.accessibilityRole ?? rest.role });
   return (
     <Pressable
       ref={ref}
       disabled={disabled}
+      onPress={
+        onPress || intent
+          ? (event) => {
+              if (intent) haptic(intent);
+              onPress?.(event);
+            }
+          : undefined
+      }
       style={({ pressed }) => {
         if (!feedback) return style;
         const f = pressFeedback(pressed, reducedNow, Boolean(disabled));
