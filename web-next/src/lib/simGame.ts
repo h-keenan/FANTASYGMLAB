@@ -1091,6 +1091,8 @@ export interface SimRecapYourGame {
   bench?: SimRecapStarter[];
   optimal_pts?: number;
   efficiency?: number;
+  /** Your win chance going into the week (the Home matchup number); absent on recaps saved before phase 2. */
+  win_prob?: number | null;
 }
 
 export interface SimRecapScore {
@@ -1112,6 +1114,8 @@ export interface SimWeekRecap {
   transactions?: SimTransaction[];
   injuries?: { player: SimGamePlayer; weeks: number; team_id: string; is_yours: boolean; injury?: string | null }[];
   mvp?: { player: SimGamePlayer; pts: number } | null;
+  /** The week's league awards (regular season weeks played after phase 2; absent before). */
+  awards?: SimWeekAward[];
   bust?: { player: SimGamePlayer; pts: number } | null;
   auto_filled_slots?: unknown[];
   season_complete: boolean;
@@ -3044,6 +3048,97 @@ export interface SimHomeStandings {
   in_playoffs: boolean;
 }
 
+/** One weekly award, derived by the engine from that week's own results. */
+export interface SimWeekAward {
+  key: "player_of_week" | "best_manager" | "upset" | "hard_luck";
+  team_id: string;
+  team_name: string;
+  pts?: number;
+  player?: SimGamePlayer | null;
+  efficiency?: number;
+  optimal_pts?: number;
+  opponent_id?: string;
+  opponent_name?: string;
+  opp_pts?: number;
+  rank_gap?: number;
+  margin?: number;
+}
+
+export interface SimArcWeek {
+  week: number;
+  ranks: Record<string, number>;
+  wins: Record<string, number>;
+}
+
+export interface SimArcTeam {
+  rank: number;
+  team_id: string;
+  name: string;
+  persona_id?: string | null;
+  is_you: boolean;
+  wins: number;
+  losses: number;
+  ties: number;
+  pf: number;
+  seed: number | null;
+  playoff_status: string;
+  /** Wins ahead of (positive) or behind (negative) the cut line; null with no cut. */
+  cut_margin: number | null;
+  clinch: "clinched" | "eliminated" | null;
+  /** The engine's playoff-odds estimate, 0 to 1. */
+  odds: number | null;
+  bye: boolean;
+  games_left: number;
+}
+
+export interface SimArcPathGame {
+  week: number;
+  bye: boolean;
+  team_id?: string;
+  name?: string;
+  persona_id?: string | null;
+  rank?: number;
+  wins?: number;
+  losses?: number;
+  ties?: number;
+}
+
+export interface SimArcRival {
+  team_id: string;
+  name: string;
+  persona_id?: string | null;
+  w: number;
+  l: number;
+  t: number;
+  games: number;
+  /** [margin, season_no, week] of the closest meeting. */
+  closest: [number, number, number] | null;
+  last: [number, number, number, number] | null;
+  rank: number | null;
+}
+
+/** GET /home `arc`: the rank history and the playoff picture, read off what the game stored (modules/sim/game_arc.py). */
+export interface SimArc {
+  season_no: number;
+  week: number;
+  regular_weeks: number;
+  playoff_spots: number;
+  bye_spots: number;
+  weeks: SimArcWeek[];
+  /** Played weeks whose standings table was never stored (the chart starts where the data does). */
+  missing_weeks: number[];
+  history_from: number | null;
+  picture: SimArcTeam[];
+  path: SimArcPathGame[];
+  form: { week: number; result: "w" | "l" | "t"; pts: number; opp_pts: number; opponent_name: string }[];
+  runs: { longest_w: number; longest_l: number; current: string };
+  awards: { season_no: number; week: number; items: SimWeekAward[] }[];
+  awards_since: { season_no: number; week: number } | null;
+  rivals: SimArcRival[];
+  rivals_since: { season_no: number; week: number } | null;
+  odds_note?: string;
+}
+
 export interface SimHomeSpotlight {
   week: number;
   text: string;
@@ -3065,6 +3160,8 @@ export interface SimHomeResponse extends SimGameEnvelope {
   injuries?: SimHomeInjury[];
   hot_cold?: { hot: SimTrendRow[]; cold: SimTrendRow[]; wire: SimTrendRow[] };
   standings?: SimHomeStandings;
+  /** Rank by week, the playoff picture and the path ahead (older servers omit it). */
+  arc?: SimArc | null;
   league?: { recent: (SimTransaction & { team_id: string; text: string })[]; spotlight: SimHomeSpotlight | null };
   /** IR / taxi usage (reserve games only). */
   reserves?: { ir_used: number; ir_slots: number; taxi_used: number; taxi_slots: number };

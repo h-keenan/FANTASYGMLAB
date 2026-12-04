@@ -33,7 +33,7 @@ export function simInjuryParts(list: { starting?: boolean; player: { name: strin
   if (list.length === 0) return [{ key: "n", text: "Everyone is healthy", tone: "success" }];
   const starters = list.filter((i) => i.starting);
   return [
-    { key: "n", text: `${list.length} out`, tone: "danger", strong: true },
+    { key: "n", text: `${list.length} out`, tone: "warning", strong: true },
     ...(starters.length ? [{ key: "st", text: `${starters.length} starting`, tone: "warning" as const }] : []),
     { key: "who", text: list.slice(0, 2).map((i) => last(i.player.name)).join(", ") },
   ];

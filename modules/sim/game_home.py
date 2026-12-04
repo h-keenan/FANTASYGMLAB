@@ -20,6 +20,7 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_grades
 from modules.sim.game_actions import lineup_warnings
 from modules.sim.game_ai import ai_lineup, trade_window
+from modules.sim.game_arc import arc_view
 from modules.sim.game_engine import standing_rows
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_need import effective as _effective, position_report
@@ -649,6 +650,7 @@ def home_view(snap: GameSnapshot, state: GameState, seed: int) -> dict[str, Any]
         "injuries": card("injuries", lambda: _injuries(snap, state, ev, week), []),
         "hot_cold": card("hot_cold", lambda: _hot_cold(snap, state, ev, week, free), {}),
         "standings": card("standings", lambda: _standings(snap, state, rows), None),
+        "arc": card("arc", lambda: arc_view(snap, state), None),
         "league": card("league", lambda: _league_moves(snap, state), None),
         **card("extras", lambda: _extras(snap, state, ev), {}),
         "errors": errors,

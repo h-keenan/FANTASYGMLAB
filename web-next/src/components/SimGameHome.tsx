@@ -19,6 +19,7 @@ import {
   SimWaiverCard,
 } from "@/components/SimGameHomeCards";
 import { SimMiniPlayer, SimSectionTitle, SimTeamLink, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
+import { SimSeasonArcBody } from "@/components/SimArcParts";
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from "@/components/SimHomeParts";
 import { Sheet } from "@/components/ui/Sheet";
 import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from "@/lib/simHomeView";
@@ -73,6 +74,7 @@ export function SimHomeTab({
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [matchupOpen, setMatchupOpen] = useState(false);
+  const [arcOpen, setArcOpen] = useState(false);
   const [claiming, setClaiming] = useState<{ player: SimGamePlayer; roster: SimGamePlayer[] } | null>(null);
   const teamId = ctx.game.you?.team_id;
   const wide = useSimWide();
@@ -172,7 +174,12 @@ export function SimHomeTab({
     </>
   ) : null;
   const feedNode = <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onFull={() => onTab("league")} />;
-  const arcNode = arc ? <SimArcCard model={arc} onOpen={() => onTab("league")} /> : null;
+  const arcNode = arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab("league"))} /> : null;
+  const arcSheet = home.arc ? (
+    <Sheet open={arcOpen} onClose={() => setArcOpen(false)} title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} size="lg">
+      <SimSeasonArcBody arc={home.arc} youName={youName} youId={teamId} onOpenPlayer={ctx.openPlayer} />
+    </Sheet>
+  ) : null;
   const milestoneNode = milestone ? <SimMilestoneCard model={milestone} /> : null;
   const todoNode = <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />;
 
@@ -203,6 +210,7 @@ export function SimHomeTab({
           </div>
         </CompactModule>
         {sheet}
+        {arcSheet}
       </div>
     );
   }
@@ -229,6 +237,7 @@ export function SimHomeTab({
         <SimLeagueMovesCard league={home.league} names={names} onTab={onTab} />
       </div>
       {sheet}
+      {arcSheet}
     </div>
   );
 }

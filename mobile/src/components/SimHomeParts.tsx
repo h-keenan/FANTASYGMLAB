@@ -8,13 +8,14 @@ import GlassCard from './GlassCard';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
-import { SimTeamLink, simToneColor } from './SimGameParts';
+import { SimRaceBlock } from './SimArcParts';
+import { SimProgressBar, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge, { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimTone, percentBand } from '../lib/verdictTone';
 import { simCrestSpec } from '../lib/simCrest';
-import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
+import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import type { SimArcModel, SimChip, SimFeedItem, SimHeroModel, SimMilestoneModel, SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -188,8 +189,8 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: 
   );
 }
 
-/** Current standing and the margin over the playoff cut (the engine keeps no per-week rank history for Home, so no history line is drawn). */
-export function SimArcCard({ model, onOpen }: { model: SimArcModel; onOpen: () => void }) {
+/** Current standing, the margin over the playoff cut and (when the engine has two stored weeks) the rank-by-week race. Tap opens the full arc. */
+export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: SimArc | null; onOpen: () => void }) {
   const { colors, styles } = useStyles();
   if (model.rank == null && !model.line) return null;
   return (
@@ -198,13 +199,14 @@ export function SimArcCard({ model, onOpen }: { model: SimArcModel; onOpen: () =
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Season arc</AppText>
         {model.chip ? <SimChipPill chip={model.chip} /> : null}
       </View>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Season arc. ${model.rank != null ? `Rank ${model.rank}. ` : ''}${model.line}. Open standings`} style={styles.arcRow}>
+      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Season arc. ${model.rank != null ? `Rank ${model.rank}. ` : ''}${model.line}. Open the season arc`} style={styles.arcRow}>
         <View style={styles.dotRow}>
           {model.rank != null ? <AppText style={styles.record}>{`#${model.rank}`}</AppText> : null}
           <Delta value={model.rankDelta} hideFlat label={model.rankDelta != null && model.rankDelta !== 0 ? (Math.abs(model.rankDelta) === 1 ? 'spot' : 'spots') : undefined} testID="sim-arc-delta" />
         </View>
         <AppText style={[styles.small, styles.grow, { textAlign: 'right' }]}>{model.line}</AppText>
       </Pressable>
+      {arc ? <SimRaceBlock arc={arc} /> : null}
     </GlassCard>
   );
 }
@@ -222,6 +224,7 @@ export function SimMilestoneCard({ model }: { model: SimMilestoneModel }) {
           <AppText style={[styles.eyebrow, { color }]}>{model.eyebrow}</AppText>
           <AppText style={styles.sideName}>{model.name}</AppText>
           {model.next ? <AppText style={styles.small}>{model.next}</AppText> : null}
+          {model.nextPct != null ? <SimProgressBar done={model.nextPct} total={100} tone="accent" label={`${Math.round(model.nextPct)}% of the way to the next badge`} /> : null}
         </View>
       </View>
     </GlassCard>

@@ -203,7 +203,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
     <SimFold
       id="home.injuries"
       glyph="injury"
-      tone={list.length ? 'danger' : 'muted'}
+      tone={list.length ? 'warning' : 'muted'}
       title="Injury report"
       parts={simInjuryParts(list)}
     >
@@ -219,7 +219,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
               <SimPlayerChip player={i.player} size={28} />
             </View>
             <View style={{ alignItems: 'flex-end', gap: 2 }}>
-              <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="danger" />
+              <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="warning" />
               <AppText style={[common.muted, i.starting && { color: colors.warning }]}>{i.starting ? 'In your lineup' : i.note}</AppText>
             </View>
           </View>
@@ -247,7 +247,7 @@ export function SimStandingsCard({ standings, onTab }: { standings: SimHomeRespo
       openOnPhone
       parts={simStandingsParts(standings)}
     >
-      {margin ? <AppText style={[common.small, { fontWeight: '800', color: standings.margin != null && standings.margin >= 0 ? colors.success : colors.danger }]}>{margin}</AppText> : null}
+      {margin ? <AppText style={[common.small, { fontWeight: '800', color: standings.margin != null && standings.margin >= 0 ? colors.success : colors.warning }]}>{margin}</AppText> : null}
       <View accessibilityLabel="Standings snapshot">
         {rows.map((r) => {
           const cut = r.rank === standings.playoff_spots;

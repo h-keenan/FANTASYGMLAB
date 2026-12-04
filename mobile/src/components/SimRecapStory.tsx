@@ -5,6 +5,9 @@ import AppText from './AppText';
 import Button from './Button';
 import StoryCarousel, { type StoryPage } from './StoryCarousel';
 import { SimWeekRecapView } from './SimGameRecap';
+import { SimAwardsList, SimRivalryCard } from './SimArcParts';
+import { SimGameDayRows } from './SimGameDay';
+import { api } from '../lib/api';
 import CircularProgressRing from './CircularProgressRing';
 import { Confetti, CountUp, MotionIn } from './Motion';
 import { SimWeekStamp } from './SimMoments';
@@ -18,7 +21,7 @@ import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievem
 import { useThemeMode } from '../context/ThemeModeContext';
 import { EASE, HERO_GLOW } from '../lib/motion';
 import { simGradeOf } from '../lib/simGrade';
-import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimGamePlayer, type SimWeekRecap } from '../lib/simGame';
+import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimWeekRecap } from '../lib/simGame';
 import { useReducedMotion } from '../lib/useMotion';
 import { positionColor, spacing, FS } from '../theme';
 import {
@@ -46,6 +49,7 @@ import {
 const KICKER: Record<SimRecapPageKey, string> = {
   result: 'Result',
   achievements: 'Achievement unlocked',
+  awards: 'Weekly awards',
   matchup: 'Matchup breakdown',
   injuries: 'Injuries and lineup',
   league: 'Around the league',
@@ -133,6 +137,21 @@ export default function SimWeekRecapStory({
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
+  // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
+  const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
+  const wantsRivalry = (recap.awards ?? []).length > 0;
+  useEffect(() => {
+    if (!wantsRivalry) return undefined;
+    let cancelled = false;
+    Promise.resolve(api.getSimHome(ctx.gameId))
+      .then((body) => {
+        if (!cancelled && body && !body.reason && body.arc) setArcForRivalry(body.arc);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [wantsRivalry, ctx.gameId, recap.week]);
   const facts = useMemo(() => recapFacts(recap, ctx), [recap, ctx]);
   const keys = useMemo(() => simRecapPageKeys(recap, facts), [recap, facts]);
   const last = index + 1 >= total;
@@ -193,7 +212,7 @@ export default function SimWeekRecapStory({
   const standingsList = (rows: SimStandingsRow[], spots: number) => (
     <View accessibilityLabel="Standings">
       {rows.map((r, i) => {
-        const moveColor = r.delta == null || r.delta === 0 ? colors.textTertiary : r.delta > 0 ? colors.success : colors.danger;
+        const moveColor = r.delta == null || r.delta === 0 ? colors.textTertiary : r.delta > 0 ? colors.success : colors.warning;
         const edge = r.status === 'out' ? 'transparent' : r.status === 'bubble' ? colors.warning : colors.success;
         return (
           <React.Fragment key={r.teamId}>
@@ -253,10 +272,21 @@ export default function SimWeekRecapStory({
           </HeroZone>
           {result.kind === 'game' ? (
             <View style={{ gap: 8 }}>
-              {result.best ? performer('Best performer', result.best, colors.success) : null}
-              {result.worst ? performer('Worst performer', result.worst, colors.danger) : null}
+              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} />
+              {result.worst ? performer('Lowest scorer', result.worst, colors.warning) : null}
             </View>
           ) : null}
+        </>
+      );
+    }
+    if (key === 'awards') {
+      return (
+        <>
+          <HeroZone tone={colors.premium}>
+            <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: colors.premium, textAlign: 'center' }} testID="recap-awards-headline">{`Week ${recap.week} awards`}</AppText>
+          </HeroZone>
+          <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
+          {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} /> : null}
         </>
       );
     }
@@ -351,18 +381,18 @@ export default function SimWeekRecapStory({
       const bad = m.yours > 0 || facts.lineupWarnings > 0;
       return (
         <>
-          <HeroZone tone={bad ? colors.danger : colors.accent}>
-            <Hero value={hero} caption={m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.danger : undefined} />
+          <HeroZone tone={bad ? colors.warning : colors.accent}>
+            <Hero value={hero} caption={m.yours > 0 ? 'of your players got hurt' : m.items.length > 0 ? 'injuries around the league' : 'lineup issues to fix'} color={bad ? colors.warning : undefined} />
           </HeroZone>
           <View style={{ gap: 8 }}>
             {m.items.map((inj, i) => (
               <MotionIn key={i} index={i} count={m.items.length}>
                 {/* ONE marker per player: the chip says OUT, the trailing text only how long. */}
-                <View style={[common.rowBetween, styles.fact, { borderLeftColor: inj.is_yours ? colors.danger : colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' }]}>
+                <View style={[common.rowBetween, styles.fact, { borderLeftColor: inj.is_yours ? colors.warning : colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' }]}>
                   <View style={common.grow}>
                     <SimPlayerChip player={{ ...inj.player, status: 'out', out_weeks: inj.weeks, injury: inj.injury }} onOpen={ctx.openPlayer} />
                   </View>
-                  <AppText style={[common.bodyStrong, { color: inj.is_yours ? colors.danger : colors.textSecondary }]}>{inj.detail}</AppText>
+                  <AppText style={[common.bodyStrong, { color: inj.is_yours ? colors.warning : colors.textSecondary }]}>{inj.detail}</AppText>
                 </View>
               </MotionIn>
             ))}
@@ -381,14 +411,14 @@ export default function SimWeekRecapStory({
             {h.hero?.value ? <CountUp value={Number(h.hero.value)} render={(t) => <Hero value={t} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color={colors.success} />} /> : null}
             {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" label /> : null}
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: 'Around the league', rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === 'closest' ? ('warning' as const) : it.key === 'blowout' ? ('danger' as const) : undefined }))) })} />
+          <RecapCard model={recapCardModel({ kicker: 'Around the league', rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === 'closest' ? ('warning' as const) : it.key === 'blowout' ? ('warning' as const) : undefined }))) })} />
         </>
       );
     }
     if (key === 'standings') {
       const m = simRecapStandingsModel(recap, facts);
       const you = m.you;
-      const moveColor = !you || you.delta == null || you.delta === 0 ? colors.textTertiary : you.delta > 0 ? colors.success : colors.danger;
+      const moveColor = !you || you.delta == null || you.delta === 0 ? colors.textTertiary : you.delta > 0 ? colors.success : colors.warning;
       if (fullTable) {
         return (
           <>

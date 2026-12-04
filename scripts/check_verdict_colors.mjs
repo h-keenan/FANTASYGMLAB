@@ -143,6 +143,11 @@ export function scanTokenText(rel, text) {
         if (isRedLike(m[2])) problems.push(`${rel}:${i + 1}: team colour ${m[1]} is red (${m[2]}); team colour is decoration only and red-primary teams map to the rose-mauve tint (hsl 338 26% 58%)`);
       }
     }
+    if (/simCrest\.ts$/.test(rel)) {
+      for (const m of line.matchAll(/#[0-9a-fA-F]{6}\b/g)) {
+        if (isRedLike(m[0])) problems.push(`${rel}:${i + 1}: a sim team crest colour is red (${m[0]}); crest palettes follow the team-colour rule (no red: a red primary is the dusty rose #b0788c, hsl 338 26% 58%)`);
+      }
+    }
     if (TIER_GRADE_DANGER.test(line)) problems.push(`${rel}:${i + 1}: a tier / grade colour is mapped to a danger (red) token (${line.trim().slice(0, 80)}); use the grade ramp (--color-grade-*) or tier ramp (--color-tier-*)`);
   });
   return problems;

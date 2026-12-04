@@ -39,20 +39,21 @@ export interface SimCrestArt {
 }
 
 // Emblem artwork palette (not UI tokens): [field, accent] pairs chosen to read
-// on both the dark and light surfaces.
+// on both the dark and light surfaces. No field is red: the colour-with-meaning rule (team colour is decoration, a red
+// primary becomes the dusty rose #b0788c = hsl(338 26% 58%), scripts/check_verdict_colors.mjs guards this list).
 const PALETTE: [string, string][] = [
   ["#1d4ed8", "#facc15"],
-  ["#b91c1c", "#f8fafc"],
+  ["#b0788c", "#f8fafc"],
   ["#047857", "#fde68a"],
   ["#6d28d9", "#fbbf24"],
   ["#0e7490", "#fb923c"],
-  ["#be185d", "#fef3c7"],
+  ["#0f766e", "#fef3c7"],
   ["#334155", "#38bdf8"],
-  ["#c2410c", "#1e293b"],
+  ["#b7791f", "#1e293b"],
   ["#15803d", "#f1f5f9"],
   ["#4338ca", "#34d399"],
   ["#a16207", "#0f172a"],
-  ["#9f1239", "#fda4af"],
+  ["#b0788c", "#fde68a"],
   ["#0369a1", "#e0f2fe"],
   ["#4d7c0f", "#facc15"],
 ];

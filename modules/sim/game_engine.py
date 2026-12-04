@@ -20,6 +20,7 @@ from typing import Any, Callable, Sequence
 from modules.sim import depth_incumbency
 from modules.sim import game_dynasty as dyn
 from modules.sim import game_grades
+from modules.sim.game_awards import week_awards
 from modules.sim.game_actions import ai_manage_reserves, execute_trade
 from modules.sim import game_block as blockmod
 from modules.sim.game_ai import (
@@ -615,6 +616,7 @@ def _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ro
     }
     if snap.settings.wrapped_v:  # wrapped_v 1+: the points the user's bench scored (the recap lists only the top ten)
         out["bench_pts"] = round(sum(pw.points for pid, pw in played.items() if pid in state.rosters[user] and pid not in {p for _, p in lineups[user] if p}), 2)
+    out["win_prob"] = _pre_week_win_prob(snap, ev, state, user, opp, lineups)
     rows = [r for r in starters if r["player"]]
     if rows:
         top = max(rows, key=lambda r: (r["pts"], r["player"]["id"]))
@@ -624,6 +626,19 @@ def _your_game(snap, ev, state, user, games, lineups, played, pts, status_of, ro
             gap, worst = max(gaps, key=lambda g: (g[0], g[1]["player"]["id"]))
             out["bust"] = {"player": worst["player"], "pts": worst["pts"], "expected": round(gap + worst["pts"], 1)}
     return out
+
+
+def _pre_week_win_prob(snap, ev, state, user, opp, lineups) -> float | None:
+    """The user's win chance going into the week, from the same projections the Home matchup card showed (display only)."""
+
+    from modules.sim.game_home import _lineup_sd, _win_prob  # lazy: game_home imports this module
+
+    try:
+        W = state.week
+        mine, theirs = lineups[user], lineups[opp]
+        return round(_win_prob(ev.lineup_projection(mine, W), _lineup_sd(snap, ev, mine, W), ev.lineup_projection(theirs, W), _lineup_sd(snap, ev, theirs, W)), 3)
+    except Exception:  # noqa: BLE001 - a display number must never stop a week from being played
+        return None
 
 
 def _covering(ev: Evaluator, key: tuple[str, str], pid: str, week: int) -> str | None:
@@ -858,7 +873,22 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
     # 9. next week's AI offers, then the boundary
     if state.status not in ("complete", "offseason"):
         generate_offers(em, snap, state, seed, W + 1)
-    em.emit(W, "engine", "week_advanced", week=W, next_week=W + 1, recap=recap)
+    awards: list[dict[str, Any]] = []
+    if kind == "regular":
+        prior = state.recaps.get(str(W - 1))
+        ranks_before = {r["team_id"]: r["rank"] for r in (prior or {}).get("standings") or ()} or None
+        optimal: dict[str, float] = {}
+
+        def optimal_of(tid: str) -> float:
+            if tid not in optimal:
+                optimal[tid] = pick_lineup(ev.plan, [(pts.get(p, 0.0), p, snap.players[p].pos) for p in state.rosters[tid]])[1]
+            return optimal[tid]
+
+        awards = week_awards(games=games, scores=scores, lineups=lineups, pts=pts, ranks_before=ranks_before, optimal_of=optimal_of,
+                             brief=lambda pid: _brief(snap, pid, state.view_no), name_of=lambda tid: snap.team(tid).name)
+    if awards:
+        recap["awards"] = awards  # the week's awards ride with its recap (and, below, into the state's accumulating history)
+    em.emit(W, "engine", "week_advanced", week=W, next_week=W + 1, recap=recap, **({"awards": awards} if awards else {}))
     return recap
 
 

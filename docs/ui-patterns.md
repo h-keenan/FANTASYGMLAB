@@ -1587,3 +1587,17 @@ Owner-approved overhaul of the Sim pages (mockups sim-0, 1, 3, 4). One view-mode
 | Milestone | `SimMilestoneCard` | same | newest unlocked badge, nearest locked one as "Next" |
 | Team identity (Team tab) | `SimTeamProfileHero.tsx` | same | record, point diff, playoff cut, rivals (next opponent, spots above/below, who beat you), core scorers |
 | Trades | `SimOfferCard.tsx`, `SimTradeMarket.tsx` | same | offer faces + chips (projection change, need filled, depth thinned), who is shopping, best fits |
+
+## Fantasy Sim phase 2: game day, season arc, delight (2026-12-04)
+
+Twin view model `lib/simArcView.ts` (byte-identical, tests in `web-next/src/lib/simArcView.test.ts`). Data: `GET /home` now carries `arc` (`modules/sim/game_arc.py`), the recap carries `your_game.win_prob` and `awards`.
+
+| Piece | Web | App | Notes |
+|---|---|---|---|
+| Game day (result page of the weekly recap story) | `SimGameDay.tsx` `SimGameDayRows` | same | win chance going in (stored per week), top 3 performers with faces and points vs projection (`Delta`), "Top performance of the week" (the engine stores weekly player lines, not plays, and the card says so), Share (the Season-in-Review card filled with the week) |
+| Weekly awards page | `SimArcParts.tsx` `SimAwardsList` | same | player of the week, best manager, biggest upset, hard luck; each a fact of that week; gold is the award colour |
+| Season arc | `SimRaceChart`, `SimPictureList`, `SimPathBlock`, `SimSeasonArcBody` (Home arc card opens it in a sheet) | same | rank by week from the standings the recaps already store, playoff cut dashed, picture with bye / over cut / on the line / back / clinched (clinch and elimination only when certain), the engine's playoff-odds estimate labelled as an estimate, path difficulty by the opponent's rank thirds |
+| Rivalry | `SimRivalryCard` | same | needs two meetings; the head-to-head is recorded going forward and always says "since Season N, Week W" |
+| Colour | | | injuries, a decline and a trailing margin are amber, never red; sim crest palettes have no red field (`scripts/check_verdict_colors.mjs` guards `simCrest.ts`) |
+
+New persisted state (all display history, outside the state digest, absent in older saves): `state.awards`, `state.h2h_user`, `state.h2h_since`.

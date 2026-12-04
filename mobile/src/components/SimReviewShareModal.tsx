@@ -22,11 +22,17 @@ export default function SimReviewShareModal({
   onClose,
   model,
   sections,
+  title = 'Share your season',
+  textLines,
 }: {
   visible: boolean;
   onClose: () => void;
   model: ReviewShareModel;
   sections: readonly ReviewSection[];
+  /** The sheet title (a week result reuses this card). */
+  title?: string;
+  /** Replaces the plain-text share lines (the season text mentions the grade). */
+  textLines?: string[];
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -38,7 +44,7 @@ export default function SimReviewShareModal({
     setCapturing(true);
     try {
       const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile', width: CARD_WIDTH * 3, height: SIM_REVIEW_CARD_HEIGHT * 3 });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your season' });
+      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: title });
     } catch {
       // The text share below still works.
     } finally {
@@ -47,7 +53,7 @@ export default function SimReviewShareModal({
   };
 
   const onShareText = () => {
-    const lines = [`${[model.headline, model.record].filter(Boolean).join(", ")}. Grade ${model.letter}.`, ...reviewShareLines(sections), '', 'Play Fantasy Sim on FantasyDesk.', shareLink('recap')];
+    const lines = textLines ?? [`${[model.headline, model.record].filter(Boolean).join(", ")}. Grade ${model.letter}.`, ...reviewShareLines(sections), '', 'Play Fantasy Sim on FantasyDesk.', shareLink('recap')];
     Share.share({ message: lines.join('\n') }).catch(() => {});
   };
 
@@ -55,7 +61,7 @@ export default function SimReviewShareModal({
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose}>
-          <AppText style={styles.title}>Share your season</AppText>
+          <AppText style={styles.title}>{title}</AppText>
           <View style={styles.previewWrap}>
             <View style={styles.previewScaled}>
               <SimReviewShareCard ref={cardRef} model={model} />
