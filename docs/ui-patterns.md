@@ -1503,3 +1503,7 @@ Sheet glass (same pass): `--sheet-glass-bg` / `--sheet-glass-blur` (`ui/ui.css`,
 ## Every team is tappable
 
 A league team name or avatar opens the shared team sheet (web `ManagerProfileSheet`, app `ManagerProfileModal`, the one the trade card "View ... team sheet" button opens) through the one `TeamNameLink` component (logic in the twin lib `teamTap.ts`). It is a real button with an "Open NAME team sheet" label and a 44px minimum. It renders plain when there is no league or roster id, or when `current` is set because the screen is already that team page (a tap would be a no-op). Your own team elsewhere IS a link. Do not nest it inside another button or link: make the row the single target instead. Guard: `scripts/check_team_tap.mjs` (ratchet allowlist; stale entries fail).
+
+## Liquid glass tune (2026-12-03, owner-approved mockups)
+
+Shared tokens only (`web-next/src/app/globals.css` `--glass-*`, `mobile/src/lib/glass.ts`). Dark glass fill 0.55/0.78 -> 0.56/0.68 over a lighter cooler base, a top-edge catch-light as the first background layer, `--glass-nested-*` for rows inside glass (no blur of their own), `--glass-glow-*` for the ONE primary module (`.glass-surface--primary`, native `GlassCard primary`). The fixed app background gains cyan/indigo aurora layers (`.app-background-aurora--top|mid|low`, transform-only, off under reduced motion). Footer pill and sheet glass stay >= 85% opaque (pillGlass.test.ts): list text behind them must never read through. A disabled primary Button uses `--glass-input-bg`, not an opaque slab.

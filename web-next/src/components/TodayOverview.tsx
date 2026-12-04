@@ -215,7 +215,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             <FaceStack players={r.get} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="truncate text-base font-extrabold" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
+            <span className="text-base font-extrabold leading-snug [overflow-wrap:break-word] [text-wrap:balance]" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
             {r.caption ? <span className="line-clamp-2 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>
           {action ? <span className="flex shrink-0 items-center self-stretch" data-testid="overview-action-slot">{action}</span> : null}

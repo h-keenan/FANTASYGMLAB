@@ -98,6 +98,9 @@ describe("Today bento alignment", () => {
     const { readFileSync } = await import("node:fs");
     const hero = readFileSync(`${__dirname}/TodayMatchupCard.tsx`, "utf8");
     expect(hero).toContain('gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)"');
-    expect(hero).toContain("[overflow-wrap:anywhere]");
+    // Names wrap at word boundaries only ("Exampl / e / Eagles" was overflow-wrap:anywhere); break-word splits a word only
+    // when one word alone is wider than the column.
+    expect(hero).toContain("[overflow-wrap:break-word]");
+    expect(hero).not.toContain("[overflow-wrap:anywhere]");
   });
 });

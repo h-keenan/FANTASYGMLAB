@@ -21,14 +21,25 @@ export interface GlassTokens {
   /** Text input / small control fill + rim (web `.glass-input`). */
   glassInput: string;
   glassInputBorder: string;
+  /** Top-edge catch-light (web `--glass-bg` first layer / inset 0 1px). Drawn as a gradient overlay by GlassCard. */
+  glassHighlight: string;
+  /** Rim of the ONE primary module per screen (web `--glass-glow-border`). */
+  glassGlowBorder: string;
+  /** Soft accent shadow of that primary module (web `--glass-glow-shadow`). */
+  glassGlowShadow: string;
 }
 
 export const darkGlass: GlassTokens = {
-  glass: 'rgba(28,32,40,0.58)',
-  glassInset: 'rgba(255,255,255,0.06)',
-  glassBorder: 'rgba(255,255,255,0.14)',
-  glassInput: 'rgba(255,255,255,0.05)',
-  glassInputBorder: 'rgba(255,255,255,0.14)',
+  // 2026-12-03 glass tune (approved mockups). Native has no per-card blur, so the fill stays a little denser than
+  // web's (0.56 vs web 0.50-0.62 over a blurred backdrop); AA is asserted over the brightest aurora in glass.test.ts.
+  glass: 'rgba(34,39,48,0.56)', // was rgba(28,32,40,0.58)
+  glassInset: 'rgba(255,255,255,0.07)', // was 0.06
+  glassBorder: 'rgba(255,255,255,0.16)', // was 0.14
+  glassInput: 'rgba(255,255,255,0.07)', // was 0.05
+  glassInputBorder: 'rgba(255,255,255,0.16)', // was 0.14
+  glassHighlight: 'rgba(255,255,255,0.08)',
+  glassGlowBorder: 'rgba(103,232,249,0.45)',
+  glassGlowShadow: '#22d3ee',
 };
 
 export const lightGlass: GlassTokens = {
@@ -37,6 +48,9 @@ export const lightGlass: GlassTokens = {
   glassBorder: 'rgba(10,30,45,0.3)',
   glassInput: 'rgba(255,255,255,0.7)',
   glassInputBorder: 'rgba(10,30,45,0.38)',
+  glassHighlight: 'rgba(255,255,255,0.7)',
+  glassGlowBorder: 'rgba(0,118,140,0.55)',
+  glassGlowShadow: '#00768c',
 };
 
 export function parseRgba(value: string): { r: number; g: number; b: number; a: number } {

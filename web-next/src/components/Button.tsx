@@ -24,7 +24,8 @@ function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
   switch (variant) {
     case "primary":
       return {
-        background: disabled ? "var(--color-surface-muted)" : "var(--color-accent-strong)",
+        // Disabled = the shared glass-input tint (not an opaque near-black slab), edged by the hairline below.
+        background: disabled ? "var(--glass-input-bg)" : "var(--color-accent-strong)",
         color: disabled ? muted : "var(--color-on-accent)",
       };
     case "premium":

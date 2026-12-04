@@ -10,7 +10,7 @@ import Animated, {
   withRepeat,
   withTiming,
 } from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, Ellipse, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { gradients, lightGradients } from '../theme';
@@ -51,6 +51,16 @@ function linePath(periodPx: number, width: number, height: number): string {
   }
   return d;
 }
+
+const CYAN = '#22d3ee';
+const INDIGO = '#8b93ff';
+const AURORA = [
+  { id: 'auroraTopA', color: CYAN, cx: 0.28, cy: 0.12, rx: 0.62, ry: 0.28, dark: 0.3, light: 0.12 },
+  { id: 'auroraTopB', color: INDIGO, cx: 0.78, cy: 0.1, rx: 0.6, ry: 0.26, dark: 0.3, light: 0.12 },
+  { id: 'auroraMid', color: INDIGO, cx: 0.2, cy: 0.52, rx: 0.5, ry: 0.14, dark: 0.16, light: 0 },
+  { id: 'auroraLowA', color: CYAN, cx: 0.72, cy: 0.92, rx: 0.62, ry: 0.22, dark: 0.22, light: 0.08 },
+  { id: 'auroraLowB', color: INDIGO, cx: 0.2, cy: 0.96, rx: 0.5, ry: 0.2, dark: 0.22, light: 0.08 },
+] as const;
 
 export default function AppBackground() {
   const { isDark } = useThemeMode();
@@ -111,6 +121,20 @@ export default function AppBackground() {
         </Defs>
         <Rect x={0} y={0} width="100%" height="100%" fill="url(#appWash)" />
         <Rect x={0} y={0} width="100%" height="100%" fill="url(#appBloom)" />
+        {/* 2026-12-03 glass tune: the approved mockups' soft cyan/indigo aurora (top, mid, lower), static and cheap (no
+            blur filter, no per-frame work). Peaks are lower than web (0.30 vs 0.36-0.40) because native cards have no
+            backdrop blur; AA over these peaks is asserted in lib/glass.test.ts. */}
+        {AURORA.map((a, i) => (
+          <React.Fragment key={a.id}>
+            <Defs>
+              <RadialGradient id={a.id} cx="0.5" cy="0.5" r="0.5">
+                <Stop offset="0" stopColor={a.color} stopOpacity={isDark ? a.dark : a.light} />
+                <Stop offset="1" stopColor={a.color} stopOpacity={0} />
+              </RadialGradient>
+            </Defs>
+            <Ellipse cx={a.cx * width} cy={a.cy * height} rx={a.rx * width} ry={a.ry * height} fill={`url(#${a.id})`} />
+          </React.Fragment>
+        ))}
       </Svg>
 
       <Animated.View style={[StyleSheet.absoluteFill, { opacity: fieldOpacity }, fieldStyle]} renderToHardwareTextureAndroid>

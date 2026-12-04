@@ -66,6 +66,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
             page/onboarding carousel use, fixed behind every page via CSS
             (see .app-background-field/.app-background-sweep in
             globals.css) rather than wrapping every page's own markup. */}
+        <div className="app-background-aurora app-background-aurora--top" aria-hidden="true" />
+        <div className="app-background-aurora app-background-aurora--mid" aria-hidden="true" />
+        <div className="app-background-aurora app-background-aurora--low" aria-hidden="true" />
         <div className="app-background-field" aria-hidden="true" />
         <div className="app-background-sweep" aria-hidden="true" />
         <RouteAnalytics />
