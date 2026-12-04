@@ -3,8 +3,8 @@
 import { useMemo } from "react";
 
 import { Button } from "@/components/Button";
-import { SimFace } from "@/components/SimHomeParts";
-import { SimProgressBar, SimPlayerNameTap, simToneColor, type SimCtx } from "@/components/SimGameParts";
+import { SimFace, SimFaceTile } from "@/components/SimHomeParts";
+import { SimProgressBar, simToneColor, type SimCtx } from "@/components/SimGameParts";
 import { Delta } from "@/components/ui/Delta";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { simGameDayModel, simWeekShareModel } from "@/lib/simArcView";
@@ -67,10 +67,8 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           const player = p.starter.player!;
           return (
             <div key={player.id} className="flex items-center gap-3 px-3 py-2" style={{ borderRadius: "var(--radius-card, 12px)", border: "var(--border-width-default) solid var(--color-border)", background: "var(--color-surface-secondary)" }} data-testid="gameday-performer">
-              <SimFace player={player} size={44} onOpen={ctx.openPlayer} />
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <SimPlayerNameTap player={player}>{player.name}</SimPlayerNameTap>
-                <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{[player.pos, player.team].filter(Boolean).join(" · ")}</span>
+              <span className="min-w-0 flex-1">
+                <SimFaceTile player={player} size={44} row meta={[player.pos, player.team].filter(Boolean).join(" · ")} onOpen={ctx.openPlayer} />
               </span>
               <span className="flex flex-col items-end leading-tight">
                 <span className="text-xl font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{simFmtPts(p.pts)}</span>

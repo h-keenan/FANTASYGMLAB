@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import Delta from './Delta';
-import { SimFace } from './SimHomeParts';
+import { SimFace, SimFaceTile } from './SimHomeParts';
 import SimReviewShareModal from './SimReviewShareModal';
 import { SimProgressBar, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { withAlpha } from './ToneBadge';
@@ -50,10 +50,8 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           const player = p.starter.player!;
           return (
             <View key={player.id} style={[styles.performer, { borderColor: colors.border }]} testID="gameday-performer">
-              <SimFace player={player} size={44} onOpen={ctx.openPlayer} />
               <View style={common.grow}>
-                <AppText style={common.bodyStrong}>{player.name}</AppText>
-                <AppText style={common.muted}>{[player.pos, player.team].filter(Boolean).join(' · ')}</AppText>
+                <SimFaceTile player={player} size={44} row meta={[player.pos, player.team].filter(Boolean).join(' · ')} onOpen={ctx.openPlayer} />
               </View>
               <View style={{ alignItems: 'flex-end' }}>
                 <AppText style={{ fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary }}>{simFmtPts(p.pts)}</AppText>
