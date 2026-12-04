@@ -2,10 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { PlayerHeroPanel } from "@/components/player/PlayerHeroPanel";
+import { PlayerSectionRows } from "@/components/player/PlayerSectionRows";
+import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
+import { PlayerTrendCard } from "@/components/player/PlayerTrendCard";
+import { CompactModule } from "@/components/ui/CompactModule";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
-import { isPlayerPageIndexable, neighbors, playerDescription, playerFacts } from "@/lib/seo/content";
+import { playerSections, type PlayerTile } from "@/lib/playerPage";
+import { tierTextLabel } from "@/lib/playerTier";
+import { isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
 import { webPageLd } from "@/lib/seo/jsonld";
-import { fetchBoard, formatUpdated, PLAYER_PAGE_LIMIT } from "@/lib/seo/publicValues";
+import { fetchBoard, fetchPublicRatingHistory, formatUpdated, PLAYER_PAGE_LIMIT } from "@/lib/seo/publicValues";
 import {
   absoluteUrl,
   parsePosition,
@@ -60,10 +67,49 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
   const { oneQb, player, sf, slugs } = data;
   const key = parsePosition(player.position)!;
   const names = POSITION_NAMES[key];
-  const facts = playerFacts(player, oneQb, sf);
+  const entries = playerFactEntries(player, oneQb, sf);
+  const factsFor = (group: string) => entries.filter((f) => f.group === group).map((f) => f.text);
+  const intro = factsFor("intro")[0];
   const { above, below } = neighbors(player, oneQb);
   const title = `${player.name} Dynasty Value: ${names.upper}${player.position_rank}, #${player.overall_rank} Overall`;
   const path = PLAYER_PATH(slug);
+  // Real stored daily rating snapshots (null when the history service is unreachable: the card then says so).
+  const history = await fetchPublicRatingHistory(player.player_id);
+
+  const trend = trendLabel(player.trend);
+  const tiles: PlayerTile[] = [
+    sf ? { key: "sf", label: "Superflex value", value: sf.score.toLocaleString("en-US"), sub: `${names.upper}${sf.position_rank} · #${sf.overall_rank} overall`, tone: "neutral" } : null,
+    player.age !== null ? { key: "age", label: "Age", value: String(player.age), sub: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null, tone: "neutral" } : null,
+    trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral" } : null,
+    tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral" } : null,
+  ].filter((t): t is PlayerTile => t !== null).slice(0, 4);
+
+  const sections = playerSections({
+    tier: tierTextLabel(player.tier),
+    opportunityLabel: trend ? `Workload ${trend}` : null,
+    age: player.age,
+    contract: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null,
+    position: player.position,
+    score: player.score,
+    tradeScore: player.trade_score ?? null,
+    positionRank: player.position_rank,
+    overallRank: player.overall_rank,
+  }).filter((s) => s.id !== "news");
+  const factList = (group: string) => (
+    <ul className="flex flex-col gap-2 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+      {factsFor(group).map((fact) => (
+        <li key={fact}>{fact}</li>
+      ))}
+    </ul>
+  );
+  const tradeBody = (
+    <div className="flex flex-col gap-2">
+      {factList("trade")}
+      <p className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+        Values are for a default {oneQb.teams}-team PPR dynasty league. Your league&apos;s scoring and roster change them.
+      </p>
+    </div>
+  );
 
   const peerLink = (label: string, peer: typeof above) => {
     if (!peer) return null;
@@ -85,6 +131,8 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
 
   return (
     <SeoPageShell
+      wide
+      headless
       crumbs={[
         { name: "FantasyDesk", path: "/" },
         { name: "Dynasty tools", path: "/dynasty-tools" },
@@ -93,60 +141,72 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
       ]}
       kicker={`${names.upper}${player.team ? ` · ${player.team}` : ""}`}
       title={title}
-      intro={facts[0]}
+      intro={intro}
       updated={formatUpdated(oneQb.source_updated_at)}
       jsonLd={[webPageLd({ name: title, description: playerDescription(player), path, dateModified: oneQb.source_updated_at })]}
     >
-      <section className="glass-surface grid grid-cols-2 gap-3 p-4" aria-label="Dynasty value summary">
-        <Stat label="Dynasty value" value={player.score.toLocaleString("en-US")} />
-        <Stat label={`${names.upper} rank`} value={`#${player.position_rank}`} />
-        <Stat label="Overall rank" value={`#${player.overall_rank}`} />
-        {sf ? <Stat label="Superflex value" value={sf.score.toLocaleString("en-US")} /> : null}
-        {player.age !== null ? <Stat label="Age" value={String(player.age)} /> : null}
-      </section>
-
-      <section className="flex flex-col gap-2">
-        <h2 style={{ font: "var(--type-section-title)" }}>Dynasty outlook</h2>
-        {facts.slice(1).map((fact) => (
-          <p key={fact} className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {fact}
-          </p>
-        ))}
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Values are for a default 12-team PPR dynasty league. Your league&apos;s scoring and roster change them.
-        </p>
-      </section>
-
-      {above || below ? (
-        <section className="flex flex-col gap-2">
-          <h2 style={{ font: "var(--type-section-title)" }}>Nearby {names.plural}</h2>
-          <ul className="flex flex-col gap-1 text-sm">
-            {peerLink("Ranked just above", above)}
-            {peerLink("Ranked just below", below)}
-          </ul>
-          <Link href={RANKINGS_PATH(key)} className="text-sm font-bold underline" style={{ color: "var(--color-accent)" }}>
-            See all dynasty {names.upper} rankings
-          </Link>
-        </section>
-      ) : null}
-
-      <AppCta
-        title={`What is ${player.name} worth to your team?`}
-        body="FantasyDesk values him for your league's settings and your roster, then tells you whether a trade offer or waiver move makes sense."
-        campaign="player_page"
-        content={slug}
-      />
+      <div className="pp-layout">
+        <div className="pp-main">
+          <PlayerHeroPanel
+            playerId={player.player_id}
+            name={player.name}
+            headingSuffix={`Dynasty Value: ${names.upper}${player.position_rank}, #${player.overall_rank} Overall`}
+            position={player.position}
+            team={player.team}
+            age={player.age}
+            tier={player.tier}
+            rating={player.overall_rating}
+            positionRank={player.position_rank}
+            overallRank={player.overall_rank}
+            valueScore={player.score}
+            sub={intro}
+          />
+          <PlayerTrendCard
+            points={history?.points ?? []}
+            status={history?.status ?? "unavailable"}
+            firstDate={history?.first_date}
+            currentRating={player.overall_rating ?? history?.current_rating ?? null}
+            name={player.name}
+          />
+        </div>
+        <div className="pp-rail">
+          <PlayerStatTiles tiles={tiles} label="Dynasty value summary" />
+          <AppCta
+            title={`What is ${player.name} worth to your team?`}
+            body="FantasyDesk values him for your league's settings and your roster, then tells you whether a trade offer or waiver move makes sense."
+            campaign="player_page"
+            content={slug}
+          />
+        </div>
+        <div className="pp-rows">
+          <PlayerSectionRows
+            idPrefix="seo.player"
+            sections={sections}
+            open={["scouting"]}
+            bodies={{ scouting: factList("scouting"), contract: factList("contract"), trade: tradeBody }}
+            extra={
+              above || below ? (
+                <CompactModule
+                  id="seo.player.nearby"
+                  title={`Nearby ${names.plural}`}
+                  parts={[{ key: "n", text: [above ? `Above: ${above.name}` : null, below ? `Below: ${below.name}` : null].filter(Boolean).join(" · ") }]}
+                  persist={false}
+                  defaultOpen
+                  testId="player-section-nearby"
+                >
+                  <ul className="flex flex-col gap-1 text-body-sm">
+                    {peerLink("Ranked just above", above)}
+                    {peerLink("Ranked just below", below)}
+                  </ul>
+                  <Link href={RANKINGS_PATH(key)} className="text-body-sm font-bold underline" style={{ color: "var(--color-accent)" }}>
+                    See all dynasty {names.upper} rankings
+                  </Link>
+                </CompactModule>
+              ) : null
+            }
+          />
+        </div>
+      </div>
     </SeoPageShell>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col">
-      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {label}
-      </span>
-      <span className="text-xl font-bold">{value}</span>
-    </div>
   );
 }

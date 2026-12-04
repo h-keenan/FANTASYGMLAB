@@ -19925,3 +19925,23 @@ def get_public_dynasty_values(format: str = "1qb", tep: bool = False) -> JSONRes
     if payload is None:
         raise HTTPException(status_code=503, detail="Dynasty values are not available right now.")
     return JSONResponse(content=payload, headers={"Cache-Control": "public, max-age=300"})
+
+
+# Anonymous twin of GET /v1/players/{id}/rating-history for the public player page's trend chart:
+# the same stored daily 0-99 snapshots and the same response shape, no user or league data. Real
+# stored days only; a short history is reported as short (`status: insufficient_history`).
+@app.get("/v1/public/players/{player_id}/rating-history")
+def get_public_player_rating_history(player_id: str, days: int = 365) -> JSONResponse:
+    if not 7 <= days <= 365:
+        raise HTTPException(status_code=422, detail="days must be between 7 and 365.")
+    config = player_rating_history.load_rating_snapshot_config()
+    if not config.configured:
+        body: dict[str, Any] = {"ok": True, "status": "unavailable", "points": [], "span_days": 0}
+    else:
+        since = (datetime.now(timezone.utc).date() - timedelta(days=days)).isoformat()
+        rows = player_rating_history.fetch_rating_history(config, str(player_id), limit=days + 5)
+        points = player_value_trend.history_points(
+            [row for row in rows if str(row.get("snapshot_date") or "") >= since]
+        )
+        body = {"ok": True, **player_value_trend.history_summary(points), "window_days": days}
+    return JSONResponse(content=body, headers={"Cache-Control": "public, max-age=3600"})

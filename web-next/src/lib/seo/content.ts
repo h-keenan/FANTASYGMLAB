@@ -34,44 +34,46 @@ function positionName(player: PublicPlayer, plural = false): string {
   return plural ? POSITION_NAMES[key].plural : POSITION_NAMES[key].singular;
 }
 
-/** Facts for the player page, each backed by a field we actually have. */
-export function playerFacts(player: PublicPlayer, board: PublicBoard, superflex: PublicPlayer | null): string[] {
-  const facts: string[] = [];
+export type PlayerFactGroup = "intro" | "trade" | "scouting" | "contract";
+
+/** Facts for the player page, each backed by a field we actually have, tagged with the compact row they belong to. */
+export function playerFactEntries(player: PublicPlayer, board: PublicBoard, superflex: PublicPlayer | null): Array<{ group: PlayerFactGroup; text: string }> {
+  const facts: Array<{ group: PlayerFactGroup; text: string }> = [];
+  const add = (group: PlayerFactGroup, text: string) => facts.push({ group, text });
   const posName = positionName(player);
   const article = /^[aeiou]/i.test(posName) ? "an" : "a";
   const where = player.team ? ` for the ${player.team}` : "";
-  facts.push(
-    player.age !== null
-      ? `${player.name} is a ${player.age}-year-old ${posName}${where}.`
-      : `${player.name} is ${article} ${posName}${where}.`,
-  );
-  facts.push(
+  add("intro", player.age !== null ? `${player.name} is a ${player.age}-year-old ${posName}${where}.` : `${player.name} is ${article} ${posName}${where}.`);
+  add(
+    "trade",
     `FantasyDesk gives ${player.name} a dynasty value of ${player.score.toLocaleString("en-US")}, which ranks #${player.position_rank} among ${positionName(player, true)} and #${player.overall_rank} overall in a ${board.teams}-team ${board.scoring} 1QB dynasty league.`,
   );
   if (superflex) {
-    facts.push(
-      `In Superflex his value is ${superflex.score.toLocaleString("en-US")} (#${superflex.position_rank} at the position, #${superflex.overall_rank} overall).`,
-    );
+    add("trade", `In Superflex his value is ${superflex.score.toLocaleString("en-US")} (#${superflex.position_rank} at the position, #${superflex.overall_rank} overall).`);
   }
   const tierLabel = tierTextLabel(player.tier);
-  if (tierLabel) facts.push(`Our model places him in the ${tierLabel} tier.`);
+  if (tierLabel) add("scouting", `Our model places him in the ${tierLabel} tier.`);
   if (player.years_exp !== null && player.years_exp > 0) {
-    facts.push(`He has ${player.years_exp} ${player.years_exp === 1 ? "year" : "years"} of NFL experience.`);
+    add("contract", `He has ${player.years_exp} ${player.years_exp === 1 ? "year" : "years"} of NFL experience.`);
   }
   const trend = trendLabel(player.trend);
-  if (trend) facts.push(`FantasyDesk's workload trend signal for him currently reads ${trend}.`);
-  if (player.injury_status) facts.push(`Sleeper lists his injury status as ${player.injury_status}.`);
-  else if (player.status && player.status !== "Active") facts.push(`His roster status is listed as ${player.status}.`);
+  if (trend) add("scouting", `FantasyDesk's workload trend signal for him currently reads ${trend}.`);
+  if (player.injury_status) add("scouting", `Sleeper lists his injury status as ${player.injury_status}.`);
+  else if (player.status && player.status !== "Active") add("scouting", `His roster status is listed as ${player.status}.`);
 
   if (player.age !== null) {
     const top = playersAt(board, player.position).slice(0, 24);
     const aged = top.filter((p) => p.age !== null);
     if (aged.length >= 12 && player.position_rank <= 24) {
       const older = aged.filter((p) => (p.age as number) > (player.age as number)).length;
-      facts.push(`He is younger than ${older} of the top ${aged.length} ${positionName(player, true)} by dynasty value.`);
+      add("contract", `He is younger than ${older} of the top ${aged.length} ${positionName(player, true)} by dynasty value.`);
     }
   }
   return facts;
+}
+
+export function playerFacts(player: PublicPlayer, board: PublicBoard, superflex: PublicPlayer | null): string[] {
+  return playerFactEntries(player, board, superflex).map((f) => f.text);
 }
 
 export function neighbors(player: PublicPlayer, board: PublicBoard): { above: PublicPlayer | null; below: PublicPlayer | null } {

@@ -61,6 +61,8 @@ export default function PlayerHero({
   onByeThisWeek = false,
   unavailable = false,
   rookie = null,
+  positionRank,
+  overallRank,
   expanded,
   onToggleExpand,
   valueChart = null,
@@ -117,6 +119,9 @@ export default function PlayerHero({
   unavailable?: boolean;
   /** ROOKIE badge from rookieBadge(bio); null for everyone else. */
   rookie?: { label: string; detail: string | null } | null;
+  /** Big positional / overall rank line under the chips ("WR4  #12 overall"). */
+  positionRank?: number | null;
+  overallRank?: number | null;
   /** Whether the caller's Snapshot detail is currently shown. */
   expanded?: boolean;
   /** Supplying this turns the score tile into the expand toggle for the
@@ -195,6 +200,12 @@ export default function PlayerHero({
             {rookie ? <PlayerBadge kind="rookie" detail={rookie.detail} /> : null}
             {bye.thisWeek && !unavailable ? <ToneBadge label="On bye this week" color={colors.premium} /> : null}
           </View>
+          {!compact && positionRank ? (
+            <AppText style={styles.rankLine} testID="player-hero-rank">
+              {`${(position ?? '').toUpperCase() || 'Pos'}${positionRank}`}
+              {overallRank ? <AppText style={styles.rankSub}>{`  #${overallRank} overall`}</AppText> : null}
+            </AppText>
+          ) : null}
           {compact && summary ? <AppText style={styles.peekSummary} numberOfLines={2} testID="pqv-peek-summary">{summary}</AppText> : null}
           {rookie?.detail && !compact ? <AppText style={styles.rookieLine}>Rookie · {rookie.detail}</AppText> : null}
         </View>
@@ -323,6 +334,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { marginBottom: spacing.lg, gap: spacing.md },
     identityRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
+    rankLine: { fontSize: FS.display, fontWeight: '800', color: colors.accent },
+    rankSub: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     avatarCol: { alignItems: 'center', gap: spacing.sm },
     // Soft accent glow around the headshot (concept); the tier prestige
     // ring itself stays PlayerAvatar's.

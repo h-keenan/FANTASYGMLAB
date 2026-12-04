@@ -132,6 +132,8 @@ export function SeoPageShell({
   updated,
   jsonLd,
   children,
+  headless = false,
+  wide = false,
 }: {
   crumbs: readonly Crumb[];
   kicker: string;
@@ -140,19 +142,27 @@ export function SeoPageShell({
   updated?: string;
   jsonLd: readonly unknown[];
   children: ReactNode;
+  /** Skip the kicker / h1 / intro block: the page body carries its own h1 (the player page hero). Breadcrumbs and the updated line stay. */
+  headless?: boolean;
+  /** App-width frame instead of the prose width (pages with a two-column desktop layout). */
+  wide?: boolean;
 }) {
   return (
-    <main className="page-shell page-shell-prose">
+    <main className={`page-shell page-shell-prose${wide ? " pp-wide" : ""}`}>
       <JsonLd data={[breadcrumbLd(crumbs), ...jsonLd]} />
       <div className="flex flex-col gap-2">
         <Breadcrumbs crumbs={crumbs} />
-        <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
-          {kicker}
-        </p>
-        <h1 style={{ font: "var(--font-page-title)" }}>{title}</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          {intro}
-        </p>
+        {headless ? null : (
+          <>
+            <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
+              {kicker}
+            </p>
+            <h1 style={{ font: "var(--font-page-title)" }}>{title}</h1>
+            <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {intro}
+            </p>
+          </>
+        )}
         {updated ? (
           <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             Last updated <time dateTime={updated}>{updated}</time>

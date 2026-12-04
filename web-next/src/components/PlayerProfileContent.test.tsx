@@ -22,6 +22,7 @@ vi.mock("@/lib/api", async () => {
       getPlayerAwards: vi.fn(),
       getPlayerWeeklyStats: vi.fn(),
       getPlayerSchedule: vi.fn(),
+      getPlayerRatingHistory: vi.fn(),
       getPlayerCareer: vi.fn(),
       getPlayerShareCardBlob: vi.fn(),
       getPlayerNews: vi.fn(),
@@ -136,6 +137,9 @@ describe("PlayerProfileContent", () => {
     vi.mocked(api.getPlayerAwards).mockReset();
     vi.mocked(api.getPlayerWeeklyStats).mockReset();
     vi.mocked(api.getPlayerSchedule).mockReset();
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({ ok: true, team: "SF", weeks: [] });
+    vi.mocked(api.getPlayerRatingHistory).mockReset();
+    vi.mocked(api.getPlayerRatingHistory).mockResolvedValue({ ok: true, status: "insufficient_history", points: [], span_days: 0 });
     vi.mocked(api.getPlayerCareer).mockReset();
     vi.mocked(api.getPlayerWeeklyStats).mockResolvedValue({ ok: true, season: 2026, weeks: [] });
   });
@@ -320,4 +324,37 @@ describe("PlayerProfileContent", () => {
     delete (navigator as unknown as Record<string, unknown>).share;
     delete (navigator as unknown as Record<string, unknown>).canShare;
   });
+
+  it("leads with the hero numbers, the value trend, stat tiles and compact rows", async () => {
+    const qv = quickView();
+    qv.stats!.seasons[0].fantasy = [{ label: "PPR PPG", value: "18.7", note: "", tone: "reference", percentile: 91 }];
+    vi.mocked(api.getPlayerQuickView).mockResolvedValue(qv);
+    vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+    vi.mocked(api.getPlayerSchedule).mockResolvedValue({
+      ok: true,
+      team: "SF",
+      weeks: [{ week: 13, opponent: "SEA", is_home: false, spread_line: null, total_line: null, played: false, team_score: null, opponent_score: null, bye: false, opponent_defense_tier: null, projection: null }],
+    });
+    const points = Array.from({ length: 12 }, (_, i) => ({ date: new Date(Date.UTC(2026, 10, 20) + i * 86_400_000).toISOString().slice(0, 10), rating: 70 + Math.floor(i / 4) }));
+    vi.mocked(api.getPlayerRatingHistory).mockResolvedValue({ ok: true, status: "ok", points, span_days: 11, first_date: points[0].date, current_rating: 72 });
+
+    render(<PlayerProfileContent player={player()} leagueId="league-1" leagueName="My League" />);
+
+    const hero = screen.getByTestId("player-hero");
+    expect(hero).toHaveTextContent("Player One");
+    expect(hero).toHaveTextContent("WR4");
+    expect(hero).toHaveTextContent("#12 overall");
+    expect(await screen.findByTestId("player-trend-delta")).toHaveTextContent("+2 over 11 days");
+    const tiles = await screen.findByTestId("player-stat-tiles");
+    await waitFor(() => expect(tiles).toHaveTextContent("@ SEA"));
+    expect(tiles).toHaveTextContent("18.7");
+    expect(tiles).toHaveTextContent("Top 9% of WRs");
+    expect(tiles).toHaveTextContent("12%");
+    for (const id of ["scouting", "news", "contract", "trade"]) {
+      expect(await screen.findByTestId(`player-section-${id}`)).toBeInTheDocument();
+    }
+    // the actions still reach compare
+    expect(screen.getByText("Compare this player")).toBeInTheDocument();
+  });
 });
+
