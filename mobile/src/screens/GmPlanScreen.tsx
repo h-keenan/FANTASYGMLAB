@@ -1,5 +1,6 @@
 import { TERMS } from '../lib/terms';
 import { SurfaceChipPill } from '../components/SurfaceChips';
+import NeedsRoomsModule from '../components/NeedsRoomsModule';
 import { planPhaseChips } from '../lib/computedSurface';
 import { useUndoableRemoval } from '../components/UndoToast';
 import ModuleMore from '../components/ModuleMore';
@@ -52,6 +53,7 @@ import {
   type TeamStance,
   type GmPlanFocusArea,
   type GmPlanResponse,
+  type NeedsModel,
   type GmPlanTradeItem,
   type GmTarget,
   type TradeIdea,
@@ -133,6 +135,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
   const [ranked, setRanked] = useState<Map<string, RankedPlayer>>(new Map());
   const [busyPlayerId, setBusyPlayerId] = useState<string | null>(null);
   const [tradeWindow, setTradeWindow] = useState<GmPlanResponse['trade_window']>(undefined);
+  const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
 
   // Re-selecting GM Plan with a tab (header star -> Watching) while it is
   // already mounted should switch tabs too.
@@ -169,11 +172,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
         setRanked(new Map(rankings.players.map((p) => [p.player_id, p])));
 
         // Best-effort snapshot sources: a tile just doesn't render if a call fails.
-        const [teamsResult, oddsResult] = await Promise.all([
+        const [teamsResult, oddsResult, needsResult] = await Promise.all([
           api.getLeagueTeamRankings(leagueId).catch(() => null),
           api.getLeaguePlayoffOdds(leagueId).catch(() => null),
+          api.getLeagueMyTeamNeeds(leagueId).catch(() => null),
         ]);
         if (!isCurrent()) return;
+        setNeedsModel(needsResult?.needs_model ?? null);
         const teams: TeamRanking[] = teamsResult?.teams ?? [];
         const rosterId = myTeam.roster_id;
         const odds: PlayoffOddsTeam | null = oddsResult?.teams?.find((t) => t.roster_id === rosterId) ?? null;
@@ -575,6 +580,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                 <ModuleMore label="Full analysis" onPress={() => navigation.navigate('MyTeam', { leagueId, leagueName })} />
               </CompactModule>
             ) : null}
+
+            {!gateNotice ? <NeedsRoomsModule model={needsModel} /> : null}
 
             {roster.length > 0 ? (
               <CompactModule

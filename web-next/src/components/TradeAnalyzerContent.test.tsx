@@ -400,7 +400,13 @@ describe("TradeAnalyzerContent", () => {
 
     await openVerdictModules();
     const block = await screen.findByTestId("lineup-model");
-    expect(block).toHaveTextContent("-76 lineup pts over Weeks 8-17 (-6 this week)");
+    // The ±30 spread now sits on the big number.
+    expect(block).toHaveTextContent("-76 ±30 lineup pts over Weeks 8-17 (-6 this week)");
+    expect(screen.getByTestId("lineup-sigma")).toHaveTextContent("±30");
+    expect(screen.getByTestId("lineup-worst")).toHaveTextContent("Weakest spot after: RB");
+    expect(screen.getByTestId("lineup-pickup")).toHaveTextContent("Waiver pickup Waiver Runner recovers");
+    expect(screen.getByTestId("lineup-split-now")).toHaveAttribute("data-delta", "down");
+    expect(screen.getByTestId("lineup-split-future")).toHaveAttribute("data-delta", "up");
     // Secondary copy sits behind a default-collapsed "Read more".
     expect(block).not.toHaveTextContent("Trade score");
     const more = screen.getByTestId("verdict-read-more") as HTMLDetailsElement;
@@ -408,6 +414,42 @@ describe("TradeAnalyzerContent", () => {
     expect(more).toHaveTextContent("pick up Waiver Runner");
     expect(more).toHaveTextContent("Trade score");
     expect(screen.getByText("High confidence (93%)")).toBeInTheDocument();
+  });
+
+  it("puts an OUT timing chip and the priced-in value cost under the injured asset's face", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({
+      ok: true,
+      verdict: {
+        ...VERDICT,
+        injury_lines: [
+          { player_id: "receive-1", name: "Their WR", side: "receive", status: "Out", estimated_weeks_out: 6, estimated_weeks_low: 4, estimated_weeks_high: 8, season_ending: false, unconfirmed: false, listed_value: 1100, healthy_value: 1450, availability_cost: 350 },
+        ],
+      },
+      reason: "",
+    });
+    renderPage();
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    const notes = await screen.findAllByTestId("injury-timing");
+    expect(notes).toHaveLength(1);
+    expect(notes[0]).toHaveTextContent("OUT ~4-8 wk");
+    expect(screen.getByTestId("injury-cost")).toHaveAttribute("data-delta", "down");
+  });
+
+  it("draws no injury note when the verdict has no injury lines", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({ ok: true, verdict: { ...VERDICT }, reason: "" });
+    renderPage();
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    await screen.findByText("Value balance");
+    expect(screen.queryByTestId("injury-timing")).toBeNull();
+    expect(screen.queryByTestId("lineup-surface")).toBeNull();
   });
 
   it("shows the posture chip and the trade-off for a value win that costs a contender its lineup", async () => {

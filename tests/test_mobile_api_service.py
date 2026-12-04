@@ -17334,3 +17334,60 @@ def test_record_decision_rejects_bad_kind_and_fails_soft(monkeypatch):
     with patch("requests.get", side_effect=[auth_user_response]), patch("requests.post", return_value=Mock(status_code=404)):
         soft = client.post("/v1/decisions", json={"kind": "waiver_add", "rec_key": "w:1"}, headers=headers)
     assert soft.json() == {"ok": False, "reason": "not_available"}
+
+
+def test_live_draft_team_row_projection_carries_top_player_id_or_null():
+    from services import mobile_api_service
+
+    base = {"roster_id": 1, "team_name": "A", "top_player": "Some Guy", "starter_value": 10, "total_value": 20}
+    assert mobile_api_service._project_live_draft_team_row({**base, "top_player_id": "p9"})["top_player_id"] == "p9"
+    assert mobile_api_service._project_live_draft_team_row({**base, "top_player_id": ""})["top_player_id"] is None
+    assert mobile_api_service._project_live_draft_team_row(base)["top_player_id"] is None
+
+
+def _my_team_needs_with_model(monkeypatch, team_needs):
+    from modules import league_value_settings, roster_needs, sleeper, trade_analyzer_fit
+    from services import mobile_api_service as svc
+
+    client = _client(monkeypatch)
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm"}]
+    frame = pd.DataFrame([{"player_id": "p1", "name": "A", "position": "WR"}])
+    league_needs = SimpleNamespace(for_roster=lambda rid: team_needs, status={})
+    assessment = SimpleNamespace(positions=(), true_needs=(), model_status={"degraded": False})
+
+    monkeypatch.setattr(svc, "_resolve_my_roster", lambda *a, **k: ({"roster_id": 1, "players": ["p1"]}, ""))
+    monkeypatch.setattr(svc, "_fetch_profile_fields", lambda *a, **k: {})
+    monkeypatch.setattr(svc, "_league_needs_memoized", lambda **k: league_needs)
+    monkeypatch.setattr(sleeper, "get_league", lambda *a, **k: {"status": "in_season"})
+    monkeypatch.setattr(sleeper, "get_rosters", lambda *a, **k: [])
+    monkeypatch.setattr(league_value_settings, "build_valued_players_frame_cached", lambda **k: frame)
+    monkeypatch.setattr(trade_analyzer_fit, "build_team_needs_assessment", lambda *a, **k: assessment)
+    monkeypatch.setattr(trade_analyzer_fit, "get_needed_positions", lambda *a, **k: [])
+    monkeypatch.setattr(roster_needs, "select_need_headline", lambda a: {"label": "Biggest Team Need", "value": "WR", "note": ""})
+    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        return client.get("/v1/leagues/abc/my-team-needs", headers={"Authorization": "Bearer good-token"})
+
+
+def test_my_team_needs_exposes_needs_model_numbers(monkeypatch):
+    model = {
+        "weakest_position": "WR",
+        "no_need": False,
+        "positions": [{"position": "WR", "slot_ranks": [{"slot": "WR2", "rank": 9, "of": 12, "pct": 0.73, "ppg": 9.1}], "depth_short": 1, "aging_starters": ["Old Guy"], "future_gap": True}],
+    }
+    response = _my_team_needs_with_model(monkeypatch, model)
+    assert response.status_code == 200
+    body = response.json()["needs_model"]
+    assert body["weakest_position"] == "WR"
+    assert body["positions"][0]["slot_ranks"][0]["rank"] == 9
+    assert body["positions"][0]["depth_short"] == 1
+    assert body["positions"][0]["aging_starters"] == ["Old Guy"]
+    assert body["positions"][0]["future_gap"] is True
+
+
+def test_my_team_needs_model_is_null_when_the_model_has_no_result(monkeypatch):
+    response = _my_team_needs_with_model(monkeypatch, None)
+    assert response.status_code == 200
+    assert response.json()["needs_model"] is None

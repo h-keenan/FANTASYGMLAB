@@ -637,3 +637,50 @@ def test_build_counter_offer_packages_searches_when_value_delta_not_negative():
         regrade=regrade,
     )
     assert regrade.calls
+
+
+def _injury_line(**overrides):
+    line = {
+        "player_id": "p1",
+        "name": "Hurt Back",
+        "side": "receive",
+        "status": "Out",
+        "estimated_weeks_out": 6,
+        "season_ending": False,
+        "basis": "typical soft-tissue timeline",
+        "unconfirmed": False,
+        "estimated_weeks_low": 4,
+        "estimated_weeks_high": 8,
+        "listed_value": 1100,
+        "healthy_value": 1450,
+        "availability_cost": 350,
+    }
+    line.update(overrides)
+    return line
+
+
+def test_offer_verdict_public_dict_exposes_injury_lines():
+    fit = _fit(
+        value_delta=-300,
+        components={"value": -1, "lineup": 0, "needs": 0, "age": 0, "draft": 0, "strategy": 0, "injury": -1},
+    )
+    fit["injury_lines"] = [_injury_line()]
+    verdict = toa.decide_offer_verdict(fit, send_assets=[], receive_assets=[])
+    lines = verdict.to_public_dict()["injury_lines"]
+    assert len(lines) == 1
+    assert lines[0]["estimated_weeks_low"] == 4
+    assert lines[0]["estimated_weeks_high"] == 8
+    assert lines[0]["listed_value"] == 1100
+    assert lines[0]["healthy_value"] == 1450
+    assert lines[0]["availability_cost"] == 350
+    assert lines[0]["side"] == "receive"
+
+
+def test_offer_verdict_injury_lines_empty_without_injuries_and_drop_malformed():
+    base = dict(value_delta=0, components={"value": 0, "lineup": 0, "needs": 0, "age": 0, "draft": 0, "strategy": 0, "injury": 0})
+    clean = toa.decide_offer_verdict(_fit(**base), send_assets=[], receive_assets=[])
+    assert clean.to_public_dict()["injury_lines"] == []
+    fit = _fit(**base)
+    fit["injury_lines"] = ["junk", {"name": "no id"}, _injury_line()]
+    kept = toa.decide_offer_verdict(fit, send_assets=[], receive_assets=[]).to_public_dict()["injury_lines"]
+    assert [line["player_id"] for line in kept] == ["p1"]

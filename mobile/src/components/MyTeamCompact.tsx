@@ -5,6 +5,8 @@ import AppText from './AppText';
 import Button from './Button';
 import CompactModule from './CompactModule';
 import { Collapse } from './Presence';
+import { SurfaceChipRow } from './SurfaceChips';
+import { needsHeadlineChip, needsRoom, type NeedsModelLike } from '../lib/dataSurface';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PositionBadge from './PositionBadge';
 import PressableScale from './PressableScale';
@@ -130,6 +132,7 @@ export function PositionStrength({
   onTrade,
   onOpenPlayer,
   notes,
+  needsModel,
 }: {
   tiles: StrengthTile[];
   need: string | null;
@@ -137,11 +140,15 @@ export function PositionStrength({
   onTrade: (() => void) | null;
   onOpenPlayer: (p: FacePlayer) => void;
   notes?: ReactNode;
+  /** The numbers behind each room (slot ranks, depth, aging, future gap): opens under the tile, and can headline "No glaring needs". */
+  needsModel?: NeedsModelLike | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState<string | null>(null);
   const active = tiles.find((t) => t.position === open) ?? null;
+  const activeRoom = active ? needsRoom(needsModel, active.position) : null;
+  const headline = need ? null : needsHeadlineChip(needsModel);
   return (
     <View style={styles.card} testID="position-strength">
       <View style={styles.headRow}>
@@ -152,6 +159,10 @@ export function PositionStrength({
           <AppText style={styles.muted} testID="biggest-need">
             {'Biggest need: '}
             <AppText style={{ fontWeight: '800', color: colors.warning }}>{need}</AppText>
+          </AppText>
+        ) : headline ? (
+          <AppText style={[styles.muted, { fontWeight: '700', color: headline.tone === 'success' ? colors.success : colors.warning }]} testID="needs-headline">
+            {headline.label}
           </AppText>
         ) : null}
       </View>
@@ -185,6 +196,16 @@ export function PositionStrength({
         {active ? (
           <View style={{ gap: spacing.sm }} testID="room-detail">
             <AppText style={styles.body}>{active.body}</AppText>
+            {activeRoom ? (
+              <View style={{ gap: spacing.xs }} testID="room-needs">
+                <SurfaceChipRow chips={activeRoom.chips} max={4} />
+                {activeRoom.slotLine ? (
+                  <AppText style={styles.muted} testID="room-slot-ranks">
+                    {activeRoom.slotLine}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : null}
             <View style={styles.faceChips}>
               {active.faces.map((p) => (
                 <PressableScale key={p.player_id} style={styles.faceChip} onPress={() => onOpenPlayer(p)} accessibilityRole="button" accessibilityLabel={`Open ${p.name ?? 'player'}`}>

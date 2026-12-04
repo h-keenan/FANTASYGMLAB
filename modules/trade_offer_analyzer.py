@@ -102,6 +102,11 @@ class OfferVerdict:
     # Structured caution tags (modules.trade_cautions), e.g. the pick-glut
     # tag. Additive; empty for most verdicts.
     cautions: tuple[dict[str, Any], ...] = ()
+    # Per-injured-asset timing from the fit engine (modules.trade_analyzer_fit
+    # `injury_lines`): estimated weeks out (low/high), listed vs healthy value
+    # and the availability cost priced in. Additive; empty when nobody in the
+    # package is injured.
+    injury_lines: tuple[dict[str, Any], ...] = ()
 
     def to_public_dict(self) -> dict[str, Any]:
         return {
@@ -130,6 +135,7 @@ class OfferVerdict:
             "posture_assessment": self.posture_assessment,
             "score_band": self.score_band or self.band,
             "cautions": [dict(c) for c in self.cautions],
+            "injury_lines": [dict(line) for line in self.injury_lines],
         }
 
     def with_alternate_packages(
@@ -945,6 +951,9 @@ def decide_offer_verdict(
         posture_assessment=posture_assessment,
         score_band=band,
         cautions=tuple(cautions),
+        injury_lines=tuple(
+            dict(line) for line in (fit.get("injury_lines") or ()) if isinstance(line, Mapping) and line.get("player_id")
+        ),
     )
 
 

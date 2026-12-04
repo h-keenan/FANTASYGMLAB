@@ -180,6 +180,24 @@ class TestLiveDraftRankings(unittest.TestCase):
         self.assertTrue((updated["pick_count"] >= 1).all())
         self.assertTrue((updated["live_team_score"] >= 0).all())
 
+    def test_team_rows_expose_top_player_id_matching_top_player_name(self):
+        ranked = live_draft.build_live_team_rankings(
+            [{"roster_id": 1, "player_id": "wr1", "pick_no": 1}, {"roster_id": 2, "player_id": "rb2", "pick_no": 2}],
+            df_players=players(),
+            rosters=[{"roster_id": 1}, {"roster_id": 2}, {"roster_id": 3}],
+            roster_profiles={"1": {"team_name": "Alpha"}, "2": {"team_name": "Bravo"}, "3": {"team_name": "Empty"}},
+            league_settings={"league_format": "Dynasty", "qb_slots": 1, "rb_slots": 2, "wr_slots": 2, "te_slots": 1},
+            score_field="value_score",
+            my_roster_id=1,
+        )
+        by_team = {row["team_name"]: row for row in ranked.to_dict("records")}
+        pool = players().set_index("player_id")
+        self.assertEqual(by_team["Alpha"]["top_player_id"], "wr1")
+        self.assertEqual(by_team["Alpha"]["top_player"], pool.loc["wr1", "name"])
+        self.assertEqual(by_team["Bravo"]["top_player_id"], "rb2")
+        # A team with nobody drafted has no face: the id is empty, never made up.
+        self.assertEqual(by_team["Empty"]["top_player_id"], "")
+
     def test_team_rankings_include_existing_roster_and_drafted_players(self):
         player_pool = players().copy()
         player_pool["dynasty_score"] = player_pool["value_score"]

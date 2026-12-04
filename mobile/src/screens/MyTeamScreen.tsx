@@ -325,6 +325,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
             need={needPosition}
             primary={needLabel ? { label: needLabel, onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) } : null}
             onTrade={() => navigation.navigate('Trades', { leagueId, leagueName })}
+            needsModel={needs?.needs_model ?? null}
             onOpenPlayer={(p) => {
               const full = [...rawStarters, ...rawBench].find((x) => x.player_id === p.player_id);
               if (full) goToPlayer(full);

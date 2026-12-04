@@ -988,6 +988,8 @@ export interface MyTeamNeedsResponse {
   strengths: string[];
   weaknesses: string[];
   position_groups: PositionNeedGroup[];
+  /** The numbers behind each room (slot ranks, depth, aging, future gap); null when the model had no result. Absent on older servers. */
+  needs_model?: NeedsModel | null;
 }
 
 export interface MyTeamResponse {
@@ -2147,6 +2149,8 @@ export interface TradeVerdict {
   posture_assessment?: TradePostureAssessment | null;
   /** Structured caution tags (modules/trade_cautions.py); numbers are never changed by one. */
   cautions?: TradeCaution[];
+  /** Estimated timing and priced-in cost for each injured asset in the package (modules/trade_analyzer_fit.py `injury_lines`). Additive; empty when nobody is hurt. */
+  injury_lines?: TradeInjuryLine[];
   // Real counter packages (modules/trade_offer_analyzer.py), verbatim.
   alternate_packages?: TradeAlternatePackage[];
   // Outcome of the counter search; 'none' = nothing better exists.
@@ -2165,6 +2169,23 @@ export interface TradeAlternatePackage {
   clears_bar?: boolean;
   trade_score?: number;
   lineup_points_delta?: number | null;
+}
+
+/** One injured asset the verdict priced: weeks out (a low-high range when unconfirmed), listed vs healthy value and the availability cost. */
+export interface TradeInjuryLine {
+  player_id: string;
+  name: string;
+  side: "send" | "receive" | string;
+  status: string;
+  estimated_weeks_out: number | null;
+  estimated_weeks_low: number | null;
+  estimated_weeks_high: number | null;
+  season_ending: boolean;
+  unconfirmed: boolean;
+  basis?: string;
+  listed_value: number;
+  healthy_value: number;
+  availability_cost: number;
 }
 
 // modules/trade_lineup_model.py's `lineup_model` block, verbatim. Additive:
@@ -4044,6 +4065,8 @@ export interface LiveDraftTeamRow {
   pick_count: number;
   positions: string;
   top_player: string;
+  /** The top player's id (face); absent on older servers or an empty roster. */
+  top_player_id?: string | null;
   starter_value: number;
   total_value: number;
 }

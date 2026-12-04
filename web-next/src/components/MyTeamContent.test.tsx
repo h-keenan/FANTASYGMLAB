@@ -300,6 +300,63 @@ describe("MyTeamContent", () => {
     expect(screen.getByText("WR is below the league comparison baseline.")).toBeInTheDocument();
   });
 
+  it("opens the needs-model numbers under a tile (rank, short depth, aging, future gap) and hides them without a model", () => {
+    const withModel: MyTeamNeedsResponse = {
+      ...NEEDS,
+      needs_model: {
+        model_version: "t",
+        needed_positions: ["WR"],
+        biggest_need: "WR",
+        weakest_position: "WR",
+        no_need: false,
+        headline: "",
+        league_size: 12,
+        basis: "",
+        dynasty: true,
+        model_status: { degraded: false, codes: [] } as never,
+        positions: [
+          {
+            position: "WR",
+            tier: "primary",
+            score: 1,
+            starters: 2,
+            weakest_slot: { slot: "WR2", rank: 9, of: 12, pct: 0.73, ppg: 9 },
+            slot_ranks: [{ slot: "WR1", rank: 3, of: 12, pct: 0.18, ppg: 15 }, { slot: "WR2", rank: 9, of: 12, pct: 0.73, ppg: 9 }],
+            upgrade: { ppw: 0, ros: 0, name: "", player_id: "", ppg: null },
+            healthy_count: 3,
+            required_depth: 4,
+            depth_short: 1,
+            injured_starters: [],
+            aging_starters: ["Old Guy"],
+            future_gap: true,
+            reasons: [],
+          },
+        ],
+      },
+    };
+    const { unmount } = render(<MyTeamContent leagueName="L" myTeam={MY_TEAM} needs={withModel} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    expect(screen.queryByTestId("room-needs")).toBeNull();
+    fireEvent.click(within(screen.getByTestId("position-strength")).getByTestId("strength-tile-WR"));
+    const detail = screen.getByTestId("room-needs");
+    expect(detail).toHaveTextContent("WR2 ranks 9th of 12");
+    expect(detail).toHaveTextContent("Short 1 deep");
+    expect(detail).toHaveTextContent("1 aging starter");
+    expect(detail).toHaveTextContent("Future gap");
+    expect(screen.getByTestId("room-slot-ranks")).toHaveTextContent("WR1 ranks 3rd of 12 · WR2 ranks 9th of 12");
+    unmount();
+
+    render(<MyTeamContent leagueName="L" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    fireEvent.click(within(screen.getByTestId("position-strength")).getByTestId("strength-tile-WR"));
+    expect(screen.queryByTestId("room-needs")).toBeNull();
+  });
+
+  it("headlines a green 'No glaring needs' when the model found none and no biggest need is named", () => {
+    const calm = { ...NEEDS, biggest_need: null, weaknesses: [], needs_model: { no_need: true, weakest_position: null, positions: [] } as never };
+    render(<MyTeamContent leagueName="L" myTeam={MY_TEAM} needs={calm} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    expect(screen.getByTestId("needs-headline")).toHaveTextContent("No glaring needs");
+    expect(screen.queryByTestId("biggest-need")).toBeNull();
+  });
+
   it("shows the real team value total with the rank ring named by its rank", () => {
     render(<MyTeamContent leagueName="Dynasty Overlords" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
 

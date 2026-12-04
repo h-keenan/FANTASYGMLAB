@@ -1,4 +1,11 @@
+"use client";
+
+import { useState } from "react";
+
 import type { DraftPickAsset } from "@/lib/api";
+import { PickValuationBreakdown } from "@/components/ui/PickValuationBreakdown";
+import { Collapse } from "@/components/ui/Presence";
+import { hasPickBreakdown, type PickValuationLike } from "@/lib/dataSurface";
 import { PickAvatar } from "@/components/PickAvatar";
 import { ValueStat } from "@/components/ValueStat";
 
@@ -21,6 +28,7 @@ export function PickRow({
   caption,
   showDivider = false,
   dense = false,
+  valuation,
 }: {
   round?: number | string | null;
   pickNo?: number | string | null;
@@ -31,12 +39,14 @@ export function PickRow({
   caption?: string | null;
   showDivider?: boolean;
   dense?: boolean;
+  /** The pick's valuation fields: with any of them the row taps open the early / mid / late bar and the value formula. */
+  valuation?: PickValuationLike | null;
 }) {
-  return (
-    <div
-      className={`flex items-center gap-3 ${dense ? "py-1.5" : "px-3 py-2"}`}
-      style={showDivider ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}
-    >
+  const [open, setOpen] = useState(false);
+  const expandable = hasPickBreakdown(valuation);
+  const rowStyle = showDivider && !expandable ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined;
+  const face = (
+    <div className={`flex items-center gap-3 ${dense ? "py-1.5" : "px-3 py-2"}`} style={rowStyle}>
       <PickPlate round={round} pickNo={pickNo} />
       <div className="flex flex-col gap-0.5 min-w-0 mr-auto">
         <span className="text-sm font-bold break-words" style={{ color: "var(--color-text-primary)" }}>
@@ -58,6 +68,22 @@ export function PickRow({
           ) : null}
         </div>
       ) : null}
+      {expandable ? (
+        <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}>
+          {open ? "▴" : "▾"}
+        </span>
+      ) : null}
+    </div>
+  );
+  if (!expandable || !valuation) return face;
+  return (
+    <div style={showDivider ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined} data-testid="pick-row-expandable">
+      <button type="button" aria-expanded={open} aria-label={`${label || "Draft pick"}: ${open ? "hide" : "show"} valuation`} onClick={() => setOpen((v) => !v)} className="block w-full text-left" style={{ background: "none", border: "none", padding: 0, color: "inherit", cursor: "pointer", minHeight: "var(--touch-target-min)" }}>
+        {face}
+      </button>
+      <Collapse open={open}>
+        <PickValuationBreakdown pick={valuation} />
+      </Collapse>
     </div>
   );
 }
@@ -75,5 +101,6 @@ export function draftPickRowProps(pick: DraftPickAsset, showOwner: boolean) {
     context: context || null,
     value: pick.score,
     caption: confidence !== null ? `${confidence}% conf` : null,
+    valuation: pick,
   };
 }

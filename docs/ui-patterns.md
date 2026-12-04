@@ -1572,6 +1572,19 @@ Fields the API already sent but no page drew. All pure logic lives in `lib/compu
 | Roundup | "62% of your lost points were foreseeable" hero with the weekly average as a Delta | `foreseeable_share`, `avg_left_on_bench` |
 | Usage | "Why this flag" expander (last 4 vs season, games of data, totals, percentile caveat) | `evidence_metrics`, `season_total`, `last4_total`, `games_with_data`, `percentile_note` |
 
+### Second pass (trade, picks, needs; 2026-12-04, web + app)
+
+Pure logic in `lib/dataSurface.ts` (byte-identical twin, tests on both sides). Same rules: hide on null, never fabricate, never red, two chips on a row and the rest on expand.
+
+| Page | Now shown | Field |
+|---|---|---|
+| Trade Analyzer asset face | amber "OUT ~4-8 wk" chip + a down `Delta` for the priced-in value; tap opens "priced at 1,100 after injury, 1,450 if healthy" (`InjuryTimingNote`) | `verdict.injury_lines` (new, additive: `modules/trade_offer_analyzer.OfferVerdict`) |
+| Trade Analyzer lineup | "-14 ±5 lineup pts" (spread on the big number), "Weakest spot after: TE" chip, pts/wk `Delta`, "Waiver pickup X recovers" `Delta`, win-now vs future `Delta` pair (`LineupModelSurface`) | `lineup_model.uncertainty.sigma_points`, `worst_position`, `points.per_week_delta`, `pickup`, `win_now_delta`, `future_delta` |
+| Pick rows (web Draft Center / Players) | tap-to-expand early / mid / late bar, slot percentile, confidence, "Value 1,240 = base 1,500 x 0.83 future discount ..." (`PickValuationBreakdown`); the app's Pick Detail is the twin | `DraftPickAsset` valuation fields |
+| My Team position tiles, GM Plan | tile expansion: weakest-slot league rank, "Short N deep", "N aging starters", "Future gap", every slot's rank; header "No glaring needs" / "Weakest: TE"; GM Plan "Roster needs" module (`NeedsRoomsModule`) | `my-team-needs.needs_model` (new, additive; same dict Waivers returns) |
+
+There is no per-week series in the lineup model payload, so the per-week figure is a chip, not a sparkline.
+
 `they_gain` / `you_gain` are plain-words reasons from the server, not numbers, so the only number beside them is `lineup_points`. `team_stance_label` is the declared stance the Stance tile already shows, so the GM Plan chip row adds only the phase.
 
 ## Fantasy Sim identity home (phase 1, 2026-12-04)

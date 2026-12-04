@@ -1,6 +1,9 @@
 import { bandColor, verdictColor } from '../lib/verdictToneTheme';
 import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
 import ExchangeSide from '../components/ExchangeSide';
+import InjuryTimingNote from '../components/InjuryTimingNote';
+import LineupModelSurface from '../components/LineupModelSurface';
+import { injuryLineFor, lineupSigmaLabel } from '../lib/dataSurface';
 import { dropRepeatedSentences, shortSummary } from '../lib/verdictText';
 import { cautionDetail, verdictCautions } from '../lib/tradeCautions';
 import NextSteps from '../components/NextSteps';
@@ -482,6 +485,10 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     value: playerScore(p),
     ovr: p.overall_rating ?? null,
     onPress: () => openQuickView(p, { leagueId, leagueName, sourceLabel: 'Trade Analyzer' }),
+    footer: (() => {
+      const injury = injuryLineFor(verdict?.injury_lines, p.player_id);
+      return injury ? <InjuryTimingNote line={injury} /> : null;
+    })(),
   });
   const scalePick = (p: DraftPickAsset): TradeCardAsset => ({
     key: `pick:${p.pick_id}`,
@@ -1030,10 +1037,12 @@ function VerdictCard({
               verdict.posture_assessment?.lineup_costly && { color: bandColor(colors, 'caution') },
             ]}
           >
-            {formatLineupPoints(verdict.lineup_model.points.ros_delta)} lineup pts over Weeks{' '}
+            {formatLineupPoints(verdict.lineup_model.points.ros_delta)}
+            {lineupSigmaLabel(verdict.lineup_model) ? ` ${lineupSigmaLabel(verdict.lineup_model)}` : ''} lineup pts over Weeks{' '}
             {verdict.lineup_model.weeks.first}-{verdict.lineup_model.weeks.last} (
             {formatLineupPoints(verdict.lineup_model.points.this_week_delta)} this week)
           </AppText>
+          <LineupModelSurface model={verdict.lineup_model} />
         </View>
       ) : null}
       <TradeOddsEffect

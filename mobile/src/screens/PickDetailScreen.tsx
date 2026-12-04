@@ -64,7 +64,7 @@ function MultiplierRow({
     ? colors.textSecondary
     : delta > 0
       ? colors.success
-      : colors.danger;
+      : colors.warning;
   return (
     <View style={styles.driverRow}>
       <View style={styles.driverText}>
