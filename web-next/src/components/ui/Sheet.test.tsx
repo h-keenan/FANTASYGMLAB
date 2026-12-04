@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+import { overlayStack } from "@/lib/overlayStack";
 
 import { Sheet } from "./Sheet";
 
@@ -58,14 +60,15 @@ describe("Sheet", () => {
     expect(onClose).toHaveBeenCalledTimes(3);
   });
 
-  it("moves focus in on open and returns it to the trigger on close", () => {
+  it("moves focus in on open and returns it to the trigger on close", async () => {
     render(<Harness />);
     const trigger = screen.getByRole("button", { name: "open a" });
     trigger.focus();
     fireEvent.click(trigger);
     expect(screen.getByRole("button", { name: "Close Sheet A" })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    // The sheet plays its exit before it unmounts (see "exit" tests below), so wait for it to go.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger).toHaveFocus();
   });
 
@@ -92,5 +95,42 @@ describe("Sheet", () => {
     expect(screen.queryByRole("dialog", { name: "Sheet A" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog", { name: "Sheet B" }), { key: "Escape" });
     expect(screen.getByRole("dialog", { name: "Sheet A" })).toBeVisible();
+  });
+
+  describe("enter and exit motion", () => {
+    it("keeps the sheet mounted in an exiting phase, then unmounts after the exit", async () => {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: "open a" }));
+      const backdrop = document.querySelector(".ui-sheet-backdrop") as HTMLElement;
+      expect(backdrop.dataset.presence).toBe("entering");
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      // Closed, but still on screen playing its exit (and still holding its content).
+      expect(document.querySelector(".ui-sheet-backdrop")).not.toBeNull();
+      expect((document.querySelector(".ui-sheet-backdrop") as HTMLElement).dataset.presence).toBe("exiting");
+      expect(screen.getByText("open b")).toBeInTheDocument();
+      await waitFor(() => expect(document.querySelector(".ui-sheet-backdrop")).toBeNull());
+    });
+
+    it("releases the overlay stack the moment it starts closing (scroll lock and history are not held for the exit)", () => {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole("button", { name: "open a" }));
+      expect(overlayStack.size()).toBe(1);
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+      expect(overlayStack.size()).toBe(0);
+    });
+
+    it("under prefers-reduced-motion it appears and disappears instantly", () => {
+      const original = window.matchMedia;
+      window.matchMedia = ((query: string) => ({ matches: query.includes("prefers-reduced-motion: reduce"), media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+      try {
+        render(<Harness />);
+        fireEvent.click(screen.getByRole("button", { name: "open a" }));
+        expect((document.querySelector(".ui-sheet-backdrop") as HTMLElement).dataset.presence).toBe("entered");
+        fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+        expect(document.querySelector(".ui-sheet-backdrop")).toBeNull();
+      } finally {
+        window.matchMedia = original;
+      }
+    });
   });
 });

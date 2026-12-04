@@ -104,7 +104,7 @@ export function Tile({
     );
   }
   return (
-    <div {...shell} className="glass-surface relative flex min-w-0 flex-col gap-2 overflow-hidden p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, height, minHeight, ...style }}>
+    <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className="glass-surface relative flex min-w-0 flex-col gap-2 overflow-hidden p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, height, minHeight, ...style }}>
       {toggle}
       <div className="pointer-events-none relative flex h-5 min-w-0 shrink-0 items-center justify-between gap-2 leading-none">
         {kickerEl}

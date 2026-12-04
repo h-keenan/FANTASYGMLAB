@@ -3,6 +3,7 @@
 import {
   useCallback,
   useEffect,
+  useState,
   useId,
   useRef,
   useSyncExternalStore,
@@ -16,6 +17,8 @@ import { SheetHandle } from "@/components/SheetHandle";
 import { OverlayBack } from "@/components/OverlayBack";
 import { useOverlay } from "@/lib/useOverlay";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
+import { usePresence } from "@/lib/usePresence";
+import { MOTION_MS } from "@/lib/motion";
 
 import "./ui.css";
 import { SheetHeader } from "@/components/ui/SheetChrome";
@@ -85,7 +88,24 @@ export function Sheet({
   const onCloseRef = useRef(onClose);
   // False on the server and on hydration, true on the client: keeps the portal out of SSR without an effect.
   const mounted = useSyncExternalStore(subscribeNever, () => true, () => false);
-  const { sheetRef, sheetStyle, backdropStyle } = useSheetDragDismiss<HTMLDivElement>({ onDismiss: onClose, enabled: open });
+  // A swipe-dismiss already slid the surface off screen itself: skip the exit animation (it would snap back, then slide).
+  const [swiped, setSwiped] = useState(false);
+  const { sheetRef, sheetStyle, backdropStyle } = useSheetDragDismiss<HTMLDivElement>({
+    onDismiss: () => {
+      setSwiped(true);
+      onClose();
+    },
+    enabled: open,
+  });
+  // Enter 240ms, exit 180ms (lib/motion tokens); under reduced motion both are 0 so it appears and goes instantly.
+  // The sheet stays mounted while it leaves, with the last content it showed (the caller has already stopped rendering it).
+  const presence = usePresence(open, { enterMs: MOTION_MS.base, exitMs: swiped ? 0 : MOTION_MS.fast, appear: true });
+  const [kept, setKept] = useState<{ title: string; description?: string; eyebrow?: string; children: ReactNode; footer?: ReactNode }>({ title, description, eyebrow, children, footer });
+  if (open && (kept.title !== title || kept.description !== description || kept.eyebrow !== eyebrow || kept.children !== children || kept.footer !== footer)) {
+    setKept({ title, description, eyebrow, children, footer });
+  }
+  if (open && swiped) setSwiped(false);
+  const shown = open ? { title, description, eyebrow, children, footer } : kept;
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -144,11 +164,12 @@ export function Sheet({
     [sheetRef],
   );
 
-  if (!open || !mounted) return null;
+  if (!presence.mounted || !mounted) return null;
 
   return createPortal(
     <div
       className="ui-sheet-backdrop"
+      data-presence={presence.phase}
       data-hidden={hidden || undefined}
       hidden={hidden}
       style={{ ...backdropStyle, zIndex: overlay.zIndex }}
@@ -162,7 +183,7 @@ export function Sheet({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-describedby={description ? descId : undefined}
+        aria-describedby={shown.description ? descId : undefined}
         className={`ui-sheet ui-sheet-${size}${glass ? " gm-orb-sheet" : ""} ${className}`.trim()}
         style={sheetStyle}
         onKeyDown={onKeyDown}
@@ -176,9 +197,9 @@ export function Sheet({
         ) : null}
         <SheetHandle />
         <OverlayBack overlay={overlay} />
-        <SheetHeader titleId={titleId} title={title} subtitle={description} eyebrow={eyebrow} subtitleId={descId} hideTitle={hideTitle} onClose={overlay.closeAll} closeRef={closeRef} />
-        <div className="ui-sheet-body">{children}</div>
-        {footer ? <div className="ui-sheet-footer">{footer}</div> : null}
+        <SheetHeader titleId={titleId} title={shown.title} subtitle={shown.description} eyebrow={shown.eyebrow} subtitleId={descId} hideTitle={hideTitle} onClose={overlay.closeAll} closeRef={closeRef} />
+        <div className="ui-sheet-body">{shown.children}</div>
+        {shown.footer ? <div className="ui-sheet-footer">{shown.footer}</div> : null}
       </div>
     </div>,
     document.body,

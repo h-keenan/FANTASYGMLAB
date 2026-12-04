@@ -11,7 +11,7 @@ import {
   type PresenceVariant,
 } from "@/lib/presence";
 import { usePresence } from "@/lib/usePresence";
-import { easeCss } from "@/lib/motion";
+import { MOTION_MS, easeCss } from "@/lib/motion";
 
 /**
  * THE appear / disappear primitive (docs/ui-patterns.md "Presence"). Anything that shows or hides (a toast, a banner, an
@@ -209,6 +209,8 @@ export function PresenceSwap({ swapKey, children, className }: { swapKey: string
     <Presence
       show={!incoming}
       variant="rise"
+      enterMs={MOTION_MS.fast}
+      exitMs={MOTION_MS.instant}
       className={className}
       onExited={() => {
         // The old body has left: bring the new one in.

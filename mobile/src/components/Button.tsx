@@ -1,6 +1,8 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleProp, View, StyleSheet, ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
+import type { HapticIntent } from '../lib/hapticCore';
+import { buttonHaptic } from '../lib/pressHaptics';
 
 import AppText from './AppText';
 import PremiumGlow from './PremiumGlow';
@@ -24,6 +26,7 @@ export default function Button({
   disabledReason,
   size = 'md',
   style,
+  haptic,
 }: {
   label: string;
   onPress: () => void;
@@ -35,6 +38,8 @@ export default function Button({
   /** `sm` mirrors web's size="sm" (compact padding, 12px label). */
   size?: 'sm' | 'md';
   style?: StyleProp<ViewStyle>;
+  /** Override the press haptic. Default: a light impact on primary actions (primary, premium, danger, accentOutline), none on quiet variants; use 'success' for a claim / save. */
+  haptic?: HapticIntent | false;
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -66,6 +71,7 @@ export default function Button({
         loading && styles.disabled,
         variant !== 'premium' && style]}
       onPress={onPress}
+      haptic={buttonHaptic(variant, haptic)}
       disabled={disabled || loading}
     >
       {loading ? (

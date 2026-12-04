@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -46,12 +46,12 @@ describe("one pop-up at a time", () => {
     expect((screen.getByLabelText("search") as HTMLInputElement).value).toBe("kelce");
   });
 
-  it("the X closes everything and returns to the page", () => {
+  it("the X closes everything and returns to the page", async () => {
     render(<Flow />);
     fireEvent.click(screen.getByText("Open card"));
     fireEvent.click(screen.getByRole("button", { name: "Close Player card" }));
-    expect(screen.queryByText("card body")).toBeNull();
-    expect(screen.queryByLabelText("search")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("card body")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("search")).toBeNull());
     expect(overlayStack.size()).toBe(0);
   });
 

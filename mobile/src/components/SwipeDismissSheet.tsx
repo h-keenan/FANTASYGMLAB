@@ -13,6 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useThemeMode } from '../context/ThemeModeContext';
+import { MOTION_MS } from '../lib/motion';
 import { useOverlay } from '../lib/useOverlay';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
@@ -45,7 +46,7 @@ import { radii, spacing } from '../theme';
 /** Height of the grab-bar zone at the top of a card: a touch that starts
  * here always drags, even when the content below is scrolled. */
 const HANDLE_ZONE = 28;
-const CLOSE_MS = 200;
+const CLOSE_MS = MOTION_MS.fast;
 const SNAP_BACK_SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
 
 interface SheetScrollContextValue {

@@ -72,7 +72,7 @@ export function ExpandRow({
   );
   return (
     <li id={id} className="flex flex-col" style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
-      <div className="flex items-center gap-2" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
+      <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
             {line}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { WHY_REGISTRY } from "@/lib/tapForWhyContent";
@@ -20,7 +20,7 @@ describe("TapForWhy", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("opens a sheet with the registry copy, a chart slot and a learn-more link, and closes on Escape", () => {
+  it("opens a sheet with the registry copy, a chart slot and a learn-more link, and closes on Escape", async () => {
     render(
       <TapForWhy metric="value" spoken="Value 82" chart={<div>mini chart</div>}>
         <span>82</span>
@@ -34,7 +34,7 @@ describe("TapForWhy", () => {
     expect(screen.getByText("mini chart")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /How values are built/ })).toHaveAttribute("href", "/methodology");
     fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(trigger).toHaveFocus();
   });
 
