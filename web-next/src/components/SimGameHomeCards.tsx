@@ -65,9 +65,9 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
         {shown.map((a) => (
           <li key={`${a.week}-${a.player.id}`} className="flex flex-col gap-1.5" data-testid="bye-alert">
             <div className="flex flex-wrap items-center gap-1.5">
-              <ToneBadge label={a.weeks_away === 0 ? "This week" : `Week ${a.week}`} color={a.weeks_away === 0 ? "var(--color-danger)" : "var(--color-warning)"} size="xs" />
+              <ToneBadge label={a.weeks_away === 0 ? "This week" : `Week ${a.week}`} color={"var(--color-warning)"} size="xs" />
               <PositionBadge position={a.player.pos} label={a.pos_label} />
-              <ToneBadge label={a.covered ? "Covered" : "Needs cover"} color={a.covered ? "var(--color-success)" : "var(--color-danger)"} size="xs" />
+              <ToneBadge label={a.covered ? "Covered" : "Needs cover"} color={a.covered ? "var(--color-success)" : "var(--color-warning)"} size="xs" />
             </div>
             <SimPlayerChip player={{ ...a.player, status: "bye" }} size={28} hidePosition quick />
             <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{a.message}</p>
@@ -136,7 +136,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
                 ))}
                 {s.drop ? (
                   <li className="flex items-start gap-1.5 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                    <span aria-hidden="true" style={{ color: "var(--color-danger)" }}>-</span>
+                    <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>-</span>
                     <span className="min-w-0">Your roster is full: drop <SimPlayerNameTap player={s.drop}>{s.drop.name}</SimPlayerNameTap> ({s.drop.pos})</span>
                   </li>
                 ) : null}

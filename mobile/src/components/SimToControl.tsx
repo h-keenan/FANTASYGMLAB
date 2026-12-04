@@ -196,7 +196,7 @@ export function SimToResultView({
               <View key={w.week} style={[common.rowBetween, common.divider, { minHeight: 40 }]}>
                 <View style={common.row}>
                   <SimToneBadge label={w.kind === 'playoff' ? `Rd ${w.round ?? ''}`.trim() : `Wk ${w.week}`} tone="muted" />
-                  <AppText style={[common.bodyStrong, { color: w.result === 'w' ? colors.success : w.result === 'l' ? colors.danger : colors.textPrimary }]}>{simToWeekLine(w)}</AppText>
+                  <AppText style={[common.bodyStrong, { color: w.result === 'w' ? colors.success : w.result === 'l' ? colors.textSecondary : colors.textPrimary }]}>{simToWeekLine(w)}</AppText>
                 </View>
                 {w.auto_filled.length > 0 ? <AppText style={common.muted}>auto-filled {w.auto_filled.join(', ')}</AppText> : null}
               </View>

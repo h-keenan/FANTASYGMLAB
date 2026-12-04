@@ -11,7 +11,7 @@ const ach = (over: Partial<SimAchievement> = {}): SimAchievement => ({
 
 test('gold is for epic good badges only', () => {
   assert.equal(simAchievementColor(ach({ rarity: 'epic' })), 'var(--color-premium)');
-  assert.equal(simAchievementColor(ach({ rarity: 'epic', tone: 'bad' })), 'var(--color-danger)');
+  assert.equal(simAchievementColor(ach({ rarity: 'epic', tone: 'bad' })), 'var(--color-warning)');
   assert.equal(simAchievementColor(ach({ rarity: 'rare' })), 'var(--color-accent)');
   assert.equal(simAchievementColor(ach({ rarity: 'epic', unlocked: false })), 'var(--color-text-muted)');
 });

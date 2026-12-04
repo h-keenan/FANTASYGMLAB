@@ -148,7 +148,7 @@ export function SimBlockView({ ctx, onMakeOffer }: { ctx: SimCtx; onMakeOffer: (
                 <SimTeamLink teamId={t.team_id} name={t.name} size="chip" />
                 <span className="flex items-center gap-1">
                   <ToneBadge label={t.stance} color="var(--color-premium)" size="xs" />
-                  {t.looking_for ? <ToneBadge label={`Wants ${t.looking_for}`} color="var(--color-danger)" size="xs" /> : null}
+                  {t.looking_for ? <ToneBadge label={`Wants ${t.looking_for}`} color="var(--color-accent)" size="xs" /> : null}
                 </span>
               </div>
               {t.needs.length > 0 ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>Needs {t.needs.join(", ")}</p> : null}

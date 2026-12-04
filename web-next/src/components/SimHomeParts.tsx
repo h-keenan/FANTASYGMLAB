@@ -8,7 +8,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimTeamLink, simToneColor } from "@/components/SimGameParts";
 import { Delta } from "@/components/ui/Delta";
-import { bandSimTone, percentBand } from "@/lib/verdictTone";
+import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {
@@ -128,8 +128,8 @@ export function SimThisWeekCard({
     );
   }
   const pct = model.winProb == null ? 50 : Math.round(model.winProb * 100);
-  const band = bandSimTone(percentBand(pct));
-  const tone = band === "danger" ? "warning" : band; // the shared verdict map, but a long shot is amber, never red
+  const band = bandSimNoRedTone(percentBand(pct));
+  const tone = band;
   return (
     <section className={CARD} data-testid="sim-this-week" aria-label="This week">
       <div className="flex items-center justify-between gap-2">

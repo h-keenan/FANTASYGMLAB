@@ -101,6 +101,11 @@ export function bandSimTone(band: VerdictBand): "success" | "accent" | "warning"
   return band === "good" ? "success" : band === "caution" ? "warning" : band === "bad" ? "danger" : "accent";
 }
 
+/** The sim four-step tone with no red: a long shot / trailing is amber (sim pages never draw a verdict red). */
+export function bandSimNoRedTone(band: VerdictBand): "success" | "accent" | "warning" {
+  return band === "good" ? "success" : band === "neutral" ? "accent" : "warning";
+}
+
 /** Colour tokens a server grade / verdict tone slug can map to. Never red: the product rule is no red verdicts. */
 export type ToneToken = "success" | "accent" | "warning" | "muted";
 

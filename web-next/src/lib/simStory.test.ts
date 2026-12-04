@@ -27,7 +27,7 @@ describe("sim story presentation", () => {
     expect(simStoryWhen({ kind: "injury", week: 3 })).toBe("Wk 3");
     expect(simStoryWhen({ kind: "depth", week: 0 })).toBe("Offseason");
     expect(simStoryWhen({ kind: "season", week: 99 })).toBe("Season");
-    expect([simStoryToneKey("good"), simStoryToneKey("bad"), simStoryToneKey("neutral")]).toEqual(["success", "danger", "muted"]);
+    expect([simStoryToneKey("good"), simStoryToneKey("bad"), simStoryToneKey("neutral")]).toEqual(["success", "warning", "muted"]);
   });
   it("the collapsed summary leads with his latest season and counts what moved", () => {
     expect(compactSummaryText(simStorySummaryParts(story))).toBe("QB3 · did not play: behind R. Cole, J. Smith · 1 depth chart move · 1 injury");

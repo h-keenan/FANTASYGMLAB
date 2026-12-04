@@ -280,7 +280,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
 function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null; win: boolean; lose: boolean; align: 'left' | 'right'; ctx: SimCtx }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const tint = win ? colors.success : lose ? colors.danger : colors.textSecondary;
+  const tint = win ? colors.success : lose ? colors.textTertiary : colors.textSecondary;
   const end = align === 'right';
   if (!player) {
     return (

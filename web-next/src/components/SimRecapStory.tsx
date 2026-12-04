@@ -57,7 +57,8 @@ const KICKER: Record<SimRecapPageKey, string> = {
   next: "Next week",
 };
 
-const toneVar = (tone: SimRecapOutcome["tone"]) => `var(--color-${tone})`;
+/** A loss / elimination is slate (the recap tone "muted"), never red: there are no red verdicts. */
+const toneVar = (tone: SimRecapOutcome["tone"]) => (tone === "muted" ? "var(--color-text-secondary)" : `var(--color-${tone})`);
 
 /** A page: the hero zone (fills the top of the screen, centered, with a one-shot accent glow) then the supporting rows. */
 function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; children: ReactNode }) {
@@ -68,9 +69,9 @@ function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; c
   );
 }
 
-function HeroZone({ children, glow = true }: { children: ReactNode; glow?: boolean }) {
+function HeroZone({ children, glow = true, compact = false }: { children: ReactNode; glow?: boolean; compact?: boolean }) {
   return (
-    <div className="ui-recap-hero">
+    <div className={compact ? "ui-recap-hero ui-recap-hero--compact" : "ui-recap-hero"}>
       {glow ? <span className="ui-recap-glow" aria-hidden="true" data-testid="recap-glow" /> : null}
       {children}
     </div>
@@ -114,8 +115,11 @@ function StandingsRow({ row }: { row: SimStandingsRow }) {
   return (
     <li className="ui-recap-standing" data-status={row.status} data-you={row.isYou ? "true" : undefined} data-testid="recap-standing-row">
       <span className="ui-recap-standing-rank">{row.rank}</span>
-      <SimTeamIdentity name={row.name} size="row" isYou={row.isYou} bold={row.isYou} className="min-w-0 flex-1" />
-      {row.status === "bubble" ? <SimToneBadge label="Bubble" tone="warning" /> : null}
+      {/* The Bubble badge wraps under a long name instead of overlapping it. */}
+      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <SimTeamIdentity name={row.name} size="row" isYou={row.isYou} bold={row.isYou} className="max-w-full" />
+        {row.status === "bubble" ? <SimToneBadge label="Bubble" tone="warning" /> : null}
+      </span>
       <span className="ui-recap-standing-rec">{row.record}<small>{simFmtPts(row.pf)} PF</small></span>
       <span className="ui-recap-standing-move" style={{ color: tone }} aria-label={row.delta == null ? undefined : row.delta === 0 ? "No change" : row.delta > 0 ? `Up ${row.delta}` : `Down ${-row.delta}`}>{text}</span>
     </li>
@@ -246,9 +250,9 @@ export function SimWeekRecapStory({
                   <SimTeamIdentity name={youName} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
                 </div>
                 <div className="ui-recap-score">
-                  <CountUp value={result.yours} className="text-5xl font-extrabold leading-none" style={{ color: toneVar(outcome.tone) }} />
+                  <CountUp value={result.yours} className="ui-recap-score-num" style={{ color: toneVar(outcome.tone) }} />
                   <span style={{ color: "var(--color-text-muted)" }}>-</span>
-                  <CountUp value={result.theirs} className="text-3xl font-bold" style={{ color: "var(--color-text-secondary)" }} />
+                  <CountUp value={result.theirs} className="ui-recap-score-num" style={{ color: "var(--color-text-secondary)", fontWeight: 700 }} />
                 </div>
                 <div className="ui-recap-team">
                   <SimTeamIdentity name={result.opponent} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
@@ -270,7 +274,7 @@ export function SimWeekRecapStory({
     if (key === "awards") {
       return (
         <Page tone="premium">
-          <HeroZone>
+          <HeroZone compact>
             <p className="ui-recap-headline" style={{ color: "var(--color-premium)" }} data-testid="recap-awards-headline">{`Week ${recap.week} awards`}</p>
           </HeroZone>
           <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />

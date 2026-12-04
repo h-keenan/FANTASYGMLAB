@@ -80,7 +80,7 @@ export interface SimRecapOutcome {
   /** A short line under it ("You are through to the next round"). */
   sub: string;
   /** Which fixed semantic colour the page glows with. */
-  tone: "success" | "danger" | "warning" | "accent" | "premium";
+  tone: "success" | "muted" | "warning" | "accent" | "premium";
   /** Show the trophy mark (every playoff page, in gold only for the champion). */
   trophy: boolean;
   /** One-shot confetti: the title, and nothing else. */
@@ -103,10 +103,10 @@ export function simRecapOutcome(recap: SimWeekRecap, youId?: string | null): Sim
       : { variant: "bye", headline: "Bye week", sub: "You had a bye this week.", tone: "accent", trophy: false, celebrate: false };
   }
   if (final && g.result === "loss") return { variant: "runner_up", headline: "Runner-up", sub: "So close. You lost the championship game.", tone: "premium", trophy: true, celebrate: false };
-  if (playoff && g.result === "loss") return { variant: "eliminated", headline: "Eliminated", sub: "Your title run ends here.", tone: "danger", trophy: true, celebrate: false };
+  if (playoff && g.result === "loss") return { variant: "eliminated", headline: "Eliminated", sub: "Your title run ends here.", tone: "muted", trophy: true, celebrate: false };
   if (playoff && g.result === "win") return { variant: "advance", headline: "Advancing", sub: "You are through to the next round.", tone: "success", trophy: true, celebrate: false };
   if (g.result === "win") return { variant: "win", headline: "Win", sub: "", tone: "success", trophy: false, celebrate: false };
-  if (g.result === "loss") return { variant: "loss", headline: "Loss", sub: "", tone: "danger", trophy: false, celebrate: false };
+  if (g.result === "loss") return { variant: "loss", headline: "Loss", sub: "", tone: "muted", trophy: false, celebrate: false };
   return { variant: "tie", headline: "Tie", sub: "", tone: "warning", trophy: false, celebrate: false };
 }
 

@@ -18,7 +18,7 @@ export function SimPlayerStory({ story }: { story: readonly SimStoryEntry[] | un
   const styles = useMemo(() => createStyles(colors), [colors]);
   const parts = simStorySummaryParts(story);
   if (parts.length === 0) return null;
-  const tone = { success: colors.success, danger: colors.danger, muted: colors.textTertiary } as const;
+  const tone = { success: colors.success, warning: colors.warning, muted: colors.textTertiary } as const;
   return (
     <CompactModule id="simpqv.story" title="Story" label="Player story" parts={parts} tone="accent" defaultOpen testID="sim-player-story">
       <View style={styles.stack}>

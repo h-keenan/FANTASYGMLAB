@@ -77,11 +77,11 @@ export const simAchievementRarityLabel = (r: SimAchievementRarity): string => RA
 
 /**
  * The semantic colour token of a badge. Gold (premium) belongs to epic wins only; a sympathetic or bad-luck badge is never gold
- * and never green (danger), rare is accent, common good is success, neutral is accent.
+ * and never green or red (amber), rare is accent, common good is success, neutral is accent.
  */
 export function simAchievementColor(a: Pick<SimAchievement, "rarity" | "tone" | "unlocked">): string {
   if (!a.unlocked) return "var(--color-text-muted)";
-  if (a.tone === "bad") return "var(--color-danger)";
+  if (a.tone === "bad") return "var(--color-warning)";
   if (a.rarity === "epic" && a.tone === "good") return "var(--color-premium)";
   if (a.rarity === "rare" || a.tone === "neutral") return "var(--color-accent)";
   return "var(--color-success)";
@@ -193,7 +193,7 @@ export function simAchievementsParts(payload: SimAchievementsPayload | null | un
 // --- the recap banner
 
 export interface SimRecapAchievementModel {
-  tone: "premium" | "success" | "danger" | "warning" | "accent";
+  tone: "premium" | "success" | "muted" | "warning" | "accent";
   /** The big word: "Perfect Season", "WIN #10, still perfect", "Winless... the #1 pick is yours". */
   headline: string;
   sub: string;
@@ -231,7 +231,7 @@ export function simRecapAchievementModel(a: SimRecapAchievements | null | undefi
   const perfectSeason = items.some((i) => i.key === "perfect_season");
   if (hero) {
     const sad = hero.key === "winless";
-    const tone: SimRecapAchievementModel["tone"] = sad ? "danger" : hero.tone === "bad" ? "warning" : hero.rarity === "epic" && hero.tone === "good" ? "premium" : hero.rarity === "rare" ? "accent" : "success";
+    const tone: SimRecapAchievementModel["tone"] = sad ? "muted" : hero.tone === "bad" ? "warning" : hero.rarity === "epic" && hero.tone === "good" ? "premium" : hero.rarity === "rare" ? "accent" : "success";
     return {
       tone,
       eyebrow: hero.scope === "career" ? "Career milestone" : "Achievement unlocked",
@@ -244,7 +244,7 @@ export function simRecapAchievementModel(a: SimRecapAchievements | null | undefi
     };
   }
   return {
-    tone: banner.tone === "bad" ? "danger" : "success",
+    tone: banner.tone === "bad" ? "muted" : "success",
     eyebrow: "Milestone",
     headline: banner.headline,
     sub: banner.sub,

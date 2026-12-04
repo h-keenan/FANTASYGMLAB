@@ -29,7 +29,7 @@ test('tags a line with its week and tone', () => {
   assert.equal(simStoryWhen({ kind: 'injury', week: 3 }), 'Wk 3');
   assert.equal(simStoryWhen({ kind: 'depth', week: 0 }), 'Offseason');
   assert.equal(simStoryWhen({ kind: 'season', week: 99 }), 'Season');
-  assert.deepEqual([simStoryToneKey('good'), simStoryToneKey('bad'), simStoryToneKey('neutral')], ['success', 'danger', 'muted']);
+  assert.deepEqual([simStoryToneKey('good'), simStoryToneKey('bad'), simStoryToneKey('neutral')], ['success', 'warning', 'muted']);
 });
 
 test('the collapsed summary leads with his latest season and counts what moved', () => {

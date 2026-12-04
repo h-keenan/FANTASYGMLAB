@@ -32,7 +32,7 @@ describe("buildSimReviewSections", () => {
     expect(moves?.kind === "cards" && moves.cards[0].delta).toEqual({ text: "+42.3 pts", tone: "success" });
     expect(moves?.kind === "cards" && moves.cards[1].delta?.text).toBe("-4 vs ADP");
     const decisions = sections.find((s) => s.id === "decisions");
-    expect(decisions?.kind === "cards" && decisions.cards[0]).toMatchObject({ glyph: "lineup", tone: "warning", delta: { text: "-49.9 pts", tone: "danger" } });
+    expect(decisions?.kind === "cards" && decisions.cards[0]).toMatchObject({ glyph: "lineup", tone: "warning", delta: { text: "-49.9 pts", tone: "warning" } });
     const path = sections.find((s) => s.id === "champion-path");
     expect(path?.kind === "path" && path.steps.map((s) => s.label)).toEqual(["Round 1", "Semifinal"]);
   });
@@ -43,7 +43,7 @@ describe("buildSimReviewSections", () => {
   });
 
   it("formats signed deltas and share models", () => {
-    expect(reviewSignedDelta(-3.04, "pts")).toEqual({ text: "-3 pts", tone: "danger" });
+    expect(reviewSignedDelta(-3.04, "pts")).toEqual({ text: "-3 pts", tone: "warning" });
     expect(reviewDecisionCard({ title: "t" }, 0)?.glyph).toBe("trade");
     const model = buildReviewShareModel({ letter: "B", gradeTone: "accent", headline: "h", sections: buildSimReviewSections({ review }) });
     expect(model.highlights).toHaveLength(3);

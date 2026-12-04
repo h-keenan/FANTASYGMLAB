@@ -87,6 +87,7 @@ const gradeStat = (player: SimGamePlayer | null | undefined) => {
 function createStyles() {
   return StyleSheet.create({
     hero: { flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+    heroCompact: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
     glow: { position: 'absolute', width: 300, height: 300, alignItems: 'center', justifyContent: 'center' },
     versus: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch' },
     fact: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderLeftWidth: 3 },
@@ -172,13 +173,13 @@ export default function SimWeekRecapStory({
   const outcome = simRecapOutcome(recap, facts.youId);
   const game = recap.your_game;
   const youName = (facts.youId && facts.names[facts.youId]) || ctx.game.you?.name || 'You';
-  const toneColor = (t: SimRecapOutcome['tone']) => colors[t];
+  const toneColor = (t: SimRecapOutcome['tone']) => (t === 'muted' ? colors.textSecondary : colors[t]);
   const tc = toneColor(outcome.tone);
   const gold = colors.premium;
   const colorOf = useAchievementColor();
 
-  const HeroZone = ({ tone = colors.accent, glow = true, children }: { tone?: string; glow?: boolean; children: ReactNode }) => (
-    <View style={styles.hero}>
+  const HeroZone = ({ tone = colors.accent, glow = true, compact = false, children }: { tone?: string; glow?: boolean; compact?: boolean; children: ReactNode }) => (
+    <View style={compact ? styles.heroCompact : styles.hero}>
       {glow ? <HeroGlow color={tone} /> : null}
       {children}
     </View>
@@ -218,10 +219,10 @@ export default function SimWeekRecapStory({
           <React.Fragment key={r.teamId}>
             <View style={[styles.standing, { borderLeftColor: edge, opacity: r.status === 'out' && !r.isYou ? 0.62 : 1 }, r.isYou && { backgroundColor: colors.accent + '24' }]} testID="recap-standing-row">
               <AppText style={[common.muted, { width: 24, textAlign: 'center', fontWeight: '800' }]}>{r.rank}</AppText>
-              <View style={{ flex: 1, minWidth: 0 }}>
+              <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 }}>
                 <SimTeamIdentity name={r.name} size="row" isYou={r.isYou} bold={r.isYou} fontSize={14} />
+                {r.status === 'bubble' ? <SimToneBadge label="Bubble" tone="warning" /> : null}
               </View>
-              {r.status === 'bubble' ? <SimToneBadge label="Bubble" tone="warning" /> : null}
               <View style={{ alignItems: 'flex-end' }}>
                 <AppText style={{ fontSize: FS.label, fontWeight: '700', color: colors.textPrimary }}>{r.record}</AppText>
                 <AppText style={[common.muted, { fontSize: FS.caption }]}>{`${simFmtPts(r.pf)} PF`}</AppText>
@@ -259,10 +260,10 @@ export default function SimWeekRecapStory({
             {result.kind === 'game' ? (
               <View style={styles.versus} accessible accessibilityLabel={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
                 <Team name={youName} />
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                  <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: 50, fontWeight: '800', color: tc }}>{t}</AppText>} />
+                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
+                  <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '800', color: tc }}>{t}</AppText>} />
                   <AppText style={common.muted}>-</AppText>
-                  <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.headline, lineHeight: 34, fontWeight: '700', color: colors.textSecondary }}>{t}</AppText>} />
+                  <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '700', color: colors.textSecondary }}>{t}</AppText>} />
                 </View>
                 <Team name={result.opponent} />
               </View>
@@ -282,7 +283,7 @@ export default function SimWeekRecapStory({
     if (key === 'awards') {
       return (
         <>
-          <HeroZone tone={colors.premium}>
+          <HeroZone tone={colors.premium} compact>
             <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: colors.premium, textAlign: 'center' }} testID="recap-awards-headline">{`Week ${recap.week} awards`}</AppText>
           </HeroZone>
           <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
@@ -294,7 +295,7 @@ export default function SimWeekRecapStory({
       const m = simRecapAchievementModel(recap.achievements);
       if (!m) return null;
       const hero = m.items[0];
-      const mc = colors[m.tone];
+      const mc = m.tone === 'muted' ? colors.textSecondary : colors[m.tone];
       return (
         <>
           <HeroZone tone={mc}>
@@ -310,7 +311,7 @@ export default function SimWeekRecapStory({
             ) : null}
             <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase', textAlign: 'center' }]}>{m.eyebrow}</AppText>
             <MotionIn>
-              <AppText style={{ fontSize: FS.display, lineHeight: 40, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
+              <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
             </MotionIn>
             {m.sub ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.sub}</AppText> : null}
           </HeroZone>

@@ -553,7 +553,7 @@ export function SimPlayersTab({
                   </View>
                   {claim.drop ? (
                     <View style={common.row}>
-                      <AppText style={[common.muted, { color: colors.danger }]}>Drops</AppText>
+                      <AppText style={[common.muted, { color: colors.textSecondary }]}>Drops</AppText>
                       <SimPlayerChip player={claim.drop} size={24} />
                     </View>
                   ) : null}

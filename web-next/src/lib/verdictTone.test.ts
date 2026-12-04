@@ -40,7 +40,7 @@ describe("the same % has the same colour on every page", () => {
     expect(simOddsTone(0.21)).toBe("warning");
     expect(gameTone(0.21)).toBe("warning");
     expect(statusRingTone(21)).toBe("warning");
-    expect(simOddsTone(0.03)).toBe("danger");
+    expect(simOddsTone(0.03)).toBe("warning"); // the sim never draws a verdict red
     expect(statusRingTone(3)).toBe("danger");
   });
 });

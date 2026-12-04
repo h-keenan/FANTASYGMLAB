@@ -457,6 +457,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
           key={sheetSide}
           title={sheetSide === "give" ? "You send" : "You receive"}
           subtitle={sheetSide === "give" ? "From your team" : `From ${partner.name}`}
+          // verdict-color-ok: the trade sheet maps tone "danger" to the neutral grey send-side dot (sideDotColor), never red
           tone={sheetSide === "give" ? "danger" : "success"}
           items={sheetItems}
           initialSelected={(sheetSide === "give" ? draft.give : draft.get).map((id) => `${simIsPickId(id) ? "pick" : "player"}:${id}`)}

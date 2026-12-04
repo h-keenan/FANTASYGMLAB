@@ -189,11 +189,11 @@ export function SimWeekRecapView({
         <View style={common.stack}>
           <SectionHeading title="Your waiver claims" icon={REVIEW_ICON.waiver} />
           {myWaivers.map((w, i) => (
-            <AccentCard key={i} accent={w.ok ? colors.success : colors.danger} compact>
+            <AccentCard key={i} accent={w.ok ? colors.success : colors.borderStrong} compact>
               <SimPlayerChip player={w.add} />
               <View style={common.wrapRow}>
-                <SimToneBadge label={w.ok ? 'Won' : 'Lost'} tone={w.ok ? 'success' : 'danger'} />
-                {w.drop ? <AppText style={[common.small, { color: colors.danger, fontWeight: '600' }]}>dropping</AppText> : null}
+                <SimToneBadge label={w.ok ? 'Won' : 'Lost'} tone={w.ok ? 'success' : 'muted'} />
+                {w.drop ? <AppText style={[common.small, { color: colors.textSecondary, fontWeight: '600' }]}>dropping</AppText> : null}
                 {w.drop ? <SimPlayerChip player={w.drop} size={24} /> : null}
                 {!w.ok && w.reason ? <AppText style={common.muted}>({w.reason.replace(/_/g, ' ')})</AppText> : null}
               </View>

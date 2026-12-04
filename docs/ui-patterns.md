@@ -1601,3 +1601,9 @@ Twin view model `lib/simArcView.ts` (byte-identical, tests in `web-next/src/lib/
 | Colour | | | injuries, a decline and a trailing margin are amber, never red; sim crest palettes have no red field (`scripts/check_verdict_colors.mjs` guards `simCrest.ts`) |
 
 New persisted state (all display history, outside the state digest, absent in older saves): `state.awards`, `state.h2h_user`, `state.h2h_since`.
+
+### Fantasy Sim: no red results, recap layout (2026-12-04)
+
+A sim result is never red. A loss, an elimination, missing the playoffs, a losing streak, a long shot, a declined offer, a dropped or given player and a falling value are slate (`muted`, `--color-text-secondary`) or amber (`warning`); the recap result page headline and the user's score are slate on a loss (recap tone `muted`, `toneVar` in `SimRecapStory`). Sim code uses `bandSimNoRedTone` (verdictTone.ts), never `bandSimTone`. Injuries and error notices keep their alert tone. `scripts/check_verdict_colors.mjs` rule 12 fails a sim file (`Sim*.tsx`, `sim*.ts`) that maps a loss / elimination / streak / drop / give to a red token, returns `danger` from a `case "loss" | "out" | "eliminated" | "missed" | "drop" | "give"`, or calls `bandSimTone`.
+
+Recap pages (`.ui-recap` in `ui.css`): the hero never shrinks below its content (a tall hero pushes the rows down, nothing overlaps) and centres with `safe center`, so the headline can never be pushed behind the page title; a headline-only hero (the awards page) uses `HeroZone compact` and hugs its content. The versus header has equal side columns, the centred score at one size for both sides, crests aligned on one line, and names that wrap at spaces only (no mid-word breaks). A standings row's Bubble badge wraps under a long name instead of overlapping it.

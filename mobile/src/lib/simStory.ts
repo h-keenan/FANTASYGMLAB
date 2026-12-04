@@ -37,7 +37,7 @@ export interface SimStoryPart {
   key: string;
   text: string;
   strong?: boolean;
-  tone?: "success" | "danger";
+  tone?: "success" | "danger" | "warning";
 }
 
 /** The collapsed Story summary: his latest season line first (role, points or why he did not play), then counts of what moved. */
@@ -47,14 +47,14 @@ export function simStorySummaryParts(story: readonly SimStoryEntry[] | null | un
   const latest = [...all].reverse().find((e) => e.kind === "season");
   const count = (n: number, one: string, many: string) => (n === 0 ? "" : `${n} ${n === 1 ? one : many}`);
   const parts: SimStoryPart[] = [
-    { key: "latest", text: latest?.text ?? "", strong: true, ...(latest?.tone === "good" ? { tone: "success" as const } : latest?.tone === "bad" ? { tone: "danger" as const } : null) },
+    { key: "latest", text: latest?.text ?? "", strong: true, ...(latest?.tone === "good" ? { tone: "success" as const } : latest?.tone === "bad" ? { tone: "warning" as const } : null) },
     { key: "depth", text: count(all.filter((e) => e.kind === "depth").length, "depth chart move", "depth chart moves") },
     { key: "hurt", text: count(all.filter((e) => e.kind === "injury").length, "injury", "injuries") },
   ];
   return parts.filter((p) => p.text);
 }
 
-/** The colour token a story line's tone maps to (the shared semantic colours: green good, red bad). */
-export function simStoryToneKey(tone: SimStoryEntry["tone"]): "success" | "danger" | "muted" {
-  return tone === "good" ? "success" : tone === "bad" ? "danger" : "muted";
+/** The colour token a story line's tone maps to (green good, amber bad, never red). */
+export function simStoryToneKey(tone: SimStoryEntry["tone"]): "success" | "warning" | "muted" {
+  return tone === "good" ? "success" : tone === "bad" ? "warning" : "muted";
 }
