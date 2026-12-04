@@ -3,11 +3,9 @@
 import { useMemo, useState } from "react";
 
 import { PillRow } from "@/components/PillRow";
-import { ratingChartPoints } from "@/components/RatingHistoryChart";
-import { TrendChart } from "@/components/ui/TrendChart";
+import { RatingHistoryChart } from "@/components/RatingHistoryChart";
 import type { RatingHistoryPoint } from "@/lib/api";
 import { defaultRange, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, type TrendRange } from "@/lib/playerPage";
-import { monthDay } from "@/lib/playerPage";
 
 const DELTA_COLOR = { up: "var(--color-success)", down: "var(--color-warning)", flat: "var(--color-text-primary)" } as const;
 
@@ -23,14 +21,14 @@ export function PlayerTrendCard({
   status,
   firstDate,
   currentRating,
-  name,
   bare = false,
 }: {
   points: readonly RatingHistoryPoint[];
   status: "ok" | "insufficient_history" | "unavailable" | null | undefined;
   firstDate?: string | null;
   currentRating?: number | null;
-  name: string;
+  /** Kept for callers; the chart names itself "Overall rating". */
+  name?: string;
   /** Drop the glass card and heading (for use inside a popover or compact module). */
   bare?: boolean;
 }) {
@@ -71,18 +69,7 @@ export function PlayerTrendCard({
         ) : null}
       </div>
       {caption.chart ? (
-        <TrendChart
-          points={ratingChartPoints(slice)}
-          name={`${name} rating`}
-          unit="rating"
-          xNoun="day"
-          formatX={(day) => monthDay(new Date(day * 86_400_000).toISOString())}
-          formatY={(v) => String(Math.round(v))}
-          yPad={3}
-          clamp={[0, 99]}
-          height={150}
-          testId="player-trend-chart"
-        />
+        <RatingHistoryChart points={slice as RatingHistoryPoint[]} />
       ) : null}
       <p className="text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="player-trend-note">
         {caption.note}
