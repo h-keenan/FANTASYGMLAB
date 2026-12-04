@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LandingPage from "./page";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
-import { trackFeatureUse } from "@/lib/analytics";
+import { trackFeatureUse, trackUse } from "@/lib/analytics";
+import { resetOnboardingAnalytics } from "@/lib/onboardingAnalytics";
+import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep } from "@/lib/onboardingProgress";
 import { LANDING_PENDING_ATTR, LANDING_PENDING_SCRIPT, LANDING_ROOT_ID } from "@/lib/landingPending";
 import { readProtectedReturnPath, storeProtectedReturnPath } from "@/lib/protectedRouteReturn";
 
@@ -48,7 +50,14 @@ vi.mock("@/components/SignInForm", () => ({
   SignInForm: () => <div>SignInForm</div>,
 }));
 vi.mock("@/components/OnboardingCarousel", () => ({
-  OnboardingCarousel: () => <div>OnboardingCarousel</div>,
+  OnboardingCarousel: ({ onDone }: { onDone: () => void }) => (
+    <div>
+      OnboardingCarousel
+      <button type="button" onClick={onDone}>
+        finish-quiz
+      </button>
+    </div>
+  ),
 }));
 vi.mock("@/components/SleeperImportForm", () => ({
   SleeperImportForm: ({ onLeagueChosen }: { onLeagueChosen: (id: string, name: string) => void }) => (
@@ -474,7 +483,7 @@ describe("LandingPage share-card redesign", () => {
     mockAuth(null);
     render(<LandingPage />);
     expect(screen.getByTestId("sample-league-button")).toHaveAttribute("href", "/sample-league");
-    expect(screen.getByRole("link", { name: "Create account and connect league" })).toHaveAttribute("href", "#get-started");
+    expect(screen.getByRole("link", { name: "Connect my Sleeper league" })).toHaveAttribute("href", "#get-started");
     expect(screen.getByText(/Dynasty = fantasy leagues where you keep your players year to year/)).toBeInTheDocument();
     expect(document.getElementById("get-started")).not.toBeNull();
   });
@@ -526,5 +535,85 @@ describe("LandingPage signed-in view", () => {
     expect(screen.getByText(/Pro adds the full waiver board and FAAB bid ranges/)).toBeInTheDocument();
     expect(screen.getByText(/Pro adds simulated playoff odds for every team/)).toBeInTheDocument();
     expect(screen.getByTestId("landing-free-vs-pro")).toHaveTextContent(/Free includes/);
+  });
+});
+
+
+// Product-first landing (step 3 of the design plan): the real trade card sits directly under the headline, and the
+// onboarding quiz no longer gates the page: it opens AFTER the visitor picks sample or connect.
+describe("LandingPage product-first hero", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    resetOnboardingAnalytics();
+    vi.mocked(trackUse).mockClear();
+    mockPush.mockClear();
+    mockAuth(null);
+  });
+
+  it("puts the real trade card, labelled Sample, between the headline and the two CTAs, above the seasonal strip", () => {
+    render(<LandingPage />);
+    const h1 = screen.getByRole("heading", { level: 1 });
+    const card = screen.getByTestId("landing-trade-card");
+    const sample = screen.getByTestId("sample-league-button");
+    const connect = screen.getByTestId("landing-connect-button");
+    const seasonal = screen.getByTestId("landing-seasonal");
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(h1, card)).toBe(true);
+    expect(before(card, sample)).toBe(true);
+    expect(before(sample, connect)).toBe(true);
+    expect(before(connect, seasonal)).toBe(true);
+    expect(screen.getByTestId("landing-trade-sample-label")).toHaveTextContent("Sample");
+    expect(screen.getByTestId("fairness-meter")).toBeInTheDocument();
+    expect(connect).toHaveTextContent("Connect my Sleeper league");
+    expect(screen.getByText("Free · no card · about a minute")).toBeInTheDocument();
+  });
+
+  it("shows the brand mark once: no lockup image in the page body (the site header carries it)", () => {
+    const { container } = render(<LandingPage />);
+    expect(container.querySelector('img[alt="FantasyDesk"]')).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+  });
+
+  it("does not show the quiz before the visitor chooses a path", async () => {
+    render(<LandingPage />);
+    expect(await screen.findByText("SignInForm")).toBeInTheDocument();
+    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+  });
+
+  it("the quiz appears after the sample CTA, then the visitor continues to the sample league", () => {
+    render(<LandingPage />);
+    fireEvent.click(screen.getByTestId("sample-league-button"));
+    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(trackFeatureUse).toHaveBeenCalledWith("sample_league_cta_clicked", expect.objectContaining({ props: { source_surface: "landing_hero" } }));
+    fireEvent.click(screen.getByText("finish-quiz"));
+    expect(mockPush).toHaveBeenCalledWith("/sample-league");
+    expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
+    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+  });
+
+  it("the quiz appears after the connect CTA and the visitor lands on the connect form; a repeat visit skips the quiz", () => {
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<LandingPage />);
+    fireEvent.click(screen.getByTestId("landing-connect-button"));
+    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("finish-quiz"));
+    expect(mockPush).not.toHaveBeenCalled();
+    // A second tap (quiz already done on this device) goes straight to the form, no quiz.
+    fireEvent.click(screen.getByTestId("landing-connect-button"));
+    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it("a device that already did the quiz goes straight to the sample league", () => {
+    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
+    render(<LandingPage />);
+    const link = screen.getByTestId("sample-league-button");
+    let prevented: boolean | null = null;
+    document.addEventListener("click", (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
+    fireEvent.click(link);
+    expect(prevented).toBe(false); // our handler lets the link navigate
+    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
   });
 });

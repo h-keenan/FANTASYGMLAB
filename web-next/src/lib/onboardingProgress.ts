@@ -12,6 +12,9 @@ export type OnboardingStep = "carousel" | "paywall" | "offer_armed";
  * accounts that went through that first connect ever see the card.
  */
 
+/** Progress key for a visitor with no account yet (device-level, see the landing page). */
+export const DEVICE_PROGRESS_ID = "device";
+
 const key = (userId: string, step: OnboardingStep) => `fgl:onboarding:${step}:${userId}`;
 
 export function hasCompletedOnboardingStep(userId: string | null | undefined, step: OnboardingStep): boolean {

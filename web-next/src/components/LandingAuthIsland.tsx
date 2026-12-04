@@ -18,11 +18,12 @@ import { consumeProtectedReturnPath } from "@/lib/protectedRouteReturn";
 import { api } from "@/lib/api";
 import { hasPendingLandingOverride, readLastLeague } from "@/lib/lastLeagueHint";
 import { supabase } from "@/lib/supabase";
-import { hasCompletedOnboardingStep, markOnboardingStepCompleted, trialOfferState } from "@/lib/onboardingProgress";
+import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted, trialOfferState } from "@/lib/onboardingProgress";
 import { armTrialOffer, firstRunStage, funnelStepIndex } from "@/lib/firstRunFlow";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
+import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
 
 /**
  * Reserves the sign-in card's slot while auth is still resolving (and as
@@ -63,9 +64,6 @@ export function LandingAuthSlotPlaceholder() {
  * server-rendered LoadingScreen via CSS. A returning user about to be
  * redirected still sees only the loading screen, never the marketing copy.
  */
-/** Progress key for a visitor with no account yet (see onboardingProgress). */
-const DEVICE_PROGRESS_ID = "device";
-
 export function LandingAuthIsland() {
   const { session, loading } = useAuth();
   // True once Connect started a disposable guest session on THIS page view: the connect form stays mounted (no carousel,
@@ -83,9 +81,8 @@ export function LandingAuthIsland() {
   // replay the carousel and trial offer on every visit to "/". Steps already
   // completed/skipped on this browser for this account stay done.
   const userId = session?.user?.id ?? null;
-  // The intro (level + value) is per device as well as per account: a signed-out visitor sees it BEFORE the connect
-  // form (it used to be reachable only after sign-in, which the one-field connect front door never asks for, so
-  // almost nobody saw it).
+  // The intro (level + value) is per device as well as per account. A signed-out visitor no longer meets it before the
+  // landing: LandingCtas runs it AFTER they pick sample or connect, and marks the device so it never repeats.
   const carouselSeen = carouselDoneState || hasCompletedOnboardingStep(userId, "carousel") || hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel");
   // Checkout completion is no longer recorded server-side as a client-visible
   // event (billing webhooks moved to Supabase edge functions), so the return
@@ -279,35 +276,47 @@ export function LandingAuthIsland() {
   // Funnel: the connect step was shown (connect rate = connect step_viewed ->
   // league_import_completed -> first_league_view).
   const stage = firstRunStage({ signedIn: accountReady, introSeen: carouselSeen, leagueCount: 0 });
-  // Signed out (or in the middle of the guest connect): the landing IS the one-field connect form.
-  // Signed-out first visit on the connect front door: value step first (Skip still leaves in one tap).
-  const showIntroFirst = LANDING_FRONT_DOOR === "connect" && !session && !guestFlow && !carouselSeen;
-  const showHero = LANDING_FRONT_DOOR === "connect" && (!session || guestFlow) && !showIntroFirst;
+  // Signed out (or in the middle of the guest connect): the landing IS the one-field connect form. The intro quiz is not
+  // a gate any more (LandingCtas shows it after the visitor picks a path).
+  const showHero = LANDING_FRONT_DOOR === "connect" && (!session || guestFlow);
   const connectViewed = stage === "connect" || showHero;
+  // The signed-out connect form sits below the fold now, so "connect step viewed" means it was seen: it scrolled into
+  // view, or the visitor chose Connect (LANDING_CONNECT_EVENT). Signed-in accounts keep the original rule.
+  const [connectSeen, setConnectSeen] = useState(false);
+  const heroRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
-  }, [connectViewed]);
+    if (!showHero) return;
+    const seen = () => setConnectSeen(true);
+    window.addEventListener(LANDING_CONNECT_EVENT, seen);
+    const node = heroRef.current;
+    let observer: IntersectionObserver | null = null;
+    if (node && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) seen();
+      });
+      observer.observe(node);
+    } else if (node) {
+      seen();
+    }
+    return () => {
+      window.removeEventListener(LANDING_CONNECT_EVENT, seen);
+      observer?.disconnect();
+    };
+  }, [showHero, loading, checkingSavedLeagues]);
+  useEffect(() => {
+    if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
+  }, [showHero, connectSeen, connectViewed]);
 
   if (loading || checkingSavedLeagues) {
     return <LandingAuthSlotPlaceholder />;
   }
 
-  if (showIntroFirst) {
-    return (
-      <OnboardingCarousel
-        onDone={() => {
-          markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
-          setCarouselDone(true);
-        }}
-      />
-    );
-  }
-
   if (showHero) {
     return (
-      <div className="onboarding-connect flex flex-col gap-3" data-testid="connect-hero">
+      <div ref={heroRef} className="onboarding-connect flex flex-col gap-3" data-testid="connect-hero">
         <header className="flex flex-col gap-1">
-          <h1 className="onboarding-headline onboarding-headline--sm">Connect your league</h1>
+          {/* h2: the landing's one h1 is the hero headline above. */}
+          <h2 className="onboarding-headline onboarding-headline--sm">Connect your league</h2>
           <p className="onboarding-body">Pick where your league lives. We read your real roster and build your first Today briefing. No account needed to start.</p>
         </header>
         <ConnectModeTabs>
