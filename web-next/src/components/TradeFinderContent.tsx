@@ -98,7 +98,7 @@ function SelectionCheck({ selected }: { selected: boolean }) {
         border: `1.5px solid ${selected ? "var(--border-accent)" : "var(--color-border-strong)"}`,
         background: selected ? "var(--color-accent)" : "transparent",
         color: "var(--color-bg)",
-        fontSize: "0.7rem",
+        fontSize: "var(--text-caption)",
         fontWeight: 900,
       }}
     >

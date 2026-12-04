@@ -6,7 +6,7 @@ import { Sheet } from './Sheet';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BADGES, badgeLegend, badgeTitle, badgesAriaLabel, resolveBadges, type BadgeInput, type BadgeKind, type BadgeTone } from '../lib/playerBadges';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 function toneColor(tone: BadgeTone, colors: ThemeColors): string {
   switch (tone) {
@@ -92,8 +92,8 @@ export function BadgeLegendSheet({ open, onClose, kinds }: { open: boolean; onCl
           <View key={spec.kind} style={[styles.legendRow, { borderBottomColor: colors.border }]}>
             <PlayerBadge kind={spec.kind} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <AppText style={{ fontSize: 14, fontWeight: '800', color: colors.textPrimary }}>{spec.label}</AppText>
-              <AppText style={{ fontSize: 12, color: colors.textTertiary }}>{spec.legend}</AppText>
+              <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }}>{spec.label}</AppText>
+              <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{spec.legend}</AppText>
             </View>
           </View>
         ))}
@@ -109,7 +109,7 @@ export function BadgeLegendButton({ kinds }: { kinds?: ReadonlyArray<BadgeKind> 
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="What the symbols mean" style={styles.keyButton}>
-        <AppText style={{ fontSize: 12, fontWeight: '800', color: colors.textTertiary }}>ⓘ Key</AppText>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>ⓘ Key</AppText>
       </Pressable>
       <BadgeLegendSheet open={open} onClose={() => setOpen(false)} kinds={kinds} />
     </>
@@ -119,9 +119,9 @@ export function BadgeLegendButton({ kinds }: { kinds?: ReadonlyArray<BadgeKind> 
 const styles = StyleSheet.create({
   badge: { minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 },
   withDetail: { paddingLeft: 6, paddingRight: 8 },
-  glyph: { fontSize: 12, fontWeight: '800', lineHeight: 14 },
-  detail: { fontSize: 12, fontWeight: '700', lineHeight: 14 },
-  more: { fontSize: 12, fontWeight: '700' },
+  glyph: { fontSize: FS.caption, fontWeight: '800', lineHeight: 14 },
+  detail: { fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
+  more: { fontSize: FS.caption, fontWeight: '700' },
   strip: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, alignSelf: 'flex-start' },
   legendRow: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth },
   keyButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },

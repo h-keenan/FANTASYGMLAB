@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { ToastSlot } from './UndoToast';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { NOTICE_MS, noticeText, noticeToneFor, type NoticeTone } from '../lib/notice';
-import { radii, shadows, spacing, type ThemeColors } from '../theme';
+import { radii, shadows, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one in-app notice for failures and confirmations (UI pass 5 D7): replaces the system `Alert.alert` popups
@@ -81,6 +81,6 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.backgroundElevated,
       ...shadows.resting,
     },
-    text: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
+    text: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
   });
 }

@@ -16,7 +16,7 @@ import { shortPlayerName } from '../lib/playerNameDisplay';
 import { simAdvanceLabel } from '../lib/simGame';
 import { simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The persistent bottom action bar for the in-season tabs (mirrors web-next's
@@ -135,10 +135,10 @@ function createStyles(colors: ThemeColors) {
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     advance: { flex: 1, minWidth: 0 },
-    simToLabel: { fontSize: 12, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
+    simToLabel: { fontSize: FS.caption, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
     inline: { minWidth: 44, height: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
     simTo: { minWidth: 52, height: 48, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
-    reason: { fontSize: 12, fontWeight: '700', color: colors.warning, textAlign: 'center' },
+    reason: { fontSize: FS.caption, fontWeight: '700', color: colors.warning, textAlign: 'center' },
     srOnly: { height: 0, width: 0, opacity: 0 },
   });
 }

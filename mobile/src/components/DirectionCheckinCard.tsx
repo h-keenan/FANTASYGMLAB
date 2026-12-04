@@ -17,7 +17,7 @@ import {
   type DirectionCheckinOption,
 } from '../lib/directionCheckin';
 import { useFirstRunPrompt } from '../lib/useFirstRunPrompt';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Dashboard direction check-in (mirrors web-next's DirectionCheckinCard). A few
@@ -124,10 +124,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     grow: { flex: 1, minWidth: 0, gap: spacing.xs },
-    title: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
-    close: { fontSize: 16, color: colors.textTertiary },
+    title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    close: { fontSize: FS.bodyLg, color: colors.textTertiary },
     actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
-    error: { fontSize: 13, color: colors.danger },
+    error: { fontSize: FS.label, color: colors.danger },
   });
 }

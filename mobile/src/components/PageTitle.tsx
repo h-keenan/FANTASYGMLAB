@@ -5,6 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { ThemeColors } from '../theme';
 
+import { FS } from '../theme';
 /**
  * The one screen title (web `--font-page-title` h1): 24/900, tight tracking.
  * Used by the Dashboard header bar and Matchup so page titles stop varying
@@ -22,6 +23,6 @@ export default function PageTitle({ children, style }: { children: React.ReactNo
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    title: { fontSize: 25, fontWeight: '900', letterSpacing: -0.2, color: colors.textPrimary },
+    title: { fontSize: FS.headline, fontWeight: '900', letterSpacing: -0.2, color: colors.textPrimary },
   });
 }

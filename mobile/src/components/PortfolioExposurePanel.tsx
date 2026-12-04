@@ -16,7 +16,7 @@ import { api } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { sortExposurePlayers, type ExposureSortKey } from '../lib/portfolioExposure';
 import { queryKeys } from '../lib/queryKeys';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from './ErrorState';
@@ -173,7 +173,7 @@ export default function PortfolioExposurePanel() {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     gap: { gap: spacing.md },
-    muted: { fontSize: 13.5, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
     row: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border, paddingVertical: spacing.xs },
     rowTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     identity: { flex: 1 },
@@ -184,7 +184,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.sm,
       paddingVertical: 4,
     },
-    countText: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary },
+    countText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     leagueList: { paddingLeft: spacing.xl, paddingBottom: spacing.xs, gap: 2 },
   });
 }

@@ -53,7 +53,7 @@ import {
   simGameReasonMessage,
 } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 /**
@@ -221,7 +221,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
         onPress={() => setShowLineups(!lineupsOpen)}
         style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
       >
-        <AppText style={{ fontSize: 12.5, fontWeight: '800', color: colors.accent }}>{lineupsOpen ? 'Hide lineups' : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ''})`}</AppText>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>{lineupsOpen ? 'Hide lineups' : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ''})`}</AppText>
       </Pressable>
       {lineupsOpen ? (
         <View style={common.tight}>
@@ -309,8 +309,8 @@ function SimReservesStrip({ home, onTab }: { home: SimHomeResponse; onTab: (tab:
       testID="home-reserves-strip"
       style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
     >
-      <AppText style={{ flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: '800', color: colors.textSecondary }}>{line}</AppText>
-      <AppText style={{ fontSize: 12.5, fontWeight: '800', color: colors.accent }}>Team</AppText>
+      <AppText style={{ flex: 1, minWidth: 0, fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary }}>{line}</AppText>
+      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>Team</AppText>
     </Pressable>
   );
 }
@@ -365,16 +365,16 @@ function AccentTap({ onPress, label, children }: { onPress: () => void; label: s
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     chanceRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-    chance: { fontSize: 28, fontWeight: '800' },
+    chance: { fontSize: FS.headline, fontWeight: '800' },
     track: { height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.dangerMuted },
     fill: { height: 8, backgroundColor: colors.success },
-    proj: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    proj: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     slotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingVertical: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     slotMid: { width: 50, alignItems: 'center' },
     side: { flex: 1, alignItems: 'flex-start', gap: 2, minWidth: 0, borderRadius: radii.md, paddingHorizontal: 6, paddingVertical: 4 },
     sideRight: { alignItems: 'flex-end' },
-    sideProj: { fontSize: 14, fontWeight: '800' },
-    empty: { fontSize: 12.5, color: colors.textTertiary },
+    sideProj: { fontSize: FS.bodySm, fontWeight: '800' },
+    empty: { fontSize: FS.caption, color: colors.textTertiary },
     thinTrack: { height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset },
     thinFill: { height: 6 },
     check: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },

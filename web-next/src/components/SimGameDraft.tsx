@@ -262,7 +262,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         type="button"
         aria-pressed={inQueue}
         aria-label={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
-        className="inline-flex items-center gap-1 rounded-full px-2 text-[0.6875rem] font-bold"
+        className="inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold"
         style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
         onClick={() => {
           setPlayers((prev) => ({ ...prev, [player.id]: player }));

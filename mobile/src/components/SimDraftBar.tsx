@@ -8,7 +8,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { LetterGrade } from './LetterGrade';
 import type { SimDraftBarModel } from '../lib/simDraft';
 import type { SimGradeInput } from '../lib/simGrade';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The second line of the pinned draft bar (mirrors web SimDraftBar): the best available player with his avatar,
@@ -55,7 +55,7 @@ function createStyles(colors: ThemeColors) {
     row: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     text: { flex: 1, minWidth: 0 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    name: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: 12.5, color: colors.textTertiary },
+    name: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import PickPlate from './PickPlate';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export interface DraftPickAssetRowProps {
   /** Presence-only — used by callers to key/gate navigation, never rendered. */
@@ -138,12 +138,12 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm + 2 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     body: { flex: 1, gap: 1 },
-    label: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: 12.5, color: colors.textSecondary },
-    context: { fontSize: 12.5, color: colors.textTertiary },
+    label: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, color: colors.textSecondary },
+    context: { fontSize: FS.caption, color: colors.textTertiary },
     trailingBlock: { alignItems: 'flex-end', marginLeft: spacing.sm },
-    trailingValue: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
-    trailingCaption: { fontSize: 12, color: colors.textTertiary, marginTop: 1 },
+    trailingValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    trailingCaption: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
     chevron: { marginLeft: spacing.xs },
   });
 }

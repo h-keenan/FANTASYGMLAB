@@ -23,7 +23,7 @@ import {
   type PlayerCardModel,
   type PlayerCardVariant,
 } from '../lib/playerCard';
-import { positionColor, radii, spacing, type ThemeColors } from '../theme';
+import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -400,23 +400,23 @@ function createStyles(colors: ThemeColors) {
     rowReverse: { flexDirection: 'row-reverse' },
     flex: { flex: 1, minWidth: 0 },
     chipRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 4, minWidth: 0 },
-    name: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
+    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
     textRight: { textAlign: 'right' },
-    muted: { fontSize: 12.5, color: colors.textTertiary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
     stat: { alignItems: 'flex-end' },
-    statValue: { fontSize: 15, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    statValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
     tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
-    points: { fontSize: 22, fontWeight: '800', lineHeight: 24 },
+    points: { fontSize: FS.title, fontWeight: '800', lineHeight: 24 },
     trendRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    trendText: { fontSize: 12, fontWeight: '700', fontVariant: ['tabular-nums'] },
+    trendText: { fontSize: FS.caption, fontWeight: '700', fontVariant: ['tabular-nums'] },
     progressTrack: { height: 3, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
     progressFill: { height: '100%', borderRadius: 2 },
     expandRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', paddingVertical: 2 },
-    expandText: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
+    expandText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     detailRow: { flexDirection: 'row', justifyContent: 'space-between' },
-    detailValue: { fontSize: 13, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    detailValue: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     pulse: { ...StyleSheet.absoluteFillObject, borderRadius: radii.md, borderWidth: 2 },
-    empty: { fontSize: 13.5, fontStyle: 'italic', color: colors.textTertiary },
+    empty: { fontSize: FS.label, fontStyle: 'italic', color: colors.textTertiary },
   });
 }

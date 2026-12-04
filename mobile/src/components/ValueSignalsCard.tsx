@@ -14,7 +14,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { formatRatingDelta, signalReason, signalsStatusMessage } from '../lib/valueHistoryPresentation';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 type Tab = 'buy_low' | 'sell_high';
 
@@ -147,7 +147,7 @@ export default function ValueSignalsCard({ leagueId, leagueName }: { leagueId: s
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm, marginTop: spacing.lg },
-    note: { fontSize: 13.5, color: colors.textTertiary },
+    note: { fontSize: FS.label, color: colors.textTertiary },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -159,6 +159,6 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     rowMain: { flex: 1 },
-    delta: { fontSize: 16.5, fontWeight: '800' },
+    delta: { fontSize: FS.bodyLg, fontWeight: '800' },
   });
 }

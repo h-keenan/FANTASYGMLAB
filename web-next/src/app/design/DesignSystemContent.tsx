@@ -215,7 +215,7 @@ function Spec({
           </span>
           {duplicate ? <DuplicateFlag /> : null}
         </div>
-        <code className="text-[0.625rem] break-all" style={{ color: "var(--color-text-muted)" }}>
+        <code className="text-caption break-all" style={{ color: "var(--color-text-muted)" }}>
           {path}
         </code>
         {note ? (
@@ -237,7 +237,7 @@ function Spec({
 function DuplicateFlag() {
   return (
     <span
-      className="px-1.5 py-0.5 text-[0.625rem] font-black uppercase"
+      className="px-1.5 py-0.5 text-caption font-black uppercase"
       style={{
         background: "var(--color-warning)",
         color: "#000",
@@ -253,7 +253,7 @@ function DuplicateFlag() {
 function Label({ children }: { children: ReactNode }) {
   return (
     <span
-      className="uppercase text-[0.625rem] font-bold"
+      className="uppercase text-caption font-bold"
       style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       {children}
@@ -281,7 +281,7 @@ function Swatch({ name, cssVar }: { name: string; cssVar: string }) {
           borderRadius: "var(--radius-sm)",
         }}
       />
-      <span className="text-[0.625rem] leading-tight" style={{ color: "var(--color-text-secondary)" }}>
+      <span className="text-caption leading-tight" style={{ color: "var(--color-text-secondary)" }}>
         {name}
       </span>
     </div>
@@ -439,7 +439,7 @@ export function DesignSystemContent() {
                     borderRadius: value,
                   }}
                 />
-                <span className="text-[0.625rem] max-w-[7rem]" style={{ color: "var(--color-text-secondary)" }}>
+                <span className="text-caption max-w-[7rem]" style={{ color: "var(--color-text-secondary)" }}>
                   {label}
                 </span>
               </div>
@@ -450,7 +450,7 @@ export function DesignSystemContent() {
           <div className="flex flex-col gap-1">
             {SPACING.map(([label, value]) => (
               <div key={label} className="flex items-center gap-2">
-                <span className="text-[0.625rem] w-8" style={{ color: "var(--color-text-muted)" }}>
+                <span className="text-caption w-8" style={{ color: "var(--color-text-muted)" }}>
                   {label}
                 </span>
                 <span style={{ width: value, height: 10, background: "var(--color-accent)", display: "inline-block" }} />

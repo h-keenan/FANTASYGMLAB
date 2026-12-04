@@ -6,7 +6,7 @@ import AppText from './AppText';
 import { api, type PendingTradeOutcome, type TradeOutcomeAnswer } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 
 /**
@@ -139,9 +139,9 @@ function createStyles(colors: ThemeColors) {
     width: '100%',
     maxWidth: 400,
   },
-  title: { fontSize: 18, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   subtitle: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     color: colors.textSecondary,
     textAlign: 'center',
     marginTop: spacing.xs,
@@ -156,8 +156,8 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.md,
     gap: 2,
   },
-  summaryLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
-  summaryValue: { fontSize: 15.5, color: colors.textPrimary },
+  summaryLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
+  summaryValue: { fontSize: FS.body, color: colors.textPrimary },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   button: {
     flex: 1,
@@ -167,11 +167,11 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
   },
   yesButton: { backgroundColor: colors.success },
-  yesButtonText: { color: colors.onAccent, fontSize: 15.5, fontWeight: '700' },
+  yesButtonText: { color: colors.onAccent, fontSize: FS.body, fontWeight: '700' },
   noButton: { backgroundColor: colors.danger },
-  noButtonText: { color: colors.onAccent, fontSize: 15.5, fontWeight: '700' },
+  noButtonText: { color: colors.onAccent, fontSize: FS.body, fontWeight: '700' },
   secondaryButton: { backgroundColor: colors.surfaceSolid, borderWidth: 1, borderColor: colors.border },
-  secondaryButtonText: { color: colors.textSecondary, fontSize: 14.5, fontWeight: '600' },
+  secondaryButtonText: { color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' },
   spinner: { marginVertical: spacing.md },
   });
 }

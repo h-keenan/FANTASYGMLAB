@@ -16,6 +16,7 @@ import { simTeamChips, simTeamRecordLine } from '../lib/simLeagueRosters';
 import { simGradeOf } from '../lib/simGrade';
 import { LetterGrade } from './LetterGrade';
 
+import { FS } from '../theme';
 /**
  * THE Fantasy Sim team card: who a team is and who it has, at a glance. Used by the League tab's Teams view and
  * the Trade tab's partner list (twin of web-next's SimTeamCard). Crest, name, record and rank, the team's top
@@ -70,7 +71,7 @@ export default function SimTeamCard({
             <View key={p.id} style={[common.row, { gap: 4 }]}>
               <PlayerAvatarSlot player={simPlayerAnatomyRef(p)} tier="dense" nonInteractive={assetOff ?? 'dense strip: the avatar sits beside a surname, tapped via the card'} />
               <PositionBadge position={p.pos} />
-              <AppText style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{playerSurname(p.name)}</AppText>
+              <AppText style={{ fontSize: FS.label, fontWeight: '700', color: colors.textPrimary }}>{playerSurname(p.name)}</AppText>
               <LetterGrade grade={simGradeOf(p)} size="sm" />
             </View>
           ) : (

@@ -15,7 +15,7 @@ import { shortPlayerName } from '../lib/playerNameDisplay';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftBoardParts, simDraftMiniBoard, simDraftMiniWindow, simDraftPickChip, simTeamNickname, simDraftProgress, simDraftRecentPicks, simRookieMiniBoard, simRookieRecentCards, simRookieRecentChips, type SimMiniCell, type SimRecentPickCard, type SimSurvival } from '../lib/simDraft';
 import type { SimDraftState, SimGamePlayer } from '../lib/simGame';
-import { positionColor, radii, spacing, type ThemeColors } from '../theme';
+import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * "Who has been drafted", always on the draft page (not behind a tab). The recent picks live in the pinned clock area
@@ -173,24 +173,24 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm },
     strip: { gap: 6, alignItems: 'center', minHeight: 32 },
-    muted: { fontSize: 12, color: colors.textTertiary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
     chip: { minHeight: 32, paddingHorizontal: spacing.sm, justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.glass, borderBottomWidth: 3 },
-    chipText: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+    chipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     mini: { gap: 3 },
     miniRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    round: { width: 24, fontSize: 12, fontWeight: '800', color: colors.textTertiary },
+    round: { width: 24, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     cells: { flex: 1, flexDirection: 'row', gap: 3 },
     cell: { flex: 1, height: 18, borderRadius: 4 },
     stripWrap: { gap: 4 },
     stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
     boardLink: { minHeight: 32, justifyContent: 'center' },
     card: { height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 },
     cardPlayer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    cardName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    pickNo: { fontSize: 12, fontWeight: '800', color: colors.textTertiary },
-    survival: { fontSize: 12.5, color: colors.textSecondary },
+    cardName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    pickNo: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
+    survival: { fontSize: FS.caption, color: colors.textSecondary },
     fullLink: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    fullText: { fontSize: 13, fontWeight: '800', color: colors.accent },
+    fullText: { fontSize: FS.label, fontWeight: '800', color: colors.accent },
   });
 }

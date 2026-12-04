@@ -8,7 +8,7 @@ import PressableScale from './PressableScale';
 import TeamNameLink from './TeamNameLink';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { leaguePulseHighlights, type PulseTeam, type PulseTone } from '../lib/leaguePulse';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { toneColor as sharedToneColor } from '../lib/verdictToneTheme';
 
 /**
@@ -74,11 +74,11 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { flex: 1, padding: spacing.md, gap: spacing.sm },
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
-    title: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
+    title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     text: { flex: 1, minWidth: 0 },
-    label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-    team: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    metric: { fontSize: 15.5, fontWeight: '800', flexShrink: 0 },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    team: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    metric: { fontSize: FS.body, fontWeight: '800', flexShrink: 0 },
   });
 }

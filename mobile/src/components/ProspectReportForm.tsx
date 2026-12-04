@@ -9,7 +9,7 @@ import Toggle from './Toggle';
 import PressableScale from './PressableScale';
 import { MAX_GRADE, MAX_ROUND_PROJECTION, MIN_GRADE, MIN_ROUND_PROJECTION, type CollegeProspect } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Your own scouting report on a college prospect (grade, round projection, note): the one form, shown in the prospect
@@ -134,7 +134,7 @@ export default function ProspectReportForm({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    fieldLabel: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+    fieldLabel: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     fieldLabelSpaced: { marginTop: spacing.md },
     anonRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginTop: spacing.md },
     pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.sm },
@@ -150,7 +150,7 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     pillActive: { backgroundColor: colors.accentMuted, borderColor: colors.accent },
-    pillText: { fontSize: 14.5, fontWeight: '600', color: colors.textSecondary },
+    pillText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     pillTextActive: { color: colors.accentOnTint, fontWeight: '700' },
     noteInput: {
       borderWidth: 1,
@@ -158,16 +158,16 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
-      fontSize: 15.5,
+      fontSize: FS.body,
       color: colors.textPrimary,
       backgroundColor: colors.surfaceSolid,
       marginTop: spacing.sm,
       minHeight: 72,
       textAlignVertical: 'top',
     },
-    noteCounter: { fontSize: 12, color: colors.textTertiary, textAlign: 'right', marginTop: 2 },
-    error: { color: colors.danger, fontSize: 13.5, marginTop: spacing.sm, textAlign: 'center' },
-    saved: { color: colors.success, fontSize: 13.5, marginTop: spacing.sm, textAlign: 'center', fontWeight: '600' },
+    noteCounter: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'right', marginTop: 2 },
+    error: { color: colors.danger, fontSize: FS.label, marginTop: spacing.sm, textAlign: 'center' },
+    saved: { color: colors.success, fontSize: FS.label, marginTop: spacing.sm, textAlign: 'center', fontWeight: '600' },
     submitButton: { marginTop: spacing.md },
     removeButton: { marginTop: spacing.sm },
   });

@@ -18,7 +18,7 @@ import {
 import { trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
 import { PAYWALL_HERO_SUB } from '../lib/paywallCopy';
 import { useFirstRunPrompt } from '../lib/useFirstRunPrompt';
-import { LINK_HIT_SLOP, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -87,10 +87,10 @@ export default function FirstValueOfferCard({ isPremium }: { isPremium: boolean 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm },
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    body: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
-    note: { fontSize: 12.5, color: colors.textTertiary, lineHeight: 17 },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    body: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
+    note: { fontSize: FS.caption, color: colors.textTertiary, lineHeight: 17 },
     actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, flexWrap: 'wrap' },
-    dismiss: { fontSize: 14, fontWeight: '600', color: colors.textSecondary, textDecorationLine: 'underline' },
+    dismiss: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, textDecorationLine: 'underline' },
   });
 }

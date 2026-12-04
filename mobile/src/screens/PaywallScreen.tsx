@@ -49,7 +49,7 @@ import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion'
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
-import { disabledOpacity, LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { disabledOpacity, LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import Money from '../components/Money';
 import { SkeletonList } from '../components/Skeleton';
@@ -594,8 +594,8 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xl,
   },
   closeButton: { alignSelf: 'flex-end', marginBottom: spacing.md },
-    title: { fontSize: 27, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
-  subtitle: { fontSize: 15.5, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 22 },
+    title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
+  subtitle: { fontSize: FS.body, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 22 },
   featuresCard: {
     backgroundColor: colors.glass,
     borderRadius: radii.md,
@@ -605,24 +605,24 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.xl,
   },
   featuresIntro: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     color: colors.textSecondary,
     lineHeight: 20,
     marginBottom: spacing.sm,
   },
   compareRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.sm + 2, gap: spacing.sm },
   compareHeaderRow: { paddingVertical: spacing.sm },
-  compareHeaderText: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary },
+  compareHeaderText: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary },
   compareProHeader: { color: colors.premium },
-  compareLabel: { flex: 1.1, color: colors.textPrimary, fontSize: 15.5, fontWeight: '700', lineHeight: 21 },
-  compareCell: { flex: 1, fontSize: 14.5, lineHeight: 20 },
+  compareLabel: { flex: 1.1, color: colors.textPrimary, fontSize: FS.body, fontWeight: '700', lineHeight: 21 },
+  compareCell: { flex: 1, fontSize: FS.bodySm, lineHeight: 20 },
   compareFree: { color: colors.textSecondary },
   comparePro: { color: colors.textPrimary, fontWeight: '700' },
   featureRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.sm + 2 },
   featureRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
   featureIcon: { marginRight: spacing.sm, marginTop: 1 },
   featureTextCol: { flex: 1 },
-  featureText: { color: colors.textPrimary, fontSize: 16.5, lineHeight: 23 },
+  featureText: { color: colors.textPrimary, fontSize: FS.bodyLg, lineHeight: 23 },
   // Reuses the same premium/premiumMuted tokens the "Best value" plan badge
   // below already draws from — no new colors, just applying the existing
   // "this is the standout option" semantic to the two most concretely
@@ -636,7 +636,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
     marginTop: spacing.xs,
   },
-  featureBadgeText: { color: colors.premium, fontSize: 12, fontWeight: '700' },
+  featureBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
   highlights: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
   highlightTile: {
     flex: 1,
@@ -657,8 +657,8 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     justifyContent: 'center',
   },
-  highlightTitle: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  highlightStat: { fontSize: 13.5, fontWeight: '800', color: colors.premium, textAlign: 'center' },
+  highlightTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  highlightStat: { fontSize: FS.label, fontWeight: '800', color: colors.premium, textAlign: 'center' },
   compareToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -671,30 +671,30 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.premium,
   },
-  compareToggleText: { fontSize: 13.5, fontWeight: '700', color: colors.premium },
+  compareToggleText: { fontSize: FS.label, fontWeight: '700', color: colors.premium },
   loadingIndicator: { marginVertical: spacing.xl },
   packages: { gap: spacing.sm, marginBottom: spacing.lg },
   packageRow: { flexDirection: 'row', alignItems: 'center' },
   packageRadio: { marginRight: spacing.sm },
   packageLabelGroup: { flex: 1, marginRight: spacing.sm },
   packageTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  packageTitle: { fontSize: 17, fontWeight: '600', color: colors.textPrimary },
+  packageTitle: { fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary },
   // Store-configured product title, shown under the period label — only
   // rendered when it says something the period label doesn't already.
-  packageSubtitle: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
+  packageSubtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
   packagePriceGroup: { alignItems: 'flex-end' },
-  packagePrice: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-  packagePriceSuffix: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+  packagePrice: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+  packagePriceSuffix: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   // Real RevenueCat-provided per-month equivalent for the annual plan — never
   // a client-side computed approximation.
-  packagePriceSub: { fontSize: 12.5, color: colors.textSecondary, marginTop: 2 },
+  packagePriceSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
   bestValueBadge: {
     backgroundColor: colors.premiumMuted,
     paddingHorizontal: spacing.sm,
     paddingVertical: 2,
     borderRadius: radii.pill,
   },
-  bestValueBadgeText: { color: colors.premium, fontSize: 12, fontWeight: '700' },
+  bestValueBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
   primaryButton: {
     backgroundColor: colors.accent,
     borderRadius: radii.md,
@@ -705,10 +705,10 @@ function createStyles(colors: ThemeColors) {
   premiumButton: { backgroundColor: colors.premiumFill, marginTop: 0 },
   glowWrap: { marginTop: spacing.sm },
   primaryButtonDisabled: { opacity: disabledOpacity },
-  primaryButtonText: { color: colors.onAccent, fontSize: 17, fontWeight: '600' },
-  trialTerms: { fontSize: 13.5, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
+  primaryButtonText: { color: colors.onAccent, fontSize: FS.titleSm, fontWeight: '600' },
+  trialTerms: { fontSize: FS.label, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
   skipFree: { alignSelf: 'center', marginTop: spacing.lg },
-  skipFreeText: { fontSize: 14.5, color: colors.textSecondary, textDecorationLine: 'underline' },
+  skipFreeText: { fontSize: FS.bodySm, color: colors.textSecondary, textDecorationLine: 'underline' },
   restoreButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -720,9 +720,9 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.premium,
     backgroundColor: 'transparent',
   },
-  restoreButtonText: { color: colors.premium, fontSize: 16.5, fontWeight: '600' },
+  restoreButtonText: { color: colors.premium, fontSize: FS.bodyLg, fontWeight: '600' },
   disclosure: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.textTertiary,
     lineHeight: 18,
     textAlign: 'center',
@@ -733,9 +733,9 @@ function createStyles(colors: ThemeColors) {
   loadErrorBlock: { marginBottom: spacing.md },
   retryButton: { alignSelf: 'flex-start' },
   successIcon: { marginBottom: spacing.md },
-  successTitle: { fontSize: 25, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
+  successTitle: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
   successSubtitle: {
-    fontSize: 15.5,
+    fontSize: FS.body,
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.xl,

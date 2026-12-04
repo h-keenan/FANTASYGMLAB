@@ -25,6 +25,7 @@ import { Collapse } from './Presence';
 import { simStreakNumber } from '../lib/simMoments';
 import { ProgressFill } from './Motion';
 
+import { FS } from '../theme';
 /** The lib names web CSS tokens; the app resolves the same semantic tokens from its theme. */
 export function useAchievementColor() {
   const { colors } = useThemeMode();
@@ -153,7 +154,7 @@ export function SimBadgeChips({ items, label = 'Achievements' }: { items: SimAch
       {items.map((a) => (
         <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 10, borderRadius: 999, backgroundColor: colors.border + '55' }}>
           <SimAchievementBadge a={a} size={28} />
-          <AppText style={[common.bodyStrong, { fontSize: 12 }]}>
+          <AppText style={[common.bodyStrong, { fontSize: FS.caption }]}>
             {a.name} <AppText style={common.muted}>{a.season_label}</AppText>
           </AppText>
         </View>

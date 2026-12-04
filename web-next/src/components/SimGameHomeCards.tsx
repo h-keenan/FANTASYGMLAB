@@ -123,7 +123,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
                 </div>
                 <span className="flex shrink-0 flex-col items-end leading-tight">
                   <SimTrend delta={Math.max(s.gain_now, s.gain_ros)} />
-                  <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>{s.gain_now >= s.gain_ros ? "this week" : "per week"}</span>
+                  <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{s.gain_now >= s.gain_ros ? "this week" : "per week"}</span>
                 </span>
                 <Button size="sm" onClick={() => onClaim(s.player)} aria-label={`Claim ${s.player.name}`}>Claim</Button>
               </div>
@@ -220,7 +220,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
               </div>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="danger" />
-                <span className="text-[0.6875rem]" style={{ color: i.starting ? "var(--color-warning)" : "var(--color-text-muted)" }}>{i.starting ? "In your lineup" : i.note}</span>
+                <span className="text-caption" style={{ color: i.starting ? "var(--color-warning)" : "var(--color-text-muted)" }}>{i.starting ? "In your lineup" : i.note}</span>
               </span>
             </li>
           ))}

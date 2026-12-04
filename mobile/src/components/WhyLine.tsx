@@ -5,7 +5,7 @@ import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * One short line with a "Why" toggle: the line is always visible, the longer reason opens under it on tap (compact,
@@ -42,9 +42,9 @@ export default function WhyLine({ line, children, label, testID }: { line: strin
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-    line: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
+    line: { flex: 1, minWidth: 0, fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
     toggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
-    toggleText: { fontSize: 12.5, fontWeight: '700', color: colors.accent },
-    body: { fontSize: 12.5, color: colors.textTertiary, paddingBottom: spacing.xs },
+    toggleText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
+    body: { fontSize: FS.caption, color: colors.textTertiary, paddingBottom: spacing.xs },
   });
 }

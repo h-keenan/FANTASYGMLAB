@@ -87,7 +87,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false }: { asset: Tra
 function Side({ label, assets, mode }: { label: string; assets: TradeCardAsset[]; mode: PlayerMode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid={`trade-side-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-      <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
       {assets.map((a) => (
         <TradeAssetCard key={a.key} asset={a} mode={mode} />
       ))}

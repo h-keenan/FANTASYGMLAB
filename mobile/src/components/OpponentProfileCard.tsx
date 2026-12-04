@@ -18,7 +18,7 @@ import {
   type OpponentProfileResponse,
   type OpponentTradeTarget,
 } from '../lib/opponentProfile';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import CompactPlayerCard from './CompactPlayerCard';
 
 /** Opponent profile card (League Rankings manager profile): strongest/weakest
@@ -132,12 +132,12 @@ function createStyles(colors: ThemeColors) {
     card: { marginBottom: spacing.sm, gap: spacing.sm },
     row: { gap: 2 },
     inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    label: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
-    value: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
-    muted: { fontSize: 13.5, color: colors.textSecondary },
+    label: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
+    value: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
     rooms: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },
     room: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    roomRank: { fontSize: 13.5, fontWeight: '700', color: colors.textPrimary },
+    roomRank: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     cta: { alignSelf: 'flex-start' },
   });
 }

@@ -74,7 +74,7 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
 function ResultDot({ result }: { result: SimWatchLine["result"] }) {
   const win = result === "W";
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold" style={{ border: `1px solid ${win ? "var(--color-success)" : "var(--color-border-strong)"}`, color: win ? "var(--color-success)" : "var(--color-text-secondary)" }}>
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-extrabold" style={{ border: `1px solid ${win ? "var(--color-success)" : "var(--color-border-strong)"}`, color: win ? "var(--color-success)" : "var(--color-text-secondary)" }}>
       {result || "-"}
     </span>
   );

@@ -63,7 +63,7 @@ export function SimRecentStrip({ cards, onOpenPlayer, onFullBoard }: { cards: Si
   return (
     <div className="flex flex-col gap-1" data-testid="recent-picks-wrap">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Just drafted</span>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Just drafted</span>
         {onFullBoard ? (
           <button type="button" onClick={onFullBoard} className="tap-link text-xs font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} data-testid="recent-full-board">
             Full board
@@ -92,7 +92,7 @@ export function SimRecentStrip({ cards, onOpenPlayer, onFullBoard }: { cards: Si
                   </span>
                   <PositionBadge position={card.player.position} />
                   <LetterGrade grade={card.grade} size="xs" />
-                  <span className="text-[0.6875rem] font-extrabold tabular-nums" style={{ color: "var(--color-text-muted)" }}>
+                  <span className="text-caption font-extrabold tabular-nums" style={{ color: "var(--color-text-muted)" }}>
                     {card.pickLabel}
                     {nick ? ` ${nick}` : ""}
                   </span>
@@ -123,7 +123,7 @@ export function SimMiniBoard({ rows, from, to }: { rows: SimMiniCell[][]; from: 
     <div className="flex flex-col gap-1" data-testid="mini-board" role="img" aria-label={`Mini draft board, rounds ${from} to ${to}`}>
       {rows.map((row, i) => (
         <div key={from + i} className="flex items-center gap-1">
-          <span className="shrink-0 text-[0.6875rem] font-extrabold tabular-nums" style={{ width: 22, color: "var(--color-text-muted)" }}>R{from + i}</span>
+          <span className="shrink-0 text-caption font-extrabold tabular-nums" style={{ width: 22, color: "var(--color-text-muted)" }}>R{from + i}</span>
           <div className="grid min-w-0 flex-1 gap-[3px]" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
             {row.map((cell) => {
               const colorVar = cell.pos ? positionColorVar(cell.pos) : undefined;

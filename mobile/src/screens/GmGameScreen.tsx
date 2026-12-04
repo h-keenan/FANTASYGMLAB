@@ -127,7 +127,7 @@ import { SIM_FLOW_INITIAL, simFlowReducer, simRecapsFromAdvance, type SimTab } f
 import { useSimGameRequest } from '../lib/useSimGameRequest';
 import { useSimLeagueTeams } from '../lib/useSimLeagueTeamPicker';
 import { useSimSavedLeagues } from '../lib/useSimSavedLeagues';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GmGame'>;
@@ -1263,14 +1263,14 @@ function createStyles(colors: ThemeColors) {
     grow: { flex: 1, minWidth: 0 },
     bottomStack: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md, gap: spacing.sm },
     start: { alignSelf: 'flex-start' },
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
-    heroTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
-    heading: { fontSize: 19, fontWeight: '800', color: colors.textPrimary },
-    label: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    body: { fontSize: 15, lineHeight: 21, color: colors.textSecondary },
-    bodyStrong: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 13, lineHeight: 18, color: colors.textTertiary },
-    link: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    heroTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    heading: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    label: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
+    bodyStrong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
+    link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     simToBusy: { position: 'absolute', left: spacing.lg, right: spacing.lg, bottom: 140, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.sm, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated, zIndex: 20 },
   });
 }

@@ -8,7 +8,7 @@ import { SimDraftEmblem } from './SimDraftHero';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftBoardGrid } from '../lib/simDraft';
 import { simPlayerAnatomyRef, type SimDraftState, type SimGamePlayer } from '../lib/simGame';
-import { positionColor, spacing, type ThemeColors } from '../theme';
+import { positionColor, spacing, type ThemeColors, FS } from '../theme';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PlayerName from './PlayerName';
 
@@ -85,14 +85,14 @@ function createStyles(colors: ThemeColors) {
     box: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: 14 },
     row: { flexDirection: 'row' },
     head: { width: COL, alignItems: 'center', gap: 2, paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    headName: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, width: COL - 8, textAlign: 'center' },
+    headName: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, width: COL - 8, textAlign: 'center' },
     round: { width: ROUND_W, alignItems: 'center', justifyContent: 'center' },
-    roundText: { fontSize: 12, fontWeight: '800', color: colors.textTertiary },
+    roundText: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     cellWrap: { width: COL, padding: 2 },
     cell: { height: 44, borderRadius: 8, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 4 },
     cellText: { flex: 1, minWidth: 0 },
     empty: { justifyContent: 'center', alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderStyle: 'dashed' },
-    cellName: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
-    cellMeta: { fontSize: 12, color: colors.textTertiary },
+    cellName: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
+    cellMeta: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

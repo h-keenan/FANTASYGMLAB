@@ -14,7 +14,7 @@ const FLOOR = 12;
 // Fixed-size surfaces where small text is intentional: share-card images are
 // rendered at a fixed canvas size, GmOrb/ring/gauge text sits inside fixed
 // graphics, and DesignScreen is an internal token gallery.
-const EXEMPT = /ShareCard|GmOrb\.tsx|DesignScreen\.tsx|CircularProgressRing\.tsx|OverallRatingBadge\.tsx|MetricCard\.tsx|\.test\.ts/;
+const EXEMPT = /ShareCard|DesignScreen\.tsx|CircularProgressRing\.tsx|\.test\.ts/;
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -49,4 +49,39 @@ test('theme typography roles meet their minimum sizes', () => {
     assert.ok(role, `typography.${m[1]} defined`);
     assert.ok(Number(role[1]) >= Number(m[2]), `typography.${m[1]} ${role[1]} < min ${m[2]}`);
   }
+});
+
+// One type ramp (docs/ui-patterns.md "Type scale"): screens write `fontSize: FS.bodySm`, never a number. This ratchet
+// allowlists the literals that remain, per file, as a MAX count: it only shrinks. Remaining debt is fixed-canvas
+// share cards (rendered to an image), the design gallery, the progress-ring value, the typography/ramp definitions in
+// theme.ts, and four 48-56pt celebration numerals above the ramp's `hero` step.
+const LITERAL_ALLOW: Record<string, number> = {
+  'src/theme.ts': 9,
+  'src/screens/DesignScreen.tsx': 11,
+  'src/components/CircularProgressRing.tsx': 1,
+  'src/components/SimWatch.tsx': 1,
+  'src/components/SimGameRecap.tsx': 1,
+  'src/components/SimRecapStory.tsx': 1,
+  'src/components/SimMoments.tsx': 1,
+  'src/components/WrappedShareCard.tsx': 8,
+  'src/components/ShareCardChrome.tsx': 4,
+  'src/components/PlayerShareCard.tsx': 5,
+  'src/components/TradeShareCard.tsx': 19,
+  'src/components/PortfolioShareCard.tsx': 10,
+  'src/components/MultiTeamTradeShareCard.tsx': 12,
+  'src/components/SimReviewShareCard.tsx': 11,
+  'src/components/RecapShareCard.tsx': 5,
+  'src/components/CompareShareCard.tsx': 7,
+};
+
+test('no new literal fontSize numbers (use FS.* from theme)', () => {
+  const over: string[] = [];
+  for (const file of walk(SRC)) {
+    if (/\.test\.tsx?$/.test(file)) continue;
+    const rel = file.replace(SRC, 'src');
+    const n = (readFileSync(file, 'utf8').match(/fontSize:\s*\d/g) ?? []).length;
+    const max = LITERAL_ALLOW[rel] ?? 0;
+    if (n > max) over.push(`${rel}: ${n} literal fontSize (allowed ${max}); use FS.caption|label|bodySm|body|bodyLg|titleSm|title|headline|display|hero`);
+  }
+  assert.deepEqual(over, []);
 });

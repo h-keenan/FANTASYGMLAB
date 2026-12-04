@@ -47,7 +47,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import SelectionActionBar from '../components/SelectionActionBar';
 import { TRADE_FINDER_MAX_PICKS, ownedPicksForRoster, toggleCappedSelection } from '../lib/tradeFinderPicks';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
@@ -736,7 +736,7 @@ function createStyles(colors: ThemeColors) {
     // grouped surface per section 12 — see `rosterRow`/`rosterRowDivider`.
     listContent: { padding: spacing.lg, paddingTop: 0 },
     sectionLabel: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',
@@ -802,11 +802,11 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    partnerInitial: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    partnerInitial: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     partnerTextGroup: { flex: 1 },
     partnerNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    partnerName: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
-    partnerArchetype: { fontSize: 13.5, fontWeight: '500', color: colors.textSecondary, marginTop: 1 },
+    partnerName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+    partnerArchetype: { fontSize: FS.label, fontWeight: '500', color: colors.textSecondary, marginTop: 1 },
     fairnessPill: {
       flexShrink: 0,
       borderWidth: 1,
@@ -814,7 +814,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.sm,
       paddingVertical: 1,
     },
-    fairnessPillText: { fontSize: 12, fontWeight: '700' },
+    fairnessPillText: { fontSize: FS.caption, fontWeight: '700' },
     valueHero: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
     exchangeRow: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingBottom: spacing.xs, gap: spacing.sm },
     // Each side is its own small tinted surface so PlayerIdentityRow/
@@ -832,14 +832,14 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     rationaleLabel: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       color: colors.textPrimary,
       paddingHorizontal: spacing.md,
       marginTop: spacing.sm,
       marginBottom: 2,
     },
-    rationale: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20, paddingHorizontal: spacing.md },
+    rationale: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, paddingHorizontal: spacing.md },
     footerRow: {
       flexDirection: 'row',
       marginTop: spacing.sm,
@@ -850,10 +850,10 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.lg,
     },
     meter: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6 },
-    meterLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+    meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
     meterSegments: { flexDirection: 'row', gap: 3 },
     meterSegment: { width: 14, height: 4, borderRadius: 2 },
-    meterValue: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
+    meterValue: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
     error: { color: colors.danger, textAlign: 'center', marginBottom: spacing.sm },
   });
 }

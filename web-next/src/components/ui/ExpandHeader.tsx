@@ -89,13 +89,13 @@ export function ExpandHeaderFace({
       {leading ?? <IconTile icon={icon} tone={tone}>{iconNode}</IconTile>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-[0.9375rem] font-semibold leading-tight" style={{ color: "var(--color-text-primary)" }}>
+          <span className="min-w-0 truncate text-body font-semibold leading-tight" style={{ color: "var(--color-text-primary)" }}>
             {title}
           </span>
           {info}
         </span>
         {summary ? (
-          <span className="truncate text-[0.78rem] leading-snug" style={{ color: "var(--color-text-muted)" }} data-testid="compact-summary">
+          <span className="truncate text-caption leading-snug" style={{ color: "var(--color-text-muted)" }} data-testid="compact-summary">
             {summary}
           </span>
         ) : null}

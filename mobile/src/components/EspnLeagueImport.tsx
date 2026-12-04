@@ -51,7 +51,7 @@ export function platformHelpText(platform: ImportPlatform): string {
 }
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors } from '../theme';
+import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import Input from './Input';
 import { EspnLoginPanel, EspnLoginStatus } from './EspnLoginPanel';
 
@@ -424,7 +424,7 @@ function StepProgress({ step, styles, accent, border }: { step: ImportStepKey; s
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    hint: { fontSize: 13.5, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
+    hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
     input: { marginBottom: spacing.md },
     kicker: {
       ...typography.kicker,
@@ -433,8 +433,8 @@ function createStyles(colors: ThemeColors) {
       marginBottom: spacing.xs,
       marginTop: spacing.sm,
     },
-    leagueName: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.xs },
+    leagueName: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.xs },
     teamList: { maxHeight: 220 },
     teamRow: {
       flexDirection: 'row',
@@ -448,7 +448,7 @@ function createStyles(colors: ThemeColors) {
     teamAvatar: { marginRight: spacing.sm },
     progress: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.sm },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    teamName: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary },
+    teamName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
     featureCard: {
       marginTop: spacing.md,
       padding: spacing.md,
@@ -458,13 +458,13 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    featureText: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 19 },
-    featureStrong: { fontSize: 13.5, fontWeight: '700', color: colors.textPrimary },
-    retryText: { fontSize: 14.5, fontWeight: '700', color: colors.accent, marginTop: spacing.sm },
-    error: { fontSize: 13.5, color: colors.warning, marginTop: spacing.sm, lineHeight: 18 },
+    featureText: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
+    featureStrong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
+    retryText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, marginTop: spacing.sm },
+    error: { fontSize: FS.label, color: colors.warning, marginTop: spacing.sm, lineHeight: 18 },
     actions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm, marginTop: spacing.md },
     cancelButton: { paddingHorizontal: spacing.md, paddingVertical: 10 },
-    cancelText: { fontSize: 15.5, fontWeight: '600', color: colors.textSecondary },
+    cancelText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     primaryButton: {
       backgroundColor: colors.accent,
       paddingHorizontal: spacing.lg,
@@ -474,6 +474,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
     },
     primaryButtonDisabled: { opacity: 0.5 },
-    primaryText: { fontSize: 15.5, fontWeight: '700', color: colors.onAccent },
+    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
   });
 }

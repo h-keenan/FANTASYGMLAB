@@ -49,7 +49,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   return (
     <section className="glass-surface glass-surface--primary flex flex-col gap-2 p-3.5" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
-        <span className="truncate text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
+        <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
         </span>
         {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}

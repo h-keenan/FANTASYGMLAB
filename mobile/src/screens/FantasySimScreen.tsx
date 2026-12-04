@@ -41,7 +41,7 @@ import {
   type SimUnavailableCause,
   type SimUpsell,
 } from '../lib/simPresentation';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FantasySim'>;
@@ -260,11 +260,11 @@ function createStyles(colors: ThemeColors) {
     flex: { flex: 1, minWidth: 0 },
     banner: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     bold: { fontWeight: '700' },
-    label: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    help: { fontSize: 13, lineHeight: 19, color: colors.textSecondary },
-    title: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    label: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    help: { fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
+    title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     oddsCircle: { width: 88, height: 88, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-    oddsText: { fontSize: 24, fontWeight: '800' },
+    oddsText: { fontSize: FS.headline, fontWeight: '800' },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     tile: { flexBasis: '48%', flexGrow: 1, gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface },
   });

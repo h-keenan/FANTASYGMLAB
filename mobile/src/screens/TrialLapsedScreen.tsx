@@ -10,7 +10,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TrialLapsed'>;
@@ -63,12 +63,12 @@ function createStyles(colors: ThemeColors) {
     root: { flex: 1, backgroundColor: 'transparent' },
     content: { flex: 1, paddingHorizontal: spacing.lg, justifyContent: 'space-between' },
     closeButton: { alignSelf: 'flex-end', paddingVertical: spacing.sm },
-    closeButtonText: { fontSize: 15.5, fontWeight: '600', color: colors.textSecondary },
+    closeButtonText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     body: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     icon: { marginBottom: spacing.sm },
-    title: { fontSize: 25, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
+    title: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
     subtitle: {
-      fontSize: 16.5,
+      fontSize: FS.bodyLg,
       color: colors.textSecondary,
       textAlign: 'center',
       lineHeight: 23,
@@ -81,6 +81,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
     },
     glowWrap: { marginBottom: spacing.lg },
-    primaryButtonText: { fontSize: 17, fontWeight: '600', color: colors.onPremium },
+    primaryButtonText: { fontSize: FS.titleSm, fontWeight: '600', color: colors.onPremium },
   });
 }

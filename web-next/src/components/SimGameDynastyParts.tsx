@@ -241,7 +241,7 @@ export function SimGeneratedChip({ label = SIM_GENERATED_CLASS_LABEL, onInfo, in
       data-testid="generated-chip"
     >
       <span
-        className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-[0.6875rem] font-extrabold uppercase"
+        className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-caption font-extrabold uppercase"
         style={{
           borderRadius: "var(--radius-pill)",
           background: "color-mix(in srgb, var(--color-accent) 15%, transparent)",

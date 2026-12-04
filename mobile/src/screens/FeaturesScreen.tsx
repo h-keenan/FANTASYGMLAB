@@ -17,7 +17,7 @@ import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { accentColor } from '../lib/destinationAccent';
 import { useShowProTags } from '../lib/useShowProTags';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Features'>;
@@ -95,16 +95,16 @@ function createStyles(colors: ThemeColors) {
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg },
-    subtitle: { fontSize: 15.5, color: colors.textSecondary, marginBottom: spacing.md },
+    subtitle: { fontSize: FS.body, color: colors.textSecondary, marginBottom: spacing.md },
     groupCard: { padding: spacing.md, paddingVertical: 0 },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.sm },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     icon: {},
     rowText: { flex: 1, minWidth: 0 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    name: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    line: { fontSize: 14.5, color: colors.textSecondary },
-    extra: { fontSize: 13.5, color: colors.textTertiary },
-    chevron: { fontSize: 19.5, color: colors.accent },
+    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    line: { fontSize: FS.bodySm, color: colors.textSecondary },
+    extra: { fontSize: FS.label, color: colors.textTertiary },
+    chevron: { fontSize: FS.title, color: colors.accent },
   });
 }

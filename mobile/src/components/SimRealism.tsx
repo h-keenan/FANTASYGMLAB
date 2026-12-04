@@ -29,7 +29,7 @@ import {
   simRealismToast,
   simRealismWhen,
 } from '../lib/simRealism';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { Presence } from './Presence';
 
 /**
@@ -173,8 +173,8 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     grow: { flex: 1, minWidth: 160 },
     start: { alignSelf: 'flex-start' },
-    body: { fontSize: 15, lineHeight: 21, color: colors.textSecondary },
-    bodyStrong: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 13, lineHeight: 18, color: colors.textTertiary },
+    body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
+    bodyStrong: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
   });
 }

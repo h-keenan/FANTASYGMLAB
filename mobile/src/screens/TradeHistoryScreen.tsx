@@ -24,7 +24,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from '../components/ErrorState';
 
@@ -287,12 +287,12 @@ function createStyles(colors: ThemeColors) {
     error: { color: colors.danger, textAlign: 'center', marginTop: spacing.md },
     card: { padding: spacing.md, gap: spacing.xs },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    partner: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, flexGrow: 1 },
+    partner: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, flexGrow: 1 },
     outcomeBadge: { borderRadius: radii.sm, paddingHorizontal: spacing.sm, paddingVertical: 3 },
-    outcomeBadgeText: { fontSize: 12.5, fontWeight: '700' },
-    date: { fontSize: 13.5, color: colors.textTertiary },
+    outcomeBadgeText: { fontSize: FS.caption, fontWeight: '700' },
+    date: { fontSize: FS.label, color: colors.textTertiary },
     headerStack: { gap: spacing.md },
-    pointsLine: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs },
+    pointsLine: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs },
     verdictRow: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -303,11 +303,11 @@ function createStyles(colors: ThemeColors) {
       marginTop: spacing.xs,
     },
     verdictTextGroup: { flexShrink: 1, gap: 2 },
-    verdictLabel: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    verdictDetail: { fontSize: 13.5, color: colors.textSecondary },
+    verdictLabel: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    verdictDetail: { fontSize: FS.label, color: colors.textSecondary },
     exchangeGroup: { marginTop: spacing.xs, gap: 2 },
-    exchangeLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
-    exchangeValue: { fontSize: 14.5, color: colors.textPrimary },
+    exchangeLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
+    exchangeValue: { fontSize: FS.bodySm, color: colors.textPrimary },
     assetGroup: { gap: spacing.xs, marginTop: 2 },
   });
 }

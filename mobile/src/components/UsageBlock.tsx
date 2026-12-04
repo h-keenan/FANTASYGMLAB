@@ -8,7 +8,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageProfile } from '../lib/api';
 import { poolCaption, usageRows } from '../lib/statRows';
 import { hasUsageContent, usageDataNote } from '../lib/usageProfile';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { toneColor } from '../lib/verdictToneTheme';
 
 /**
@@ -81,10 +81,10 @@ export default function UsageBlock({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     flag: { borderWidth: 1, borderRadius: radii.sm, padding: spacing.sm, marginVertical: spacing.sm, gap: spacing.xs },
-    flagLabel: { fontSize: 12.5, fontWeight: '800', letterSpacing: 1 },
-    flagText: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary },
-    note: { fontSize: 13.5, lineHeight: 19, color: colors.textTertiary, marginVertical: spacing.xs },
-    noteOut: { fontSize: 12.5, lineHeight: 18, color: colors.textTertiary, marginBottom: spacing.xs },
-    credit: { fontSize: 12.5, color: colors.textTertiary, textDecorationLine: 'underline', marginBottom: spacing.md },
+    flagLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1 },
+    flagText: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    note: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary, marginVertical: spacing.xs },
+    noteOut: { fontSize: FS.caption, lineHeight: 18, color: colors.textTertiary, marginBottom: spacing.xs },
+    credit: { fontSize: FS.caption, color: colors.textTertiary, textDecorationLine: 'underline', marginBottom: spacing.md },
   });
 }

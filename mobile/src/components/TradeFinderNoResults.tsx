@@ -8,7 +8,7 @@ import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { TradeFinderClosestIdea, TradeFinderNote, TradeFinderSearch } from '../lib/api';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Trade Finder's "nothing realistic" state. A bare "no trades found" gave the
@@ -130,10 +130,10 @@ function createStyles(colors: ThemeColors) {
     reasons: { gap: spacing.xs, paddingHorizontal: spacing.xs },
     reasonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     reasonGlyph: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-    reason: { flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.textSecondary },
+    reason: { flex: 1, fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
     option: { gap: spacing.xs },
     noteRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    noteText: { flex: 1, fontSize: 13.5, lineHeight: 19, color: colors.textTertiary },
-    summary: { fontSize: 15.5, lineHeight: 22, color: colors.textSecondary },
+    noteText: { flex: 1, fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
+    summary: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
   });
 }

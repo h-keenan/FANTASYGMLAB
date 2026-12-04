@@ -5,7 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, scrim, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one centered form dialog (rename a league, add a league, create an
@@ -88,8 +88,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.cardBorder,
       padding: spacing.lg,
     },
-    title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-    hint: { fontSize: 13.5, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
     actions: {
       flexDirection: 'row',
       justifyContent: 'flex-end',

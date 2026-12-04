@@ -16,7 +16,7 @@ import {
   type TrackLevel,
 } from '../lib/trackRecordView';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 /**
@@ -114,8 +114,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.xs },
     lock: { gap: spacing.sm, alignItems: 'flex-start' },
-    primary: { fontSize: 14.5, color: colors.textPrimary },
-    secondary: { fontSize: 14, color: colors.textSecondary },
-    muted: { fontSize: 12.5, color: colors.textTertiary },
+    primary: { fontSize: FS.bodySm, color: colors.textPrimary },
+    secondary: { fontSize: FS.bodySm, color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

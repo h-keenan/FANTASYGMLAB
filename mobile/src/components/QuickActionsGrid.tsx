@@ -5,7 +5,7 @@ import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import IconCircle from './IconCircle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 export interface QuickAction {
   /** Stable key for the list — usually the destination route name. */
@@ -86,6 +86,6 @@ function createStyles(colors: ThemeColors) {
       gap: 4,
       borderWidth: 1,
     },
-    label: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    label: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   });
 }

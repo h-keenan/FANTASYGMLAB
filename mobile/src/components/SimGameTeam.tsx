@@ -59,7 +59,7 @@ import {
   simLimitBlocks,
   simOverLimitNote,
 } from '../lib/simGame';
-import { positionColor, radii, spacing, type ThemeColors } from '../theme';
+import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -272,14 +272,14 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
             style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border, opacity: saving || lineup.locked ? 0.6 : 1 }}
           >
             <SimGlyph name="spark" color={colors.accent} size={14} />
-            <AppText style={{ fontSize: 12.5, fontWeight: '800', color: colors.textPrimary }}>{saving ? 'Setting...' : 'Auto-set'}</AppText>
+            <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary }}>{saving ? 'Setting...' : 'Auto-set'}</AppText>
           </Pressable>
         }
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.xs }} testID="sim-auto-manage">
           <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={{ fontSize: 14, fontWeight: '800', color: colors.textPrimary }}>Auto-manage my lineup</AppText>
-            <AppText style={{ fontSize: 12, color: colors.textSecondary }}>{simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}</AppText>
+            <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }}>Auto-manage my lineup</AppText>
+            <AppText style={{ fontSize: FS.caption, color: colors.textSecondary }}>{simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}</AppText>
           </View>
           <Toggle value={Boolean(lineup.auto_manage)} onValueChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />
         </View>
@@ -593,8 +593,8 @@ export function SimPlayersTab({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
-    projection: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    projection: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     right: { alignItems: 'flex-end' },
     emptySlot: { paddingVertical: spacing.sm },
     shop: { alignSelf: 'flex-start' },
@@ -625,7 +625,7 @@ function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, hand
       <View style={{ width: 52, alignItems: 'center' }}>
         <PositionBadge position={slot} label={slotLabel} />
       </View>
-      <AppText style={{ flex: 1, fontSize: 13, color: colors.warning }}>Empty slot</AppText>
+      <AppText style={{ flex: 1, fontSize: FS.label, color: colors.warning }}>Empty slot</AppText>
       <SimIconButton disabled={locked} label={`Fill ${slotLabel}`} primary glyph="check" onPress={onPick} />
     </View>
   );

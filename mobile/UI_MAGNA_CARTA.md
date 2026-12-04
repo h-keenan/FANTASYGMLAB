@@ -100,6 +100,8 @@ Typography should do much of the organizational work. Use a consistent hierarchy
 
 Avoid excessive uppercase text — it works well for small labels/categories, not paragraphs.
 
+**The ramp (binding, web + app identical).** caption 12, label 13 (caps eyebrow, tracking 0.08em), body-sm 14, body 15, body-lg 16, title-sm 17, title 20, headline 24, display 34, hero 44. 12 is the floor on both platforms. Screens use `FS.*` / `typography` (app) and `text-caption ... text-hero` / `var(--text-*)` (web); literal sizes are blocked by `scripts/check_type_scale.mjs` and the `typographyMinimums` ratchet. Full table and rules: `docs/ui-patterns.md` "Type scale".
+
 ## 11. Spacing system
 
 Use a canonical spacing scale. Avoid random margins/padding values. The app should feel compact but never cramped. Preferred rhythm: tight spacing inside strongly related information, moderate spacing between related modules, larger spacing between major page sections. Do not use excessive blank space merely to make a page feel "premium" — premium comes from hierarchy and restraint.

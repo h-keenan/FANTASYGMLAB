@@ -13,7 +13,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFact, type PlayerFactsInput } from '../lib/playerAnatomy';
 import type { BadgeInput } from '../lib/playerBadges';
 import type { SimGradeInput } from '../lib/simGrade';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import PlayerMetaLine from './PlayerMetaLine';
 import { metaPartsFromStrings, type MetaPart } from '../lib/playerMetaFit';
 import { SkeletonPlayerRow } from './Skeleton';
@@ -148,7 +148,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], positi
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    headline: { fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+    headline: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     row: { paddingHorizontal: spacing.sm, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     tile: { paddingHorizontal: spacing.sm, paddingBottom: spacing.md, marginVertical: spacing.xs, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.accent, borderRadius: radii.tile },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -156,17 +156,17 @@ function createStyles(colors: ThemeColors) {
     action: { flexShrink: 0 },
     main: { flex: 1, minWidth: 0 },
     line: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-    name: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
+    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
     trailing: { alignItems: 'flex-end' },
-    trailingValue: { fontSize: 16, fontWeight: '800' },
-    label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    trailingValue: { fontSize: FS.bodyLg, fontWeight: '800' },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
     fact: { minWidth: 56 },
-    factValue: { fontSize: 14, fontWeight: '800' },
+    factValue: { fontSize: FS.bodySm, fontWeight: '800' },
     actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
     secondary: { minHeight: 44, paddingHorizontal: spacing.md, justifyContent: 'center', borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.input },
-    secondaryText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    secondaryText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   });
 }
 

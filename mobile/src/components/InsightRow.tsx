@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -128,9 +128,9 @@ function createStyles(colors: ThemeColors) {
     icon: { marginTop: 2 },
     textGroup: { flex: 1, gap: 2 },
     labelRow: { flexDirection: 'row', alignItems: 'center' },
-    label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4 },
-    headline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    detail: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    detail: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     actionChip: {
       borderWidth: 1,
       borderColor: colors.accent,
@@ -139,6 +139,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs,
       alignSelf: 'center',
     },
-    actionChipText: { fontSize: 12, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
+    actionChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
   });
 }

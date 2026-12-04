@@ -64,7 +64,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { isFounderSession } from '../lib/founderAnalytics';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { motion, radii, shadows, spacing, type ThemeColors } from '../theme';
+import { motion, radii, shadows, spacing, type ThemeColors, FS } from '../theme';
 import { SkeletonText } from './Skeleton';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -989,7 +989,7 @@ function createStyles(colors: ThemeColors) {
   },
   debugOverlayText: {
     color: colors.diagnosticText,
-    fontSize: 11,
+    fontSize: FS.caption,
     fontFamily: 'Courier',
     textAlign: 'center',
   },
@@ -1028,7 +1028,7 @@ function createStyles(colors: ThemeColors) {
     borderColor: 'rgba(103,232,249,0.55)',
     backgroundColor: colors.backgroundElevated,
     color: colors.textPrimary,
-    fontSize: 13.5,
+    fontSize: FS.label,
     fontWeight: '700',
     textAlign: 'center',
     overflow: 'hidden',
@@ -1065,13 +1065,13 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.borderStrong,
   },
   sheetKicker: {
-    fontSize: 11,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.accent,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  sheetTitle: { fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+  sheetTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // Same searchInput treatment Players/Waivers already use (border + sm
   // radius + background-toned fill) — this sheet's background is
   // `backgroundElevated`, so the input itself still uses the app's base
@@ -1083,14 +1083,14 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.sm,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: FS.body,
     backgroundColor: colors.background,
     color: colors.textPrimary,
     marginBottom: spacing.md,
   },
   sheetContent: { paddingBottom: spacing.md },
   sectionLabel: {
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textSecondary,
     textTransform: 'uppercase',
@@ -1099,7 +1099,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   sectionNote: {
-    fontSize: 13,
+    fontSize: FS.label,
     color: colors.textSecondary,
     lineHeight: 18,
     marginTop: spacing.sm,
@@ -1116,8 +1116,8 @@ function createStyles(colors: ThemeColors) {
   leagueBar: { padding: spacing.md },
   leagueBarRow: { flexDirection: 'row', alignItems: 'center' },
   leagueBarText: { flex: 1, marginLeft: spacing.md, marginRight: spacing.sm },
-  leagueBarTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-  leagueBarCaption: { fontSize: 12, color: colors.textTertiary, marginTop: 1 },
+  leagueBarTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+  leagueBarCaption: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
   // "Switch League" radio rows — styled as a plain NavSection list (per the
   // concept mockup: inline rows with a hairline divider, no surrounding
   // card/box) rather than the boxed dropdown list this used to sit inside.
@@ -1130,7 +1130,7 @@ function createStyles(colors: ThemeColors) {
     borderBottomColor: colors.border,
   },
   leagueAltRowIcon: { marginRight: spacing.md },
-  leagueAltRowText: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+  leagueAltRowText: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
   leagueAltRowTextActive: { color: colors.accent },
   destRow: {
     flexDirection: 'row',
@@ -1154,13 +1154,13 @@ function createStyles(colors: ThemeColors) {
   destTextGroup: { flex: 1 },
   destTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   newDot: { width: 6, height: 6, borderRadius: 3 },
-  destText: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+  destText: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   // accentOnTint: both of these render inside the `destRowCurrent` row,
   // whose background is accentMuted — plain `accent` falls under AA
   // contrast on light mode there (color-system audit, 2026-09-25).
   destTextCurrent: { color: colors.accentOnTint },
-  destSubtitle: { fontSize: 12, color: colors.textTertiary, marginTop: 1 },
-  destCurrentBadge: { fontSize: 10, fontWeight: '700', color: colors.accentOnTint, letterSpacing: 0.6 },
+  destSubtitle: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
+  destCurrentBadge: { fontSize: FS.caption, fontWeight: '700', color: colors.accentOnTint, letterSpacing: 0.6 },
   unreadCountBadge: {
     minWidth: 18,
     height: 18,
@@ -1171,6 +1171,6 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     marginRight: spacing.xs,
   },
-  unreadCountBadgeText: { fontSize: 10, fontWeight: '700', color: '#fff' },
+  unreadCountBadgeText: { fontSize: FS.caption, fontWeight: '700', color: '#fff' },
   });
 }

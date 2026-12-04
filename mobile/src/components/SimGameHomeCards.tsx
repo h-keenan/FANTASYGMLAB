@@ -39,7 +39,7 @@ import { compactCount } from '../lib/compactModule';
 import { simByeParts, simInboxParts, simInjuryParts, simStandingsParts, simWaiverParts } from '../lib/simSummaries';
 import type { SimTab } from '../lib/simGameFlow';
 import { simPreview } from '../lib/simLayout';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { toneColor } from '../lib/verdictToneTheme';
 
 type OnTab = (tab: SimTab) => void;
@@ -48,7 +48,7 @@ function LinkButton({ label, onPress }: { label: string; onPress: () => void }) 
   const { colors } = useThemeMode();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <AppText style={{ fontSize: 13, fontWeight: '800', color: colors.accent }}>{label}</AppText>
+      <AppText style={{ fontSize: FS.label, fontWeight: '800', color: colors.accent }}>{label}</AppText>
     </Pressable>
   );
 }
@@ -364,7 +364,7 @@ export function SimLeagueMovesCard({ league, names, onTab }: { league: SimHomeRe
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4 },
-    stRank: { width: 20, fontSize: 13, fontWeight: '800' },
+    stRank: { width: 20, fontSize: FS.label, fontWeight: '800' },
     spot: { gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.premiumMuted },
     spotTeams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: spacing.sm },
     strip: { gap: spacing.sm, paddingBottom: 2 },

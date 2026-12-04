@@ -21,7 +21,7 @@ import { teamSheetNextGameLine, teamSheetPoints, teamSheetSeasonLine, tradeStyle
 import { queryKeys } from '../lib/queryKeys';
 import type { OpponentTradeTarget } from '../lib/opponentProfile';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SkeletonText } from './Skeleton';
@@ -363,14 +363,14 @@ function createStyles(colors: ThemeColors) {
     meterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     meterTrack: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.cardBorder, overflow: 'hidden' },
     meterFill: { height: 4, borderRadius: radii.pill },
-    signalTitle: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
-    signalSummary: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
+    signalTitle: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
+    signalSummary: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
     tradeMeta: { flex: 1 },
     tradeSide: { gap: 4 },
     assetLine: { flexDirection: 'row', alignItems: 'center' },
-    assetName: { flex: 1, fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 13.5, color: colors.textSecondary },
-    upsellTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    upsellCta: { fontSize: 14.5, fontWeight: '700', color: colors.premium, marginTop: spacing.xs },
+    assetName: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
+    upsellTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    upsellCta: { fontSize: FS.bodySm, fontWeight: '700', color: colors.premium, marginTop: spacing.xs },
   });
 }

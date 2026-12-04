@@ -5,7 +5,7 @@ import AppText from './AppText';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { RANGE_CAPTION, formatPoints, leanLabel, type RangeDisplayRow } from '../lib/startSitRange';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Projected / Low / High for the compared players side by side, with the
@@ -74,13 +74,13 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     dataRow: { borderLeftWidth: 3, borderLeftColor: 'transparent', paddingLeft: spacing.sm },
     nameCol: { flex: 1, minWidth: 0 },
-    num: { width: 44, textAlign: 'right', fontSize: 14.5, color: colors.textPrimary },
-    head: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
+    num: { width: 44, textAlign: 'right', fontSize: FS.bodySm, color: colors.textPrimary },
+    head: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
     proj: { fontWeight: '700' },
-    label: { fontSize: 12.5, color: colors.textTertiary },
-    name: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    label: { fontSize: FS.caption, color: colors.textTertiary },
+    name: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     lean: { gap: 4, alignItems: 'flex-start' },
-    why: { fontSize: 13.5, color: colors.textSecondary },
-    caption: { fontSize: 12.5, color: colors.textTertiary },
+    why: { fontSize: FS.label, color: colors.textSecondary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

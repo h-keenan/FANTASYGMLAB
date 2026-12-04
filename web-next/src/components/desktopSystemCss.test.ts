@@ -53,6 +53,7 @@ describe("desktop system CSS contract", () => {
   });
 
   it("grows hero numerals from 1280 and never changes phone type", () => {
-    expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.hero-numeral \{ font-size: 2\.75rem/);
+    expect(css).toMatch(/@media \(min-width: 1280px\) \{\s*\.hero-numeral \{ font-size: var\(--text-hero\)/);
+    expect(css).toMatch(/--text-hero: 2\.75rem;/);
   });
 });

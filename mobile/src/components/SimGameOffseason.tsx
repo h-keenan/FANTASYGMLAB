@@ -64,6 +64,7 @@ import {
 import { playerSurname } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
+import { FS } from '../theme';
 type Busy = 'start' | 'pick' | 'auto' | 'season' | null;
 
 /**
@@ -199,8 +200,8 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
   return (
     <AccentCard accent={colors.accent} compact>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
-        <AppText style={{ flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{simOffseasonHeading(off)}</AppText>
-        <AppText style={{ fontSize: 12, color: colors.textTertiary }}>
+        <AppText style={{ flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{simOffseasonHeading(off)}</AppText>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>
           Next: season {off.season_no + 1}/{off.seasons} · {off.year}
         </AppText>
       </View>
@@ -225,7 +226,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                 >
                   {step.state === 'done' ? <OffseasonGlyph name="draft" size={14} color={color} /> : <OffseasonGlyph name={step.icon} size={14} color={color} />}
                 </View>
-                <AppText style={{ fontSize: 12, fontWeight: '700', color: step.state === 'todo' ? colors.textTertiary : colors.textPrimary }} importantForAccessibility="no">
+                <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: step.state === 'todo' ? colors.textTertiary : colors.textPrimary }} importantForAccessibility="no">
                   {step.short}
                 </AppText>
               </View>
@@ -322,7 +323,7 @@ function ReviewStage({ off, ctx, years }: { off: SimOffseason; ctx: SimCtx; year
                   onOpen={ctx.openPlayer}
                   trailing={
                     <View style={{ alignItems: 'flex-end' }} testID="mover">
-                      <AppText style={{ fontSize: 15, fontWeight: '800', color: simToneColor(t.tone, colors) }}>
+                      <AppText style={{ fontSize: FS.body, fontWeight: '800', color: simToneColor(t.tone, colors) }}>
                         {t.arrow} {t.delta}
                       </AppText>
                       {t.age ? <AppText style={common.muted}>Age {t.age}</AppText> : null}

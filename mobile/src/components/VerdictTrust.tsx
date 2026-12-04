@@ -11,7 +11,7 @@ import {
   type VerdictAssumptions,
   type VerdictFeedbackReason,
 } from '../lib/verdictTrust';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 type Status = 'idle' | 'choosing' | 'sending' | 'sent' | 'failed';
 
@@ -112,12 +112,12 @@ export default function VerdictTrust({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm, marginTop: spacing.sm },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
-    item: { fontSize: 13.5, color: colors.textTertiary, marginTop: 2 },
-    reportLink: { fontSize: 13.5, fontWeight: '700', color: colors.textTertiary, textDecorationLine: 'underline' },
-    prompt: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    item: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
+    reportLink: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, textDecorationLine: 'underline' },
+    prompt: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     reasons: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border },
-    thanks: { fontSize: 15.5, color: colors.success },
-    error: { fontSize: 13.5, color: colors.danger },
+    thanks: { fontSize: FS.body, color: colors.success },
+    error: { fontSize: FS.label, color: colors.danger },
   });
 }

@@ -58,7 +58,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { useOrbClearance } from '../lib/orbLayout';
 import { setSeenTradeIdeaCount } from '../lib/tradeHubSeen';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 
@@ -722,9 +722,9 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     marginBottom: spacing.sm,
   },
-  gateTitle: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  gateTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   gateBody: {
-    fontSize: 13.5,
+    fontSize: FS.label,
     color: colors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
@@ -736,7 +736,7 @@ function createStyles(colors: ThemeColors) {
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
-  disclaimer: { fontSize: 12.5, color: colors.textTertiary, marginBottom: spacing.md },
+  disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
   viewModeRow: { marginBottom: spacing.md },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },
   loading: { marginVertical: spacing.xl },
@@ -744,7 +744,7 @@ function createStyles(colors: ThemeColors) {
   skeletonCard: { padding: spacing.md },
   skeletonValueBlock: { marginTop: spacing.md },
   postureBlock: { marginBottom: spacing.sm, gap: 2 },
-  postureText: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary },
+  postureText: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20, marginTop: spacing.xl },
   empty: { textAlign: 'center', color: colors.textSecondary, marginTop: spacing.xl, lineHeight: 20 },
   card: { padding: 0, marginBottom: spacing.md },
@@ -775,8 +775,8 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.accentMuted,
     borderColor: colors.accent,
   },
-  summaryValue: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-  summaryLabel: { fontSize: 12, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
+  summaryValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+  summaryLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, textAlign: 'center' },
   positionChipRow: { flexGrow: 0, marginBottom: spacing.md },
   positionChipContent: { gap: spacing.sm, alignItems: 'center' },
   positionChip: {

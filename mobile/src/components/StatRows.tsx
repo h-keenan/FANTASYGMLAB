@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { ordinal, percentileColor } from '../lib/percentile';
 import { COLLAPSE_AFTER, type StatRowModel } from '../lib/statRows';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from './GlassCard';
 import { ProgressFill } from './Motion';
 import { toneColor } from '../lib/verdictToneTheme';
@@ -135,27 +135,27 @@ function createStyles(colors: ThemeColors) {
       marginBottom: spacing.md,
     },
     head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.xs },
-    title: { fontSize: 12.5, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
-    caption: { fontSize: 12.5, color: colors.textTertiary },
+    title: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
     row: { paddingVertical: spacing.sm, gap: 4 },
     rowBorder: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
     top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-    label: { fontSize: 15.5, fontWeight: '600', color: colors.textSecondary },
-    value: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    label: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
+    value: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     barLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     track: { flex: 1, height: 6, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill },
-    pct: { minWidth: 38, textAlign: 'right', fontSize: 13.5, fontWeight: '700' },
-    trend: { fontSize: 13.5 },
-    more: { fontSize: 14.5, fontWeight: '700', color: colors.accent, paddingTop: spacing.xs },
+    pct: { minWidth: 38, textAlign: 'right', fontSize: FS.label, fontWeight: '700' },
+    trend: { fontSize: FS.label },
+    more: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, paddingTop: spacing.xs },
     strip: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
     tileWrap: { flex: 1 },
     tile: {
       flex: 1,
       gap: 2,
     },
-    tileLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary },
-    tileValue: { fontSize: 25, fontWeight: '800', color: colors.textPrimary },
-    tilePct: { fontSize: 13.5, fontWeight: '700' },
+    tileLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary },
+    tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
+    tilePct: { fontSize: FS.label, fontWeight: '700' },
   });
 }

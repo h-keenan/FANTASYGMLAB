@@ -41,7 +41,7 @@ export function SimDynastyStrip({ years }: { years: SimDynastyYear[] }) {
               <span className="text-xs tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
                 {v.record}
               </span>
-              <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
                 {v.finish} · {v.result}
               </span>
             </div>

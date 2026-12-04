@@ -96,7 +96,7 @@ export function TeamSheetFrame({
 function Tile({ label, value }: { label: string; value: string }) {
   return (
     <div className="glass-surface flex flex-col items-center px-1 py-1.5">
-      <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>{label}</span>
+      <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{label}</span>
       <span className="text-sm font-extrabold tabular-nums">{value}</span>
     </div>
   );

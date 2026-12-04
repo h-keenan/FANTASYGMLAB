@@ -84,7 +84,7 @@ export function TeamHeroCompact({ ring, archetype, value, context, chips, league
           const body = (
             <span className="flex flex-col items-center">
               <span className="text-base font-extrabold tabular-nums leading-tight">{chip.value}</span>
-              <span className="text-[0.6875rem] font-semibold" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }}>
                 {chip.label}
               </span>
             </span>
@@ -275,7 +275,7 @@ export function LineupFaces({
                 <button type="button" onClick={() => onOpen(face.player)} aria-label={`${face.player.name ?? "Player"}, ${face.slot}${face.flag ? `, ${face.flag}` : ""}. Open player`} className="lineup-face-btn flex w-full flex-col items-center gap-0.5" style={{ background: "none", border: "none", cursor: "pointer", color: "inherit", padding: 0 }}>
                   <span className="relative inline-flex rounded-full" style={flagged ? { boxShadow: "0 0 0 2px var(--color-warning)" } : undefined}>
                     <PlayerAvatarSlot player={ref(face.player)} tier="card" nonInteractive="the whole tile opens the player" />
-                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1 text-[0.6875rem] font-extrabold leading-4" style={{ background: "var(--color-surface-elevated, var(--color-surface-muted))", color: "var(--color-text-primary)", border: "1px solid var(--color-border)" }}>
+                    <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 rounded-full px-1 text-caption font-extrabold leading-4" style={{ background: "var(--color-surface-elevated, var(--color-surface-muted))", color: "var(--color-text-primary)", border: "1px solid var(--color-border)" }}>
                       {face.slot}
                     </span>
                   </span>

@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export interface PlayerTagSpec {
   key: string;
@@ -49,13 +49,13 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     solidPill: { paddingHorizontal: spacing.sm, paddingVertical: 3, borderRadius: radii.pill },
-    solidText: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3 },
+    solidText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
     outlinePill: {
       paddingHorizontal: spacing.sm,
       paddingVertical: 3,
       borderRadius: radii.pill,
       borderWidth: 1,
     },
-    outlineText: { fontSize: 12.5, fontWeight: '700' },
+    outlineText: { fontSize: FS.caption, fontWeight: '700' },
   });
 }

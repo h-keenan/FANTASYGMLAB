@@ -10,7 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { trackUse } from '../lib/analytics';
 import { GLOSSARY, type GlossaryKey } from '../lib/glossary';
 import { whyEntry, type WhyMetricId } from '../lib/tapForWhyContent';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 export type InfoMarkLegendItem = { label: string; color: string; description: string };
 
@@ -112,10 +112,10 @@ export default function InfoMark({ label, title, lines, metrics, glossary, legen
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     mark: { width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', marginLeft: 6, flexShrink: 0 },
-    glyph: { fontSize: 13, lineHeight: 16, fontWeight: '800', color: colors.textTertiary, includeFontPadding: false, textAlign: 'center' },
+    glyph: { fontSize: FS.label, lineHeight: 16, fontWeight: '800', color: colors.textTertiary, includeFontPadding: false, textAlign: 'center' },
     body: { gap: spacing.md },
     term: { gap: 2 },
-    termTitle: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    sentence: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
+    termTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    sentence: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
   });
 }

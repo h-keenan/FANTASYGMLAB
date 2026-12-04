@@ -11,7 +11,7 @@ import { api } from '../lib/api';
 import { tradeOddsView, type WhatIfTone } from '../lib/gamesPresentation';
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 /**
@@ -103,10 +103,10 @@ export default function TradeOddsEffect({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { marginTop: spacing.sm, gap: 2 },
-    label: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-    headline: { fontSize: 15.5, fontWeight: '700' },
-    title: { fontSize: 14.5, color: colors.textSecondary },
-    caption: { fontSize: 12.5, color: colors.textTertiary },
-    upgrade: { fontSize: 12.5, fontWeight: '700', color: colors.premium },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    headline: { fontSize: FS.body, fontWeight: '700' },
+    title: { fontSize: FS.bodySm, color: colors.textSecondary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
+    upgrade: { fontSize: FS.caption, fontWeight: '700', color: colors.premium },
   });
 }

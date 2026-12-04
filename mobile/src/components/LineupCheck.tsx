@@ -30,7 +30,7 @@ import {
   type LineupTone,
 } from '../lib/commissionerLineups';
 import { queryKeys } from '../lib/queryKeys';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Commissioner "Lineup check" (native twin of web-next/src/components/LineupCheck.tsx): every team's set lineup vs its
@@ -149,13 +149,13 @@ function createStyles(colors: ThemeColors) {
     summaryRow: { flexDirection: 'row', alignItems: 'center' },
     flex: { flex: 1 },
     stack: { gap: spacing.md, marginTop: spacing.lg },
-    body: { fontSize: 15.5, color: colors.textSecondary },
-    teamLink: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
+    body: { fontSize: FS.body, color: colors.textSecondary },
+    teamLink: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
     group: { gap: spacing.xs },
-    groupTitle: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
+    groupTitle: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
     starter: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    starterName: { flex: 1, minWidth: 0, fontSize: 14, color: colors.textPrimary },
-    points: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    starterName: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textPrimary },
+    points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
   });
 }

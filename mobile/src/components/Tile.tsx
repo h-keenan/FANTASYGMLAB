@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { bentoHeight, bentoMinHeight, type BentoMode } from '../lib/todayBento';
 import type { OverviewState } from '../lib/todayOverview';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const DOT_NAME: Record<OverviewState, string> = { ok: 'Handled', act: 'Needs action', muted: 'Unavailable' };
 
@@ -126,11 +126,11 @@ function createStyles(colors: ThemeColors) {
     tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm, overflow: 'hidden' },
     tileLine: { paddingVertical: 0, justifyContent: 'center' },
     quietBody: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
-    quietText: { fontSize: 14, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
-    quietLine: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
+    quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     head: { flexDirection: 'row', alignItems: 'center', height: 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
-    kicker: { flexShrink: 1, fontSize: 12, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
+    kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
     contentWide: { justifyContent: 'center' },
     content: { flex: 1, minHeight: 0, gap: 6, justifyContent: 'flex-start' },
   });

@@ -9,7 +9,7 @@ import Input from './Input';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { ApiError, api } from '../lib/api';
 import { ESPN_COOKIE_STEPS, ESPN_LOGIN_WHY, espnCredentialFailureMessage } from '../lib/leaguePlatform';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Connect an ESPN login (espn_s2 + SWID) so private ESPN leagues can be read.
@@ -151,14 +151,14 @@ export function EspnLoginStatus({ saved, onRemoved }: { saved: boolean; onRemove
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     titleText: { flex: 1 },
-    hint: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 19, marginBottom: spacing.xs },
-    link: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+    hint: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19, marginBottom: spacing.xs },
+    link: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     steps: { marginTop: spacing.sm },
-    kicker: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary, marginTop: spacing.sm, marginBottom: spacing.xs },
-    error: { fontSize: 13.5, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
+    kicker: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary, marginTop: spacing.sm, marginBottom: spacing.xs },
+    error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
     primaryButton: {
       backgroundColor: colors.accent,
       paddingHorizontal: spacing.lg,
@@ -167,7 +167,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       marginTop: spacing.md,
     },
-    primaryText: { fontSize: 15.5, fontWeight: '700', color: colors.onAccent },
+    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
     statusRow: { marginBottom: spacing.sm },
   });
 }

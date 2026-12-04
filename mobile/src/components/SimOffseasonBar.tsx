@@ -13,7 +13,7 @@ import { usePillState } from '../lib/useBottomPillContext.ts';
 import { simTabAfterStageAction, type SimStageAction } from '../lib/simScroll';
 import { simOffseasonCta, simOffseasonStageLabel, simSeasonLabel, type SimOffseason, type SimOffseasonResponse } from '../lib/simGame';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one persistent primary action for every offseason tab (Offseason, Team,
@@ -148,10 +148,10 @@ function createStyles(colors: ThemeColors) {
       elevation: 6,
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    step: { flex: 1, minWidth: 0, fontSize: 12.5, fontWeight: '700', color: colors.textTertiary },
+    step: { flex: 1, minWidth: 0, fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     cta: { flex: 1, minWidth: 0 },
     ctaBlocked: { borderWidth: 1, borderColor: colors.borderStrong ?? colors.border, borderRadius: radii.md },
-    reason: { fontSize: 12, fontWeight: '700', color: colors.warning, textAlign: 'center' },
-    confirm: { fontSize: 14, color: colors.textPrimary },
+    reason: { fontSize: FS.caption, fontWeight: '700', color: colors.warning, textAlign: 'center' },
+    confirm: { fontSize: FS.bodySm, color: colors.textPrimary },
   });
 }

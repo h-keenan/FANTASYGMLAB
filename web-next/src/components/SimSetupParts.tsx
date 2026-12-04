@@ -41,7 +41,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
           </span>
           <div className="min-w-0 flex flex-col">
             <h3 id={`sim-setup-${id}`} className="text-base font-extrabold leading-tight">{card.title}</h3>
-            <p className="text-[13px] leading-snug truncate" style={{ color: "var(--color-accent)" }} data-testid={`sim-setup-summary-${id}`}>{summary}</p>
+            <p className="text-label leading-snug truncate" style={{ color: "var(--color-accent)" }} data-testid={`sim-setup-summary-${id}`}>{summary}</p>
           </div>
         </header>
         {children}
@@ -131,7 +131,7 @@ export function DifficultyTiles({ values, active, onSelect }: { values: SimDiffi
                 {SIM_DIFFICULTY_COPY[value].label}
                 <span className="font-semibold" style={{ color: on ? "var(--color-accent)" : "var(--color-text-secondary)" }}> · {SIM_DIFFICULTY_CARDS[value].tagline}</span>
               </span>
-              <span className="text-[13px] leading-snug" style={HELP_STYLE}>{SIM_DIFFICULTY_CARDS[value].detail}</span>
+              <span className="text-label leading-snug" style={HELP_STYLE}>{SIM_DIFFICULTY_CARDS[value].detail}</span>
             </span>
           </button>
         );
@@ -156,7 +156,7 @@ export function SetupSummaryCard({ headline, chips, detail, testId }: { headline
           {chips.map((chip) => (
             <li
               key={chip}
-              className="text-[13px] font-bold"
+              className="text-label font-bold"
               style={{
                 padding: "4px 12px",
                 borderRadius: "var(--radius-pill)",
@@ -188,7 +188,7 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
               aria-current={on ? "step" : undefined}
               aria-label={simSetupStepLabel(index)}
               onClick={() => onSelect(index)}
-              className="flex w-full min-w-0 items-center justify-center gap-2 text-[13px] font-extrabold"
+              className="flex w-full min-w-0 items-center justify-center gap-2 text-label font-extrabold"
               style={{
                 minHeight: "var(--touch-target-min)",
                 borderRadius: "var(--radius-pill)",
@@ -220,7 +220,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
         borderTop: "1px solid var(--glass-border)",
       }}
     >
-      {warning ? <p className="text-[13px]" role="status" style={{ color: "var(--color-warning)" }}>{warning}</p> : null}
+      {warning ? <p className="text-label" role="status" style={{ color: "var(--color-warning)" }}>{warning}</p> : null}
       <div className="flex items-center gap-2">{children}</div>
     </div>
   );

@@ -40,7 +40,7 @@ import {
 } from '../lib/simGame';
 import { buildReviewShareModel, buildSimReviewSections } from '../lib/simReview';
 import { SIM_REVIEW_COLLAPSED_ON_PHONE, SIM_REVIEW_VIEWS, simReviewViewFor, type SimReviewView } from '../lib/simLayout';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 /** One week's recap: the score lands first, then your starters, the league and what changed. */
@@ -367,10 +367,10 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     score: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: spacing.md },
-    scoreYou: { fontSize: 44, fontWeight: '800' },
-    scoreOpp: { fontSize: 32, fontWeight: '700', color: colors.textSecondary },
+    scoreYou: { fontSize: FS.hero, fontWeight: '800' },
+    scoreOpp: { fontSize: FS.display, fontWeight: '700', color: colors.textSecondary },
     grade: { fontSize: 52, lineHeight: 58, fontWeight: '800' },
   });
 }

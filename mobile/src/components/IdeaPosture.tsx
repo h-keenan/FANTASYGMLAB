@@ -6,7 +6,7 @@ import PostureChip from './PostureChip';
 import ToneBadge from './ToneBadge';
 import type { TradePosture } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 export interface IdeaPostureFields {
   posture?: TradePosture | null;
@@ -41,6 +41,6 @@ export default function IdeaPosture({ idea }: { idea: IdeaPostureFields }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.xs, alignItems: 'flex-start' },
-    note: { fontSize: 13.5, lineHeight: 19, color: colors.textSecondary },
+    note: { fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
   });
 }

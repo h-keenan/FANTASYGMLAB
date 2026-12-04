@@ -39,7 +39,7 @@ export function TodayRooms({ chips, tradeHref }: { chips: TodayRoomChip[]; trade
         style={{ minHeight: "var(--touch-target-min)", color: "inherit" }}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-[0.6875rem] font-extrabold uppercase" style={KICKER_STYLE}>
+          <span className="text-caption font-extrabold uppercase" style={KICKER_STYLE}>
             Position rooms
           </span>
           <span className="flex flex-wrap gap-1.5">

@@ -30,7 +30,7 @@ import {
   type SimPicksResponse,
   type SimTradeAsset,
 } from '../lib/simGame';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * A collapsible block for the dynasty screens: a thin adapter over the shared
@@ -272,8 +272,8 @@ function createStyles(colors: ThemeColors) {
     collapseHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44 },
     collapseText: { flex: 1, minWidth: 0 },
     collapseTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    collapseTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-    collapseSummary: { fontSize: 13, color: colors.textTertiary },
+    collapseTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    collapseSummary: { fontSize: FS.label, color: colors.textTertiary },
     collapseBody: { gap: spacing.xs, paddingTop: spacing.xs },
     pickLine: {
       flexDirection: 'row',
@@ -289,7 +289,7 @@ function createStyles(colors: ThemeColors) {
     pickSelected: { backgroundColor: colors.accentMuted },
     pickMain: { flex: 1, minWidth: 180 },
     pickTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginLeft: 'auto' },
-    groupKicker: { paddingTop: spacing.sm, fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    groupKicker: { paddingTop: spacing.sm, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     generatedChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -302,9 +302,9 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.accent,
       backgroundColor: colors.accentMuted,
     },
-    generatedChipText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.accent },
+    generatedChipText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.accent },
     noticeBody: { gap: spacing.md, paddingBottom: spacing.sm },
-    noticeText: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
-    yearLabel: { paddingTop: spacing.xs, fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    noticeText: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
+    yearLabel: { paddingTop: spacing.xs, fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
   });
 }

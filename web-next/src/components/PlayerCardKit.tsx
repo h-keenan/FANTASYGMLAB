@@ -157,13 +157,13 @@ function NameBlock({ model, size }: { model: PlayerCardModel; size: PlayerCardVa
       <PlayerName
         name={model.name}
 
-        className={`${size === "compact" ? "text-sm" : "text-[13px]"} font-bold leading-tight w-full`}
+        className={`${size === "compact" ? "text-sm" : "text-label"} font-bold leading-tight w-full`}
         style={{ color: "var(--color-text-primary)" }}
       />
       <span className="flex items-center gap-1 flex-wrap min-w-0">
         <PositionBadge position={model.position} />
         {size === "compact" && line ? (
-          <span className="min-w-0 break-words text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+          <span className="min-w-0 break-words text-caption" style={{ color: "var(--color-text-muted)" }}>
             {line}
           </span>
         ) : null}
@@ -191,7 +191,7 @@ function CompactCard({ model, identity, onEdit, editLabel, stats = [], trailing 
             <span className="text-sm font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }}>
               {stat.value}
             </span>
-            <span className="text-[0.6875rem] uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="text-caption uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
               {stat.label}
             </span>
           </span>
@@ -216,7 +216,7 @@ function TileCard({ model, identity, onEdit, editLabel, stats = [], trailing }: 
           <OvrGauge rating={model.overallRating} size="md" />
         </span>
         <NameBlock model={model} size="card" />
-        <span className="text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
           {playerGameLine(model) || model.team || ""}
         </span>
       </Wrap>
@@ -227,7 +227,7 @@ function TileCard({ model, identity, onEdit, editLabel, stats = [], trailing }: 
               <span className="text-sm font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }}>
                 {stat.value}
               </span>
-              <span className="text-[0.6875rem] uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+              <span className="text-caption uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
                 {stat.label}
               </span>
             </span>
@@ -303,7 +303,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
             <PlayerName
               name={model.name}
 
-              className="text-[13px] font-bold leading-tight w-full"
+              className="text-label font-bold leading-tight w-full"
               style={{ color: "var(--color-text-primary)" }}
             />
             <span className={`flex items-center gap-1 flex-wrap min-w-0${mirror ? " sm:justify-end" : ""}`}>
@@ -315,7 +315,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
               <PositionBadge position={model.position} />
               <PlayerStatusChips model={model} />
             </span>
-            <span className="text-[11px] leading-tight break-words w-full" style={{ color: "var(--color-text-muted)" }} data-testid="player-card-game-line">
+            <span className="text-caption leading-tight break-words w-full" style={{ color: "var(--color-text-muted)" }} data-testid="player-card-game-line">
               {[model.team, playerGameLine(model)].filter(Boolean).join(" · ")}
             </span>
           </span>
@@ -333,12 +333,12 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
               {unavailable ? "0.0" : "—"}
             </span>
           )}
-          <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             {head.kind === "pts" ? (model.gameStatus === "final" ? "Final pts" : "Pts") : head.kind === "proj" ? "Proj" : model.bye ? "Bye" : model.out ? "Out" : ""}
           </span>
           {model.projectedFinal != null ? (
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums"
+              className="inline-flex items-center gap-1 text-caption font-bold tabular-nums"
               style={{ color: trend ? trendColor(trend.dir) : "var(--color-text-secondary)" }}
               data-testid="proj-final"
               title={trend ? `${trend.delta > 0 ? "+" : ""}${trend.delta.toFixed(1)} vs pre-game projection` : undefined}
@@ -347,7 +347,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
               Proj final {model.projectedFinal.toFixed(1)}
             </span>
           ) : model.gameStatus === "final" && trend ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold tabular-nums" style={{ color: trendColor(trend.dir) }}>
+            <span className="inline-flex items-center gap-1 text-caption font-bold tabular-nums" style={{ color: trendColor(trend.dir) }}>
               <TrendArrow dir={trend.dir} />
               {trend.delta > 0 ? "+" : ""}
               {trend.delta.toFixed(1)} vs proj
@@ -373,7 +373,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-label={open ? `Hide ${model.name} details` : `Show ${model.name} details`}
-        className="self-start text-[11px] font-bold inline-flex items-center gap-1"
+        className="self-start text-caption font-bold inline-flex items-center gap-1"
         style={{ color: "var(--color-text-muted)" }}
       >
         <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true" style={{ transform: open ? "rotate(180deg)" : undefined }}>

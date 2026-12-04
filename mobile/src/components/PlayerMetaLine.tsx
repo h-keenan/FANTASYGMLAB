@@ -8,6 +8,7 @@ import type { FactTone } from '../lib/playerAnatomy';
 import { fitMetaParts, type MetaPart } from '../lib/playerMetaFit';
 import type { ThemeColors } from '../theme';
 
+import { FS } from '../theme';
 function toneColor(tone: string | undefined, colors: ThemeColors): string | undefined {
   switch (tone as FactTone | undefined) {
     case 'success': return colors.success;
@@ -48,6 +49,6 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
     parts: { flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap' },
-    meta: { fontSize: 12, color: colors.textTertiary, flexShrink: 0 },
+    meta: { fontSize: FS.caption, color: colors.textTertiary, flexShrink: 0 },
   });
 }

@@ -22,7 +22,7 @@ import {
 import { thisWeekTarget } from '../lib/thisWeek';
 import { useFirstRunPrompt } from '../lib/useFirstRunPrompt';
 import StructuredRow from './StructuredRow';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * First-run checklist for a newly created account (mirrors web-next's
@@ -127,13 +127,13 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm },
     hide: { minHeight: 44, justifyContent: 'center' },
-    hideText: { fontSize: 14.5, fontWeight: '700', color: colors.textSecondary },
-    headline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    why: { fontSize: 14.5, color: colors.textSecondary },
+    hideText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+    headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    why: { fontSize: FS.bodySm, color: colors.textSecondary },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.sm },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowText: { flex: 1, minWidth: 0 },
-    mark: { width: 20, fontSize: 17, fontWeight: '700' },
-    arrow: { fontSize: 17, color: colors.accent },
+    mark: { width: 20, fontSize: FS.titleSm, fontWeight: '700' },
+    arrow: { fontSize: FS.titleSm, color: colors.accent },
   });
 }

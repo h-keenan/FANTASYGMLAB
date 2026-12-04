@@ -23,7 +23,7 @@ export function SimDraftEmblem({ name, you = false }: { name: string; you?: bool
   return (
     <span
       aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center text-[0.6875rem] font-extrabold"
+      className="inline-flex shrink-0 items-center justify-center text-caption font-extrabold"
       style={{
         width: 24,
         height: 24,
@@ -110,7 +110,7 @@ export function SimDraftHero({
 
       {!done ? (
         <div className="flex flex-col gap-1">
-          <span className="text-[0.6875rem] font-extrabold uppercase" style={LABEL_STYLE}>Best available</span>
+          <span className="text-caption font-extrabold uppercase" style={LABEL_STYLE}>Best available</span>
           <ul className="flex gap-2 overflow-x-auto" style={{ minHeight: 44 }} aria-label="Best available by position">
             {strip.map(({ pos, player }) => (
               <li key={pos} className="shrink-0">
@@ -126,7 +126,7 @@ export function SimDraftHero({
                   <PositionBadge position={pos} />
                   <span className="flex min-w-0 flex-col leading-tight">
                     {player ? <PlayerName name={player.name} className="text-xs font-bold" /> : <span className="text-xs font-bold">-</span>}
-                    <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>ADP {simFmtValue(player?.adp)}</span>
+                    <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>ADP {simFmtValue(player?.adp)}</span>
                   </span>
                 </button>
               </li>
@@ -136,7 +136,7 @@ export function SimDraftHero({
       ) : null}
 
       <div className="flex flex-col gap-1">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={LABEL_STYLE}>Your needs</span>
+        <span className="text-caption font-extrabold uppercase" style={LABEL_STYLE}>Your needs</span>
         <ul className="flex flex-wrap gap-1.5" aria-label="Roster needs">
           {needs.map((n) => (
             <li key={n.pos} className="flex items-center gap-1" title={n.starters === 0 ? `${n.pos}: no starter slot` : `${n.pos}: ${n.have} of ${n.starters} starters`}>

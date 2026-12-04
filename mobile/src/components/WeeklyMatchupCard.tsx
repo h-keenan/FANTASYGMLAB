@@ -7,7 +7,7 @@ import AppText from './AppText';
 import TeamAvatar from './TeamAvatar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { MatchupResponse } from '../lib/api';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Compact weekly-matchup summary: who you're playing, each side's
@@ -114,8 +114,8 @@ function createStyles(colors: ThemeColors) {
     },
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     cardIcon: { marginRight: spacing.xs },
-    cardLabel: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-    cardHeadline: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    cardLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
     matchupValueRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -125,17 +125,17 @@ function createStyles(colors: ThemeColors) {
     matchupValueSide: { flex: 1 },
     matchupValueSideRight: { alignItems: 'flex-end' },
     matchupAvatar: { borderWidth: 2, marginBottom: spacing.xs },
-    matchupSideLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
-    matchupSideValue: { fontSize: 21, fontWeight: '800', color: colors.textPrimary, marginTop: 2 },
+    matchupSideLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    matchupSideValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary, marginTop: 2 },
     matchupVersus: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '800',
       letterSpacing: 0.8,
       color: colors.textTertiary,
       paddingHorizontal: spacing.sm,
     },
-    matchupEdge: { fontSize: 14.5, fontWeight: '700', marginTop: spacing.md },
-    matchupBasis: { fontSize: 12.5, color: colors.textTertiary, lineHeight: 18, marginTop: spacing.xs },
+    matchupEdge: { fontSize: FS.bodySm, fontWeight: '700', marginTop: spacing.md },
+    matchupBasis: { fontSize: FS.caption, color: colors.textTertiary, lineHeight: 18, marginTop: spacing.xs },
     destButton: {
       marginTop: spacing.md,
       borderWidth: 1.5,
@@ -144,6 +144,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.sm,
       alignItems: 'center',
     },
-    destButtonText: { fontSize: 13.5, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
+    destButtonText: { fontSize: FS.label, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
   });
 }

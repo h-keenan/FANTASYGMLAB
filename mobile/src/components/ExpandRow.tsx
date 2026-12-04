@@ -9,7 +9,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE one-line expandable row (twin of web-next/src/components/ui/ExpandRow.tsx): a leading mark (usually a player
@@ -110,10 +110,10 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     toggle: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: EXPAND_ROW_MIN_HEIGHT },
     text: { flex: 1, minWidth: 0 },
-    title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary },
+    title: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4 },
-    caption: { fontSize: 12.5, color: colors.textTertiary },
-    chevron: { fontSize: 14, color: colors.textTertiary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
+    chevron: { fontSize: FS.bodySm, color: colors.textTertiary },
     body: { gap: spacing.sm, paddingBottom: spacing.sm, paddingTop: spacing.xs },
   });
 }

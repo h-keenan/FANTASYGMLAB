@@ -18,7 +18,7 @@ import {
   type SimGradeInput,
   type SimGradeTone,
 } from '../lib/simGrade';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /** The ramp: green, cyan, gold, orange, red, from existing theme tokens only (twin of web ui/LetterGrade.tsx). */
 function toneColor(tone: SimGradeTone, colors: ThemeColors): string {
@@ -55,12 +55,12 @@ export function LetterGrade({ grade, size = 'sm', testID = 'letter-grade' }: { g
       {size === 'xs' && grade.grade_uncertain ? (
         <AppText style={{ fontSize: spec.font, fontWeight: '800', lineHeight: spec.font + 2, color: colors.textPrimary }} importantForAccessibility="no">
           {grade.grade}
-          <AppText style={{ fontSize: 12, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">?</AppText>
+          <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">?</AppText>
         </AppText>
       ) : (
         <AppText style={{ fontSize: spec.font, fontWeight: '800', lineHeight: spec.font + 2, color: colors.textPrimary }} importantForAccessibility="no">{simGradeText(grade)}</AppText>
       )}
-      {size === 'lg' && range ? <AppText style={{ fontSize: 12, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">{range}</AppText> : null}
+      {size === 'lg' && range ? <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">{range}</AppText> : null}
     </View>
   );
   // The big grade (recap hero) lands with a one-shot pop; list-sized grades stay still.
@@ -79,11 +79,11 @@ export function GradeBar({ attribute }: { attribute: SimAttributeGrade }) {
       style={styles.barRow}
       testID="grade-bar"
     >
-      <AppText style={{ width: 96, fontSize: 12, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">{attribute.label}</AppText>
+      <AppText style={{ width: 96, fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary }} importantForAccessibility="no">{attribute.label}</AppText>
       <View style={[styles.track, { backgroundColor: withAlpha(colors.textTertiary, 0.18) }]}>
         <View style={{ width: `${simGradeFill(attribute.grade)}%`, height: '100%', backgroundColor: color, borderRadius: 999 }} />
       </View>
-      <AppText style={{ width: 36, textAlign: 'right', fontSize: 14, fontWeight: '800', color: colors.textPrimary }} importantForAccessibility="no">{simAttributeText(attribute)}</AppText>
+      <AppText style={{ width: 36, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }} importantForAccessibility="no">{simAttributeText(attribute)}</AppText>
     </View>
   );
 }
@@ -94,16 +94,16 @@ export function GradeLegendSheet({ open, onClose }: { open: boolean; onClose: ()
   return (
     <Sheet open={open} onClose={onClose} title="What the grades mean">
       <View testID="grade-legend">
-        <AppText style={{ fontSize: 12, color: colors.textTertiary, paddingBottom: spacing.sm }}>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary, paddingBottom: spacing.sm }}>
           A grade is the scouts' read of a player against his position, not an exact number: two players can share a grade, and a scout can be off by a step. A "?" means the scouts are unsure (rookies), so the grade could land a step either side.
         </AppText>
         {simGradeLegend().map((row) => (
           <View key={row.grade} style={[styles.legendRow, { borderBottomColor: colors.border }]}>
             <LetterGrade grade={{ grade: row.grade }} testID="legend-grade" />
-            <AppText style={{ flex: 1, fontSize: 14, color: colors.textPrimary }}>{row.meaning}</AppText>
+            <AppText style={{ flex: 1, fontSize: FS.bodySm, color: colors.textPrimary }}>{row.meaning}</AppText>
           </View>
         ))}
-        <AppText style={{ fontSize: 12, color: colors.textTertiary, paddingTop: spacing.sm }}>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary, paddingTop: spacing.sm }}>
           Attribute bars (Production, Volume, Durability and so on) come from usage and history and are graded on their own. They do not add up to the overall.
         </AppText>
       </View>
@@ -118,7 +118,7 @@ export function GradeLegendButton() {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="What the grades mean" style={styles.keyButton}>
-        <AppText style={{ fontSize: 12, fontWeight: '800', color: colors.textTertiary }}>ⓘ Grades</AppText>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>ⓘ Grades</AppText>
       </Pressable>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>
@@ -141,7 +141,7 @@ export function GradeTile({ grade, style }: { grade: SimGradeInput | null | unde
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel={`${simGradeAria(grade)}. What the grades mean`} style={[{ minHeight: 44, alignItems: 'center', justifyContent: 'center', rowGap: 4 }, style]} testID="hero-grade">
         <LetterGrade grade={grade} size="lg" testID="hero-letter-grade" />
-        <AppText style={{ fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary }}>GRADE</AppText>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary }}>GRADE</AppText>
       </Pressable>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>

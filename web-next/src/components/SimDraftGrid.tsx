@@ -31,7 +31,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
                 <th key={t.team_id} className="sticky top-0 z-10 p-1" style={{ width: COL, background: "var(--color-surface)", borderBottom: t.is_you ? "3px solid var(--color-accent)" : "var(--border-width-default) solid var(--color-border)" }}>
                   <span className="flex flex-col items-center gap-0.5">
                     <SimDraftEmblem name={t.name} you={t.is_you} />
-                    <span className="max-w-full break-words leading-tight text-[0.6875rem] font-bold" style={{ color: t.is_you ? "var(--color-accent)" : "var(--color-text-muted)", width: COL - 8 }}>{t.is_you ? "You" : t.name}</span>
+                    <span className="max-w-full break-words leading-tight text-caption font-bold" style={{ color: t.is_you ? "var(--color-accent)" : "var(--color-text-muted)", width: COL - 8 }}>{t.is_you ? "You" : t.name}</span>
                   </span>
                 </th>
               ))}
@@ -40,7 +40,7 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
           <tbody>
             {grid.rows.map((row, i) => (
               <tr key={i}>
-                <th scope="row" className="sticky left-0 z-10 text-[0.6875rem] font-extrabold" style={{ background: "var(--color-surface)", color: "var(--color-text-muted)" }}>R{i + 1}</th>
+                <th scope="row" className="sticky left-0 z-10 text-caption font-extrabold" style={{ background: "var(--color-surface)", color: "var(--color-text-muted)" }}>R{i + 1}</th>
                 {row.map((cell, c) => {
                   const you = grid.teams[c].is_you;
                   const colorVar = cell.pick ? positionColorVar(cell.pick.player.pos) : undefined;
@@ -63,13 +63,13 @@ export function SimDraftGrid({ draft, teams, onOpen }: { draft: SimDraftState; t
                         >
                           <PlayerAvatarSlot player={simPlayerAnatomyRef(cell.pick.player)} tier="dense" nonInteractive="the pick button around it opens the player" />
                           <span className="flex min-w-0 flex-1 flex-col">
-                            <PlayerName name={cell.pick.player.name} className="w-full text-[0.6875rem] font-bold" />
-                            <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>{cell.pick.player.pos} · #{cell.pick.pick_no}</span>
+                            <PlayerName name={cell.pick.player.name} className="w-full text-caption font-bold" />
+                            <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{cell.pick.player.pos} · #{cell.pick.pick_no}</span>
                           </span>
                         </button>
                       ) : (
                         <span
-                          className="flex items-center justify-center text-[0.6875rem] tabular-nums"
+                          className="flex items-center justify-center text-caption tabular-nums"
                           style={{
                             height: 44,
                             borderRadius: 8,

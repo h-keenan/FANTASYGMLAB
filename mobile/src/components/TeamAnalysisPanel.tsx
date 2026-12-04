@@ -7,7 +7,7 @@ import InsightRow from './InsightRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { TeamRanking } from '../lib/api';
 import { formatRank } from '../lib/percentile';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The archetype read under My Team's Team Snapshot tiles (shown when the module is opened): the archetype narrative
@@ -95,7 +95,7 @@ function DetailList({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     explanation: {
-      fontSize: 14.5,
+      fontSize: FS.bodySm,
       color: colors.textSecondary,
       lineHeight: 20,
       marginTop: spacing.md,
@@ -103,18 +103,18 @@ function createStyles(colors: ThemeColors) {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border,
     },
-    ageLine: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs },
+    ageLine: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs },
     ageRank: { fontWeight: '400', color: colors.textTertiary },
     detailGroup: { marginTop: spacing.sm },
     detailLabel: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '700',
       textTransform: 'uppercase',
       letterSpacing: 0.4,
       marginBottom: 2,
     },
     tradeLine: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       color: colors.textTertiary,
       marginTop: spacing.sm,
     },

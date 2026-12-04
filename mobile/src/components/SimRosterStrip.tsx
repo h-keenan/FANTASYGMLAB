@@ -8,7 +8,7 @@ import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftRosterStrip } from '../lib/simDraft';
 import { simHeadshotId, type SimGamePlayer, type SimSlot } from '../lib/simGame';
-import { positionColor, spacing, type ThemeColors } from '../theme';
+import { positionColor, spacing, type ThemeColors, FS } from '../theme';
 
 const AVATAR = 28;
 
@@ -90,19 +90,19 @@ function createStyles(colors: ThemeColors) {
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     needs: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     needChip: { minHeight: 20, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
-    needText: { fontSize: 12, fontWeight: '800' },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
-    bench: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
+    needText: { fontSize: FS.caption, fontWeight: '800' },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    bench: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     slots: { flexDirection: 'row', columnGap: 4 },
     cell: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', gap: 2 },
     empty: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2, borderWidth: 1.5, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
-    plus: { fontSize: 12, fontWeight: '800' },
-    slotLabel: { fontSize: 12, fontWeight: '800' },
+    plus: { fontSize: FS.caption, fontWeight: '800' },
+    slotLabel: { fontSize: FS.caption, fontWeight: '800' },
     full: { gap: spacing.sm },
     group: { gap: 4 },
-    groupHead: { fontSize: 12, fontWeight: '800' },
-    none: { fontSize: 12, color: colors.textTertiary },
+    groupHead: { fontSize: FS.caption, fontWeight: '800' },
+    none: { fontSize: FS.caption, color: colors.textTertiary },
     line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-    name: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    name: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   });
 }

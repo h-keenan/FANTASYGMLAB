@@ -16,7 +16,7 @@ import SectionHeading from '../components/SectionHeading';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PickDetail'>;
@@ -322,7 +322,7 @@ function createStyles(colors: ThemeColors) {
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   header: { alignItems: 'center', marginBottom: spacing.lg },
   heroTitle: {
-    fontSize: 21,
+    fontSize: FS.title,
     fontWeight: '700',
     color: colors.textPrimary,
     marginTop: spacing.sm,
@@ -336,16 +336,16 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: 3,
     marginTop: spacing.xs,
   },
-  heroPillText: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: colors.badgeText },
-  heroScore: { fontSize: 44, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.md },
+  heroPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3, color: colors.badgeText },
+  heroScore: { fontSize: FS.hero, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.md },
   heroScoreLabel: {
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.6,
   },
-  heroRange: { fontSize: 13.5, color: colors.textSecondary, marginTop: spacing.sm },
+  heroRange: { fontSize: FS.label, color: colors.textSecondary, marginTop: spacing.sm },
   card: { padding: spacing.lg, marginBottom: spacing.sm },
   // StatGrid mirrors Player Detail's (this is the pick-side sibling of that
   // screen); SectionHeading itself is the shared component now.
@@ -359,20 +359,20 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.sm,
   },
   statCellLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
     marginBottom: 2,
   },
-  statCellValue: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
+  statCellValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   projectionTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
   projectionSummary: { flex: 1 },
-  projectionRange: { fontSize: 14.5, color: colors.textPrimary, marginTop: 2 },
-  projectionMeta: { fontSize: 12.5, color: colors.textTertiary, marginTop: spacing.xs, lineHeight: 17 },
+  projectionRange: { fontSize: FS.bodySm, color: colors.textPrimary, marginTop: 2 },
+  projectionMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs, lineHeight: 17 },
   buckets: { marginTop: spacing.lg },
   bucketsCaption: {
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '600',
     color: colors.textTertiary,
     textTransform: 'uppercase',
@@ -380,7 +380,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   bucketRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.sm },
-  bucketLabel: { width: 44, fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+  bucketLabel: { width: 44, fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   bucketTrack: {
     flex: 1,
     height: 8,
@@ -392,7 +392,7 @@ function createStyles(colors: ThemeColors) {
   bucketPercent: {
     width: 40,
     textAlign: 'right',
-    fontSize: 13.5,
+    fontSize: FS.label,
     fontWeight: '700',
     color: colors.textPrimary,
   },
@@ -405,7 +405,7 @@ function createStyles(colors: ThemeColors) {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.hairline,
   },
-  horizonText: { flex: 1, fontSize: 13.5, color: colors.textSecondary, lineHeight: 19 },
+  horizonText: { flex: 1, fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
   baseRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -415,15 +415,15 @@ function createStyles(colors: ThemeColors) {
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.hairline,
   },
-  baseLabel: { fontSize: 14.5, fontWeight: '600', color: colors.textSecondary },
-  baseValue: { fontSize: 19.5, fontWeight: '800', color: colors.textPrimary },
+  baseLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+  baseValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
   driverRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm },
   driverText: { flex: 1, paddingRight: spacing.sm },
-  driverLabel: { fontSize: 14.5, fontWeight: '600', color: colors.textPrimary },
-  driverNote: { fontSize: 12.5, color: colors.textTertiary, marginTop: 2, lineHeight: 17 },
+  driverLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
+  driverNote: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2, lineHeight: 17 },
   driverValueBlock: { alignItems: 'flex-end', minWidth: 60 },
-  driverValue: { fontSize: 16.5, fontWeight: '700' },
-  driverDelta: { fontSize: 12, fontWeight: '700', marginTop: 1 },
+  driverValue: { fontSize: FS.bodyLg, fontWeight: '700' },
+  driverDelta: { fontSize: FS.caption, fontWeight: '700', marginTop: 1 },
   resultRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -434,13 +434,13 @@ function createStyles(colors: ThemeColors) {
     borderTopColor: colors.hairline,
   },
   resultLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  resultValue: { fontSize: 23, fontWeight: '800', color: colors.accent },
-  notice: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 21 },
+  resultValue: { fontSize: FS.headline, fontWeight: '800', color: colors.accent },
+  notice: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   });
 }

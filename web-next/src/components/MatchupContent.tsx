@@ -648,7 +648,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
       <div className="flex-1 flex flex-col gap-1.5 min-w-0">
         <span className="flex items-center gap-2">
           <PositionBadge position={move.slot} label={slotLabel} />
-          <span className="text-[11px] font-extrabold uppercase" style={{ color: "var(--color-success)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-success)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Start
           </span>
         </span>

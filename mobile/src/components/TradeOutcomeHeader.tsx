@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing } from '../theme';
+import { radii, spacing, FS } from '../theme';
 
 /**
  * Shared header pieces for the Trade History and Community trade cards
@@ -95,11 +95,11 @@ export function NetEdgeBar({
 const styles = StyleSheet.create({
   pair: { flexDirection: 'row', alignItems: 'center' },
   dot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-  dotText: { fontSize: 13.5, fontWeight: '800' },
+  dotText: { fontSize: FS.label, fontWeight: '800' },
   barWrap: { gap: spacing.xs },
   track: { height: 6, borderRadius: radii.pill, overflow: 'hidden' },
   fill: { position: 'absolute', top: 0, bottom: 0 },
   mid: { position: 'absolute', top: 0, bottom: 0, left: '50%', width: 2, marginLeft: -1 },
   labels: { flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 12.5 },
+  label: { fontSize: FS.caption },
 });

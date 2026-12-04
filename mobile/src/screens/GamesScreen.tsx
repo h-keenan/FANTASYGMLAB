@@ -50,7 +50,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { percentileColor } from '../lib/percentile';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { PAGE_TOP_GAP, radii, spacing, type ThemeColors } from '../theme';
+import { PAGE_TOP_GAP, radii, spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from '../components/GlassCard';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Games'>;
@@ -520,7 +520,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background },
     content: { paddingHorizontal: spacing.lg, paddingTop: PAGE_TOP_GAP, paddingBottom: spacing.lg },
-    note: { fontSize: 12.5, color: colors.textTertiary },
+    note: { fontSize: FS.caption, color: colors.textTertiary },
     section: { gap: spacing.md },
     flex: { flex: 1 },
     card: {
@@ -532,20 +532,20 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.sm,
     },
     pickCard: { gap: spacing.xs, padding: spacing.xs },
-    bigOdds: { fontSize: 37, fontWeight: '800' },
+    bigOdds: { fontSize: FS.display, fontWeight: '800' },
     alignEnd: { alignItems: 'flex-end', gap: 4 },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    label: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
-    muted: { fontSize: 13.5, color: colors.textSecondary },
-    body: { fontSize: 15.5, color: colors.textPrimary },
-    factor: { fontSize: 13.5, color: colors.textPrimary },
-    error: { fontSize: 13.5, color: colors.danger },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
+    body: { fontSize: FS.body, color: colors.textPrimary },
+    factor: { fontSize: FS.label, color: colors.textPrimary },
+    error: { fontSize: FS.label, color: colors.danger },
     teamRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
     teamRowMine: { backgroundColor: colors.badgeBackground },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    rank: { width: 24, textAlign: 'center', fontSize: 14.5, fontWeight: '800', color: colors.textTertiary },
-    teamName: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
-    metric: { fontSize: 16.5, fontWeight: '800' },
+    rank: { width: 24, textAlign: 'center', fontSize: FS.bodySm, fontWeight: '800', color: colors.textTertiary },
+    teamName: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
+    metric: { fontSize: FS.bodyLg, fontWeight: '800' },
     // One card per matchup, both teams on ONE row (the shared matchup-row style): no inner bordered boxes; the picked team is a tint.
     pickRow: { flexDirection: 'row', gap: spacing.xs },
     pickTeam: {
@@ -560,7 +560,7 @@ function createStyles(colors: ThemeColors) {
     },
     pickTeamOn: { backgroundColor: colors.badgeBackground },
     pickText: { flex: 1, minWidth: 0 },
-    pickName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    pickPoints: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+    pickName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    pickPoints: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
   });
 }

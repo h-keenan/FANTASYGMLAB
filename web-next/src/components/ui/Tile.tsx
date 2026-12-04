@@ -77,7 +77,7 @@ export function Tile({
       <button type="button" onClick={onToggle} aria-expanded={expanded} aria-controls={controls} aria-label={label ?? kicker} data-testid={testId ? `${testId}-toggle` : undefined} className="absolute inset-0 h-full w-full" style={{ background: "transparent", border: 0, borderRadius: "inherit" }} />
     ) : null;
   const kickerEl = (
-    <span className="truncate text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+    <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
       {kicker}
     </span>
   );

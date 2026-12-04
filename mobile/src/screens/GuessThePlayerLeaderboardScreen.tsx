@@ -19,7 +19,7 @@ import { api, type GuessThePlayerLeaderboardEntry, type GuessThePlayerLeaderboar
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GuessThePlayerLeaderboard'>;
@@ -172,11 +172,11 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 56 },
     rowMine: { backgroundColor: colors.badgeBackground },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    rank: { width: 32, textAlign: 'center', fontSize: 16.5, fontWeight: '800', color: colors.textTertiary },
+    rank: { width: 32, textAlign: 'center', fontSize: FS.bodyLg, fontWeight: '800', color: colors.textTertiary },
     nameWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    name: { flexShrink: 1, fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    name: { flexShrink: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     right: { alignItems: 'flex-end' },
-    streak: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary },
-    muted: { fontSize: 13.5, fontWeight: '400', color: colors.textTertiary },
+    streak: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    muted: { fontSize: FS.label, fontWeight: '400', color: colors.textTertiary },
   });
 }

@@ -20,7 +20,7 @@ import { headlinePoints, playerCardAriaLabel, playerGameStatusLine, playerStatus
 import { probabilityColor } from '../lib/verdictToneTheme';
 import { marginNowLabel } from '../lib/matchupModules';
 import { percentWord } from '../lib/verdictTone';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -206,10 +206,10 @@ function CompactSide({
             </AppText>
           ) : null}
           {flag ? <AppText style={[styles.statusText, { color: dotColor(colors, flag.tone) }]}>{flag.kind === 'doubtful' ? 'D' : 'Q'}</AppText> : null}
-          {gameLine ? <AppText style={[styles.statusText, { fontSize: 12, color: colors.textSecondary }]} testID="compact-game-line">{gameLine}</AppText> : null}
+          {gameLine ? <AppText style={[styles.statusText, { fontSize: FS.caption, color: colors.textSecondary }]} testID="compact-game-line">{gameLine}</AppText> : null}
         </View>
         {live && expanded && card.statLine ? (
-          <AppText style={[styles.statusText, { fontSize: 12, color: colors.textTertiary, textAlign: mirror ? 'right' : 'left' }]} testID="compact-stat-line">
+          <AppText style={[styles.statusText, { fontSize: FS.caption, color: colors.textTertiary, textAlign: mirror ? 'right' : 'left' }]} testID="compact-stat-line">
             {card.statLine}
           </AppText>
         ) : null}
@@ -393,10 +393,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     flex: { flex: 1, minWidth: 0 },
     headerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    teamName: { fontSize: 12.5, fontWeight: '700' },
-    total: { fontSize: 28, fontWeight: '800', lineHeight: 32, color: colors.textPrimary },
-    sub: { fontSize: 12.5, color: colors.textTertiary },
-    winPct: { fontSize: 13.5, fontWeight: '800' },
+    teamName: { fontSize: FS.caption, fontWeight: '700' },
+    total: { fontSize: FS.headline, fontWeight: '800', lineHeight: 32, color: colors.textPrimary },
+    sub: { fontSize: FS.caption, color: colors.textTertiary },
+    winPct: { fontSize: FS.label, fontWeight: '800' },
     slotRow: {
       gap: 6,
       padding: 2,
@@ -407,17 +407,17 @@ function createStyles(colors: ThemeColors) {
     compactGrid: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     compactCenter: { width: 52, alignItems: 'center', gap: 4 },
     side: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4, paddingHorizontal: 3, borderRadius: radii.md },
-    sideName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
-    sidePoints: { fontSize: 17, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    sideName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
+    sidePoints: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     statusRow: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-    statusText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+    statusText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    empty: { fontSize: 12.5, fontStyle: 'italic', color: colors.textTertiary },
-    leadSmall: { fontSize: 12, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    empty: { fontSize: FS.caption, fontStyle: 'italic', color: colors.textTertiary },
+    leadSmall: { fontSize: FS.caption, fontWeight: '800', fontVariant: ['tabular-nums'] },
     legend: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, alignItems: 'center' },
     center: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4 },
     barTrack: { flex: 1, height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
     barFill: { height: '100%', backgroundColor: colors.successBright },
-    lead: { fontSize: 12.5, fontWeight: '800', minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    lead: { fontSize: FS.caption, fontWeight: '800', minWidth: 44, textAlign: 'right', fontVariant: ['tabular-nums'] },
   });
 }

@@ -5,6 +5,7 @@ import AppText from './AppText';
 import SimGlyph from './SimGlyph';
 import { useThemeMode } from '../context/ThemeModeContext';
 
+import { FS } from '../theme';
 /**
  * A compact, dismissible warning for the trade builder: a small amber alert glyph, plain text, and Dismiss. Amber is only the glyph (this
  * is a true warning); the words stay in the normal text colour. A new message re-shows it. Twin of web-next/src/components/SimTradeWarning.tsx.
@@ -14,8 +15,8 @@ export default function SimTradeWarning({ message }: { message: string }) {
   const styles = useMemo(
     () => StyleSheet.create({
       box: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderRadius: 10, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 10, paddingVertical: 8 },
-      text: { flex: 1, fontSize: 13, color: colors.textPrimary },
-      dismiss: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
+      text: { flex: 1, fontSize: FS.label, color: colors.textPrimary },
+      dismiss: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     }),
     [colors],
   );

@@ -6,7 +6,7 @@ import AppText from './AppText';
 import { Presence } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { UNDO_TOAST_MS } from '../lib/confirmInPlace';
-import { radii, shadows, spacing, type ThemeColors } from '../theme';
+import { radii, shadows, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Twin of web-next's components/ui/UndoToast.tsx. The low-stakes alternative
@@ -135,8 +135,8 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.backgroundElevated,
       ...shadows.resting,
     },
-    text: { flexShrink: 1, fontSize: 14, fontWeight: '600', color: colors.textPrimary, paddingVertical: spacing.sm },
+    text: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, paddingVertical: spacing.sm },
     undo: { minHeight: 44, paddingHorizontal: spacing.md, alignItems: 'center', justifyContent: 'center' },
-    undoText: { fontSize: 14, fontWeight: '800', color: colors.accent },
+    undoText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
   });
 }

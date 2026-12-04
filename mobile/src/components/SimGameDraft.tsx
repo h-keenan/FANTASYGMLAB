@@ -44,7 +44,7 @@ import {
   type SimDraftState,
   type SimGamePlayer,
 } from '../lib/simGame';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -524,10 +524,10 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     autoButton: { alignSelf: 'flex-start' },
     queueChip: { minHeight: 24, paddingHorizontal: 8, borderRadius: 12, justifyContent: 'center', backgroundColor: colors.glassInput },
-    queueChipText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+    queueChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     needs: { flexDirection: 'row', gap: spacing.sm },
     need: {
       flex: 1,
@@ -538,6 +538,6 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,
     },
-    needValue: { fontSize: 16, fontWeight: '800' },
+    needValue: { fontSize: FS.bodyLg, fontWeight: '800' },
   });
 }

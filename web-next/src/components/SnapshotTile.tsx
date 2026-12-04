@@ -102,15 +102,15 @@ export function SnapshotTile({
         style={tone === "premium" ? { borderColor: "var(--color-accent)" } : undefined}
         data-dense-tile=""
       >
-        <span data-tile-label="" className="flex max-w-full items-center gap-0.5 text-[0.6875rem] leading-tight" style={{ color: "var(--color-text-muted)" }}>
+        <span data-tile-label="" className="flex max-w-full items-center gap-0.5 text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>
           <span className="truncate">{label}</span>
         </span>
         <span className="flex max-w-full items-baseline justify-center gap-1 whitespace-nowrap tabular-nums leading-none">
-          <span style={{ font: "var(--type-primary-metric)", fontSize: "1rem", color: tone === "risk" ? "var(--color-warning)" : tone === "positive" ? "var(--color-success)" : "var(--color-text-primary)" }}>
+          <span style={{ font: "var(--type-primary-metric)", fontSize: "var(--text-body-lg)", color: tone === "risk" ? "var(--color-warning)" : tone === "positive" ? "var(--color-success)" : "var(--color-text-primary)" }}>
             <Money>{value}</Money>
           </span>
           {note ? (
-            <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>
+            <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
               <Money>{note}</Money>
             </span>
           ) : null}
@@ -134,7 +134,7 @@ export function SnapshotTile({
     >
       <span
         data-tile-label=""
-        className={compact ? "flex flex-col items-center gap-0.5 text-[0.6875rem] leading-tight text-center min-w-0 max-w-full" + (reserveLabelLines ? " min-h-[3.25rem]" : "") : "flex items-center gap-1 text-xs"}
+        className={compact ? "flex flex-col items-center gap-0.5 text-caption leading-tight text-center min-w-0 max-w-full" + (reserveLabelLines ? " min-h-[3.25rem]" : "") : "flex items-center gap-1 text-xs"}
         style={{ color: "var(--color-text-muted)" }}
       >
         {glyph ? (

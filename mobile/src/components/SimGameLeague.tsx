@@ -35,7 +35,7 @@ import { Hero } from './ModuleTemplates';
 import { simStandingHero } from '../lib/simSummaries';
 import { simMatchupMargin, simMatchupStatus, simPreview, simScoreboardLabel } from '../lib/simLayout';
 import { useSimLeagueRosters } from '../lib/useSimLeagueRosters';
-import { spacing } from '../theme';
+import { spacing, FS } from '../theme';
 import { PresenceSwap } from './Presence';
 import { RankChip, ReorderRow } from './Motion';
 import { MAX_FLIP_ROWS, staggerDelay } from '../lib/motion';
@@ -68,12 +68,12 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
                 cut ? { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success } : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
               ]}
             >
-              <AppText style={{ width: 20, fontSize: 12.5, fontWeight: '800', color: inPlayoffs ? colors.success : colors.textTertiary }}>{row.rank ?? index + 1}</AppText>
+              <AppText style={{ width: 20, fontSize: FS.caption, fontWeight: '800', color: inPlayoffs ? colors.success : colors.textTertiary }}>{row.rank ?? index + 1}</AppText>
               <View style={[common.grow, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
                 <SimTeamLink teamId={row.team_id} name={row.name} isYou={row.is_you} size='chip' bold={row.is_you} />
                 <RankChip rank={row.rank ?? index + 1} />
               </View>
-              <AppText style={{ fontSize: 12.5, fontWeight: '700', color: simToneColor(simStreakTone(row.streak ?? ''), colors) }}>{row.streak ?? ''}</AppText>
+              <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: simToneColor(simStreakTone(row.streak ?? ''), colors) }}>{row.streak ?? ''}</AppText>
               <AppText style={[common.bodyStrong, { width: 48, textAlign: 'right' }]}>{simFmtRecord(row)}</AppText>
             </View>
             </ReorderRow>
@@ -100,15 +100,15 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
   const team = (t: ReturnType<typeof side>) => (
     <View style={{ flex: 1, minWidth: 0, alignItems: 'center', gap: 4, opacity: t.lost ? 0.7 : 1 }}>
       <SimTeamLogo name={names[t.id] ?? 'Team'} size='row' />
-      <AppText numberOfLines={2} style={{ fontSize: 12, textAlign: 'center', fontWeight: t.won ? '800' : '600', color: colors.textPrimary }}>{names[t.id] ?? 'Team'}</AppText>
+      <AppText numberOfLines={2} style={{ fontSize: FS.caption, textAlign: 'center', fontWeight: t.won ? '800' : '600', color: colors.textPrimary }}>{names[t.id] ?? 'Team'}</AppText>
       {t.id === youId ? <ToneBadge label="YOU" color={colors.accent} size="xs" /> : null}
     </View>
   );
   const score = (t: ReturnType<typeof side>) => (
     t.pts == null ? (
-      <AppText style={{ fontSize: 20, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
+      <AppText style={{ fontSize: FS.title, fontWeight: '600', color: colors.textPrimary }}>-</AppText>
     ) : (
-      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: 20, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
+      <CountUp value={t.pts} render={(text) => <AppText style={{ fontSize: FS.title, fontWeight: t.won ? '900' : '600', color: t.won ? colors.success : t.lost ? colors.textTertiary : colors.textPrimary }}>{text}</AppText>} />
     )
   );
   return (
@@ -129,7 +129,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
               <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: status.tone === 'success' ? colors.success : colors.textTertiary }} />
-              <AppText style={{ fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: status.tone === 'success' ? colors.success : colors.textTertiary }}>{status.label}</AppText>
+              <AppText style={{ fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: status.tone === 'success' ? colors.success : colors.textTertiary }}>{status.label}</AppText>
             </View>
           </View>
           {team(right)}
@@ -156,7 +156,7 @@ function SimMatchupSheet({ g, names, youId, week, label, onClose }: { g: SimReca
             <View style={common.grow}>
               <SimTeamLink teamId={id} name={names[id] ?? 'Team'} isYou={id === youId} size='row' bold={g.winner === id} />
             </View>
-            <AppText style={{ fontSize: 22, fontWeight: g.winner === id ? '900' : '600', color: g.winner === id ? colors.success : colors.textPrimary }}>{pts == null ? '-' : simFmtPts(pts)}</AppText>
+            <AppText style={{ fontSize: FS.title, fontWeight: g.winner === id ? '900' : '600', color: g.winner === id ? colors.success : colors.textPrimary }}>{pts == null ? '-' : simFmtPts(pts)}</AppText>
           </View>
         ))}
         <AppText style={common.bodyStrong}>{simMatchupMargin(g, names)}</AppText>

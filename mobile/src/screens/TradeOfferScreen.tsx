@@ -22,7 +22,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
 import { offerPrefillFrom } from '../lib/tradeOffer';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TradeOffer'>;
@@ -180,11 +180,11 @@ function createStyles(colors: ThemeColors) {
     center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
     pad: { paddingHorizontal: spacing.lg },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
-    headline: { fontSize: 15.5, color: colors.textSecondary },
+    headline: { fontSize: FS.body, color: colors.textSecondary },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    offerTitle: { flex: 1, fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
-    priceNote: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
-    why: { fontSize: 14.5, lineHeight: 21, color: colors.textSecondary },
-    acceptReason: { fontSize: 13.5, color: colors.textTertiary },
+    offerTitle: { flex: 1, fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    priceNote: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    why: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary },
+    acceptReason: { fontSize: FS.label, color: colors.textTertiary },
   });
 }

@@ -71,7 +71,7 @@ function DropPlayerLine({
       <span className="flex items-center gap-1.5 flex-wrap">
         <span className="sr-only">{effect}</span>
         {swap ? (
-          <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
             Whole swap
           </span>
         ) : null}
@@ -207,7 +207,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
       </div>
       )}
       <div className="flex items-center gap-1.5 flex-wrap" data-testid="swap-effect" aria-label={`Whole swap: ${effectSentence}`}>
-        <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
           Swap
         </span>
         {pills.map((pill) => (
@@ -245,7 +245,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
       </Collapse>
       {others.length > 0 ? (
         <div className="flex flex-col gap-1.5 pt-2" data-testid="swap-alternatives" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-          <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
             Or cut instead
           </span>
           <div className="flex gap-2 flex-wrap">

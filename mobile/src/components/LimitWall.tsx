@@ -11,7 +11,7 @@ import PremiumGlow from './PremiumGlow';
 import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 /**
@@ -57,9 +57,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { borderWidth: 1, borderColor: colors.premium },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    title: { flex: 1, fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    body: { fontSize: 13.5, color: colors.textPrimary, lineHeight: 18 },
-    pro: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    title: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    body: { fontSize: FS.label, color: colors.textPrimary, lineHeight: 18 },
+    pro: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     button: { alignSelf: 'flex-start' },
   });
 }

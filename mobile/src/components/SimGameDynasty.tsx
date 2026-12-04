@@ -16,7 +16,7 @@ import {
   type SimDynastyYear,
   type SimDynastyYearView,
 } from '../lib/simGame';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * A small per-year strip: one cell per finished season with the year, record
@@ -126,7 +126,7 @@ export function SimDynastyResult({ summary, onNewGame, onHub }: { summary: SimDy
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     strip: { gap: spacing.sm, paddingBottom: spacing.xs },
     cell: {
       minWidth: 96,
@@ -140,12 +140,12 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
     },
     cellTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    cellYear: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-    cellRecord: { fontSize: 13, color: colors.textSecondary },
-    cellMeta: { fontSize: 12, color: colors.textTertiary },
+    cellYear: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
+    cellRecord: { fontSize: FS.label, color: colors.textSecondary },
+    cellMeta: { fontSize: FS.caption, color: colors.textTertiary },
     facts: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md },
     fact: { width: '50%', paddingRight: spacing.sm },
-    factLabel: { fontSize: 12, color: colors.textTertiary },
-    factValue: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    factLabel: { fontSize: FS.caption, color: colors.textTertiary },
+    factValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
   });
 }

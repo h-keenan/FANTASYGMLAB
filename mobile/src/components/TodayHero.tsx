@@ -11,7 +11,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardItem, ThisWeek, ThisWeekRow } from '../lib/api';
 import { thisWeekTarget, thisWeekToneKey } from '../lib/thisWeek';
 import { buildTodayPlan, todayTitle } from '../lib/todayPlan';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Dashboard's one hero module: "Today" (mirrors web-next's TodayModule).
@@ -148,16 +148,16 @@ export default function TodayHero({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm },
-    headline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    why: { fontSize: 14.5, color: colors.textSecondary },
+    headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    why: { fontSize: FS.bodySm, color: colors.textSecondary },
     cta: { alignSelf: 'flex-start', paddingVertical: spacing.sm },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.sm },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowBadge: { width: 88, alignItems: 'flex-start' },
     rowText: { flex: 1, minWidth: 0 },
-    arrow: { fontSize: 17, color: colors.accent },
+    arrow: { fontSize: FS.titleSm, color: colors.accent },
     laterLabel: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '700',
       letterSpacing: 0.5,
       textTransform: 'uppercase',

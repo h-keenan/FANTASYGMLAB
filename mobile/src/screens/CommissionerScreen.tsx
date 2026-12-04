@@ -52,7 +52,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Commissioner'>;
@@ -527,13 +527,13 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.md },
     flex: { flex: 1 },
     cardHead: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
-    teamLink: { fontSize: 14, fontWeight: '800', color: colors.accent },
-    teamName: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: 15.5, color: colors.textSecondary },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
-    link: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    teamLink: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
+    teamName: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.body, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bullets: { gap: spacing.xs },
-    bulletsTitle: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
+    bulletsTitle: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
     cardHeadCenter: { alignItems: 'center' },
     summaryRow: { flexDirection: 'row', alignItems: 'center' },
     tileRow: { flexDirection: 'row', gap: spacing.sm },
@@ -554,6 +554,6 @@ function createStyles(colors: ThemeColors) {
       borderRadius: 6,
     },
     barCol: { flex: 1, alignItems: 'center', gap: 2 },
-    barLabel: { fontSize: 12, color: colors.textTertiary },
+    barLabel: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

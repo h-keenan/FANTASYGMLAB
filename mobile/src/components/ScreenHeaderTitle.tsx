@@ -5,6 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { ThemeColors } from '../theme';
 
+import { FS } from '../theme';
 /**
  * Two-line centered header title: screen name on top, league name (small,
  * muted, uppercase) beneath. Replaces the old "Screen — League Name" single
@@ -38,9 +39,9 @@ export default function ScreenHeaderTitle({ screen, league }: { screen: string; 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { alignItems: 'center', maxWidth: 220 },
-    screen: { fontSize: 18, fontWeight: '600', color: colors.textPrimary },
+    screen: { fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary },
     league: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '600',
       color: colors.textSecondary,
       letterSpacing: 0.8,

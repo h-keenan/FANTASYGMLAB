@@ -7,6 +7,7 @@ import { COUNT_MS, EASE, MOTION_MS, PROGRESS_MS, RANK_CHIP_MS, SPRING, confettiA
 import { haptic } from '../lib/haptic';
 import { useReducedMotion } from '../lib/useMotion';
 
+import { FS } from '../theme';
 const easeOut = Easing.bezier(...EASE.out);
 
 /**
@@ -165,7 +166,7 @@ export function RankChip({ rank }: { rank: number | null | undefined }) {
       accessibilityLabel={`${chip.dir === 'up' ? 'Up' : 'Down'} ${chip.by}`}
       style={{ opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }], paddingHorizontal: 5, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.backgroundElevated }}
     >
-      <Animated.Text style={{ color: tone, fontSize: 12, fontWeight: '800' }}>{chip.dir === 'up' ? '▲' : '▼'}{chip.by}</Animated.Text>
+      <Animated.Text style={{ color: tone, fontSize: FS.caption, fontWeight: '800' }}>{chip.dir === 'up' ? '▲' : '▼'}{chip.by}</Animated.Text>
     </Animated.View>
   );
 }
@@ -187,7 +188,7 @@ export function PulseChip({ label }: { label: string }) {
       accessibilityLabel={label}
       style={{ opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }], paddingHorizontal: 6, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.backgroundElevated }}
     >
-      <Animated.Text style={{ color: colors.accent, fontSize: 12, fontWeight: '800' }}>{label}</Animated.Text>
+      <Animated.Text style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800' }}>{label}</Animated.Text>
     </Animated.View>
   );
 }

@@ -7,7 +7,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { BACK_ONLINE_TEXT, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
 import { isOffline, setOffline, subscribeConnectivity } from '../lib/connectivity';
 import { env } from '../lib/env';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 const RECOVERY_POLL_MS = 10_000;
 
@@ -65,6 +65,6 @@ function createStyles(colors: ThemeColors) {
     bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 999, paddingBottom: spacing.xs, paddingHorizontal: spacing.lg, borderBottomWidth: 1 },
     offline: { backgroundColor: colors.surface, borderBottomColor: colors.warning },
     online: { backgroundColor: colors.surface, borderBottomColor: colors.success },
-    text: { fontSize: 12.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    text: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   });
 }

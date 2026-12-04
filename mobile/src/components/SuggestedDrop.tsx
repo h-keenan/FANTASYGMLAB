@@ -21,7 +21,7 @@ import {
   valueEffectText,
   weakestSlotText,
 } from '../lib/dropsPresentation';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -462,11 +462,11 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     headRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     badge: { borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-    badgeText: { fontSize: 12.5, fontWeight: '700' },
-    headline: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    body: { fontSize: 13.5, lineHeight: 19, color: colors.textSecondary },
+    badgeText: { fontSize: FS.caption, fontWeight: '700' },
+    headline: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    body: { fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
     playerLine: { gap: 4 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
     pillRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexWrap: 'wrap' },
@@ -483,7 +483,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.pill,
       backgroundColor: colors.accentSoft,
     },
-    reasonChipText: { flexShrink: 1, fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+    reasonChipText: { flexShrink: 1, fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     altChip: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -496,12 +496,12 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border,
     },
-    playerName: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: 12.5, fontWeight: '600', color: colors.textTertiary },
-    reason: { fontSize: 13.5, lineHeight: 18, color: colors.textSecondary, paddingLeft: spacing.sm },
-    effect: { fontSize: 12.5, color: colors.textTertiary },
+    playerName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
+    reason: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary, paddingLeft: spacing.sm },
+    effect: { fontSize: FS.caption, color: colors.textTertiary },
     alts: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     listBox: { gap: spacing.md, padding: spacing.md, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
-    lock: { fontSize: 13.5, fontWeight: '700', color: colors.premium },
+    lock: { fontSize: FS.label, fontWeight: '700', color: colors.premium },
   });
 }

@@ -30,7 +30,7 @@ import { formatRank, percentileColor, percentileFromRank } from '../lib/percenti
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from '../components/ErrorState';
@@ -422,7 +422,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
   },
   snapshotHeaderRow: { gap: spacing.xs, marginBottom: spacing.sm },
-  recordLabel: { fontSize: 14.5, fontWeight: '600', color: colors.textSecondary },
+  recordLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
   outlookRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   outlookBadge: {
     alignSelf: 'flex-start',
@@ -431,17 +431,17 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
-  outlookBadgeText: { fontSize: 12.5, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
+  outlookBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
   strategyPill: {
     backgroundColor: colors.badgeBackground,
     borderRadius: radii.pill,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
   },
-  strategyPillText: { fontSize: 12.5, fontWeight: '700', color: colors.badgeText },
+  strategyPillText: { fontSize: FS.caption, fontWeight: '700', color: colors.badgeText },
   metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   archetypeExplanation: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     color: colors.textSecondary,
     lineHeight: 20,
     marginTop: spacing.md,
@@ -451,15 +451,15 @@ function createStyles(colors: ThemeColors) {
   },
   detailListGroup: { gap: 2, marginTop: spacing.sm },
   detailListLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     fontWeight: '700',
     textTransform: 'uppercase',
     letterSpacing: 0.4,
     marginBottom: 2,
   },
-  detailListItem: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
+  detailListItem: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
   sectionLabel: {
-    fontSize: 13.5,
+    fontSize: FS.label,
     fontWeight: '700',
     color: colors.textTertiary,
     textTransform: 'uppercase',
@@ -469,7 +469,7 @@ function createStyles(colors: ThemeColors) {
   },
   positionGroup: { marginBottom: spacing.md },
   positionLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
     letterSpacing: 0.4,

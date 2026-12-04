@@ -28,7 +28,7 @@ import {
   type LeaguesGlanceResponse,
 } from '../lib/leaguesGlance';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from './ErrorState';
 
@@ -322,7 +322,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { marginBottom: spacing.xl, gap: spacing.sm },
     sectionTitle: {
-      fontSize: 14.5,
+      fontSize: FS.bodySm,
       fontWeight: '700',
       color: colors.textSecondary,
       textTransform: 'uppercase',
@@ -345,12 +345,12 @@ function createStyles(colors: ThemeColors) {
     cardCompact: { flex: 1, minWidth: 0, paddingBottom: spacing.xs },
     cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingBottom: spacing.xs },
     identity: { flex: 1, minWidth: 0 },
-    leagueName: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
-    teamName: { fontSize: 13.5, color: colors.textSecondary, marginTop: 1 },
+    leagueName: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    teamName: { fontSize: FS.label, color: colors.textSecondary, marginTop: 1 },
     recordRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, marginTop: spacing.xs },
-    recordValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-    recordMeta: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
-    playoffStatus: { fontSize: 12.5, fontWeight: '600', color: colors.accentSoft, marginTop: 2 },
+    recordValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+    recordMeta: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+    playoffStatus: { fontSize: FS.caption, fontWeight: '600', color: colors.accentSoft, marginTop: 2 },
     newsBadge: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -359,9 +359,9 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 3,
       borderRadius: radii.pill,
     },
-    newsBadgeText: { fontSize: 13.5, fontWeight: '700' },
-    emptyModules: { fontSize: 13.5, color: colors.textSecondary, paddingVertical: spacing.md },
-    errorText: { fontSize: 13.5, color: colors.textSecondary, paddingHorizontal: spacing.sm },
+    newsBadgeText: { fontSize: FS.label, fontWeight: '700' },
+    emptyModules: { fontSize: FS.label, color: colors.textSecondary, paddingVertical: spacing.md },
+    errorText: { fontSize: FS.label, color: colors.textSecondary, paddingHorizontal: spacing.sm },
     failedNote: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -370,11 +370,11 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       padding: spacing.sm,
     },
-    failedNoteText: { flex: 1, fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    failedNoteText: { flex: 1, fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     skeletonGap: { marginTop: spacing.sm, marginBottom: spacing.xs },
     teaser: { opacity: 0.45 },
     teaserRow: { paddingVertical: spacing.sm, gap: spacing.xs },
-    teaserLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
+    teaserLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
     teaserBar: { height: 10, width: '80%', borderRadius: radii.sm, backgroundColor: colors.backgroundElevated },
   });
 }

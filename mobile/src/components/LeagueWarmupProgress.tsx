@@ -6,7 +6,7 @@ import AppText from './AppText';
 import { api } from '../lib/api';
 import { followLeagueWarmup, WARMUP_STEPS, type WarmupStatus } from '../lib/leagueWarmup';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Real first-load progress for a just-saved league: each step is ticked only
@@ -59,9 +59,9 @@ export default function LeagueWarmupProgress({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm, paddingVertical: spacing.md },
-    title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    label: { fontSize: 15.5, color: colors.textSecondary },
+    label: { fontSize: FS.body, color: colors.textSecondary },
     labelDone: { color: colors.textPrimary },
   });
 }

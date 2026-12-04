@@ -50,7 +50,7 @@ const GOLD = "var(--color-prestige-elite)";
 function YouChip() {
   return (
     <span
-      className="inline-flex shrink-0 items-center px-1.5 text-[0.6875rem] font-extrabold uppercase"
+      className="inline-flex shrink-0 items-center px-1.5 text-caption font-extrabold uppercase"
       style={{ height: 18, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       You
@@ -213,7 +213,7 @@ function TradeStory({ story, myRosterId, onOpenHistory }: { story: RecapStory; m
       <div className="min-w-0 break-words text-sm font-extrabold">{story.title}</div>
       {sides.map((side, i) => (
         <div key={`${side.roster_id}-${i}`} className="flex min-w-0 flex-col gap-1">
-          <span className="break-words text-[0.6875rem] font-extrabold uppercase" style={{ ...MUTED, letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="break-words text-caption font-extrabold uppercase" style={{ ...MUTED, letterSpacing: "var(--letter-spacing-badge)" }}>
             {side.team_name} got
           </span>
           {side.assets.map((a, j) => (
@@ -342,7 +342,7 @@ function StoryBody({
                 <Money>{metric}</Money>
               </span>
               {isPoints ? (
-                <span className="text-[0.6875rem] font-extrabold uppercase" style={{ ...MUTED, letterSpacing: "var(--letter-spacing-badge)" }}>
+                <span className="text-caption font-extrabold uppercase" style={{ ...MUTED, letterSpacing: "var(--letter-spacing-badge)" }}>
                   Points
                 </span>
               ) : null}

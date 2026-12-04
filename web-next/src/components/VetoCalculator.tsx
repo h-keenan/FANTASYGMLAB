@@ -177,7 +177,7 @@ export function VetoResult({ result, leagueId }: { result: VetoCheckResponse; le
       <AccentCard accent={color} as="section">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-baseline gap-1.5 shrink-0 whitespace-nowrap">
-            <span className="font-black" style={{ fontSize: "2.5rem", lineHeight: 1, color }} data-testid="veto-outrage">
+            <span className="font-black" style={{ fontSize: "var(--text-hero)", lineHeight: 1, color }} data-testid="veto-outrage">
               {Math.round(result.outrage ?? 0)}
             </span>
             <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>

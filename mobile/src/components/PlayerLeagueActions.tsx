@@ -11,7 +11,7 @@ import { tradeShortcutsFor } from '../lib/tradeShortcuts';
 import { canBuildOffer } from '../lib/tradeOffer';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
 import { navigationRef } from '../navigation/navigationRef';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The contextual league actions on Player Quick View (web twin:
@@ -173,6 +173,6 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     chipActive: { borderColor: colors.accent },
-    chipText: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+    chipText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   });
 }

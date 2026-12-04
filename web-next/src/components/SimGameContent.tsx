@@ -773,7 +773,7 @@ function SetupForm({
               </Select>
             </label>
             {leagueTeams.status === "error" ? (
-              <p className="text-[13px]" role="status" style={{ color: "var(--color-warning)" }}>{leagueTeams.message}</p>
+              <p className="text-label" role="status" style={{ color: "var(--color-warning)" }}>{leagueTeams.message}</p>
             ) : leagueTeams.status === "ready" && !leagueTeams.youRosterId ? (
               <SetupNote>We could not tell which team is yours from your Sleeper link. Pick it from the list.</SetupNote>
             ) : null}

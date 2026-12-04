@@ -71,6 +71,7 @@ import { Collapse, PresenceList, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
+import { FS } from '../theme';
 /** "Scout" button for the partner list: opens the team's scouting sheet without picking it as the partner. */
 function ScoutButton({ teamId, name }: { teamId: string; name: string }) {
   const { colors } = useThemeMode();
@@ -79,7 +80,7 @@ function ScoutButton({ teamId, name }: { teamId: string; name: string }) {
   return (
     <Pressable onPress={() => open(teamId)} accessibilityRole="button" accessibilityLabel={`Scout ${name}`} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       <SimGlyph name="team" color={colors.accent} size={13} />
-      <AppText style={{ fontSize: 13, fontWeight: '800', color: colors.accent }}>Scout</AppText>
+      <AppText style={{ fontSize: FS.label, fontWeight: '800', color: colors.accent }}>Scout</AppText>
     </Pressable>
   );
 }
@@ -241,8 +242,8 @@ function OfferCard({ item, defaultOpen, busy, canTrade, resolved, onRespond }: {
             </View>
           </View>
           <AppText style={common.small}>
-            <AppText style={{ fontWeight: '800', color: colors.textTertiary, fontSize: 13 }}>Give</AppText> {names(item.you_give)}{' \u00b7 '}
-            <AppText style={{ fontWeight: '800', color: colors.success, fontSize: 13 }}>Get</AppText> {names(item.you_get)}
+            <AppText style={{ fontWeight: '800', color: colors.textTertiary, fontSize: FS.label }}>Give</AppText> {names(item.you_give)}{' \u00b7 '}
+            <AppText style={{ fontWeight: '800', color: colors.success, fontSize: FS.label }}>Get</AppText> {names(item.you_get)}
           </AppText>
         </Pressable>
         <Collapse open={open}>
@@ -639,6 +640,6 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
   });
 }

@@ -10,7 +10,7 @@ import { PickTap } from './PlayerOpenContext';
 import FairnessMeterRow from './FairnessMeterRow';
 import { SkeletonTradeCard } from './Skeleton';
 import { avatarSize, fairnessMeter, type FairnessMeter, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
 
@@ -169,22 +169,22 @@ export default function TradeCompactCard({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
-    title: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-    meta: { fontSize: 12, color: colors.textTertiary },
-    note: { fontSize: 12, color: colors.textSecondary },
+    title: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, color: colors.textTertiary },
+    note: { fontSize: FS.caption, color: colors.textSecondary },
     side: { gap: 2 },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
-    value: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    value: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     pickRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     pickText: { flex: 1, minWidth: 0 },
     pickRowTight: { minHeight: 0 },
     pickFlex: { flex: 1, minWidth: 0 },
     pickStack: { gap: 2, paddingVertical: 2 },
     pickFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    pick: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    pickDetail: { fontSize: 12, color: colors.textSecondary },
+    pick: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    pickDetail: { fontSize: FS.caption, color: colors.textSecondary },
     toggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    toggleText: { fontSize: 12, fontWeight: '700', color: colors.accent },
+    toggleText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
   });
 }
 

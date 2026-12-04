@@ -127,7 +127,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
     </span>
   );
   const score = (t: ReturnType<typeof side>) => (
-    <span className="tabular-nums" style={{ fontSize: "1.25rem", fontWeight: t.won ? 900 : 600, color: t.won ? "var(--color-success)" : t.lost ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>
+    <span className="tabular-nums" style={{ fontSize: "var(--text-title)", fontWeight: t.won ? 900 : 600, color: t.won ? "var(--color-success)" : t.lost ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>
       {t.pts == null ? "-" : <CountUp value={t.pts} />}
     </span>
   );
@@ -143,7 +143,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
           {team(left)}
           <span className="flex flex-col items-center gap-1">
             <span className="flex items-baseline gap-2">{score(left)}<span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>–</span>{score(right)}</span>
-            <span className="inline-flex items-center gap-1 text-[0.6875rem] font-extrabold" style={{ color: status.tone === "success" ? "var(--color-success)" : "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="inline-flex items-center gap-1 text-caption font-extrabold" style={{ color: status.tone === "success" ? "var(--color-success)" : "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
               <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
               {status.label}
             </span>

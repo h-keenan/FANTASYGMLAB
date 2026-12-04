@@ -31,7 +31,7 @@ import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { experienceBucket, trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors } from '../theme';
+import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -469,7 +469,7 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: spacing.xs,
       zIndex: 1,
     },
-    skipText: { fontSize: 16.5, fontWeight: '600', color: colors.textSecondary },
+    skipText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
@@ -480,7 +480,7 @@ function createStyles(colors: ThemeColors) {
     },
     mark: { marginBottom: spacing.xl },
     eyebrow: {
-      fontSize: 14.5,
+      fontSize: FS.bodySm,
       fontWeight: '700',
       letterSpacing: 1,
       textTransform: 'uppercase',
@@ -499,7 +499,7 @@ function createStyles(colors: ThemeColors) {
       ...typography.title,
       fontWeight: '800',
       letterSpacing: -0.3,
-      fontSize: 23,
+      fontSize: FS.headline,
       lineHeight: 29,
       color: colors.textPrimary,
       textAlign: 'center',
@@ -524,7 +524,7 @@ function createStyles(colors: ThemeColors) {
     phoneImage: { width: '100%', height: '100%' },
     benefit: {
       ...typography.body,
-      fontSize: 18,
+      fontSize: FS.titleSm,
       fontWeight: '600',
       color: colors.textPrimary,
       textAlign: 'center',
@@ -532,8 +532,8 @@ function createStyles(colors: ThemeColors) {
       maxWidth: 320,
       marginTop: spacing.md,
     },
-    rowTitle: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
-    rowBody: { fontSize: 14.5, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs },
+    rowTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    rowBody: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs },
     pickCard: { padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
     pickCardSelected: { borderColor: colors.accent },
     pickHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -551,7 +551,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth * 1.5,
       borderColor: colors.border,
     },
-    backText: { fontSize: 16.5, fontWeight: '600', color: colors.textSecondary },
+    backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
     primaryButton: {
       flex: 1,
       shadowColor: colors.accent,

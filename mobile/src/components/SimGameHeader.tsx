@@ -10,7 +10,7 @@ import { simCompactSeason, simCompactWeek, simStatusChips } from '../lib/bottomN
 import { requestOrbSearch } from '../lib/orbEvents';
 import { simFmtRecord, type SimGame } from '../lib/simGame';
 import type { SimTab } from '../lib/simGameFlow';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The phone game header: one line replacing the stacked "All games / Week /
@@ -101,8 +101,8 @@ function createStyles(colors: ThemeColors) {
     wrap: { gap: spacing.xs },
     bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 52 },
     icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-    week: { flexGrow: 1, flexShrink: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
-    season: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
+    week: { flexGrow: 1, flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
+    season: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     spacer: { flex: 1 },
     chip: {
       // One row with the controls: the team name wraps, never truncates (coridian_: no ellipsis on names).
@@ -119,10 +119,10 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     chipText: { flex: 1, minWidth: 0 },
-    chipSub: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
-    chipName: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    chipSub: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+    chipName: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     statusChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1 },
-    statusLabel: { fontSize: 12.5, fontWeight: '700' },
+    statusLabel: { fontSize: FS.caption, fontWeight: '700' },
   });
 }

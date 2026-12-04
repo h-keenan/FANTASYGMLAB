@@ -9,6 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { GuillotineResponse } from '../lib/api';
 import { guillotineView } from '../lib/guillotine';
 
+import { FS } from '../theme';
 /** Survival card for guillotine leagues (replaces win probability). Renders nothing otherwise. */
 export default function GuillotineCard({ data }: { data: GuillotineResponse | null | undefined }) {
   const { colors } = useThemeMode();
@@ -18,7 +19,7 @@ export default function GuillotineCard({ data }: { data: GuillotineResponse | nu
   return (
     <AccentCard accent={color} compact>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText style={{ fontSize: 12.5, fontWeight: '800', color: colors.textTertiary, textTransform: 'uppercase' }}>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary, textTransform: 'uppercase' }}>
           Guillotine
         </AppText>
         <ToneBadge label={view.badge.label} color={color} />

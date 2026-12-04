@@ -16,7 +16,7 @@ import { matchupTickerParts, type MatchupCardModel, type MatchupSwingPlayer } fr
 import { playerSurname } from '../lib/playerNameDisplay';
 import { feedAgeLabel, feedPointsLabel } from '../lib/liveFeed';
 import { quietLabel, type LiveGame, type LivePlay } from '../lib/matchupLive';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE matchup module (mirrors web-next/src/components/ui/MatchupModule.tsx; docs/ui-patterns.md, "Matchup hero and
@@ -270,30 +270,30 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
     scores: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     side: { flex: 1, minWidth: 0 },
     sideEnd: { alignItems: 'flex-end' },
-    score: { fontSize: 30, fontWeight: '800', color: colors.textPrimary },
-    name: { fontSize: 14, color: colors.textSecondary },
-    vs: { fontSize: 12, fontWeight: '800', color: colors.textTertiary, paddingBottom: 6 },
+    score: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
+    name: { fontSize: FS.bodySm, color: colors.textSecondary },
+    vs: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary, paddingBottom: 6 },
     barTrack: { height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.borderStrong },
     barFill: { height: '100%', backgroundColor: colors.success },
-    detail: { fontSize: 13, color: colors.textTertiary },
+    detail: { fontSize: FS.label, color: colors.textTertiary },
     swing: { gap: spacing.xs, paddingTop: spacing.xs, borderTopWidth: 1, borderTopColor: colors.border },
-    swingTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, paddingTop: spacing.xs },
+    swingTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, paddingTop: spacing.xs },
     swingRow: { flexDirection: 'row', gap: spacing.sm },
     swingItemInner: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     swingItem: { flex: 1, minWidth: 0, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     swingText: { flex: 1, minWidth: 0 },
     swingName: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    swingNameText: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    swingLabel: { fontSize: 12.5, fontWeight: '700' },
+    swingNameText: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    swingLabel: { fontSize: FS.caption, fontWeight: '700' },
     bigHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 },
     bigRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    bigPoints: { fontSize: 14, fontWeight: '800' },
+    bigPoints: { fontSize: FS.bodySm, fontWeight: '800' },
     ticker: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-    tickerWeek: { width: 48, fontSize: 12, fontWeight: '800', color: colors.textTertiary },
-    tickerScore: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    tickerWeek: { width: 48, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
+    tickerScore: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
   });
 }

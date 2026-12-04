@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { WaiverFaabGuidance } from '../lib/api';
 import { faabDisplayText } from '../lib/faabDisplay';
 import Money from './Money';
@@ -66,10 +66,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { alignItems: 'flex-start', gap: 1 },
     primaryRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    primary: { fontSize: 15.5, fontWeight: '800' },
-    primaryProminent: { fontSize: 20.5, fontWeight: '800' },
-    claim: { fontSize: 15.5, fontWeight: '800', color: colors.textSecondary },
-    secondary: { fontSize: 12, color: colors.textTertiary },
-    secondaryProminent: { fontSize: 13 },
+    primary: { fontSize: FS.body, fontWeight: '800' },
+    primaryProminent: { fontSize: FS.title, fontWeight: '800' },
+    claim: { fontSize: FS.body, fontWeight: '800', color: colors.textSecondary },
+    secondary: { fontSize: FS.caption, color: colors.textTertiary },
+    secondaryProminent: { fontSize: FS.label },
   });
 }

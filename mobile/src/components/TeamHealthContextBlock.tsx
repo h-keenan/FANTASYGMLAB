@@ -6,7 +6,7 @@ import AppText from './AppText';
 import CompactPlayerModule from './CompactPlayerModule';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { InjuryImpactPlayer, TeamSnapshot } from '../lib/api';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /** True when a team snapshot has anything worth rendering as injury/health
  * context — the same gate both Next Move (Needs Attention) and League
@@ -106,18 +106,18 @@ function createStyles(colors: ThemeColors) {
     healthBlock: { paddingVertical: spacing.md, gap: spacing.sm },
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     cardIcon: { marginRight: spacing.xs },
-    cardLabel: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-    healthSummary: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
+    cardLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    healthSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     detailListGroup: { gap: spacing.sm },
     detailListLabel: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',
       letterSpacing: 0.4,
       marginBottom: 2,
     },
-    detailListItem: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
+    detailListItem: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     injuryPlayerRow: { paddingVertical: spacing.xs },
   });
 }

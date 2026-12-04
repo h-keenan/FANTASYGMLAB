@@ -62,7 +62,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { pickToSheetItem, playerToSheetItem } from '../lib/tradeSheetItems';
 import { selectedItems, type SheetItem } from '../lib/tradeSheetPicker';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, scrim, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -690,7 +690,7 @@ function RankedRow({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { gap: spacing.sm },
-    intro: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    intro: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     teamPanel: {
       gap: spacing.sm,
       padding: spacing.md,
@@ -701,21 +701,21 @@ function createStyles(colors: ThemeColors) {
     },
     teamPanelActive: { borderColor: colors.accent },
     teamHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    teamName: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    teamName: { flex: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     assetLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     assetRow: { flex: 1, minWidth: 0 },
-    destination: { fontSize: 12, fontWeight: '700', color: colors.accent, maxWidth: 110 },
+    destination: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, maxWidth: 110 },
     pickerBox: { gap: spacing.sm, paddingTop: spacing.sm },
     addTeamBox: { marginTop: spacing.xs },
     analyze: { marginTop: spacing.sm },
-    muted: { fontSize: 12, color: colors.textTertiary },
-    secondary: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
-    strong: { fontSize: 14, fontWeight: '900', color: colors.textPrimary },
-    reason: { fontSize: 13, color: colors.textSecondary, lineHeight: 18 },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    secondary: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
+    strong: { fontSize: FS.bodySm, fontWeight: '900', color: colors.textPrimary },
+    reason: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     rowWrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     results: { gap: spacing.md, marginTop: spacing.sm },
-    bannerHeadline: { fontSize: 16, fontWeight: '900', color: colors.textPrimary },
-    sectionTitle: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    bannerHeadline: { fontSize: FS.bodyLg, fontWeight: '900', color: colors.textPrimary },
+    sectionTitle: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     shareBox: {
       gap: spacing.sm,
       padding: spacing.md,
@@ -725,19 +725,19 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glass,
     },
     teamResultHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    resultName: { flex: 1, fontSize: 15, fontWeight: '900', color: colors.textPrimary },
+    resultName: { flex: 1, fontSize: FS.body, fontWeight: '900', color: colors.textPrimary },
     rankedHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    rank: { width: 18, fontSize: 13, fontWeight: '900', color: colors.textTertiary },
-    rankedName: { flex: 1, fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    rank: { width: 18, fontSize: FS.label, fontWeight: '900', color: colors.textTertiary },
+    rankedName: { flex: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     expanded: { gap: spacing.sm, paddingTop: spacing.sm },
     failure: { gap: 4, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
-    failureText: { fontSize: 13, color: colors.danger },
+    failureText: { fontSize: FS.label, color: colors.danger },
     matrix: { gap: 4 },
     matrixRow: { flexDirection: 'row', gap: 4 },
     matrixHead: { flex: 1, minWidth: 0 },
-    matrixHeadText: { fontSize: 12, fontWeight: '800', color: colors.textPrimary },
+    matrixHeadText: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
     matrixCell: { flex: 1, minWidth: 0, padding: 4, borderWidth: 1, borderColor: colors.border, borderRadius: radii.sm },
-    matrixCellText: { fontSize: 12, color: colors.textPrimary },
+    matrixCellText: { fontSize: FS.caption, color: colors.textPrimary },
     backdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.backgroundElevated,
@@ -748,7 +748,7 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.lg,
       gap: spacing.sm,
     },
-    sheetTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.xs },
+    sheetTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, marginBottom: spacing.xs },
     sheetButton: { width: '100%' },
   });
 }

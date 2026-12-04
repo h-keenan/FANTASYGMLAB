@@ -12,7 +12,7 @@ import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { shareLink } from '../lib/shareLinks';
 import { reviewShareLines, type ReviewSection, type ReviewShareModel } from '../lib/simReview';
-import { radii, scrim, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 
 const PREVIEW_SCALE = 0.82;
 
@@ -78,12 +78,12 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
     sheet: { backgroundColor: colors.backgroundElevated, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.cardBorder, padding: spacing.lg, alignItems: 'center', width: '100%', maxWidth: 400 },
-    title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
     previewWrap: { width: CARD_WIDTH * PREVIEW_SCALE, height: SIM_REVIEW_CARD_HEIGHT * PREVIEW_SCALE, overflow: 'hidden' },
     previewScaled: { width: CARD_WIDTH, height: SIM_REVIEW_CARD_HEIGHT, transform: [{ scale: PREVIEW_SCALE }], transformOrigin: '0 0' },
     primary: { width: '100%', marginTop: spacing.md },
     secondary: { paddingVertical: spacing.sm, marginTop: spacing.xs },
-    secondaryText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
-    closeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+    secondaryText: { color: colors.accent, fontSize: FS.label, fontWeight: '600' },
+    closeText: { color: colors.textSecondary, fontSize: FS.label, fontWeight: '600' },
   });
 }

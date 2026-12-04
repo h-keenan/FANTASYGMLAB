@@ -100,6 +100,8 @@ jobs:
         run: node scripts/check_onboarding_copy.mjs
       - name: App icon-only pressables carry an accessibilityLabel
         run: node scripts/check_app_a11y_labels.mjs
+      - name: One type ramp (no arbitrary text sizes; web and app ramps identical)
+        run: node scripts/check_type_scale.mjs
       - name: Reduce Motion is honored by every animation
         run: node scripts/check_motion_usage.mjs
       - name: One navigation sheet (More and Search share the registry and component)

@@ -18,7 +18,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import PremiumLock from '../components/PremiumLock';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 // Honest, not-ready-yet copy per real `reason` code from the backend (see
 // modules.playoff_simulator.build_league_playoff_odds) — same convention
@@ -247,7 +247,7 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.xl,
       backgroundColor: colors.background,
     },
-    quietText: { color: colors.textSecondary, textAlign: 'center', fontSize: 16.5 },
+    quietText: { color: colors.textSecondary, textAlign: 'center', fontSize: FS.bodyLg },
     // Continuous grouped surface with internal dividers (Magna Carta §12),
     // same leaderboard shape TeamsScreen uses — every team is a peer row in
     // one ranked list, not N independent cards.
@@ -272,8 +272,8 @@ function createStyles(colors: ThemeColors) {
     avatar: { marginRight: spacing.sm },
     ownerGroup: { flex: 1, marginRight: spacing.sm },
     nameRow: { flexDirection: 'row', alignItems: 'center' },
-    owner: { fontSize: 17, fontWeight: '500', color: colors.textPrimary, marginRight: spacing.sm, flexShrink: 1 },
-    record: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
+    owner: { fontSize: FS.titleSm, fontWeight: '500', color: colors.textPrimary, marginRight: spacing.sm, flexShrink: 1 },
+    record: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
     statusBadge: {
       alignSelf: 'flex-start',
       borderRadius: radii.pill,
@@ -281,7 +281,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 2,
       marginTop: spacing.xs,
     },
-    statusBadgeText: { fontSize: 12, fontWeight: '700' },
+    statusBadgeText: { fontSize: FS.caption, fontWeight: '700' },
     oddsPill: {
       backgroundColor: colors.background,
       borderRadius: radii.sm,
@@ -291,8 +291,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       minWidth: 56,
     },
-    oddsLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
-    oddsValue: { fontSize: 16.5, fontWeight: '700' },
+    oddsLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+    oddsValue: { fontSize: FS.bodyLg, fontWeight: '700' },
     error: { color: colors.danger, textAlign: 'center' },
   });
 }

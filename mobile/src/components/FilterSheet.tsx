@@ -20,7 +20,7 @@ import {
   type FilterGroup,
   type FilterValues,
 } from '../lib/filterSheet';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export type FilterSheetProps = {
   /** Sheet heading. */
@@ -150,9 +150,9 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.borderStrong,
     },
     triggerOn: { borderColor: colors.accent },
-    triggerText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    triggerText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     badge: { minWidth: 20, height: 20, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    badgeText: { fontSize: 12, fontWeight: '800', color: colors.onAccent },
+    badgeText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     active: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -163,11 +163,11 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.accent,
     },
-    activeText: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    activeText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     apply: { flex: 1 },
     group: { gap: spacing.sm },
-    legend: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    legend: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     option: {
       minHeight: 44,
@@ -179,6 +179,6 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.borderStrong,
     },
     optionOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    optionText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    optionText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   });
 }

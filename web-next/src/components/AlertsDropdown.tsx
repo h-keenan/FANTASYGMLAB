@@ -143,7 +143,7 @@ export function AlertsBell({
               borderRadius: "999px",
               background: "var(--color-accent)",
               color: "var(--color-on-accent)",
-              fontSize: "0.6875rem",
+              fontSize: "var(--text-caption)",
             }}
           >
             {unread > 9 ? "9+" : unread}

@@ -11,7 +11,7 @@ import ToneBadge from './ToneBadge';
 import { isSelectionAction, normalizePillContext, pillActiveIndex, tabShowsPro, pillPrimaryCompact, pillScrollTarget, pillTabText, type PillContext } from '../lib/bottomNav';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
-import { radii, type ThemeColors } from '../theme';
+import { radii, type ThemeColors, FS } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
 
@@ -161,11 +161,11 @@ function createStyles(colors: ThemeColors) {
     tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, flexShrink: 0, flexGrow: 1 },
     tabPro: { marginLeft: 4 },
     tabOn: { backgroundColor: colors.glassInset },
-    tabText: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
+    tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     tabTextOn: { color: colors.textPrimary },
     primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.accentStrong },
     primarySelection: { flex: 1, alignItems: 'center' },
     primaryIcon: { width: 44, height: 44, minHeight: 44, paddingHorizontal: 0, alignItems: 'center' },
-    primaryText: { fontSize: 12, fontWeight: '800', color: colors.onAccent },
+    primaryText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
   });
 }

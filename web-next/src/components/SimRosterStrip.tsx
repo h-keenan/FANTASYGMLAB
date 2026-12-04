@@ -26,14 +26,14 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
   return (
     <div className="flex flex-col gap-1" data-testid="roster-strip">
       <button type="button" onClick={toggle} aria-expanded={open} className="flex items-center gap-2" style={{ minHeight: "var(--touch-target-min)", color: "inherit" }} data-testid="roster-strip-toggle">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Your roster</span>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Your roster</span>
         <span className="flex flex-1 flex-wrap items-center gap-1" data-testid="roster-strip-needs" aria-label={`Needs: ${needs.join(", ")}`}>
           {needs.slice(0, 3).map((pos) => (
-            <span key={pos} className="px-1.5 text-[0.6875rem] font-extrabold" style={{ color: "var(--color-warning)", borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-warning) 45%, transparent)" }}>
+            <span key={pos} className="px-1.5 text-caption font-extrabold" style={{ color: "var(--color-warning)", borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-warning) 45%, transparent)" }}>
               {pos}
             </span>
           ))}
-          {needs.length > 3 ? <span className="text-[0.6875rem] font-extrabold" style={{ color: "var(--color-warning)" }}>+{needs.length - 3}</span> : null}
+          {needs.length > 3 ? <span className="text-caption font-extrabold" style={{ color: "var(--color-warning)" }}>+{needs.length - 3}</span> : null}
         </span>
         <span className="text-xs font-bold tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="roster-strip-bench">
           Bench {strip.bench.have}/{strip.bench.max} {open ? "▴" : "▾"}
@@ -46,11 +46,11 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
             {cell.player ? (
               <PlayerAvatarSlot player={{ id: cell.player.id, name: cell.player.name, position: cell.player.pos, team: cell.player.team ?? null, headshotId: simHeadshotId(cell.player) }} tier="dense" onOpen={() => onOpen(cell.player!)} />
             ) : (
-              <button type="button" onClick={toggle} aria-label={`${cell.label} slot empty${cell.need ? ", you need one" : ""}`} className="flex items-center justify-center text-[0.6875rem] font-extrabold" style={{ width: AVATAR, height: AVATAR, borderRadius: "50%", border: "1.5px dashed var(--color-warning)", color: "var(--color-warning)" }}>
+              <button type="button" onClick={toggle} aria-label={`${cell.label} slot empty${cell.need ? ", you need one" : ""}`} className="flex items-center justify-center text-caption font-extrabold" style={{ width: AVATAR, height: AVATAR, borderRadius: "50%", border: "1.5px dashed var(--color-warning)", color: "var(--color-warning)" }}>
                 +
               </button>
             )}
-            <span className="text-[0.6875rem] font-extrabold" style={{ color: cell.player ? `var(${positionColorVar(cell.player.pos)})` : "var(--color-warning)" }} aria-label={cell.player ? `${cell.label}: ${cell.player.name}, ${cell.player.pos}` : undefined}>
+            <span className="text-caption font-extrabold" style={{ color: cell.player ? `var(${positionColorVar(cell.player.pos)})` : "var(--color-warning)" }} aria-label={cell.player ? `${cell.label}: ${cell.player.name}, ${cell.player.pos}` : undefined}>
               {cell.label}
             </span>
           </li>

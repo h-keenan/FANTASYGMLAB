@@ -9,6 +9,7 @@ import type { CompactTone } from '../lib/compactModule';
 import type { TabIconName } from '../lib/tabIcons';
 import type { ThemeColors } from '../theme';
 
+import { FS } from '../theme';
 /** Every expandable row on every page is at least this tall, so a stack of them has one rhythm. Twin of web EXPAND_ROW_MIN_HEIGHT. */
 export const EXPAND_ROW_MIN_HEIGHT = 58;
 
@@ -42,7 +43,7 @@ export function ValueChip({ children, tone }: { children: ReactNode; tone?: Comp
   const color = tone ? expandToneColor(tone, colors) : colors.textPrimary;
   return (
     <View testID="expand-value" style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glassInset }}>
-      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: 14, fontWeight: '800', color }} numberOfLines={1}>{children}</AppText> : children}
+      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color }} numberOfLines={1}>{children}</AppText> : children}
     </View>
   );
 }
@@ -104,7 +105,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     text: { flex: 1, minWidth: 0 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    title: { fontSize: 15, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
-    summary: { fontSize: 12.5, color: colors.textTertiary },
+    title: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+    summary: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

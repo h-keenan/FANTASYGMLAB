@@ -60,7 +60,7 @@ export function ExpandRow({
     <>
       {leading ?? (icon ? <IconTile icon={icon} tone={tone} /> : null)}
       <span className="flex min-w-0 flex-1 flex-col">
-        <span className="text-[0.9375rem] font-semibold leading-snug">{title}</span>
+        <span className="text-body font-semibold leading-snug">{title}</span>
         {caption ? (
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             {caption}

@@ -22,7 +22,7 @@ import {
   type ChartPoint,
   type PrepareOptions,
 } from '../lib/chartSeries';
-import { radii, spacing, typography, type ThemeColors } from '../theme';
+import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 
 /**
  * THE trend chart on mobile: every line / area chart in the app goes through this one component, on the same
@@ -237,8 +237,8 @@ function createStyles(colors: ThemeColors) {
     caption: { ...typography.caption, color: colors.textTertiary },
     stat: { gap: spacing.xs, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface },
     statRow: { flexDirection: 'row' as const, alignItems: 'baseline' as const, justifyContent: 'space-between' as const },
-    statValue: { fontSize: 22, fontWeight: '800' as const, color: colors.textPrimary },
-    statUnit: { fontSize: 12, fontWeight: '700' as const, color: colors.textTertiary },
+    statValue: { fontSize: FS.title, fontWeight: '800' as const, color: colors.textPrimary },
+    statUnit: { fontSize: FS.caption, fontWeight: '700' as const, color: colors.textTertiary },
     statLabel: { ...typography.caption, fontWeight: '700' as const, color: colors.textTertiary, textTransform: 'uppercase' as const },
     statTrack: { height: 6, borderRadius: 999, backgroundColor: colors.border, overflow: 'hidden' as const },
     statFill: { height: 6, borderRadius: 999, backgroundColor: colors.accent },

@@ -7,7 +7,7 @@ import SkeletonBlock from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { NewsItem, PlayerAvailability } from '../lib/api';
 import { availabilityDetailParts, newsAgeLabel } from '../lib/playerAvailability';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 function metaLine(item: NewsItem): string {
   const also = (item.also_reported_by ?? []).map((o) => o.source).filter(Boolean);
@@ -139,15 +139,15 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       backgroundColor: colors.glassInset,
     },
-    availabilityLabel: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary },
-    kicker: { marginTop: spacing.xs, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    availabilityLabel: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    kicker: { marginTop: spacing.xs, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     item: { gap: 1 },
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     titleLink: { textDecorationLine: 'underline' },
-    meta: { fontSize: 13.5, color: colors.textTertiary },
-    summary: { fontSize: 13.5, color: colors.textSecondary },
+    meta: { fontSize: FS.label, color: colors.textTertiary },
+    summary: { fontSize: FS.label, color: colors.textSecondary },
     section: { gap: spacing.sm },
     newsRow: { gap: 2 },
-    seeAll: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+    seeAll: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   });
 }

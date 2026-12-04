@@ -13,7 +13,7 @@ import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModul
 import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { BENTO_HERO_HEIGHT } from '../lib/todayBento';
 import { todayMatchupRing } from '../lib/todayView';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
@@ -116,23 +116,23 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { minHeight: BENTO_HERO_HEIGHT, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassGlowBorder, padding: 14, gap: spacing.sm, shadowColor: colors.glassGlowShadow, shadowOpacity: 0.24, shadowRadius: 17, shadowOffset: { width: 0, height: 0 }, elevation: 6 }, // the ONE accent-glow module (web .glass-surface--primary)
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
     teams: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 4 },
     team: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'center' },
-    teamName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
-    record: { fontSize: 12.5, color: colors.textTertiary, minHeight: 16, textAlign: 'center' },
+    teamName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
+    record: { fontSize: FS.caption, color: colors.textTertiary, minHeight: 16, textAlign: 'center' },
     center: { alignItems: 'center', gap: 6, paddingTop: 6, minHeight: 44, flexShrink: 0 },
     scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    score: { fontSize: 28, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    vs: { fontSize: 14, fontWeight: '700', color: colors.textTertiary },
-    caption: { fontSize: 12.5, color: colors.textTertiary },
+    score: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    vs: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textTertiary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
     bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
     barFill: { height: '100%', borderRadius: 3 },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     move: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-    moveText: { flex: 1, color: colors.textSecondary, fontSize: 14 },
-    moveStrong: { color: colors.textPrimary, fontWeight: '700', fontSize: 14 },
+    moveText: { flex: 1, color: colors.textSecondary, fontSize: FS.bodySm },
+    moveStrong: { color: colors.textPrimary, fontWeight: '700', fontSize: FS.bodySm },
     link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    linkText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+    linkText: { color: colors.accent, fontWeight: '700', fontSize: FS.bodySm },
   });
 }

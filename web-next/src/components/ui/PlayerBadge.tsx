@@ -31,7 +31,7 @@ export function PlayerBadge({ kind, detail, showDetail = false, testId }: { kind
       title={title}
       data-testid={testId ?? "player-badge"}
       data-badge={kind}
-      className="inline-flex shrink-0 items-center justify-center gap-1 text-[0.6875rem] font-extrabold leading-none"
+      className="inline-flex shrink-0 items-center justify-center gap-1 text-caption font-extrabold leading-none"
       style={{
         minWidth: 20,
         height: 20,
@@ -80,7 +80,7 @@ export function PlayerBadges({
         <PlayerBadge key={b.kind} kind={b.kind} detail={b.detail} showDetail={showDetail} />
       ))}
       {r.overflow > 0 ? (
-        <span className="text-[0.6875rem] font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} aria-hidden="true">
+        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }} title={r.overflowLabels.join(", ")} aria-hidden="true">
           +{r.overflow}
         </span>
       ) : null}

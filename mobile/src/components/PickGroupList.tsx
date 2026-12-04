@@ -8,7 +8,7 @@ import SegmentedTabBar from './SegmentedTabBar';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { groupPicksForList, roundGroupDefaultOpen, type GroupablePick } from '../lib/pickGroups';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -99,7 +99,7 @@ function createStyles(colors: ThemeColors) {
       overflow: 'hidden',
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
-    headerTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    headerTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     chevron: { marginLeft: 'auto' },
     body: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingHorizontal: spacing.md },
   });

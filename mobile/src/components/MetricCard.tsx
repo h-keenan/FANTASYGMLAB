@@ -7,7 +7,7 @@ import AppText from './AppText';
 import PercentileBar from './PercentileBar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { percentileColor, percentileLabel, percentileTrendIcon } from '../lib/percentile';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import TickNumber from './TickNumber';
 import { formatMoney } from '../lib/money';
@@ -214,10 +214,10 @@ function createStyles(colors: ThemeColors) {
     },
     denseCard: { alignItems: 'center', paddingHorizontal: spacing.xs, paddingVertical: 6, gap: 2 },
     denseLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
-    denseLabel: { flexShrink: 1, fontSize: 11, color: colors.textTertiary },
+    denseLabel: { flexShrink: 1, fontSize: FS.caption, color: colors.textTertiary },
     denseValueRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: 4, maxWidth: '100%' },
-    denseValue: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    denseNote: { fontSize: 11, color: colors.textTertiary },
+    denseValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    denseNote: { fontSize: FS.caption, color: colors.textTertiary },
     labelRowCentered: { justifyContent: 'center' },
     centeredText: { textAlign: 'center', justifyContent: 'center' },
     valueCentered: { textAlign: 'center', fontVariant: ['tabular-nums'] },
@@ -226,15 +226,15 @@ function createStyles(colors: ThemeColors) {
     labelAccessory: { marginLeft: 4, flexShrink: 0 },
     label: {
       flexShrink: 1,
-      fontSize: 12,
+      fontSize: FS.caption,
       color: colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.3,
     },
-    value: { fontSize: 19.5, fontWeight: '700', color: colors.textPrimary },
+    value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     pctlRow: { flexDirection: 'row', alignItems: 'center', gap: 2, marginTop: 3 },
-    pctlText: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2 },
-    noteText: { fontSize: 12, fontWeight: '600', letterSpacing: 0.2, marginTop: 3 },
+    pctlText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2 },
+    noteText: { fontSize: FS.caption, fontWeight: '600', letterSpacing: 0.2, marginTop: 3 },
     // Neutral pill, deliberately quieter than the percentile/position
     // badges — it's disambiguating metadata ("is this a season total or a
     // per-game rate"), not a judgment on the number, so it borrows
@@ -246,7 +246,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 1,
     },
     periodTagText: {
-      fontSize: 10,
+      fontSize: FS.caption,
       fontWeight: '700',
       letterSpacing: 0.3,
       color: colors.textTertiary,

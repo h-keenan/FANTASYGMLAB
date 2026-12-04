@@ -88,7 +88,7 @@ import { buildDecisionQueue, waiverCutFor, waiverLeadId } from '../lib/decisionQ
 import { isTradeItem } from '../lib/dashboardLayout';
 import InfoMark from '../components/InfoMark';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -516,7 +516,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} /> : null}
 
       {dashboardData?.platform_notice ? (
-        <AppText style={{ color: colors.textSecondary, fontSize: 13.5 }}>{dashboardData.platform_notice}</AppText>
+        <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
@@ -1244,7 +1244,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: colors.background,
     padding: spacing.xl,
   },
-  disclaimer: { fontSize: 13.5, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 18, textAlign: 'center' },
+  disclaimer: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 18, textAlign: 'center' },
   // Dashboard's content container has no `gap` (everything else here relies
   // on manual marginBottom), so the shared grid's own spacing is overridden
   // here rather than the grid inventing an opinion about screen spacing —
@@ -1268,9 +1268,9 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.sm,
     marginBottom: spacing.md,
   },
-  checkInText: { fontSize: 13.5, fontWeight: '600', color: colors.accent, flexShrink: 1 },
+  checkInText: { fontSize: FS.label, fontWeight: '600', color: colors.accent, flexShrink: 1 },
   snapshotSection: { marginBottom: spacing.md },
-  viewAll: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+  viewAll: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
   activityRow: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch', marginBottom: spacing.md },
   activityCell: { flex: 1, minWidth: 0 },
   snapshotRow: {
@@ -1285,9 +1285,9 @@ function createStyles(colors: ThemeColors) {
   card: { gap: 0, marginBottom: spacing.sm },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
   cardIcon: { marginRight: spacing.xs },
-  cardLabel: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-  cardHeadline: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
-  cardReason: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm },
+  cardLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
+  cardReason: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm },
   tradeBadge: { marginLeft: 'auto' },
   sidesStack: { gap: spacing.sm, marginTop: spacing.sm },
   valueRow: {
@@ -1308,17 +1308,17 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.xs,
   },
   meterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.md },
-  meterLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+  meterLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
   meterSegments: { flexDirection: 'row', gap: 3 },
   meterSegment: { width: 18, height: 5, borderRadius: radii.pill },
-  meterValue: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
+  meterValue: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   destButton: { marginTop: spacing.md, borderColor: colors.accent, paddingVertical: spacing.sm },
   emptyCard: {
     alignItems: 'center',
     padding: spacing.xl,
     gap: spacing.sm,
   },
-  emptyText: { fontSize: 15.5, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
+  emptyText: { fontSize: FS.body, color: colors.textSecondary, textAlign: 'center', lineHeight: 22 },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },
   });
 }

@@ -40,7 +40,7 @@ import {
   type VetoSide,
 } from '../lib/commissionerIntegrity';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { teamPickerLabel } from '../lib/teamLabel';
 
 /**
@@ -526,14 +526,14 @@ function createStyles(colors: ThemeColors) {
     sendBoxActive: { borderColor: colors.accent },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     chip: { paddingHorizontal: spacing.sm, paddingVertical: 4, borderRadius: 8, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder, backgroundColor: colors.glass },
-    chipText: { fontSize: 14.5, color: colors.textPrimary },
-    link: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
-    score: { fontSize: 42, fontWeight: '900', lineHeight: 46 },
-    teamName: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: 15.5, color: colors.textSecondary },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
-    caption: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
+    chipText: { fontSize: FS.bodySm, color: colors.textPrimary },
+    link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
+    score: { fontSize: FS.hero, fontWeight: '900', lineHeight: 46 },
+    teamName: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.body, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    caption: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
     bullets: { gap: spacing.xs },
-    bullet: { fontSize: 14.5, color: colors.textSecondary },
+    bullet: { fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

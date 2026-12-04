@@ -16,7 +16,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimGameCreateBody, SimPos } from '../lib/simGame';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import {
   SIM_WATCH_TRADE_OPTIONS,
   SIM_WATCH_WAIVER_OPTIONS,
@@ -152,7 +152,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
           {[...lines].reverse().map((l) => (
             <View key={`${l.week}-${l.text}`} style={styles.resultRow}>
               <View style={[styles.dot, { borderColor: l.result === 'W' ? colors.success : colors.borderStrong }]}>
-                <AppText style={{ fontSize: 12, fontWeight: '800', color: l.result === 'W' ? colors.success : colors.textSecondary }}>{l.result || '-'}</AppText>
+                <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: l.result === 'W' ? colors.success : colors.textSecondary }}>{l.result || '-'}</AppText>
               </View>
               <AppText style={[styles.row, { flex: 1 }]}>{l.label}</AppText>
               <AppText style={styles.body}>{l.score}</AppText>
@@ -181,7 +181,7 @@ function GradeChip({ grade, colors }: { grade: string; colors: ThemeColors }) {
   const color = good ? colors.success : colors.textSecondary;
   return (
     <View style={{ minWidth: 40, height: 40, paddingHorizontal: 12, borderRadius: 20, borderWidth: 2, borderColor: good ? colors.success : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
-      <AppText style={{ color, fontSize: 18, fontWeight: '800' }}>{grade}</AppText>
+      <AppText style={{ color, fontSize: FS.titleSm, fontWeight: '800' }}>{grade}</AppText>
     </View>
   );
 }
@@ -284,7 +284,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
           {report.draft.then ? (
             <View style={styles.center}><GradeChip grade={report.draft.then.grade} colors={colors} /><AppText style={styles.muted}>Draft day</AppText></View>
           ) : null}
-          {report.draft.then ? <AppText style={{ color: move === 'up' ? colors.success : colors.textTertiary, fontSize: 18 }}>{move === 'up' ? '↗' : move === 'down' ? '↘' : '→'}</AppText> : null}
+          {report.draft.then ? <AppText style={{ color: move === 'up' ? colors.success : colors.textTertiary, fontSize: FS.titleSm }}>{move === 'up' ? '↗' : move === 'down' ? '↘' : '→'}</AppText> : null}
           <View style={styles.center}><GradeChip grade={report.draft.now.grade} colors={colors} /><AppText style={styles.muted}>After the season</AppText></View>
         </View>
         {deck ? <Button label="Open your report card" variant="accentOutline" onPress={() => setStory(true)} /> : null}
@@ -294,7 +294,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
         <View style={styles.tight}>
           <SectionHeading title="Best value pick" />
           <AccentCard accent={colors.success} compact>
-            <SimPlayerChip player={ref(report.best_value.player)} quick extra={<AppText style={{ color: colors.success, fontSize: 12 }}>{`${report.best_value.pick} · +${report.best_value.over_round.toFixed(1)} over his round`}</AppText>} />
+            <SimPlayerChip player={ref(report.best_value.player)} quick extra={<AppText style={{ color: colors.success, fontSize: FS.caption }}>{`${report.best_value.pick} · +${report.best_value.over_round.toFixed(1)} over his round`}</AppText>} />
           </AccentCard>
         </View>
       ) : null}
@@ -336,14 +336,14 @@ function createStyles(colors: ThemeColors) {
     badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, justifyContent: 'center' },
     gradeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     card: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
-    cardTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    label: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
-    hero: { fontSize: 26, fontWeight: '800', color: colors.textPrimary },
+    cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
+    hero: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     record: { fontSize: 48, fontWeight: '800', color: colors.textPrimary },
-    title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: 14, color: colors.textSecondary },
-    muted: { fontSize: 12, color: colors.textTertiary },
-    row: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.bodySm, color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    row: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     track: { height: 8, borderRadius: 4, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     resultRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     dot: { width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },

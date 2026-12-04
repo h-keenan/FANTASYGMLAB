@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, type StyleProp, type TextStyle } from 'react-nat
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 
+import { FS } from '../theme';
 /**
  * A helper paragraph condensed to ONE line with tap-for-more: the whole line is the toggle. Twin of
  * web-next/src/components/SimMoreNote.tsx.
@@ -20,4 +21,4 @@ export function SimMoreNote({ children, testID, style }: { children: ReactNode; 
   );
 }
 
-const styles = StyleSheet.create({ text: { fontSize: 13, lineHeight: 18 } });
+const styles = StyleSheet.create({ text: { fontSize: FS.label, lineHeight: 18 } });

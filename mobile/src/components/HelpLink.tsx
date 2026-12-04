@@ -4,7 +4,7 @@ import PressableScale from './PressableScale';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP } from '../theme';
+import { LINK_HIT_SLOP, FS } from '../theme';
 import { HELP_LINK_LABEL, supportMailto, type SupportContext } from '../lib/support';
 
 /**
@@ -36,5 +36,5 @@ export default function HelpLink({
 
 const styles = StyleSheet.create({
   hit: { alignSelf: 'center', paddingVertical: 6 },
-  text: { fontSize: 13, textDecorationLine: 'underline' },
+  text: { fontSize: FS.label, textDecorationLine: 'underline' },
 });

@@ -5,7 +5,7 @@ import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { SLOW_LOAD_AFTER_MS, SLOW_LOAD_RETRY_AFTER_MS, SLOW_LOAD_RETRY_LABEL, SLOW_LOAD_TEXT } from '../lib/badDayCopy';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Inside a page-level skeleton: after SLOW_LOAD_AFTER_MS says the load is slow, after SLOW_LOAD_RETRY_AFTER_MS offers a
@@ -38,6 +38,6 @@ export default function SlowLoadNote({ onRetry }: { onRetry?: () => void }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
-    text: { flex: 1, fontSize: 13, color: colors.textSecondary },
+    text: { flex: 1, fontSize: FS.label, color: colors.textSecondary },
   });
 }

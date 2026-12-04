@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deadlineCopy, deadlinePosture, deadlineState, type DeadlineWindow } from '../lib/deadlineMode';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Deadline countdown ("Deadline in 2 weeks: buy a starter"). Mirrors web
@@ -58,8 +58,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    headline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    body: { fontSize: 15.5, color: colors.textSecondary },
-    link: { fontSize: 15.5, fontWeight: '700', color: colors.accent },
+    headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    body: { fontSize: FS.body, color: colors.textSecondary },
+    link: { fontSize: FS.body, fontWeight: '700', color: colors.accent },
   });
 }

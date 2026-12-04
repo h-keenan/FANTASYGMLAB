@@ -870,7 +870,7 @@ export function SimMiniPlayer({
       <PlayerAvatar playerId={simHeadshotId(player)} name={player.name} position={player.pos} team={player.team} size={size} />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <PlayerName name={player.name} className="text-xs font-bold" style={{ color: hurt || bye ? "var(--color-text-muted)" : undefined, textDecoration: hurt ? "line-through" : undefined }} />
-        <span className={`flex items-center gap-1 text-[0.6875rem] ${align === "right" ? "justify-end" : ""}`} style={{ color: "var(--color-text-muted)" }}>
+        <span className={`flex items-center gap-1 text-caption ${align === "right" ? "justify-end" : ""}`} style={{ color: "var(--color-text-muted)" }}>
           {hurt ? <SimToneBadge label="Out" tone="danger" /> : bye ? <SimToneBadge label="Bye" tone="warning" /> : <span className="min-w-0 break-words">{player.team ?? "FA"}</span>}
           {extra}
         </span>

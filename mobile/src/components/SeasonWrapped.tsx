@@ -14,7 +14,7 @@ import { CARD_WIDTH } from './ShareCardChrome';
 import WrappedShareCard, { WRAPPED_SHARE_HEIGHT } from './WrappedShareCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import {
   normalizeWrappedDeck,
   wrappedGradeTone,
@@ -45,7 +45,7 @@ function Chip({ label, tone, colors }: { label: string; tone: WrappedTone; color
   const color = toneColor(colors, tone);
   return (
     <View style={{ borderWidth: 1, borderColor: color, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.surface, alignSelf: 'flex-start' }}>
-      <AppText style={{ color, fontSize: 12, fontWeight: '700' }}>{label}</AppText>
+      <AppText style={{ color, fontSize: FS.caption, fontWeight: '700' }}>{label}</AppText>
     </View>
   );
 }
@@ -61,7 +61,7 @@ function PickLine({ row, colors, styles }: { row: WrappedPickRow; colors: ThemeC
       {row.grade ? (
         <View style={{ alignItems: 'center', gap: 2 }}>
           <Chip label={row.grade} tone={wrappedGradeTone(row.grade)} colors={colors} />
-          <AppText style={{ fontSize: 12, fontWeight: '700', color: row.delta.startsWith('-') ? colors.textSecondary : colors.success }}>{row.delta}</AppText>
+          <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: row.delta.startsWith('-') ? colors.textSecondary : colors.success }}>{row.delta}</AppText>
         </View>
       ) : row.delta ? (
         <Chip label={row.delta} tone="good" colors={colors} />
@@ -420,7 +420,7 @@ export function SeasonWrappedLauncher({ label, load, variant = 'accentOutline' }
   return (
     <View style={{ gap: 4 }}>
       <Button label={label} variant={variant} onPress={open} loading={busy} />
-      {note ? <AppText style={{ color: colors.textTertiary, fontSize: 12 }}>{note}</AppText> : null}
+      {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{note}</AppText> : null}
       {deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}
     </View>
   );
@@ -434,35 +434,35 @@ function createStyles(colors: ThemeColors) {
     segment: { flex: 1, height: 4, borderRadius: 2 },
     close: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
     body: { flexGrow: 1, padding: spacing.lg, paddingTop: spacing.xl, justifyContent: 'flex-start' },
-    eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
-    title: { fontSize: 30, fontWeight: '800', color: colors.textPrimary, lineHeight: 34 },
-    sub: { fontSize: 14, color: colors.textSecondary },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
+    title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 34 },
+    sub: { fontSize: FS.bodySm, color: colors.textSecondary },
     tap: { position: 'absolute', top: 110, bottom: 90, width: '25%' },
     footer: { padding: spacing.lg, paddingBottom: 34 },
     panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
     lockDisc: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
-    proTag: { fontSize: 12, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
+    proTag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
     bar: { height: 8, borderRadius: 4, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     center: { alignItems: 'center', gap: spacing.sm },
     hero: { fontWeight: '800', color: colors.textPrimary },
     heroSmall: { fontWeight: '800', color: colors.textPrimary },
-    unit: { fontSize: 15, fontWeight: '700', color: colors.textTertiary },
-    name: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    nameSmall: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 12, color: colors.textTertiary },
+    unit: { fontSize: FS.body, fontWeight: '700', color: colors.textTertiary },
+    name: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    nameSmall: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     rows: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.md },
-    rowLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
-    rowValue: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
+    rowLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
+    rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.accent },
-    netPill: { textAlign: 'center', fontSize: 12, fontWeight: '700', backgroundColor: colors.backgroundElevated, borderRadius: radii.pill, paddingVertical: 4, overflow: 'hidden' },
+    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', backgroundColor: colors.backgroundElevated, borderRadius: radii.pill, paddingVertical: 4, overflow: 'hidden' },
     track: { height: 8, borderRadius: 4, backgroundColor: colors.backgroundElevated },
     gradeDisc: { width: 68, height: 68, borderRadius: 34, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-    gradeLetter: { fontSize: 30, fontWeight: '800' },
-    personaName: { fontSize: 24, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
+    gradeLetter: { fontSize: FS.display, fontWeight: '800' },
+    personaName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   });
 }

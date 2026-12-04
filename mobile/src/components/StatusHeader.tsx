@@ -18,7 +18,7 @@ import {
   type StatusRing,
   type StatusTone,
 } from '../lib/statusHeader';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE players-first status header (docs/ui-patterns.md, "StatusHeader"; twin of web-next/src/components/ui/StatusHeader.tsx):
@@ -267,15 +267,15 @@ function createStyles(colors: ThemeColors) {
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44 },
     topText: { flex: 1, minWidth: 0, gap: 2 },
     kickerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
-    kickerMuted: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary, textTransform: 'uppercase' },
-    headline: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-    context: { fontSize: 13.5, color: colors.textSecondary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.accent },
+    kickerMuted: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary, textTransform: 'uppercase' },
+    headline: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    context: { fontSize: FS.label, color: colors.textSecondary },
     ringCenter: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
-    ringText: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    ringText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     figure: { alignItems: 'flex-end' },
-    figureValue: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    figureCaption: { fontSize: 12, fontWeight: '800', color: colors.textTertiary },
+    figureValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    figureCaption: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     stats: { flexDirection: 'row', gap: spacing.sm },
     stat: {
       flex: 1,
@@ -289,16 +289,16 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    statLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
-    statValue: { fontSize: 16, fontWeight: '800' },
+    statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    statValue: { fontSize: FS.bodyLg, fontWeight: '800' },
     attentionRow: { minHeight: 44 },
     attentionDivider: { borderTopWidth: 1, borderTopColor: colors.border },
     rowMain: { flexDirection: 'row' },
     rowFlex: { flex: 1, minWidth: 0 },
     detail: { gap: spacing.xs, paddingBottom: spacing.sm },
-    detailText: { fontSize: 13.5, color: colors.textSecondary },
+    detailText: { fontSize: FS.label, color: colors.textSecondary },
     openLink: { minHeight: 44, justifyContent: 'center' },
-    link: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
   });
 }
 

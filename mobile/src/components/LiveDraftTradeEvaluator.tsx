@@ -24,7 +24,7 @@ import {
   liveDraftDraftedPlayerOptions,
   toggleKey,
 } from '../lib/liveDraft';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { SkeletonText } from './Skeleton';
 import { Collapse } from './Presence';
 
@@ -362,20 +362,20 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { padding: spacing.md, gap: spacing.md },
     side: { gap: spacing.sm },
-    sideTitle: { fontSize: 13.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+    sideTitle: { fontSize: FS.label, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
     checkGroup: { gap: spacing.xs },
-    checkLabel: { fontSize: 13, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5 },
+    checkLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5 },
     checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     checkRowOn: { backgroundColor: colors.accentMuted },
     checkDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    checkText: { flex: 1, fontSize: 14.5, color: colors.textSecondary, fontWeight: '600' },
-    muted: { fontSize: 14.5, color: colors.textTertiary },
-    error: { fontSize: 14.5, color: colors.danger },
+    checkText: { flex: 1, fontSize: FS.bodySm, color: colors.textSecondary, fontWeight: '600' },
+    muted: { fontSize: FS.bodySm, color: colors.textTertiary },
+    error: { fontSize: FS.bodySm, color: colors.danger },
     resultBox: { gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     verdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
-    verdictValue: { fontSize: 25, fontWeight: '800' },
+    verdictValue: { fontSize: FS.headline, fontWeight: '800' },
     verdictPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-    verdictPillText: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
+    verdictPillText: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.4 },
   });
 }

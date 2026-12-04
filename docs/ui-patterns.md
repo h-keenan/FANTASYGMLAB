@@ -29,6 +29,25 @@ Ground rules for every pattern here:
 | `WhyLine` | `ui/WhyLine.tsx` | `WhyLine.tsx` | `gmPlanHeader.ts` (header chips twin) | built (GM Plan declutter): one short line plus a "Why" toggle that opens the longer reason; replaces a stacked explanatory paragraph. Used by GM Plan's stance line |
 | `Skeleton` set | `components/Skeleton.tsx` (+ `LoadingScreen`) | `components/Skeleton.tsx` (+ `screens/LoadingScreen.tsx`) | none (visual only) | built; see "Loading identity" |
 
+## Type scale (one ramp, web + app, design plan step 4, 2026-12-03)
+
+ONE semantic ramp. Web reads `--text-*` in `globals.css` (`@theme static`, which also generates the Tailwind utilities); the app reads `TYPE_RAMP` / `FS` in `mobile/src/theme.ts`. The two are identical and `scripts/check_type_scale.mjs` fails on drift. **12 is the floor everywhere.**
+
+| Step | Size / line | Web utility | App | Role |
+| --- | --- | --- | --- | --- |
+| caption | 12 / 16 | `text-caption` | `FS.caption` | meta, timestamps, chip and badge text |
+| label | 13 / 16 | `text-label` | `FS.label` | caps eyebrows (add `uppercase tracking-[0.08em]`), tab and pill text |
+| body-sm | 14 / 20 | `text-body-sm` | `FS.bodySm` | secondary body, row text |
+| body | 15 / 22 | `text-body` | `FS.body` | default body |
+| body-lg | 16 / 24 | `text-body-lg` | `FS.bodyLg` | reading body, inputs |
+| title-sm | 17 / 22 | `text-title-sm` | `FS.titleSm` | card and row titles, section headings |
+| title | 20 / 26 | `text-title` | `FS.title` | section titles |
+| headline | 24 / 30 | `text-headline` | `FS.headline` | page titles |
+| display | 34 / 40 | `text-display` | `FS.display` | big numerals |
+| hero | 44 / 48 | `text-hero`, `.hero-numeral` (44 from 1280, the #2290 step-up) | `FS.hero` | hero numerals |
+
+Rules: write the token, never a number (`text-[11px]`, `font-size: 0.8rem`, `fontSize: 13.5` are all blocked). Migrating a literal means the nearest step BY ROLE, never below 12 (11px and 0.6875rem became caption 12). The legacy `--font-size-*` and `--type-*-size` tokens are aliases of the ramp. The app's `typography` roles (AppText `variant`) are built from the same numbers. Remaining literals are allowlisted per file with a max count in `mobile/src/lib/typographyMinimums.test.ts` (fixed-canvas share cards, the design gallery, the progress-ring value, four 48-56pt celebration numerals); the allowlist only shrinks. Web allowlist: share-card image renderers, `global-error.tsx`, the radar-chart SVG tick. Anything wider after the 12/13 bump (chips, pills, tiles at 390) is fixed by wrapping or by trimming copy, not by shrinking type.
+
 ## Copy casing and shared copy (web + app, 2026-11-17)
 
 - **Sentence case** for section and module headings, buttons and labels: capitalize the first word and proper nouns only
