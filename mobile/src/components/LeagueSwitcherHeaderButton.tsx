@@ -13,7 +13,7 @@ import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import LeagueCrest from './LeagueCrest';
 import ErrorState from './ErrorState';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 
 interface SavedLeagueRow {
@@ -186,7 +186,7 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.lg,
       maxHeight: '60%',
     },
-    title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     list: { flexGrow: 0 },
     optionRow: {
       flexDirection: 'row',
@@ -197,10 +197,10 @@ function createStyles(colors: ThemeColors) {
     },
     optionIcon: { marginRight: spacing.sm },
     optionBody: { flex: 1, minWidth: 0 },
-    optionSub: { fontSize: 12.5, color: colors.textTertiary },
-    search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: 16, color: colors.textPrimary, marginBottom: spacing.sm },
+    optionSub: { fontSize: FS.caption, color: colors.textTertiary },
+    search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
     addRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, marginTop: spacing.xs },
-    optionText: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+    optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
     // accentOnTint: plain accent measures only 4.02:1 against this sheet's
     // backgroundElevated surface on light mode, under AA (color-system
     // audit, 2026-09-25).

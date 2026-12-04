@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { CompareRow } from '../lib/playerCompare';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import CompareShareCard, { CARD_HEIGHT, CARD_WIDTH, type CompareShareCardSide } from './CompareShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
@@ -133,7 +133,7 @@ function createStyles(colors: ThemeColors) {
     width: '100%',
     maxWidth: 400,
   },
-  title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+  title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // Same post-scale-clip trick PlayerSharePreviewModal/TradeSharePreviewModal
   // use: the card renders at its real CARD_WIDTH/CARD_HEIGHT (so
   // react-native-view-shot captures it full-resolution via cardRef), then
@@ -153,8 +153,8 @@ function createStyles(colors: ThemeColors) {
   },
   primaryButton: { width: '100%', marginTop: spacing.md },
   secondaryButton: { paddingVertical: spacing.sm, marginTop: spacing.xs },
-  secondaryButtonText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
+  secondaryButtonText: { color: colors.accent, fontSize: FS.label, fontWeight: '600' },
   closeButton: { paddingVertical: spacing.sm },
-  closeButtonText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  closeButtonText: { color: colors.textSecondary, fontSize: FS.label, fontWeight: '600' },
   });
 }

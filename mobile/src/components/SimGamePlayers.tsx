@@ -49,7 +49,7 @@ import {
   type SimPlayerStatusFilter,
   type SimPosFilter,
 } from '../lib/simGame';
-import { spacing } from '../theme';
+import { spacing, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 /**
@@ -200,7 +200,7 @@ export function SimPlayerBrowser({
           ))}
           {rows.remaining > 0 ? (
             <Pressable onPress={() => setWin({ key: windowKey, n: visible + SIM_WINDOW_STEP })} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <AppText style={{ fontSize: 14, fontWeight: '800', color: colors.accent }}>
+              <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>
                 Show {Math.min(SIM_WINDOW_STEP, rows.remaining)} more on this page ({rows.remaining} left)
               </AppText>
             </Pressable>

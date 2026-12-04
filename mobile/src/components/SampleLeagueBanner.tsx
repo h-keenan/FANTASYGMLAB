@@ -12,7 +12,7 @@ import {
   SAMPLE_CONNECT_TITLE,
   SAMPLE_CTA_LABEL,
 } from '../lib/sampleLeague';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Persistent "Sample league" label + connect CTA, shown above every tab of
@@ -58,7 +58,7 @@ function createStyles(colors: ThemeColors) {
     // One slim row: badge, short note, CTA.
     wrap: { ...card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
     module: { ...card, gap: spacing.sm, padding: spacing.md },
-    moduleTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    body: { flex: 1, fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    moduleTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    body: { flex: 1, fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
   });
 }

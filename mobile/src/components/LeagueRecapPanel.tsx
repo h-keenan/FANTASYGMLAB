@@ -29,7 +29,7 @@ import Money from './Money';
 import { formatMoney } from '../lib/money';
 import { SeasonWrappedLauncher } from './SeasonWrapped';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type RecapView = 'Recaps' | 'Roundup';
@@ -522,27 +522,27 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { gap: spacing.md },
     stack: { gap: spacing.sm },
-    muted: { fontSize: 14, color: colors.textTertiary },
+    muted: { fontSize: FS.bodySm, color: colors.textTertiary },
     leaderStrip: { backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.md, paddingHorizontal: spacing.md, minHeight: 44 },
     teamRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     teamMain: { flex: 1, minWidth: 0 },
     teamNameLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
-    teamName: { flexShrink: 1, fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    teamName: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     teamNameMuted: { color: colors.textSecondary },
-    teamSub: { fontSize: 12, color: colors.textTertiary },
-    teamFigure: { fontSize: 17, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    teamSub: { fontSize: FS.caption, color: colors.textTertiary },
+    teamFigure: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     youChip: { height: 18, paddingHorizontal: 6, borderRadius: radii.pill, backgroundColor: colors.accentMuted, justifyContent: 'center' },
-    youText: { fontSize: 12, fontWeight: '800', color: colors.accentOnTint, letterSpacing: 0.6 },
+    youText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint, letterSpacing: 0.6 },
     story: { gap: 6 },
-    storyTitle: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
-    summary: { fontSize: 14, color: colors.textSecondary, lineHeight: 19 },
-    note: { fontSize: 12, color: colors.textTertiary },
+    storyTitle: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+    summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 19 },
+    note: { fontSize: FS.caption, color: colors.textTertiary },
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     chip: { alignSelf: 'flex-start', minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.glassBorder },
-    chipText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+    chipText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     tradeCard: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
-    tradeTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+    tradeTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     tradeSide: { gap: 2 },
-    tradeKicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    tradeKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
   });
 }

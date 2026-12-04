@@ -32,7 +32,7 @@ import {
 } from '../lib/sampleLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SampleLeague'>;
 
@@ -171,9 +171,9 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1 },
     content2: { gap: spacing.lg },
     content: { paddingHorizontal: spacing.lg, gap: spacing.lg },
-    title: { fontSize: 25, fontWeight: '900', color: colors.textPrimary },
-    muted: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
-    link: { fontSize: 15.5, fontWeight: '700', color: colors.accent },
+    title: { fontSize: FS.headline, fontWeight: '900', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
+    link: { fontSize: FS.body, fontWeight: '700', color: colors.accent },
     verdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap' },
   });
 }

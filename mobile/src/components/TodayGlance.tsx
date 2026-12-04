@@ -8,7 +8,7 @@ import { Collapse } from './Presence';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { TodayRoomChip } from '../lib/todayView';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 type Tone = 'success' | 'danger' | 'warning' | 'accent' | 'muted' | 'neutral';
 
@@ -83,19 +83,19 @@ export function TodayRooms({ chips, onOpenTrades }: { chips: TodayRoomChip[]; on
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     roomsHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     roomsText: { flex: 1, minWidth: 0, gap: 4 },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     chip: { minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, borderWidth: 1, justifyContent: 'center' },
-    chipText: { fontSize: 12.5, fontWeight: '800' },
-    expand: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    chipText: { fontSize: FS.caption, fontWeight: '800' },
+    expand: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bars: { gap: spacing.sm, paddingTop: spacing.xs },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     barBadge: { width: 36 },
     barTrack: { flex: 1, height: 8, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.border },
-    barLabel: { fontSize: 12.5, fontWeight: '700', minWidth: 72, textAlign: 'right' },
+    barLabel: { fontSize: FS.caption, fontWeight: '700', minWidth: 72, textAlign: 'right' },
     link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    linkText: { color: colors.accent, fontWeight: '700', fontSize: 14 },
+    linkText: { color: colors.accent, fontWeight: '700', fontSize: FS.bodySm },
   });
 }

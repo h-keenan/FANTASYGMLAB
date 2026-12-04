@@ -136,7 +136,7 @@ export function LeagueIdentity({ leagueId, name, onOpen }: { leagueId: string; n
       <LeagueCrest leagueId={leagueId} name={name} size={32} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="shell-header-league break-words">{name}</span>
-        <span className="text-[0.6875rem] font-bold leading-tight" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption font-bold leading-tight" style={{ color: "var(--color-text-muted)" }}>
           {lensLabel} lens ▾
         </span>
       </span>

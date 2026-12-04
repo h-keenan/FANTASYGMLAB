@@ -72,7 +72,7 @@ import { tradeShortcutsFor } from '../lib/tradeShortcuts';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from '../components/ErrorState';
@@ -648,11 +648,11 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
   },
   rankingsLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.xs },
-  rankingsLabelText: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+  rankingsLabelText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
   positionRow: { gap: spacing.xs, paddingVertical: 2 },
   positionPill: { minHeight: 44, paddingHorizontal: spacing.lg, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong },
   positionPillOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-  positionPillText: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+  positionPillText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   loading: { marginTop: spacing.xl },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   playerRow: {
@@ -677,7 +677,7 @@ function createStyles(colors: ThemeColors) {
   playerRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   playerIdentity: { flex: 1 },
   playerTrailing: { alignItems: 'flex-end', gap: 3, paddingLeft: spacing.sm },
-  playerScore: { fontSize: 17, fontWeight: '700', color: colors.accent },
+  playerScore: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   playerTrailingChips: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' },
   positionRankPill: {
     backgroundColor: colors.backgroundElevated,
@@ -685,7 +685,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  positionRankText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+  positionRankText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
   // Grid (2-up compact card) mode — see PlayerRankRow's `grid` branch.
   // `flex: 1` + a `spacing.sm` column gap so the 2-up gutter matches the
   // vertical gap (the old `width: '48%'` left a ~14pt gutter at phone
@@ -712,7 +712,7 @@ function createStyles(colors: ThemeColors) {
   rowActionButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   // Add-to-trade is the row's primary action: accent border + 12% tint (web parity).
   rowActionAccent: { borderWidth: 1, borderColor: colors.accent, borderRadius: radii.sm, backgroundColor: `${colors.accent}1F` },
-  idpNote: { fontSize: 12.5, color: colors.textTertiary, textAlign: 'center', marginTop: spacing.sm, paddingHorizontal: spacing.md },
+  idpNote: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center', marginTop: spacing.sm, paddingHorizontal: spacing.md },
   error: { color: colors.danger, textAlign: 'center', marginHorizontal: spacing.lg, marginBottom: spacing.sm },
   });
 }

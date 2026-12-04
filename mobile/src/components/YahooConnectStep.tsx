@@ -7,7 +7,7 @@ import PressableScale from './PressableScale';
 import { SkeletonRows } from './Skeleton';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, ApiError, type YahooLeagueOption } from '../lib/api';
-import { radii, spacing, typography, type ThemeColors } from '../theme';
+import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import {
   YAHOO_CONNECT_LABEL,
   YAHOO_NO_LEAGUES,
@@ -161,17 +161,17 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    hint: { fontSize: 13.5, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
+    hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
     kicker: { ...typography.kicker, color: colors.textTertiary, textTransform: 'uppercase', marginBottom: spacing.xs },
-    error: { fontSize: 13.5, color: colors.danger, marginBottom: spacing.sm, lineHeight: 18 },
+    error: { fontSize: FS.label, color: colors.danger, marginBottom: spacing.sm, lineHeight: 18 },
     leagueRow: {
       paddingVertical: spacing.sm,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: colors.border,
     },
-    leagueName: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary },
-    meta: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
-    linkText: { fontSize: 13.5, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.md },
+    leagueName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
+    meta: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
+    linkText: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.md },
     primaryButton: {
       backgroundColor: colors.accent,
       paddingHorizontal: spacing.lg,
@@ -180,6 +180,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
     },
     primaryButtonDisabled: { opacity: 0.5 },
-    primaryText: { fontSize: 15.5, fontWeight: '700', color: colors.onAccent },
+    primaryText: { fontSize: FS.body, fontWeight: '700', color: colors.onAccent },
   });
 }

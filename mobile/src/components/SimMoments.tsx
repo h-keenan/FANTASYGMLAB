@@ -10,7 +10,7 @@ import type { SimDraftPick } from '../lib/simGame';
 import { simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from '../lib/simMoments';
 import { useReducedMotion } from '../lib/useMotion';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 function toneColor(colors: ThemeColors, tone: SimMomentTone): string {
   return tone === 'good' ? colors.success : tone === 'warm' ? colors.warning : colors.textSecondary;
@@ -60,7 +60,7 @@ export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; boa
                     <AppText style={[styles.gradeLetter, { color: toneColor(colors, grade.tone) }]}>{grade.letter}</AppText>
                   </Animated.View>
                   <View style={[styles.pill, { borderColor: toneColor(colors, grade.tone) }]}>
-                    <AppText style={{ color: toneColor(colors, grade.tone), fontSize: 12, fontWeight: '700' }}>{grade.line}</AppText>
+                    <AppText style={{ color: toneColor(colors, grade.tone), fontSize: FS.caption, fontWeight: '700' }}>{grade.line}</AppText>
                   </View>
                 </>
               ) : (
@@ -88,7 +88,7 @@ export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; boa
                     </View>
                     <View style={{ alignItems: 'center' }}>
                       <View style={[styles.smallGrade, { borderColor: toneColor(colors, g.tone) }]}>
-                        <AppText style={{ color: toneColor(colors, g.tone), fontSize: 12, fontWeight: '800' }}>{g.letter}</AppText>
+                        <AppText style={{ color: toneColor(colors, g.tone), fontSize: FS.caption, fontWeight: '800' }}>{g.letter}</AppText>
                       </View>
                       <AppText style={styles.muted}>{simPickBoardNote(r.value_over_adp)}</AppText>
                     </View>
@@ -146,17 +146,17 @@ function createStyles(colors: ThemeColors) {
     card: { minHeight: 260, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     board: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
     boardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    label: { fontSize: 12, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
     big: { fontSize: 56, fontWeight: '800', color: colors.textPrimary },
-    name: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
-    body: { fontSize: 14, color: colors.textSecondary },
-    muted: { fontSize: 12, color: colors.textTertiary },
-    caption: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    name: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.bodySm, color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    caption: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     gradeDisc: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    gradeLetter: { fontSize: 24, fontWeight: '800' },
+    gradeLetter: { fontSize: FS.headline, fontWeight: '800' },
     smallGrade: { minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
     pill: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 4 },
     stamp: { width: 80, height: 80, borderRadius: 40, borderWidth: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    stampLetter: { fontSize: 36, fontWeight: '800' },
+    stampLetter: { fontSize: FS.display, fontWeight: '800' },
   });
 }

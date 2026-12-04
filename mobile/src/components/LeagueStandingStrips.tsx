@@ -12,7 +12,7 @@ import { api } from '../lib/api';
 import { seasonOddsLine } from '../lib/gamesPresentation';
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 function scoringLabel(scoringSettings: Record<string, unknown> | undefined): string {
   const rec = Number(scoringSettings?.rec ?? 0);
@@ -135,14 +135,14 @@ export default function LeagueStandingStrips({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     contextRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    contextText: { fontSize: 13.5, fontWeight: '500', color: colors.textSecondary, letterSpacing: 0.2 },
+    contextText: { fontSize: FS.label, fontWeight: '500', color: colors.textSecondary, letterSpacing: 0.2 },
     stripCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.md, gap: spacing.sm },
     stripTextGroup: { flex: 1 },
     stripNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    stripName: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
-    stripValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-    stripValueLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, marginLeft: 4 },
-    oddsCaption: { fontSize: 12.5, color: colors.textTertiary, marginTop: 2 },
-    stripTextGroup2: { flex: 1, fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
+    stripName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
+    stripValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+    stripValueLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginLeft: 4 },
+    oddsCaption: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
+    stripTextGroup2: { flex: 1, fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   });
 }

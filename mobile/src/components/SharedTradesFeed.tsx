@@ -11,7 +11,7 @@ import { AnonymousTeamPair } from './TradeOutcomeHeader';
 import type { SharedCommunityTrade } from '../lib/api';
 import { assetLabel, gradeTone } from '../lib/sharedTrades';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 function formatDate(iso: string | null): string {
   if (!iso) return '';
@@ -103,14 +103,14 @@ export default function SharedTradesFeed({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { gap: spacing.md, marginTop: spacing.lg },
-    heading: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
+    heading: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
     card: { padding: spacing.md, gap: spacing.xs },
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     headerText: { flexShrink: 1, flexGrow: 1 },
-    name: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
-    why: { fontSize: 14.5, color: colors.textSecondary },
-    sideLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
-    asset: { fontSize: 14.5, color: colors.textPrimary },
+    name: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    why: { fontSize: FS.bodySm, color: colors.textSecondary },
+    sideLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
+    asset: { fontSize: FS.bodySm, color: colors.textPrimary },
   });
 }

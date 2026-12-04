@@ -31,7 +31,7 @@ import {
 } from '../lib/founderAnalytics';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const WINDOW_LABELS: Record<string, string> = { '24h': '24h', '7d': '7 days', '30d': '30 days', all: 'All' };
 
@@ -202,10 +202,10 @@ function createStyles(colors: ThemeColors) {
     content: { padding: spacing.lg, gap: spacing.md },
     center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
     inlineSpinner: { paddingVertical: spacing.xl },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
-    body: { fontSize: 15.5, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    body: { fontSize: FS.body, color: colors.textSecondary },
     note: {
-      fontSize: 14.5,
+      fontSize: FS.bodySm,
       color: colors.textPrimary,
       padding: spacing.sm,
       borderRadius: radii.sm,
@@ -213,10 +213,10 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.premium,
     },
     storage: { gap: 4 },
-    storageTitle: { fontSize: 13.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    storageTitle: { fontSize: FS.label, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
     tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     tile: { flexGrow: 1, flexBasis: '45%', padding: spacing.md },
-    tileValue: { fontSize: 23, fontWeight: '800', color: colors.textPrimary },
+    tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     listCard: { padding: 0 },
     row: {
       flexDirection: 'row',
@@ -227,7 +227,7 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.sm,
     },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
-    rowLabel: { flexShrink: 1, fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
-    rowValue: { flexShrink: 1, fontSize: 13.5, color: colors.textTertiary, textAlign: 'right' },
+    rowLabel: { flexShrink: 1, fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    rowValue: { flexShrink: 1, fontSize: FS.label, color: colors.textTertiary, textAlign: 'right' },
   });
 }

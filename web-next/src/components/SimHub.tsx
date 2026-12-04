@@ -85,7 +85,7 @@ export function SimHub({
         </p>
       </CompactModule>
       <section id="sim-saved-games" className="flex flex-col gap-2" aria-label="Your games">
-        <h3 className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <h3 className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Your games{games.length ? ` · ${games.length}` : ""}
         </h3>
         {games.length === 0 ? (

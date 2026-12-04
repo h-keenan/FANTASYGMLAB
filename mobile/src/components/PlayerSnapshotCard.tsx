@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from './GlassCard';
 
 export interface SnapshotItem {
@@ -93,16 +93,16 @@ function createStyles(colors: ThemeColors) {
     headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     headerTitleRow: { flexDirection: 'row', alignItems: 'center' },
     headerIcon: { marginRight: spacing.xs },
-    title: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     valueScoreCol: { alignItems: 'flex-end' },
-    valueScoreLabel: { fontSize: 12.5, color: colors.textSecondary },
-    valueScoreValue: { fontSize: 21, fontWeight: '800', color: colors.textPrimary },
+    valueScoreLabel: { fontSize: FS.caption, color: colors.textSecondary },
+    valueScoreValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginVertical: spacing.md },
     itemsRow: { flexDirection: 'row', flexWrap: 'wrap' },
     item: { minWidth: '18%', flexGrow: 1, flexBasis: '18%', paddingRight: spacing.xs, marginBottom: spacing.xs },
-    itemLabel: { fontSize: 12, color: colors.textSecondary },
-    itemValue: { fontSize: 18, fontWeight: '800', marginTop: 2 },
-    itemValueSupporting: { fontSize: 15.5, fontWeight: '700' },
-    itemDescriptor: { fontSize: 12, color: colors.textTertiary, marginTop: 1 },
+    itemLabel: { fontSize: FS.caption, color: colors.textSecondary },
+    itemValue: { fontSize: FS.titleSm, fontWeight: '800', marginTop: 2 },
+    itemValueSupporting: { fontSize: FS.body, fontWeight: '700' },
+    itemDescriptor: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
   });
 }

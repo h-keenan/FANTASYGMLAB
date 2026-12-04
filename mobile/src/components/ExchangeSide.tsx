@@ -6,7 +6,7 @@ import { TradeAssetList } from './TradeAssetRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PresentationAsset } from '../lib/api';
 import { SIDE_TINT_ALPHA, TRADE_SIDE_LABEL, withAlpha } from '../lib/tradeSideLabels';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * One side of a trade package: send (neutral grey dot, never red: nothing the user gives up is a verdict) or get (green dot), an
@@ -60,14 +60,14 @@ function createStyles(colors: ThemeColors) {
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3 },
     label: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',
       letterSpacing: 0.9,
     },
-    total: { marginLeft: 'auto', fontSize: 15.5, fontWeight: '900', color: colors.textSecondary },
-    none: { fontSize: 13.5, color: colors.textTertiary },
+    total: { marginLeft: 'auto', fontSize: FS.body, fontWeight: '900', color: colors.textSecondary },
+    none: { fontSize: FS.label, color: colors.textTertiary },
     list: { paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   });
 }

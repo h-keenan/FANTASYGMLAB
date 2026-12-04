@@ -210,7 +210,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
                 >
                   {step.state === "done" ? <SimDraftGlyph name="draft" size={14} /> : <OffseasonGlyph name={step.icon} size={14} />}
                 </span>
-                <span aria-hidden="true" className="text-[0.6875rem] font-bold leading-none" style={{ color: step.state === "todo" ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>
+                <span aria-hidden="true" className="text-caption font-bold leading-none" style={{ color: step.state === "todo" ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>
                   {step.short}
                 </span>
               </span>

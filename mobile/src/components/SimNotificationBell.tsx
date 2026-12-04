@@ -25,7 +25,7 @@ import {
   type SimNotifTab,
   type SimNotification,
 } from '../lib/simNotifications';
-import { spacing } from '../theme';
+import { spacing, FS } from '../theme';
 
 /**
  * The bell's data (twin of web-next's useSimNotifications): ONE request, refetched only when the game changed
@@ -139,7 +139,7 @@ export function SimNotificationBell({ notif, onOpenTab }: { notif: ReturnType<ty
                         <SimGlyph name={item.icon as SimGlyphName} color={colors.accent} size={18} />
                       </View>
                       <AppText style={[styles.headline, { color: colors.textPrimary, fontWeight: isNew ? '800' : '600' }]}>{item.headline}</AppText>
-                      <AppText style={{ color: colors.textTertiary, fontSize: 12 }}>{simNotifTime(item)}</AppText>
+                      <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{simNotifTime(item)}</AppText>
                       {isNew ? <View style={[styles.dot, { backgroundColor: colors.accent }]} accessibilityLabel="New" /> : null}
                     </Pressable>
                   );
@@ -157,10 +157,10 @@ const styles = StyleSheet.create({
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   badgeWrap: { position: 'absolute', top: 2, right: 0 },
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { fontSize: 12, fontWeight: '800', lineHeight: 14 },
-  groupLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, paddingBottom: 4 },
+  badgeText: { fontSize: FS.caption, fontWeight: '800', lineHeight: 14 },
+  groupLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, paddingBottom: 4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 56, borderTopWidth: StyleSheet.hairlineWidth },
   iconWrap: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  headline: { flex: 1, fontSize: 14 },
+  headline: { flex: 1, fontSize: FS.bodySm },
   dot: { width: 8, height: 8, borderRadius: 4 },
 });

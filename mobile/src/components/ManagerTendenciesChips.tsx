@@ -14,7 +14,7 @@ import { trackUse } from '../lib/analytics';
 import { findManagerRow, headlineChips } from '../lib/managerTendencies';
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 /**
@@ -88,7 +88,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.xs, marginTop: spacing.xs },
     row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },
-    label: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary },
     chip: {
       minHeight: 28,
       justifyContent: 'center',
@@ -100,8 +100,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glass,
     },
-    chipText: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
+    chipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
     upsellRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
-    upsell: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary },
+    upsell: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
   });
 }

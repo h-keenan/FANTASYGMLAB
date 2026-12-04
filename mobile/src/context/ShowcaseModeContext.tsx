@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../lib/api';
 import { queryClient } from '../lib/queryClient';
 
+import { FS } from '../theme';
 const KEY = 'fgl:showcase-mode';
 
 interface ShowcaseModeContextValue {
@@ -102,7 +103,7 @@ function PrivacyModePill({ onPress }: { onPress: () => void }) {
         elevation: 9999,
       }}
     >
-      <Text style={{ color: '#fff', fontSize: 12.5, fontWeight: '700' }}>Privacy mode on</Text>
+      <Text style={{ color: '#fff', fontSize: FS.caption, fontWeight: '700' }}>Privacy mode on</Text>
     </PressableScale>
   );
 }

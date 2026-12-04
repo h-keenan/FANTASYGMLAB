@@ -20,7 +20,7 @@ import {
   classifyErrorMessage,
 } from '../lib/badDayCopy';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -90,8 +90,8 @@ function createStyles(colors: ThemeColors) {
       gap: spacing.xs,
     },
     compact: { paddingVertical: spacing.lg },
-    title: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginTop: spacing.sm },
-    message: { fontSize: 14.5, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', marginTop: spacing.sm },
+    message: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
     button: { marginTop: spacing.md, paddingVertical: spacing.sm },
   });
 }

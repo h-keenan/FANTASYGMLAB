@@ -12,7 +12,7 @@ import Toggle from './Toggle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { SIM_DIFFICULTY_COPY, type SimDifficulty } from '../lib/simGame';
 import { SIM_DIFFICULTY_CARDS, SIM_SETUP_CARDS, SIM_SETUP_STEPS, simSetupStepLabel, type SimSetupCardId } from '../lib/simSetupView';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Building blocks of the Fantasy Sim "New game" form (twin of web-next/src/components/SimSetupParts.tsx): glass section
@@ -184,18 +184,18 @@ function createStyles(colors: ThemeColors) {
     card: { gap: spacing.lg },
     cardHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     iconChip: { width: 36, height: 36, borderRadius: radii.sm, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
-    cardTitle: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary },
-    cardSummary: { fontSize: 13, color: colors.accent },
+    cardTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    cardSummary: { fontSize: FS.label, color: colors.accent },
     field: { gap: spacing.sm },
-    fieldLabel: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    help: { fontSize: 13, lineHeight: 18, color: colors.textSecondary },
+    fieldLabel: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    help: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     toggleGroup: { borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, paddingHorizontal: spacing.md, backgroundColor: colors.accentMuted },
     toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
     toggleDivider: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
     stepper: { flexDirection: 'row', gap: spacing.sm },
     step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder },
     stepOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    stepText: { fontSize: 13, fontWeight: '800', color: colors.textSecondary },
+    stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     stepTextOn: { color: colors.accent },
     choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
     tiles: { gap: spacing.sm },
@@ -203,16 +203,16 @@ function createStyles(colors: ThemeColors) {
     tileOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted, shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 3 },
     radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
     radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
-    tagline: { fontSize: 14.5, fontWeight: '600', color: colors.textSecondary },
+    tagline: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     taglineOn: { color: colors.accent },
     hero: { borderTopWidth: 3, borderTopColor: colors.accent, gap: spacing.md },
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.premium },
-    headline: { fontSize: 18, lineHeight: 24, fontWeight: '800', color: colors.textPrimary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.premium },
+    headline: { fontSize: FS.titleSm, lineHeight: 24, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     chip: { paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
-    chipText: { fontSize: 13, fontWeight: '700', color: colors.accentOnTint },
+    chipText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint },
     bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    warning: { fontSize: 13, color: colors.warning },
+    warning: { fontSize: FS.label, color: colors.warning },
   });
 }

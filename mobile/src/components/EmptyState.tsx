@@ -9,7 +9,7 @@ import HelpLink from './HelpLink';
 import GlassCard from './GlassCard';
 import IconCircle from './IconCircle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -81,12 +81,12 @@ function createStyles(colors: ThemeColors) {
       borderLeftColor: colors.accent,
     },
     body: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    subtitle: { fontSize: 13.5, color: colors.textTertiary, lineHeight: 19 },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    subtitle: { fontSize: FS.label, color: colors.textTertiary, lineHeight: 19 },
     button: { marginTop: spacing.sm, alignSelf: 'flex-start' },
     secondaryLink: { marginTop: spacing.sm, padding: spacing.xs },
     secondaryLinkText: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '600',
       color: colors.textTertiary,
       textDecorationLine: 'underline',

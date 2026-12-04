@@ -8,7 +8,7 @@ import CompactModule from './CompactModule';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from '../lib/adpPresentation';
 import type { RookieAdpBoard as RookieAdpBoardData } from '../lib/api';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 const VERDICT_LABEL: Record<string, string> = { value: 'Value', aligned: 'Aligned', reach: 'Reach' };
 
@@ -59,7 +59,7 @@ function createStyles(colors: ThemeColors) {
     row: { paddingVertical: spacing.sm, gap: 2 },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     name: { fontWeight: '700', color: colors.textPrimary },
-    muted: { fontSize: 13, color: colors.textTertiary },
-    credit: { fontSize: 12, color: colors.textTertiary, paddingVertical: spacing.xs },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    credit: { fontSize: FS.caption, color: colors.textTertiary, paddingVertical: spacing.xs },
   });
 }

@@ -58,7 +58,7 @@ import { isOnWaiverList } from '../lib/waiverHighlight';
 import { playerSubRatings } from '../lib/subRatings';
 import { navigationRef } from '../navigation/navigationRef';
 import { nextSheetSnap, orderPlayerSheetTabs, peekSheetHeight, type SheetSnap } from '../lib/playerAnatomy';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { SheetCloseButton } from './SheetChrome';
 
 type ExplorerTarget = { key: string; label: string };
@@ -661,7 +661,7 @@ function createStyles(colors: ThemeColors) {
     sheetPeek: { minHeight: '88%', maxHeight: '88%' },
     sheetFull: { minHeight: '94%', maxHeight: '94%' },
     ownerTag: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 1 },
-    ownerLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    ownerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     grip: { height: 24, alignItems: 'center', justifyContent: 'center' },
     gripBar: { width: 40, height: 4, borderRadius: 2, backgroundColor: colors.borderStrong },
     // No fill: an opaque strip read as a separate box on the glass sheet ("still has that rectangle above and
@@ -670,7 +670,7 @@ function createStyles(colors: ThemeColors) {
     // The grab strip above already gives the top breathing room, so content starts right under it.
     content: { paddingHorizontal: spacing.lg, paddingTop: spacing.xs, paddingBottom: spacing.xxl, gap: spacing.md },
     topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 28 },
-    kicker: { flex: 1, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary, textTransform: 'uppercase' },
+    kicker: { flex: 1, fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary, textTransform: 'uppercase' },
     closeButton: {
       width: 28,
       height: 28,
@@ -682,16 +682,16 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     footnote: { gap: 2 },
-    rankLine: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
-    note: { fontSize: 13.5, lineHeight: 19, color: colors.textTertiary },
+    rankLine: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+    note: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
     signalRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     body: { gap: spacing.lg },
     section: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingTop: spacing.md },
     statGroup: { gap: spacing.xs },
-    groupTitle: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary },
+    groupTitle: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    muted: { fontSize: 14.5, color: colors.textSecondary },
-    adpLine: { fontSize: 13.5, color: colors.textSecondary },
+    muted: { fontSize: FS.bodySm, color: colors.textSecondary },
+    adpLine: { fontSize: FS.label, color: colors.textSecondary },
     actionButtons: { flexDirection: 'row', gap: spacing.sm },
     actionButton: { flex: 1 },
     actions: {

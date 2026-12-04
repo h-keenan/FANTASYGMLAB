@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from './GlassCard';
 
 type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -58,6 +58,6 @@ function createStyles(colors: ThemeColors) {
     },
     headerTitleRow: { flexDirection: 'row', alignItems: 'center' },
     headerIcon: { marginRight: spacing.xs },
-    title: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   });
 }

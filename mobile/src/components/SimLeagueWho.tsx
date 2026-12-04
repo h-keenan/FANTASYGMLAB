@@ -17,6 +17,7 @@ import { simBlockEntryCount, simBlockNote, simRosterEntries, simRosterPositions,
 import type { SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
+import { FS } from '../theme';
 function Loading({ state, onRetry }: { state: SimLeagueRostersState; onRetry: () => void }) {
   if (state.status === 'error') return <ErrorState title={SIM_LOAD_ERROR.rosters} message="Check your connection and try again." onRetry={onRetry} />;
   return <SkeletonCard rows={6} />;
@@ -111,7 +112,7 @@ export function SimLeaguePlayersView({ ctx, state, onRetry }: { ctx: SimCtx; sta
           ))}
           {remaining > 0 ? (
             <Pressable onPress={() => setVisible((n) => n + SIM_WINDOW_STEP)} accessibilityRole="button" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <AppText style={{ fontSize: 14, fontWeight: '800', color: colors.accent }}>Show {Math.min(SIM_WINDOW_STEP, remaining)} more</AppText>
+              <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.accent }}>Show {Math.min(SIM_WINDOW_STEP, remaining)} more</AppText>
             </Pressable>
           ) : null}
         </View>

@@ -87,14 +87,14 @@ function EfficiencyBars({ team }: { team: IntegrityTeam }) {
                   borderRadius: 2,
                 }}
               />
-              <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
                 {point.week}
               </span>
             </div>
           );
         })}
       </div>
-      <span className="flex items-center gap-3 text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>
+      <span className="flex items-center gap-3 text-caption" style={{ color: "var(--color-text-muted)" }}>
         <span className="flex items-center gap-1">
           <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: "var(--color-success)", opacity: 0.55 }} />
           Normal week

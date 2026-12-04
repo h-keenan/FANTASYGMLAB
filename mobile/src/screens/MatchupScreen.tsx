@@ -79,7 +79,7 @@ import { dataAgeSeconds, freshnessLabel, nextPollDelayMs } from '../lib/liveScor
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 
@@ -360,7 +360,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           onOpenLineup={() => scrollRef.current?.scrollTo({ y: Math.max(0, lineupY.current - headerHeight), animated: true })}
         />
         {matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
-          <AppText style={{ color: colors.textSecondary, fontSize: 13.5 }}>
+          <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>
             {`Not matched to a FantasyDesk player, so left out of the lineups and win odds: ${matchup.unmapped_players
               .map((p) => `${p.name} (${p.fantasy_team})`)
               .join(', ')}.`}
@@ -810,7 +810,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
       <View style={styles.moveBody}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <PositionBadge position={move.slot} label={slotLabel} />
-          <AppText style={{ color: colors.successBright, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 }}>START</AppText>
+          <AppText style={{ color: colors.successBright, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }}>START</AppText>
         </View>
         <PlayerCard
           variant="compact"
@@ -963,7 +963,7 @@ function createStyles(colors: ThemeColors) {
     error: { color: colors.danger, textAlign: 'center' },
     notice: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
     bestBallNote: { color: colors.textSecondary, lineHeight: 20 },
-    weekLabel: { fontSize: 15.5, fontWeight: '700', color: colors.textSecondary },
+    weekLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textSecondary },
     liveBadge: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -974,34 +974,34 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.accentMuted,
     },
     liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successBright },
-    liveBadgeText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.successBright },
+    liveBadgeText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.successBright },
     card: { padding: spacing.lg, gap: spacing.md },
     scoreRow: { flexDirection: 'row', alignItems: 'center' },
     scoreSide: { flex: 1, alignItems: 'center', gap: 2 },
     scoreAvatar: { borderWidth: 2, marginBottom: spacing.xs },
-    scoreTeam: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    scoreRecord: { fontSize: 13.5, color: colors.textTertiary },
-    scoreValue: { fontSize: 31, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
-    scoreCaption: { fontSize: 13.5, color: colors.textTertiary },
-    vs: { fontSize: 13.5, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1, paddingHorizontal: spacing.xs },
-    oddsUnavailable: { fontSize: 13.5, color: colors.textTertiary, textAlign: 'center' },
+    scoreTeam: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    scoreRecord: { fontSize: FS.label, color: colors.textTertiary },
+    scoreValue: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
+    scoreCaption: { fontSize: FS.label, color: colors.textTertiary },
+    vs: { fontSize: FS.label, fontWeight: '800', color: colors.textTertiary, letterSpacing: 1, paddingHorizontal: spacing.xs },
+    oddsUnavailable: { fontSize: FS.label, color: colors.textTertiary, textAlign: 'center' },
     insightsRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'flex-start' },
     insightsText: { flex: 1, gap: spacing.xs },
-    verdict: { fontSize: 19.5, fontWeight: '800' },
-    insightsBody: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary },
+    verdict: { fontSize: FS.title, fontWeight: '800' },
+    insightsBody: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     edgeList: { minWidth: 104, gap: spacing.xs },
     edgeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    edgeValue: { marginLeft: 'auto', fontSize: 14.5, fontWeight: '800' },
-    footnote: { fontSize: 12.5, lineHeight: 17, color: colors.textTertiary },
-    rangeToggle: { fontSize: 13.5, fontWeight: '700', color: colors.textTertiary },
-    emptyNote: { fontSize: 14.5, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.md },
+    edgeValue: { marginLeft: 'auto', fontSize: FS.bodySm, fontWeight: '800' },
+    footnote: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
+    rangeToggle: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
+    emptyNote: { fontSize: FS.bodySm, color: colors.textTertiary, textAlign: 'center', paddingVertical: spacing.md },
     lineupControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     teamHeaderRow: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.sm },
     teamHead: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
     teamHeadText: { flex: 1, minWidth: 0, gap: 1 },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     teamHeader: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       lineHeight: 17,
       color: colors.textTertiary,
@@ -1013,14 +1013,14 @@ function createStyles(colors: ThemeColors) {
     cellRowReverse: { flexDirection: 'row-reverse', alignItems: 'center', gap: 6 },
     cellMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
     cellBody: { flex: 1, minWidth: 0 },
-    cellName: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
+    cellName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, alignSelf: 'stretch' },
     textRight: { textAlign: 'right' },
-    cellProjFinal: { fontSize: 12, color: colors.textSecondary },
-    cellTeam: { fontSize: 12.5, color: colors.textTertiary, alignSelf: 'stretch' },
-        cellPoints: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    cellProjFinal: { fontSize: FS.caption, color: colors.textSecondary },
+    cellTeam: { fontSize: FS.caption, color: colors.textTertiary, alignSelf: 'stretch' },
+        cellPoints: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     cellPointsWin: { fontWeight: '800', color: colors.accent },
     cellPointsLose: { fontWeight: '600', color: colors.textTertiary },
-    emptySlot: { fontSize: 13.5, fontStyle: 'italic', color: colors.textTertiary },
+    emptySlot: { fontSize: FS.label, fontStyle: 'italic', color: colors.textTertiary },
     slotCell: {
       width: 40,
       alignItems: 'center',
@@ -1036,9 +1036,9 @@ function createStyles(colors: ThemeColors) {
       borderTopColor: colors.borderStrong,
     },
     totalSide: { flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    totalLabel: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: colors.textTertiary },
-    totalValue: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-    viewAll: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    totalLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase', color: colors.textTertiary },
+    totalValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    viewAll: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     moveList: { gap: spacing.sm },
     moveTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     moveCard: {
@@ -1051,8 +1051,8 @@ function createStyles(colors: ThemeColors) {
     },
     moveSlot: { minWidth: 40, alignItems: 'center' },
     moveBody: { flex: 1, gap: 1, minWidth: 0 },
-    moveTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    moveSub: { fontSize: 13.5, color: colors.textTertiary },
+    moveTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    moveSub: { fontSize: FS.label, color: colors.textTertiary },
     gainBox: {
       alignItems: 'center',
       paddingHorizontal: spacing.sm,
@@ -1060,7 +1060,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.md,
       borderWidth: StyleSheet.hairlineWidth,
     },
-    gainValue: { fontSize: 17, fontWeight: '800' },
-    gainCaption: { fontSize: 12, color: colors.textTertiary },
+    gainValue: { fontSize: FS.titleSm, fontWeight: '800' },
+    gainCaption: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

@@ -24,7 +24,7 @@ import {
   swapLine,
 } from '../lib/roundupPresentation';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import PlayerName from './PlayerName';
 import { PlayerTap } from './PlayerOpenContext';
 
@@ -272,31 +272,31 @@ function createStyles(colors: ThemeColors) {
     flex: { flex: 1 },
     content: { paddingVertical: 0, gap: spacing.md },
     stack: { gap: spacing.md },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
-    heading: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    heading: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     statRow: { flexDirection: 'row', justifyContent: 'space-between' },
     stat: { flex: 1, alignItems: 'center', gap: 2 },
-    statValue: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
-    statLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.textTertiary },
-    body: { fontSize: 14, lineHeight: 20, color: colors.textPrimary },
-    sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-    muted: { fontSize: 13, color: colors.textSecondary },
-    small: { fontSize: 12, color: colors.textTertiary },
-    method: { fontSize: 12, lineHeight: 17, color: colors.textTertiary },
+    statValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    statLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.5, color: colors.textTertiary },
+    body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textPrimary },
+    sectionTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
+    small: { fontSize: FS.caption, color: colors.textTertiary },
+    method: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
     swapHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    tag: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
-    gain: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
-    swapLine: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    tag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 },
+    gain: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
+    swapLine: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     reasonRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     reasonText: { flex: 1 },
     lineupCard: { borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radii.md, padding: spacing.md, gap: spacing.sm },
     lineupRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     slotCell: { width: 52 },
-    lineupName: { flex: 1, fontSize: 13, color: colors.textPrimary },
+    lineupName: { flex: 1, fontSize: FS.label, color: colors.textPrimary },
     regretRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    regretWeek: { width: 40, fontSize: 12, color: colors.textTertiary },
+    regretWeek: { width: 40, fontSize: FS.caption, color: colors.textTertiary },
     regretTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.cardBorder, overflow: 'hidden' },
     regretFill: { height: 8, borderRadius: 4 },
-    regretValue: { width: 44, textAlign: 'right', fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+    regretValue: { width: 44, textAlign: 'right', fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
   });
 }

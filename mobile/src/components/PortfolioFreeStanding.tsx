@@ -17,7 +17,7 @@ import { formatRank } from '../lib/percentile';
 import { PORTFOLIO_FREE_HEADING, PORTFOLIO_LOCKED_HEADING, PORTFOLIO_LOCKED_ROWS, portfolioRecordText } from '../lib/portfolioFree';
 import { TERMS } from '../lib/terms';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Portfolio's Free state (twin of web PortfolioFreeStanding): the one saved league's real standing from the same Today
@@ -100,7 +100,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm },
     lockedHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    lockedTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textTertiary },
-    lockedRow: { minHeight: 36, fontSize: 14, color: colors.textSecondary },
+    lockedTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textTertiary },
+    lockedRow: { minHeight: 36, fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

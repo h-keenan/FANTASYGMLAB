@@ -7,7 +7,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { overallRatingColor } from '../lib/percentile';
 import OvrGauge from './OvrGauge';
 import { positionRankPrestige } from '../lib/positionRankPrestige';
-import { radii, spacing } from '../theme';
+import { radii, spacing, FS } from '../theme';
 
 /**
  * "94 OVR" circular gauge (OvrGauge) for the headline rating; other labels
@@ -127,6 +127,6 @@ const styles = StyleSheet.create({
   // recolored version of the ordinary pill.
   badgeCrowned: { alignItems: 'center', paddingTop: 2, gap: 1 },
   crown: { marginBottom: -1 },
-  text: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
-  textMd: { fontSize: 12.5 },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+  textMd: { fontSize: FS.caption },
 });

@@ -55,7 +55,7 @@ import {
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PlayerCompare'>;
@@ -577,23 +577,23 @@ function createStyles(colors: ThemeColors) {
   slotEmpty: { borderStyle: 'dashed', borderColor: colors.borderStrong },
   slotMain: { minHeight: 200, alignItems: 'center', justifyContent: 'center', gap: spacing.xs, padding: spacing.md },
   slotGauge: { position: 'absolute', right: -14, bottom: -4 },
-  slotName: { fontSize: 16, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
-  slotChange: { fontSize: 13, fontWeight: '800', color: colors.accent },
+  slotName: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
+  slotChange: { fontSize: FS.label, fontWeight: '800', color: colors.accent },
   slotInfo: { position: 'absolute', right: 0, top: 0, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   slotPlus: { width: 72, height: 72, borderRadius: 36, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center' },
-  slotPlusText: { fontSize: 32, color: colors.accent, lineHeight: 36 },
+  slotPlusText: { fontSize: FS.display, color: colors.accent, lineHeight: 36 },
   chipSection: { gap: spacing.sm, marginBottom: spacing.md },
-  chipSectionTitle: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+  chipSectionTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
   chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   oppChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4, paddingLeft: 4, paddingRight: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
-  oppName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-  oppMeta: { fontSize: 12, color: colors.textTertiary },
+  oppName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+  oppMeta: { fontSize: FS.caption, color: colors.textTertiary },
   gridCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
-  gridName: { flex: 1, fontSize: 13, fontWeight: '800', color: colors.textSecondary, textAlign: 'center' },
+  gridName: { flex: 1, fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, textAlign: 'center' },
   rowLabelSpacer: { flex: 1.1 },
-  legend: { fontSize: 12.5, color: colors.textTertiary, marginTop: spacing.xs, marginBottom: spacing.md },
+  legend: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs, marginBottom: spacing.md },
   moreButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.md, marginBottom: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },
-  moreText: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+  moreText: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   root: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   discoveryCard: { marginHorizontal: spacing.lg, marginBottom: spacing.md, gap: spacing.sm },
@@ -627,20 +627,20 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.accentMuted,
   },
-  changeButtonText: { fontSize: 13.5, fontWeight: '600', color: colors.accent },
+  changeButtonText: { fontSize: FS.label, fontWeight: '600', color: colors.accent },
   compareShareButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.sm },
   scrollContent: { paddingHorizontal: spacing.lg },
   identityRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: spacing.sm },
   identity: { flex: 1, alignItems: 'center', gap: spacing.xs },
-  identityName: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  identityName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   identityMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  identityMeta: { fontSize: 12.5, color: colors.textSecondary },
-  vsLabel: { fontSize: 13.5, fontWeight: '800', color: colors.textTertiary },
+  identityMeta: { fontSize: FS.caption, color: colors.textSecondary },
+  vsLabel: { fontSize: FS.label, fontWeight: '800', color: colors.textTertiary },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: spacing.sm },
   rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   rowLabel: {
     flex: 1.1,
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textSecondary,
     textAlign: 'center',
@@ -656,13 +656,13 @@ function createStyles(colors: ThemeColors) {
     borderColor: 'transparent',
   },
   rowValuePillWin: { backgroundColor: `${colors.successBright}1F`, borderColor: colors.successBright },
-  rowValue: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+  rowValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
   rowValueWin: { color: colors.successBright, fontWeight: '800' },
   // Text-row value (Status/Injury Status/Role Trend) — smaller than the
   // numeric rowValue since these are often full words ("Questionable",
   // "Injured Reserve") rather than a compact number, and never gets the
   // win-pill treatment CompareRowView's numeric values get.
-  rowValueText: { fontSize: 14.5, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
+  rowValueText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },
   narrativeGroup: { gap: spacing.md },
   narrativeBlock: {
     backgroundColor: colors.backgroundElevated,
@@ -670,7 +670,7 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.md,
     gap: 4,
   },
-  narrativeName: { fontSize: 12.5, fontWeight: '700', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.3 },
-  narrativeText: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
+  narrativeName: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.3 },
+  narrativeText: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
   });
 }

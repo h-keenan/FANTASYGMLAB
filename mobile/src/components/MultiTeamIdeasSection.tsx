@@ -26,7 +26,7 @@ import CompactModule from './CompactModule';
 import { compactCount } from '../lib/compactModule';
 import { buildShareModel, toneSemantic, type SemanticTone } from '../lib/multiTeamTrade';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 /**
@@ -191,14 +191,14 @@ function IdeaCard({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { gap: spacing.sm, marginTop: spacing.lg },
-    title: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
-    secondary: { fontSize: 13, color: colors.textSecondary },
-    muted: { fontSize: 12, color: colors.textTertiary },
+    title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    secondary: { fontSize: FS.label, color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
     skeletons: { gap: spacing.sm },
-    headline: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+    headline: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     badgeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     teamLine: { gap: 2 },
-    teamName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    teamName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.xs },
   });
 }

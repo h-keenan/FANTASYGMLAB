@@ -8,7 +8,7 @@ import PlayerName from './PlayerName';
 import PositionBadge from './PositionBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlayerRef } from '../lib/playerAnatomy';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The compact player card used INSIDE other modules (trade sides, bar rows). The whole card is the tap target and opens the
@@ -65,8 +65,8 @@ function createStyles(colors: ThemeColors) {
     stackFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     main: { flex: 1, minWidth: 0 },
     line: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    name: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
-    detail: { fontSize: 12, color: colors.textTertiary },
+    name: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
+    detail: { fontSize: FS.caption, color: colors.textTertiary },
     trailing: { flexShrink: 0, marginLeft: 'auto', flexDirection: 'row', alignItems: 'center', gap: 6 },
   });
 }

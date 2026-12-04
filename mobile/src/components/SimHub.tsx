@@ -18,7 +18,7 @@ import { simGameLiteLine, simSetupBody, type SimGameCreateBody, type SimGameLite
 import { simHubRow } from '../lib/simHub';
 import { simHubEmptyHint, simHubGameName, simHubMode, simHubPresetChips, simHubPresets, type SimPresetId } from '../lib/simHubPresets';
 import type { SimGradeInput } from '../lib/simGrade';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Fantasy Sim hub (docs/audits/ui-pass-3/sim-hub-options.html, V1), native twin of web-next/src/components/SimHub.tsx.
@@ -204,17 +204,17 @@ function NewGameSheet({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    pageTitle: { fontSize: 22, fontWeight: '800', color: colors.textPrimary },
+    pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
-    body: { fontSize: 15, lineHeight: 21, color: colors.textSecondary },
-    muted: { fontSize: 13, lineHeight: 18, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
+    muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     center: { textAlign: 'center' },
     grow: { flex: 1, minWidth: 0 },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    rowName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    rowName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   });
 }

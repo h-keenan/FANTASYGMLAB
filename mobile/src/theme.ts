@@ -545,16 +545,52 @@ export const radii = {
  * at MAX_FONT_SCALE so layouts stay intact.
  */
 export const typography = {
-  display: { fontSize: 36, fontWeight: '700' as const, letterSpacing: -0.5 },
-  title: { fontSize: 24, fontWeight: '700' as const },
-  heading: { fontSize: 19, fontWeight: '600' as const },
-  body: { fontSize: 16, fontWeight: '400' as const },
-  bodyMuted: { fontSize: 15, fontWeight: '400' as const },
-  label: { fontSize: 13.5, fontWeight: '600' as const },
-  kicker: { fontSize: 12.5, fontWeight: '600' as const, letterSpacing: 0.8 },
-  caption: { fontSize: 13, fontWeight: '500' as const },
-  badge: { fontSize: 12, fontWeight: '800' as const, letterSpacing: 0.3 },
+  display: { fontSize: 34, lineHeight: 40, fontWeight: '700' as const, letterSpacing: -0.5 },
+  title: { fontSize: 24, lineHeight: 30, fontWeight: '700' as const },
+  heading: { fontSize: 20, lineHeight: 26, fontWeight: '600' as const },
+  body: { fontSize: 16, lineHeight: 24, fontWeight: '400' as const },
+  bodyMuted: { fontSize: 14, lineHeight: 20, fontWeight: '400' as const },
+  label: { fontSize: 13, lineHeight: 16, fontWeight: '600' as const },
+  kicker: { fontSize: 12, lineHeight: 16, fontWeight: '600' as const, letterSpacing: 0.8 },
+  caption: { fontSize: 12, lineHeight: 16, fontWeight: '500' as const },
+  badge: { fontSize: 12, lineHeight: 16, fontWeight: '800' as const, letterSpacing: 0.3 },
 };
+
+/**
+ * THE type ramp (2026-12-03, design plan step 4). One semantic scale shared with web
+ * (web-next/src/app/globals.css `--text-*`; the two are mirrored exactly and kept in sync by
+ * web-next/src/lib/typeScale.test.ts). 12 is the floor everywhere. Screens write
+ * `fontSize: FS.bodySm`, never a number (src/lib/typographyMinimums.test.ts blocks new literals).
+ *   caption 12/16   meta, timestamps, chip text        label 13/16  caps eyebrows (tracking 0.08em), tab/pill text
+ *   bodySm 14/20    secondary body, row text           body 15/22   default body
+ *   bodyLg 16/24    reading body, inputs               titleSm 17/22 card / row titles
+ *   title 20/26     section titles                     headline 24/30 page titles (28/34 from 1280 on web)
+ *   display 34/40   big numerals                       hero 44/48   hero numerals (the #2290 desktop step-up)
+ */
+export const TYPE_RAMP = {
+  caption: { size: 12, lineHeight: 16 },
+  label: { size: 13, lineHeight: 16, letterSpacing: 0.08 },
+  bodySm: { size: 14, lineHeight: 20 },
+  body: { size: 15, lineHeight: 22 },
+  bodyLg: { size: 16, lineHeight: 24 },
+  titleSm: { size: 17, lineHeight: 22 },
+  title: { size: 20, lineHeight: 26 },
+  headline: { size: 24, lineHeight: 30 },
+  display: { size: 34, lineHeight: 40 },
+  hero: { size: 44, lineHeight: 48 },
+} as const;
+export const FS = {
+  caption: TYPE_RAMP.caption.size,
+  label: TYPE_RAMP.label.size,
+  bodySm: TYPE_RAMP.bodySm.size,
+  body: TYPE_RAMP.body.size,
+  bodyLg: TYPE_RAMP.bodyLg.size,
+  titleSm: TYPE_RAMP.titleSm.size,
+  title: TYPE_RAMP.title.size,
+  headline: TYPE_RAMP.headline.size,
+  display: TYPE_RAMP.display.size,
+  hero: TYPE_RAMP.hero.size,
+} as const;
 
 /**
  * Minimum rendered sizes per role (2026-11-10 second pass). Enforced by

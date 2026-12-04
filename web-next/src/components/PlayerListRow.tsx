@@ -94,7 +94,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
   if (stat.grade !== undefined) {
     return (
       <span className="inline-flex items-center gap-1" data-stat={stat.key}>
-        <span className="text-[0.6875rem] font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+        <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
           {stat.label}
         </span>{" "}
         <LetterGrade grade={stat.grade} size="sm" />
@@ -107,7 +107,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
     return (
       <TapForWhy metric="ovr" spoken={`OVR ${stat.rating}, overall rating`}>
         <span className="inline-flex items-center gap-1" data-stat={stat.key}>
-          <span className="text-[0.6875rem] font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+          <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
             {stat.label}
           </span>{" "}
           <OvrGauge rating={stat.rating} size="sm" />
@@ -121,7 +121,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
       style={{ background: "var(--glass-input-bg)" }}
       data-stat={stat.key}
     >
-      <span className="text-[0.6875rem] font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+      <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
         {stat.label}
       </span>{" "}
       <span className="text-xs font-bold" style={{ color: stat.tone ? TONE_COLOR[stat.tone] : "var(--color-text-primary)" }}>
@@ -246,7 +246,7 @@ export function PlayerListRow({
             aria-label="About simulated players"
             title="Simulated player: this class is generated, not real"
           >
-            <span aria-hidden="true" className="text-[0.6875rem] font-black leading-none">ⓘ</span>
+            <span aria-hidden="true" className="text-caption font-black leading-none">ⓘ</span>
           </button>
         ) : null}
         {done ? (
@@ -271,7 +271,7 @@ export function PlayerListRow({
               <ToneBadge key={tag.key} label={tag.label} color={tag.tone ? TONE_COLOR[tag.tone] : "var(--color-text-secondary)"} size="xs" />
             ))}
             {moreTags > 0 ? (
-              <span className="text-[0.6875rem] font-bold" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
                 +{moreTags}
               </span>
             ) : null}

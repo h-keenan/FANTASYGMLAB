@@ -10,7 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { activeBottomTab, bottomTabBadgeText, simGameBottomTabs, simOrbAriaLabel, SIM_NAV_META } from '../lib/bottomNav';
 import { requestOrbSearch } from '../lib/orbEvents';
 import type { SimTab } from '../lib/simGameFlow';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Fantasy Sim's own navigation orb. Replaces the global GM orb inside the
@@ -194,14 +194,14 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       backgroundColor: colors.accent,
     },
-    badgeText: { fontSize: 12, fontWeight: '800', color: colors.onAccent },
+    badgeText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     orbBadge: { position: 'absolute', top: -4, right: -4 },
     list: { gap: spacing.xs },
     footer: { marginTop: spacing.sm, paddingTop: spacing.sm, gap: spacing.xs, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.md, borderRadius: radii.md },
     rowCurrent: { backgroundColor: colors.glassInset },
     rowText: { flex: 1, minWidth: 0 },
-    rowSub: { fontSize: 12, color: colors.textTertiary },
-    rowLabel: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    rowSub: { fontSize: FS.caption, color: colors.textTertiary },
+    rowLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   });
 }

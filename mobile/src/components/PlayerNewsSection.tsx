@@ -13,7 +13,7 @@ import { api, type NewsItem, type PlayerAvailability } from '../lib/api';
 import { flattenNewsPages, groupNewsByDay, PLAYER_NEWS_PAGE_SIZE, sameStory } from '../lib/playerNews';
 import { queryKeys } from '../lib/queryKeys';
 import { NewsRow } from '../screens/NewsScreen';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * News tab of the full Player Detail screen (coridian_: "on the full player
@@ -115,14 +115,14 @@ function createStyles(colors: ThemeColors) {
     container: { gap: spacing.md },
     section: { gap: spacing.xs },
     dayHeading: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
     card: { padding: spacing.md, paddingVertical: spacing.xs },
-    muted: { fontSize: 13.5, color: colors.textTertiary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
     errorBlock: { gap: spacing.sm, alignItems: 'flex-start' },
   });
 }

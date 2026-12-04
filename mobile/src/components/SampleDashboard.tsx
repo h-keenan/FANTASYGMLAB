@@ -24,7 +24,7 @@ import {
   WatchlistAlertsSection,
   type DashboardNavigation,
 } from '../screens/DashboardScreen';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The real Dashboard modules (Today hero, rank strip, Watchlist & Alerts,
@@ -79,7 +79,7 @@ export default function SampleDashboard() {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.md },
-    note: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
-    blocked: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    note: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
+    blocked: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
   });
 }

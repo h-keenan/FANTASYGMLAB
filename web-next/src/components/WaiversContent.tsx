@@ -150,7 +150,7 @@ export function StatStrip({ items }: { items: WaiverStatItem[] }) {
               <Money>{item.value}</Money>
             )}
           </span>
-          <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
             {item.label}
           </span>
         </div>
@@ -202,7 +202,7 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
   return (
     <div className="flex items-center gap-2">
       <div className="flex flex-col items-start gap-0.5">
-        <span className="text-[0.6875rem] uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
           Value
         </span>
         <span
@@ -241,7 +241,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
   return (
     <div className="flex flex-col gap-3" data-testid="top-waiver-target">
       <AccentCard accent="var(--color-accent)" as="article">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {player.steal_available ? "Steal available now" : `Top waiver target · ${player.recommendation_label} #1`}
         </span>
         <WaiverIdentity player={player} avatarSize={48} />
@@ -316,7 +316,7 @@ function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind
   const path = kind === "up" ? "M7 17 17 7M9 7h8v8" : kind === "down" ? "M7 7l10 10M17 9v8H9" : "M13 3 5 13h6l-1 8 8-10h-6z";
   return (
     <span
-      className="inline-flex items-center gap-1 text-[0.6875rem] font-bold px-1.5 min-w-0 max-w-full"
+      className="inline-flex items-center gap-1 text-caption font-bold px-1.5 min-w-0 max-w-full"
       style={{ color, borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 12%, transparent)`, lineHeight: "1.25rem" }}
       data-testid="waiver-reason"
     >
@@ -412,7 +412,7 @@ function RecommendedRow({
           <span className="flex items-center gap-1 pl-[3.75rem] w-full min-w-0" data-testid="waiver-reason-line">
             <ReasonPill label={reasonLine.line} kind={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "down" : "spark"} tone={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "warning" : "accent"} />
             {reasonLine.more > 0 ? (
-              <span className="text-[0.6875rem] font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>
                 +{reasonLine.more} more
               </span>
             ) : null}
@@ -500,7 +500,7 @@ function PlayerTile({ position, player, note }: { position: string; player: Waiv
         <PositionBadge position={position} />
         <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} tier={player.tier} size={40} />
         <OvrGauge rating={player.overall_rating} size="md" />
-        <PlayerName name={player.name || "Unknown"} className="text-[13px] font-extrabold text-center" style={{ color: "var(--color-text-primary)" }} />
+        <PlayerName name={player.name || "Unknown"} className="text-label font-extrabold text-center" style={{ color: "var(--color-text-primary)" }} />
         <div className="flex flex-col items-center gap-0.5">
           <ValueStat value={formatWaiverScore(player.score)} align="center" />
           {note ? (

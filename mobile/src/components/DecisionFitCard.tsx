@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import IconCircle from './IconCircle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Decision Fit as its own card (owner's PQV concept, 2026-10-21): icon disc
@@ -40,7 +40,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glass,
     },
     copy: { flex: 1, gap: spacing.xs },
-    label: { fontSize: 12.5, fontWeight: '800', letterSpacing: 1, color: colors.accent },
-    narrative: { fontSize: 15.5, lineHeight: 22, color: colors.textSecondary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.accent },
+    narrative: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
   });
 }

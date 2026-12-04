@@ -4,7 +4,7 @@ import AppText from './AppText';
 
 import { calculateAge, MINIMUM_AGE, setPassedAgeGate } from '../lib/ageGate';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, typography, type ThemeColors } from '../theme';
+import { spacing, typography, type ThemeColors, FS } from '../theme';
 import Button from './Button';
 import Input from './Input';
 
@@ -112,8 +112,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
     card: { width: '100%', maxWidth: 360, paddingHorizontal: spacing.xl },
-    title: { ...typography.title, fontSize: 23, color: colors.textPrimary, textAlign: 'center', marginBottom: spacing.sm },
-    body: { fontSize: 16.5, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.lg, lineHeight: 22 },
+    title: { ...typography.title, fontSize: FS.headline, color: colors.textPrimary, textAlign: 'center', marginBottom: spacing.sm },
+    body: { fontSize: FS.bodyLg, color: colors.textSecondary, textAlign: 'center', marginBottom: spacing.lg, lineHeight: 22 },
     row: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
     input: { textAlign: 'center' },
     inputSmall: { flex: 1 },

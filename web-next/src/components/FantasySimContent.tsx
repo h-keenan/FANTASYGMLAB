@@ -189,7 +189,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
           <div
             aria-label={`Playoff odds ${simFormatPercent(forecast.odds.playoffs)}`}
             className="flex items-center justify-center font-extrabold shrink-0"
-            style={{ width: 88, height: 88, borderRadius: "var(--radius-pill)", color: tone, fontSize: "1.5rem", background: `color-mix(in srgb, ${tone} 15%, transparent)`, boxShadow: `inset 0 0 0 2px ${tone}` }}
+            style={{ width: 88, height: 88, borderRadius: "var(--radius-pill)", color: tone, fontSize: "var(--text-headline)", background: `color-mix(in srgb, ${tone} 15%, transparent)`, boxShadow: `inset 0 0 0 2px ${tone}` }}
           >
             {simFormatPercent(forecast.odds.playoffs)}
           </div>

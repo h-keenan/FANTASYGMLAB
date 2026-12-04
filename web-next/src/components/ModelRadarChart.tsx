@@ -35,7 +35,7 @@ export function ModelRadarChart({ model }: { model: RadarRatings }) {
           <PolarGrid stroke="var(--color-border)" />
           <PolarAngleAxis
             dataKey="abbr"
-            tick={{ fill: "var(--color-text-muted)", fontSize: 10, fontWeight: 700 }}
+            tick={{ fill: "var(--color-text-muted)", fontSize: 12, fontWeight: 700 }}
           />
           <Radar
             dataKey="value"

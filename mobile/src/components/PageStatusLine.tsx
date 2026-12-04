@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE one compact page sub-line (UI audit batch B, docs/audits/2026-11-ui-audit-e2e.md P0-2): context on the left ("Week 10", a Live
@@ -65,7 +65,7 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 32, gap: spacing.sm },
     context: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
     right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    freshness: { fontSize: 12.5, color: colors.textSecondary },
+    freshness: { fontSize: FS.caption, color: colors.textSecondary },
     refresh: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
     refreshing: { opacity: 0.5 },
   });

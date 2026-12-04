@@ -22,7 +22,7 @@ import { acquisitionView, waiverReasonChips, waiverReasonLine } from '../lib/wai
 import { faabDisplayText } from '../lib/faabDisplay';
 import PositionBadge from './PositionBadge';
 import { injuryTone } from '../lib/injuryDisplay';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import { Collapse } from './Presence';
 import { toneColor } from '../lib/verdictToneTheme';
@@ -135,7 +135,7 @@ const pillStyles = StyleSheet.create({
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  text: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3, textTransform: 'uppercase' },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3, textTransform: 'uppercase' },
 });
 
 /** Up to two reason chips from real, already-computed signals only
@@ -177,7 +177,7 @@ function UsageFlagChip({ player }: { player: WaiverPriorityAdd }) {
 const chipStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: 2, flexShrink: 1 },
-  text: { fontSize: 12.5, fontWeight: '700' },
+  text: { fontSize: FS.caption, fontWeight: '700' },
 });
 
 /**
@@ -446,7 +446,7 @@ function createStyles(colors: ThemeColors) {
     primaryCard: { padding: spacing.lg, gap: spacing.sm },
     actionRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.xs },
     actionLabel: {
-      fontSize: 12.5,
+      fontSize: FS.caption,
       fontWeight: '700',
       color: colors.accent,
       textTransform: 'uppercase',
@@ -473,12 +473,12 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.accent,
     },
-    detailsButtonText: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
-    faabWhy: { marginTop: spacing.sm, fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
+    detailsButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
+    faabWhy: { marginTop: spacing.sm, fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     scoreBlock: { alignItems: 'flex-start', gap: 1 },
-    scoreNumberPrimary: { fontSize: 23, fontWeight: '800', color: colors.accent },
-    scoreNumberCompact: { fontSize: 17, fontWeight: '700', color: colors.accent },
-    scoreLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
+    scoreNumberPrimary: { fontSize: FS.headline, fontWeight: '800', color: colors.accent },
+    scoreNumberCompact: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
+    scoreLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
     metricsDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
     breakdownRow: {
       flexDirection: 'row',
@@ -487,7 +487,7 @@ function createStyles(colors: ThemeColors) {
       gap: 2,
       marginTop: spacing.sm,
     },
-    breakdownText: { fontSize: 13.5, fontWeight: '700', color: colors.accentSoft },
+    breakdownText: { fontSize: FS.label, fontWeight: '700', color: colors.accentSoft },
     compactRow: {
       paddingVertical: spacing.md,
       gap: spacing.sm,
@@ -503,9 +503,9 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.backgroundElevated,
     },
     compactTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    compactBid: { fontSize: 14.5, fontWeight: '800' },
+    compactBid: { fontSize: FS.bodySm, fontWeight: '800' },
     bidChip: { borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-    moreText: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary },
+    moreText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     compactDetails: { gap: spacing.sm, paddingBottom: spacing.sm },
     compactSpacer: { flex: 1, alignItems: 'flex-end' },
     compactDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },

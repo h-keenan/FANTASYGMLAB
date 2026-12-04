@@ -7,7 +7,7 @@ import PlayerName from './PlayerName';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { usePlayerOpener } from './PlayerOpenContext';
 import { canOpenPlayer } from '../lib/playerTap';
 
@@ -121,12 +121,12 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     avatar: {},
     body: { flex: 1, gap: 1 },
-    name: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    name: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    team: { fontSize: 12, color: colors.textSecondary },
-    context: { fontSize: 12.5, color: colors.textTertiary, marginTop: 1 },
+    team: { fontSize: FS.caption, color: colors.textSecondary },
+    context: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
     trailingBlock: { alignItems: 'flex-end', marginLeft: spacing.sm },
-    trailingValue: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    trailingCaption: { fontSize: 12, color: colors.textTertiary, marginTop: 1 },
+    trailingValue: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    trailingCaption: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
   });
 }

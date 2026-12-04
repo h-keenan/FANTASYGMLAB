@@ -11,7 +11,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 
 import type { SimScoutingProfile } from '../lib/simGame';
 import { simCollegeCaption, simCollegeTiles, simCurveBand, simCurveCaption, simDraftLine, simMeasurableTiles, simOrdinal, simTagConfidenceLabel } from '../lib/simScouting';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Generated-prospect sections of the Fantasy Sim player sheet (twin of web's SimScoutingSections): scouting
@@ -99,10 +99,10 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glass,
     },
-    chipText: { fontSize: 12, fontWeight: '600', color: colors.textSecondary },
-    body: { fontSize: 14, lineHeight: 20, color: colors.textSecondary },
-    muted: { fontSize: 13, color: colors.textTertiary },
-    strong: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+    chipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
+    body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textTertiary },
+    strong: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     bars: { gap: spacing.sm },
     barHead: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },

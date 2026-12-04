@@ -22,7 +22,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { bestAvailableCardVisual } from '../lib/bestAvailableCardVisual';
 import type { PlayerCardBackStat } from '../lib/playerCardBackStats';
 import { positionRankPrestige } from '../lib/positionRankPrestige';
-import { glowShadow, gradients, lightGradients, motion, radii, shadows, spacing, type ThemeColors } from '../theme';
+import { glowShadow, gradients, lightGradients, motion, radii, shadows, spacing, type ThemeColors, FS } from '../theme';
 
 export type { PlayerCardBackStat };
 
@@ -313,7 +313,7 @@ function createStyles(colors: ThemeColors) {
       minHeight: 14,
       marginBottom: spacing.xs,
     },
-    prestigeLabel: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
+    prestigeLabel: { fontSize: FS.caption, fontWeight: '800', flexShrink: 1 },
     avatarWrap: { marginTop: spacing.xs },
     injuryDot: {
       position: 'absolute',
@@ -329,7 +329,7 @@ function createStyles(colors: ThemeColors) {
     // Most visually dominant text on the card (UI_HIERARCHY_DIRECTIVE.md
     // §11 — player identity must outrank badges/chips), bottom-anchored via
     // `justifyContent` on the front face's own flex layout.
-    name: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary, marginTop: 'auto', textAlign: 'center' },
+    name: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, marginTop: 'auto', textAlign: 'center' },
     backHeaderRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -337,19 +337,19 @@ function createStyles(colors: ThemeColors) {
       alignSelf: 'stretch',
       gap: spacing.xs,
     },
-    backName: { flex: 1, fontSize: 14.5, fontWeight: '800', color: colors.textPrimary },
+    backName: { flex: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     backNote: {
       alignSelf: 'stretch',
-      fontSize: 12,
+      fontSize: FS.caption,
       color: colors.textSecondary,
       lineHeight: 16,
       marginTop: spacing.xs,
     },
     backStatsList: { alignSelf: 'stretch', marginTop: spacing.xs, gap: 3 },
     backStatRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
-    backStatLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.3 },
-    backStatValue: { fontSize: 12.5, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
-    backEmpty: { fontSize: 12, color: colors.textTertiary, marginTop: spacing.xs },
+    backStatLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.3 },
+    backStatValue: { fontSize: FS.caption, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
+    backEmpty: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
     detailButton: {
       position: 'absolute',
       left: 4,

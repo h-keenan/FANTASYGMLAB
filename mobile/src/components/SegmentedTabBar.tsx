@@ -13,7 +13,7 @@ import { slimTabInset } from '../lib/sheetTabs';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import type { TabIconName } from '../lib/tabIcons';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export interface SegmentedTabOption<T extends string> {
   key: T;
@@ -227,9 +227,9 @@ function createStyles(colors: ThemeColors) {
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     countPill: { minWidth: 16, height: 16, paddingHorizontal: 4, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
     countPillOverlay: { position: 'absolute', top: -4, right: -12 },
-    countText: { fontSize: 12, fontWeight: '800', color: colors.onAccent },
-    labelDense: { fontSize: 12, letterSpacing: -0.2 },
-    label: { fontSize: 13.5, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
+    countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
+    labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },
+    label: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
     // accentOnTint, not accent: this label sits directly on `segmentActive`'s
     // accentMuted fill, where light mode's plain accent falls under AA
     // contrast (color-system audit, 2026-09-25 — see theme.ts).

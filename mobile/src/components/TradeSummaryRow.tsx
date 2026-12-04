@@ -7,7 +7,7 @@ import ToneBadge from './ToneBadge';
 import { Collapse } from './Presence';
 import AnimatedCard from './AnimatedCard';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { TradeOutcomeChip, TradeChipTone } from '../lib/tradeOutcomeChips';
 
 export interface TradeSummaryPlayer {
@@ -34,7 +34,7 @@ function SideStack({ players, overlap }: { players: TradeSummaryPlayer[]; overla
           ),
         )}
       </View>
-      {extra > 0 ? <AppText style={{ fontSize: 12, fontWeight: '700', color: colors.textTertiary }}>+{extra}</AppText> : null}
+      {extra > 0 ? <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary }}>+{extra}</AppText> : null}
     </View>
   );
 }
@@ -116,15 +116,15 @@ function createStyles(colors: ThemeColors) {
     card: { padding: spacing.md, gap: spacing.xs },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     avatars: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    swapGlyph: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
-    delta: { fontSize: 18, fontWeight: '900' },
+    swapGlyph: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
+    delta: { fontSize: FS.titleSm, fontWeight: '900' },
     overlap: { marginLeft: -8 },
     text: { flex: 1, minWidth: 0 },
-    swap: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-    sub: { fontSize: 12, color: colors.textTertiary },
+    swap: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    sub: { fontSize: FS.caption, color: colors.textTertiary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     toggle: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
-    toggleText: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    toggleText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     body: { gap: spacing.sm },
   });
 }

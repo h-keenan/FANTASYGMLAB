@@ -66,7 +66,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { Collapse, PresenceList } from '../components/Presence';
@@ -931,15 +931,15 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.sm },
     flex: { flex: 1 },
     hero: { marginBottom: spacing.lg, gap: spacing.xs },
-    quietText: { fontSize: 15.5, color: colors.textSecondary, lineHeight: 22 },
-    phaseLabel: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.6, color: colors.accent },
-    headline: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, lineHeight: 23 },
-    caption: { fontSize: 13.5, color: colors.textSecondary },
-    link: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    quietText: { fontSize: FS.body, color: colors.textSecondary, lineHeight: 22 },
+    phaseLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.accent },
+    headline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, lineHeight: 23 },
+    caption: { fontSize: FS.label, color: colors.textSecondary },
+    link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     outlookRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
     outlookText: { flex: 1, minWidth: 0, gap: 2 },
-    outlookTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    outlookBody: { fontSize: 13, color: colors.textSecondary },
+    outlookTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    outlookBody: { fontSize: FS.label, color: colors.textSecondary },
     situation: { gap: spacing.sm, marginBottom: spacing.lg },
     stanceRow: { flexDirection: 'row', gap: spacing.sm },
     stanceChip: {
@@ -954,8 +954,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glass,
     },
-    stanceLabel: { fontSize: 13.5, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
-    stanceTagline: { fontSize: 12.5, color: colors.textTertiary },
+    stanceLabel: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
+    stanceTagline: { fontSize: FS.caption, color: colors.textTertiary },
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -967,7 +967,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.accentMuted,
     },
     bannerText: { flex: 1, gap: 2 },
-    bannerTitle: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+    bannerTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.lg },
     cell: {
       width: '48.5%',
@@ -977,14 +977,14 @@ function createStyles(colors: ThemeColors) {
     },
     cellBody: { flex: 1, gap: 4 },
     cellLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    cellLabel: { flexShrink: 1, fontSize: 13, color: colors.textTertiary },
-    cellValue: { fontSize: 19.5, fontWeight: '800', color: colors.textPrimary },
-    cellNote: { fontSize: 13, color: colors.textTertiary },
+    cellLabel: { flexShrink: 1, fontSize: FS.label, color: colors.textTertiary },
+    cellValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    cellNote: { fontSize: FS.label, color: colors.textTertiary },
     bar: { height: 5, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
     barFill: { height: 5, backgroundColor: colors.accent },
     tradeHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
-    tradeTitle: { flex: 1, fontSize: 17, fontWeight: '800', color: colors.textPrimary },
-    gain: { fontSize: 16.5, fontWeight: '800' },
+    tradeTitle: { flex: 1, fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    gain: { fontSize: FS.bodyLg, fontWeight: '800' },
     tradeFooter: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
     section: { marginBottom: spacing.lg },
     listCard: { paddingVertical: spacing.xs, marginBottom: spacing.sm },
@@ -1001,7 +1001,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
     },
     tagActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-    tagText: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary },
+    tagText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
     tagTextActive: { color: colors.background },
     moreRow: {
       flexDirection: 'row',
@@ -1014,14 +1014,14 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glass,
       marginBottom: spacing.lg,
     },
-    moreText: { fontSize: 14.5, color: colors.textSecondary },
+    moreText: { fontSize: FS.bodySm, color: colors.textSecondary },
     watchCard: { gap: spacing.sm },
     watchMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    valueLabel: { fontSize: 12, color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
-    valueText: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
+    valueLabel: { fontSize: FS.caption, color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
+    valueText: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     moreActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     moreToggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
-    moreToggleText: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
+    moreToggleText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     actions: { flexDirection: 'row', gap: spacing.sm, flexWrap: 'wrap' },
   });
 }

@@ -80,7 +80,7 @@ import type { MultiTransfer } from '../lib/multiTeamTrade';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import ValuesCredit from '../components/ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { disabledOpacity, radii, spacing, type ThemeColors } from '../theme';
+import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
 
@@ -1161,7 +1161,7 @@ function createStyles(colors: ThemeColors) {
     backgroundColor: 'transparent',
     padding: spacing.xl,
   },
-  disclaimer: { fontSize: 13.5, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
+  disclaimer: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },
   modeRow: { marginBottom: spacing.sm },
   sidesRow: { flexDirection: 'column', gap: spacing.sm, marginBottom: spacing.sm },
@@ -1180,9 +1180,9 @@ function createStyles(colors: ThemeColors) {
   sideActive: { borderColor: colors.accent },
   sideLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm },
   sideDot: { width: 7, height: 7, borderRadius: 3.5 },
-  sideLabel: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase' },
+  sideLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase' },
   sideLabelActive: { color: colors.accent },
-  sideEmpty: { fontSize: 13.5, color: colors.textSecondary, fontStyle: 'italic' },
+  sideEmpty: { fontSize: FS.label, color: colors.textSecondary, fontStyle: 'italic' },
   // Nested inside `side` (a `surface` panel): step *up* the ramp rather than
   // down, so the asset group reads as a raised token instead of a hole
   // punched in the panel at near-identical luminance — same treatment Trade
@@ -1193,7 +1193,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.sm,
   },
   partnerBlock: { marginBottom: spacing.sm, gap: spacing.xs },
-  partnerLabel: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
+  partnerLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
   partnerRow: { flexDirection: 'row', gap: spacing.xs, paddingVertical: 2 },
   pill: {
     paddingHorizontal: spacing.sm,
@@ -1218,16 +1218,16 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.glassBorder,
   },
   pillActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  pillText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+  pillText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   pillTextActive: { color: colors.onAccent },
   analyzeButton: { marginBottom: spacing.sm },
-  analyzeHint: { color: colors.textTertiary, fontSize: 13.5, marginBottom: spacing.md },
+  analyzeHint: { color: colors.textTertiary, fontSize: FS.label, marginBottom: spacing.md },
   // Quick Compare's instant readout — same label + bar shape as the full
   // verdict's value strip (below), just driven by a client-computed delta.
   quickCompareSection: { marginBottom: spacing.md },
   deltaLabel: {
     textAlign: 'center',
-    fontSize: 15.5,
+    fontSize: FS.body,
     fontWeight: '600',
     color: colors.textPrimary,
     marginBottom: spacing.sm,
@@ -1255,10 +1255,10 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
     marginBottom: spacing.sm,
   },
-  extremeEyebrowText: { fontSize: 12.5, fontWeight: '800', color: colors.onAccent, textTransform: 'uppercase', letterSpacing: 0.3 },
+  extremeEyebrowText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent, textTransform: 'uppercase', letterSpacing: 0.3 },
   verdictHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  verdictBand: { fontSize: 19.5, fontWeight: '800', marginBottom: spacing.xs },
-  verdictBandExtreme: { fontSize: 23 },
+  verdictBand: { fontSize: FS.title, fontWeight: '800', marginBottom: spacing.xs },
+  verdictBandExtreme: { fontSize: FS.headline },
   shareButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1269,7 +1269,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.glassBorder,
   },
-  shareButtonText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+  shareButtonText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   counterButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1280,7 +1280,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1.5,
     borderColor: colors.accent,
   },
-  counterButtonText: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+  counterButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   verdictHeroRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1295,11 +1295,11 @@ function createStyles(colors: ThemeColors) {
   verdictGlyph: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   verdictSectionBody: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 4 },
   verdictLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     fontWeight: '700',
     textTransform: 'uppercase',
   },
-  verdictText: { fontSize: 14.5, color: colors.textPrimary, lineHeight: 20, flex: 1 },
+  verdictText: { fontSize: FS.bodySm, color: colors.textPrimary, lineHeight: 20, flex: 1 },
   // The rationale is a full-width block under the hero strip now, not a
   // flex child sharing a row with the confidence ring.
   verdictRationale: { flex: 0 },
@@ -1309,12 +1309,12 @@ function createStyles(colors: ThemeColors) {
     borderLeftWidth: 4,
     backgroundColor: colors.warningMuted,
   },
-  lineupWarningHeadline: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-  lineupWarningDetail: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 19, marginTop: 2 },
+  lineupWarningHeadline: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+  lineupWarningDetail: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19, marginTop: 2 },
   lineupModel: { marginTop: spacing.sm, gap: 2 },
-  lineupModelLabel: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-  lineupModelHeadline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-  lineupModelFootnote: { fontSize: 12.5, color: colors.textTertiary, marginTop: 2 },
+  lineupModelLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+  lineupModelHeadline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+  lineupModelFootnote: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 2 },
   resultsList: { paddingBottom: spacing.xl },
   // A pick search row pairs DraftPickAssetRow (which owns the "add to
   // package" tap) with a separate "view pick detail" button — the outer row
@@ -1328,7 +1328,7 @@ function createStyles(colors: ThemeColors) {
   planningNote: { color: colors.textSecondary, textAlign: 'center', lineHeight: 20, marginBottom: spacing.sm },
   roleNotes: { gap: spacing.xs, marginBottom: spacing.sm },
   roleNotesLock: { gap: spacing.sm, alignItems: 'flex-start', marginBottom: spacing.sm },
-  roleNotesTitle: { fontSize: 12.5, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-  roleNote: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary },
+  roleNotesTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+  roleNote: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
   });
 }

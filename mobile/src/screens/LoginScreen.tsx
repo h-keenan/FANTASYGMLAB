@@ -27,7 +27,7 @@ import { SESSION_ENDED_NOTICE } from '../lib/sessionEnded';
 import { AUTH_PROMISE_LINE, SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors } from '../theme';
+import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import Input from '../components/Input';
 
@@ -37,7 +37,7 @@ function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useThemeMode();
   return (
     <PressableScale accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }} onPress={onPress}>
-      <AppText style={{ textAlign: 'center', marginTop: spacing.md, color: colors.textSecondary, fontSize: 14.5 }}>{label}</AppText>
+      <AppText style={{ textAlign: 'center', marginTop: spacing.md, color: colors.textSecondary, fontSize: FS.bodySm }}>{label}</AppText>
     </PressableScale>
   );
 }
@@ -298,13 +298,13 @@ function createStyles(colors: ThemeColors) {
   },
   title: {
     ...typography.title,
-    fontSize: 31,
+    fontSize: FS.display,
     color: colors.textPrimary,
     textAlign: 'center',
     marginBottom: spacing.xs,
   },
   subtitle: {
-    fontSize: 16.5,
+    fontSize: FS.bodyLg,
     color: colors.textSecondary,
     textAlign: 'center',
     marginBottom: spacing.xl,
@@ -317,7 +317,7 @@ function createStyles(colors: ThemeColors) {
   socialButton: { alignSelf: 'stretch' },
   dividerRow: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.md },
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  dividerText: { color: colors.textTertiary, fontSize: 13.5, marginHorizontal: spacing.sm },
+  dividerText: { color: colors.textTertiary, fontSize: FS.label, marginHorizontal: spacing.sm },
   input: { marginBottom: spacing.md },
   button: { marginTop: spacing.xs },
   legalRow: {
@@ -328,12 +328,12 @@ function createStyles(colors: ThemeColors) {
   },
   legalLink: {
     color: colors.textTertiary,
-    fontSize: 13.5,
+    fontSize: FS.label,
     textDecorationLine: 'underline',
   },
   legalDivider: {
     color: colors.textTertiary,
-    fontSize: 13.5,
+    fontSize: FS.label,
     marginHorizontal: spacing.sm,
   },
   legalModalHeader: {
@@ -343,8 +343,8 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xl,
     marginBottom: spacing.md,
   },
-  legalModalTitle: { ...typography.title, fontSize: 21, color: colors.textPrimary, flexShrink: 1 },
-  legalModalClose: { color: colors.accent, fontSize: 17, fontWeight: '600' },
+  legalModalTitle: { ...typography.title, fontSize: FS.title, color: colors.textPrimary, flexShrink: 1 },
+  legalModalClose: { color: colors.accent, fontSize: FS.titleSm, fontWeight: '600' },
   legalModalContent: { paddingHorizontal: spacing.xl, paddingBottom: spacing.xl * 2 },
   error: {
     color: colors.danger,

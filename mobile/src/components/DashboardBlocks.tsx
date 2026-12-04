@@ -19,7 +19,7 @@ import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { formatRank, rankFill } from '../lib/percentile';
 import { leagueAverageAge } from '../lib/teamStatus';
 import type { DashboardAttentionEntry } from '../lib/dashboardLayout';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 type Navigate = (name: string, params?: object) => void;
 
@@ -167,10 +167,10 @@ function createStyles(colors: ThemeColors) {
     attentionDivider: { borderTopWidth: 1, borderTopColor: colors.border },
     attentionBadge: { width: 88, alignItems: 'flex-start' },
     attentionText: { flex: 1, minWidth: 0 },
-    deadlineNote: { fontSize: 13.5, color: colors.textTertiary },
-    holdHeadline: { flexShrink: 1, fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    holdWhy: { fontSize: 13.5, color: colors.textSecondary },
-    link: { fontSize: 15.5, fontWeight: '700', color: colors.accent },
+    deadlineNote: { fontSize: FS.label, color: colors.textTertiary },
+    holdHeadline: { flexShrink: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    holdWhy: { fontSize: FS.label, color: colors.textSecondary },
+    link: { fontSize: FS.body, fontWeight: '700', color: colors.accent },
     moreHeader: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -182,8 +182,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    moreHint: { flex: 1, textAlign: 'right', marginRight: spacing.sm, fontSize: 12.5, color: colors.textTertiary },
-    moreTitle: { fontSize: 14.5, fontWeight: '700', letterSpacing: 0.5, color: colors.textPrimary },
+    moreHint: { flex: 1, textAlign: 'right', marginRight: spacing.sm, fontSize: FS.caption, color: colors.textTertiary },
+    moreTitle: { fontSize: FS.bodySm, fontWeight: '700', letterSpacing: 0.5, color: colors.textPrimary },
     moreBody: { gap: spacing.lg, paddingTop: spacing.md },
   });
 }

@@ -5,7 +5,7 @@ import AppText from './AppText';
 import CompactPlayerCard from './CompactPlayerCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlayerRef } from '../lib/playerAnatomy';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Bar row (waivers add row, standings, rankings): a mini bar showing a value as a 0..1 `fraction` of the largest in
@@ -73,12 +73,12 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: 4, paddingVertical: 2 },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    rank: { width: 20, fontSize: 12, fontWeight: '800', color: colors.textTertiary },
+    rank: { width: 20, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     main: { flex: 1, minWidth: 0 },
     teamRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    title: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    detail: { fontSize: 12, color: colors.textTertiary },
-    value: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    title: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    detail: { fontSize: FS.caption, color: colors.textTertiary },
+    value: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
     fill: { height: 6, borderRadius: 3, backgroundColor: colors.accentStrong },
   });

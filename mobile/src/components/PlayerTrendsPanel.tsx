@@ -8,7 +8,7 @@ import { SkeletonChart } from './Skeleton';
 import WeeklyPointsChart from './WeeklyPointsChart';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type WeeklyStatPoint } from '../lib/api';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 // Mirrors services/mobile_api_service.py's MAX_WEEKLY_STATS_SEASONS_BACK —
 // the weekly-stats endpoint serves up to 7 prior seasons on request. The
@@ -118,8 +118,8 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
     },
     yearPillActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-    yearPillText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+    yearPillText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     yearPillTextActive: { color: colors.onAccent },
-    notice: { marginTop: spacing.md, fontSize: 13.5, color: colors.textSecondary, textAlign: 'center' },
+    notice: { marginTop: spacing.md, fontSize: FS.label, color: colors.textSecondary, textAlign: 'center' },
   });
 }

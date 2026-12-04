@@ -6,6 +6,7 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type GuillotineResponse } from '../lib/api';
 
+import { FS } from '../theme';
 type LeagueType = 'auto' | 'guillotine' | 'standard';
 
 const OPTIONS: Array<{ key: LeagueType; label: string }> = [
@@ -38,7 +39,7 @@ export default function LeagueTypeControl({
   };
   return (
     <View style={{ gap: 6 }}>
-      <AppText style={{ fontSize: 13.5, fontWeight: '700', color: colors.textSecondary }}>League type</AppText>
+      <AppText style={{ fontSize: FS.label, fontWeight: '700', color: colors.textSecondary }}>League type</AppText>
       <SegmentedTabBar options={OPTIONS} active={data.league_type_override ?? 'auto'} onChange={select} />
     </View>
   );

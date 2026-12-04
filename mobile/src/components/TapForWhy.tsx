@@ -8,7 +8,7 @@ import ShowExplanationsLink from './ShowExplanationsLink';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { trackUse } from '../lib/analytics';
 import { whyEntry, whyTriggerLabel, type WhyMetricId } from '../lib/tapForWhyContent';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 const TapForWhyOffContext = createContext(false);
 
@@ -101,9 +101,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     tile: { alignSelf: 'stretch' },
     body: { gap: spacing.md },
-    sentence: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
+    sentence: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     chart: { paddingVertical: spacing.sm },
     learn: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    learnText: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+    learnText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   });
 }

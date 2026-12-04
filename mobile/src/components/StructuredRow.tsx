@@ -6,7 +6,7 @@ import AppText from './AppText';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { seeAllLabel, visibleSignalRows } from '../lib/draftSignals';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export type StructuredRowPill = { key: string; label: string };
 
@@ -164,15 +164,15 @@ function createStyles(colors: ThemeColors) {
     lead: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
     main: { flex: 1, minWidth: 0, gap: 3 },
     line: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
-    title: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+    title: { flex: 1, minWidth: 0, fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     pills: { flexDirection: 'row', gap: 4 },
     pill: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border },
-    pillText: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
+    pillText: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary },
     chip: { paddingHorizontal: 7, paddingVertical: 0, borderRadius: radii.pill, borderWidth: 1 },
-    chipText: { fontSize: 12, fontWeight: '800' },
-    reason: { flex: 1, minWidth: 0, fontSize: 13, color: colors.textTertiary },
-    chevron: { fontSize: 22, color: colors.textTertiary },
+    chipText: { fontSize: FS.caption, fontWeight: '800' },
+    reason: { flex: 1, minWidth: 0, fontSize: FS.label, color: colors.textTertiary },
+    chevron: { fontSize: FS.title, color: colors.textTertiary },
     more: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
-    moreText: { fontSize: 14, fontWeight: '800', color: colors.accent },
+    moreText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
   });
 }

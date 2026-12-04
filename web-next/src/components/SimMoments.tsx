@@ -66,7 +66,7 @@ export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; boa
             </>
           ) : (
             <>
-              <span className="text-[11px] font-extrabold uppercase" style={eyebrow}>Round {pick.round}</span>
+              <span className="text-caption font-extrabold uppercase" style={eyebrow}>Round {pick.round}</span>
               <span className="text-6xl font-extrabold">#{pick.pick_no}</span>
               <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Tap to reveal your pick</span>
             </>
@@ -74,15 +74,15 @@ export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; boa
         </button>
         {rows.length ? (
           <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Your board so far">
-            <span className="text-[11px] font-extrabold uppercase" style={eyebrow}>Your board so far</span>
+            <span className="text-caption font-extrabold uppercase" style={eyebrow}>Your board so far</span>
             {rows.map((r) => {
               const g = simPickMomentGrade(r.value_over_adp);
               return (
                 <div key={r.pick_no} className={`flex items-center gap-2 ${r.pick_no === pick.pick_no && !reduced ? "enter-pop" : ""}`} data-testid="board-row">
                   <SimPlayerChip player={r.player} size={32} quick shortName className="min-w-0 flex-1" extra={<span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rd {r.round}, #{r.pick_no}</span>} />
                   <div className="flex flex-col items-center">
-                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-extrabold" style={{ border: `1px solid ${toneColor(g.tone)}`, color: toneColor(g.tone) }}>{g.letter}</span>
-                    <span className="text-[11px]" style={{ color: "var(--color-text-muted)" }}>{simPickBoardNote(r.value_over_adp)}</span>
+                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-extrabold" style={{ border: `1px solid ${toneColor(g.tone)}`, color: toneColor(g.tone) }}>{g.letter}</span>
+                    <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{simPickBoardNote(r.value_over_adp)}</span>
                   </div>
                 </div>
               );

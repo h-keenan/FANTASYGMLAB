@@ -30,7 +30,7 @@ import {
   type SimPlayerSort,
   type SimPosFilter,
 } from '../lib/simGame';
-import { radii, type ThemeColors } from '../theme';
+import { radii, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 
@@ -150,13 +150,13 @@ export function SimDraftRow({
         suppressBadges={suppressBadges}
         extra={extra}
         onOpen={onOpen}
-        trailing={drafted ? <AppText style={{ fontSize: 12, fontWeight: '800', color: colors.accent }} accessibilityRole="alert">Drafted ✓</AppText> : actions}
+        trailing={drafted ? <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }} accessibilityRole="alert">Drafted ✓</AppText> : actions}
         expandedExtra={
           <>
             {chipsExtra}
             {info ? (
               <Pressable accessibilityRole="button" accessibilityLabel="About simulated players" onPress={info} style={{ minHeight: 32, justifyContent: 'center' }}>
-                <AppText style={{ fontSize: 12, fontWeight: '800', color: colors.accent }}>ⓘ Simulated player</AppText>
+                <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>ⓘ Simulated player</AppText>
               </Pressable>
             ) : null}
           </>
@@ -317,10 +317,10 @@ function createStyles(colors: ThemeColors) {
     filterRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     filterGrow: { flex: 1, minWidth: 0 },
     sortButton: { minHeight: 44, minWidth: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 10, borderRadius: radii.pill, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, backgroundColor: colors.glassInset },
-    sortText: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-    scaleNote: { fontSize: 12, color: colors.textTertiary, paddingBottom: 2 },
+    sortText: { fontSize: FS.label, fontWeight: '800', color: colors.textPrimary },
+    scaleNote: { fontSize: FS.caption, color: colors.textTertiary, paddingBottom: 2 },
     showMore: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    showMoreText: { fontSize: 14, fontWeight: '800', color: colors.accent },
+    showMoreText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
     searchIcon: { position: 'absolute', left: 12, top: 13, zIndex: 1 },
     searchInput: { paddingLeft: 38 },
   });

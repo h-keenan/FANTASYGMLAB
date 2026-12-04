@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, typography, type ThemeColors } from '../theme';
+import { spacing, typography, type ThemeColors, FS } from '../theme';
 
 export interface ContentSection {
   title: string;
@@ -88,7 +88,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { marginBottom: spacing.xl },
     sectionTitle: {
-      fontSize: 18,
+      fontSize: FS.titleSm,
       fontWeight: '700',
       color: colors.textPrimary,
       marginBottom: spacing.sm,

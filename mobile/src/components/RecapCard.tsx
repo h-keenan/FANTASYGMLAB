@@ -7,7 +7,7 @@ import AccentCard from './AccentCard';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RecapCardModel, RecapCardRow, RecapTone } from '../lib/recapCard';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 
 /**
@@ -85,16 +85,16 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.accent },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.accent },
     badge: { minWidth: 36, height: 30, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 15, borderWidth: 1.5, borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    badgeText: { fontSize: 14, fontWeight: '800', color: colors.accent },
+    badgeText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
     row: { gap: 4 },
     rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
-    label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
-    value: { flexShrink: 1, textAlign: 'right', fontSize: 14, fontWeight: '800' },
-    sub: { textAlign: 'right', fontSize: 12.5, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    value: { flexShrink: 1, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800' },
+    sub: { textAlign: 'right', fontSize: FS.caption, color: colors.textTertiary },
     moreBtn: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    moreText: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    moreText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     moreBody: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 8 },
   });
 }

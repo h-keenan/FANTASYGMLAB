@@ -17,7 +17,7 @@ import {
   type DepthChartData,
   type InjuryRecordData,
 } from '../lib/playerDepthInjury';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Depth chart section of the Player Quick View (twin of web-next PlayerDepthInjury.tsx): the player's real NFL team
@@ -51,7 +51,7 @@ export function DepthChartSection({ chart, idPrefix = 'pqv' }: { chart: DepthCha
                 nonInteractive={entry.is_self ? 'this is the player whose quick view is already open' : undefined}
                 trailing={
                   moved ? (
-                    <AppText style={{ color: moved.tone === 'success' ? colors.success : colors.danger, fontWeight: '800', fontSize: 13 }} testID="pqv-depth-move">
+                    <AppText style={{ color: moved.tone === 'success' ? colors.success : colors.danger, fontWeight: '800', fontSize: FS.label }} testID="pqv-depth-move">
                       {moved.arrow === 'up' ? '▲' : '▼'} {moved.text}
                     </AppText>
                   ) : null
@@ -118,17 +118,17 @@ export function InjuryHistorySection({ record, idPrefix = 'pqv' }: { record: Inj
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    muted: { fontSize: 12, color: colors.textTertiary },
-    body: { fontSize: 14, color: colors.textPrimary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    body: { fontSize: FS.bodySm, color: colors.textPrimary },
     list: { gap: 4 },
     row: { borderRadius: 8, paddingHorizontal: spacing.xs },
     self: { backgroundColor: `${colors.accent}24`, borderLeftWidth: 2, borderLeftColor: colors.accent },
     table: { gap: 2 },
     tr: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    season: { width: 72, fontSize: 14, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    season: { width: 72, fontSize: FS.bodySm, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     what: { flex: 1, minWidth: 0 },
-    games: { fontSize: 14, color: colors.textPrimary, textAlign: 'right', fontVariant: ['tabular-nums'] },
+    games: { fontSize: FS.bodySm, color: colors.textPrimary, textAlign: 'right', fontVariant: ['tabular-nums'] },
     total: { marginTop: 2, justifyContent: 'space-between' },
-    career: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    career: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
   });
 }

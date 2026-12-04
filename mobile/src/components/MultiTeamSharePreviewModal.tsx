@@ -13,7 +13,7 @@ import { trackUse } from '../lib/analytics';
 import { buildShareText, type ShareModel } from '../lib/multiTeamTrade';
 import { shareLink } from '../lib/shareLinks';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 
 const PREVIEW_SCALE = 0.7;
 
@@ -108,14 +108,14 @@ function createStyles(colors: ThemeColors) {
       minHeight: sheetHeight.min,
       maxHeight: sheetHeight.max,
     },
-    title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
     previewScroll: { flexGrow: 0, maxHeight: 420 },
     previewContent: { alignItems: 'center' },
-    note: { fontSize: 12, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
+    note: { fontSize: FS.caption, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm },
     primary: { width: '100%', marginTop: spacing.md },
     secondary: { paddingVertical: spacing.sm, marginTop: spacing.xs },
-    secondaryText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
+    secondaryText: { color: colors.accent, fontSize: FS.label, fontWeight: '600' },
     close: { paddingVertical: spacing.sm },
-    closeText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+    closeText: { color: colors.textSecondary, fontSize: FS.label, fontWeight: '600' },
   });
 }

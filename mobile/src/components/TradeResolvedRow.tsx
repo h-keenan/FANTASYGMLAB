@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { SuccessCheck } from './Motion';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing } from '../theme';
+import { spacing, FS } from '../theme';
 
 /**
  * What a trade card collapses into once it is answered (motion audit candidate 3): a single row with the
@@ -23,5 +23,5 @@ export default function TradeResolvedRow({ kind, label, testID = 'trade-resolved
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: 4 },
-  label: { fontSize: 14, fontWeight: '800' },
+  label: { fontSize: FS.bodySm, fontWeight: '800' },
 });

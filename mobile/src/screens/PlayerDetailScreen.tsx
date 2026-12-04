@@ -68,7 +68,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import PlayerNewsSection from '../components/PlayerNewsSection';
 import InfoMark from '../components/InfoMark';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import GlassCard from '../components/GlassCard';
@@ -1686,7 +1686,7 @@ function createStyles(colors: ThemeColors) {
     borderWidth: 1,
     borderColor: colors.accent,
   },
-  watchButtonText: { fontSize: 14.5, fontWeight: '700', color: colors.onAccent },
+  watchButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.onAccent },
   watchButtonTextActive: { color: colors.accent },
   untouchableButton: {
     width: 34,
@@ -1708,7 +1708,7 @@ function createStyles(colors: ThemeColors) {
     paddingVertical: spacing.sm,
     borderRadius: radii.pill,
   },
-  compareButtonText: { fontSize: 14.5, fontWeight: '500', color: colors.accent },
+  compareButtonText: { fontSize: FS.bodySm, fontWeight: '500', color: colors.accent },
   // Always-visible row (unlike the conditional tag/news/action rows around
   // it) so there is a share entry point regardless of watch/news state —
   // same icon-only "share-outline" treatment TradeHub's share trigger uses.
@@ -1726,7 +1726,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
     borderWidth: 1,
   },
-  newsImpactText: { fontSize: 13.5, fontWeight: '700' },
+  newsImpactText: { fontSize: FS.label, fontWeight: '700' },
   modalBackdrop: {
     flex: 1,
     backgroundColor: scrim,
@@ -1747,18 +1747,18 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     marginBottom: spacing.md,
   },
-  modalTitle: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
+  modalTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   modalScroll: { flexGrow: 0 },
   modalArticle: {
     paddingVertical: spacing.sm,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.border,
   },
-  modalArticleTitle: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary, marginBottom: 4 },
-  modalArticleSummary: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20, marginBottom: 4 },
-  modalArticleSource: { fontSize: 12.5, color: colors.textTertiary },
+  modalArticleTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: 4 },
+  modalArticleSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginBottom: 4 },
+  modalArticleSource: { fontSize: FS.caption, color: colors.textTertiary },
   modalSpeculative: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.premium,
     fontWeight: '700',
     marginBottom: 4,
@@ -1804,9 +1804,9 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  ageChipLabel: { fontSize: 12, fontWeight: '700', letterSpacing: 0.3 },
-  ageChipValue: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
-  trendText: { fontSize: 13.5, fontWeight: '600' },
+  ageChipLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.3 },
+  ageChipValue: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
+  trendText: { fontSize: FS.label, fontWeight: '600' },
   usageTrendBlock: { marginTop: spacing.sm, gap: spacing.xs },
   usageTrendChip: {
     flexDirection: 'row',
@@ -1818,11 +1818,11 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.sm,
     borderWidth: 1,
   },
-  usageTrendValue: { fontSize: 13.5, fontWeight: '700' },
-  usageTrendLabel: { fontSize: 12.5, fontWeight: '600', color: colors.textSecondary },
-  usageTrendDetail: { fontSize: 12.5, color: colors.textTertiary },
+  usageTrendValue: { fontSize: FS.label, fontWeight: '700' },
+  usageTrendLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
+  usageTrendDetail: { fontSize: FS.caption, color: colors.textTertiary },
   seasonLabel: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     fontWeight: '600',
     color: colors.textSecondary,
     marginTop: spacing.xl,
@@ -1833,7 +1833,7 @@ function createStyles(colors: ThemeColors) {
   // tile — states the percentile comparison pool a single time per
   // coridian_'s "that can drastically sway percentiles" Discord concern.
   percentileContextNote: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.textTertiary,
     marginTop: spacing.sm,
     marginBottom: spacing.xs,
@@ -1854,18 +1854,18 @@ function createStyles(colors: ThemeColors) {
   statCellLabelIcon: { marginRight: 4 },
   statCellLabel: {
     flexShrink: 1,
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.textSecondary,
     textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
-  statCellValue: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
+  statCellValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   // Suffix, not a second stat: it sits on the value's baseline and shrinks
   // first, so the density pass that folded this tab into one card holds.
   statCellValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
   statCellPercentileRow: { flexDirection: 'row', alignItems: 'center', gap: 2, flexShrink: 1 },
   statCellPercentile: {
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '600',
     color: colors.accentSoft,
     letterSpacing: 0.2,
@@ -1879,9 +1879,9 @@ function createStyles(colors: ThemeColors) {
     alignItems: 'center',
     marginBottom: 4,
   },
-  percentLabel: { fontSize: 13.5, color: colors.textSecondary, flexShrink: 1 },
+  percentLabel: { fontSize: FS.label, color: colors.textSecondary, flexShrink: 1 },
   percentValueGroup: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs },
-  percentValue: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
+  percentValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   percentTrack: {
     height: 6,
     borderRadius: radii.pill,
@@ -1911,14 +1911,14 @@ function createStyles(colors: ThemeColors) {
   },
   notice: {
     marginTop: spacing.md,
-    fontSize: 13.5,
+    fontSize: FS.label,
     color: colors.textSecondary,
     textAlign: 'center',
   },
   statsSkeletonWrap: { marginTop: spacing.sm },
   statsSkeletonLabel: { marginBottom: spacing.sm },
   scheduleDisclaimer: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     color: colors.textTertiary,
     lineHeight: 17,
     marginBottom: spacing.sm,
@@ -1931,25 +1931,25 @@ function createStyles(colors: ThemeColors) {
     borderTopColor: colors.border,
   },
   scheduleWeekCol: { width: 52 },
-  scheduleWeekLabel: { fontSize: 12.5, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
+  scheduleWeekLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
   scheduleOpponentCol: { flex: 1 },
-  scheduleOpponent: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary },
-  scheduleBye: { fontSize: 15.5, fontWeight: '700', color: colors.danger, letterSpacing: 0.4 },
-  scheduleDetail: { fontSize: 13.5, color: colors.textSecondary, marginTop: 1 },
-  scheduleDetailMuted: { fontSize: 13.5, color: colors.textTertiary, marginTop: 1, fontStyle: 'italic' },
+  scheduleOpponent: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+  scheduleBye: { fontSize: FS.body, fontWeight: '700', color: colors.danger, letterSpacing: 0.4 },
+  scheduleDetail: { fontSize: FS.label, color: colors.textSecondary, marginTop: 1 },
+  scheduleDetailMuted: { fontSize: FS.label, color: colors.textTertiary, marginTop: 1, fontStyle: 'italic' },
   // Far-right projection slot — a supporting figure, sized/weighted well
   // below scheduleOpponent (the row's one dominant identity) so it never
   // reads as a second competing number.
   scheduleProjectionCol: { width: 64, alignItems: 'flex-end', marginLeft: spacing.sm },
   scheduleProjectionLabel: {
-    fontSize: 12,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textTertiary,
     letterSpacing: 0.5,
   },
-  scheduleProjectionValue: { fontSize: 15.5, fontWeight: '700', color: colors.accent, marginTop: 1 },
+  scheduleProjectionValue: { fontSize: FS.body, fontWeight: '700', color: colors.accent, marginTop: 1 },
   scheduleProjectionMuted: {
-    fontSize: 12,
+    fontSize: FS.caption,
     color: colors.textTertiary,
     fontStyle: 'italic',
     textAlign: 'right',

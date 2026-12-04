@@ -37,7 +37,7 @@ import { formatRank, percentileFromRank } from '../lib/percentile';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import PremiumLock from '../components/PremiumLock';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
@@ -526,19 +526,19 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.xl,
   },
   notReadyText: { textAlign: 'center', color: colors.textSecondary, lineHeight: 20 },
-  signalReason: { fontSize: 15, lineHeight: 22, color: colors.textSecondary },
+  signalReason: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
   signalEvidence: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, minHeight: 40, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  signalEvidenceLabel: { fontSize: 14, color: colors.textTertiary },
-  signalEvidenceValue: { fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+  signalEvidenceLabel: { fontSize: FS.bodySm, color: colors.textTertiary },
+  signalEvidenceValue: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
   error: { color: colors.danger, textAlign: 'center' },
   notice: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     color: colors.textSecondary,
     lineHeight: 21,
     marginBottom: spacing.lg,
   },
   sectionLabel: {
-    fontSize: 13.5,
+    fontSize: FS.label,
     fontWeight: '700',
     color: colors.textTertiary,
     textTransform: 'uppercase',
@@ -560,19 +560,19 @@ function createStyles(colors: ThemeColors) {
     gap: 2,
   },
   tileLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tileLabel: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
-  tileValue: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
+  tileLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
+  tileValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
   capitalValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   // League #1 in a capital rank keeps the premium/gold treatment.
   tileFirst: { backgroundColor: `${colors.accent}1F`, borderColor: `${colors.accent}80` },
   tileValueFirst: { color: colors.accent },
-  tileNote: { fontSize: 12, color: colors.textSecondary },
+  tileNote: { fontSize: FS.caption, color: colors.textSecondary },
   postureHead: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
   postureChips: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
-  postureNote: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 21 },
+  postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
   pickSeasonLabel: {
-    fontSize: 12.5,
+    fontSize: FS.caption,
     fontWeight: '700',
     color: colors.textSecondary,
     letterSpacing: 0.4,
@@ -588,6 +588,6 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   insightCard: { marginBottom: spacing.sm },
-  insightTitle: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary, marginBottom: 0 },
+  insightTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, marginBottom: 0 },
   });
 }

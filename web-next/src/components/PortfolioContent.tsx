@@ -562,7 +562,7 @@ export function PortfolioContent({
           across every league. The heading is the target of /portfolio's redirect (#standing). */}
       <h2
         id="standing"
-        className="text-[0.6875rem] font-extrabold uppercase"
+        className="text-caption font-extrabold uppercase"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)", scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}
       >
         Your standing across every league

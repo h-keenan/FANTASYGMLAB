@@ -109,7 +109,7 @@ export function GmOrb() {
           <Image src="/brand-mark.png" alt="" width={22} height={22} className="brand-mark-icon" style={{ objectFit: "contain" }} />
           {/* The orb was a bare logo: nothing said it opens the nav. The
               visible "GM" matches the aria-label ("Open GM menu"). */}
-          <span aria-hidden="true" className="font-extrabold uppercase" style={{ fontSize: "0.625rem", lineHeight: 1, letterSpacing: "0.06em", color: "var(--color-accent)" }}>
+          <span aria-hidden="true" className="font-extrabold uppercase" style={{ fontSize: "var(--text-caption)", lineHeight: 1, letterSpacing: "0.06em", color: "var(--color-accent)" }}>
             GM
           </span>
         </span>

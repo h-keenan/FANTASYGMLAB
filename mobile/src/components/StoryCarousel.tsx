@@ -12,7 +12,7 @@ import { EASE, MOTION_MS } from '../lib/motion';
 import { overlayStack } from '../lib/overlayStack';
 import { STORY_PROFILE } from '../lib/sheetGesture';
 import { storyInitial, storyIsLast, storyReducer, storySegmentFill, storySwipeAction, storyTapAction } from '../lib/storyCarousel';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 export interface StoryHeader {
   eyebrow: string;
@@ -177,12 +177,12 @@ function createStyles(colors: ThemeColors) {
     seg: { height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
     segFill: { flex: 1, backgroundColor: colors.accent },
     close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' },
-    closeText: { fontSize: 22, lineHeight: 24, color: colors.textSecondary },
+    closeText: { fontSize: FS.title, lineHeight: 24, color: colors.textSecondary },
     head: { paddingHorizontal: spacing.lg, gap: 4 },
-    eyebrow: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
-    title: { fontSize: 30, lineHeight: 33, fontWeight: '900', color: colors.textPrimary },
-    subtitle: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
-    kicker: { paddingHorizontal: spacing.lg, fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    title: { fontSize: FS.display, lineHeight: 33, fontWeight: '900', color: colors.textPrimary },
+    subtitle: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
+    kicker: { paddingHorizontal: spacing.lg, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     stage: { flex: 1, minHeight: 0 },
     page: { flex: 1, justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
     foot: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },

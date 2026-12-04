@@ -7,7 +7,7 @@ import Button from './Button';
 import { api } from '../lib/api';
 import { buildShareBody, isShareableGrade, SHARE_NAME_MAX, type ShareableVerdict, type SharedTradeAssetInput } from '../lib/sharedTrades';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Input from './Input';
 import Toggle from './Toggle';
 
@@ -133,7 +133,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     box: { borderWidth: 1, borderColor: colors.cardBorder, borderRadius: radii.sm, padding: spacing.md, gap: spacing.sm, marginTop: spacing.sm },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    label: { fontSize: 15.5, color: colors.textSecondary },
+    label: { fontSize: FS.body, color: colors.textSecondary },
     form: { gap: spacing.sm },
     input: {
       borderWidth: 1,
@@ -141,10 +141,10 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       paddingHorizontal: spacing.md,
       paddingVertical: 10,
-      fontSize: 16.5,
+      fontSize: FS.bodyLg,
       backgroundColor: colors.surface,
       color: colors.textPrimary,
     },
-    hint: { fontSize: 13.5, color: colors.textTertiary },
+    hint: { fontSize: FS.label, color: colors.textTertiary },
   });
 }

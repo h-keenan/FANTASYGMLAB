@@ -96,12 +96,12 @@ export function ComparisonHeader({
       {desk ? null : (
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <div className="flex flex-col min-w-0">
-          <span className="text-[11px] font-bold break-words" style={{ color: "var(--color-accent)" }}>
+          <span className="text-caption font-bold break-words" style={{ color: "var(--color-accent)" }}>
             <TeamNameLink leagueId={leagueId} rosterId={mine.roster_id} name={mine.team_name || "You"} avatarUrl={mine.avatar_url} />
           </span>
           <TickNumber value={totals.mineNow} testId="total-mine" className="text-2xl font-extrabold leading-none" style={{ color: "var(--color-text-primary)" }} />
           {showFinal ? (
-            <span className="text-[11px] tabular-nums" style={{ color: "var(--color-text-secondary)" }} data-testid="final-mine">
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-secondary)" }} data-testid="final-mine">
               Proj final {totals.mineFinal.toFixed(1)}
             </span>
           ) : null}
@@ -119,19 +119,19 @@ export function ComparisonHeader({
           />
         </div>
         <div className="flex flex-col items-end min-w-0 text-right">
-          <span className="text-[11px] font-bold break-words max-w-full" style={{ color: "var(--color-text-primary)" }}>
+          <span className="text-caption font-bold break-words max-w-full" style={{ color: "var(--color-text-primary)" }}>
             <TeamNameLink leagueId={leagueId} rosterId={opponent.roster_id} name={opponent.team_name || "Opponent"} avatarUrl={opponent.avatar_url} className="justify-end" />
           </span>
           <TickNumber value={totals.opponentNow} testId="total-opponent" className="text-2xl font-extrabold leading-none" style={{ color: "var(--color-text-primary)" }} />
           {showFinal ? (
-            <span className="text-[11px] tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
+            <span className="text-caption tabular-nums" style={{ color: "var(--color-text-secondary)" }}>
               Proj final {totals.opponentFinal.toFixed(1)}
             </span>
           ) : null}
         </div>
       </div>
       )}
-      <div className="flex items-center justify-between gap-2 flex-wrap text-[11px]" style={{ color: "var(--color-text-muted)" }}>
+      <div className="flex items-center justify-between gap-2 flex-wrap text-caption" style={{ color: "var(--color-text-muted)" }}>
         <span className="inline-flex items-center gap-2">
           {desk ? <ToneBadge label={marginNowLabel(totals.marginNow, formatSigned(totals.marginNow))} color={leadTone(totals.marginNow)} title="Your margin on the lineups' current totals (the win chance projects the whole week)" /> : null}
           You lead {leads} slot{leads === 1 ? "" : "s"}, trail {trails}
@@ -178,7 +178,7 @@ function SlotCenter({ slot }: { slot: SlotComparison }) {
         <span className="winprob-bar-fill" style={{ width: `${share ?? 50}%`, opacity: share == null ? 0.25 : 1 }} aria-hidden="true" />
       </span>
       <span
-        className="text-[11px] font-extrabold tabular-nums w-12 sm:w-auto text-right sm:text-center"
+        className="text-caption font-extrabold tabular-nums w-12 sm:w-auto text-right sm:text-center"
         style={{ color: leadTone(lead) }}
         data-testid="slot-lead"
       >
@@ -276,7 +276,7 @@ function CompactSide({
   if (cell.kind === "none") return <div />;
   if (cell.kind === "empty") {
     return (
-      <div className="text-[11px] italic px-1" style={{ color: onEdit ? "var(--color-accent)" : "var(--color-text-muted)" }}>
+      <div className="text-caption italic px-1" style={{ color: onEdit ? "var(--color-accent)" : "var(--color-text-muted)" }}>
         {onEdit ? <button type="button" onClick={onEdit}>Empty, tap to fill</button> : "Empty slot"}
       </div>
     );
@@ -294,8 +294,8 @@ function CompactSide({
     <>
       <PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />
       <span className={`flex flex-col min-w-0 flex-1 gap-0.5${mirror ? " items-end" : ""}`}>
-        <PlayerName short name={card.name} className="text-[12px] font-bold leading-tight w-full" style={{ color: "var(--color-text-primary)" }} />
-        <span className={`flex items-center gap-1 text-[0.6875rem] font-bold leading-tight${mirror ? " flex-row-reverse text-right" : ""}`} style={{ color: "var(--color-text-secondary)" }} data-testid="compact-game-line">
+        <PlayerName short name={card.name} className="text-caption font-bold leading-tight w-full" style={{ color: "var(--color-text-primary)" }} />
+        <span className={`flex items-center gap-1 text-caption font-bold leading-tight${mirror ? " flex-row-reverse text-right" : ""}`} style={{ color: "var(--color-text-secondary)" }} data-testid="compact-game-line">
           {primary ? (
             <span className="inline-flex items-center" data-testid={`compact-status-${primary.kind}`} title={primary.label}>
               <StatusGlyph kind={primary.kind as GlyphKind} tone={primary.tone} />
@@ -306,7 +306,7 @@ function CompactSide({
           {gameLine ? <span>{gameLine}</span> : null}
         </span>
         {live && expanded && card.statLine ? (
-          <span className={`text-[0.6875rem] leading-tight${mirror ? " text-right" : ""}`} style={{ color: "var(--color-text-muted)" }} data-testid="compact-stat-line">
+          <span className={`text-caption leading-tight${mirror ? " text-right" : ""}`} style={{ color: "var(--color-text-muted)" }} data-testid="compact-stat-line">
             {card.statLine}
           </span>
         ) : null}
@@ -314,17 +314,17 @@ function CompactSide({
           {head.value != null && head.kind === "pts" ? (
             <TickNumber
               value={head.value}
-              className="text-[18px] font-extrabold leading-none"
+              className="text-title-sm font-extrabold leading-none"
               style={{ color: emphasis === "lose" ? "var(--color-text-muted)" : "var(--color-text-primary)" }}
             />
           ) : (
-            <span className="text-[18px] font-extrabold leading-none" style={{ color: "var(--color-text-muted)" }}>
+            <span className="text-title-sm font-extrabold leading-none" style={{ color: "var(--color-text-muted)" }}>
               {card.bye || card.out ? "0.0" : "—"}
             </span>
           )}
           {card.projectedFinal != null ? (
             <span
-              className="text-[0.6875rem] font-bold tabular-nums"
+              className="text-caption font-bold tabular-nums"
               /* verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red */
               style={{ color: trend && trend.dir === "up" ? "var(--color-success)" : "var(--color-text-muted)" }}
               title="Projected final"
@@ -334,7 +334,7 @@ function CompactSide({
               {card.projectedFinal.toFixed(1)} proj
             </span>
           ) : head.kind === "proj" ? (
-            <span className="text-[0.6875rem] font-bold tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="compact-pregame-proj">
+            <span className="text-caption font-bold tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="compact-pregame-proj">
               {head.value?.toFixed(1)} proj
             </span>
           ) : null}
@@ -398,7 +398,7 @@ export function CompactSlotRow({
           <span className="winprob-bar-track w-full" role="img" data-testid="slot-bar" aria-label={share == null ? `${slot.label}: no comparison yet` : `${slot.label}: you ${Math.round(share)}%`}>
             <span className="winprob-bar-fill" style={{ width: `${share ?? 50}%`, opacity: share == null ? 0.25 : 1 }} aria-hidden="true" />
           </span>
-          <span className="flex items-center gap-0.5 text-[11px] font-extrabold tabular-nums leading-none" style={{ color: leadTone(lead) }} data-testid="slot-lead">
+          <span className="flex items-center gap-0.5 text-caption font-extrabold tabular-nums leading-none" style={{ color: leadTone(lead) }} data-testid="slot-lead">
             {slot.leader == null ? "—" : slot.leader === "tie" ? "Even" : formatSigned(lead)}
             <svg width="8" height="8" viewBox="0 0 10 10" aria-hidden="true" style={{ color: "var(--color-text-muted)", transform: open ? "rotate(180deg)" : undefined }}>
               <path d="M1.5 3.5 5 7l3.5-3.5" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
@@ -436,7 +436,7 @@ function PhoneLegend() {
     ["out", "danger", "Out"],
   ];
   return (
-    <p className="m-0 flex items-center gap-x-3 gap-y-1 flex-wrap text-[0.6875rem] font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="slot-legend">
+    <p className="m-0 flex items-center gap-x-3 gap-y-1 flex-wrap text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="slot-legend">
       {items.map(([kind, tone, label]) => (
         <span key={label} className="inline-flex items-center gap-1">
           <StatusGlyph kind={kind} tone={tone} />

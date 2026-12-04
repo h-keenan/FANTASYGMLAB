@@ -44,7 +44,7 @@ import {
   type SimGameTone,
 } from '../lib/simGame';
 import { simSeeAllLabel } from '../lib/simLayout';
-import { radii, scrim, sheetHeight, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
 import { ProgressFill, SuccessCheck } from './Motion';
 import { SheetCloseButton } from './SheetChrome';
 
@@ -525,12 +525,12 @@ export function createSimStyles(colors: ThemeColors) {
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     grow: { flex: 1, minWidth: 0 },
-    body: { fontSize: 15, lineHeight: 21, color: colors.textPrimary },
-    bodyStrong: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: colors.textPrimary },
-    small: { fontSize: 13, lineHeight: 18, color: colors.textSecondary },
-    muted: { fontSize: 13, lineHeight: 18, color: colors.textTertiary },
-    title: { fontSize: 19, fontWeight: '800', color: colors.textPrimary },
-    big: { fontSize: 34, fontWeight: '800', color: colors.textPrimary },
+    body: { fontSize: FS.body, lineHeight: 21, color: colors.textPrimary },
+    bodyStrong: { fontSize: FS.body, lineHeight: 21, fontWeight: '700', color: colors.textPrimary },
+    small: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
+    muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
+    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    big: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
     center: { textAlign: 'center' },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     slotCol: { width: 54, alignItems: 'flex-start' },
@@ -539,16 +539,16 @@ export function createSimStyles(colors: ThemeColors) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     stat: { alignItems: 'flex-end' },
-    statLabel: { fontSize: 12, color: colors.textTertiary },
-    statValue: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
+    statLabel: { fontSize: FS.caption, color: colors.textTertiary },
+    statValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     muted: { opacity: 0.7 },
     identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 0 },
     identityText: { flex: 1, minWidth: 0, gap: 2 },
-    playerName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
+    playerName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     sublineRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
-    subline: { fontSize: 13, color: colors.textTertiary, flexShrink: 1 },
+    subline: { fontSize: FS.label, color: colors.textTertiary, flexShrink: 1 },
     extra: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     line: {
       flexDirection: 'row',
@@ -575,7 +575,7 @@ function createStyles(colors: ThemeColors) {
     },
     sheetContent: { padding: spacing.lg, paddingBottom: spacing.xxl, gap: spacing.md },
     sheetTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 28 },
-    sheetTitle: { flex: 1, fontSize: 19, fontWeight: '800', color: colors.textPrimary },
+    sheetTitle: { flex: 1, fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     closeButton: {
       width: 28,
       height: 28,
@@ -587,22 +587,22 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.glassInset,
     },
     previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    previewText: { flex: 1, minWidth: 0, fontSize: 13, color: colors.textSecondary },
+    previewText: { flex: 1, minWidth: 0, fontSize: FS.label, color: colors.textSecondary },
     noticeIcon: { width: 18, marginTop: 1 },
     sideLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    sideLabelText: { fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    sideLabelText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
     noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    noticeText: { flex: 1, minWidth: 0, fontSize: 14.5, lineHeight: 20, color: colors.textPrimary },
-    noticeDismiss: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    noticeText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, lineHeight: 20, color: colors.textPrimary },
+    noticeDismiss: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     mini: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flexShrink: 1 },
     miniRight: { flexDirection: 'row-reverse' },
     miniText: { flexShrink: 1, minWidth: 0, gap: 1 },
-    miniName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+    miniName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     miniNameRight: { textAlign: 'right' },
-    miniSub: { fontSize: 12, color: colors.textTertiary },
+    miniSub: { fontSize: FS.caption, color: colors.textTertiary },
     miniPress: { minHeight: 32, justifyContent: 'center', flexShrink: 1, minWidth: 0 },
     pager: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    pagerText: { fontSize: 13, color: colors.textTertiary },
+    pagerText: { fontSize: FS.label, color: colors.textTertiary },
   });
 }
 
@@ -734,7 +734,7 @@ export function SimSeeAll({ hidden, expanded, onToggle, noun }: { hidden: number
   if (hidden <= 0 && !expanded) return null;
   return (
     <Pressable onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded }} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <AppText style={{ fontSize: 13, fontWeight: '800', color: colors.accent }}>{simSeeAllLabel(hidden, expanded, noun)}</AppText>
+      <AppText style={{ fontSize: FS.label, fontWeight: '800', color: colors.accent }}>{simSeeAllLabel(hidden, expanded, noun)}</AppText>
     </Pressable>
   );
 }
@@ -772,7 +772,7 @@ export function SimTrend({ delta, suffix = '' }: { delta: number | null | undefi
   const { colors } = useThemeMode();
   const t = simTrendText(delta);
   return (
-    <AppText style={{ fontSize: 13, fontWeight: '800', color: simToneColor(t.tone, colors) }} testID="sim-trend">
+    <AppText style={{ fontSize: FS.label, fontWeight: '800', color: simToneColor(t.tone, colors) }} testID="sim-trend">
       {t.arrow ? `${t.arrow} ` : ''}
       {t.text}
       {suffix}

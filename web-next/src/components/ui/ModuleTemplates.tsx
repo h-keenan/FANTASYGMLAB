@@ -75,7 +75,7 @@ export function Hero({
   const body = (
     <>
       <div className="flex items-center gap-2">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {label}
         </span>
         {badge}
@@ -167,7 +167,7 @@ export function StatStripModule({
     <AccentCard accent={TONE_COLOR[tone]} as="section" compact data-testid={testId ?? `stat-strip-${id}`}>
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center">
-          <h3 className="m-0 text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <h3 className="m-0 text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             {title}
           </h3>
           <InfoMark label={title} lines={infoLines} metrics={whyMetrics} glossary={infoGlossary} />
@@ -239,14 +239,14 @@ function StatStripTile({ item }: { item: Omit<StatStripItem, "insight"> }) {
   const color = item.tone === "risk" ? "var(--color-warning)" : item.tone === "positive" ? "var(--color-success)" : item.tone === "premium" ? "var(--color-accent)" : "var(--color-text-primary)";
   return (
     <span className="glass-surface flex min-w-0 flex-col items-center gap-0.5 px-1.5 py-2 text-center" style={{ borderColor: item.tone === "premium" ? "var(--color-accent)" : undefined }} data-testid="stat-strip-tile">
-      <span className="max-w-full break-words text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="max-w-full break-words text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {shortLabel(item.label)}
       </span>
       <span className="max-w-full break-words text-lg font-extrabold tabular-nums leading-tight" style={{ color }}>
         {item.value}
       </span>
       {item.note ? (
-        <span className="text-[0.6875rem] leading-tight" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption leading-tight" style={{ color: "var(--color-text-muted)" }}>
           {item.note}
         </span>
       ) : null}
@@ -290,7 +290,7 @@ export function LinkModule({
         style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             {title}
           </span>
           <span className="text-sm leading-snug break-words" data-testid="compact-summary">

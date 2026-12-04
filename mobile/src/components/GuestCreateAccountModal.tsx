@@ -10,7 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
 import type { GuestLinkFailure } from '../lib/guestConversion';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Shared guest -> account upgrade form (email + password, in place on the
@@ -156,7 +156,7 @@ export default function GuestCreateAccountModal({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     input: { marginBottom: spacing.sm },
-    error: { fontSize: 13.5, color: colors.danger, marginTop: spacing.xs, lineHeight: 18 },
-    notice: { fontSize: 13.5, color: colors.success, marginTop: spacing.xs, lineHeight: 18 },
+    error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.xs, lineHeight: 18 },
+    notice: { fontSize: FS.label, color: colors.success, marginTop: spacing.xs, lineHeight: 18 },
   });
 }

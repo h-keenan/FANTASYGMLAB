@@ -35,7 +35,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="break-words text-sm font-extrabold leading-tight">{you.name}</span>
               {/* Week, season and record ride in the chip's second line (they used to be a ribbon row of their own). */}
-              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-[0.6875rem] font-bold leading-tight" style={{ color: "var(--color-text-secondary)" }}>
+              <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-caption font-bold leading-tight" style={{ color: "var(--color-text-secondary)" }}>
                 <span style={{ color: "var(--color-accent)" }} data-testid="game-heading-phone">{simCompactWeek(game)}</span>
                 {season ? <span data-testid="dynasty-progress-phone" title="Season">{season}</span> : null}
                 <span>{simFmtRecord(you)}</span>

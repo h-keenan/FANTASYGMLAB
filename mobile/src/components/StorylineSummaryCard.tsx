@@ -6,7 +6,7 @@ import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WeeklyRecap } from '../lib/api';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * Compact "what's happening in the league right now" summary for League
@@ -76,16 +76,16 @@ function createStyles(colors: ThemeColors) {
     },
     headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     icon: { marginRight: spacing.xs },
-    label: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
-    headline: { fontSize: 17, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
+    label: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    headline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     storyList: { gap: spacing.sm },
     storyRow: {
       paddingTop: spacing.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.hairline,
     },
-    storyTitle: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    storySummary: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 19, marginTop: 2 },
+    storyTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    storySummary: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19, marginTop: 2 },
     footerRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -93,6 +93,6 @@ function createStyles(colors: ThemeColors) {
       gap: 2,
       marginTop: spacing.md,
     },
-    footerText: { fontSize: 13.5, fontWeight: '700', color: colors.accentSoft, letterSpacing: 0.4 },
+    footerText: { fontSize: FS.label, fontWeight: '700', color: colors.accentSoft, letterSpacing: 0.4 },
   });
 }

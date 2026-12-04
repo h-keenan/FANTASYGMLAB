@@ -66,13 +66,13 @@ export function LetterGrade({ grade, size = "sm", testId = "letter-grade" }: { g
       {tile && grade.grade_uncertain ? (
         <span aria-hidden="true">
           {grade.grade}
-          <sup style={{ fontSize: "0.5625rem", opacity: 0.65, marginLeft: 1, fontWeight: 700 }}>?</sup>
+          <sup style={{ fontSize: "var(--text-caption)", opacity: 0.65, marginLeft: 1, fontWeight: 700 }}>?</sup>
         </span>
       ) : (
         <span aria-hidden="true">{simGradeText(grade)}</span>
       )}
       {size === "lg" && range ? (
-        <span aria-hidden="true" className="mt-0.5 text-[0.6875rem] font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <span aria-hidden="true" className="mt-0.5 text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
           {range}
         </span>
       ) : null}

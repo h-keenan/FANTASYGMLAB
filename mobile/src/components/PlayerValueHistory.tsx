@@ -6,7 +6,7 @@ import RatingHistoryChart from './RatingHistoryChart';
 import type { RatingHistoryResponse } from '../lib/api';
 import { formatRatingDelta, ratingHistoryCaption } from '../lib/valueHistoryPresentation';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /** "Value history" body for Player Quick View: the real stored daily rating
  * snapshots, with the true span stated. Rendered by the sheet only when history is readable. Mirrors web's PlayerValueHistory. */
@@ -33,7 +33,7 @@ export default function PlayerValueHistory({ history }: { history: RatingHistory
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.xs },
-    changes: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    caption: { fontSize: 12, color: colors.textTertiary },
+    changes: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    caption: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

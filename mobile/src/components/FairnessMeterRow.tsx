@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { animateRowExpand } from './PlayerAccordionRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { FactTone, FairnessMeter } from '../lib/playerAnatomy';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 export function toneColor(tone: FactTone, colors: ThemeColors): string {
   switch (tone) {
@@ -50,6 +50,6 @@ function createStyles(colors: ThemeColors) {
     fill: { position: 'absolute', top: 0, height: 8, borderRadius: 4, opacity: 0.55 },
     mid: { position: 'absolute', left: '50%', width: 2, height: 14, marginLeft: -1, backgroundColor: colors.textTertiary },
     marker: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, borderWidth: 2 },
-    verdict: { fontSize: 12, fontWeight: '800', flexShrink: 1, textAlign: 'right' },
+    verdict: { fontSize: FS.caption, fontWeight: '800', flexShrink: 1, textAlign: 'right' },
   });
 }

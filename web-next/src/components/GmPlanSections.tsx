@@ -140,7 +140,7 @@ export function TeamSituationCard({
               <span className="text-xs font-extrabold uppercase" style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
                 {option.label}
               </span>
-              <span className="text-[0.6875rem]" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
                 {look.tagline}
               </span>
             </button>

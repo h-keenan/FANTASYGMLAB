@@ -5,7 +5,7 @@ import AppText from './AppText';
 import ToneBadge from './ToneBadge';
 import type { TradePosture } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The team posture a trade verdict was graded under (modules/trade_posture.py):
@@ -28,6 +28,6 @@ export default function PostureChip({ posture }: { posture: TradePosture }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs, marginBottom: spacing.xs },
-    why: { fontSize: 13.5, color: colors.textTertiary, flexShrink: 1 },
+    why: { fontSize: FS.label, color: colors.textTertiary, flexShrink: 1 },
   });
 }

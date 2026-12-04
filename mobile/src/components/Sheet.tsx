@@ -6,7 +6,7 @@ import AppText from './AppText';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useOverlay } from '../lib/useOverlay';
-import { radii, scrim, spacing, type ThemeColors } from '../theme';
+import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { SheetHeader } from './SheetChrome';
 
 export type SheetProps = {
@@ -93,10 +93,10 @@ function createStyles(colors: ThemeColors) {
     },
     header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingBottom: spacing.xs },
     back: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs, minHeight: 44, justifyContent: 'center' },
-    backText: { fontSize: 14, fontWeight: '700', color: colors.accent },
+    backText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     headerText: { flex: 1, minWidth: 0 },
-    title: { fontSize: 19, fontWeight: '800', color: colors.textPrimary },
-    description: { fontSize: 13, color: colors.textTertiary, marginTop: 2 },
+    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    description: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     close: {
       width: 32,

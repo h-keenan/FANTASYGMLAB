@@ -38,7 +38,7 @@ export function SwingPlayers({ swing, onOpenPlayer, bare = false }: { swing: Mat
     <>
       {swing.length > 0 ? (
         <div className={bare ? "flex flex-col gap-2" : "flex flex-col gap-1 pt-1"} style={bare ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="matchup-swing">
-          <span className={`${bare ? "" : "pt-2 "}text-[0.6875rem] font-extrabold uppercase`} style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className={`${bare ? "" : "pt-2 "}text-caption font-extrabold uppercase`} style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Swing players
           </span>
           <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
@@ -114,7 +114,7 @@ function LeftRow({ p }: { p: PlayerLeft }) {
       </span>
       <span className="shrink-0 text-right text-sm font-extrabold tabular-nums" style={{ color: p.points != null ? "var(--color-text-primary)" : "var(--color-text-muted)" }} data-testid="matchup-left-points">
         {figure}
-        {p.points == null && p.projected != null ? <span className="block text-[0.6875rem] font-bold">proj</span> : null}
+        {p.points == null && p.projected != null ? <span className="block text-caption font-bold">proj</span> : null}
       </span>
     </>
   );
@@ -131,7 +131,7 @@ function LeftRow({ p }: { p: PlayerLeft }) {
 export function PlayersLeftList({ left, mineName, opponentName }: { left: PlayersLeft; mineName: string; opponentName: string }) {
   const side = (title: string, list: PlayerLeft[], testId: string) => (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
-      <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {title}
       </span>
       {list.length === 0 ? (
@@ -158,7 +158,7 @@ export function PlayersLeftModule({ left, mineName, opponentName }: { left: Play
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" data-testid="matchup-players-left-module" aria-label="Players left">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>Players left</span>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>Players left</span>
         <ToneBadge label={`${left.mine.length} vs ${left.opponent.length}`} color="var(--color-accent)" size="xs" />
       </div>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-lg font-extrabold" data-testid="matchup-left-headline">
@@ -177,7 +177,7 @@ export function WinOddsModule({ model, projected }: { model: MatchupCardModel; p
   const tone = model.win.tone === "danger" ? "warning" : model.win.tone;
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" data-testid="matchup-win-odds-module" aria-label="Win odds and projection">
-      <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Win odds &amp; projection</span>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Win odds &amp; projection</span>
       <div className="flex items-center gap-4">
         <StatusRingMark ring={statusRing(model.win.pct, `${model.win.pct}%`, `Win odds ${model.win.pct}%`, tone)} size={72} />
         <dl className="m-0 grid min-w-0 flex-1 grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm">
@@ -297,7 +297,7 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
               })}
             </ul>
           )}
-          <p className="m-0 text-[11px]" style={{ color: "var(--color-text-muted)" }}>Built from score changes between refreshes, so times are when we noticed.</p>
+          <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }}>Built from score changes between refreshes, so times are when we noticed.</p>
         </SectionRow>
       ) : null}
     </div>
@@ -342,7 +342,7 @@ export function MatchupHeroCard({
   return wrap(
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
           {model.kicker}
         </span>
         {model.win && (!liveSections || desk) ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
@@ -397,7 +397,7 @@ export function MatchupTicker({ model, week, href, testId = "matchup-ticker" }: 
   return (
     <AccentCard accent="var(--color-accent)" as="section" compact data-testid={testId}>
       <Link href={href} aria-label={`Matchup: ${compactSummaryText(parts)}. Open`} className="flex items-center gap-2" style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}>
-        <span className="w-11 shrink-0 text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
+        <span className="w-11 shrink-0 text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
           {parts[0].text}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-extrabold tabular-nums">{parts[1].text}</span>

@@ -13,7 +13,7 @@ import {
   revertMs,
   type ConfirmMode,
 } from '../lib/confirmInPlace';
-import { disabledOpacity, radii, spacing, type ThemeColors } from '../theme';
+import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
 
 export type ConfirmInPlaceProps = {
   /** 'button' = text button, 'icon' = icon-only (trash), 'row' = a full-width row action. */
@@ -235,7 +235,7 @@ function createStyles(colors: ThemeColors) {
     tapAgainGhost: { borderColor: 'transparent' },
     tapAgainArmed: { borderColor: colors.danger, backgroundColor: colors.dangerMuted },
     fill: { alignSelf: 'stretch' },
-    tapAgainText: { fontSize: 14, fontWeight: '700' },
+    tapAgainText: { fontSize: FS.bodySm, fontWeight: '700' },
     sizer: { opacity: 0 },
     tapAgainVisible: { position: 'absolute', left: 0, right: 0, textAlign: 'center' },
     panel: {
@@ -250,9 +250,9 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.danger,
       backgroundColor: colors.dangerMuted,
     },
-    panelText: { flex: 1, minWidth: 0, fontSize: 13.5, fontWeight: '700', color: colors.textPrimary },
+    panelText: { flex: 1, minWidth: 0, fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     keep: { minHeight: 44, paddingHorizontal: spacing.sm, alignItems: 'center', justifyContent: 'center' },
-    keepText: { fontSize: 13.5, fontWeight: '800', color: colors.textSecondary },
+    keepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     dim: { opacity: disabledOpacity },
   });
 }

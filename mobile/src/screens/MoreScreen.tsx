@@ -37,7 +37,7 @@ import { syncPushToken } from '../lib/pushNotifications';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { currentLeagueContext } from '../navigation/navigationRef';
 import { useAuth } from '../context/AuthContext';
@@ -995,7 +995,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.lg },
     sectionLabel: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',
@@ -1005,7 +1005,7 @@ function createStyles(colors: ThemeColors) {
     },
     sectionLabelFirst: { marginTop: 0 },
     groupCaption: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '600',
       color: colors.textSecondary,
       marginBottom: spacing.xs,
@@ -1013,17 +1013,17 @@ function createStyles(colors: ThemeColors) {
     // One grouped surface per section with hairline dividers between rows,
     // instead of a separately bordered/backgrounded row per item - Magna
     // Carta §12, same `groupCard` pattern MyTeamScreen/AlertsScreen use.
-    relinkError: { fontSize: 13.5, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
-    identityValue: { fontSize: 15.5, fontWeight: '600', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
+    relinkError: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
+    identityValue: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     groupCard: { padding: spacing.md, paddingVertical: 0 },
     // Web wraps Preferences in one glass card; the option tiles nest as glassInset.
     prefsCard: { padding: spacing.md, paddingBottom: 0 },
     referralWrap: { marginTop: 16 },
     profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
     profileText: { flex: 1, minWidth: 0 },
-    profileName: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
+    profileName: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     planBadge: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-    planBadgeText: { fontSize: 13.5, fontWeight: '800', color: colors.textSecondary },
+    planBadgeText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     valueGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
     expanded: { gap: spacing.sm, paddingBottom: spacing.md },
     dangerCard: {
@@ -1044,11 +1044,11 @@ function createStyles(colors: ThemeColors) {
     labelGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, flex: 1 },
     icon: { marginRight: spacing.md },
     labelTextGroup: { flexShrink: 1 },
-    label: { fontSize: 16.5, color: colors.textPrimary, flexShrink: 1 },
+    label: { fontSize: FS.bodyLg, color: colors.textPrimary, flexShrink: 1 },
     labelDisabled: { color: colors.textDisabled },
-    dangerLabel: { fontSize: 16.5, fontWeight: '600', color: colors.danger, flexShrink: 1 },
-    chevron: { fontSize: 21, color: colors.textSecondary },
-    rowDescription: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
+    dangerLabel: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.danger, flexShrink: 1 },
+    chevron: { fontSize: FS.title, color: colors.textSecondary },
+    rowDescription: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
     optionRow: {
       flexDirection: 'row',
       gap: spacing.sm,
@@ -1068,7 +1068,7 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.accentMuted,
     },
     optionLabel: {
-      fontSize: 15.5,
+      fontSize: FS.body,
       fontWeight: '700',
       color: colors.textPrimary,
       marginBottom: 2,
@@ -1077,7 +1077,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.accent,
     },
     optionDescription: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       color: colors.textSecondary,
     },
   });

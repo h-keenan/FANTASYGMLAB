@@ -8,7 +8,7 @@ import AppText from './AppText';
 import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * One-time, non-intrusive "Do you follow college football?" ask (coridian_:
@@ -79,8 +79,8 @@ function createStyles(colors: ThemeColors) {
     },
     dismiss: { position: 'absolute', top: spacing.sm, right: spacing.sm, zIndex: 1, padding: 2 },
     textCol: { paddingRight: spacing.lg },
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    subtitle: { fontSize: 13.5, color: colors.textSecondary, marginTop: 3, lineHeight: 19 },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    subtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 3, lineHeight: 19 },
     actions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
     button: {
       flex: 1,
@@ -90,8 +90,8 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     yesButton: { backgroundColor: colors.accent },
-    yesButtonText: { color: colors.onAccent, fontSize: 14.5, fontWeight: '700' },
+    yesButtonText: { color: colors.onAccent, fontSize: FS.bodySm, fontWeight: '700' },
     noButton: { backgroundColor: colors.surfaceSolid, borderWidth: 1, borderColor: colors.border },
-    noButtonText: { color: colors.textSecondary, fontSize: 14.5, fontWeight: '600' },
+    noButtonText: { color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' },
   });
 }

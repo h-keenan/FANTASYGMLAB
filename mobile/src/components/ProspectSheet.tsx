@@ -36,7 +36,7 @@ import {
   type ProspectProfileResponse,
   type ProspectTile,
 } from '../lib/prospectProfile';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 interface LoadState {
@@ -261,12 +261,12 @@ export default function ProspectSheet({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.md },
-    muted: { fontSize: 12.5, color: colors.textTertiary },
-    link: { fontSize: 12.5, color: colors.accent },
-    strong: { fontSize: 14.5, fontWeight: '700', color: colors.textPrimary },
-    accent: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
-    line: { fontSize: 14, color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    link: { fontSize: FS.caption, color: colors.accent },
+    strong: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    accent: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
+    line: { fontSize: FS.bodySm, color: colors.textSecondary },
     lock: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    lockText: { flex: 1, fontSize: 14, color: colors.textSecondary, minWidth: 140 },
+    lockText: { flex: 1, fontSize: FS.bodySm, color: colors.textSecondary, minWidth: 140 },
   });
 }

@@ -50,7 +50,7 @@ import { winShare } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 
@@ -675,8 +675,8 @@ function createStyles(colors: ThemeColors) {
     headerBlock: { gap: spacing.xs },
     headerTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     headerTitleWrap: { flex: 1 },
-    linkText: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
-    linkTextSmall: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    linkText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
+    linkTextSmall: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     noteBody: { flex: 1, gap: spacing.xs },
     noteLeagueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     openLink: {
@@ -690,13 +690,13 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       backgroundColor: `${colors.accent}1A`,
     },
-    emptySignals: { fontSize: 14.5, color: colors.textTertiary, paddingVertical: spacing.sm },
+    emptySignals: { fontSize: FS.bodySm, color: colors.textTertiary, paddingVertical: spacing.sm },
     signal: { paddingTop: spacing.sm, gap: spacing.xs },
     signalDivider: { marginTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
     signalTextRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     signalText: { flex: 1, gap: 2 },
-    signalHeadline: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    signalReason: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    signalHeadline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    signalReason: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     shareButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -707,7 +707,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.glassBorder,
     },
-    shareButtonText: { fontSize: 13.5, fontWeight: '600', color: colors.textSecondary },
+    shareButtonText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     center: {
       flex: 1,
       alignItems: 'center',
@@ -725,7 +725,7 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.sm,
     },
     failedNoteIcon: { marginTop: 1 },
-    failedNoteText: { flex: 1, fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    failedNoteText: { flex: 1, fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     row: {
       backgroundColor: colors.glass,
       paddingHorizontal: spacing.md,
@@ -745,15 +745,15 @@ function createStyles(colors: ThemeColors) {
     rowDivider: {},
     headerRow: { flexDirection: 'row', alignItems: 'flex-start', paddingBottom: spacing.xs },
     identityGroup: { flex: 1, marginHorizontal: spacing.sm },
-    teamName: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-    leagueName: { fontSize: 13.5, color: colors.textSecondary, marginTop: 1 },
+    teamName: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+    leagueName: { fontSize: FS.label, color: colors.textSecondary, marginTop: 1 },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
-    record: { fontSize: 13.5, color: colors.textTertiary, marginTop: spacing.xs },
+    record: { fontSize: FS.label, color: colors.textTertiary, marginTop: spacing.xs },
     healthBadge: { alignSelf: 'flex-start', marginTop: spacing.xs },
     skeletonGap: { marginTop: spacing.xs },
     slowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.md },
-    slowText: { color: colors.textTertiary, fontSize: 14.5 },
-    slowRetry: { color: colors.accent, fontSize: 14.5, fontWeight: '700' },
+    slowText: { color: colors.textTertiary, fontSize: FS.bodySm },
+    slowRetry: { color: colors.accent, fontSize: FS.bodySm, fontWeight: '700' },
     skeletonSignals: { gap: spacing.xs, paddingBottom: spacing.md },
   });
 }

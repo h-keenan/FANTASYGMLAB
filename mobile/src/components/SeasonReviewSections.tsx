@@ -25,7 +25,7 @@ import type {
   ReviewTone,
 } from '../lib/simReview';
 import { reviewSectionParts } from '../lib/simReview';
-import { radii, spacing } from '../theme';
+import { radii, spacing, FS } from '../theme';
 import { swipeLockProps } from './swipeLock';
 
 /**
@@ -85,7 +85,7 @@ export function ReviewGlyphChip({ glyph, tone, size = 28 }: { glyph: ReviewGlyph
 
 export function ReviewDeltaText({ text, tone, small = false }: { text: string; tone: ReviewTone; small?: boolean }) {
   const { colors } = useThemeMode();
-  return <AppText style={{ fontSize: small ? 14 : 18, fontWeight: '800', color: simToneColor(tone, colors) }}>{text}</AppText>;
+  return <AppText style={{ fontSize: small ? FS.bodySm : FS.titleSm, fontWeight: '800', color: simToneColor(tone, colors) }}>{text}</AppText>;
 }
 
 export function ReviewCardView({ card }: { card: ReviewCard }) {
@@ -176,11 +176,11 @@ function JourneyView({ points, teams }: { points: { label: string; rank: number;
         testID="review-journey-chart"
       />
       <View style={styles.journeyLabels}>
-        <AppText style={{ fontSize: 12, color: colors.textTertiary }}>{points[0].label}: #{points[0].rank}</AppText>
-        <AppText style={{ fontSize: 12, color: colors.textTertiary }}>
-          <AppText style={{ fontSize: 12, color: colors.success }}>Peak #{best}</AppText> · <AppText style={{ fontSize: 12, color: colors.danger }}>Low #{worst}</AppText>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{points[0].label}: #{points[0].rank}</AppText>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>
+          <AppText style={{ fontSize: FS.caption, color: colors.success }}>Peak #{best}</AppText> · <AppText style={{ fontSize: FS.caption, color: colors.danger }}>Low #{worst}</AppText>
         </AppText>
-        <AppText style={{ fontSize: 12, color: colors.textTertiary }}>{last.label}: #{last.rank}</AppText>
+        <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{last.label}: #{last.rank}</AppText>
       </View>
     </View>
   );
@@ -203,7 +203,7 @@ function LeaderGroup({ group }: { group: ReviewLeaderGroup }) {
           </View>
           <View style={styles.end}>
             <AppText style={[common.bodyStrong, r.highlight ? { color: colors.accent } : null]}>{r.value}</AppText>
-            {r.sub ? <AppText style={{ fontSize: 12, color: colors.textTertiary }} numberOfLines={1}>{r.sub}</AppText> : null}
+            {r.sub ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }} numberOfLines={1}>{r.sub}</AppText> : null}
           </View>
         </View>
       ))}
@@ -313,11 +313,11 @@ export function SeasonReviewSections({
           title={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <ReviewGlyphChip glyph={section.glyph} tone="accent" size={22} />
-              <AppText style={{ flex: 1, fontSize: 13, fontWeight: '800', textTransform: 'uppercase', color: colors.textPrimary }} numberOfLines={1}>{section.title}</AppText>
+              <AppText style={{ flex: 1, fontSize: FS.label, fontWeight: '800', textTransform: 'uppercase', color: colors.textPrimary }} numberOfLines={1}>{section.title}</AppText>
             </View>
           }
         >
-          {section.note ? <AppText style={{ fontSize: 12, color: colors.textTertiary }}>{section.note}</AppText> : null}
+          {section.note ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{section.note}</AppText> : null}
           <SectionBody section={section} />
         </CompactModule>
       ))}
@@ -327,17 +327,17 @@ export function SeasonReviewSections({
 
 const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  kind: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
   end: { alignItems: 'flex-end', gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%', flexGrow: 1 },
   tile: { borderWidth: 1, borderRadius: radii.lg, padding: spacing.md, gap: 2 },
-  tileValue: { fontSize: 22, fontWeight: '800' },
+  tileValue: { fontSize: FS.title, fontWeight: '800' },
   step: { flexDirection: 'row', gap: spacing.sm },
   rail: { width: 28, alignItems: 'center' },
   railLine: { width: 2, flex: 1, minHeight: 12 },
   stepBody: { flex: 1, paddingBottom: spacing.md, alignItems: 'flex-start' },
   journeyLabels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
   leaderRow: { paddingVertical: spacing.xs },
-  rankNum: { width: 16, fontSize: 12, fontWeight: '800' },
+  rankNum: { width: 16, fontSize: FS.caption, fontWeight: '800' },
 });

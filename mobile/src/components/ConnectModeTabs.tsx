@@ -6,7 +6,7 @@ import Button from './Button';
 import SegmentedTabBar from './SegmentedTabBar';
 import { CONNECT_MODES, type ConnectMode } from '../lib/connectFlow';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing } from '../theme';
+import { spacing, FS } from '../theme';
 
 /**
  * The connect step's three ways in: connect a league (default), look around a sample league, or play Fantasy Sim
@@ -30,7 +30,7 @@ export function ConnectModePanel({ mode, onSample, onSim }: { mode: Exclude<Conn
   const current = CONNECT_MODES.find((m) => m.key === mode)!;
   return (
     <View style={styles.panel}>
-      <AppText style={{ fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{current.blurb}</AppText>
+      <AppText style={{ fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary }}>{current.blurb}</AppText>
       <Button label={current.action} variant="primary" onPress={mode === 'sample' ? onSample : onSim} />
     </View>
   );

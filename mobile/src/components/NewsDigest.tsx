@@ -21,7 +21,7 @@ import {
   type NewsVerdictTone,
 } from '../lib/newsDigest';
 import { stubPlayer } from '../lib/playerQuickView';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The roster-first News digest, native twin of web-next/src/components/NewsDigest.tsx (logic: lib/newsDigest.ts, a
@@ -182,14 +182,14 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
-    body: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary },
-    muted: { fontSize: 13.5, lineHeight: 19, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    muted: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
     link: { minHeight: 44, justifyContent: 'center' },
     stripRow: { gap: spacing.sm, paddingBottom: spacing.xs },
     chip: { width: 68, alignItems: 'center', gap: 4, minHeight: 44 },
     avatarWrap: { borderRadius: 30, borderWidth: 2, borderColor: 'transparent', padding: 1 },
     dot: { position: 'absolute', top: -1, right: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
-    chipName: { fontSize: 12, fontWeight: '700', color: colors.textSecondary, textAlign: 'center' },
+    chipName: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary, textAlign: 'center' },
   });
 }

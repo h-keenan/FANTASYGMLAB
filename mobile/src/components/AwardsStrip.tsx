@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlayerAward } from '../lib/api';
-import { awardTierColor, radii, spacing, type ThemeColors, scrim } from '../theme';
+import { awardTierColor, radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import GlassCard from './GlassCard';
 
@@ -189,9 +189,9 @@ function createStyles(colors: ThemeColors) {
     headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm },
     headerTitleRow: { flexDirection: 'row', alignItems: 'center' },
     headerIcon: { marginRight: spacing.xs },
-    title: { fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     viewAllRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    viewAllText: { fontSize: 13.5, fontWeight: '700', color: colors.accent },
+    viewAllText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     scrollRow: { gap: spacing.sm, paddingRight: spacing.sm },
     chip: {
       borderWidth: 1,
@@ -208,8 +208,8 @@ function createStyles(colors: ThemeColors) {
     },
     medal: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
     chipTextGroup: { flexShrink: 1 },
-    chipLabel: { fontSize: 12.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3 },
-    chipSeason: { fontSize: 12, color: colors.textTertiary, fontWeight: '600', marginTop: 1 },
+    chipLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.3 },
+    chipSeason: { fontSize: FS.caption, color: colors.textTertiary, fontWeight: '600', marginTop: 1 },
     sheetBackdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.backgroundElevated,
@@ -220,9 +220,9 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.lg,
     },
     sheetHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.md },
-    sheetTitle: { fontSize: 18, fontWeight: '800', color: colors.textPrimary },
-    sheetDescription: { fontSize: 15.5, color: colors.textSecondary, lineHeight: 22 },
-    sheetMeta: { fontSize: 13.5, color: colors.textTertiary, marginTop: spacing.sm, fontWeight: '600' },
+    sheetTitle: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    sheetDescription: { fontSize: FS.body, color: colors.textSecondary, lineHeight: 22 },
+    sheetMeta: { fontSize: FS.label, color: colors.textTertiary, marginTop: spacing.sm, fontWeight: '600' },
     listSheet: {
       backgroundColor: colors.backgroundElevated,
       borderTopLeftRadius: radii.lg,

@@ -48,7 +48,7 @@ export function RecapCard({ model, extras, testId = "recap-card" }: { model: Rec
   return (
     <AccentCard accent="var(--color-accent)" as="section" compact data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {model.kicker}
         </span>
         {model.badge && simGradeIndex(model.badge) >= 0 ? (

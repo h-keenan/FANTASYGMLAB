@@ -6,6 +6,7 @@ import ToneBadge from './ToneBadge';
 import type { MatchupWeatherNote, PlayerWeekWeather, WeatherStatus } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
 
+import { FS } from '../theme';
 const BADGE: Record<WeatherStatus, string> = {
   outdoor: 'Weather',
   retractable: 'Roof?',
@@ -66,5 +67,5 @@ export function ProjectionWeatherChip({ weather }: { weather: PlayerWeekWeather 
 const styles = StyleSheet.create({
   list: { gap: 2, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
-  text: { flex: 1, fontSize: 13.5, minWidth: 0 },
+  text: { flex: 1, fontSize: FS.label, minWidth: 0 },
 });

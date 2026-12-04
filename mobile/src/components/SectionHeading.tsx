@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -62,13 +62,13 @@ function createStyles(colors: ThemeColors) {
       flexShrink: 1,
       // Web --type-section-title: display weight, primary text color, uppercase, 0.02em tracking.
       // Web scales 21.6px at phone width; 17 keeps one-line titles inside the app's denser cards.
-      fontSize: 18,
+      fontSize: FS.titleSm,
       fontWeight: '900',
       color: colors.textPrimary,
       textTransform: 'uppercase',
       letterSpacing: 0.35,
     },
     right: { marginLeft: 'auto' },
-    caption: { fontSize: 13.5, color: colors.textTertiary },
+    caption: { fontSize: FS.label, color: colors.textTertiary },
   });
 }

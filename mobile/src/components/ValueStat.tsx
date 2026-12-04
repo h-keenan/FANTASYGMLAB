@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { type ThemeColors } from '../theme';
+import { type ThemeColors, FS } from '../theme';
 
 /**
  * A value number with its small "Value" caption above it (owner decision 3:
@@ -39,8 +39,8 @@ export default function ValueStat({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { justifyContent: 'center' },
-    label: { fontSize: 12, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
-    valueLg: { fontSize: 25 },
-    value: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary },
+    label: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
+    valueLg: { fontSize: FS.headline },
+    value: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
   });
 }

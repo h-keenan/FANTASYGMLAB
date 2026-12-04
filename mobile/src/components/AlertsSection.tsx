@@ -13,7 +13,7 @@ import type { AlertItem, RankedPlayer, RosterRelationship } from '../lib/api';
 import type { useRosterAlerts } from '../lib/useRosterAlerts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -291,18 +291,18 @@ function createRowStyles(colors: ThemeColors) {
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
     unreadDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent },
     relationshipPill: { borderRadius: radii.pill, paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
-    relationshipPillText: { fontSize: 12, fontWeight: '800', letterSpacing: 0.3 },
+    relationshipPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
     metaSpacer: { flex: 1 },
-    time: { fontSize: 12.5, color: colors.textTertiary },
+    time: { fontSize: FS.caption, color: colors.textTertiary },
     linkChevron: { marginLeft: spacing.xs },
-    title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs, marginBottom: 3 },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginTop: spacing.xs, marginBottom: 3 },
     titleRead: { fontWeight: '500', color: colors.textSecondary },
-    summary: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
+    summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     // Matches PlayerDetailScreen's modalSpeculative treatment for the same
     // flag — bold amber/"pending" tone (Magna Carta §3) rather than the
     // plain gray metadata line below it.
-    speculative: { fontSize: 12.5, color: colors.premium, fontWeight: '700', marginTop: spacing.xs },
-    footerMeta: { fontSize: 12.5, color: colors.textTertiary, marginTop: spacing.xs },
+    speculative: { fontSize: FS.caption, color: colors.premium, fontWeight: '700', marginTop: spacing.xs },
+    footerMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
   });
 }
 
@@ -313,7 +313,7 @@ function createStyles(colors: ThemeColors) {
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     groupAccentBar: { width: 3, height: 14, borderRadius: radii.pill },
     groupIcon: { marginLeft: -2 },
-    groupLabel: { flex: 1, fontSize: 13.5, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+    groupLabel: { flex: 1, fontSize: FS.label, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
     groupCards: { gap: spacing.sm },
   });
 }

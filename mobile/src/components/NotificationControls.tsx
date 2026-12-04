@@ -17,7 +17,7 @@ import {
   hourLabel,
   leagueMode,
 } from '../lib/notificationControls';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 interface Props {
   savedLeagues: Array<{ league_id: string; league_name: string | null }>;
@@ -295,8 +295,8 @@ function createStyles(colors: ThemeColors) {
     },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     rowText: { flex: 1, flexShrink: 1 },
-    rowLabel: { fontSize: 16.5, color: colors.textPrimary },
-    rowDescription: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
+    rowLabel: { fontSize: FS.bodyLg, color: colors.textPrimary },
+    rowDescription: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
     stepper: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -314,8 +314,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    stepGlyph: { fontSize: 20, color: colors.textPrimary },
-    stepValue: { minWidth: 64, textAlign: 'center', fontSize: 16.5, fontWeight: '700', color: colors.textPrimary },
+    stepGlyph: { fontSize: FS.title, color: colors.textPrimary },
+    stepValue: { minWidth: 64, textAlign: 'center', fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     chipRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
     chip: {
       flex: 1,
@@ -329,11 +329,11 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
     },
     chipActive: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
-    chipLabel: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
+    chipLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     chipLabelActive: { color: colors.accent },
-    chipDescription: { fontSize: 13.5, color: colors.textSecondary },
-    caption: { fontSize: 13.5, color: colors.textSecondary, marginTop: spacing.sm },
+    chipDescription: { fontSize: FS.label, color: colors.textSecondary },
+    caption: { fontSize: FS.label, color: colors.textSecondary, marginTop: spacing.sm },
     leagueBlock: { marginBottom: spacing.sm },
-    error: { fontSize: 13.5, color: colors.danger, marginTop: spacing.sm },
+    error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm },
   });
 }

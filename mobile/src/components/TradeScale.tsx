@@ -10,7 +10,7 @@ import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { fairnessMeter, type FairnessMeter, type PlayerMode } from '../lib/playerAnatomy';
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from '../lib/tradeScale';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { PresenceList } from './Presence';
 
 export type TradeScaleSide = 'give' | 'get';
@@ -147,14 +147,14 @@ function createStyles(colors: ThemeColors) {
     column: { flex: 1, minWidth: 0, gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
     assetRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     assetMain: { flex: 1, minWidth: 0 },
     remove: { width: 32, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    removeText: { fontSize: 18, fontWeight: '700', color: colors.textTertiary },
+    removeText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textTertiary },
     add: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, borderRadius: radii.md },
-    addPlus: { fontSize: 16, fontWeight: '800', color: colors.accent },
-    addHint: { fontSize: 12, fontWeight: '700', color: colors.textTertiary, textAlign: 'center', paddingHorizontal: 4 },
+    addPlus: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.accent },
+    addHint: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textAlign: 'center', paddingHorizontal: 4 },
     meterCard: { gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     action: { flex: 1, minWidth: 0 },

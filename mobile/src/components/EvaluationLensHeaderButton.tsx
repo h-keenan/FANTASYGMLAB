@@ -7,7 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ValuationLens } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 
 const LENS_OPTIONS: { value: ValuationLens; label: string; hint: string }[] = [
@@ -95,7 +95,7 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     maxWidth: 110,
   },
-  buttonText: { fontSize: 13.5, fontWeight: '700', color: colors.textSecondary, flexShrink: 1 },
+  buttonText: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary, flexShrink: 1 },
   backdrop: {
     flex: 1,
     backgroundColor: scrim,
@@ -109,8 +109,8 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.border,
     padding: spacing.lg,
   },
-  title: { fontSize: 17, fontWeight: '700', color: colors.textPrimary },
-  subtitle: { fontSize: 14.5, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
+  title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+  subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginTop: 2, marginBottom: spacing.md },
   optionRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -120,8 +120,8 @@ function createStyles(colors: ThemeColors) {
     borderBottomColor: colors.border,
   },
   optionTextGroup: { flexShrink: 1, paddingRight: spacing.sm },
-  optionText: { fontSize: 16.5, fontWeight: '600', color: colors.textPrimary },
+  optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
   optionTextActive: { color: colors.accent },
-  optionHint: { fontSize: 13.5, color: colors.textTertiary, marginTop: 2 },
+  optionHint: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
   });
 }

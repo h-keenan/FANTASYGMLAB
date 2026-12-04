@@ -7,7 +7,7 @@ import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import IconCircle from './IconCircle';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * "Week N League Recap is ready / Tap to see this week's storylines" card —
@@ -59,7 +59,7 @@ function createStyles(colors: ThemeColors) {
     },
     recapIconDisc: { marginRight: spacing.sm },
     recapTextGroup: { flex: 1 },
-    recapTitle: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    recapSubtitle: { fontSize: 13.5, color: colors.textSecondary, marginTop: 2 },
+    recapTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    recapSubtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
   });
 }

@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 
 import type { PortfolioLeague } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import PortfolioShareCard, { CARD_HEIGHT, CARD_WIDTH, portfolioHeadlineStat } from './PortfolioShareCard';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { shareLink } from '../lib/shareLinks';
@@ -131,7 +131,7 @@ function createStyles(colors: ThemeColors) {
     width: '100%',
     maxWidth: 400,
   },
-  title: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
+  title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.md },
   // See TradeSharePreviewModal's identical fix: a plain `transform: scale`
   // shrinks what's drawn but not the layout box, so the wrapper is sized to
   // the post-scale dimensions and clips the oversized box to fit, with the
@@ -149,8 +149,8 @@ function createStyles(colors: ThemeColors) {
   },
   primaryButton: { width: '100%', marginTop: spacing.md },
   secondaryButton: { paddingVertical: spacing.sm, marginTop: spacing.xs },
-  secondaryButtonText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
+  secondaryButtonText: { color: colors.accent, fontSize: FS.label, fontWeight: '600' },
   closeButton: { paddingVertical: spacing.sm },
-  closeButtonText: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
+  closeButtonText: { color: colors.textSecondary, fontSize: FS.label, fontWeight: '600' },
   });
 }

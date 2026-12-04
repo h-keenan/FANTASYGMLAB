@@ -16,7 +16,7 @@ import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import type { PlanStep } from '../lib/gmPlanPlan';
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { deltaBand } from '../lib/verdictTone';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 type Person = { id: string | null; name: string; position?: string; team?: string };
 
@@ -174,7 +174,7 @@ export default function PlanSteps({
             defaultOpen={i === 0 && step.kind === 'trades'}
             testID={`plan-step-${step.key}`}
             title={step.title}
-            iconNode={<AppText style={{ fontSize: 14, fontWeight: '800', color: step.chip?.tone === 'success' ? colors.success : colors.accent }}>{String(i + 1)}</AppText>}
+            iconNode={<AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: step.chip?.tone === 'success' ? colors.success : colors.accent }}>{String(i + 1)}</AppText>}
             tone={step.chip?.tone === 'success' ? 'success' : 'accent'}
             parts={[{ key: 's', text: step.summary }]}
             value={step.chip?.label}
@@ -205,13 +205,13 @@ function createStyles(colors: ThemeColors) {
     row: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
     rowText: { flex: 1, minWidth: 0, gap: 4 },
-    partner: { fontSize: 12, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
-    swap: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+    partner: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
+    swap: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     detail: { gap: spacing.sm, paddingBottom: spacing.sm },
     detailFoot: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
-    why: { flex: 1, fontSize: 12, color: colors.textSecondary },
+    why: { flex: 1, fontSize: FS.caption, color: colors.textSecondary },
     num: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: `${colors.accent}2E` },
-    numText: { fontSize: 12, fontWeight: '800', color: colors.accent },
+    numText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent },
   });
 }

@@ -20,7 +20,7 @@ import { EASE, HERO_GLOW } from '../lib/motion';
 import { simGradeOf } from '../lib/simGrade';
 import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimGamePlayer, type SimWeekRecap } from '../lib/simGame';
 import { useReducedMotion } from '../lib/useMotion';
-import { positionColor, spacing } from '../theme';
+import { positionColor, spacing, FS } from '../theme';
 import {
   STORY_ITEMS,
   simLeagueHighlights,
@@ -204,15 +204,15 @@ export default function SimWeekRecapStory({
               </View>
               {r.status === 'bubble' ? <SimToneBadge label="Bubble" tone="warning" /> : null}
               <View style={{ alignItems: 'flex-end' }}>
-                <AppText style={{ fontSize: 13, fontWeight: '700', color: colors.textPrimary }}>{r.record}</AppText>
-                <AppText style={[common.muted, { fontSize: 12 }]}>{`${simFmtPts(r.pf)} PF`}</AppText>
+                <AppText style={{ fontSize: FS.label, fontWeight: '700', color: colors.textPrimary }}>{r.record}</AppText>
+                <AppText style={[common.muted, { fontSize: FS.caption }]}>{`${simFmtPts(r.pf)} PF`}</AppText>
               </View>
-              <AppText style={{ minWidth: 36, textAlign: 'right', fontSize: 13, fontWeight: '800', color: moveColor }}>{simMovementText(r.delta)}</AppText>
+              <AppText style={{ minWidth: 36, textAlign: 'right', fontSize: FS.label, fontWeight: '800', color: moveColor }}>{simMovementText(r.delta)}</AppText>
             </View>
             {spots > 0 && r.rank === spots && rows[i + 1] ? (
               <View style={styles.cut} accessibilityLabel="Playoff cut line">
                 <View style={[styles.cutLine, { borderColor: colors.warning }]} />
-                <AppText style={[common.muted, { color: colors.warning, fontWeight: '800', textTransform: 'uppercase', fontSize: 12 }]}>Playoff cut</AppText>
+                <AppText style={[common.muted, { color: colors.warning, fontWeight: '800', textTransform: 'uppercase', fontSize: FS.caption }]}>Playoff cut</AppText>
                 <View style={[styles.cutLine, { borderColor: colors.warning }]} />
               </View>
             ) : null}
@@ -234,16 +234,16 @@ export default function SimWeekRecapStory({
               </MotionIn>
             ) : null}
             <MotionIn>
-              <AppText style={{ fontSize: 40, lineHeight: 44, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
+              <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
             </MotionIn>
             {outcome.sub ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{outcome.sub}</AppText> : null}
             {result.kind === 'game' ? (
               <View style={styles.versus} accessible accessibilityLabel={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
                 <Team name={youName} />
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                  <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: 44, lineHeight: 50, fontWeight: '800', color: tc }}>{t}</AppText>} />
+                  <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: 50, fontWeight: '800', color: tc }}>{t}</AppText>} />
                   <AppText style={common.muted}>-</AppText>
-                  <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: 28, lineHeight: 34, fontWeight: '700', color: colors.textSecondary }}>{t}</AppText>} />
+                  <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.headline, lineHeight: 34, fontWeight: '700', color: colors.textSecondary }}>{t}</AppText>} />
                 </View>
                 <Team name={result.opponent} />
               </View>
@@ -280,7 +280,7 @@ export default function SimWeekRecapStory({
             ) : null}
             <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase', textAlign: 'center' }]}>{m.eyebrow}</AppText>
             <MotionIn>
-              <AppText style={{ fontSize: 34, lineHeight: 40, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
+              <AppText style={{ fontSize: FS.display, lineHeight: 40, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
             </MotionIn>
             {m.sub ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.sub}</AppText> : null}
           </HeroZone>
@@ -320,7 +320,7 @@ export default function SimWeekRecapStory({
                 const c = positionColor(t.pos, isDark);
                 return (
                   <View key={t.pos} style={[styles.chip, { borderColor: `${c}66`, backgroundColor: `${c}24` }]}>
-                    <AppText style={{ color: c, fontWeight: '800', fontSize: 12 }}>{t.pos}</AppText>
+                    <AppText style={{ color: c, fontWeight: '800', fontSize: FS.caption }}>{t.pos}</AppText>
                     <AppText style={common.bodyStrong}>{simFmtPts(t.pts)}</AppText>
                   </View>
                 );
@@ -401,7 +401,7 @@ export default function SimWeekRecapStory({
         <>
           <HeroZone tone={you && you.seed != null ? colors.success : colors.accent}>
             <Hero value={you ? you.rank : ''} caption={m.caption || undefined} color={you && you.seed != null ? colors.success : undefined} />
-            {you && you.delta != null ? <AppText style={{ fontSize: 24, fontWeight: '800', color: moveColor }} testID="standings-move">{simMovementText(you.delta)}</AppText> : null}
+            {you && you.delta != null ? <AppText style={{ fontSize: FS.headline, fontWeight: '800', color: moveColor }} testID="standings-move">{simMovementText(you.delta)}</AppText> : null}
           </HeroZone>
           {standingsList(m.compact, m.spots)}
           {m.rows.length > m.compact.length ? <Button label="Full standings" variant="secondary" onPress={() => setFullTable(true)} /> : null}
@@ -417,7 +417,7 @@ export default function SimWeekRecapStory({
               <TrophyIcon size={72} color={gold} />
             </MotionIn>
             <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>{m.youChampion ? 'Your finish' : 'Champion'}</AppText>
-            <AppText style={{ fontSize: 36, lineHeight: 42, fontWeight: '800', color: m.youChampion ? gold : colors.textPrimary, textAlign: 'center' }} testID="season-headline">{m.youChampion ? 'Champions' : m.championName ?? 'Season complete'}</AppText>
+            <AppText style={{ fontSize: FS.display, lineHeight: 42, fontWeight: '800', color: m.youChampion ? gold : colors.textPrimary, textAlign: 'center' }} testID="season-headline">{m.youChampion ? 'Champions' : m.championName ?? 'Season complete'}</AppText>
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</AppText>
           </HeroZone>
@@ -432,7 +432,7 @@ export default function SimWeekRecapStory({
           <HeroZone>
             {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" label /> : null}
             <Hero value={n.opponent ?? `Week ${n.week ?? ''}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? ' opponent' : ''}` : undefined} />
-            {n.yours != null && n.theirs != null ? <AppText style={[common.bodyStrong, { textAlign: 'center', fontSize: 18 }]}>{`${simFmtPts(n.yours)} proj vs ${simFmtPts(n.theirs)}`}</AppText> : null}
+            {n.yours != null && n.theirs != null ? <AppText style={[common.bodyStrong, { textAlign: 'center', fontSize: FS.titleSm }]}>{`${simFmtPts(n.yours)} proj vs ${simFmtPts(n.theirs)}`}</AppText> : null}
             {n.edge ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{n.edge}</AppText> : null}
           </HeroZone>
           <RecapCard model={recapCardModel({ kicker: `Week ${n.week ?? ''} plan`.trim(), rows: recapRowsFromItems(n.notes.map((note) => ({ ...note, tone: note.label === 'Lineup' ? ('warning' as const) : undefined }))) })} />

@@ -6,7 +6,7 @@ import CompactModule from './CompactModule';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimStoryEntry } from '../lib/simGame';
 import { simStoryGroups, simStorySummaryParts, simStoryToneKey, simStoryWhen } from '../lib/simStory';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * "What is this guy's story?" in a Fantasy Sim player's quick view: a plain-language timeline per season (his depth slot
@@ -42,10 +42,10 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.md },
     group: { gap: 4 },
-    heading: { fontSize: 12, fontWeight: '800', color: colors.textSecondary },
+    heading: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary },
     line: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
-    when: { width: 64, fontSize: 12, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
-    text: { flex: 1, fontSize: 14, color: colors.textPrimary },
+    when: { width: 64, fontSize: FS.caption, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
+    text: { flex: 1, fontSize: FS.bodySm, color: colors.textPrimary },
     strong: { fontWeight: '800' },
   });
 }

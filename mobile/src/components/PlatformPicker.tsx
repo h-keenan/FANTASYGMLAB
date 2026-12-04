@@ -6,7 +6,7 @@ import AppText from './AppText';
 import PlatformBadge from './PlatformBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { CONNECT_PLATFORMS, type ConnectPlatformKey } from '../lib/connectFlow';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 export type LeaguePlatformKey = ConnectPlatformKey;
 
@@ -53,7 +53,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.surface,
     },
-    title: { fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    hint: { fontSize: 13, color: colors.textTertiary },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    hint: { fontSize: FS.label, color: colors.textTertiary },
   });
 }

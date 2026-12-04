@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE sheet / popup chrome (header rewrite phase 4; docs/audits/2026-11-header-rewrite.md, "Sheet" template). Twin of web-next's
@@ -56,8 +56,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
     text: { flex: 1, minWidth: 0 },
-    title: { fontSize: 19, fontWeight: '800', color: colors.textPrimary },
-    subtitle: { fontSize: 13, color: colors.textTertiary, marginTop: 2 },
+    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    subtitle: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     close: {
       width: 32,

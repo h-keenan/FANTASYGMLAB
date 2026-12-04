@@ -19,7 +19,7 @@ import {
 } from '../lib/guessThePlayerDismissed';
 import { guessThePlayerStreakCaption, shouldShowGuessThePlayerPrompt } from '../lib/guessThePlayerPrompt';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, typography, type ThemeColors, scrim } from '../theme';
+import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 
 type RevealState = {
@@ -260,7 +260,7 @@ function createStyles(colors: ThemeColors) {
     headerText: { flex: 1, gap: 2 },
     kicker: { ...typography.kicker, color: colors.accent, textTransform: 'uppercase' },
     title: { ...typography.heading, color: colors.textPrimary },
-    closeGlyph: { fontSize: 16.5, color: colors.textTertiary, paddingTop: 2 },
+    closeGlyph: { fontSize: FS.bodyLg, color: colors.textTertiary, paddingTop: 2 },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     identityText: { flex: 1, gap: 4 },
     name: { ...typography.heading, color: colors.textPrimary },

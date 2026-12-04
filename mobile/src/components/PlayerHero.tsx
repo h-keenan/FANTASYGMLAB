@@ -17,7 +17,7 @@ import { byePills } from '../lib/playerByePresentation';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
 import { byePillText } from '../lib/playerAvailability';
 import { sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from '../lib/usageTrendPresentation';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import PlayerName from './PlayerName';
 
 /**
@@ -346,12 +346,12 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       backgroundColor: colors.backgroundElevated,
     },
-    archetypeText: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    peekSummary: { fontSize: 12.5, fontWeight: '700', color: colors.textSecondary },
+    archetypeText: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    peekSummary: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     infoCol: { flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.xs },
     nameRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
-    name: { flexShrink: 1, fontSize: 29, fontWeight: '800', color: colors.textPrimary, lineHeight: 32, letterSpacing: -0.3 },
-    rookieLine: { fontSize: 13.5, color: colors.textSecondary },
+    name: { flexShrink: 1, fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 32, letterSpacing: -0.3 },
+    rookieLine: { fontSize: FS.label, color: colors.textSecondary },
     metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     teamLogo: { width: 16, height: 16 },
     metaPill: {
@@ -364,8 +364,8 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
     },
-    metaPillText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
-    metaPillDot: { fontSize: 12, color: colors.textTertiary },
+    metaPillText: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
+    metaPillDot: { fontSize: FS.caption, color: colors.textTertiary },
     tilesRow: { flexDirection: 'row', gap: spacing.sm },
     tile: {
       flex: 1,
@@ -380,15 +380,15 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
       backgroundColor: colors.backgroundElevated,
     },
-    tileValue: { fontSize: 23, fontWeight: '800', color: colors.textPrimary },
+    tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     tileValueEmpty: { color: colors.textTertiary },
     captionRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    tileCaption: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
-    tileNote: { fontSize: 12, color: colors.textTertiary },
+    tileCaption: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    tileNote: { fontSize: FS.caption, color: colors.textTertiary },
     tileDivider: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, marginHorizontal: spacing.sm, opacity: 0.6 },
     confidenceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: 2 },
     signalBars: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
     signalBar: { width: 3, borderRadius: 1 },
-    confidenceText: { flexShrink: 1, fontSize: 12, fontWeight: '700', lineHeight: 14 },
+    confidenceText: { flexShrink: 1, fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
   });
 }

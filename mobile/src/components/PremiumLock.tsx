@@ -11,7 +11,7 @@ import PremiumGlow from './PremiumGlow';
 import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 interface Props {
@@ -85,15 +85,15 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { borderWidth: 1, borderColor: colors.premium },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    title: { flex: 1, fontSize: 15.5, fontWeight: '700', color: colors.textPrimary },
-    description: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18 },
+    title: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    description: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     button: { alignSelf: 'flex-start' },
     preview: { gap: 4 },
-    previewLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    previewLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     bulletRow: { flexDirection: 'row', gap: spacing.sm },
-    bulletDot: { fontSize: 13.5, lineHeight: 18, color: colors.textSecondary },
-    bulletText: { flex: 1, fontSize: 13.5, lineHeight: 18, color: colors.textPrimary },
-    example: { fontSize: 13.5, lineHeight: 18, fontWeight: '700', color: colors.textPrimary },
-    freeIncludes: { fontSize: 12.5, lineHeight: 17, color: colors.textTertiary },
+    bulletDot: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
+    bulletText: { flex: 1, fontSize: FS.label, lineHeight: 18, color: colors.textPrimary },
+    example: { fontSize: FS.label, lineHeight: 18, fontWeight: '700', color: colors.textPrimary },
+    freeIncludes: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
   });
 }

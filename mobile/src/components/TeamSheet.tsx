@@ -17,7 +17,7 @@ import {
   type TeamSheetPosition,
   type TeamSheetTile,
 } from '../lib/teamSheet';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * THE team sheet (header, Overview / Roster / Trades / History tabs, Overview tiles, streak line, strengths
@@ -157,7 +157,7 @@ export function TeamSheetOverview({
               <AccentCard accent={color} compact>
                 <View style={{ gap: 4, alignItems: 'flex-start' }}>
                   <PositionBadge position={p.pos} />
-                  <AppText style={{ fontSize: 12.5, fontWeight: '800', color }}>{teamSheetLevelLabel(p.level)}</AppText>
+                  <AppText style={{ fontSize: FS.caption, fontWeight: '800', color }}>{teamSheetLevelLabel(p.level)}</AppText>
                 </View>
                 <AppText style={styles.small}>{teamSheetPositionLine(p)}</AppText>
               </AccentCard>
@@ -176,14 +176,14 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     grow: { flex: 1, minWidth: 0, gap: 4 },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    title: { fontSize: 17, fontWeight: '800', color: colors.textPrimary },
+    title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     managed: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-    muted: { fontSize: 13.5, color: colors.textSecondary },
-    small: { fontSize: 14, color: colors.textSecondary },
+    muted: { fontSize: FS.label, color: colors.textSecondary },
+    small: { fontSize: FS.bodySm, color: colors.textSecondary },
     facts: { flexDirection: 'row', gap: spacing.sm },
     fact: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glassInset },
-    factLabel: { fontSize: 12, color: colors.textTertiary },
-    factValue: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
+    factLabel: { fontSize: FS.caption, color: colors.textTertiary },
+    factValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     gridCell: { flexBasis: '31%', flexGrow: 1 },
   });

@@ -35,7 +35,7 @@ function Column({
   const full = Boolean(max && assets.length >= max);
   return (
     <div className="glass-surface flex min-w-0 flex-col gap-1 p-2" data-testid={`scale-${side}`} style={{ borderRadius: "var(--radius-panel)" }}>
-      <span className="flex items-center gap-1.5 text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="flex items-center gap-1.5 text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         <span aria-hidden="true" className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: side === "give" ? "var(--color-text-muted)" : "var(--color-success)" }} />
         {label}
         <span className="tabular-nums">{tradeScaleCount(assets.length, max)}</span>
@@ -69,7 +69,7 @@ function Column({
             data-testid={`scale-add-${side}`}
           >
             <span aria-hidden="true">+</span>
-            {assets.length === 0 && addHint ? <span className="px-1 text-center text-[0.6875rem] font-bold" style={{ color: "var(--color-text-muted)" }}>{addHint}</span> : null}
+            {assets.length === 0 && addHint ? <span className="px-1 text-center text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>{addHint}</span> : null}
           </button>
         </div>
       </div>

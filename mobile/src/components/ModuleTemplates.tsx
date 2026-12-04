@@ -13,7 +13,7 @@ import type { ChartInputPoint } from '../lib/chartSeries';
 import { compactAriaLabel, compactParts, type CompactPart, type CompactTone } from '../lib/compactModule';
 import type { WhyMetricId } from '../lib/tapForWhyContent';
 import { heroParts, statStripParts, trendModel, type TrendModel } from '../lib/moduleTemplates';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import { Collapse } from './Presence';
 
@@ -258,25 +258,25 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
     stripTitleRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    stripTitle: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    stripTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     stripToggle: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-    stripToggleText: { fontSize: 13, fontWeight: '700', color: colors.accent },
+    stripToggleText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bars: { gap: spacing.xs },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
-    barLabel: { width: 104, fontSize: 14, color: colors.textSecondary },
+    barLabel: { width: 104, fontSize: FS.bodySm, color: colors.textSecondary },
     barTrack: { flex: 1, minWidth: 0, justifyContent: 'center' },
-    barValue: { width: 56, textAlign: 'right', fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    barValue: { width: 56, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    label: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
     valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
-    value: { fontSize: 30, lineHeight: 36, fontWeight: '800', color: colors.textPrimary },
-    trend: { fontSize: 14, fontWeight: '800', paddingBottom: 4 },
+    value: { fontSize: FS.display, lineHeight: 36, fontWeight: '800', color: colors.textPrimary },
+    trend: { fontSize: FS.bodySm, fontWeight: '800', paddingBottom: 4 },
     spark: { marginLeft: 'auto', width: 96, height: 40 },
-    context: { fontSize: 14, color: colors.textSecondary },
+    context: { fontSize: FS.bodySm, color: colors.textSecondary },
     action: { flexDirection: 'row' },
     link: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    parts: { fontSize: 14, lineHeight: 19, color: colors.textPrimary },
-    part: { fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+    parts: { fontSize: FS.bodySm, lineHeight: 19, color: colors.textPrimary },
+    part: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     sep: { color: colors.textTertiary, fontWeight: '400' },
   });
 }

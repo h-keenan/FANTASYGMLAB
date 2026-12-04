@@ -25,7 +25,7 @@ import {
   type PlayerListStat,
   type PlayerListTag,
 } from '../lib/playerListRow';
-import { positionColor, radii, spacing, type ThemeColors } from '../theme';
+import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 
 /**
@@ -151,7 +151,7 @@ export default function PlayerListRow({
       </View>
       <View style={styles.nameCol}>
         <View style={styles.nameRow}>
-          <PlayerName name={name} style={[styles.name, name.length > PLAYER_LIST_LONG_NAME && { fontSize: 13 }]} />
+          <PlayerName name={name} style={[styles.name, name.length > PLAYER_LIST_LONG_NAME && { fontSize: FS.label }]} />
           {chip && !chipBadge ? <ToneBadge label={chip.label.toUpperCase()} color={toneColor(chip.tone, colors, colors.textSecondary)} size="xs" /> : null}
           <PlayerBadges badges={[chipBadge, ...badges, ...tagBadges]} suppress={suppressBadges} />
         </View>
@@ -267,17 +267,17 @@ function createStyles(colors: ThemeColors) {
     hurtDot: { position: 'absolute', top: 0, right: 0, width: 9, height: 9, borderRadius: 5, backgroundColor: colors.danger, borderWidth: 2, borderColor: colors.surface },
     nameCol: { flex: 1, minWidth: 0 },
     nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6, minWidth: 0 },
-    name: { flexShrink: 1, minWidth: 0, fontSize: 14, fontWeight: '700', color: colors.textPrimary },
-    meta: { fontSize: 12, lineHeight: 16, color: colors.textTertiary },
+    name: { flexShrink: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, lineHeight: 16, color: colors.textTertiary },
     actions: { flexShrink: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
     simInfo: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-    doneText: { fontSize: 12, fontWeight: '800', color: colors.accent, paddingRight: 4 },
+    doneText: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, paddingRight: 4 },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4, paddingTop: 2, paddingBottom: 4 },
     chipGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6, rowGap: 4 },
-    more: { fontSize: 12, fontWeight: '700', color: colors.textTertiary },
+    more: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     gaugeStat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     pill: { flexDirection: 'row', alignItems: 'baseline', gap: 4, borderRadius: radii.pill, paddingHorizontal: 6, backgroundColor: colors.glassInput },
-    pillLabel: { fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.textTertiary },
-    pillValue: { fontSize: 12, lineHeight: 16, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    pillLabel: { fontSize: FS.caption, lineHeight: 16, fontWeight: '600', color: colors.textTertiary },
+    pillValue: { fontSize: FS.caption, lineHeight: 16, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
   });
 }

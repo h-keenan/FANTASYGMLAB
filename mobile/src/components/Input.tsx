@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, TextInput, type StyleProp, type TextInputProps, type TextStyle } from 'react-native';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one text input: web `.glass-input` fill + rim, `radii.input` (web control radius), 44pt minimum
@@ -34,7 +34,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.input,
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
-      fontSize: 17,
+      fontSize: FS.titleSm,
       backgroundColor: colors.glassInput,
       color: colors.textPrimary,
     },

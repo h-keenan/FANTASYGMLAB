@@ -112,7 +112,7 @@ export function SimMoveStrip({ specs, run, refusal, notes }: SimMoveHandle) {
               style={{ minHeight: "var(--touch-target-min)", borderRadius: "var(--radius-control)", border: "var(--border-width-default) solid var(--color-border-strong)", background: "var(--color-surface-muted)", color: "var(--color-text-primary)" }}
             >
               <span className="text-xs font-extrabold leading-4">{t.label}</span>
-              {t.hint ? <span className="text-[0.6875rem] leading-3" style={{ color: "var(--color-text-muted)" }}>{t.hint}</span> : null}
+              {t.hint ? <span className="text-caption leading-3" style={{ color: "var(--color-text-muted)" }}>{t.hint}</span> : null}
             </button>
           ))}
         </div>

@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { staleNote } from '../lib/badDayCopy';
 import { isOffline, subscribeConnectivity } from '../lib/connectivity';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one "as of" note under content painted from the React Query cache. Quiet when the data is fresh; when the device is
@@ -28,6 +28,6 @@ export default function StaleNote({ updatedAt, refreshFailed = false }: { update
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    note: { fontSize: 12.5, color: colors.textTertiary, marginBottom: spacing.xs },
+    note: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.xs },
   });
 }

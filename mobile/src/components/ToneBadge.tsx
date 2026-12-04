@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
-import { radii, spacing } from '../theme';
+import { radii, spacing, FS } from '../theme';
 
 /**
  * The one status badge: small uppercase rounded pill tinted 15% from one
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   pillXs: { paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
   // Web: text-xs (12px) / 0.625rem xs, tracking --letter-spacing-badge (0.085em). 11/10 on phone
   // so a pill stays one size family with PositionBadge (11).
-  text: { fontSize: 12.5, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.9 },
+  text: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.9 },
   textShrink: { flexShrink: 1 },
-  textXs: { fontSize: 12, letterSpacing: 0.85 },
+  textXs: { fontSize: FS.caption, letterSpacing: 0.85 },
 });

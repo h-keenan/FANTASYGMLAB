@@ -16,7 +16,7 @@ import {
   simDraftTeamEmblem,
 } from '../lib/simDraft';
 import { simFmtValue, simPlayerAnatomyRef, type SimDraftState, type SimGamePlayer, type SimPos, type SimSlot } from '../lib/simGame';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /** Fixed-size team emblem: initials in a ring, accented for your own team. */
 export function SimDraftEmblem({ name, you = false }: { name: string; you?: boolean }) {
@@ -24,7 +24,7 @@ export function SimDraftEmblem({ name, you = false }: { name: string; you?: bool
   const color = you ? colors.accent : colors.textSecondary;
   return (
     <View style={{ width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: color, backgroundColor: you ? colors.accentMuted : colors.glass }}>
-      <AppText style={{ fontSize: 12, fontWeight: '800', color }}>{simDraftTeamEmblem(name)}</AppText>
+      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color }}>{simDraftTeamEmblem(name)}</AppText>
     </View>
   );
 }
@@ -134,15 +134,15 @@ function createStyles(colors: ThemeColors) {
     wrap: { gap: spacing.md },
     block: { gap: 6 },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    strong: { fontSize: 13, fontWeight: '700', color: colors.textSecondary },
-    muted: { fontSize: 12, color: colors.textTertiary },
-    small: { flex: 1, fontSize: 13, color: colors.textSecondary },
-    kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    strong: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
+    small: { flex: 1, fontSize: FS.label, color: colors.textSecondary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glass, overflow: 'hidden' },
     fill: { height: '100%', borderRadius: radii.pill, backgroundColor: colors.accent },
     etaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     etaBox: { minWidth: 48, height: 40, paddingHorizontal: 8, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center' },
-    etaText: { fontSize: 18, fontWeight: '800', fontVariant: ['tabular-nums'] },
+    etaText: { fontSize: FS.titleSm, fontWeight: '800', fontVariant: ['tabular-nums'] },
     stripBox: { minHeight: 44, flexGrow: 0 },
     strip: { gap: spacing.sm, alignItems: 'center' },
     pickChip: {
@@ -156,8 +156,8 @@ function createStyles(colors: ThemeColors) {
       borderBottomWidth: 3,
       borderBottomColor: colors.borderStrong,
     },
-    chipName: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
-    chipMeta: { fontSize: 12, color: colors.textTertiary },
+    chipName: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
+    chipMeta: { fontSize: FS.caption, color: colors.textTertiary },
     needs: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     need: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     dot: { width: 8, height: 8, borderRadius: 4 },

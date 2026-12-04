@@ -3,7 +3,7 @@ import React from 'react';
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP } from '../theme';
+import { LINK_HIT_SLOP, FS } from '../theme';
 
 /**
  * The one "go to the full page" link of a compact module (UI pass 5 D6). A module either navigates (the whole row taps, trailing
@@ -14,7 +14,7 @@ export default function ModuleMore({ label, onPress }: { label: string; onPress:
   const { colors } = useThemeMode();
   return (
     <PressableScale accessibilityRole="link" accessibilityLabel={label} onPress={onPress} hitSlop={LINK_HIT_SLOP} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <AppText style={{ fontSize: 14.5, fontWeight: '700', color: colors.accent }}>{`${label} →`}</AppText>
+      <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color: colors.accent }}>{`${label} →`}</AppText>
     </PressableScale>
   );
 }

@@ -8,7 +8,7 @@ import { animateRowExpand } from './PlayerAccordionRow';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimMoveKind, SimMoveSpec } from '../lib/simMove';
-import { radii, spacing } from '../theme';
+import { radii, spacing, FS } from '../theme';
 
 /** What a screen supplies: run one action (optionally with the chosen slot / taxi player). The strip never calls the API itself. */
 export type SimMoveRun = (kind: SimMoveKind, targetKey?: string) => Promise<unknown> | void;
@@ -82,7 +82,7 @@ export function SimMoveStrip({ specs, run, refusal, notes }: SimMoveHandle) {
     <View style={{ gap: spacing.sm }} testID="move-strip">
       {confirming && cut ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm }} testID="move-cut-confirm">
-          <AppText style={{ fontSize: 14, fontWeight: '700', color: colors.danger }}>{cut.confirm}</AppText>
+          <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color: colors.danger }}>{cut.confirm}</AppText>
           <Button size="sm" variant="danger" label="Cut" loading={busy === 'cut'} onPress={() => void go('cut')} />
           <Button size="sm" variant="ghost" label="Keep" disabled={busy !== null} onPress={() => setConfirming(false)} />
         </View>
@@ -116,15 +116,15 @@ export function SimMoveStrip({ specs, run, refusal, notes }: SimMoveHandle) {
               onPress={() => void go(picking.kind, t.key)}
               style={{ minHeight: 44, paddingHorizontal: 10, justifyContent: 'center', borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border, backgroundColor: withAlpha(colors.textTertiary, 0.12) }}
             >
-              <AppText style={{ fontSize: 12, fontWeight: '800', color: colors.textPrimary }}>{t.label}</AppText>
-              {t.hint ? <AppText style={{ fontSize: 12, color: colors.textTertiary }}>{t.hint}</AppText> : null}
+              <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary }}>{t.label}</AppText>
+              {t.hint ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{t.hint}</AppText> : null}
             </Pressable>
           ))}
         </View>
       ) : null}
-      {notes && notes.length > 0 ? <AppText style={{ fontSize: 12, color: colors.textTertiary }} testID="move-notes">{notes.join(' ')}</AppText> : null}
+      {notes && notes.length > 0 ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }} testID="move-notes">{notes.join(' ')}</AppText> : null}
       {refusal ? (
-        <AppText style={{ fontSize: 14, fontWeight: '700', color: colors.warning }} accessibilityRole="alert" testID="reserve-refusal">{refusal}</AppText>
+        <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color: colors.warning }} accessibilityRole="alert" testID="reserve-refusal">{refusal}</AppText>
       ) : null}
     </View>
   );

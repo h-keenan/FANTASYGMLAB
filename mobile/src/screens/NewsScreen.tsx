@@ -32,7 +32,7 @@ import NextSteps from '../components/NextSteps';
 import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { PAGE_TOP_GAP, spacing, type ThemeColors } from '../theme';
+import { PAGE_TOP_GAP, spacing, type ThemeColors, FS } from '../theme';
 import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
 import ErrorState from '../components/ErrorState';
 
@@ -547,12 +547,12 @@ function createRowStyles(colors: ThemeColors) {
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     eventTag: { marginBottom: spacing.xs, alignSelf: 'flex-start' },
     rowHero: { paddingVertical: 0 },
-    time: { fontSize: 12.5, color: colors.textTertiary, marginBottom: 3 },
+    time: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: 3 },
     identity: { marginBottom: spacing.xs },
-    title: { fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginBottom: 3 },
-    titleHero: { fontSize: 17, fontWeight: '700' },
-    summary: { fontSize: 14.5, color: colors.textSecondary, lineHeight: 20 },
-    footerMeta: { fontSize: 12.5, color: colors.textTertiary, marginTop: spacing.xs },
+    title: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginBottom: 3 },
+    titleHero: { fontSize: FS.titleSm, fontWeight: '700' },
+    summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
+    footerMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
   });
 }
 
@@ -563,7 +563,7 @@ function createStyles(colors: ThemeColors) {
     listContent: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 3 },
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
     sectionHeaderText: {
-      fontSize: 13.5,
+      fontSize: FS.label,
       fontWeight: '700',
       color: colors.textTertiary,
       textTransform: 'uppercase',

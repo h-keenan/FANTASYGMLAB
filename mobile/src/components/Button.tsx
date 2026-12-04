@@ -7,7 +7,7 @@ import { buttonHaptic } from '../lib/pressHaptics';
 import AppText from './AppText';
 import PremiumGlow from './PremiumGlow';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { disabledOpacity, radii, spacing, type ThemeColors } from '../theme';
+import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one button. `primary` is `onAccent` ink on the accent fill (dark ink on
@@ -130,8 +130,8 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     accentOutlineDisabled: { borderColor: colors.borderStrong },
     disabled: { opacity: disabledOpacity },
     reasonWrap: { gap: spacing.xs },
-    reason: { fontSize: 13.5, color: colors.textTertiary, textAlign: 'center' },
-    text: { fontSize: 16.5, fontWeight: '700' },
-    textSm: { fontSize: 14.5 },
+    reason: { fontSize: FS.label, color: colors.textTertiary, textAlign: 'center' },
+    text: { fontSize: FS.bodyLg, fontWeight: '700' },
+    textSm: { fontSize: FS.bodySm },
   });
 }

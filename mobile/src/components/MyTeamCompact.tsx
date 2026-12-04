@@ -13,7 +13,7 @@ import { StatusRingMark } from './StatusHeader';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { FacePlayer, GroupSummary, LineupFace, RankBar, StrengthTile, TileTone } from '../lib/myTeamCompact';
 import type { StatusRing } from '../lib/statusHeader';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const toneColor = (tone: TileTone, colors: ThemeColors): string => (tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.accent);
 
@@ -32,7 +32,7 @@ export function FaceStack({ players, extra = 0 }: { players: readonly FacePlayer
         </View>
       ))}
       {extra > 0 ? (
-        <AppText style={{ marginLeft: 4, fontSize: 12, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
+        <AppText style={{ marginLeft: 4, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
       ) : null}
     </View>
   );
@@ -274,35 +274,35 @@ function createStyles(colors: ThemeColors) {
     card: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: spacing.md, gap: spacing.sm },
     heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     heroText: { flex: 1, minWidth: 0, gap: 2 },
-    heroValue: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
-    heroValueLabel: { fontSize: 14, fontWeight: '600', color: colors.textSecondary },
-    muted: { fontSize: 12.5, color: colors.textTertiary },
+    heroValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    heroValueLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    muted: { fontSize: FS.caption, color: colors.textTertiary },
     chipRow: { flexDirection: 'row', gap: spacing.sm },
     chip: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: radii.md, backgroundColor: colors.glassInset },
-    chipValue: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-    chipLabel: { fontSize: 12, fontWeight: '600', color: colors.textTertiary },
+    chipValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    chipLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    barLabel: { width: 108, fontSize: 12.5, color: colors.textSecondary },
+    barLabel: { width: 108, fontSize: FS.caption, color: colors.textSecondary },
     barTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.border },
     barFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
-    barValue: { width: 40, textAlign: 'right', fontSize: 14, fontWeight: '800', color: colors.textPrimary },
+    barValue: { width: 40, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     headRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    headTitle: { fontSize: 14, fontWeight: '700', color: colors.textSecondary },
+    headTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     tileRow: { flexDirection: 'row', gap: 6 },
     tile: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6, paddingVertical: spacing.sm, paddingHorizontal: 4, borderRadius: radii.md, borderWidth: 1, borderColor: 'transparent', backgroundColor: colors.glassInset },
     meter: { flexDirection: 'row', gap: 2, width: '100%', paddingHorizontal: 4 },
     meterSegment: { flex: 1, height: 4, borderRadius: 2 },
-    body: { fontSize: 14, color: colors.textSecondary, lineHeight: 20 },
+    body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, borderRadius: 999, backgroundColor: colors.glassInset },
-    faceChipText: { fontSize: 12.5, fontWeight: '600', color: colors.textPrimary },
+    faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
     grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
     face: { width: '20%', alignItems: 'center', gap: 2 },
     faceRing: { borderRadius: 999, borderWidth: 2, borderColor: 'transparent', padding: 1 },
     slotBadge: { position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 4, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-    slotText: { fontSize: 12, fontWeight: '800', color: colors.textPrimary },
-    faceName: { marginTop: 4, fontSize: 12, fontWeight: '600', color: colors.textPrimary },
-    faceFigure: { fontSize: 12, fontWeight: '700' },
+    slotText: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
+    faceName: { marginTop: 4, fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
+    faceFigure: { fontSize: FS.caption, fontWeight: '700' },
     splitBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
   });
 }

@@ -11,7 +11,7 @@ import { compactAriaLabel, compactParts, moduleIconFor, type CompactPart, type C
 import type { TabIconName } from '../lib/tabIcons';
 import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel, expandToneColor } from './ExpandHeader';
 import { simOpenKey, simParseOpen } from '../lib/simLayout';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import ModuleErrorBoundary from './ModuleErrorBoundary';
 import Money from './Money';
 import { SkeletonModule, SkeletonRegion } from './Skeleton';
@@ -186,8 +186,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     toggle: { flex: 1, minWidth: 0, minHeight: EXPAND_ROW_MIN_HEIGHT, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    parts: { fontSize: 12.5, color: colors.textTertiary },
-    part: { fontSize: 12.5, color: colors.textTertiary },
+    parts: { fontSize: FS.caption, color: colors.textTertiary },
+    part: { fontSize: FS.caption, color: colors.textTertiary },
     action: { flexShrink: 0 },
   });
 }

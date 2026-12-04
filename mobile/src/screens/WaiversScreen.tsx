@@ -71,7 +71,7 @@ import { usePlayerListViewMode } from '../lib/viewModePreference';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useValuationLens } from '../context/ValuationLensContext';
-import { radii, spacing, type ThemeColors } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import Money from '../components/Money';
@@ -998,7 +998,7 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent', paddingTop: spacing.md },
   listWrap: { flex: 1 },
   notice: {
-    fontSize: 14.5,
+    fontSize: FS.bodySm,
     color: colors.textSecondary,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.sm,
@@ -1017,8 +1017,8 @@ function createStyles(colors: ThemeColors) {
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
   sectionBlock: { marginBottom: spacing.lg },
   needsRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
-  needsHeadline: { fontSize: 14.5, lineHeight: 20, color: colors.textSecondary, flexShrink: 1 },
-  limitedNote: { fontSize: 13.5, lineHeight: 18, color: colors.warning, marginBottom: spacing.sm },
+  needsHeadline: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary, flexShrink: 1 },
+  limitedNote: { fontSize: FS.label, lineHeight: 18, color: colors.warning, marginBottom: spacing.sm },
   compactGroupCard: { marginTop: spacing.sm, padding: spacing.sm },
   bestAvailableRow: { flexDirection: 'row', gap: spacing.sm, paddingRight: spacing.lg },
   bestAvailableCard: {
@@ -1041,17 +1041,17 @@ function createStyles(colors: ThemeColors) {
     minHeight: 14,
     marginBottom: spacing.xs,
   },
-  bestAvailablePrestigeLabel: { fontSize: 12, fontWeight: '800', flexShrink: 1 },
+  bestAvailablePrestigeLabel: { fontSize: FS.caption, fontWeight: '800', flexShrink: 1 },
   avatarWrap: { marginRight: spacing.md },
   bestAvailablePosBadgeWrap: { alignSelf: 'center', marginTop: spacing.xs },
   // The most visually dominant text on the card (UI_HIERARCHY_DIRECTIVE.md
   // §11: player identity must outrank badges/chips) — larger and bolder
   // than the prestige label above it and the OVR badge's own text, even
   // though both of those sit higher in the layout.
-  bestAvailableName: { fontSize: 16.5, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
+  bestAvailableName: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, marginTop: spacing.xs },
   bestAvailableFooterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: 2 },
-  bestAvailableScore: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
-  bestAvailableCount: { fontSize: 12, color: colors.textTertiary },
+  bestAvailableScore: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
+  bestAvailableCount: { fontSize: FS.caption, color: colors.textTertiary },
   // No marginTop here (unlike when this board rendered as the list's own
   // ListFooterComponent, trailing the whole page): it now sits directly
   // after Priority Adds' own sectionBlock, which already contributes
@@ -1060,7 +1060,7 @@ function createStyles(colors: ThemeColors) {
   // sections (Magna Carta §7: avoid gaps with no information).
   secondaryLockWrap: { marginTop: 0, marginBottom: spacing.lg },
   secondaryBoard: { marginTop: 0 },
-  secondaryCaption: { fontSize: 13.5, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
+  secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names
   // never truncate to "Ja…" on phones.
   freeAgentRow: {
@@ -1090,7 +1090,7 @@ function createStyles(colors: ThemeColors) {
   freeAgentStale: { opacity: 0.55 },
   freeAgentIdentity: { alignSelf: 'stretch' },
   freeAgentTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs, paddingBottom: spacing.xs },
-  freeAgentValue: { fontSize: 17, fontWeight: '700', color: colors.accent },
+  freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   beginnerIntro: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerModule: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerBody: { gap: spacing.sm },
@@ -1104,8 +1104,8 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.sm,
   },
   statRow: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
-  headerSubtitle: { fontSize: 14.5, color: colors.textSecondary, flexShrink: 1 },
-  sleeperLink: { fontSize: 14.5, fontWeight: '700', color: colors.accent },
+  headerSubtitle: { fontSize: FS.bodySm, color: colors.textSecondary, flexShrink: 1 },
+  sleeperLink: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   controlRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   filterPills: { marginBottom: spacing.sm },
   freeAgentTrailingChips: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' },
@@ -1115,7 +1115,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  positionRankText: { fontSize: 12, fontWeight: '700', color: colors.textSecondary },
+  positionRankText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
   // Grid (2-up compact card) mode — see FreeAgentRow's `grid` branch. Same
   // width/space-between approach as PlayersScreen's PlayerRankRow grid cell
   // (keeps an unpaired last card from stretching to double width).

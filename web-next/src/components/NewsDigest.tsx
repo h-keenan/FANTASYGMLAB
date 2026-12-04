@@ -67,7 +67,7 @@ function RosterStrip({ players, active, onPick }: { players: NewsStripPlayer[]; 
                   <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 rounded-full" style={{ width: 11, height: 11, background: "var(--color-accent-strong)", border: "2px solid var(--color-bg, #000)" }} />
                 ) : null}
               </span>
-              <PlayerName name={p.name} className="text-[0.6875rem] font-bold leading-tight" style={{ color: on ? "var(--color-accent)" : "var(--color-text-secondary)" }} />
+              <PlayerName name={p.name} className="text-caption font-bold leading-tight" style={{ color: on ? "var(--color-accent)" : "var(--color-text-secondary)" }} />
             </button>
           );
         })}
@@ -105,7 +105,7 @@ function DigestRow({ row, acc }: { row: NewsDigestRow; acc: ReturnType<typeof us
       testId="news-row"
     >
       <div className="flex flex-col gap-1">
-        <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>What it means</span>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>What it means</span>
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{row.impact}</p>
         {item.summary ? <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>{item.summary}</p> : null}
         {item.link ? (
@@ -156,7 +156,7 @@ export function NewsDigest({
       {digest.rows.length > 0 ? (
         <>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
               {picked ? `${picked.name} · ${digest.rows.length} ${digest.rows.length === 1 ? "item" : "items"}` : `Your players · ${digest.rows.length}`}
             </span>
             {chip ? <ToneBadge label={chip} color="var(--color-accent)" size="xs" testId="news-headline-chip" /> : null}

@@ -8,6 +8,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { PLAIN_COPY } from '../lib/experienceCopy';
 import type { ThemeColors } from '../theme';
 
+import { FS } from '../theme';
 /**
  * "Show explanations": the in-context way back for someone who chose Veteran and then wants a term explained. Writes
  * the same preference as More > Explanations (`setLevel('beginner')`). Renders nothing once the level is already a
@@ -38,7 +39,7 @@ export default function ShowExplanationsLink() {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    linkText: { fontSize: 14.5, fontWeight: '700', color: colors.accent, textDecorationLine: 'underline' },
-    done: { fontSize: 13.5, color: colors.textTertiary },
+    linkText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, textDecorationLine: 'underline' },
+    done: { fontSize: FS.label, color: colors.textTertiary },
   });
 }

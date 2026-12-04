@@ -17,7 +17,7 @@ import {
   standingsTitle,
 } from '../lib/leagueStandings';
 import { formatRank } from '../lib/percentile';
-import { spacing, type ThemeColors } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * League Rankings > Standings (twin of web LeagueRankingsContent's StandingsSection): actual results, separate from Roster
@@ -94,14 +94,14 @@ export default function LeagueStandingsModule({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    note: { fontSize: 13, color: colors.textTertiary, marginBottom: spacing.sm },
+    note: { fontSize: FS.label, color: colors.textTertiary, marginBottom: spacing.sm },
     row: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs },
     rowMine: { backgroundColor: colors.accentMuted, borderRadius: 8, paddingHorizontal: spacing.xs },
-    rank: { width: 32, fontSize: 13.5, fontWeight: '800', color: colors.textSecondary },
+    rank: { width: 32, fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     main: { flex: 1, minWidth: 0 },
-    name: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
-    detail: { fontSize: 12.5, color: colors.textTertiary },
-    record: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
-    line: { fontSize: 12.5, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', textAlign: 'center', paddingVertical: 2, letterSpacing: 0.6 },
+    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    detail: { fontSize: FS.caption, color: colors.textTertiary },
+    record: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    line: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', textAlign: 'center', paddingVertical: 2, letterSpacing: 0.6 },
   });
 }
