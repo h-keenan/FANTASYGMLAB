@@ -42,8 +42,11 @@ def examples() -> dict:
         A.load_rookie_adp = lambda: F.ROOKIE_ADP
         A.load_sleeper_players = lambda: F.SLEEPER_PLAYERS
         A.load_depth_snapshots = lambda: F.DEPTH_SNAPSHOTS
+        A.load_depth_snapshot_meta = lambda: F.DEPTH_META
+        A.load_workload = lambda db: A.WorkloadSource(F.STAT_ROWS, A.WL.ppg_pool(list(F.STAT_ROWS.values())), F.TABLE_AS_OF)
         A.load_rating_snapshots = lambda days: {
             "latest": F.LATEST_RATINGS, "baseline": F.BASELINE_RATINGS, "latest_date": "2026-12-07", "baseline_date": "2026-11-30",
+            "latest_computed_at": F.RATINGS_COMPUTED_AT,
         }
         A.load_identity_sources = lambda: (F.ID_DUMP, F.ID_MAP_ROWS, None)
         A.load_official_reports = lambda season: (F.OFFICIAL_ROWS, None)

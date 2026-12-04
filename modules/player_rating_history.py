@@ -440,6 +440,19 @@ def fetch_baseline_date(config: RatingSnapshotConfig, *, not_after: str, not_bef
     return _safe_text(rows[0].get("snapshot_date")) or None
 
 
+def fetch_snapshot_computed_at(config: RatingSnapshotConfig, snapshot_date: str) -> str | None:
+    """The stored ``computed_at`` (when the sweep wrote that day) of the most recently written row of a
+    snapshot day, or None. Never derived from ``snapshot_date``."""
+
+    rows = _get_rows(
+        config,
+        {"select": "computed_at", "snapshot_date": f"eq.{snapshot_date}", "computed_at": "not.is.null", "order": "computed_at.desc", "limit": "1"},
+    )
+    if not rows:
+        return None
+    return _safe_text(rows[0].get("computed_at")) or None
+
+
 def fetch_snapshot_day(config: RatingSnapshotConfig, snapshot_date: str) -> dict[str, int] | None:
     """player_id -> overall_rating for one stored day (paged), or None when
     the read fails part-way (a partial day would skew every delta)."""

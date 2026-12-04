@@ -128,6 +128,38 @@ def _map_reason_for(row: Mapping[str, Any], column: str | None) -> str:
     return ""
 
 
+# Plain-language meaning of each id-unavailable reason, for the additive ``canonical`` block.
+REASON_DETAIL = {
+    "player_not_in_crosswalk_sources": "the Sleeper player is in neither the Sleeper directory dump nor our id map on this server",
+    "id_not_mapped_in_sources": "no source carries this id for the player",
+    "sources_disagree": "two sources give different ids for the player, so neither is used",
+    "id_shared_by_multiple_players": "the same platform id is attached to more than one Sleeper player, so it is withheld for all of them",
+    "gsis_malformed": "the gsis id found is not in the 00-NNNNNNN form",
+    "player_id_missing": "the item carried no player id",
+    "player_id_map:no_id_in_sources": "Sleeper's directory has no gsis id for the player and the nflverse rosters/players files have no exact-id link and no unique name+team+position match, typically a player nflverse has not listed yet (new signing, practice squad)",
+    "player_id_map:linked_records_disagree": "the nflverse rows that link to this player by exact platform id disagree with each other (different gsis ids or another Sleeper id), so no gsis id is chosen",
+    "player_id_map:sources_disagree": "the id map found conflicting gsis ids for the player and withheld them",
+    "player_id_map:id_shared_by_multiple_sleeper_ids": "the id map found one gsis id claimed by several Sleeper ids and withheld it from all",
+    "player_id_map:malformed": "the id map found a gsis value that is not in the 00-NNNNNNN form",
+}
+
+
+def canonical_block(ids: Mapping[str, Any], sources: Mapping[str, str], reasons: Mapping[str, str]) -> dict[str, Any]:
+    """The canonical NFL id (gsis) and whether the player is joinable, with the exact reason when not."""
+
+    gsis = ids.get("gsis_id")
+    reason = None if gsis else reasons.get("gsis_id") or "id_not_mapped_in_sources"
+    return {
+        "id": gsis,
+        "namespace": "gsis",
+        "status": "mapped" if gsis else "unmapped",
+        "source": sources.get("gsis_id") if gsis else None,
+        "unavailable_reason": reason,
+        "unavailable_detail": None if gsis else REASON_DETAIL.get(reason, reason),
+        "fallback_join_key": {"namespace": "sleeper", "id": ids.get("sleeper_id")} if not gsis and ids.get("sleeper_id") else None,
+    }
+
+
 class IdentityResolver:
     """Cross-platform ids from the Sleeper player dump plus our own id map
     (``data/player_id_map.csv``, modules.player_id_map; rows keyed by Sleeper id).
@@ -212,6 +244,7 @@ class IdentityResolver:
             "ids": ids,
             "id_sources": sources,
             "ids_unavailable_reasons": reasons,
+            "canonical": canonical_block(ids, sources, reasons),
         }
 
 

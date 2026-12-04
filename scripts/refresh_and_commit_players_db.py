@@ -79,6 +79,7 @@ DEFAULT_SIBLING_PATHS: tuple[Path, ...] = (
     ROOT / "data" / "fantasycalc_values.csv",
     ROOT / "data" / "fantasycalc_values.meta.json",
     ROOT / "data" / "depth_chart_snapshots.json",
+    ROOT / "data" / "depth_chart_snapshots.meta.json",
 )
 REFRESH_SUBPROCESS_SCRIPT = ROOT / "scripts" / "refresh_players_db_subprocess.py"
 REFRESH_SUBPROCESS_TIMEOUT_S = 600
