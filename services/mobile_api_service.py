@@ -5399,6 +5399,7 @@ def _project_live_draft_team_row(row: dict[str, Any]) -> dict[str, Any]:
         "pick_count": _clean_json_value(row.get("pick_count")),
         "positions": _clean_json_value(row.get("positions")),
         "top_player": _clean_json_value(row.get("top_player")),
+        "top_player_id": _clean_json_value(row.get("top_player_id")) or None,
         "starter_value": _clean_json_value(row.get("starter_value")),
         "total_value": _clean_json_value(row.get("total_value")),
     }
@@ -16616,6 +16617,9 @@ def get_league_my_team_needs(
         "biggest_need": biggest_need,
         "position_groups": position_groups,
         "model_status": dict(assessment.model_status),
+        # The numbers behind each room's need (slot ranks, depth, aging, future gap): the same
+        # `assess_needs` dict Waivers returns as `needs_model`; null when the model had no result.
+        "needs_model": dict(team_needs) if team_needs else None,
     }
 
 

@@ -13,6 +13,8 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Collapse } from "@/components/ui/Presence";
+import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
+import { needsHeadlineChip, needsRoom, type NeedsModelLike } from "@/lib/dataSurface";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { formatScore } from "@/lib/myTeamPresentation";
 import type { LineupFace, FacePlayer, GroupSummary, RankBar, StrengthTile, TileTone } from "@/lib/myTeamCompact";
@@ -156,16 +158,21 @@ export function PositionStrength({
   primary,
   tradeHref,
   notes,
+  needsModel,
 }: {
   tiles: StrengthTile[];
   need: string | null;
   primary: { label: string; href: string } | null;
   tradeHref: string | null;
   notes?: ReactNode;
+  /** The numbers behind each room (slot ranks, depth, aging, future gap): opens under the tile, and can headline "No glaring needs". */
+  needsModel?: NeedsModelLike | null;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const { openPlayer } = usePlayerQuickView();
   const active = tiles.find((t) => t.position === open) ?? null;
+  const activeRoom = active ? needsRoom(needsModel, active.position) : null;
+  const headline = need ? null : needsHeadlineChip(needsModel);
   return (
     <section className="glass-surface flex flex-col gap-2 p-3" data-testid="position-strength" aria-label="Position strength">
       <div className="flex items-center justify-between gap-2">
@@ -176,6 +183,10 @@ export function PositionStrength({
         {need ? (
           <span className="text-xs font-semibold" style={{ color: "var(--color-text-secondary)" }} data-testid="biggest-need">
             Biggest need: <strong style={{ color: "var(--color-warning)" }}>{need}</strong>
+          </span>
+        ) : headline ? (
+          <span className="text-xs font-semibold" style={{ color: headline.tone === "success" ? "var(--color-success)" : "var(--color-warning)" }} data-testid="needs-headline">
+            {headline.label}
           </span>
         ) : null}
       </div>
@@ -212,6 +223,16 @@ export function PositionStrength({
             <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
               {active.body}
             </p>
+            {activeRoom ? (
+              <div className="flex flex-col gap-1" data-testid="room-needs">
+                <SurfaceChipRow chips={activeRoom.chips} max={4} />
+                {activeRoom.slotLine ? (
+                  <span className="text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="room-slot-ranks">
+                    {activeRoom.slotLine}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex flex-wrap gap-1.5">
               {active.faces.map((p) => (
                 <button key={p.player_id} type="button" className="flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2 text-xs font-semibold" style={{ background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)", border: "none", color: "inherit", cursor: "pointer" }} onClick={() => openPlayer({ ...p, name: p.name, sourceLabel: "My Team" } as Parameters<typeof openPlayer>[0])}>

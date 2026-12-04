@@ -987,6 +987,7 @@ def build_live_team_rankings(
             "average_value": total / len(player_ids) if player_ids else 0.0,
             "construction_score": construction,
             "top_player": names.get(top_id, "No players yet"),
+            "top_player_id": str(top_id) if top_id else "",
             "positions": " · ".join(f"{pos} {count}" for pos, count in position_counts.most_common()) or "No players yet",
             "is_mine": str(roster_id) == str(my_roster_id),
             "score_field_used": score_field,

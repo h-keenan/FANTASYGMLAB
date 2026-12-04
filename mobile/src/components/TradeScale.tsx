@@ -40,6 +40,7 @@ function Column({ side, label, assets, mode, max, editing, addHint, onAdd, onRem
         items={assets}
         getKey={(a) => a.key}
         render={(a) => (
+          <View testID="scale-asset-wrap">
           <View style={styles.assetRow} testID="scale-asset">
             <View style={styles.assetMain}>
               <TradeAssetCard asset={a} mode={mode} stacked />
@@ -49,6 +50,8 @@ function Column({ side, label, assets, mode, max, editing, addHint, onAdd, onRem
                 <AppText style={styles.removeText}>×</AppText>
               </Pressable>
             ) : null}
+          </View>
+          {a.footer}
           </View>
         )}
       />

@@ -13,6 +13,7 @@ import {
   type GmTargetsResponse,
   type LeagueRankingsResponse,
   type MyTeamResponse,
+  type NeedsModel,
   type PlayoffOddsTeam,
   type TeamRanking,
   type TeamStanceResponse,
@@ -41,6 +42,7 @@ export default function GmPlanPage() {
   // Best-effort Plan Snapshot sources: a tile just doesn't render if its call fails.
   const [teamRankings, setTeamRankings] = useState<TeamRanking[] | null>(null);
   const [oddsTeams, setOddsTeams] = useState<PlayoffOddsTeam[] | null>(null);
+  const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Audit finding, 2026-10-20: gm_plan_opened (already in TRACKED_EVENTS,
@@ -94,6 +96,12 @@ export default function GmPlanPage() {
       })
       .catch(() => {});
     api
+      .getMyTeamNeeds(leagueId, lens)
+      .then((result) => {
+        if (!cancelled) setNeedsModel(result.needs_model ?? null);
+      })
+      .catch(() => {});
+    api
       .getLeaguePlayoffOdds(leagueId, lens)
       .then((result) => {
         if (!cancelled) setOddsTeams(result.teams);
@@ -135,6 +143,7 @@ export default function GmPlanPage() {
       targets={targets.targets}
       targetsLimit={{ freeLimit: targets.free_limit, isPremium: targets.is_premium }}
       rankings={rankings}
+      needsModel={needsModel}
     />
   );
 }

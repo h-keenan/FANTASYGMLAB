@@ -988,6 +988,8 @@ export interface MyTeamNeedsResponse {
   strengths: string[];
   weaknesses: string[];
   position_groups: PositionNeedGroup[];
+  /** The numbers behind each room (slot ranks, depth, aging, future gap); null when the model had no result. Absent on older servers. */
+  needs_model?: NeedsModel | null;
 }
 
 export interface MyTeamResponse {
@@ -2147,6 +2149,8 @@ export interface TradeVerdict {
   posture_assessment?: TradePostureAssessment | null;
   /** Structured caution tags (modules/trade_cautions.py); numbers are never changed by one. */
   cautions?: TradeCaution[];
+  /** Estimated timing and priced-in cost for each injured asset in the package (modules/trade_analyzer_fit.py `injury_lines`). Additive; empty when nobody is hurt. */
+  injury_lines?: TradeInjuryLine[];
   // Real counter packages (modules/trade_offer_analyzer.py), verbatim.
   alternate_packages?: TradeAlternatePackage[];
   // Outcome of the counter search; 'none' = nothing better exists.
@@ -2165,6 +2169,23 @@ export interface TradeAlternatePackage {
   clears_bar?: boolean;
   trade_score?: number;
   lineup_points_delta?: number | null;
+}
+
+/** One injured asset the verdict priced: weeks out (a low-high range when unconfirmed), listed vs healthy value and the availability cost. */
+export interface TradeInjuryLine {
+  player_id: string;
+  name: string;
+  side: "send" | "receive" | string;
+  status: string;
+  estimated_weeks_out: number | null;
+  estimated_weeks_low: number | null;
+  estimated_weeks_high: number | null;
+  season_ending: boolean;
+  unconfirmed: boolean;
+  basis?: string;
+  listed_value: number;
+  healthy_value: number;
+  availability_cost: number;
 }
 
 // modules/trade_lineup_model.py's `lineup_model` block, verbatim. Additive:
@@ -2514,6 +2535,152 @@ export interface RecapValueLens {
   label: string;
   note: string;
 }
+
+// League History (transaction grades) and season Storylines: mirrors web-next/src/lib/api.ts (GET .../history, GET .../storylines).
+export interface HistoryAsset {
+  kind: 'player' | 'pick';
+  player_id: string;
+  name: string;
+  position: string;
+  team: string;
+  label: string;
+  known: boolean;
+  season?: string;
+  round?: number | null;
+}
+
+export interface HistorySide {
+  roster_id: string;
+  team_name: string;
+  owner_handle: string;
+  avatar_url: string;
+  receives: HistoryAsset[];
+  drops: HistoryAsset[];
+  faab_spent: number | null;
+  faab_received: number | null;
+}
+
+/** Retrospective grade — modules.transaction_grades.grade_transaction's
+ * output, verbatim (grade_trade for `kind === 'trade'`, grade_waiver
+ * otherwise). No scoring math on this side; this type only names the
+ * fields transaction_grades_ui.py's HTML renderers already read. */
+export interface HistoryGradeSide {
+  team: string;
+  letter: string;
+  tone: string;
+  confidence: string;
+  why: string;
+  watch?: string;
+}
+
+export interface HistoryGrade {
+  kind: string;
+  pending: boolean;
+  partial_evidence?: boolean;
+  provisional?: boolean;
+  sides?: HistoryGradeSide[];
+  // Waiver/free-agent shape — flat, not a `sides[]` list.
+  player?: string;
+  team?: string;
+  letter?: string;
+  tone?: string;
+  confidence?: string;
+  why?: string;
+  watch?: string;
+  grade_model_label?: string;
+}
+
+export interface HistoryTransaction {
+  transaction_id: string;
+  season: string;
+  league_id: string;
+  week: number;
+  timestamp: number;
+  type: 'trade' | 'waiver' | 'free_agent';
+  draft_picks: HistoryAsset[];
+  sides: HistorySide[];
+  grade: HistoryGrade | null;
+}
+
+export interface HistorySeason {
+  league_id: string;
+  season: string;
+  name: string;
+}
+
+export type HistoryReason = '' | 'no_history';
+
+export interface HistoryResponse {
+  ok: boolean;
+  seasons: HistorySeason[];
+  selected_league_id: string;
+  transactions: HistoryTransaction[];
+  reason: HistoryReason;
+}
+
+export interface StorylineTeam {
+  roster_id: string;
+  team_name: string;
+  owner_handle: string;
+  avatar_url: string;
+}
+
+export interface StorylineLeader extends StorylineTeam {
+  metric: number;
+  tied: boolean;
+  breakdown?: { trade: number; waiver: number; free_agent: number };
+}
+
+export interface StorylineLargestTrade {
+  transaction_id: string;
+  week: number;
+  timestamp: number;
+  when: string;
+  teams: StorylineTeam[];
+  players: number;
+  picks: number;
+  assets: number;
+}
+
+export interface StorylineBiggestFaab extends StorylineTeam {
+  amount: number;
+  transaction_id: string;
+  week: number;
+  timestamp: number;
+  when: string;
+  player: HistoryAsset | Record<string, never>;
+}
+
+export interface StorylineBusiestWeek {
+  week: number;
+  count: number;
+}
+
+export interface StorylineMostTradedPlayer {
+  count: number;
+  player: HistoryAsset;
+}
+
+export interface LeagueStorylinesReport {
+  season: string;
+  transaction_count: number;
+  most_active: StorylineLeader | null;
+  trade_market_leader: StorylineLeader | null;
+  most_picks_acquired: StorylineLeader | null;
+  roster_turnover: StorylineLeader | null;
+  largest_trade: StorylineLargestTrade | null;
+  biggest_faab: StorylineBiggestFaab | null;
+  quietest: StorylineLeader | null;
+  busiest_week: StorylineBusiestWeek | null;
+  most_traded_player: StorylineMostTradedPlayer | null;
+}
+
+export interface StorylinesResponse {
+  ok: boolean;
+  storylines: LeagueStorylinesReport | null;
+  reason: string;
+}
+
 
 export interface RecapStory {
   story_type: string;
@@ -4044,6 +4211,8 @@ export interface LiveDraftTeamRow {
   pick_count: number;
   positions: string;
   top_player: string;
+  /** The top player's id (face); absent on older servers or an empty roster. */
+  top_player_id?: string | null;
   starter_value: number;
   total_value: number;
 }
@@ -4572,6 +4741,12 @@ export const api = {
     if (options?.groupDuplicates) params.set('group_duplicates', 'true');
     return authorizedFetch<PlayerNewsResponse>(`/v1/players/${encodeURIComponent(playerId)}/news?${params.toString()}`);
   },
+  getLeagueHistory: (leagueId: string, seasonLeagueId?: string) =>
+    authorizedFetch<HistoryResponse>(
+      `/v1/leagues/${encodeURIComponent(leagueId)}/history${seasonLeagueId ? `?season_league_id=${encodeURIComponent(seasonLeagueId)}` : ''}`,
+    ),
+  getLeagueStorylines: (leagueId: string) =>
+    authorizedFetch<StorylinesResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/storylines`),
   getLeagueRecap: (leagueId: string, options?: { week?: number; me?: boolean }) => {
     const params = new URLSearchParams();
     if (options?.week != null) params.set('week', String(options.week));

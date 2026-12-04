@@ -312,7 +312,7 @@ export function MyTeamContent({
       <div className="myteam-grid" data-testid="myteam-grid">
       <TeamHeroCompact ring={heroModel.ring} archetype={teamRanking?.archetype_label} value={formatScore(teamTotalValue)} context={heroContext} chips={heroChips} league={leagueId ? { id: leagueId, name: leagueName } : undefined} />
 
-      {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} tradeHref={tradeHref} notes={notesNode} /> : null}
+      {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} tradeHref={tradeHref} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : null}
 
       {bestBall && myTeam.lineup_advice_message ? (
         <p className="glass-surface text-sm p-3" style={{ color: "var(--color-text-secondary)" }}>

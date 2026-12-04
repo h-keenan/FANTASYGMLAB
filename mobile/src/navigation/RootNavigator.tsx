@@ -112,7 +112,7 @@ export type RootStackParamList = {
     initialTab?: 'nfl' | 'league';
     leagueId?: string;
     leagueName?: string;
-    recapsTab?: 'recap' | 'roundup';
+    recapsTab?: 'recap' | 'roundup' | 'history' | 'storylines';
     week?: number;
   } | undefined;
   /** leagueId/leagueName: My Team links here so the league-type setting (League settings) stays reachable. */

@@ -116,6 +116,9 @@ interface EvaluatorResult {
   receive_assets: ReturnType<typeof liveDraftAssetToTradeAsset>[];
   delta: number;
   verdict: string;
+  /** Each side's total value; absent on an older server (no total is drawn). */
+  send_total: number | null;
+  receive_total: number | null;
 }
 
 export function LiveDraftTradeEvaluator({
@@ -220,6 +223,8 @@ export function LiveDraftTradeEvaluator({
           receive_assets: (response.receive_assets ?? []).map(liveDraftAssetToTradeAsset),
           delta: response.delta ?? 0,
           verdict: response.verdict ?? "Fair",
+          send_total: typeof response.send_total === "number" ? response.send_total : null,
+          receive_total: typeof response.receive_total === "number" ? response.receive_total : null,
         });
       }
     } catch (err) {
@@ -349,7 +354,7 @@ export function LiveDraftTradeEvaluator({
                 style={{ background: "var(--color-surface-raised)", border: "var(--border-width-default) solid var(--color-border)" }}
               >
                 <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
-                  <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={result.send_assets} />
+                  <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={result.send_assets} total={result.send_total !== null ? { text: Math.round(result.send_total).toLocaleString(), color: "var(--color-text-secondary)" } : undefined} />
                   <div
                     className="hidden sm:flex items-center justify-center text-xs font-bold uppercase self-stretch"
                     style={{ color: "var(--color-accent)" }}
@@ -357,7 +362,7 @@ export function LiveDraftTradeEvaluator({
                   >
                     FOR
                   </div>
-                  <ExchangeSide label="You receive" dotColor="var(--color-success)" assets={result.receive_assets} />
+                  <ExchangeSide label="You receive" dotColor="var(--color-success)" assets={result.receive_assets} total={result.receive_total !== null ? { text: Math.round(result.receive_total).toLocaleString(), color: "var(--color-text-secondary)" } : undefined} />
                 </div>
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span

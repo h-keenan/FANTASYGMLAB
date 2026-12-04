@@ -3,6 +3,8 @@ import { OvrGauge } from "@/components/OvrGauge";
 import { PickRow } from "@/components/PickRow";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
+import { InjuryTimingNote } from "@/components/ui/InjuryTimingNote";
+import { injuryLineFor, type InjuryLineLike } from "@/lib/dataSurface";
 import { isIdpPositionFilter } from "@/lib/idpPresentation";
 
 /**
@@ -80,10 +82,13 @@ export function ExchangeSide({
   dotColor,
   assets,
   total,
+  injuryLines,
 }: {
   label: string;
   dotColor: string;
   assets: TradeAsset[];
+  /** The verdict's injury lines: an asset with one gets its timing chip and value cost under its face. */
+  injuryLines?: readonly InjuryLineLike[] | null;
   /** Optional side total shown at the right of the label row. */
   total?: { text: string; color: string };
 }) {
@@ -125,9 +130,15 @@ export function ExchangeSide({
             background: `color-mix(in srgb, ${dotColor} 6%, transparent)`,
           }}
         >
-          {assets.map((asset, index) => (
-            <TradeAssetRow key={asset.player_id || asset.label || index} asset={asset} />
-          ))}
+          {assets.map((asset, index) => {
+            const injury = asset.asset_type === "pick" ? null : injuryLineFor(injuryLines, asset.player_id);
+            return (
+              <div key={asset.player_id || asset.label || index} className="flex flex-col">
+                <TradeAssetRow asset={asset} />
+                {injury ? <InjuryTimingNote line={injury} /> : null}
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

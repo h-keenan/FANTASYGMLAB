@@ -9,6 +9,8 @@ import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { AccentCard } from "@/components/AccentCard";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { NeedsRoomsModule } from "@/components/ui/NeedsRoomsModule";
+import type { NeedsModelLike } from "@/lib/dataSurface";
 import { LinkModule } from "@/components/ui/ModuleTemplates";
 import { listSummaryParts } from "@/lib/moduleTemplates";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
@@ -453,6 +455,7 @@ export function GmPlanContent({
   snapshot,
   initialTab,
   targetsLimit,
+  needsModel,
 }: {
   /** Optional only so this component's existing unit tests (which predate
    * the Revision 20 merge below) don't all need the full data set —
@@ -470,6 +473,8 @@ export function GmPlanContent({
   /** The server's Watchlist cap for Free and whether this account is
    * Premium (GET .../gm-targets), for the "Free: X of Y" note. */
   targetsLimit?: { freeLimit?: number; isPremium?: boolean };
+  /** The roster-value need model's numbers (GET .../my-team-needs); the "Roster needs" module hides without it. */
+  needsModel?: NeedsModelLike | null;
 }) {
   const router = useRouter();
   const [tab, setTab] = useState<GmPlanTab>(initialTab ?? "overview");
@@ -801,6 +806,8 @@ export function GmPlanContent({
               {leagueId ? <ModuleMore href={`/my-team/${base}?${q}`}>Full analysis</ModuleMore> : null}
             </CompactModule>
           ) : null}
+
+          {!planGate ? <NeedsRoomsModule model={needsModel} /> : null}
 
           {myTeam && leagueId && !noRoster ? (
             <CompactModule

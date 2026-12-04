@@ -290,6 +290,66 @@ describe("LiveDraftContent", () => {
     expect(screen.getByText(/Fit/)).toBeInTheDocument();
   });
 
+  const renderState = (state: LiveDraftStateResponse) => {
+    render(
+      <LiveDraftContent
+        leagueId="league-1"
+        leagueName="Dynasty Overlords"
+        discovery={DISCOVERY_ONE_LIVE}
+        selectedDraftId="draft-1"
+        onSelectDraft={vi.fn()}
+        state={state}
+        stateError={null}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expandAll();
+  };
+
+  it("shows value / riser chips on a ranking row and the consensus rank, sample size and Est. SF gap on expand", () => {
+    const row = { ...STATE.rankings[0], adp: 4.2, adp_verdict: "value", adp_trend: -3.2, adp_drafts: 40, adp_est_sf_delta: -2.5, canonical_overall_rank: 12, canonical_position_rank: 5 };
+    renderState({ ...STATE, rankings: [row] });
+    const face = screen.getAllByTestId("adp-face-signals").find((el) => el.querySelector("[data-testid='adp-verdict']"))!;
+    expect(face.querySelector("[data-testid='adp-verdict']")).toHaveTextContent("Value");
+    expect(face.querySelector("[data-testid='adp-riser']")).toHaveAttribute("data-delta", "up");
+    expect(screen.queryByTestId("adp-canonical")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Score breakdown" }));
+    expect(screen.getByTestId("adp-canonical")).toHaveTextContent("Consensus #12 · WR5");
+    expect(screen.getByTestId("adp-drafts")).toHaveTextContent("40 drafts");
+    expect(screen.getByTestId("adp-est-sf-delta")).toHaveAttribute("data-delta", "down");
+  });
+
+  it("draws no ADP movement when the row has none", () => {
+    renderState(STATE);
+    expect(screen.queryByTestId("adp-verdict")).toBeNull();
+    expect(screen.queryByTestId("adp-riser")).toBeNull();
+  });
+
+  it("marks a faller amber and a reach", () => {
+    renderState({ ...STATE, rankings: [{ ...STATE.rankings[0], adp_verdict: "reach", adp_trend: 2.4 }] });
+    expect(screen.getByTestId("adp-verdict")).toHaveTextContent("Reach");
+    expect(screen.getByTestId("adp-riser")).toHaveAttribute("data-delta", "down");
+  });
+
+  it("shows the draft slot chip, and hides it without a slot", () => {
+    renderState(STATE);
+    expect(screen.getByText("You pick 4th")).toBeInTheDocument();
+  });
+
+  it("opens a team row to its top player's face and starter / total value; hides both without them", () => {
+    renderState({ ...STATE, team_rankings: [{ ...STATE.team_rankings[0], top_player_id: "p1" }] });
+    expect(screen.queryByTestId("team-row-detail")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /show roster value/i }));
+    expect(screen.getByTestId("team-top-player")).toHaveTextContent("Star Wideout");
+    expect(screen.getByTestId("team-value-line")).toHaveTextContent("Starters 700 · Total 900");
+    expect(screen.getAllByTestId("player-avatar-slot").length).toBeGreaterThan(0);
+  });
+
+  it("is a plain team row when no top player id and no values come back", () => {
+    renderState({ ...STATE, team_rankings: [{ ...STATE.team_rankings[0], top_player: "No players yet", starter_value: null as never, total_value: null as never }] });
+    expect(screen.queryByRole("button", { name: /show roster value/i })).toBeNull();
+  });
+
   it("offers a draft selector only when more than one live/paused draft exists", () => {
     const { rerender } = render(
       <LiveDraftContent

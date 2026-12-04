@@ -36,6 +36,8 @@ import { isPrivacyMode } from "@/lib/privacy";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
+import { LineupModelSurface } from "@/components/ui/LineupModelSurface";
+import { lineupSigmaLabel } from "@/lib/dataSurface";
 import { ErrorState } from "@/components/ErrorState";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { TradeScale } from "@/components/ui/TradeScale";
@@ -152,10 +154,10 @@ const TONE_COLOR: Record<TradeVerdict["tone"], string> = {
  * filling the half it owns (the dead-space-on-the-right bug Trade Hub's own
  * idea cards, GM Plan's teasers, and Streamlit's own give/get boxes all hit
  * and fixed separately tonight). */
-function TradeMatchup({ sendAssets, receiveAssets }: { sendAssets: TradeAsset[]; receiveAssets: TradeAsset[] }) {
+function TradeMatchup({ sendAssets, receiveAssets, injuryLines }: { sendAssets: TradeAsset[]; receiveAssets: TradeAsset[]; injuryLines?: TradeVerdict["injury_lines"] }) {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
-      <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={sendAssets} />
+      <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={sendAssets} injuryLines={injuryLines} />
       <div
         className="hidden sm:flex items-center justify-center text-xs font-bold uppercase self-stretch"
         style={{ color: "var(--color-accent)" }}
@@ -163,7 +165,7 @@ function TradeMatchup({ sendAssets, receiveAssets }: { sendAssets: TradeAsset[];
       >
         FOR
       </div>
-      <ExchangeSide label="You receive" dotColor="var(--color-success)" assets={receiveAssets} />
+      <ExchangeSide label="You receive" dotColor="var(--color-success)" assets={receiveAssets} injuryLines={injuryLines} />
     </div>
   );
 }
@@ -360,7 +362,7 @@ function VerdictCard({
         className="p-3"
         style={{ background: "var(--color-surface-raised)", border: "var(--border-width-default) solid var(--color-border)" }}
       >
-        <TradeMatchup sendAssets={sendAssets} receiveAssets={receiveAssets} />
+        <TradeMatchup sendAssets={sendAssets} receiveAssets={receiveAssets} injuryLines={verdict.injury_lines} />
       </div>
 
       {(verdict.lineup_warnings ?? []).length > 0 ? (
@@ -412,7 +414,7 @@ function VerdictCard({
         persist={false}
         parts={[
           verdict.lineup_model
-            ? { key: "pts", text: `${formatLineupPoints(verdict.lineup_model.points.ros_delta)} lineup pts ROS`, strong: true, tone: verdict.posture_assessment?.lineup_costly ? "warning" : undefined }
+            ? { key: "pts", text: `${formatLineupPoints(verdict.lineup_model.points.ros_delta)}${lineupSigmaLabel(verdict.lineup_model) ? ` ${lineupSigmaLabel(verdict.lineup_model)}` : ""} lineup pts ROS`, strong: true, tone: verdict.posture_assessment?.lineup_costly ? "warning" : undefined }
             : { key: "pts", text: "Playoff and title odds effect", tone: "muted" },
           verdict.lineup_model ? { key: "wk", text: `${formatLineupPoints(verdict.lineup_model.points.this_week_delta)} this week` } : null,
         ]}
@@ -432,9 +434,17 @@ function VerdictCard({
               fontVariantNumeric: "tabular-nums",
             }}
           >
-            {formatLineupPoints(verdict.lineup_model.points.ros_delta)} lineup pts over Weeks {verdict.lineup_model.weeks.first}-
+            {formatLineupPoints(verdict.lineup_model.points.ros_delta)}
+            {lineupSigmaLabel(verdict.lineup_model) ? (
+              <span data-testid="lineup-sigma" title="Typical range around this estimate, in lineup points" style={{ color: "var(--color-text-muted)" }}>
+                {" "}
+                {lineupSigmaLabel(verdict.lineup_model)}
+              </span>
+            ) : null}{" "}
+            lineup pts over Weeks {verdict.lineup_model.weeks.first}-
             {verdict.lineup_model.weeks.last} ({formatLineupPoints(verdict.lineup_model.points.this_week_delta)} this week)
           </p>
+          <LineupModelSurface model={verdict.lineup_model} />
         </div>
       ) : null}
 
