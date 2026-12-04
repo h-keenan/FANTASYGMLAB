@@ -565,7 +565,7 @@ describe("LandingPage product-first hero", () => {
     expect(screen.getByTestId("landing-trade-sample-label")).toHaveTextContent("Sample");
     expect(screen.getByTestId("fairness-meter")).toBeInTheDocument();
     expect(connect).toHaveTextContent("Connect my Sleeper league");
-    expect(screen.getByText("Free · no card · about a minute")).toBeInTheDocument();
+    expect(screen.getByText("Free to start · about a minute")).toBeInTheDocument();
   });
 
   it("shows the brand mark once: no lockup image in the page body (the site header carries it)", () => {

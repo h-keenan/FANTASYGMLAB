@@ -109,7 +109,7 @@ export default function LandingPage() {
             {/* The product first: the real trade card on sample data (counts up on first paint), then the two paths. */}
             <LandingTradeHero />
             <LandingCtas />
-            <p className="lp-note lp-free-line">Free · no card · about a minute</p>
+            <p className="lp-note lp-free-line">Free to start · about a minute</p>
             <ol className="lp-mini-steps" aria-label="How it works">
               {MINI_STEPS.map((label, i) => (
                 <li key={label} className="lp-mini-step">
