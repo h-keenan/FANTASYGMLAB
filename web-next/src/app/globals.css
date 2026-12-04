@@ -542,14 +542,31 @@ body {
    forced-dark landing page: near-white translucent cards under white text
    (the washed-out "Get started" card, 2026-10-24). */
 :root {
-  --glass-bg: linear-gradient(165deg, rgba(50, 54, 60, 0.55), rgba(24, 26, 30, 0.78));
-  --glass-border: rgba(255, 255, 255, 0.14);
+  /* 2026-12-03 liquid-glass tune (owner-approved mockups): a lighter fill so the aurora shows through (was 0.55/0.78),
+     a top-edge catch-light as the first background layer (one property, no pseudo-element, so it never covers content),
+     an inner glow and a drop shadow. Alpha is the AA floor measured against the brightest aurora pixel (see
+     docs/ui-patterns.md "Liquid glass tune"). */
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(54, 60, 70, 0.56), rgba(18, 21, 26, 0.68));
+  --glass-border: rgba(255, 255, 255, 0.16);
   --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    inset 0 0 40px rgba(255, 255, 255, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 40px rgba(255, 255, 255, 0.04),
     0 20px 40px rgba(0, 0, 0, 0.35);
-  --glass-input-bg: rgba(255, 255, 255, 0.05);
-  --glass-input-border: rgba(255, 255, 255, 0.14);
+  --glass-input-bg: rgba(255, 255, 255, 0.07);
+  --glass-input-border: rgba(255, 255, 255, 0.16);
+  /* Nested rows/chips sit INSIDE a glass card: a lighter tint, a catch-light, and no blur of their own. */
+  --glass-nested-bg: rgba(255, 255, 255, 0.07);
+  --glass-nested-border: rgba(255, 255, 255, 0.12);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  /* The ONE accent glow: only the primary module of a page (.glass-surface--primary). */
+  --glass-glow-border: rgba(103, 232, 249, 0.45);
+  --glass-glow-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 44px rgba(34, 211, 238, 0.09),
+    0 0 34px rgba(34, 211, 238, 0.24),
+    0 20px 40px rgba(0, 0, 0, 0.35);
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
@@ -561,6 +578,11 @@ body {
       0 14px 30px rgba(15, 40, 60, 0.2);
     --glass-input-bg: rgba(255, 255, 255, 0.95);
     --glass-input-border: rgba(10, 30, 45, 0.38);
+    --glass-nested-bg: rgba(10, 30, 45, 0.05);
+    --glass-nested-border: rgba(10, 30, 45, 0.16);
+    --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --glass-glow-border: rgba(0, 118, 140, 0.55);
+    --glass-glow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 118, 140, 0.18), 0 6px 22px rgba(0, 118, 140, 0.18);
   }
 }
 /* Manual Day override (Account > Theme); same rules as the media query above. */
@@ -573,6 +595,11 @@ body {
     0 14px 30px rgba(15, 40, 60, 0.2);
   --glass-input-bg: rgba(255, 255, 255, 0.95);
   --glass-input-border: rgba(10, 30, 45, 0.38);
+  --glass-nested-bg: rgba(10, 30, 45, 0.05);
+  --glass-nested-border: rgba(10, 30, 45, 0.16);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-glow-border: rgba(0, 118, 140, 0.55);
+  --glass-glow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 118, 140, 0.18), 0 6px 22px rgba(0, 118, 140, 0.18);
 }
 /* Write backdrop-filter WITHOUT a hand-written -webkit- twin: with both, the
    production CSS optimizer kept only the -webkit- one, so Chrome/Firefox/
@@ -585,6 +612,17 @@ body {
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-panel);
   box-shadow: var(--glass-shadow);
+}
+/* The one accent glow on a page: the primary module only (Today's matchup hero). Never on tiles, rows or lists. */
+.glass-surface--primary {
+  border-color: var(--glass-glow-border);
+  box-shadow: var(--glass-glow-shadow);
+}
+/* A row/chip nested inside glass: lighter tint + catch-light, NO backdrop-filter of its own (one blur per stack). */
+.glass-nested {
+  background: var(--glass-nested-bg);
+  border: 1px solid var(--glass-nested-border);
+  box-shadow: var(--glass-nested-shadow);
 }
 
 /* Companion to .glass-surface for text inputs and small controls — same
@@ -641,9 +679,10 @@ body {
      real backdrop-filter blur below (see the [style*=...] rule after this
      block) — true blur finally has a hook to reach every card without the
      shared card class this file's own earlier comment said didn't exist. */
-  --color-surface-primary: rgba(31, 34, 38, 0.6);
-  --color-surface-secondary: rgba(31, 34, 38, 0.6);
-  --color-surface-raised: rgba(61, 66, 72, 0.65);
+  /* 2026-12-03 glass tune: same lighter, cooler fill as --glass-bg (was 31/34/38 at 0.6 and 61/66/72 at 0.65). */
+  --color-surface-primary: rgba(40, 45, 53, 0.56);
+  --color-surface-secondary: rgba(40, 45, 53, 0.56);
+  --color-surface-raised: rgba(66, 73, 83, 0.6);
 }
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) body {
@@ -673,7 +712,7 @@ body {
 [style*="var(--color-surface-primary)"],
 [style*="var(--color-surface-secondary)"],
 [style*="var(--color-surface-raised)"] {
-  backdrop-filter: blur(10px) saturate(140%);
+  backdrop-filter: blur(10px) saturate(180%);
 }
 
 /* coridian_, 2026-10-18: "Add that moving background from signup to be
@@ -697,9 +736,56 @@ body {
   z-index: -1;
   pointer-events: none;
 }
+/* 2026-12-03 glass tune: the approved mockups add a soft cyan/indigo aurora (top, mid, lower) under the field lines. Pure radial
+   gradients (already soft, so no filter: blur raster cost), moved with transform only so they stay on the compositor. */
+.app-background-aurora {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  left: -10%;
+  right: -10%;
+  will-change: transform;
+}
+.app-background-aurora--top {
+  top: -20%;
+  height: 80%;
+  background:
+    radial-gradient(48% 55% at 28% 30%, rgba(34, 211, 238, 0.36), transparent 70%),
+    radial-gradient(46% 52% at 74% 22%, rgba(139, 147, 255, 0.38), transparent 70%);
+  animation: onboarding-aurora-drift 18s ease-in-out infinite;
+}
+.app-background-aurora--mid {
+  top: 30%;
+  left: -20%;
+  right: -20%;
+  height: 40%;
+  background:
+    radial-gradient(40% 60% at 25% 50%, rgba(139, 147, 255, 0.2), transparent 70%),
+    radial-gradient(40% 60% at 80% 50%, rgba(34, 211, 238, 0.18), transparent 70%);
+  animation: onboarding-aurora-drift 26s ease-in-out infinite;
+}
+.app-background-aurora--low {
+  bottom: -15%;
+  height: 55%;
+  background:
+    radial-gradient(50% 55% at 70% 60%, rgba(34, 211, 238, 0.28), transparent 70%),
+    radial-gradient(40% 50% at 20% 70%, rgba(139, 147, 255, 0.3), transparent 70%);
+  animation: onboarding-aurora-drift 22s ease-in-out infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-background-aurora { animation: none; }
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 150, 180, 0.14), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 230, 0.14), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--mid { display: none; }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 150, 180, 0.1), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 230, 0.1), transparent 70%); }
+}
+:where(:root[data-theme="light"]) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 150, 180, 0.14), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 230, 0.14), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--mid { display: none; }
+:where(:root[data-theme="light"]) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 150, 180, 0.1), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 230, 0.1), transparent 70%); }
 .app-background-field {
   inset: 0 0 0 -480px;
-  opacity: 0.4;
+  opacity: 0.55;
   background:
     repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
     repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
@@ -711,7 +797,7 @@ body {
   left: 0;
   width: 34%;
   height: 140%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 55%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.06) 55%, transparent);
   animation: onboarding-sweep 9s ease-in-out infinite;
 }
 /* Perf audit 2026-11: the viewport-sized field animates background-position (a repaint every frame) and the beam moves
@@ -2174,14 +2260,25 @@ a {
    MENU, light status-bar area) above the forced-dark landing. While the
    landing is mounted, body takes the same dark tokens. */
 body:has(.fd-landing-dark) {
-  --glass-bg: linear-gradient(165deg, rgba(50, 54, 60, 0.55), rgba(24, 26, 30, 0.78));
-  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(54, 60, 70, 0.56), rgba(18, 21, 26, 0.68));
+  --glass-border: rgba(255, 255, 255, 0.16);
   --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    inset 0 0 40px rgba(255, 255, 255, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 40px rgba(255, 255, 255, 0.04),
     0 20px 40px rgba(0, 0, 0, 0.35);
   --glass-input-bg: rgba(255, 255, 255, 0.08);
   --glass-input-border: rgba(255, 255, 255, 0.22);
+  --glass-nested-bg: rgba(255, 255, 255, 0.07);
+  --glass-nested-border: rgba(255, 255, 255, 0.12);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --glass-glow-border: rgba(103, 232, 249, 0.45);
+  --glass-glow-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 44px rgba(34, 211, 238, 0.09),
+    0 0 34px rgba(34, 211, 238, 0.24),
+    0 20px 40px rgba(0, 0, 0, 0.35);
   --color-bg: #000000;
   --color-shell: #000000;
   /* Glass surfaces, matching body's own override above — this block
@@ -2870,7 +2967,11 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 .onboarding-dot--active {
   box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent-strong) 80%, transparent);
 }
-.onboarding-footer > :last-child:not(:disabled) {
+/* The halo belongs to a LIVE primary button only. It used to hang on the last child, which is the disabled-reason wrapper span
+   (never :disabled), so a disabled Continue glowed cyan. */
+.onboarding-footer > button:last-child:not(:disabled),
+.onboarding-footer > a:last-child,
+.onboarding-footer > :last-child > button:not(:disabled) {
   box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent-strong) 45%, transparent);
 }
 .onboarding-slide > *,

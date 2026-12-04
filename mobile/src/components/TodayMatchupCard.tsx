@@ -114,16 +114,16 @@ export default function TodayMatchupCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { minHeight: BENTO_HERO_HEIGHT, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm },
+    card: { minHeight: BENTO_HERO_HEIGHT, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassGlowBorder, padding: 14, gap: spacing.sm, shadowColor: colors.glassGlowShadow, shadowOpacity: 0.24, shadowRadius: 17, shadowOffset: { width: 0, height: 0 }, elevation: 6 }, // the ONE accent-glow module (web .glass-surface--primary)
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     kicker: { fontSize: 12, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
     teams: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 4 },
     team: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'center' },
-    teamName: { fontSize: 16, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
+    teamName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
     record: { fontSize: 12.5, color: colors.textTertiary, minHeight: 16, textAlign: 'center' },
     center: { alignItems: 'center', gap: 6, paddingTop: 6, minHeight: 44, flexShrink: 0 },
     scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    score: { fontSize: 30, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    score: { fontSize: 28, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     vs: { fontSize: 14, fontWeight: '700', color: colors.textTertiary },
     caption: { fontSize: 12.5, color: colors.textTertiary },
     bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceSolid },

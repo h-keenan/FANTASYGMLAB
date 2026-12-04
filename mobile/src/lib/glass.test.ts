@@ -37,3 +37,19 @@ test('glass input fill and rim are translucent and distinct from the card rim', 
     assert.ok(parseRgba(tokens.glassInputBorder).a > 0);
   }
 });
+
+test('muted and secondary text stay AA on dark glass over the brightest ambient aurora (cyan/indigo bloom)', () => {
+  // AppBackground aurora peaks: cyan 0.30 and indigo 0.30 (+ overlap) over black.
+  for (const bg of ['#0a3f47', '#2a2c4d', '#1a4b5e']) {
+    const fill = compositeOver(darkGlass.glass, bg);
+    assert.ok(contrastRatio([0xa8, 0xad, 0xb7], fill) >= 4.5, `dark muted on aurora ${bg}`);
+    assert.ok(contrastRatio([0xe5, 0xe7, 0xeb], fill) >= 4.5, `dark secondary on aurora ${bg}`);
+  }
+});
+
+test('glow tokens exist in both themes', () => {
+  for (const tokens of [darkGlass, lightGlass]) {
+    assert.ok(parseRgba(tokens.glassGlowBorder).a >= 0.4);
+    assert.ok(parseRgba(tokens.glassHighlight).a > 0);
+  }
+});

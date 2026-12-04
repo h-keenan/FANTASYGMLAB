@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors } from '../theme';
@@ -28,6 +29,7 @@ export default function GlassCard({
   compact,
   padding,
   radius = 'lg',
+  primary,
   style,
   testID,
 }: {
@@ -36,13 +38,26 @@ export default function GlassCard({
   /** Overrides `compact`. Default md. */
   padding?: 'sm' | 'md' | 'lg';
   radius?: 'md' | 'lg';
+  /** The ONE accent-glow module of the screen (web `.glass-surface--primary`). Never on tiles, rows or lists. */
+  primary?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const pad = padding ?? (compact ? 'sm' : 'md');
-  return <View testID={testID} style={[styles.card, radius === 'md' && styles.radiusMd, styles[pad], style]}>{children}</View>;
+  return (
+    <View testID={testID} style={[styles.card, radius === 'md' && styles.radiusMd, primary && styles.primary, styles[pad], style]}>
+      {/* Top-edge catch-light: the first layer of web's --glass-bg (white 8% fading out by 34% of the height). */}
+      <LinearGradient
+        pointerEvents="none"
+        colors={[colors.glassHighlight, 'rgba(255,255,255,0)']}
+        locations={[0, 0.34]}
+        style={[styles.highlight, radius === 'md' && styles.radiusMd]}
+      />
+      {children}
+    </View>
+  );
 }
 
 function createStyles(colors: ThemeColors) {
@@ -54,6 +69,15 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
     },
     radiusMd: { borderRadius: radii.md },
+    highlight: { ...StyleSheet.absoluteFillObject, borderRadius: radii.lg },
+    primary: {
+      borderColor: colors.glassGlowBorder,
+      shadowColor: colors.glassGlowShadow,
+      shadowOpacity: 0.24,
+      shadowRadius: 17,
+      shadowOffset: { width: 0, height: 0 },
+      elevation: 6,
+    },
     sm: { padding: spacing.sm },
     md: { padding: spacing.md },
     lg: { padding: spacing.lg },

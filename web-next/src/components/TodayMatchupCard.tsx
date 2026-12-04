@@ -20,8 +20,8 @@ const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", w
 function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col items-center text-center" style={{ width: "100%" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
-      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} className="max-w-full flex-col gap-0.5 text-center text-base font-bold no-underline">
-        <span className="block max-w-full text-center [overflow-wrap:anywhere]" title={name}>{shown}</span>
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} className="max-w-full flex-col gap-0.5 text-center text-sm font-bold no-underline min-[420px]:text-base">
+        <span className="block max-w-full text-center [overflow-wrap:break-word] [text-wrap:balance] [hyphens:none]" title={name}>{shown}</span>
       </TeamNameLink>
       <span className="h-4 text-xs leading-4" style={{ color: "var(--color-text-muted)" }}>{record ?? ""}</span>
     </span>
@@ -46,7 +46,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const color = TONE[ring.tone];
   const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(" · ");
   return (
-    <section className="glass-surface flex flex-col gap-2 p-3.5" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
+    <section className="glass-surface glass-surface--primary flex flex-col gap-2 p-3.5" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
         <span className="truncate text-[0.6875rem] font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
@@ -67,9 +67,9 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         >
           {ring.mine != null ? (
             <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="today-matchup-score">
-              <span className="hero-numeral text-3xl font-extrabold leading-none">{ring.mine}</span>
+              <span className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl">{ring.mine}</span>
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <span className="hero-numeral text-3xl font-extrabold leading-none">{ring.theirs}</span>
+              <span className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl">{ring.theirs}</span>
             </span>
           ) : (
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">Score not available yet</span>
