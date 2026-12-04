@@ -921,3 +921,20 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-03T13:44:32Z,2026,13,7567,TB,RB,Inactive,IR,Shoulder,,,sleeper_live
 2026-12-03T13:44:32Z,2026,13,8150,LAR,RB,Active,,,,,sleeper_live
 2026-12-03T13:44:32Z,2026,13,8172,MIA,TE,Active,Questionable,Knee,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,12495,MIA,RB,Active,,,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,12545,NO,QB,Active,Out,Shoulder - AC Joint,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,13275,LAR,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,13286,SEA,RB,Active,Questionable,Knee,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,13320,ATL,WR,Active,Questionable,Hamstring,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,13404,KC,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,4039,SEA,WR,Active,Questionable,Hip,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,4144,GB,TE,Active,Questionable,Lower Back,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,421,LAR,QB,Active,Questionable,Shoulder,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,4227,KC,K,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,5846,PIT,WR,Active,Questionable,Groin,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,6770,CIN,QB,Active,,,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,6819,PIT,WR,Active,Questionable,Foot,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,7600,PIT,TE,Active,Questionable,Illness,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,7694,CAR,TE,Active,Questionable,Knee,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,8138,BUF,RB,Active,Questionable,Illness,,,sleeper_live
+2026-12-04T08:29:36Z,2026,13,8917,DAL,WR,Active,Questionable,Toe,,,sleeper_live
