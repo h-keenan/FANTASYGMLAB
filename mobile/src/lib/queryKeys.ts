@@ -85,6 +85,12 @@ export const queryKeys = {
   // Daily rating snapshots (PQV value chart) and the Trade Hub buy-low / sell-high list.
   playerRatingHistory: (playerId: string) =>
     [...userScopeKey(), 'player-rating-history', playerId] as const,
+  // 365-day history behind the Player Detail value trend (30 / 90 / 1Y are sliced on the device); separate from the 90-day PQV key.
+  playerRatingHistoryYear: (playerId: string) =>
+    [...userScopeKey(), 'player-rating-history-365', playerId] as const,
+  // Player Detail's next-game tile (the Schedule tab reads the same endpoint).
+  playerSchedule: (playerId: string) =>
+    [...userScopeKey(), 'player-schedule', playerId] as const,
   playerValueSignals: () => [...userScopeKey(), 'player-value-signals'] as const,
   // PortfolioScreen's cross-league GET /v1/portfolio — no per-league params
   // (the lens is server-defaulted), so this is a single flat key per user,

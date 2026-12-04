@@ -27,6 +27,10 @@ import MetricCard from '../components/MetricCard';
 const PercentileExplorerSheet = lazy(() => Promise.resolve(require('../components/PercentileExplorerSheet')));
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import PlayerHero from '../components/PlayerHero';
+import PlayerSectionRows from '../components/PlayerSectionRows';
+import PlayerStatTiles from '../components/PlayerStatTiles';
+import PlayerTrendCard from '../components/PlayerTrendCard';
+import { byeTile, last4Tile, nextGameTile, playerSections, ppgTile, usageTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
 import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
@@ -967,6 +971,18 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     queryFn: () => api.getPlayerQuickView(player.player_id),
     enabled: !isRestoring,
   });
+  // Value trend (stored daily rating snapshots, 365 days; the card slices 30 / 90 / 1Y) and the schedule behind the
+  // "next up" tile. Both are enrichment: a failure leaves the card's honest note / the bye-week tile.
+  const trendQuery = useQuery({
+    queryKey: queryKeys.playerRatingHistoryYear(player.player_id),
+    queryFn: () => api.getPlayerRatingHistory(player.player_id, 365),
+    enabled: !isRestoring,
+  });
+  const scheduleQuery = useQuery({
+    queryKey: queryKeys.playerSchedule(player.player_id),
+    queryFn: () => api.getPlayerSchedule(player.player_id),
+    enabled: !isRestoring,
+  });
   const stats: QuickViewStats | null = quickViewQuery.data?.stats ?? null;
   const model: QuickViewModel | null = quickViewQuery.data?.model ?? null;
   const bio: QuickViewBio | null = quickViewQuery.data?.bio ?? null;
@@ -1455,6 +1471,82 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   ) : null;
 
   let tabBarIndex: number | null = null;
+
+  // Value trend, the stat tiles and the compact rows sit between the hero and the tab bar, so the page leads with
+  // identity, value, trend and what to do, and the tabs below hold the deep detail.
+  {
+    const trend = trendQuery.data ?? null;
+    content.push(
+      <PlayerTrendCard
+        key="trend"
+        points={trend?.points ?? []}
+        status={trendQuery.isPending ? 'insufficient_history' : (trend?.status ?? 'unavailable')}
+        firstDate={trend?.first_date}
+        currentRating={overallRating}
+        name={player.name ?? 'Player'}
+      />,
+    );
+    if (!loading) {
+      const headline = headlineRows(stats ?? null, model?.usage_profile);
+      const ppgRow = headline.find((row) => row.label === 'PPR PPG');
+      const usageRow = headline.find((row) => row.label !== 'PPR PPG');
+      const identity = quickViewQuery.data?.identity ?? null;
+      const posForTiles = stats?.position ?? player.position ?? identity?.position ?? null;
+      const tiles = [
+        ppgTile({ value: ppgRow?.value, percentile: ppgRow?.percentile, position: posForTiles, season: season?.season ?? null }),
+        usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: posForTiles } : null),
+        last4Tile(model?.usage_trend ?? null),
+        nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
+      ].filter((tile): tile is PlayerTile => tile !== null);
+      content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
+      const sections = playerSections({
+        tier: player.tier,
+        opportunityLabel: player.opportunity_label,
+        decisionFit: model?.decision_fit_narrative,
+        availabilityLabel: identity?.availability?.unavailable ? 'Out' : null,
+        age: player.age ?? identity?.age ?? null,
+        position: player.position ?? identity?.position ?? null,
+        primeLabel: primeWindowLabel(stats?.prime_window ?? null),
+        contract: bio?.contract_status || null,
+        score: player.score ?? identity?.value_score ?? null,
+        overallRank: rank.overall_rank,
+        positionRank: rank.position_rank,
+      });
+      content.push(
+        <PlayerSectionRows
+          key="sections"
+          sections={sections}
+          bodies={{
+            scouting: model?.decision_fit_narrative ? (
+              <AppText style={styles.notice}>{model.decision_fit_narrative}</AppText>
+            ) : (
+              <AppText style={styles.notice}>No scouting read for this player yet.</AppText>
+            ),
+            news: (
+              <PlayerNewsSection
+                playerId={player.player_id}
+                availability={quickViewQuery.data?.identity?.availability ?? null}
+              />
+            ),
+            contract: (
+              <AppText style={styles.notice}>
+                {[
+                  player.age != null ? `Age ${player.age}` : null,
+                  primeWindowLabel(stats?.prime_window ?? null),
+                  bio?.years_in_league ? `Experience: ${bio.years_in_league}` : null,
+                  bio?.draft_capital ? `Draft capital: ${bio.draft_capital}` : null,
+                  bio?.contract_status ? `Contract: ${bio.contract_status}` : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n') || 'No contract or age details for this player yet.'}
+              </AppText>
+            ),
+            trade: model ? <SubRatingRow ratings={playerSubRatings(model)} /> : <AppText style={styles.notice}>No model breakdown available for this player yet.</AppText>,
+          }}
+        />,
+      );
+    }
+  }
 
   if (loading) {
     // No tab bar exists yet during the initial fetch, so there's nothing

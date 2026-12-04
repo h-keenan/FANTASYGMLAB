@@ -16679,6 +16679,49 @@ def test_public_dynasty_values_rejects_unknown_format_and_empty_data(monkeypatch
         assert client.get("/v1/public/dynasty-values?format=1qb").status_code == 503
 
 
+def test_public_player_rating_history_is_anonymous_and_real_days_only(monkeypatch):
+    """The public player page's trend chart: no auth, the stored snapshots only, a short history is reported as short."""
+    from datetime import date, timedelta
+
+    from services import mobile_api_service
+
+    client = _client(monkeypatch)
+    today = date.today()
+    rows = [
+        {"player_id": "9001", "snapshot_date": (today - timedelta(days=d)).isoformat(), "overall_rating": r}
+        for d, r in ((40, 80), (10, 83), (1, 85))
+    ]
+    configured = type("C", (), {"configured": True})()
+    with patch.object(mobile_api_service.player_rating_history, "load_rating_snapshot_config", return_value=configured), patch.object(
+        mobile_api_service.player_rating_history, "fetch_rating_history", return_value=rows
+    ):
+        response = client.get("/v1/public/players/9001/rating-history?days=365")
+        assert response.status_code == 200
+        assert "public" in response.headers["cache-control"]
+        body = response.json()
+        assert body["status"] == "ok"
+        assert [p["rating"] for p in body["points"]] == [80, 83, 85]
+        assert body["window_days"] == 365
+        # a 30 day window drops the 40 day old snapshot rather than padding anything
+        short = client.get("/v1/public/players/9001/rating-history?days=30").json()
+        assert [p["rating"] for p in short["points"]] == [83, 85]
+    with patch.object(mobile_api_service.player_rating_history, "load_rating_snapshot_config", return_value=configured), patch.object(
+        mobile_api_service.player_rating_history, "fetch_rating_history", return_value=rows[:1]
+    ):
+        assert client.get("/v1/public/players/9001/rating-history").json()["status"] == "insufficient_history"
+    assert client.get("/v1/public/players/9001/rating-history?days=3").status_code == 422
+
+
+def test_public_player_rating_history_unconfigured_storage_is_unavailable(monkeypatch):
+    from services import mobile_api_service
+
+    client = _client(monkeypatch)
+    unconfigured = type("C", (), {"configured": False})()
+    with patch.object(mobile_api_service.player_rating_history, "load_rating_snapshot_config", return_value=unconfigured):
+        body = client.get("/v1/public/players/9001/rating-history").json()
+    assert body["status"] == "unavailable" and body["points"] == []
+
+
 def test_public_playoff_sos_route_is_anonymous_and_trimmed(monkeypatch):
     from modules import public_playoff_sos
 

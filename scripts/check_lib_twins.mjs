@@ -37,6 +37,7 @@ export const IDENTICAL = [
   "compactModule.ts",
   "playerDepthInjury.ts",
   "playerTap.ts",
+  "playerPage.ts",
   "swipeTabs.ts",
   "commissionerLineups.ts",
   "statusHeader.ts",

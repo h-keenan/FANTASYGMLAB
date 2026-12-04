@@ -1071,6 +1071,161 @@ a {
   font-size: var(--text-body-lg);
 }
 
+.value-ring--xl {
+  width: 6.5rem;
+  height: 6.5rem;
+}
+.value-ring--xl::after {
+  inset: 0.6rem;
+}
+.value-ring--xl .value-ring-value {
+  font-size: var(--text-display);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Player page (hero, value trend, stat tiles, compact rows): shared by    */
+/* the public SEO player page and the in-app profile (components/player/). */
+/* Phone: one column. From 1024: hero + chart + rows 8/12, tiles + actions  */
+/* rail 4/12.                                                              */
+/* ---------------------------------------------------------------------- */
+.pp-layout {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  width: 100%;
+}
+.pp-main,
+.pp-rail,
+.pp-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--page-gap);
+  min-width: 0;
+}
+@media (min-width: 1024px) {
+  .pp-layout {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    align-items: start;
+  }
+  .pp-main {
+    grid-column: 1 / span 8;
+    grid-row: 1;
+  }
+  .pp-rows {
+    grid-column: 1 / span 8;
+    grid-row: 2;
+  }
+  .pp-rail {
+    grid-column: 9 / span 4;
+    grid-row: 1 / span 2;
+    position: sticky;
+    top: var(--space-md);
+  }
+}
+.page-shell.pp-wide {
+  max-width: var(--content-max);
+}
+.pp-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-md);
+  align-items: center;
+  padding: var(--space-md);
+}
+.pp-hero-id {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+.pp-hero-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+  align-items: center;
+}
+.pp-hero-nums {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--glass-nested-border);
+}
+.pp-hero-nums-rank {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.pp-hero-nums-extra {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+}
+@media (min-width: 1024px) {
+  .pp-hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: var(--space-lg);
+    gap: var(--space-lg);
+  }
+  .pp-hero-nums {
+    grid-column: auto;
+    border-top: 0;
+    padding-top: 0;
+  }
+}
+.pp-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-sm);
+}
+.pp-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-panel);
+}
+.pp-tile-value {
+  font-size: var(--text-display);
+  line-height: 1.1;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+/* A word value ("Generational") steps down one ramp step instead of breaking mid-word. */
+.pp-tile-value--long {
+  font-size: var(--text-title);
+  line-height: 1.2;
+}
+.pp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+.pp-actions > * {
+  flex: 1 1 8rem;
+}
+.pp-actions > .pp-action-primary {
+  flex-basis: 100%;
+}
+.pp-trend-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.pp-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
 /* ---------------------------------------------------------------------- */
 /* Trade Hub lean bar — ports modules/trade_visual_language.py's           */
 /* value_edge_lean_bar_html: a center-anchored "who has the edge" bar,     */

@@ -90,7 +90,7 @@ describe("PlayerValueHistory", () => {
       points: [{ date: "2026-10-01", rating: 60 }],
     });
     render(<PlayerValueHistory playerId="10" />);
-    await waitFor(() => expect(screen.getByText(/started Oct 1/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText(/starts Oct 1/)).toBeTruthy());
     expect(screen.queryByTestId("chart")).toBeNull();
   });
 });

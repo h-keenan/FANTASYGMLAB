@@ -10,10 +10,18 @@ import { type UsageProfile,
   type QuickViewResponse,
   type QuickViewStats,
   type RankedPlayer,
+  type ScheduleResponse,
 } from "@/lib/api";
 import { AwardsStrip, BioGrid, StatGroup, SubRatingRow } from "@/components/PlayerQuickView";
 import { PillRow } from "@/components/PillRow";
-import { DecisionFitCard, PlayerHeroHeader } from "@/components/PlayerHeroHeader";
+import { DecisionFitCard } from "@/components/PlayerHeroHeader";
+import { PlayerHeroPanel } from "@/components/player/PlayerHeroPanel";
+import { PlayerSectionRows } from "@/components/player/PlayerSectionRows";
+import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
+import { PlayerTrendLive } from "@/components/player/PlayerTrendLive";
+import { TapForWhy } from "@/components/ui/TapForWhy";
+import { PlayerBadge } from "@/components/ui/PlayerBadge";
+import { byeTile, last4Tile, nextGameTile, playerSections, ppgTile, primeWindowLabel, usageTile, type PlayerTile } from "@/lib/playerPage";
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
@@ -162,6 +170,7 @@ export function PlayerProfileContent({
   const [detail, setDetail] = useState<QuickViewResponse | null>(null);
   const [awards, setAwards] = useState<PlayerAward[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [schedule, setSchedule] = useState<{ id: string; data: ScheduleResponse | null } | null>(null);
   const [tab, setTab] = useState<ProfileTab>(initialTab);
   // Which player `detail`/`awards` actually belong to — compared against
   // player.player_id below to derive "still loading" without a second
@@ -180,6 +189,15 @@ export function PlayerProfileContent({
         if (!cancelled) setAwards(awardsResponse.ok ? awardsResponse.awards : []);
       })
       .catch(() => {});
+    // The next game tile reads the same schedule the Schedule tab does; best-effort (the tile falls back to the bye week).
+    api
+      .getPlayerSchedule(player.player_id)
+      .then((data) => {
+        if (!cancelled) setSchedule({ id: player.player_id, data });
+      })
+      .catch(() => {
+        if (!cancelled) setSchedule({ id: player.player_id, data: null });
+      });
     api
       .getPlayerQuickView(player.player_id)
       .then((quickView) => {
@@ -208,105 +226,162 @@ export function PlayerProfileContent({
   const overallRating = player.overall_rating ?? stats?.overall_rating ?? null;
   const name = player.name || `Player ${player.player_id}`;
 
+  const identity = detail?.identity ?? null;
+  const position = player.position || identity?.position || null;
+  const headline = headlineRows(stats, model?.usage_profile);
+  const ppgRow = headline.find((row) => row.label === "PPR PPG");
+  const usageRow = headline.find((row) => row.label !== "PPR PPG");
+  const season = stats?.seasons[0] ?? null;
+  const weeks = schedule?.id === player.player_id ? (schedule.data?.weeks ?? null) : null;
+  const tiles: PlayerTile[] = [
+    ppgTile({ value: ppgRow?.value, percentile: ppgRow?.percentile, position: stats?.position ?? position, season: season?.season ?? null }),
+    usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: stats?.position ?? position } : null),
+    last4Tile(model?.usage_trend ?? null),
+    nextGameTile(weeks, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
+  ].filter((tile): tile is PlayerTile => tile !== null);
+  const rookie = rookieBadge(bio);
+  const primeLabel = primeWindowLabel(stats?.prime_window as { start_age?: unknown; end_age?: unknown; status?: unknown } | null | undefined);
+  const mismatch = tierOpportunityMismatchCaption(player.tier, player.opportunity_label);
+  const sections = playerSections({
+    tier: player.tier,
+    opportunityLabel: player.opportunity_label,
+    decisionFit: model?.decision_fit_narrative,
+    availabilityLabel: injury.label || null,
+    age: player.age ?? identity?.age ?? null,
+    position,
+    primeLabel,
+    contract: bio?.contract_status || null,
+    score: player.score ?? identity?.value_score ?? null,
+    overallRank: player.overall_rank,
+    positionRank: player.position_rank,
+  });
+
   return (
-    <main className="page-shell">
-      <PlayerHeroHeader
-        playerId={player.player_id}
-        name={name}
-        nameId="profile-name"
-        headingLevel={1}
-        contextLabel={leagueName}
-        position={player.position || detail?.identity?.position}
-        team={player.team || detail?.identity?.team}
-        age={player.age ?? detail?.identity?.age ?? null}
-        tier={player.tier}
-        score={player.score ?? detail?.identity?.value_score ?? null}
-        valueNote={detail?.identity?.value_note}
-        byeWeek={detail?.identity?.bye_week ?? null}
-        onByeThisWeek={detail?.identity?.on_bye_this_week ?? false}
-        unavailable={detail?.identity?.availability?.unavailable ?? false}
-        loadingIdentity={loading}
-        overallRating={overallRating}
-        overallRank={player.overall_rank}
-        positionRank={player.position_rank}
-        usageTrend={model?.usage_trend ?? null}
-        usageLoading={loading}
-        usageLocked={model?.usage_profile?.gated === true}
-        depthChartNote={model?.depth_chart_note}
-        rookie={rookieBadge(bio)}
-      />
-
-      <div className="pqv-signal-row">
-        {player.opportunity_label ? <ToneBadge label={player.opportunity_label} color={OPPORTUNITY_TONE_COLOR[opportunityLabelTone(player.opportunity_label)]} size="xs" /> : null}
-        {injury.label ? <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span> : null}
-      </div>
-      {tierOpportunityMismatchCaption(player.tier, player.opportunity_label) ? (
-        <p className="pqv-tier-mismatch-note">
-          {tierOpportunityMismatchCaption(player.tier, player.opportunity_label)}
-        </p>
-      ) : null}
-
-      <div className="pqv-body">
-        {loading ? (
-          <SkeletonText label="player profile" lines={5} />
-        ) : loadError ? (
-          <p className="pqv-status-text" role="alert">
-            Couldn&apos;t load this player&apos;s profile right now.
-          </p>
-        ) : (
-          <>
-            {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
-
-            <PillRow
-              options={PROFILE_TABS.map((option) => ({ label: option.label, value: option.value, glyph: option.glyph }))}
-              active={tab}
-              onSelect={(value) => setTab(value as ProfileTab)}
-              variant="scroll"
-            />
-
-            <div className="flex flex-col gap-4">
-              {tab === "stats" ? (
-                <ExplorerLeagueProvider leagueId={leagueId}>
-                  <StatsTab stats={stats} playerId={player.player_id} usageProfile={model?.usage_profile} />
-                </ExplorerLeagueProvider>
+    <main className="page-shell pp-wide">
+      <div className="pp-layout">
+        <div className="pp-main">
+          <PlayerHeroPanel
+            playerId={player.player_id}
+            name={name}
+            nameId="profile-name"
+            headingLevel={1}
+            kicker={leagueName}
+            position={position}
+            team={player.team || identity?.team || (loading ? "—" : "FA")}
+            age={player.age ?? identity?.age ?? null}
+            tier={player.tier}
+            sub={player.tier ? `${player.tier} tier` : null}
+            rating={overallRating}
+            positionRank={player.position_rank}
+            overallRank={player.overall_rank}
+            valueScore={player.score ?? identity?.value_score ?? null}
+            valueLabel="Value"
+            wrapRing={(ring) => (
+              <TapForWhy metric="ovr" variant="tile" spoken={`Player score ${overallRating}`}>
+                {ring}
+              </TapForWhy>
+            )}
+            wrapValue={(value) => (
+              <TapForWhy metric="value" variant="tile" spoken="Value">
+                <span className="flex flex-col items-end">{value}</span>
+              </TapForWhy>
+            )}
+          >
+            <div className="pqv-signal-row" data-testid="player-signals">
+              {rookie ? (
+                <span data-testid="pqv-rookie-badge" title={rookie.detail ?? undefined}>
+                  <PlayerBadge kind="rookie" detail={rookie.detail} />
+                </span>
               ) : null}
-              {tab === "trends" ? (
-                <PlayerTrendsPanel playerId={player.player_id} name={name} gradientId="profile-weekly-fill" />
-              ) : null}
-              {tab === "schedule" ? <PlayerScheduleTab playerId={player.player_id} /> : null}
-              {tab === "career" ? <PlayerCareerTab playerId={player.player_id} /> : null}
-              {tab === "news" ? (
-                <PlayerNewsTab playerId={player.player_id} availability={detail?.identity?.availability ?? null} />
-              ) : null}
-              {tab === "model" ? (
-                model ? (
-                  <SubRatingRow model={model} />
-                ) : (
-                  <p className="pqv-status-text">No model breakdown available for this player yet.</p>
-                )
-              ) : null}
+              {identity?.on_bye_this_week && !identity?.availability?.unavailable ? <ToneBadge label="On bye this week" color="var(--color-warning)" /> : null}
+              {player.opportunity_label ? <ToneBadge label={player.opportunity_label} color={OPPORTUNITY_TONE_COLOR[opportunityLabelTone(player.opportunity_label)]} size="xs" /> : null}
+              {injury.label ? <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span> : null}
             </div>
+          </PlayerHeroPanel>
+          <PlayerTrendLive playerId={player.player_id} name={name} currentRating={overallRating} />
+        </div>
 
-            {awards.length > 0 ? <AwardsStrip awards={awards} /> : null}
-            {bio ? <BioGrid bio={bio} /> : null}
-          </>
-        )}
-      </div>
+        <div className="pp-rail">
+          <PlayerStatTiles tiles={tiles} />
+          <div className="pqv-actions" data-testid="player-actions">
+            <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" />
+            <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
+            <a
+              className="pqv-action-link"
+              href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
+            >
+              Compare this player
+            </a>
+          </div>
+        </div>
 
-      <div className="pqv-actions">
-        <PlayerLeagueActions
-          leagueId={leagueId}
-          leagueName={leagueName}
-          playerId={player.player_id}
-          sourceSurface="player_profile"
-        />
-        <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
-        <a
-          className="pqv-action-link"
-          href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
-        >
-          Compare this player
-        </a>
+        <div className="pp-rows">
+          <div className="pqv-body">
+            {loading ? (
+              <SkeletonText label="player profile" lines={5} />
+            ) : loadError ? (
+              <p className="pqv-status-text" role="alert">
+                Couldn&apos;t load this player&apos;s profile right now.
+              </p>
+            ) : (
+              <>
+                <PlayerSectionRows
+                  idPrefix="profile"
+                  sections={sections}
+                  bodies={{
+                    scouting: (
+                      <div className="flex flex-col gap-3">
+                        {model?.decision_fit_narrative ? <DecisionFitCard narrative={model.decision_fit_narrative} /> : null}
+                        {model?.depth_chart_note ? <p className="pqv-tier-mismatch-note">{model.depth_chart_note}</p> : null}
+                        {mismatch ? <p className="pqv-tier-mismatch-note">{mismatch}</p> : null}
+                        {!model?.decision_fit_narrative && !model?.depth_chart_note && !mismatch ? (
+                          <p className="pqv-status-text">No scouting read for this player yet.</p>
+                        ) : null}
+                      </div>
+                    ),
+                    news: <PlayerNewsTab playerId={player.player_id} availability={identity?.availability ?? null} />,
+                    contract: (
+                      <ul className="flex flex-col gap-1 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+                        {(player.age ?? identity?.age) != null ? <li>Age {player.age ?? identity?.age}</li> : null}
+                        {primeLabel ? <li>{primeLabel}</li> : null}
+                        {bio?.years_in_league ? <li>Experience: {bio.years_in_league}</li> : null}
+                        {bio?.draft_capital ? <li>Draft capital: {bio.draft_capital}</li> : null}
+                        {bio?.contract_status ? <li>Contract: {bio.contract_status}</li> : null}
+                        {(player.age ?? identity?.age) == null && !primeLabel && !bio?.years_in_league && !bio?.contract_status ? <li>No contract or age details for this player yet.</li> : null}
+                      </ul>
+                    ),
+                    trade: model ? <SubRatingRow model={model} /> : <p className="pqv-status-text">No model breakdown available for this player yet.</p>,
+                  }}
+                />
+
+                <PillRow
+                  options={PROFILE_TABS.map((option) => ({ label: option.label, value: option.value, glyph: option.glyph }))}
+                  active={tab}
+                  onSelect={(value) => setTab(value as ProfileTab)}
+                  variant="scroll"
+                />
+
+                <div className="flex flex-col gap-4">
+                  {tab === "stats" ? (
+                    <ExplorerLeagueProvider leagueId={leagueId}>
+                      <StatsTab stats={stats} playerId={player.player_id} usageProfile={model?.usage_profile} />
+                    </ExplorerLeagueProvider>
+                  ) : null}
+                  {tab === "trends" ? <PlayerTrendsPanel playerId={player.player_id} name={name} gradientId="profile-weekly-fill" /> : null}
+                  {tab === "schedule" ? <PlayerScheduleTab playerId={player.player_id} /> : null}
+                  {tab === "career" ? <PlayerCareerTab playerId={player.player_id} /> : null}
+                  {tab === "news" ? <PlayerNewsTab playerId={player.player_id} availability={identity?.availability ?? null} /> : null}
+                  {tab === "model" ? (
+                    model ? <SubRatingRow model={model} /> : <p className="pqv-status-text">No model breakdown available for this player yet.</p>
+                  ) : null}
+                </div>
+
+                {awards.length > 0 ? <AwardsStrip awards={awards} /> : null}
+                {bio ? <BioGrid bio={bio} /> : null}
+              </>
+            )}
+          </div>
+        </div>
       </div>
       <ValuesCredit />
     </main>

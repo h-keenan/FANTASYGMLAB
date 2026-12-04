@@ -9,7 +9,7 @@ type RingStyle = CSSProperties & { "--value-ring-pct"?: number; "--value-ring-to
  * scale such as a player's OVR, an explicit `tint`. Confidence is NOT a ring:
  * it is always the segmented ConfidenceMeter.
  *
- * Sizes by diameter: xs 1.65rem, sm 2.5rem, md 3.25rem, lg 4.5rem (default).
+ * Sizes by diameter: xs 1.65rem, sm 2.5rem, md 3.25rem, lg 4.5rem (default), xl 6.5rem (player page hero).
  */
 export function ValueRing({
   percent,
@@ -27,7 +27,7 @@ export function ValueRing({
   /** The text inside the ring (e.g. "72" or "—"). */
   display: string;
   ariaLabel: string;
-  size?: "xs" | "sm" | "md" | "lg";
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
 }) {
   return (
     <span

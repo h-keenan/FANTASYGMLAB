@@ -117,3 +117,48 @@ export function formatUpdated(iso: string): string {
   if (Number.isNaN(date.getTime())) return iso.slice(0, 10);
   return date.toISOString().slice(0, 10);
 }
+
+/** The stored daily 0-99 rating snapshots for one player (GET /v1/public/players/{id}/rating-history). */
+export interface PublicRatingHistory {
+  status: "ok" | "insufficient_history" | "unavailable";
+  points: { date: string; rating: number }[];
+  first_date: string | null;
+  current_rating: number | null;
+}
+
+export function parseRatingHistory(value: unknown): PublicRatingHistory | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const status = v.status === "ok" || v.status === "insufficient_history" || v.status === "unavailable" ? v.status : null;
+  if (!status || !Array.isArray(v.points)) return null;
+  const points = v.points
+    .filter((p): p is { date: string; rating: number } => !!p && typeof (p as { date?: unknown }).date === "string" && typeof (p as { rating?: unknown }).rating === "number")
+    .map((p) => ({ date: p.date, rating: p.rating }));
+  return {
+    status,
+    points,
+    first_date: typeof v.first_date === "string" ? v.first_date : (points[0]?.date ?? null),
+    current_rating: typeof v.current_rating === "number" ? v.current_rating : (points[points.length - 1]?.rating ?? null),
+  };
+}
+
+/**
+ * Real stored history only. Unlike the board fetch this never throws: a missing or failing history must not take the
+ * page down, it just renders the honest "history not available" note (null).
+ */
+export async function fetchPublicRatingHistory(playerId: string): Promise<PublicRatingHistory | null> {
+  for (const base of apiBases()) {
+    try {
+      const response = await fetch(`${base}/v1/public/players/${encodeURIComponent(playerId)}/rating-history?days=365`, {
+        next: { revalidate: SEO_REVALIDATE_SECONDS },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) continue;
+      const parsed = parseRatingHistory(await response.json());
+      if (parsed) return parsed;
+    } catch {
+      /* try the next base, then give up quietly */
+    }
+  }
+  return null;
+}
