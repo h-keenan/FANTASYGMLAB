@@ -10,6 +10,8 @@ import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
+import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
+import { buildTopMovesRail } from "@/lib/todayRail";
 import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
@@ -215,6 +217,13 @@ export function DashboardContent({
       ) : matchupLine ? (
         <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
       ) : null}
+
+      {/* Desktop (1024+): the Top-moves rail beside the hero; phones and tablets get the same decisions in the tiles below (CSS .today-rail). */}
+      {queuePending || !settled ? (
+        <TodayTopMovesRailSkeleton />
+      ) : (
+        <TodayTopMovesRail rows={buildTopMovesRail(overview, shownMove)} leagueId={leagueId} leagueName={leagueName} tradeHref={ideaHref} userId={alerts.userId} solo={!matchupLine} />
+      )}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). */}

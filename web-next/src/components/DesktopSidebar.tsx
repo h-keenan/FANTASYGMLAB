@@ -17,6 +17,7 @@ import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { useIsPro } from "@/lib/useIsPro";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { PAGE_TAB_FAMILIES, pageTabForSegment } from "@/lib/pageFamilies";
 
 /**
  * Desktop-width persistent left nav — coridian_, 2026-10-17: "desktop side
@@ -48,6 +49,21 @@ export function DesktopSidebar() {
     window.addEventListener(SAMPLE_ACTIVE_EVENT, onActive);
     return () => window.removeEventListener(SAMPLE_ACTIVE_EVENT, onActive);
   }, [sample]);
+
+  // From 1024 the page-family tab strips (Trades / Team / League) step aside because this nav owns section navigation. A family
+  // tab the sidebar has no entry of its own for (Trade Hub's Finder / Grade a trade / History) is listed under its family's first
+  // destination while you are inside that family, so nothing the strip offered is lost.
+  const sidebarKeys = new Set([...coreLeagueDestinations, ...gmToolsDestinations].map((d) => d.key));
+  const currentFamily = pageTabForSegment(pathname?.split("/")[1])?.family ?? null;
+  const familyExtras: Record<string, { label: string; path: string; segment: string }[]> = {};
+  if (leagueId && currentFamily) {
+    const family = PAGE_TAB_FAMILIES.find((f) => f.key === currentFamily.key);
+    const host = family?.tabs.find((t) => sidebarKeys.has(t.segment));
+    const missing = family?.tabs.filter((t) => !sidebarKeys.has(t.segment)) ?? [];
+    if (host && missing.length > 0) {
+      familyExtras[host.segment] = missing.map((t) => ({ label: t.label, segment: t.segment, path: `/${t.segment}/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}` }));
+    }
+  }
 
   // Gate on hydration: the session resolves client-side and can land before this Suspense boundary hydrates (React #418).
   if (!hydrated || (!session && !signedOutSidebarPath(pathname))) return null;
@@ -89,7 +105,7 @@ export function DesktopSidebar() {
               onClick={() => window.dispatchEvent(new CustomEvent(SAMPLE_SELECT_EVENT, { detail: tab.value }))}
               aria-current={sampleActive === tab.value ? "page" : undefined}
               className="flex items-center gap-2.5 px-1 py-2 text-left"
-              style={{ background: sampleActive === tab.value ? "var(--color-surface-raised)" : "transparent" }}
+              style={{ background: sampleActive === tab.value ? "var(--color-accent-soft)" : "transparent", boxShadow: sampleActive === tab.value ? "inset 3px 0 0 var(--color-accent)" : undefined }}
             >
               <span className="text-sm font-bold" style={{ color: sampleActive === tab.value ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>
                 {tab.label}
@@ -101,7 +117,7 @@ export function DesktopSidebar() {
           </Link>
         </div>
       ) : leagueId ? (
-        <SidebarSection label={leagueName || "League"} destinations={coreLeagueDestinations} pathname={pathname} showPro={showProMarkers} />
+        <SidebarSection label={leagueName || "League"} destinations={coreLeagueDestinations} pathname={pathname} showPro={showProMarkers} extras={familyExtras} />
       ) : !session ? (
         <Link href={SAMPLE_PATH} className="px-1 py-2 text-sm font-bold" style={{ color: "var(--color-accent)" }}>
           {SAMPLE_LEAGUE_NAME}
@@ -113,7 +129,7 @@ export function DesktopSidebar() {
       )}
 
       {leagueId ? (
-        <SidebarSection label="GM Tools" destinations={gmToolsDestinations} pathname={pathname} showPro={showProMarkers} />
+        <SidebarSection label="GM Tools" destinations={gmToolsDestinations} pathname={pathname} showPro={showProMarkers} extras={familyExtras} />
       ) : null}
 
       <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(generalDestinations) : generalDestinations} pathname={pathname} showPro={showProMarkers} />
@@ -133,11 +149,14 @@ function SidebarSection({
   destinations,
   pathname,
   showPro = false,
+  extras = {},
 }: {
   label: string;
   destinations: NavDestination[];
   pathname: string | null;
   showPro?: boolean;
+  /** Family tabs with no destination of their own, by the destination key they hang under. */
+  extras?: Record<string, { label: string; path: string; segment: string }[]>;
 }) {
   return (
     <div className="flex flex-col gap-1">
@@ -153,26 +172,45 @@ function SidebarSection({
           // carries it, so an exact-string match would always miss.
           const destinationPath = destination.path.split(/[?#]/)[0];
           const active = pathname === destinationPath;
+          const sub = (destination.key ? extras[destination.key] : undefined) ?? [];
           return (
-            <Link
-              key={destination.path}
-              href={destination.path}
-              className="flex items-center gap-2.5 px-1 py-2"
-              style={{
-                background: active ? "var(--color-surface-raised)" : "transparent",
-              }}
-            >
-              <span className="shrink-0" style={{ color: destination.color }}>
-                <NavDestinationGlyph name={destination.glyph} size={18} />
-              </span>
-              <span
-                className="text-sm font-bold truncate"
-                style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}
+            <div key={destination.path} className="flex flex-col">
+              <Link
+                href={destination.path}
+                aria-current={active ? "page" : undefined}
+                className="flex items-center gap-2.5 px-1 py-2"
+                style={{
+                  background: active ? "var(--color-accent-soft)" : "transparent",
+                  boxShadow: active ? "inset 3px 0 0 var(--color-accent)" : undefined,
+                }}
               >
-                {destination.label}
-              </span>
-              {showPro && destination.pro ? <NavProMarker /> : null}
-            </Link>
+                <span className="shrink-0" style={{ color: destination.color }}>
+                  <NavDestinationGlyph name={destination.glyph} size={18} />
+                </span>
+                <span
+                  className="text-sm font-bold truncate"
+                  style={{ color: active ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}
+                >
+                  {destination.label}
+                </span>
+                {showPro && destination.pro ? <NavProMarker /> : null}
+              </Link>
+              {sub.map((item) => {
+                const subActive = Boolean(pathname?.startsWith(`/${item.segment}/`));
+                return (
+                  <Link
+                    key={item.path}
+                    href={item.path}
+                    aria-current={subActive ? "page" : undefined}
+                    data-testid="sidebar-family-tab"
+                    className="flex items-center py-2 pl-9 pr-1"
+                    style={{ background: subActive ? "var(--color-accent-soft)" : "transparent", boxShadow: subActive ? "inset 3px 0 0 var(--color-accent)" : undefined }}
+                  >
+                    <span className="text-sm font-bold truncate" style={{ color: subActive ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
           );
         })}
       </div>

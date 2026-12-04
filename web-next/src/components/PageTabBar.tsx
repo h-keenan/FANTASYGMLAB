@@ -43,7 +43,7 @@ export function PageTabBar({
   const { barPresent } = usePillState();
   if (barPresent) return null;
   const options = ctx.tabs.map((tab) => ({ label: tab.label, value: tab.key, glyph: tab.glyph as TabIconName, count: tab.badge, href: tab.href as string }));
-  return <PillRow glass sticky variant="scroll" ariaLabel={def.label} options={options} active={activePageTab(def, active)} />;
+  return <PillRow glass sticky className="lg:hidden" variant="scroll" ariaLabel={def.label} options={options} active={activePageTab(def, active)} />;
 }
 
 /** The loading silhouette of `PageTabBar` (same count of tabs as the family, phone-hidden like the real strip). */

@@ -216,7 +216,7 @@ export function SampleLeagueContent() {
         {/* Phone: one column. From lg: the view on the left, a sticky rail on the right with the one way to get the real thing. The Today view fills the whole width instead (it is the 2 / 3 / 4-column bento; the sidebar and banner carry the connect link). */}
         <div className={tab === "dashboard" ? "sample-grid sample-grid-solo" : "sample-grid"}>
           <div className="flex min-w-0 flex-col gap-[var(--page-gap)]">
-            <div className="sticky z-20 max-md:hidden" style={{ top: "3.25rem" }} data-testid="sample-tab-strip">
+            <div className="sticky z-20 max-md:hidden lg:hidden" style={{ top: "3.25rem" }} data-testid="sample-tab-strip">
               <PillRow
                 glass
                 variant="scroll"

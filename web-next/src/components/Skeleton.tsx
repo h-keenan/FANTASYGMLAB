@@ -124,7 +124,7 @@ export function SkeletonHeader({ subtitle = true }: { subtitle?: boolean }) {
  */
 export function SkeletonTabs({ count = 4 }: { count?: number }) {
   return (
-    <div className="glass-surface flex items-center gap-2 overflow-hidden p-1.5 max-md:hidden" style={{ minHeight: "var(--touch-target-min)", borderRadius: "var(--radius-pill)" }} aria-hidden="true" data-testid="skeleton-tabs">
+    <div className="glass-surface flex items-center gap-2 overflow-hidden p-1.5 max-md:hidden lg:hidden" style={{ minHeight: "var(--touch-target-min)", borderRadius: "var(--radius-pill)" }} aria-hidden="true" data-testid="skeleton-tabs">
       {Array.from({ length: count }, (_, index) => (
         <SkeletonBlock key={index} height={32} radius="var(--radius-pill)" style={{ flex: 1, minWidth: 0 }} />
       ))}

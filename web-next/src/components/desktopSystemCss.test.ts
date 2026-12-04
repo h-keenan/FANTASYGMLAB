@@ -30,26 +30,36 @@ describe("desktop system CSS contract", () => {
     expect(css).toMatch(/@media \(min-width: 1024px\) \{\s*:root \{ --page-gutter: 32px; --page-gap: 20px; \}/);
   });
 
-  it("reflows the Today bento 2 / 3 / 4 columns at 768 / 1280 / 1600, the hero its own full row, loaded and skeleton alike", () => {
+  it("reflows the Today bento 2 columns at 768 and the 12-column cockpit at 1280, the hero beside the rail, loaded and skeleton alike", () => {
     expect(media(768)).toContain("repeat(2, minmax(0, 1fr))");
-    expect(media(1280)).toContain("repeat(3, minmax(0, 1fr))");
-    expect(media(1600)).toContain("repeat(4, minmax(0, 1fr))");
+    expect(media(1280)).toContain("repeat(12, minmax(0, 1fr))");
     const base = media(768);
     expect(base).toContain('[data-testid="today-matchup"]');
     expect(base).toContain('[data-testid="team-status-hero-loading"]');
     expect(base).toContain("grid-column: 1 / -1");
+    const desk = media(1280);
+    // The hero (and its skeleton) spans 8 of 12 beside the 4-wide rail.
+    expect(desk).toMatch(/\[data-testid="today-matchup"\],\s*\.today-shell > \[data-testid="team-status-hero-loading"\] \{ grid-column: span 8; \}/);
+    expect(desk).toMatch(/\.today-rail \{ grid-column: span 4; \}/);
     // The skeleton tiles follow the same placement rules as the loaded ones.
-    expect(media(1600)).toContain('[data-testid="skeleton-tile-news"]');
-    expect(media(1280)).toContain('[data-testid="skeleton-tile-nextWeek"]');
+    expect(desk).toContain('[data-testid="skeleton-tile-news"]');
+    expect(desk).toContain('[data-testid="skeleton-tile-nextWeek"]');
+    // Nothing from the old 3 / 4 column bento is left to fight the 12-column grid.
+    expect(media(1280)).not.toContain("repeat(3, minmax(0, 1fr))");
+    expect(media(1600)).not.toContain("repeat(4, minmax(0, 1fr))");
   });
 
-  it("packs every bento row full: 3 columns are three wide tiles each beside one half tile, 4 columns 1+1+2 then 2+1+1", () => {
-    const span = (css: string, key: string) => css.match(new RegExp(`\\[data-testid="overview-${key}"\\][^{]*\\{[^}]*grid-column: span (\\d)`))?.[1];
-    const three = media(1280);
-    expect(["waivers", "trades", "news"].map((k) => span(three, k))).toEqual(["2", "2", "2"]);
-    expect(["lineup", "playoffs", "nextWeek"].map((k) => span(three, k))).toEqual(["1", "1", "1"]);
-    const four = media(1600);
-    expect(["trades", "news", "waivers"].map((k) => span(four, k))).toEqual(["2", "1", "2"]);
+  it("packs every bento row full on the 12-column grid: 3+3+6, then 6+3+3", () => {
+    const span = (css: string, key: string) => css.match(new RegExp(`\\[data-testid="overview-${key}"\\][^{]*\\{[^}]*grid-column: span (\\d+)`))?.[1];
+    const desk = media(1280);
+    expect(["lineup", "playoffs", "waivers"].map((k) => Number(span(desk, k))).reduce((a, b) => a + b, 0)).toBe(12);
+    expect(["trades", "news", "nextWeek"].map((k) => Number(span(desk, k))).reduce((a, b) => a + b, 0)).toBe(12);
+    expect(["lineup", "playoffs", "waivers", "trades", "news", "nextWeek"].map((k) => span(desk, k))).toEqual(["3", "3", "6", "6", "3", "3"]);
+  });
+
+  it("shows the rail and the hero's desktop extras only from 1024 (a full row under the hero until 1280)", () => {
+    expect(css).toMatch(/\.today-rail, \.today-hero-desktop \{ display: none; \}/);
+    expect(media(1024)).toMatch(/\.today-rail \{ display: flex; grid-column: 1 \/ -1;|\.today-hero-desktop \{ display: flex; \}/);
   });
 
   it("grows hero numerals from 1280 and never changes phone type", () => {
