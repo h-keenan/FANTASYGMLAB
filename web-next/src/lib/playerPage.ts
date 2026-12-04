@@ -118,6 +118,10 @@ export interface PlayerTile {
   value: string;
   sub: string | null;
   tone: TileTone;
+  /** A tier tile: the tier name, so the tile colours on the one-hue tier ramp and prints the gem pips (colour never carries a tier alone). */
+  tier?: string | null;
+  /** Direction of a usage / trend tile: drawn as a green up / slate flat / amber down glyph beside the value. */
+  glyph?: "up" | "flat" | "down";
 }
 
 function topPercent(percentile: number | null | undefined, position: string | null | undefined): string | null {
@@ -205,6 +209,10 @@ export interface PlayerSectionModel {
   summary: string;
   /** The value chip on the right (null = no chip). */
   chip: string | null;
+  /** A real signed change the chip stands for (trade price vs value): drawn as the shared Delta. Absent = a plain chip. */
+  delta?: number | null;
+  /** The tier name for the scouting row's chip (ramp colour + gem pips). */
+  tier?: string | null;
 }
 
 function joinBits(bits: ReadonlyArray<string | null | undefined | false>): string {
@@ -229,6 +237,7 @@ export function playerSections(input: {
     title: "Scouting read",
     summary: input.decisionFit?.trim() || joinBits([input.opportunityLabel, input.tier]) || "Tier and role from the FantasyDesk model",
     chip: input.tier ?? input.opportunityLabel ?? null,
+    tier: input.tier ?? null,
   };
   const news: PlayerSectionModel = {
     id: "news",
@@ -255,6 +264,7 @@ export function playerSections(input: {
           ? `Trade price ${fmt(input.tradeScore as number)}, in line with his value`
           : `Trade price ${fmt(input.tradeScore as number)}, ${fmt(Math.abs(gap))} ${gap < 0 ? "below" : "above"} his value with the age curve`,
     chip: gap == null ? null : gap === 0 ? "Even" : `${gap > 0 ? "+" : "-"}${fmt(Math.abs(gap))}`,
+    delta: gap,
   };
   return [scouting, news, contract, trade];
 }

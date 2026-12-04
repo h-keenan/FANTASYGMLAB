@@ -25,7 +25,7 @@ test('12 bands, best first, indexed A+ = 11 .. F = 0', () => {
   assert.equal(simGradeIndex('Z'), -1);
 });
 test('one five-tone ramp: green, cyan, gold, orange, red', () => {
-  assert.deepEqual(['A+', 'A-', 'B', 'C+', 'D', 'F'].map(simGradeTone), ['success', 'success', 'accent', 'gold', 'warning', 'danger']);
+  assert.deepEqual(['A+', 'A-', 'B', 'C+', 'D', 'F'].map(simGradeTone), ['grade-a', 'grade-a', 'grade-b', 'grade-c', 'grade-d', 'grade-f']);
 });
 test('a ? for a scouting estimate and a range for the legend', () => {
   assert.equal(simGradeText({ grade: 'B+' }), 'B+');

@@ -7,14 +7,50 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { bentoHeight, bentoMinHeight, type BentoMode } from '../lib/todayBento';
 import type { OverviewState } from '../lib/todayOverview';
+import type { CategoryKey } from '../lib/colorMeaning';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const DOT_NAME: Record<OverviewState, string> = { ok: 'Handled', act: 'Needs action', muted: 'Unavailable' };
 
-/** The tile's status dot: green = handled, amber = act, grey = unavailable. Never red. */
-export function StatusDot({ state }: { state: OverviewState }) {
+const CATEGORY_ICON: Record<CategoryKey, React.ComponentProps<typeof Ionicons>['name']> = {
+  lineup: 'clipboard-outline',
+  waivers: 'person-add-outline',
+  trades: 'swap-horizontal-outline',
+  news: 'newspaper-outline',
+  playoffs: 'trophy-outline',
+  nextWeek: 'calendar-outline',
+};
+
+/** Category -> its tint (colour with meaning: the module icon tile + header dot ONLY, never status). */
+export function categoryColor(category: CategoryKey, colors: ThemeColors): string {
+  switch (category) {
+    case 'lineup': return colors.catLineup;
+    case 'waivers': return colors.catWaivers;
+    case 'trades': return colors.catTrades;
+    case 'news': return colors.catNews;
+    case 'playoffs': return colors.catPlayoffs;
+    default: return colors.catNextWeek;
+  }
+}
+
+/** The category icon tile (28px, rounded, tinted). Decorative: the kicker names the module. */
+export function CategoryTile({ category }: { category: CategoryKey }) {
   const { colors } = useThemeMode();
-  const color = state === 'ok' ? colors.success : state === 'act' ? colors.warning : colors.textTertiary;
+  const k = categoryColor(category, colors);
+  return (
+    <View accessibilityElementsHidden importantForAccessibility="no" testID="tile-category-icon" style={{ width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: `${k}29`, borderWidth: 1, borderColor: `${k}61` }}>
+      <Ionicons name={CATEGORY_ICON[category]} size={16} color={k} />
+    </View>
+  );
+}
+
+/**
+ * The tile's header dot. With a `category` it is the module's tint (the status moved to a small chip, e.g. "\u2713 Set" / "\u25BC Bye");
+ * without one it keeps the old status colours: green = handled, amber = act, grey = unavailable. Never red.
+ */
+export function StatusDot({ state, category }: { state: OverviewState; category?: CategoryKey }) {
+  const { colors } = useThemeMode();
+  const color = category ? categoryColor(category, colors) : state === 'ok' ? colors.success : state === 'act' ? colors.warning : colors.textTertiary;
   return <View accessibilityRole="image" accessibilityLabel={DOT_NAME[state]} testID="overview-state" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />;
 }
 
@@ -45,6 +81,7 @@ export default function Tile({
   style,
   quiet = false,
   summary,
+  category,
 }: {
   kicker: string;
   state?: OverviewState;
@@ -62,14 +99,16 @@ export default function Tile({
   /** Nothing to draw: render `summary` compactly instead of `children`. */
   quiet?: boolean;
   summary?: string;
+  /** The module's category tint (icon tile + header dot only). */
+  category?: CategoryKey;
 }) {
   const mode: BentoMode = loading ? 'loading' : quiet ? 'quiet' : 'full';
   const wideQuiet = mode === 'quiet' && span === 2;
   const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, category), [colors, category]);
   const body = wideQuiet ? (
     <View style={styles.head}>
-      <QuietIcon state={state} />
+      {category ? <CategoryTile category={category} /> : <QuietIcon state={state} />}
       <AppText style={[styles.kicker, { flexShrink: 0 }]} numberOfLines={1}>
         {kicker.toUpperCase()}
       </AppText>
@@ -78,18 +117,21 @@ export default function Tile({
       </AppText>
       <View style={styles.headEnd}>
         {trailing}
-        {state ? <StatusDot state={state} /> : null}
+        {state ? <StatusDot state={state} category={category} /> : null}
       </View>
     </View>
   ) : (
     <>
       <View style={styles.head}>
-        <AppText style={styles.kicker} numberOfLines={1}>
-          {kicker.toUpperCase()}
-        </AppText>
+        <View style={styles.kickerWrap}>
+          {category ? <CategoryTile category={category} /> : null}
+          <AppText style={styles.kicker} numberOfLines={1}>
+            {kicker.toUpperCase()}
+          </AppText>
+        </View>
         <View style={styles.headEnd}>
           {trailing}
-          {state ? <StatusDot state={state} /> : null}
+          {state ? <StatusDot state={state} category={category} /> : null}
         </View>
       </View>
       {mode === 'quiet' ? (
@@ -121,14 +163,15 @@ export default function Tile({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, category?: CategoryKey) {
   return StyleSheet.create({
     tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm, overflow: 'hidden' },
     tileLine: { paddingVertical: 0, justifyContent: 'center' },
     quietBody: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-    head: { flexDirection: 'row', alignItems: 'center', height: 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
+    head: { flexDirection: 'row', alignItems: 'center', height: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
+    kickerWrap: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1, minWidth: 0 },
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
     contentWide: { justifyContent: 'center' },

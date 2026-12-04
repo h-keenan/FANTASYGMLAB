@@ -13,6 +13,7 @@ import { SkeletonBentoGrid } from './Skeleton';
 import { StatusRingMark } from './StatusHeader';
 import Tile from './Tile';
 import ToneBadge from './ToneBadge';
+import Delta from './Delta';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
@@ -133,6 +134,30 @@ export default function TodayOverview({
       {r.status}
     </AppText>
   );
+  // The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real status.
+  const statusChip = (r: OverviewRow) => {
+    let chip: { text: string; up: boolean } | null = null;
+    if (r.key === 'lineup' && r.big) chip = r.state === 'ok' ? { text: '\u2713 Set', up: true } : r.state === 'act' ? { text: `\u25BC ${r.status}`, up: false } : null;
+    if (r.key === 'nextWeek' && r.big) chip = r.state === 'ok' ? { text: '\u2713 Clear', up: true } : r.state === 'act' ? { text: '\u25BC Bye', up: false } : null;
+    if (!chip) return null;
+    const color = chip.up ? colors.deltaUp : colors.deltaDown;
+    return (
+      <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+        <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }} numberOfLines={1}>
+          {chip.text.toUpperCase()}
+        </AppText>
+      </View>
+    );
+  };
+  // A "+14 value" trade chip is a real value delta: the shared Delta pill. Any other chip ("Bid $3-$6") stays a badge.
+  const headChip = (r: OverviewRow) => {
+    const m = r.key === 'trades' ? /^([+\u2212-])\s?(\d[\d,]*(?:\.\d+)?)\s+value\b/i.exec(r.chip ?? '') : null;
+    if (m) {
+      const n = Number(m[2].replace(/,/g, ''));
+      return <Delta value={m[1] === '+' ? n : -n} pill label="value" size={FS.caption} testID="overview-chip" />;
+    }
+    return <ToneBadge label={r.chip ?? ''} color={r.key === 'waivers' ? colors.catWaivers : colors.accent} size="xs" shrink />;
+  };
   const big = (r: OverviewRow, color?: string) => (
     <View style={styles.bigWrap}>
       <AppText style={[styles.big, color ? { color } : null]} numberOfLines={1} testID="overview-big">
@@ -143,6 +168,7 @@ export default function TodayOverview({
           {r.caption}
         </AppText>
       ) : null}
+      {statusChip(r)}
     </View>
   );
   const actionButton = (r: OverviewRow) => (r.action ? <Button label={r.action.label} size="sm" variant={r.state === 'act' ? 'primary' : 'secondary'} onPress={() => act(r.action as OverviewAction)} /> : null);
@@ -304,7 +330,8 @@ export default function TodayOverview({
         label={`${r.label}: ${r.status}`}
         onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
         expanded={hasPanel ? open : undefined}
-        trailing={r.chip && r.state === 'act' ? <ToneBadge label={r.chip} color={colors.accent} size="xs" shrink /> : undefined}
+        category={slot.key}
+        trailing={r.chip && r.state === 'act' ? headChip(r) : undefined}
       >
         {renderBody(r)}
       </Tile>,

@@ -54,6 +54,8 @@ export interface TrendChartProps {
   invertY?: boolean;
   smooth?: boolean;
   emptyText?: string;
+  /** The line / area tint. Defaults to the accent; a rising-value chart passes the delta-up green. */
+  lineColor?: string;
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }, colors: ThemeColors) => string | undefined;
   testID?: string;
 }
@@ -84,8 +86,10 @@ export default function TrendChart(props: TrendChartProps) {
     emptyText,
     pointColor,
     testID,
+    lineColor: lineColorProp,
   } = props;
   const { colors } = useThemeMode();
+  const lineColor = lineColorProp ?? colors.accent;
   const styles = useMemo(() => createStyles(colors), [colors]);
   const compact = variant === 'compact';
   const height = props.height ?? (compact ? 44 : 160);
@@ -153,8 +157,8 @@ export default function TrendChart(props: TrendChartProps) {
           <Svg width={width} height={height}>
             <Defs>
               <LinearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor={colors.accent} stopOpacity={0.35} />
-                <Stop offset="1" stopColor={colors.accent} stopOpacity={0} />
+                <Stop offset="0" stopColor={lineColor} stopOpacity={0.35} />
+                <Stop offset="1" stopColor={lineColor} stopOpacity={0} />
               </LinearGradient>
             </Defs>
             {compact ? null : (
@@ -185,7 +189,7 @@ export default function TrendChart(props: TrendChartProps) {
               ? null
               : series.segments.filter((s) => s.length > 1).map((s) => <Path key={`a${s[0].x}`} d={areaPath(toPx(s), scales.plot.bottom, smooth)} fill="url(#trendFill)" />)}
             {series.segments.filter((s) => s.length > 1).map((s) => (
-              <Path key={`l${s[0].x}`} d={linePath(toPx(s), smooth)} fill="none" stroke={colors.accent} strokeWidth={compact ? 1.75 : 2} strokeLinecap="round" strokeLinejoin="round" />
+              <Path key={`l${s[0].x}`} d={linePath(toPx(s), smooth)} fill="none" stroke={lineColor} strokeWidth={compact ? 1.75 : 2} strokeLinecap="round" strokeLinejoin="round" />
             ))}
             {series.gaps.map((g) =>
               g.kind === 'missing' ? (

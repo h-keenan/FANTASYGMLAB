@@ -238,7 +238,7 @@ describe("LiveDraftContent", () => {
     expect(screen.getAllByText("Star Wideout").length).toBeGreaterThan(0);
     expect(screen.getByText("Backup Runner")).toBeInTheDocument();
     expect(screen.getByText("Also consider")).toBeInTheDocument();
-    expect(screen.getByText("▲ 3")).toBeInTheDocument();
+    expect(screen.getByTestId("draft-movement")).toHaveTextContent("\u25B2+3");
     expect(screen.getByText("My Dynasty (You)")).toBeInTheDocument();
     expect(screen.getByText("Already Drafted")).toBeInTheDocument();
   });

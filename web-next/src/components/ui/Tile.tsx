@@ -5,13 +5,56 @@ import type { CSSProperties, ReactNode } from "react";
 import { bentoHeight, bentoMinHeight, type BentoMode } from "@/lib/todayBento";
 import type { OverviewState } from "@/lib/todayOverview";
 
+import type { CategoryKey } from "@/lib/colorMeaning";
+
 const DOT_COLOR: Record<OverviewState, string> = { ok: "var(--color-success)", act: "var(--color-warning)", muted: "var(--color-text-muted)" };
 const DOT_NAME: Record<OverviewState, string> = { ok: "Handled", act: "Needs action", muted: "Unavailable" };
 
-/** The tile's status dot: green = handled, amber = act, grey = unavailable. Never red. */
-export function StatusDot({ state }: { state: OverviewState }) {
+/** Category -> its tint token (colour with meaning: the module icon tile + header dot ONLY, never status). */
+const CATEGORY_VAR: Record<CategoryKey, string> = {
+  lineup: "var(--color-cat-lineup)",
+  waivers: "var(--color-cat-waivers)",
+  trades: "var(--color-cat-trades)",
+  news: "var(--color-cat-news)",
+  playoffs: "var(--color-cat-playoffs)",
+  nextWeek: "var(--color-cat-next-week)",
+};
+
+const CATEGORY_ICON: Record<CategoryKey, ReactNode> = {
+  lineup: (<><rect x="6" y="4" width="12" height="16" rx="2" /><path d="M9 9h6M9 13h6M9 17h3" /></>),
+  waivers: (<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M18 8v6M15 11h6" /></>),
+  trades: (<path d="M4 8h14l-3-3M20 16H6l3 3" />),
+  news: (<><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 9h8M8 12.5h8M8 16h5" /></>),
+  playoffs: (<path d="M8 4h8v5a4 4 0 0 1-8 0V4zM8 6H5v2a3 3 0 0 0 3 3M16 6h3v2a3 3 0 0 1-3 3M12 13v4M9 20h6" />),
+  nextWeek: (<><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></>),
+};
+
+/** The category icon tile (28px, rounded, tinted). Decorative: the kicker names the module. */
+export function CategoryTile({ category }: { category: CategoryKey }) {
+  const k = CATEGORY_VAR[category];
   return (
-    <span role="img" aria-label={DOT_NAME[state]} data-testid="overview-state" data-state={state} className="shrink-0" style={{ width: 10, height: 10, borderRadius: "var(--radius-pill)", background: DOT_COLOR[state] }} />
+    <span
+      aria-hidden="true"
+      data-testid="tile-category-icon"
+      data-category={category}
+      className="flex shrink-0 items-center justify-center"
+      style={{ width: 28, height: 28, borderRadius: 10, color: k, background: `color-mix(in srgb, ${k} 16%, transparent)`, border: `1px solid color-mix(in srgb, ${k} 38%, transparent)` }}
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        {CATEGORY_ICON[category]}
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * The tile's header dot. With a `category` it is the module's tint (the status moved to a small chip, e.g. "\u2713 Set" / "\u25BC Bye");
+ * without one it keeps the old status colours: green = handled, amber = act, grey = unavailable. Never red.
+ */
+export function StatusDot({ state, category }: { state: OverviewState; category?: CategoryKey }) {
+  const color = category ? CATEGORY_VAR[category] : DOT_COLOR[state];
+  return (
+    <span role="img" aria-label={DOT_NAME[state]} data-testid="overview-state" data-state={state} className="shrink-0" style={{ width: 10, height: 10, borderRadius: "var(--radius-pill)", background: color, boxShadow: category ? `0 0 8px ${color}` : undefined }} />
   );
 }
 
@@ -50,6 +93,7 @@ export function Tile({
   trailing,
   quiet = false,
   summary,
+  category,
 }: {
   kicker: string;
   state?: OverviewState;
@@ -69,6 +113,8 @@ export function Tile({
   /** Nothing to draw: render `summary` compactly instead of `children`. */
   quiet?: boolean;
   summary?: string;
+  /** The module's category tint (icon tile + header dot only). */
+  category?: CategoryKey;
 }) {
   const mode: BentoMode = loading ? "loading" : quiet ? "quiet" : "full";
   const wideQuiet = mode === "quiet" && span === 2;
@@ -77,8 +123,11 @@ export function Tile({
       <button type="button" onClick={onToggle} aria-expanded={expanded} aria-controls={controls} aria-label={label ?? kicker} data-testid={testId ? `${testId}-toggle` : undefined} className="absolute inset-0 h-full w-full" style={{ background: "transparent", border: 0, borderRadius: "inherit" }} />
     ) : null;
   const kickerEl = (
-    <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-      {kicker}
+    <span className="flex min-w-0 items-center gap-2">
+      {category ? <CategoryTile category={category} /> : null}
+      <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        {kicker}
+      </span>
     </span>
   );
   const shell = { id, "data-testid": testId, "data-tile-span": span, "data-tile-mode": mode, "aria-hidden": loading ? true : undefined } as const;
@@ -89,7 +138,7 @@ export function Tile({
     return (
       <div {...shell} className="glass-surface relative flex min-w-0 flex-col justify-center overflow-hidden px-3.5" style={{ gridColumn: "1 / -1", height, ...style }}>
         {toggle}
-        <div className="pointer-events-none relative flex h-5 min-w-0 shrink-0 items-center gap-2 leading-none">
+        <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center gap-2 leading-none`}>
           <QuietIcon state={state} />
           <span className="shrink-0">{kickerEl}</span>
           <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
@@ -97,7 +146,7 @@ export function Tile({
           </span>
           <span className="flex min-w-0 shrink-0 items-center gap-2">
             {trailing}
-            {state ? <StatusDot state={state} /> : null}
+            {state ? <StatusDot state={state} category={category} /> : null}
           </span>
         </div>
       </div>
@@ -106,11 +155,11 @@ export function Tile({
   return (
     <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className="glass-surface relative flex min-w-0 flex-col gap-2 overflow-hidden p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, height, minHeight, ...style }}>
       {toggle}
-      <div className="pointer-events-none relative flex h-5 min-w-0 shrink-0 items-center justify-between gap-2 leading-none">
+      <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center justify-between gap-2 leading-none`}>
         {kickerEl}
         <span className="flex min-w-0 shrink-0 items-center gap-2">
           {trailing}
-          {state ? <StatusDot state={state} /> : null}
+          {state ? <StatusDot state={state} category={category} /> : null}
         </span>
       </div>
       {mode === "quiet" ? (

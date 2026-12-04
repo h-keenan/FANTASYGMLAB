@@ -80,7 +80,10 @@ export function PlayerAvatar({
     [source.key, playerId],
   );
   const tierIdentity = resolvePlayerTier(tier);
-  const ringColor = `var(${tierIdentity.colorVar})`;
+  // Colour with meaning: the ring is the player's POSITION colour (the "who"). Tier is a separate cue (gem pips / ice ramp); it only
+  // colours the ring for a player whose position is unknown.
+  const ringPosVar = positionColorVar(position ?? (source.kind === "monogram" ? source.position : undefined));
+  const ringColor = `var(${ringPosVar ?? tierIdentity.colorVar})`;
   // --sim-scale is set by the Fantasy Sim shell at desktop widths so photos grow with the screen; 1 everywhere else.
   const px = `calc(${size}px * var(--sim-scale, 1))`;
   // `maxWidth: none` + `flexShrink: 0`: Tailwind's preflight gives every <img> `max-width: 100%`, so in a narrow grid/flex

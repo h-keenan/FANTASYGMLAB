@@ -91,6 +91,63 @@ const USAGE_TONE_RETURN_RED = /return\s+["']danger["']/;
 const LEAD_FILE = /Matchup(Lineup|Module|Content)/;
 const LEAD_SIGN_RED = />\s*0\s*\?[^:]*:\s*["'`]?(var\(--color-danger\)|colors\.danger\b)/;
 
+// Colour with meaning (2026-12-04): tier / grade / delta-down / category / team colour tokens can never be red. A tier or grade is "how
+// good" (one-hue ice ramp, green to slate), a team colour is decoration, a category is a module tint, a decline is amber. Scans the token
+// DEFINITIONS (globals.css, mobile theme.ts, playerTier.ts, teamColors.ts, shareCard tokens) for a red-ish colour on such a token, and
+// every file for a tier / grade token or helper mapped to a danger token.
+const TOKEN_DEF = /(--color-(?:tier|grade|cat|delta-down|delta-flat)[\w-]*|--tm|\b(?:grade|tier|cat|delta)[A-Z]\w*|\b(?:generational|elite|impact_starter|starter|contributor|committee_role|depth_developmental)\b)["']?:\s*["']?(#[0-9a-fA-F]{6}|hsl\(\s*\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%\s*\))/g;
+const TEAM_DEF = /\b([A-Z]{2,3}):\s*["']?(hsl\(\s*\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%\s*\)|#[0-9a-fA-F]{6})/g;
+const TOKEN_FILE = /(globals\.css|theme\.ts|playerTier\.ts|teamColors\.ts|shareCard\/tokens\.ts|design_tokens\.py)$/;
+const TIER_GRADE_DANGER = /(--color-(?:tier|grade)[\w-]*|\b(?:tier|grade)[A-Za-z]*(?:Color|Tone|Token)\w*)[^\n]*(var\(--color-danger\)|colors\.danger\b|["']danger["'])/i;
+
+function toHsl(value) {
+  const m = /^hsl\(\s*([\d.]+)\s+([\d.]+)%\s+([\d.]+)%\s*\)$/.exec(value);
+  if (m) return { h: Number(m[1]), s: Number(m[2]) / 100, l: Number(m[3]) / 100 };
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(value.slice(i, i + 2), 16) / 255);
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const d = mx - mn;
+  const l = (mx + mn) / 2;
+  if (!d) return { h: 0, s: 0, l };
+  const sat = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  let h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  h *= 60;
+  return { h, s: sat, l };
+}
+
+/** True for a red-reading colour: hue within 12 degrees of red (or the red-orange 12-22 band at high saturation), clearly saturated, not near black / white. */
+export function isRedLike(value) {
+  const { h, s, l } = toHsl(value);
+  if (s < 0.3 || l < 0.15 || l > 0.85) return false;
+  return h >= 348 || h <= 12 || (h <= 22 && s >= 0.7);
+}
+
+export function scanTokenText(rel, text) {
+  const problems = [];
+  const lines = text.split("\n");
+  lines.forEach((line, i) => {
+    if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+    if (OK.test(line) || (i > 0 && OK.test(lines[i - 1]))) return;
+    if (TOKEN_FILE.test(rel)) {
+      for (const m of line.matchAll(TOKEN_DEF)) {
+        if (isRedLike(m[2])) problems.push(`${rel}:${i + 1}: tier / grade / category / team / delta token ${m[1]} is red (${m[2]}); tiers and grades run ice-blue to slate or green to slate, a decline is amber, a team colour is a desaturated tint (red teams map to rose-mauve)`);
+      }
+    }
+    if (/playerTier\.ts$/.test(rel)) {
+      for (const m of line.matchAll(/#[0-9a-fA-F]{6}\b/g)) {
+        if (isRedLike(m[0])) problems.push(`${rel}:${i + 1}: a tier colour is red (${m[0]}); the tier ramp is one ice hue (mint to slate), never red`);
+      }
+    }
+    if (/teamColors\.ts$/.test(rel)) {
+      for (const m of line.matchAll(TEAM_DEF)) {
+        if (isRedLike(m[2])) problems.push(`${rel}:${i + 1}: team colour ${m[1]} is red (${m[2]}); team colour is decoration only and red-primary teams map to the rose-mauve tint (hsl 338 26% 58%)`);
+      }
+    }
+    if (TIER_GRADE_DANGER.test(line)) problems.push(`${rel}:${i + 1}: a tier / grade colour is mapped to a danger (red) token (${line.trim().slice(0, 80)}); use the grade ramp (--color-grade-*) or tier ramp (--color-tier-*)`);
+  });
+  return problems;
+}
+
 function* walk(dir) {
   for (const name of readdirSync(dir)) {
     if (name === "node_modules" || name.startsWith(".")) continue;
@@ -171,8 +228,10 @@ export function scan() {
   for (const tree of TREES) {
     for (const file of walk(path.join(ROOT, tree))) {
       const rel = path.relative(ROOT, file);
+      const text = readFileSync(file, "utf8");
+      if (!/\.test\./.test(rel)) problems.push(...scanTokenText(rel, text));
       if (SKIP_FILE.test(rel)) continue;
-      problems.push(...scanText(rel, readFileSync(file, "utf8")));
+      problems.push(...scanText(rel, text));
     }
   }
   return problems;

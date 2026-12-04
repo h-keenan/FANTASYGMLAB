@@ -1,3 +1,4 @@
+import PositionAccentBar from './PositionAccentBar';
 import React, { useCallback, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, LayoutAnimation, Platform, Pressable, StyleSheet, UIManager, View } from 'react-native';
 
@@ -92,6 +93,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], positi
   const metaLine: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
   return (
     <View style={open ? styles.tile : styles.row} testID={testID}>
+      <PositionAccentBar position={player.position} />
       <View style={styles.headRow}>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${player.name}, ${open ? 'hide' : 'show'} details`} onPress={onToggle} style={styles.head}>
           <PlayerAvatarSlot player={player} tier="row" onOpen={onOpenPlayer} nonInteractive={nonInteractive} />

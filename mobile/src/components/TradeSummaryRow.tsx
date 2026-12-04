@@ -7,6 +7,7 @@ import ToneBadge from './ToneBadge';
 import { Collapse } from './Presence';
 import AnimatedCard from './AnimatedCard';
 import { useThemeMode } from '../context/ThemeModeContext';
+import Delta from './Delta';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { TradeOutcomeChip, TradeChipTone } from '../lib/tradeOutcomeChips';
 
@@ -88,9 +89,9 @@ export default function TradeSummaryRow({
           </AppText>
         </View>
         {delta ? (
-          <AppText testID="trade-value-delta" style={[styles.delta, { color: toneColor(delta.tone) }]}>
-            {delta.label}
-          </AppText>
+          <View testID="trade-value-delta" accessible accessibilityLabel={delta.label}>
+            <Delta value={Number(delta.label.replace(/[^\d.+-]/g, ''))} suffix="%" size={FS.titleSm} />
+          </View>
         ) : null}
       </View>
       <View style={styles.chips}>

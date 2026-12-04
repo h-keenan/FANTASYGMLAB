@@ -1,5 +1,10 @@
 import { FitText } from "@/components/ui/FitText";
+import { TierGems } from "@/components/ui/TierGems";
+import { DELTA_ARROW } from "@/lib/colorMeaning";
 import type { PlayerTile } from "@/lib/playerPage";
+import { resolvePlayerTier } from "@/lib/playerTier";
+
+const GLYPH_COLOR = { up: "var(--color-delta-up)", flat: "var(--color-delta-flat)", down: "var(--color-delta-down)" } as const;
 
 const TONE_COLOR = { good: "var(--color-success)", neutral: "var(--color-text-primary)", muted: "var(--color-text-secondary)" } as const;
 
@@ -17,11 +22,21 @@ export function PlayerStatTiles({ tiles, label = "Season at a glance" }: { tiles
           <span className="text-caption font-bold uppercase tracking-[0.08em]" style={{ color: "var(--color-text-muted)" }}>
             {tile.label}
           </span>
-          <FitText className="pp-tile-value" style={{ color: TONE_COLOR[tile.tone] }} testId={`player-tile-${tile.key}-value`}>
+          <FitText className="pp-tile-value" style={{ color: tile.tier ? `var(${resolvePlayerTier(tile.tier).colorVar})` : TONE_COLOR[tile.tone] }} testId={`player-tile-${tile.key}-value`}>
+            {tile.glyph ? (
+              <span aria-hidden="true" data-testid="player-tile-glyph" data-glyph={tile.glyph} style={{ color: GLYPH_COLOR[tile.glyph], marginRight: "0.3em", fontSize: "0.6em" }}>
+                {DELTA_ARROW[tile.glyph]}
+              </span>
+            ) : null}
             {tile.value}
           </FitText>
           {tile.sub ? (
             <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {tile.tier ? (
+                <>
+                  <TierGems tier={tile.tier} />{" "}
+                </>
+              ) : null}
               {tile.sub}
             </span>
           ) : null}

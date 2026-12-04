@@ -5,6 +5,7 @@ import AppText from './AppText';
 import GlassCard from './GlassCard';
 import { ratingChartPoints } from './RatingHistoryChart';
 import SegmentedTabBar from './SegmentedTabBar';
+import Delta from './Delta';
 import TrendChart from './TrendChart';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RatingHistoryPoint } from '../lib/api';
@@ -37,7 +38,7 @@ export default function PlayerTrendCard({
   const caption = trendCaption(points, range, status, firstDate);
   const delta = trendDelta(slice);
   const latest = currentRating ?? points[points.length - 1]?.rating ?? null;
-  const deltaColor = delta?.direction === 'up' ? colors.success : delta?.direction === 'down' ? colors.warning : colors.textPrimary;
+  const lineColor = delta?.direction === 'up' ? colors.deltaUp : delta?.direction === 'down' ? colors.deltaDown : undefined;
 
   return (
     <GlassCard radius="lg" padding="lg" testID="player-trend">
@@ -45,9 +46,9 @@ export default function PlayerTrendCard({
         <View style={styles.headText}>
           <AppText style={styles.eyebrow}>VALUE TREND</AppText>
           {caption.headline && delta ? (
-            <AppText style={[styles.delta, { color: deltaColor }]} testID="player-trend-delta">
-              {caption.headline}
-            </AppText>
+            <View testID="player-trend-delta" accessibilityLabel={caption.headline}>
+              <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? '' : 's'}`} size={FS.title} />
+            </View>
           ) : latest != null ? (
             <AppText style={styles.delta} testID="player-trend-current">
               Rating {latest}
@@ -75,6 +76,7 @@ export default function PlayerTrendCard({
           yPad={3}
           clamp={[0, 99]}
           height={150}
+          lineColor={lineColor}
           testID="player-trend-chart"
         />
       ) : null}

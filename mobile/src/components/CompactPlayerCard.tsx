@@ -5,6 +5,7 @@ import AppText from './AppText';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import { PlayerTap } from './PlayerOpenContext';
 import PlayerName from './PlayerName';
+import PositionAccentBar from './PositionAccentBar';
 import PositionBadge from './PositionBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlayerRef } from '../lib/playerAnatomy';
@@ -19,7 +20,8 @@ export default function CompactPlayerCard({ player, detail, trailing, testID = '
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const card = stacked ? (
-    <View style={styles.stack} testID={testID}>
+    <View style={[styles.stack, styles.accented]} testID={testID}>
+      <PositionAccentBar position={player.position} />
       <View style={styles.identityStacked}>
         <PlayerAvatarSlot player={player} tier="dense" nonInteractive="the whole card is the tap target" />
         <View style={styles.main}>
@@ -33,7 +35,8 @@ export default function CompactPlayerCard({ player, detail, trailing, testID = '
       </View>
     </View>
   ) : (
-    <View style={styles.row} testID={testID}>
+    <View style={[styles.row, styles.accented]} testID={testID}>
+      <PositionAccentBar position={player.position} />
       <View style={styles.identity}>
         <PlayerAvatarSlot player={player} tier="dense" nonInteractive="the whole card is the tap target" />
         <View style={styles.main}>
@@ -56,6 +59,7 @@ export default function CompactPlayerCard({ player, detail, trailing, testID = '
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    accented: { paddingLeft: 8 },
     // Narrow widths: the identity block keeps a 160pt floor and the trailing chips wrap to a second line, never squeezing the name.
     row: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm, rowGap: 2 },
     identity: { flex: 1, flexBasis: 160, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

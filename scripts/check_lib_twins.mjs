@@ -132,6 +132,8 @@ export const IDENTICAL = [
   "simDraft.ts",
   "simManagerLabel.ts",
   "simGrade.ts",
+  "colorMeaning.ts",
+  "teamColors.ts",
   "simGameFlow.ts",
   "simScroll.ts",
   "simRecapStory.ts",

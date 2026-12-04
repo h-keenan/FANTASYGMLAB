@@ -63,6 +63,8 @@ export interface TrendChartProps {
   /** Shown when there is nothing to draw. */
   emptyText?: string;
   /** Per-point dot color (a token), e.g. best / worst of a journey. */
+  /** The line / area tint (a token). Defaults to the accent; a rising-value chart passes the delta-up green. */
+  lineColor?: string;
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }) => string | undefined;
   testId?: string;
 }
@@ -87,7 +89,7 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 }
 
 export function TrendChart(props: TrendChartProps) {
-  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 4, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId } = props;
+  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 4, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId, lineColor = "var(--color-accent)" } = props;
   const compact = variant === "compact";
   const height = props.height ?? (compact ? 44 : 160);
   const pad = compact ? COMPACT_PAD : FULL_PAD;
@@ -156,8 +158,8 @@ export function TrendChart(props: TrendChartProps) {
           <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={summary}>
             <defs>
               <linearGradient id={`tc-${gradientId}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--color-accent)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--color-accent)" stopOpacity={0} />
+                <stop offset="0%" stopColor={lineColor} stopOpacity={0.35} />
+                <stop offset="100%" stopColor={lineColor} stopOpacity={0} />
               </linearGradient>
             </defs>
             {compact ? null : (
@@ -188,7 +190,7 @@ export function TrendChart(props: TrendChartProps) {
             {series.segments
               .filter((s) => s.length > 1)
               .map((s) => (
-                <path key={`l${s[0].x}`} className="trend-draw" pathLength={1} d={linePath(s.map((p) => ({ x: scales.x(p.x), y: scales.y(p.y) })), smooth)} fill="none" stroke="var(--color-accent)" strokeWidth={compact ? 1.75 : 2} strokeLinecap="round" strokeLinejoin="round" />
+                <path key={`l${s[0].x}`} className="trend-draw" pathLength={1} d={linePath(s.map((p) => ({ x: scales.x(p.x), y: scales.y(p.y) })), smooth)} fill="none" stroke={lineColor} strokeWidth={compact ? 1.75 : 2} strokeLinecap="round" strokeLinejoin="round" />
               ))}
             {series.gaps.map((g) =>
               g.kind === "missing" ? (

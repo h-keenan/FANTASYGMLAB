@@ -6,7 +6,11 @@ import { PlayerHeroPanel } from "@/components/player/PlayerHeroPanel";
 import { PlayerSectionRows } from "@/components/player/PlayerSectionRows";
 import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
 import { PlayerTrendCard } from "@/components/player/PlayerTrendCard";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PositionBadge } from "@/components/PositionBadge";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { Delta } from "@/components/ui/Delta";
+import { posAccentStyle } from "@/lib/playerPresentation";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
 import { playerSections, peakRatingTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
@@ -80,8 +84,8 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
   const tiles: PlayerTile[] = [
     peakRatingTile(history?.points ?? []),
     player.age !== null ? { key: "age", label: "Age", value: String(player.age), sub: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null, tone: "neutral" } : null,
-    trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral" } : null,
-    tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral" } : null,
+    trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral", glyph: trend === "rising" ? "up" : trend === "cooling" || trend === "fragile" || trend === "blocked" ? "down" : "flat" } : null,
+    tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral", tier: player.tier } : null,
   ].filter((t): t is PlayerTile => t !== null).slice(0, 4);
 
   const sections = playerSections({
@@ -108,20 +112,27 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
     </div>
   );
 
+  // Nearby players: each peer's real value gap to this player (peer.score - player.score), drawn as the shared Delta.
   const peerLink = (label: string, peer: typeof above) => {
     if (!peer) return null;
     const peerSlug = peer.overall_rank <= PLAYER_PAGE_LIMIT ? slugs.get(peer.player_id) : null;
     return (
-      <li key={label}>
-        {label}:{" "}
-        {peerSlug ? (
-          <Link href={PLAYER_PATH(peerSlug)} className="underline font-bold">
-            {peer.name}
-          </Link>
-        ) : (
-          <span className="font-bold">{peer.name}</span>
-        )}{" "}
-        ({peer.score.toLocaleString("en-US")})
+      <li key={label} className="pos-accent flex items-center gap-2" style={posAccentStyle(peer.position)} data-testid="nearby-player">
+        <PlayerAvatarSlot player={{ id: peer.player_id, name: peer.name, position: peer.position, team: peer.team }} tier="dense" nonInteractive="the name beside it is the link" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          {peerSlug ? (
+            <Link href={PLAYER_PATH(peerSlug)} className="font-bold underline">
+              {peer.name}
+            </Link>
+          ) : (
+            <span className="font-bold">{peer.name}</span>
+          )}
+          <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+            {label} · {peer.score.toLocaleString("en-US")}
+          </span>
+        </span>
+        <PositionBadge position={peer.position} />
+        <Delta value={peer.score - player.score} />
       </li>
     );
   };
@@ -191,7 +202,7 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
                   defaultOpen
                   testId="player-section-nearby"
                 >
-                  <ul className="flex flex-col gap-1 text-body-sm">
+                  <ul className="flex flex-col gap-2 text-body-sm">
                     {peerLink("Ranked just above", above)}
                     {peerLink("Ranked just below", below)}
                   </ul>

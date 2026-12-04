@@ -63,6 +63,13 @@ const GLOW_INTENSITY_BY_TIER: Record<PlayerTierId, TierGlowIntensity> = {
   depth_developmental: null,
 };
 
+const TIER_GEMS: Record<PlayerTierId, number> = { generational: 4, elite: 4, impact_starter: 3, starter: 2, contributor: 1, committee_role: 1, depth_developmental: 0 };
+
+/** Filled gem pips (0-4) for a tier: the non-colour cue of the one-hue ice tier ramp (colour never carries a tier alone). */
+export function tierGemCount(tierId: PlayerTierId): number {
+  return TIER_GEMS[tierId];
+}
+
 export function tierGlowIntensity(tierId: PlayerTierId): TierGlowIntensity {
   return GLOW_INTENSITY_BY_TIER[tierId];
 }

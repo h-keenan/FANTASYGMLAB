@@ -6,6 +6,7 @@ import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { PlayerMetaLine } from "@/components/PlayerInjuryBadge";
 import { PositionBadge } from "@/components/PositionBadge";
 import { PlayerName } from "@/components/PlayerName";
+import { posAccentStyle } from "@/lib/playerPresentation";
 
 /**
  * The standard left half of every player row: position badge, 40px avatar,
@@ -101,8 +102,8 @@ export function PlayerRow({
 }) {
   return (
     <div
-      className={`flex items-center justify-between gap-3 py-2 ${className}`.trim()}
-      style={bordered ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}
+      className={`pos-accent flex items-center justify-between gap-3 py-2 ${className}`.trim()}
+      style={{ ...posAccentStyle(identityProps.position), ...(bordered ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : null) }}
     >
       <PlayerIdentity {...identityProps} />
       {trailing ? <div className="flex items-center gap-2 shrink-0">{trailing}</div> : null}

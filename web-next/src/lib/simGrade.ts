@@ -18,8 +18,8 @@ export interface SimAttributeGrade {
   uncertain?: boolean;
 }
 
-/** The five semantic tones of the ramp: green, cyan, gold, orange, red (existing tokens only, no new colour). */
-export type SimGradeTone = "success" | "accent" | "gold" | "warning" | "danger";
+/** The grade ramp (colour with meaning): green (A) to slate (F). No red, no orange: a low grade is slate. */
+export type SimGradeTone = "grade-a" | "grade-b" | "grade-c" | "grade-d" | "grade-f";
 
 /** Rank of a grade, 11 = A+ ... 0 = F; -1 for no grade. */
 export function simGradeIndex(grade: string | null | undefined): number {
@@ -29,7 +29,7 @@ export function simGradeIndex(grade: string | null | undefined): number {
 
 export function simGradeTone(grade: string | null | undefined): SimGradeTone {
   const letter = grade?.charAt(0);
-  return letter === "A" ? "success" : letter === "B" ? "accent" : letter === "C" ? "gold" : letter === "D" ? "warning" : "danger";
+  return letter === "A" ? "grade-a" : letter === "B" ? "grade-b" : letter === "C" ? "grade-c" : letter === "D" ? "grade-d" : "grade-f";
 }
 
 const MEANING: Record<SimGradeLetter, string> = {

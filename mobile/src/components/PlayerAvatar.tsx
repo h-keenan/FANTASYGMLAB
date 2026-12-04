@@ -8,7 +8,7 @@ import AppText from './AppText';
 import type { ThemeColors } from '../theme';
 import { glowLayers } from '../lib/avatarGlow';
 import { pickAvatarSource } from '../lib/avatarFallback';
-import { positionBadgeColors } from '../theme';
+import { positionBadgeColors, positionColor } from '../theme';
 import { resolvePlayerTier, tierGlowIntensity, type TierGlowIntensity } from '../lib/playerTier';
 
 // coridian_, 2026-10-19 (queued cosmetic, lowest priority): "an effect
@@ -111,8 +111,12 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
   const failedKeys = failed.id === playerId ? failed.keys : [];
   const source = pickAvatarSource({ playerId, name, label: fallbackLabel, position, team }, failedKeys);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
-  const ringColor = tier ? resolvePlayerTier(tier, isDark).color : colors.border;
-  const ring = { borderWidth: tier ? 2 : StyleSheet.hairlineWidth, borderColor: ringColor };
+  // Colour with meaning: the ring is the player's POSITION colour (the "who"). Tier is a separate cue (gem pips / the ice ramp); it only
+  // colours the ring for a player whose position is unknown.
+  const ringPosition = position ?? (source.kind === 'monogram' ? source.position : null);
+  const positionRing = ringPosition ? positionColor(ringPosition, isDark, '') : '';
+  const ringColor = positionRing || (tier ? resolvePlayerTier(tier, isDark).color : colors.border);
+  const ring = { borderWidth: tier || positionRing ? 2 : StyleSheet.hairlineWidth, borderColor: ringColor };
   // Same gate as the ring color: only a caller-supplied tier can glow,
   // never the plain untiered border.
   const glowIntensity = tier ? tierGlowIntensity(resolvePlayerTier(tier, isDark).tierId) : null;

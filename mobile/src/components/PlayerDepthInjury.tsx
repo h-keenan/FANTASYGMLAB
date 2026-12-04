@@ -51,7 +51,7 @@ export function DepthChartSection({ chart, idPrefix = 'pqv' }: { chart: DepthCha
                 nonInteractive={entry.is_self ? 'this is the player whose quick view is already open' : undefined}
                 trailing={
                   moved ? (
-                    <AppText style={{ color: moved.tone === 'success' ? colors.success : colors.danger, fontWeight: '800', fontSize: FS.label }} testID="pqv-depth-move">
+                    <AppText style={{ color: moved.tone === 'success' ? colors.deltaUp : colors.deltaDown, fontWeight: '800', fontSize: FS.label }} testID="pqv-depth-move">
                       {moved.arrow === 'up' ? '▲' : '▼'} {moved.text}
                     </AppText>
                   ) : null

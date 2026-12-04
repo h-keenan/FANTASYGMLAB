@@ -691,9 +691,9 @@ describe("home dashboard helpers", () => {
     expect(simWinChanceTone(0.5)).toBe("accent");
   });
 
-  it("trend text is green up, red down", () => {
+  it("trend text is green up, amber down (never red)", () => {
     expect(simTrendText(6.14)).toEqual({ text: "+6.1", arrow: "▲", tone: "success" });
-    expect(simTrendText(-4)).toEqual({ text: "-4.0", arrow: "▼", tone: "danger" });
+    expect(simTrendText(-4)).toEqual({ text: "-4.0", arrow: "▼", tone: "warning" });
     expect(simTrendText(0).tone).toBe("muted");
   });
 
