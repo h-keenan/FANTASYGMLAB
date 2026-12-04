@@ -2,7 +2,7 @@
 // No real Sleeper, Supabase or Stripe call and no secret: localhost:8000 (the API) and dummy.supabase.co (auth + saved_leagues) are answered by
 // route handlers below; any other host is aborted. Waits are on selectors / locator state, never fixed sleeps.
 //
-//   1  signed-out landing renders; "Try a sample league" opens the sample league whose Today has real modules
+//   1  signed-out landing: trade card above the fold, quiz only after the CTA; "Try a sample league" -> quiz -> the sample league whose Today has real modules
 //   2  signed-out connect: Sleeper username -> mocked lookup + save -> /dashboard/<id> Today with modules filled
 //   2b signed-in (stubbed session) with no league: onboarding intro, then the connect step, then Today
 //   3  free account, no league: "No saved league yet" with Connect + Sample actions
@@ -140,15 +140,27 @@ async function check(env, name, { app = false, expectText = [], expectSel = [], 
 const browser = await pw.chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
 const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 60000 });
 
-// 1. Signed-out landing, then the sample league.
+// 1. Signed-out landing: the real trade card is above the fold at 390x844 (product first), the quiz only appears AFTER the CTA,
+//    then the sample league.
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  await check(env, "1a intro (signed out, first visit)", { expectSel: [".onboarding-skip"] });
-  await env.page.locator(".onboarding-skip").first().click();
-  await check(env, "1a landing (signed out)", { expectSel: ['[data-testid="connect-hero"] [data-testid="connect-tiles"]'], expectText: ["Connect your league"] });
-  await env.page.locator('[data-testid="connect-mode-tabs"]').getByText("Try a sample league", { exact: true }).first().click();
+  await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="landing-trade-card"]', '[data-testid="sample-league-button"]'], expectText: ["Get the trade your leaguemate"] });
+  const card = await env.page.locator('[data-testid="landing-trade-card"]').boundingBox();
+  const cta = await env.page.locator('[data-testid="sample-league-button"]').first().boundingBox();
+  const h1 = await env.page.locator("h1").first().boundingBox();
+  const fails = [];
+  if (!card || card.y + card.height > 844) fails.push(`trade card not fully above the fold (bottom ${card ? Math.round(card.y + card.height) : "missing"} > 844)`);
+  if (card && h1 && card.y < h1.y + h1.height - 1) fails.push("trade card is not under the headline");
+  if (card && cta && cta.y < card.y + card.height - 1) fails.push("CTA is above the trade card");
+  if (h1 && Math.round(await env.page.locator("h1").first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize))) !== 34) fails.push("headline is not 34px at 390");
+  if (await env.page.locator(".onboarding-skip").count()) fails.push("the quiz showed BEFORE the visitor chose a path");
+  if (await env.page.locator('img[alt="FantasyDesk"]').count() > 1) fails.push("brand lockup rendered more than once");
+  console.log(`${fails.length ? "FAIL" : "ok  "} 1a trade card above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
+  results.push({ name: "1a above the fold", fails });
   await env.page.getByTestId("sample-league-button").first().click();
+  await check(env, "1a quiz after the sample CTA", { expectSel: [".onboarding-skip"] });
+  await env.page.locator(".onboarding-skip").first().click();
   await env.page.waitForURL("**/sample-league", { timeout: T });
   await check(env, "1b sample league Today", { expectSel: ['[data-testid="sample-banner"]'], expectText: ["Sample league"] });
   const modules = await env.page.locator("main section, main article, main [class*=glass-surface], main [class*=accent-card]").count();
@@ -160,8 +172,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  await check(env, "2 intro (signed out, first visit)", { expectSel: [".onboarding-skip"] });
-  await env.page.locator(".onboarding-skip").first().click();
+  await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="connect-hero"] [data-testid="connect-tiles"]'] });
   await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"] button').first().click(); // the Sleeper tile
   await env.page.locator('[data-testid="connect-hero"] input').first().fill(SLEEPER_USERNAME);
   await env.page.locator('[data-testid="connect-hero"] button[type="submit"], [data-testid="connect-hero"] form button').first().click();
@@ -198,9 +209,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   const env = await newPage(browser, world());
   await goto(env, "/dashboard");
   await env.page.waitForURL(`${BASE}/`, { timeout: T });
-  await check(env, "4a intro (signed out, first visit)", { expectSel: [".onboarding-skip"] });
-  await env.page.locator(".onboarding-skip").first().click();
-  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="connect-hero"]'] });
+  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="connect-hero"]', '[data-testid="landing-trade-card"]'] });
   await env.ctx.close();
 }
 {

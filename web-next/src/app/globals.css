@@ -3426,14 +3426,9 @@ select optgroup {
   gap: var(--space-lg);
   padding-top: var(--space-lg);
 }
-.lp-logo {
-  width: 11.5rem;
-  height: auto;
-  align-self: flex-start;
-}
 .lp-h1 {
   margin: 0;
-  font-size: clamp(1.875rem, 8.4vw, 2.25rem);
+  font-size: clamp(1.875rem, 8.7vw, 2.125rem); /* 34px at 390 */
   font-weight: 800;
   line-height: 1.1;
   letter-spacing: -0.01em;
@@ -3577,10 +3572,11 @@ select optgroup {
 }
 .lp-device {
   aspect-ratio: 600 / 1298;
-  border: 6px solid rgba(255, 255, 255, 0.16);
+  /* Glass bezel on the landing aurora (same tokens as the hero card), not a flat black slab. */
+  border: 6px solid var(--glass-border, rgba(255, 255, 255, 0.16));
   border-radius: 2rem;
   background: var(--color-bg);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--glass-glow-shadow, 0 16px 40px rgba(0, 0, 0, 0.5)), 0 0 90px rgba(99, 102, 241, 0.22);
   overflow: hidden;
 }
 .lp-device-img {
@@ -3630,14 +3626,10 @@ select optgroup {
 }
 @media (min-width: 768px) {
   .lp {
-    max-width: 64rem;
+    max-width: var(--content-max);
   }
   .lp-hero {
     max-width: 36rem;
-  }
-  /* The site header already carries the wordmark at this width; the big lockup is the phone's only brand. */
-  .lp-logo {
-    display: none;
   }
   .lp-features {
     grid-template-columns: repeat(2, 1fr);
@@ -3659,6 +3651,77 @@ select optgroup {
   }
 }
 
+/* Product-first hero (liquid glass, see docs/ui-patterns.md): headline, the real trade card, two paths, a free line, a
+   3-step strip. The brand mark lives in the site header only. Cyan -> indigo key phrase (--color-diagnostic), no red. */
+.lp-h1-accent {
+  background: linear-gradient(90deg, var(--color-accent), var(--color-diagnostic, #818cf8));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lp-trade {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+/* The one allowed glow (a key analytical module): the glass-glow border tokens on the hero card only. */
+.lp-trade [data-testid="landing-trade-card"] {
+  border: 1px solid var(--glass-glow-border);
+  box-shadow: var(--glass-glow-shadow);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+.lp-trade-foot {
+  margin: 0;
+  align-self: flex-start;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-text-muted);
+}
+.lp-free-line {
+  text-align: center;
+}
+.lp-mini-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-mini-step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--color-text-secondary);
+}
+.lp-mini-step .lp-step-num {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  font-size: 0.6875rem;
+}
+.lp-intro {
+  padding-top: var(--space-sm);
+}
+/* Aurora behind the landing: cyan and indigo glows that the glass cards blur. Static (no animation), so reduced motion
+   needs no special case; the diagonal field lines above keep their own reduced-motion rule. */
+.fd-landing-dark::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 38% at 82% 6%, rgba(34, 211, 238, 0.2), transparent 70%),
+    radial-gradient(70% 42% at 8% 30%, rgba(99, 102, 241, 0.22), transparent 72%),
+    radial-gradient(60% 30% at 70% 62%, rgba(20, 184, 166, 0.12), transparent 70%);
+}
+
 /* Wide landing hero: copy left, a product screen right (hidden below 1024px, where the hero stays one column). */
 .lp-hero-preview {
   display: none;
@@ -3677,9 +3740,11 @@ select optgroup {
   .lp-hero > .lp-hero-preview {
     display: block;
     grid-column: 2;
-    grid-row: 1 / span 9;
+    grid-row: 1 / span 12;
     justify-self: center;
-    width: 17rem;
+    width: min(100%, 19rem);
+    position: sticky;
+    top: var(--space-xl);
   }
 }
 

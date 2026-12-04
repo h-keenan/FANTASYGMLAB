@@ -20,6 +20,8 @@ export interface TradeCardAsset {
   detail?: string | null;
   /** Desk only: the asset's value, shown as the card's trailing number. */
   value?: number | null;
+  /** Replaces the plain number shown for `value` (e.g. a TickNumber that counts up); the meter still reads `value`. */
+  valueNode?: ReactNode;
   /** Desk only: overall rating gauge beside the value. */
   ovr?: number | null;
   /** Overrides the default tap (the shared opener: Desk PQV, or the sim's PQV inside Fantasy Sim). */
@@ -47,7 +49,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false }: { asset: Tra
           mode === "desk" && (a.value != null || a.ovr != null) ? (
             <span className="inline-flex items-center gap-1.5">
               {a.ovr != null ? <OvrGauge rating={a.ovr} size="sm" /> : null}
-              {a.value != null ? Math.round(a.value).toLocaleString() : null}
+              {a.value != null ? (a.valueNode ?? Math.round(a.value).toLocaleString()) : null}
             </span>
           ) : undefined
         }

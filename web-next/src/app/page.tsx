@@ -6,11 +6,12 @@ import { Suspense } from "react";
 import { AppStoreModules } from "@/components/AppStoreModules";
 import { InlineScript } from "@/components/InlineScript";
 import { LandingAuthIsland, LandingAuthSlotPlaceholder } from "@/components/LandingAuthIsland";
+import { LandingCtas } from "@/components/LandingCtas";
 import { LandingSeasonal } from "@/components/LandingSeasonal";
 import { LandingScreens } from "@/components/LandingScreens";
+import { LandingTradeHero } from "@/components/LandingTradeHero";
 import { LandingTrialHeadline } from "@/components/LandingTrialHeadline";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { LANDING_SHARE_SCRIPT } from "@/lib/landingShare";
 import { absoluteUrl, OG_IMAGE } from "@/lib/seo/site";
@@ -60,6 +61,8 @@ const STEPS = [
   { title: "Get your next move", body: "A clear verdict on trades, waivers and your lineup, with the reasons why. Full tools run on Sleeper leagues today." },
 ] as const;
 
+const MINI_STEPS = ["Connect or sample", "See your top move", "Make the offer"] as const;
+
 const FEATURES = [
   { title: "Trade verdicts that know your roster", body: "See if a trade helps your team before you send it, based on your needs and what your partner would accept." },
   { title: "Waivers that fit your team", body: "Pickups ranked for your roster, so you stop chasing names that do not help you. Pro adds the full waiver board and FAAB bid ranges." },
@@ -96,36 +99,39 @@ export default function LandingPage() {
               analysis line via a pre-paint flag (lib/landingShare.ts); no
               data is carried in the URL. */}
           <header className="lp-hero lp-marketing">
-            <Image
-              src="/share-card/lockup-white.png"
-              alt="FantasyDesk"
-              width={1102}
-              height={160}
-              priority
-              className="lp-logo"
-            />
             <h1 className="lp-h1">
-              <span className="lp-default-only">Get the trade your leaguemate would actually accept.</span>
+              <span className="lp-default-only">
+                Get the trade your leaguemate <span className="lp-h1-accent">would actually accept.</span>
+              </span>
               <span className="lp-share-only">{SHARE_HEADLINE}</span>
             </h1>
-            <p className="lp-sub">
+            <p className="lp-sub">Built from your real roster, like a front office would.</p>
+            {/* The product first: the real trade card on sample data (counts up on first paint), then the two paths. */}
+            <LandingTradeHero />
+            <LandingCtas />
+            <p className="lp-note lp-free-line">Free to start · about a minute</p>
+            <ol className="lp-mini-steps" aria-label="How it works">
+              {MINI_STEPS.map((label, i) => (
+                <li key={label} className="lp-mini-step">
+                  <span className="lp-step-num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  {label}
+                </li>
+              ))}
+            </ol>
+            {/* Below the fold: what this is, in words (crawlers and the curious), the season strip, the stores. */}
+            <p className="lp-body lp-intro">
               Roster-aware dynasty trades, waivers and a weekly game plan, built from your real league like a front
-              office would.
+              office would. Dynasty = fantasy leagues where you keep your players year to year. Look around a full
+              sample league free: no account or card needed.
             </p>
-            <p className="lp-note">Dynasty = fantasy leagues where you keep your players year to year.</p>
-            <div className="lp-cta">
-              <SampleLeagueButton surface="landing_hero" variant="primary" />
-              <a href="#get-started" className="lp-cta-secondary">
-                Create account and connect league
-              </a>
-            </div>
-            <p className="lp-note">Look around a full sample league free: no account or card needed.</p>
             <LandingSeasonal />
             {/* Google Play is live; the App Store slot stays "Coming soon"
                 until lib/appStoreLinks.ts has a URL. */}
             <AppStoreModules />
-            {/* Wide screens only: a real product screen (sample league data) fills the right half of the hero
-                instead of leaving it empty. Decorative; the "See it in action" section carries the real copy. */}
+            {/* Wide screens only: a real product screen (sample league data) beside the hero copy. Decorative;
+                the "See it in action" section carries the real copy. */}
             <div className="lp-hero-preview" aria-hidden="true">
               <div className="lp-device">
                 <Image
