@@ -22,11 +22,19 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
 from typing import Any
 
 import pandas as pd
 
 DEPTH_CHART_SNAPSHOT_PATH = os.path.join("data", "depth_chart_snapshots.json")
+
+# Sidecar with the real time each week bucket was observed. The snapshot file
+# itself is keyed by week only (and its shape is read by other code), so the
+# observation times live next to it: week_key -> {first_observed_at,
+# last_observed_at, players}. Buckets recorded before this sidecar existed have
+# no entry, and no time is ever inferred for them.
+DEPTH_CHART_META_PATH = os.path.join("data", "depth_chart_snapshots.meta.json")
 
 # How many most-recent week buckets to keep -- enough for a real
 # week-over-week comparison without the file growing unbounded.
@@ -49,6 +57,42 @@ def load_depth_chart_snapshots(path: str = DEPTH_CHART_SNAPSHOT_PATH) -> dict:
         return {}
 
 
+def meta_path_for(path: str) -> str:
+    root, ext = os.path.splitext(path)
+    return f"{root}.meta{ext or '.json'}"
+
+
+def load_depth_chart_meta(path: str = DEPTH_CHART_META_PATH) -> dict:
+    """week_key -> {first_observed_at, last_observed_at, players}; {} when absent/corrupt."""
+
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as handle:
+            data = json.load(handle)
+    except Exception:
+        return {}
+    return {k: v for k, v in data.items() if isinstance(v, dict)} if isinstance(data, dict) else {}
+
+
+def _record_observation(meta_path: str, week_key: str, players: int, observed_at: datetime, keep_weeks: list[str]) -> None:
+    meta = load_depth_chart_meta(meta_path)
+    stamp = observed_at.astimezone(timezone.utc).isoformat()
+    prior = meta.get(week_key) or {}
+    meta[week_key] = {
+        "first_observed_at": prior.get("first_observed_at") or stamp,
+        "last_observed_at": stamp,
+        "players": int(players),
+    }
+    meta = {k: meta[k] for k in sorted(meta) if k in keep_weeks}
+    try:
+        os.makedirs(os.path.dirname(meta_path) or ".", exist_ok=True)
+        with open(meta_path, "w", encoding="utf-8") as handle:
+            json.dump(meta, handle, ensure_ascii=True, indent=2, sort_keys=True)
+    except Exception:
+        return
+
+
 def _write_depth_chart_snapshots(data: dict, path: str = DEPTH_CHART_SNAPSHOT_PATH) -> None:
     try:
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
@@ -63,6 +107,7 @@ def record_depth_chart_snapshot(
     *,
     path: str = DEPTH_CHART_SNAPSHOT_PATH,
     week_key: str | None = None,
+    observed_at: datetime | None = None,
 ) -> pd.DataFrame:
     """Diff this run's depth_chart_order against the most recent PRIOR
     week's snapshot, add 'depth_chart_order_delta' (positive = moved up
@@ -111,5 +156,6 @@ def record_depth_chart_snapshot(
     snapshots[current_week] = current_snapshot
     recent_weeks = sorted(snapshots.keys())[-RETAINED_WEEKS:]
     _write_depth_chart_snapshots({week: snapshots[week] for week in recent_weeks}, path)
+    _record_observation(meta_path_for(path), current_week, len(current_snapshot), observed_at or datetime.now(timezone.utc), recent_weeks)
 
     return out

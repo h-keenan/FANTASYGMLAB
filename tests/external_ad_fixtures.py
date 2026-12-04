@@ -58,6 +58,34 @@ BASELINE_RATINGS = {"100": 90, "101": 62, "102": 61, "103": 80, "104": 66, "105"
 ROOKIE_ADP = {"as_of": "2026-12-07", "players": {"105": {"adp": 4.5, "drafts": 40}}}
 SLEEPER_PLAYERS = {"105": {"depth_chart_order": 2}, "106": {"depth_chart_order": 3}}
 DEPTH_SNAPSHOTS = {"2026-W48": {"103": 2, "104": 1}, "2026-W49": {"103": 1, "104": 1}}
+# data/depth_chart_snapshots.meta.json: the real time the refresh job stored each week bucket. W48 predates the sidecar.
+DEPTH_META = {"2026-W49": {"first_observed_at": "2026-12-07T01:20:00+00:00", "last_observed_at": "2026-12-08T06:30:00+00:00", "players": 2}}
+RATINGS_COMPUTED_AT = "2026-12-07T07:03:41+00:00"
+TABLE_AS_OF = datetime(2026, 12, 8, 6, 30, tzinfo=timezone.utc)  # players table modified time
+
+
+def _stat(pid, pos, gp, ppg, **kw):
+    base = {"player_id": pid, "position": pos, "team": "AAA", "stats_season": 2026.0, "games_played": gp, "ppg": ppg}
+    base.update(kw)
+    return base
+
+
+# Stored players-table rows (read-only columns). 101 has a full usage set; 102 has almost nothing stored.
+STAT_ROWS = {
+    "100": _stat("100", "WR", 12, 15.2, snap_share=0.81, targets=96, recency_sample_n=12, recency_usage_rate=7.5, recency_baseline_rate=8.4,
+                 recency_trend=-0.107, recency_confidence=1.0, workload_trend="Cooling", opportunity_label="Elite Opportunity", opportunity_score=9700,
+                 opportunity_confidence=94, opportunity_source_flags="sleeper_depth|season_usage_rates"),
+    "101": _stat("101", "WR", 11, 9.4, snap_share=0.62, targets=70, recency_sample_n=11, recency_usage_rate=6.8, recency_baseline_rate=5.1,
+                 recency_trend=0.333, recency_confidence=1.0, workload_trend="Rising", opportunity_label="Solid Role", opportunity_score=6100,
+                 opportunity_confidence=80, opportunity_source_flags="sleeper_depth"),
+    "102": _stat("102", "WR", 2, None),
+    "103": _stat("103", "RB", 12, 14.1, snap_share=0.66, targets=40, rush_attempts=180, recency_sample_n=12, recency_usage_rate=19.0,
+                 recency_baseline_rate=21.2, recency_trend=-0.104, recency_confidence=1.0, workload_trend="Cooling", opportunity_label="Lead Back",
+                 opportunity_score=8000, opportunity_confidence=90, opportunity_source_flags="sleeper_depth"),
+    "104": _stat("104", "RB", 12, 11.0, snap_share=0.55, targets=30, rush_attempts=150, recency_sample_n=3, recency_usage_rate=15.0,
+                 recency_baseline_rate=15.0, recency_trend=0.0, recency_confidence=0.33, workload_trend="Stable"),
+    "105": _stat("105", "RB", 12, 8.0),
+}
 
 
 # --- identity / availability / claim evidence fixtures ----------------------

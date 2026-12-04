@@ -1948,7 +1948,7 @@ Code: `modules/external_ad_evidence.py` (pure builders) and the providers at the
 |---|---|---|---|
 | `/waivers/replacements` | `injured_player.identity`, `replacements[].identity` | `injured_player.availability`, `replacements[].availability` | item level (injury alert) |
 | `/lineup/decisions` | `player.identity` | `player.availability` | item level (start/sit) |
-| `/dynasty/value-changes` | `player.identity` | not applicable (no status statement) | not applicable |
+| `/dynasty/value-changes` | `player.identity` (+ `canonical`) | not applicable (no status statement) | not applicable (`workload_evidence` instead, see "Evidence gaps closed") |
 | `/rookies` | `player.identity`, `landing_spot.higher_valued_teammates[].identity` | not applicable | not applicable |
 | `/changes` | `player.identity` | not applicable | not applicable |
 | `/demo/scenarios` | `identity: null` + `identity_unavailable_reason` (fictional players) | not applicable | not applicable |
@@ -2032,6 +2032,46 @@ sources loaded (`official_reports.latest_week_loaded`, `status_change_log`, `new
 4. no `blockers` (`claim_not_confirmed`, `official_source_timestamp_unavailable`,
    `official_source_older_than_freshness_window`, `official_source_timestamp_in_future`,
    `season_phase_not_regular`, `claim_week_is_not_the_current_week`, `sources_disagree`, `official_rows_disagree`).
+
+### Evidence gaps closed (additive, 2026-12-04)
+
+Everything below is additive: no existing key was renamed, removed or re-ordered (new keys follow the old ones). Nothing is
+backfilled; a timestamp that is not stored stays `null` with a reason.
+
+**`/dynasty/value-changes` items: `workload_evidence`.** Read-only from the stored `players` table (code:
+`modules/external_ad_workload.py`). `{status: ok|partial|unavailable, unavailable_reason, as_of, as_of_kind, age_hours, stale,
+stale_after_hours, stale_reason, season, evidence[]}`. Each `evidence[]` row is `{source, label, value, as_of, unavailable_reason}`;
+`value` is `null` exactly when `unavailable_reason` is set. Rows: season PPR PPG (with games played); position PPG rank (computed over
+players on an NFL team with at least 4 games in the same stored season; withheld under 4 games); offensive snap share; targets /
+carries / pass attempts by position (totals and per game); usage shares (`target_share`, `rush_share`, `opportunity_share`,
+`route_participation`: **not stored today**, so always `share_fields_not_stored_in_players_table`); the opportunity usage signal
+(label, score, confidence, source flags); and the last-4 usage trend (weighted last-4 usable games vs the earlier-season baseline,
+only with at least 4 usable games, otherwise `fewer_than_4_usable_games`). `as_of` is the players table's modified time
+(`as_of_kind: players_table_file_modified_time`): Sleeper season totals carry no per-stat observation time. On a deployed
+checkout this is the file's arrival time, so it can be later than the build, but the table is rebuilt and committed by the scheduled refresh at least
+daily; treat it as an upper bound on freshness. `stale` is true past 36 h.
+
+**Freshness (`freshness` on value-change items).** `data_as_of` is now the rating-snapshot sweep's stored `computed_at` for the latest
+day (`as_of_kind: snapshot_computed_at`). Only if the store returns none does it fall back to the snapshot date at 00:00 UTC, and
+then `as_of_kind` says `snapshot_date_start_of_day_utc`. New keys: `as_of_kind`, `stale_after_hours` (36), `stale_reason`
+(for example `rating_snapshot_41.9h_old_older_than_36h`), `unavailable_reason`, and `components[]` listing the rating snapshot, the
+value board and the workload table, each with its own `as_of`, `age_hours`, `stale`.
+
+**Canonical identity (`identity.canonical`).** `{id, namespace: "gsis", status: mapped|unmapped, source, unavailable_reason,
+unavailable_detail, fallback_join_key}`. An unmapped player is never matched by name; `fallback_join_key` is the Sleeper id. Reasons:
+`player_id_map:no_id_in_sources` (Sleeper has no gsis id and nflverse has no exact-id link or unique name+team+position match,
+typically a new signing or practice-squad player), `player_id_map:linked_records_disagree` (the nflverse rows linked by exact platform
+id disagree with each other), `sources_disagree`, `id_shared_by_multiple_players`, `gsis_malformed`, `player_not_in_crosswalk_sources`.
+Conflicts stay null: no id is chosen between disagreeing sources.
+
+**`/changes` depth-chart items.** `freshness.data_as_of` is the time the refresh job stored the current week's snapshot
+(`data/depth_chart_snapshots.meta.json`, written by `modules/depth_chart_history.record_depth_chart_snapshot`; `as_of_kind:
+snapshot_observed_by_fantasydesk`), plus `previous_snapshot_observed_at`. A week bucket recorded before the sidecar existed has no time
+(`snapshot_observation_time_not_recorded`) and none is inferred from the week key, file times or git. Past 36 h the item is `stale: true`
+with `stale_reason`. New item keys: `auto_publish_eligible`, `auto_publish_blockers[]` (`snapshot_observation_time_not_recorded`,
+`snapshot_older_than_freshness_window`, `snapshot_observation_time_in_future`), `auto_publish_freshness_window_hours` (36),
+`auto_publish_basis`. A depth-chart move is Sleeper platform data: when eligible, word it as the depth-chart order moving, never as a
+confirmed role change. The evidence rows carry `as_of` (the current snapshot time; the previous one only when recorded).
 
 ### Example responses
 
@@ -2504,6 +2544,15 @@ claims and are never eligible.
           },
           "ids_unavailable_reasons": {
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources"
+          },
+          "canonical": {
+            "id": "00-0034001",
+            "namespace": "gsis",
+            "status": "mapped",
+            "source": "player_id_map+sleeper_player_directory",
+            "unavailable_reason": null,
+            "unavailable_detail": null,
+            "fallback_join_key": null
           }
         },
         "availability": {
@@ -2623,6 +2672,18 @@ claims and are never eligible.
               "pfr_id": "player_id_map:no_id_in_sources",
               "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
               "rotowire_id": "id_not_mapped_in_sources"
+            },
+            "canonical": {
+              "id": null,
+              "namespace": "gsis",
+              "status": "unmapped",
+              "source": null,
+              "unavailable_reason": "player_id_map:no_id_in_sources",
+              "unavailable_detail": "Sleeper's directory has no gsis id for the player and the nflverse rosters/players files have no exact-id link and no unique name+team+position match, typically a player nflverse has not listed yet (new signing, practice squad)",
+              "fallback_join_key": {
+                "namespace": "sleeper",
+                "id": "101"
+              }
             }
           },
           "availability": {
@@ -2689,6 +2750,15 @@ claims and are never eligible.
               "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
               "sportradar_id": "id_not_mapped_in_sources",
               "rotowire_id": "id_not_mapped_in_sources"
+            },
+            "canonical": {
+              "id": "00-0034002",
+              "namespace": "gsis",
+              "status": "mapped",
+              "source": "sleeper_player_directory",
+              "unavailable_reason": null,
+              "unavailable_detail": null,
+              "fallback_join_key": null
             }
           },
           "availability": {
@@ -3017,6 +3087,15 @@ claims and are never eligible.
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
+          },
+          "canonical": {
+            "id": "00-0034003",
+            "namespace": "gsis",
+            "status": "mapped",
+            "source": "sleeper_player_directory",
+            "unavailable_reason": null,
+            "unavailable_detail": null,
+            "fallback_join_key": null
           }
         },
         "availability": {
@@ -3218,10 +3297,42 @@ claims and are never eligible.
       "methodology": "Difference between two stored daily 0-99 overall-rating snapshots (same canonical pool as the rating-history endpoint), restricted to players on the current public board. Moves under 2 points are ignored. The cause of a move is not asserted.",
       "confidence": "high",
       "freshness": {
-        "data_as_of": "2026-12-07T00:00:00+00:00",
-        "age_hours": 39.0,
-        "stale": true,
-        "source": "player_rating_snapshots"
+        "data_as_of": "2026-12-07T07:03:41+00:00",
+        "age_hours": 31.9,
+        "stale": false,
+        "source": "player_rating_snapshots",
+        "as_of_kind": "snapshot_computed_at",
+        "stale_after_hours": 36.0,
+        "stale_reason": null,
+        "unavailable_reason": null,
+        "components": [
+          {
+            "name": "rating_snapshot",
+            "source": "player_rating_snapshots",
+            "as_of": "2026-12-07T07:03:41+00:00",
+            "as_of_kind": "snapshot_computed_at",
+            "age_hours": 31.9,
+            "stale": false
+          },
+          {
+            "name": "value_board",
+            "source": "public_dynasty_board",
+            "as_of": "2026-12-08T09:00:00+00:00",
+            "as_of_kind": "players_table_file_modified_time",
+            "age_hours": 6.0,
+            "stale": false,
+            "unavailable_reason": null
+          },
+          {
+            "name": "workload_stats",
+            "source": "players_table_sleeper_season_stats",
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "as_of_kind": "players_table_file_modified_time",
+            "age_hours": 8.5,
+            "stale": false,
+            "unavailable_reason": null
+          }
+        ]
       },
       "relevance": {
         "dynasty": "high",
@@ -3262,6 +3373,18 @@ claims and are never eligible.
             "pfr_id": "player_id_map:no_id_in_sources",
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "rotowire_id": "id_not_mapped_in_sources"
+          },
+          "canonical": {
+            "id": null,
+            "namespace": "gsis",
+            "status": "unmapped",
+            "source": null,
+            "unavailable_reason": "player_id_map:no_id_in_sources",
+            "unavailable_detail": "Sleeper's directory has no gsis id for the player and the nflverse rosters/players files have no exact-id link and no unique name+team+position match, typically a player nflverse has not listed yet (new signing, practice squad)",
+            "fallback_join_key": {
+              "namespace": "sleeper",
+              "id": "101"
+            }
           }
         }
       },
@@ -3272,6 +3395,96 @@ claims and are never eligible.
         "baseline_date": "2026-11-30",
         "latest_date": "2026-12-07",
         "span_days": 7
+      },
+      "workload_evidence": {
+        "status": "partial",
+        "unavailable_reason": null,
+        "as_of": "2026-12-08T06:30:00+00:00",
+        "as_of_kind": "players_table_file_modified_time",
+        "age_hours": 8.5,
+        "stale": false,
+        "stale_after_hours": 36.0,
+        "stale_reason": null,
+        "season": 2026,
+        "evidence": [
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season PPR points per game",
+            "value": {
+              "ppg": 9.4,
+              "games_played": 11,
+              "season": 2026
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "WR PPG rank (stored season)",
+            "value": {
+              "rank": 2,
+              "of": 2,
+              "min_games": 4,
+              "pool": "WR players on an NFL team with at least 4 games in the stored season"
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season offensive snap share",
+            "value": 0.62,
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season targets",
+            "value": {
+              "total": 70,
+              "per_game": 6.36,
+              "games_played": 11
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "usage shares (target / rush / opportunity / route participation)",
+            "value": null,
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": "share_fields_not_stored_in_players_table"
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "opportunity usage signal",
+            "value": {
+              "label": "Solid Role",
+              "score": 6100.0,
+              "confidence": 80.0,
+              "source_flags": [
+                "sleeper_depth"
+              ]
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "last-4 usage trend",
+            "value": {
+              "trend_vs_baseline": 0.333,
+              "recent_usage_per_game": 6.8,
+              "baseline_usage_per_game": 5.1,
+              "label": "Rising",
+              "usable_games": 11,
+              "confidence": 1.0,
+              "usage_unit": "RB carries+targets, WR/TE targets, QB attempts (+rush bonus) per game"
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          }
+        ]
       }
     },
     {
@@ -3305,10 +3518,42 @@ claims and are never eligible.
       "methodology": "Difference between two stored daily 0-99 overall-rating snapshots (same canonical pool as the rating-history endpoint), restricted to players on the current public board. Moves under 2 points are ignored. The cause of a move is not asserted.",
       "confidence": "high",
       "freshness": {
-        "data_as_of": "2026-12-07T00:00:00+00:00",
-        "age_hours": 39.0,
-        "stale": true,
-        "source": "player_rating_snapshots"
+        "data_as_of": "2026-12-07T07:03:41+00:00",
+        "age_hours": 31.9,
+        "stale": false,
+        "source": "player_rating_snapshots",
+        "as_of_kind": "snapshot_computed_at",
+        "stale_after_hours": 36.0,
+        "stale_reason": null,
+        "unavailable_reason": null,
+        "components": [
+          {
+            "name": "rating_snapshot",
+            "source": "player_rating_snapshots",
+            "as_of": "2026-12-07T07:03:41+00:00",
+            "as_of_kind": "snapshot_computed_at",
+            "age_hours": 31.9,
+            "stale": false
+          },
+          {
+            "name": "value_board",
+            "source": "public_dynasty_board",
+            "as_of": "2026-12-08T09:00:00+00:00",
+            "as_of_kind": "players_table_file_modified_time",
+            "age_hours": 6.0,
+            "stale": false,
+            "unavailable_reason": null
+          },
+          {
+            "name": "workload_stats",
+            "source": "players_table_sleeper_season_stats",
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "as_of_kind": "players_table_file_modified_time",
+            "age_hours": 8.5,
+            "stale": false,
+            "unavailable_reason": null
+          }
+        ]
       },
       "relevance": {
         "dynasty": "high",
@@ -3349,6 +3594,15 @@ claims and are never eligible.
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
+          },
+          "canonical": {
+            "id": "00-0034003",
+            "namespace": "gsis",
+            "status": "mapped",
+            "source": "sleeper_player_directory",
+            "unavailable_reason": null,
+            "unavailable_detail": null,
+            "fallback_join_key": null
           }
         }
       },
@@ -3359,6 +3613,107 @@ claims and are never eligible.
         "baseline_date": "2026-11-30",
         "latest_date": "2026-12-07",
         "span_days": 7
+      },
+      "workload_evidence": {
+        "status": "partial",
+        "unavailable_reason": null,
+        "as_of": "2026-12-08T06:30:00+00:00",
+        "as_of_kind": "players_table_file_modified_time",
+        "age_hours": 8.5,
+        "stale": false,
+        "stale_after_hours": 36.0,
+        "stale_reason": null,
+        "season": 2026,
+        "evidence": [
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season PPR points per game",
+            "value": {
+              "ppg": 14.1,
+              "games_played": 12,
+              "season": 2026
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "RB PPG rank (stored season)",
+            "value": {
+              "rank": 1,
+              "of": 3,
+              "min_games": 4,
+              "pool": "RB players on an NFL team with at least 4 games in the stored season"
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season offensive snap share",
+            "value": 0.66,
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season targets",
+            "value": {
+              "total": 40,
+              "per_game": 3.33,
+              "games_played": 12
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_sleeper_season_stats",
+            "label": "season carries",
+            "value": {
+              "total": 180,
+              "per_game": 15.0,
+              "games_played": 12
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "usage shares (target / rush / opportunity / route participation)",
+            "value": null,
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": "share_fields_not_stored_in_players_table"
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "opportunity usage signal",
+            "value": {
+              "label": "Lead Back",
+              "score": 8000.0,
+              "confidence": 90.0,
+              "source_flags": [
+                "sleeper_depth"
+              ]
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          },
+          {
+            "source": "players_table_usage_signals",
+            "label": "last-4 usage trend",
+            "value": {
+              "trend_vs_baseline": -0.104,
+              "recent_usage_per_game": 19.0,
+              "baseline_usage_per_game": 21.2,
+              "label": "Cooling",
+              "usable_games": 12,
+              "confidence": 1.0,
+              "usage_unit": "RB carries+targets, WR/TE targets, QB attempts (+rush bonus) per game"
+            },
+            "as_of": "2026-12-08T06:30:00+00:00",
+            "unavailable_reason": null
+          }
+        ]
       }
     }
   ],
@@ -3467,6 +3822,18 @@ claims and are never eligible.
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "player_not_in_crosswalk_sources",
             "rotowire_id": "player_not_in_crosswalk_sources"
+          },
+          "canonical": {
+            "id": null,
+            "namespace": "gsis",
+            "status": "unmapped",
+            "source": null,
+            "unavailable_reason": "player_not_in_crosswalk_sources",
+            "unavailable_detail": "the Sleeper player is in neither the Sleeper directory dump nor our id map on this server",
+            "fallback_join_key": {
+              "namespace": "sleeper",
+              "id": "105"
+            }
           }
         }
       },
@@ -3527,20 +3894,26 @@ claims and are never eligible.
           "source": "depth_chart_snapshots",
           "label": "depth_chart_order 2026-W49",
           "value": 1,
-          "as_of": null
+          "as_of": "2026-12-08T06:30:00+00:00"
         }
       ],
       "methodology": "Difference between the two most recent weekly snapshots of Sleeper's depth_chart_order, for players on the current board. A move is not a confirmed role change.",
       "confidence": "low",
       "freshness": {
-        "data_as_of": null,
-        "age_hours": null,
-        "stale": null,
+        "data_as_of": "2026-12-08T06:30:00+00:00",
+        "age_hours": 8.5,
+        "stale": false,
         "source": "depth_chart_snapshots",
         "snapshot_weeks": [
           "2026-W48",
           "2026-W49"
-        ]
+        ],
+        "as_of_kind": "snapshot_observed_by_fantasydesk",
+        "stale_after_hours": 36.0,
+        "stale_reason": null,
+        "unavailable_reason": null,
+        "previous_snapshot_observed_at": null,
+        "previous_snapshot_unavailable_reason": "snapshot_observation_time_not_recorded"
       },
       "relevance": {
         "dynasty": "medium",
@@ -3579,12 +3952,25 @@ claims and are never eligible.
             "fantasypros_id": "fantasypros_id_not_in_our_id_sources",
             "sportradar_id": "id_not_mapped_in_sources",
             "rotowire_id": "id_not_mapped_in_sources"
+          },
+          "canonical": {
+            "id": "00-0034003",
+            "namespace": "gsis",
+            "status": "mapped",
+            "source": "sleeper_player_directory",
+            "unavailable_reason": null,
+            "unavailable_detail": null,
+            "fallback_join_key": null
           }
         }
       },
       "previous_order": 2,
       "current_order": 1,
-      "direction": "up"
+      "direction": "up",
+      "auto_publish_eligible": true,
+      "auto_publish_blockers": [],
+      "auto_publish_freshness_window_hours": 36.0,
+      "auto_publish_basis": "platform_depth_chart_order_snapshot: word it as Sleeper's depth-chart order moving, never as a confirmed role change"
     }
   ],
   "sections": {
@@ -3866,6 +4252,8 @@ secret or dependency is introduced.
   (`sleeper`, `gsis`) block with the same null-with-reason rule.
 
 ## Change history
+
+- `ad-api-v1` (2026-12-04): additive evidence-gap fixes: `workload_evidence` and real-timestamp `freshness` (`components[]`, `as_of_kind`, `stale_reason`) on `/dynasty/value-changes`; `identity.canonical` with the exact reason an id is missing; `/changes` depth-chart items carry the recorded snapshot observation time (sidecar `data/depth_chart_snapshots.meta.json`), stale flags and `auto_publish_*`. No existing field changed.
 
 - `v1` (2026-10-19): initial release — single-player and full-week-slate
   projection endpoints.

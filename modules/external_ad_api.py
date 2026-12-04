@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Any, Mapping, Sequence
 from urllib.parse import urlencode
 
-from modules import brand_identity, external_ad_evidence as EV, league_calendar, season_clock
+from modules import brand_identity, external_ad_evidence as EV, external_ad_workload as WL, league_calendar, season_clock
 from modules import player_id_map as PM
 from modules.coerce import float_nan_to_none as _num
 
@@ -887,6 +887,42 @@ def endpoint_lineup_decisions(
 # --------------------------------------------------------------------------
 
 
+class WorkloadSource:
+    """Stored players-table rows for the movers plus the PPG pool and the table's modified time."""
+
+    def __init__(self, rows: Mapping[str, Mapping[str, Any]], pool: Mapping[tuple[str, int], Sequence[float]], table_as_of: datetime | None):
+        self.rows, self.pool, self.table_as_of = rows, pool, table_as_of
+
+
+def WL_NOT_LOADED(now: datetime) -> dict[str, Any]:  # noqa: N802
+    block = WL.build_workload_evidence(None, pool=None, table_as_of=None, now=now)
+    block["unavailable_reason"] = "workload_source_not_loaded"
+    return block
+
+
+def value_change_freshness(
+    latest_date: str, computed_at: str | None, board_as_of: str | None, workload: "WorkloadSource | None", now: datetime
+) -> dict[str, Any]:
+    """The item freshness block. ``data_as_of`` is the sweep's stored ``computed_at`` when we have it;
+    only when the store gave none does it fall back to the snapshot date (start of that UTC day, labelled
+    so). ``components`` list every underlying timestamp with its own stale flag; none is ever invented."""
+
+    exact = computed_at and EV.parse_ts(computed_at)
+    snap = freshness(computed_at if exact else f"{latest_date}T00:00:00+00:00", now, source="player_rating_snapshots")
+    kind = "snapshot_computed_at" if exact else "snapshot_date_start_of_day_utc"
+    stale_reason = f"rating_snapshot_{snap['age_hours']}h_old_older_than_{STALE_AFTER_HOURS:g}h" if snap["stale"] else None
+    comps = [{"name": "rating_snapshot", "source": "player_rating_snapshots", "as_of": snap["data_as_of"], "as_of_kind": kind,
+              "age_hours": snap["age_hours"], "stale": snap["stale"]}]
+    for name, source, raw, k in (("value_board", "public_dynasty_board", board_as_of, "players_table_file_modified_time"),
+                                 ("workload_stats", WL.STATS_SOURCE, workload.table_as_of if workload else None, WL.AS_OF_KIND)):
+        f = freshness(raw, now, source=source)
+        comps.append({"name": name, "source": source, "as_of": f["data_as_of"], "as_of_kind": k, "age_hours": f["age_hours"], "stale": f["stale"],
+                      "unavailable_reason": None if f["data_as_of"] else "timestamp_not_available"})
+    snap.update({"as_of_kind": kind, "stale_after_hours": STALE_AFTER_HOURS, "stale_reason": stale_reason,
+                 "unavailable_reason": None if snap["data_as_of"] else "timestamp_not_available", "components": comps})
+    return snap
+
+
 def build_value_changes(
     latest: Mapping[str, int],
     baseline: Mapping[str, int],
@@ -898,11 +934,14 @@ def build_value_changes(
     min_delta: int = MIN_RATING_DELTA,
     limit: int = 10,
     ctx: "EV.EvidenceContext | None" = None,
+    latest_computed_at: str | None = None,
+    board_as_of: str | None = None,
+    workload: "WorkloadSource | None" = None,
 ) -> list[dict[str, Any]]:
     ctx = _ctx(ctx, now)
     by_id = {str(r.get("player_id")): r for r in board}
     span = (date.fromisoformat(latest_date) - date.fromisoformat(baseline_date)).days
-    fresh = freshness(f"{latest_date}T00:00:00+00:00", now, source="player_rating_snapshots")
+    fresh = value_change_freshness(latest_date, latest_computed_at, board_as_of, workload, now)
     movers = []
     for pid, cur in latest.items():
         prev = baseline.get(pid)
@@ -940,6 +979,11 @@ def build_value_changes(
                     player=with_identity({k: row.get(k) for k in ("player_id", "name", "position", "team", "age")}, row, ctx),
                     rating_previous=prev, rating_current=cur, rating_delta=delta,
                     window={"baseline_date": baseline_date, "latest_date": latest_date, "span_days": span},
+                    workload_evidence=(
+                        WL.build_workload_evidence(workload.rows.get(pid), pool=workload.pool, table_as_of=workload.table_as_of, now=now)
+                        if workload is not None
+                        else WL_NOT_LOADED(now)
+                    ),
                 )
             )
     return items
@@ -959,7 +1003,11 @@ def endpoint_value_changes(*, db_path: str, fmt: str, days: int, limit: int, now
     elif snap.get("reason"):
         reason = snap["reason"]
     else:
-        items = build_value_changes(snap["latest"], snap["baseline"], board, latest_date=snap["latest_date"], baseline_date=snap["baseline_date"], now=now, limit=limit, ctx=load_evidence_context(db_path, now, clock, identity_only=True))
+        items = build_value_changes(
+            snap["latest"], snap["baseline"], board, latest_date=snap["latest_date"], baseline_date=snap["baseline_date"], now=now, limit=limit,
+            ctx=load_evidence_context(db_path, now, clock, identity_only=True),
+            latest_computed_at=snap.get("latest_computed_at"), board_as_of=as_of, workload=load_workload(db_path),
+        )
         if not items:
             reason = "No board players moved at least the minimum rating delta in the window."
     return finalize(
@@ -1049,9 +1097,65 @@ def endpoint_rookies(*, db_path: str, fmt: str, limit: int, now: datetime | None
     )
 
 
+DEPTH_SNAPSHOT_SOURCE = "depth_chart_snapshots"
+DEPTH_SNAPSHOT_KIND = "snapshot_observed_by_fantasydesk"
+
+
+def depth_snapshot_freshness(
+    cur_key: str, prev_key: str, meta: Mapping[str, Mapping[str, Any]] | None, now: datetime
+) -> dict[str, Any]:
+    """Freshness of a weekly depth-chart snapshot from its recorded observation time.
+
+    ``meta`` is ``data/depth_chart_snapshots.meta.json`` (written by the refresh job at the moment it
+    stored each week's values). A bucket with no recorded time is reported as unknown with the reason;
+    a time is never inferred from the week key or from a git/file timestamp.
+    """
+
+    meta = meta or {}
+    cur = EV.parse_ts((meta.get(cur_key) or {}).get("last_observed_at"))
+    prev = EV.parse_ts((meta.get(prev_key) or {}).get("last_observed_at"))
+    out: dict[str, Any] = {
+        "data_as_of": None, "age_hours": None, "stale": None, "source": DEPTH_SNAPSHOT_SOURCE,
+        "snapshot_weeks": [prev_key, cur_key],
+        "as_of_kind": DEPTH_SNAPSHOT_KIND, "stale_after_hours": STALE_AFTER_HOURS,
+        "stale_reason": None, "unavailable_reason": None,
+        "previous_snapshot_observed_at": EV._iso(prev) if prev else None,
+        "previous_snapshot_unavailable_reason": None if prev else "snapshot_observation_time_not_recorded",
+    }
+    if cur is None:
+        out["unavailable_reason"] = "snapshot_observation_time_not_recorded"
+        out["stale_reason"] = "cannot_prove_fresh_without_an_observation_time"
+        return out
+    age = round((now - cur).total_seconds() / 3600.0, 1)
+    out["data_as_of"] = EV._iso(cur)
+    out["age_hours"] = max(0.0, age)
+    out["stale"] = age > STALE_AFTER_HOURS
+    if out["stale"]:
+        out["stale_reason"] = f"snapshot_observed_{age:.1f}h_ago_older_than_{STALE_AFTER_HOURS:g}h"
+    elif age < -EV.FUTURE_TOLERANCE.total_seconds() / 3600.0:
+        out["stale"] = None
+        out["unavailable_reason"] = "snapshot_observation_time_in_future"
+    return out
+
+
+def depth_auto_publish(fresh: Mapping[str, Any]) -> dict[str, Any]:
+    blockers: list[str] = []
+    if fresh.get("unavailable_reason"):
+        blockers.append(str(fresh["unavailable_reason"]))
+    elif fresh.get("stale"):
+        blockers.append("snapshot_older_than_freshness_window")
+    return {
+        "auto_publish_eligible": not blockers,
+        "auto_publish_blockers": blockers,
+        "auto_publish_freshness_window_hours": STALE_AFTER_HOURS,
+        "auto_publish_basis": "platform_depth_chart_order_snapshot: word it as Sleeper's depth-chart order moving, never as a confirmed role change",
+    }
+
+
 def build_depth_chart_changes(
     snapshots: Mapping[str, Mapping[str, int]], board: Sequence[Mapping[str, Any]], *, now: datetime, limit: int = 15,
     ctx: "EV.EvidenceContext | None" = None,
+    snapshot_meta: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     ctx = _ctx(ctx, now)
     keys = sorted(k for k, v in snapshots.items() if isinstance(v, Mapping) and v)
@@ -1065,7 +1169,10 @@ def build_depth_chart_changes(
         if pid in prev and pid in by_id and int(prev[pid]) != int(order):
             moves.append((int(prev[pid]) - int(order), pid))
     moves.sort(key=lambda m: (-abs(m[0]), m[1]))
-    fresh = {"data_as_of": None, "age_hours": None, "stale": None, "source": "depth_chart_snapshots", "snapshot_weeks": [prev_key, cur_key]}
+    fresh = depth_snapshot_freshness(cur_key, prev_key, snapshot_meta, now)
+    publish = depth_auto_publish(fresh)
+    cur_at = fresh["data_as_of"]
+    prev_at = fresh["previous_snapshot_observed_at"]
     items = []
     for delta, pid in moves[:limit]:
         row = by_id[pid]
@@ -1073,12 +1180,16 @@ def build_depth_chart_changes(
             item(
                 f"depth:{cur_key}:{pid}", "depth_chart_change", now=now,
                 headline=f"{row.get('name')} ({row.get('position')}, {row.get('team')}): depth chart {prev[pid]} to {cur[pid]}",
-                evidence=[evidence_row("depth_chart_snapshots", f"depth_chart_order {prev_key}", int(prev[pid])), evidence_row("depth_chart_snapshots", f"depth_chart_order {cur_key}", int(cur[pid]))],
+                evidence=[
+                    evidence_row("depth_chart_snapshots", f"depth_chart_order {prev_key}", int(prev[pid]), as_of=prev_at),
+                    evidence_row("depth_chart_snapshots", f"depth_chart_order {cur_key}", int(cur[pid]), as_of=cur_at),
+                ],
                 methodology="Difference between the two most recent weekly snapshots of Sleeper's depth_chart_order, for players on the current board. A move is not a confirmed role change.",
                 confidence="low" if abs(delta) == 1 else "medium",
                 fresh=fresh, relevance={"dynasty": "medium", "redraft": "high"},
                 player=with_identity({k: row.get(k) for k in ("player_id", "name", "position", "team")}, row, ctx),
                 previous_order=int(prev[pid]), current_order=int(cur[pid]), direction="up" if delta > 0 else "down",
+                **publish,
             )
         )
     return items
@@ -1090,7 +1201,7 @@ def endpoint_changes(*, db_path: str, fmt: str, limit: int, now: datetime | None
     clock = clock_info()
     board, as_of = load_board(db_path, fmt)
     items = (
-        build_depth_chart_changes(load_depth_snapshots(), board, now=now, limit=limit, ctx=load_evidence_context(db_path, now, clock, identity_only=True))
+        build_depth_chart_changes(load_depth_snapshots(), board, now=now, limit=limit, ctx=load_evidence_context(db_path, now, clock, identity_only=True), snapshot_meta=load_depth_snapshot_meta())
         if board
         else []
     )
@@ -1359,6 +1470,41 @@ def load_depth_snapshots() -> Mapping[str, Any]:
     return depth_chart_history.load_depth_chart_snapshots()
 
 
+def load_workload(db_path: str) -> "WorkloadSource | None":
+    """Stored workload/production columns of the players table, read-only with
+    plain sqlite (the ranking loaders can write back to the file). None when the table cannot be read."""
+
+    import os
+    import sqlite3
+
+    try:
+        con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return None
+    try:
+        have = {r[1] for r in con.execute("PRAGMA table_info(players)")}
+        cols = [c for c in WL.STAT_COLUMNS if c in have]
+        if "player_id" not in cols:
+            return None
+        fields = ",".join(f'"{c}"' for c in cols)
+        recs = [dict(zip(cols, row)) for row in con.execute(f"SELECT {fields} FROM players WHERE position IN ('QB','RB','WR','TE')")]
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    try:
+        table_as_of: datetime | None = datetime.fromtimestamp(os.path.getmtime(db_path), timezone.utc)
+    except OSError:
+        table_as_of = None
+    return WorkloadSource({str(r["player_id"]): r for r in recs}, WL.ppg_pool(recs), table_as_of)
+
+
+def load_depth_snapshot_meta() -> Mapping[str, Any]:
+    from modules import depth_chart_history
+
+    return depth_chart_history.load_depth_chart_meta()
+
+
 def load_rating_snapshots(days: int) -> dict[str, Any]:
     from datetime import timedelta
 
@@ -1381,7 +1527,8 @@ def load_rating_snapshots(days: int) -> dict[str, Any]:
     base_map = prh.fetch_snapshot_day(config, baseline)
     if not latest_map or not base_map:
         return {"reason": "A snapshot day could not be read completely; no partial comparison is made."}
-    return {"latest": latest_map, "baseline": base_map, "latest_date": latest, "baseline_date": baseline}
+    return {"latest": latest_map, "baseline": base_map, "latest_date": latest, "baseline_date": baseline,
+            "latest_computed_at": prh.fetch_snapshot_computed_at(config, latest)}
 
 
 # --------------------------------------------------------------------------
