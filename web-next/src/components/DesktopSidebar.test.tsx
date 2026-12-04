@@ -81,3 +81,24 @@ describe("DesktopSidebar signed out", () => {
     expect(container.querySelector("nav")).toBeNull();
   });
 });
+
+describe("DesktopSidebar owns section navigation from 1024 (the page tab strips step aside)", () => {
+  it("lists the Trades family's Finder, Grade a trade and History under Trade Hub, lit on the active one", async () => {
+    vi.resetModules();
+    vi.doMock("next/navigation", () => ({
+      usePathname: () => "/trade-finder/L1",
+      useParams: () => ({ leagueId: "L1" }),
+      useSearchParams: () => new URLSearchParams("name=Alpha"),
+    }));
+    const { DesktopSidebar: Sidebar } = await import("./DesktopSidebar");
+    const { useAuth: auth } = await import("@/context/AuthContext");
+    vi.mocked(auth).mockReturnValue({ session: { user: { id: "u1", app_metadata: {} } }, loading: false } as never);
+    render(<Sidebar />);
+    const tabs = screen.getAllByTestId("sidebar-family-tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Finder", "Grade a trade", "History"]);
+    expect(tabs[0]).toHaveAttribute("aria-current", "page");
+    expect(tabs[1]).not.toHaveAttribute("aria-current");
+    // The Team family's four tabs already have their own entries, so nothing is duplicated for it.
+    expect(screen.getByText("My Team").closest("a")).toBeInTheDocument();
+  });
+});

@@ -34,7 +34,7 @@ function ref(p: OverviewPlayer) {
   return { id: p.id, name: p.name, position: p.position, team: p.team, tier: p.tier };
 }
 
-function actionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string {
+export function actionHref(a: OverviewAction, leagueId: string, leagueName: string, tradeHref: string): string {
   const id = encodeURIComponent(leagueId);
   const query = `?name=${encodeURIComponent(leagueName)}`;
   switch (a.target) {
