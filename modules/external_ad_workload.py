@@ -29,6 +29,7 @@ from datetime import datetime
 from typing import Any, Mapping, Sequence
 
 from modules import external_ad_evidence as EV
+from modules.coerce import float_nan_to_none
 
 STALE_AFTER_HOURS = 36.0
 STATS_SOURCE = "players_table_sleeper_season_stats"
@@ -46,14 +47,9 @@ STAT_COLUMNS = (
 )
 
 
-def _num(value: Any) -> float | None:
-    if value is None or isinstance(value, bool):
-        return None
-    try:
-        out = float(str(value).strip())
-    except (TypeError, ValueError):
-        return None
-    return out if math.isfinite(out) else None
+def _finite(value: Any) -> float | None:
+    out = float_nan_to_none(value)
+    return out if out is not None and math.isfinite(out) else None
 
 
 def _txt(value: Any) -> str | None:
@@ -74,10 +70,10 @@ def ppg_pool(rows: Sequence[Mapping[str, Any]]) -> dict[tuple[str, int], list[fl
 
     pool: dict[tuple[str, int], list[float]] = {}
     for r in rows:
-        pos, season = str(r.get("position") or "").upper(), _num(r.get("stats_season"))
+        pos, season = str(r.get("position") or "").upper(), _finite(r.get("stats_season"))
         if not _txt(r.get("team")):
             continue
-        ppg, gp = _num(r.get("ppg")), _num(r.get("games_played"))
+        ppg, gp = _finite(r.get("ppg")), _finite(r.get("games_played"))
         if pos in RANKED_POSITIONS and season is not None and ppg is not None and gp is not None and gp >= MIN_GAMES_FOR_PPG_RANK:
             pool.setdefault((pos, int(season)), []).append(ppg)
     for values in pool.values():
@@ -110,14 +106,14 @@ def build_workload_evidence(
         base["unavailable_reason"] = "player_not_in_players_table"
         return base
     pos = str(rec.get("position") or "").upper()
-    season_f = _num(rec.get("stats_season"))
+    season_f = _finite(rec.get("stats_season"))
     season = int(season_f) if season_f is not None else None
     base["season"] = season
-    gp = _num(rec.get("games_played"))
+    gp = _finite(rec.get("games_played"))
     rows: list[dict[str, Any]] = []
 
     # --- season production
-    ppg = _num(rec.get("ppg"))
+    ppg = _finite(rec.get("ppg"))
     if ppg is None:
         rows.append(_row(STATS_SOURCE, "season PPR points per game", None, as_of, "ppg_not_stored_for_player"))
     else:
@@ -135,30 +131,30 @@ def build_workload_evidence(
                                                                          "pool": f"{pos} players on an NFL team with at least {MIN_GAMES_FOR_PPG_RANK} games in the stored season"}, as_of))
 
     # --- workload counts
-    snap = _num(rec.get("snap_share"))
+    snap = _finite(rec.get("snap_share"))
     rows.append(_row(STATS_SOURCE, "season offensive snap share", _r(snap, 3) if snap is not None else None, as_of, "snap_share_not_stored_for_player"))
     per_game = lambda total: _r(total / gp, 2) if (total is not None and gp) else None  # noqa: E731
     count_labels = {"targets": ("targets", ("RB", "WR", "TE")), "rush_attempts": ("carries", ("RB", "QB")), "pass_attempts": ("pass attempts", ("QB",))}
     for col, (label, positions) in count_labels.items():
         if pos not in positions:
             continue
-        total = _num(rec.get(col))
+        total = _finite(rec.get(col))
         rows.append(_row(STATS_SOURCE, f"season {label}", {"total": int(total), "per_game": per_game(total), "games_played": int(gp) if gp is not None else None} if total is not None else None,
                          as_of, f"{col}_not_stored_for_player"))
 
     # --- usage share and the stored usage signal
-    shares = {k: _num(rec.get(k)) for k in ("target_share", "rush_share", "opportunity_share", "route_participation")}
+    shares = {k: _finite(rec.get(k)) for k in ("target_share", "rush_share", "opportunity_share", "route_participation")}
     present = {k: v for k, v in shares.items() if v is not None}
     rows.append(_row(USAGE_SOURCE, "usage shares (target / rush / opportunity / route participation)", present or None, as_of, "share_fields_not_stored_in_players_table"))
-    label, score, conf = _txt(rec.get("opportunity_label")), _num(rec.get("opportunity_score")), _num(rec.get("opportunity_confidence"))
+    label, score, conf = _txt(rec.get("opportunity_label")), _finite(rec.get("opportunity_score")), _finite(rec.get("opportunity_confidence"))
     flags = [f for f in (_txt(rec.get("opportunity_source_flags")) or "").replace("|", ",").split(",") if f.strip()]
     rows.append(_row(USAGE_SOURCE, "opportunity usage signal", {"label": label, "score": _r(score, 1) if score is not None else None,
                                                                 "confidence": _r(conf, 2) if conf is not None else None, "source_flags": [f.strip() for f in flags]} if label else None,
                      as_of, "opportunity_signal_not_stored_for_player"))
 
     # --- last-4 trend (the model's recency read: weighted last-4 usable games vs earlier-season baseline)
-    n = _num(rec.get("recency_sample_n"))
-    trend, rate, baseline, rconf = (_num(rec.get(k)) for k in ("recency_trend", "recency_usage_rate", "recency_baseline_rate", "recency_confidence"))
+    n = _finite(rec.get("recency_sample_n"))
+    trend, rate, baseline, rconf = (_finite(rec.get(k)) for k in ("recency_trend", "recency_usage_rate", "recency_baseline_rate", "recency_confidence"))
     if n is None or n < MIN_GAMES_FOR_TREND or trend is None or rate is None:
         rows.append(_row(USAGE_SOURCE, "last-4 usage trend", None, as_of, f"fewer_than_{MIN_GAMES_FOR_TREND}_usable_games" if (n is not None and n < MIN_GAMES_FOR_TREND) else "recency_trend_not_stored_for_player"))
     else:
