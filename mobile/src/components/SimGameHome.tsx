@@ -9,11 +9,10 @@ import ErrorState from './ErrorState';
 import PositionBadge from './PositionBadge';
 import SimGlyph from './SimGlyph';
 import { SimMoreNote } from './SimMoreNote';
-import { SimTeamLogo } from './SimTeamIdentity';
-import StatusHeader from './StatusHeader';
 import { MatchupHeroCard } from './MatchupModule';
-import { matchupTickerParts, simMatchupCardModel } from '../lib/matchupModules';
-import { buildSimStatusHeader, simHomeAttentionItems } from '../lib/statusHeader';
+import { simMatchupCardModel } from '../lib/matchupModules';
+import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
+import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
 import CompactModule from './CompactModule';
 import { simLeagueParts } from '../lib/simSummaries';
 import { SkeletonCard } from './Skeleton';
@@ -26,10 +25,9 @@ import {
   SimStandingsCard,
   SimWaiverCard,
 } from './SimGameHomeCards';
-import { SimMiniPlayer, SimSectionTitle, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SimMiniPlayer, SimSectionTitle, SimSheet, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { ClaimSheet } from './SimGameTeam';
 import { SimRealismBanner } from './SimRealism';
-import ToneBadge from './ToneBadge';
 import { useSimAutoSet } from './useSimAutoSet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
@@ -38,14 +36,12 @@ import {
   simChecklistTarget,
   simHomeDynastyLine,
   simChecklistTone,
-  simFmtPts,
   simProjText,
   simFmtRecord,
   simRowEdge,
-  simSeasonText,
+  simTeamNameMap,
+  type SimLeagueResponse,
   simSlotLabels,
-  simWinChanceLabel,
-  simWinChanceTone,
   type SimGamePlayer,
   type SimHomeMatchup,
   type SimHomeResponse,
@@ -70,6 +66,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   const [home, setHome] = useState<SimHomeResponse | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [matchupOpen, setMatchupOpen] = useState(false);
   const [claiming, setClaiming] = useState<{ player: SimGamePlayer; roster: SimGamePlayer[] } | null>(null);
   const teamId = ctx.game.you?.team_id;
 
@@ -94,6 +91,21 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       cancelled = true;
     };
   }, [gameId, ctx.tick, attempt]);
+
+  // The league read feeds the "Around the league" preview (upsets, trades, streaks). Best effort: Home never waits on it.
+  const [league, setLeague] = useState<SimLeagueResponse | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    Promise.resolve(api.getSimLeague(gameId))
+      .then((body) => {
+        if (!cancelled && body && !body.reason) setLeague(body);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [gameId, ctx.tick]);
+  const leagueNames = useMemo(() => simTeamNameMap(league?.teams), [league?.teams]);
 
   // Auto-set best lineup (shared hook): names the swap in a toast; the matchup card refreshes in place.
   const auto = useSimAutoSet(ctx, (applied) =>
@@ -130,12 +142,26 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
   }
   if (!home) return <SkeletonCard rows={6} />;
 
-  const names = Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name]));
+  const names = { ...leagueNames, ...Object.fromEntries((home.standings?.rows ?? []).map((r) => [r.team_id, r.name])) };
+  const youName = ctx.game.you?.name ?? 'Your team';
+  const hero = simHeroModel({ name: youName, home, week: home.week ?? home.matchup?.week ?? ctx.game.week, regularWeeks: ctx.game.settings.regular_weeks, fallbackRecord: ctx.game.you });
+  const thisWeek = simThisWeekModel(home);
+  const feed = simFeedPreview(simFeedItems({ league, names, youId: teamId, injuries: home.injuries, week: home.week ?? null }));
+  const arc = simArcModel(home, ctx.game.settings.playoff_teams);
+  const milestone = simMilestoneModel(home.achievements);
   return (
     <View style={common.stack} testID="sim-home">
       <SimRealismBanner ctx={ctx} />
-      <SimStatusHeader home={home} onTab={onTab} teamName={ctx.game.you?.name} />
-      {home.matchup ? <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} /> : null}
+      <SimHomeHero model={hero} onOpen={() => onTab('team')} />
+      {thisWeek ? <SimThisWeekCard model={thisWeek} youName={youName} onOpenPlayer={ctx.openPlayer} onSetLineup={() => onTab('team')} onMatchup={() => setMatchupOpen(true)} /> : null}
+      {matchupOpen && home.matchup && !home.matchup.bye ? (
+        <SimSheet title={`Week ${home.matchup.week} matchup`} onClose={() => setMatchupOpen(false)}>
+          <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} />
+        </SimSheet>
+      ) : null}
+      <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onFull={() => onTab('league')} />
+      {arc ? <SimArcCard model={arc} onOpen={() => onTab('league')} /> : null}
+      {milestone ? <SimMilestoneCard model={milestone} /> : null}
       <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />
       <SimReservesStrip home={home} onTab={onTab} />
       <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
@@ -170,7 +196,7 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const opp = matchup.opponent;
-  const [showLineups, setShowLineups] = useState(false);
+  const [showLineups, setShowLineups] = useState(true);
   if (matchup.bye || !opp) {
     return (
       <AccentCard accent={colors.warning}>
@@ -180,7 +206,6 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
     );
   }
   const prob = matchup.win_prob ?? 0.5;
-  const tone = simWinChanceTone(prob);
   const youProj = matchup.you_projection ?? 0;
   const oppProj = matchup.opp_projection ?? 0;
   const labels = simSlotLabels(matchup.rows);
@@ -197,7 +222,6 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
     rows: matchup.rows,
   });
   return (
-    <CompactModule id="home.matchup" testID="sim-matchup-module" title="This week's matchup" parts={matchupTickerParts(cardModel, matchup.week)}>
     <MatchupHeroCard
       model={cardModel}
       bare
@@ -243,7 +267,6 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
         </View>
       ) : null}
     </MatchupHeroCard>
-    </CompactModule>
   );
 }
 
@@ -266,34 +289,6 @@ function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null;
       <SimMiniPlayer player={player} align={align} onOpen={ctx.openPlayer} size={24} wrap />
     </View>
   );
-}
-
-/**
- * The players-first status header on Home (ring = this week's win chance, record, three mini stats, the starters and
- * targets that need you as player rows, the first unfinished checklist step as the one action). The cards below keep
- * every detail. Projection and ADP only; the sim never shows its internal rating. Mirrors web SimStatusHeader.
- */
-function SimStatusHeader({ home, onTab, teamName }: { home: SimHomeResponse; onTab: (tab: SimTab) => void; teamName?: string }) {
-  const mine = home.standings?.rows.find((r) => r.is_you);
-  const record = home.matchup?.you_record ?? (mine ? { wins: mine.wins, losses: mine.losses, ties: mine.ties } : null);
-  const next = (home.checklist ?? []).find((item) => !item.done && simChecklistTarget(item));
-  const model = buildSimStatusHeader({
-    week: home.week ?? home.matchup?.week ?? null,
-    seasonLabel: home.dynasty ? simSeasonText(home.dynasty) : null,
-    record: record ? simFmtRecord(record) : null,
-    rank: home.standings?.your_rank ?? mine?.rank ?? null,
-    teams: home.standings?.rows.length ?? null,
-    inPlayoffs: home.standings ? home.standings.in_playoffs : null,
-    opponentName: home.matchup?.opponent?.name ?? null,
-    winProb: home.matchup && !home.matchup.bye ? (home.matchup.win_prob ?? null) : null,
-    bye: Boolean(home.matchup?.bye),
-    injuredCount: (home.injuries ?? []).length,
-    offers: home.inbox?.count ?? 0,
-    waiverTargets: (home.waiver_suggestions ?? []).length,
-    attention: simHomeAttentionItems(home),
-    next: next ? { label: next.label, actionKey: simChecklistTarget(next) as string } : null,
-  });
-  return <StatusHeader model={model} lead={teamName ? <SimTeamLogo name={teamName} size="card" /> : undefined} onAction={(key) => onTab(key as SimTab)} testID="sim-status-header" />;
 }
 
 /** One tappable line for dynasty / IR games (season, picks, IR and taxi use); nothing in redraft. */
@@ -322,11 +317,21 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
   const items = home.checklist ?? [];
   const { done, total } = simChecklistProgress(items);
   const allDone = total > 0 && done === total;
+  const nextItem = items.find((item) => !item.done);
   // Progress is cyan (action) until it is all done, then green: the orange bar read as a warning on a to-do list.
   const accent = allDone ? colors.success : colors.accent;
   return (
-    <AccentCard accent={accent}>
-      <SimSectionTitle glyph="checklist" tone={allDone ? 'success' : 'accent'} title="What to do this week" right={<ToneBadge label={`${done}/${total} done`} color={accent} />} />
+    <CompactModule
+      id="home.todo"
+      testID="sim-checklist"
+      title="What to do this week"
+      label="What to do this week"
+      icon="today"
+      tone={allDone ? 'success' : 'accent'}
+      value={`${done}/${total}`}
+      valueTone={allDone ? 'success' : 'accent'}
+      parts={[{ key: 'next', text: nextItem ? nextItem.label : 'All set for this week', strong: true }, nextItem?.detail ? { key: 'detail', text: nextItem.detail } : null]}
+    >
       <View style={styles.thinTrack}>
         <View style={[styles.thinFill, { width: total ? `${(done / total) * 100}%` : '0%', backgroundColor: accent }]} />
       </View>
@@ -350,7 +355,7 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
           </View>
         );
       })}
-    </AccentCard>
+    </CompactModule>
   );
 }
 

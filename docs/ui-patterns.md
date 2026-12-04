@@ -1573,3 +1573,17 @@ Fields the API already sent but no page drew. All pure logic lives in `lib/compu
 | Usage | "Why this flag" expander (last 4 vs season, games of data, totals, percentile caveat) | `evidence_metrics`, `season_total`, `last4_total`, `games_with_data`, `percentile_note` |
 
 `they_gain` / `you_gain` are plain-words reasons from the server, not numbers, so the only number beside them is `lineup_points`. `team_stance_label` is the declared stance the Stance tile already shows, so the GM Plan chip row adds only the phase.
+
+## Fantasy Sim identity home (phase 1, 2026-12-04)
+
+Owner-approved overhaul of the Sim pages (mockups sim-0, 1, 3, 4). One view-model twin, `lib/simHomeView.ts` (byte-identical web and app, tests in `web-next/src/lib/simHomeView.test.ts`), feeds the components below; all of it is derived from data the sim engine already sends, and anything it does not send is left out (never faked).
+
+| Piece | Web | App | Notes |
+|---|---|---|---|
+| Identity hero (crest, season/week, record, streak `Delta`, rank, playoff chip) | `SimHomeParts.tsx` `SimHomeHero` | same name | replaces the status header; streak shows from 2 in a row; the playoff chip is amber when out, never red |
+| This week game card | `SimThisWeekCard` | same | both crests, win chance (shared verdict map), top 4 projected starters as faces, Set lineup, Matchup (opens the head to head in a sheet) |
+| Around the league / league Feed | `SimFeedPreview`, `SimLeagueFeed.tsx` | same | upsets (from played scores + standings gap), trades, waivers, your injuries, win streaks |
+| Season arc | `SimArcCard` | same | current rank, spots moved (`rank_delta`), margin over the cut. No rank-by-week chart: Home has no per-week rank history |
+| Milestone | `SimMilestoneCard` | same | newest unlocked badge, nearest locked one as "Next" |
+| Team identity (Team tab) | `SimTeamProfileHero.tsx` | same | record, point diff, playoff cut, rivals (next opponent, spots above/below, who beat you), core scorers |
+| Trades | `SimOfferCard.tsx`, `SimTradeMarket.tsx` | same | offer faces + chips (projection change, need filled, depth thinned), who is shopping, best fits |

@@ -8,15 +8,14 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { PillRow } from "@/components/PillRow";
 import { SectionHeading } from "@/components/SectionHeading";
-import { SimTeamIdentity } from "@/components/SimTeamIdentity";
 import { SimGlyph } from "@/components/SimGlyph";
-import { SimPlayerLine, SimSideLabel, SimTeamOpenContext, type SimCtx } from "@/components/SimGameParts";
+import { SimPlayerLine, SimTeamOpenContext, type SimCtx } from "@/components/SimGameParts";
 import { useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimBlockView } from "@/components/SimTradeBlock";
+import { SimOfferCard } from "@/components/SimOfferCard";
+import { SimTradeMarket } from "@/components/SimTradeMarket";
 import { SimTeamCard } from "@/components/SimTeamCard";
 import { SkeletonCard, SkeletonRows } from "@/components/Skeleton";
-import { ToneBadge } from "@/components/ToneBadge";
-import { PlayerBadge } from "@/components/ui/PlayerBadge";
 import { api } from "@/lib/api";
 import { shouldAnimateList, staggerDelay } from "@/lib/motion";
 import { simGroupByPosition, simTradeFit, type SimAssetGroup } from "@/lib/simLayout";
@@ -24,16 +23,15 @@ import { SimTradeWarning } from "./SimTradeWarning";
 import { simListStats } from "@/lib/simDraft";
 import { simTeamsByPower } from "@/lib/simLeagueRosters";
 import { simGroupsToSheetItems } from "@/lib/simTradeSheet";
-import { useSimLeagueRosters } from "@/lib/useSimLeagueRosters";
+import { useSimLeagueRosters, type SimLeagueRostersState } from "@/lib/useSimLeagueRosters";
 import { selectedItems } from "@/lib/tradeSheetPicker";
 import { TapForWhyOff } from "@/components/ui/TapForWhy";
 import { TradePickerSheet } from "@/components/TradePickerSheet";
 import { TradeScale, type TradeScaleSide } from "@/components/ui/TradeScale";
-import { TradeAssetCard, TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
+import { TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
 import { simAcceptanceMeter, simScaleAsset } from "@/lib/tradeScale";
 import {
   SIM_TRADE_EMPTY,
-  simGameReasonMessage,
   type SimTradeSeed,
   simIsPick,
   simIsPickId,
@@ -57,13 +55,13 @@ import {
   type SimResolvedOffer,
   type SimGamePlayer,
   type SimInboxItem,
+  type SimLeagueRosterTeam,
   type SimPickAsset,
   type SimTradeAsset,
   type SimTradeDraft,
   type SimTradeVerdict,
 } from "@/lib/simGame";
-import { playerSurname } from "@/lib/playerNameDisplay";
-import { Collapse, PresenceList, PresenceSwap } from "@/components/ui/Presence";
+import { PresenceList, PresenceSwap } from "@/components/ui/Presence";
 import { TradeResolvedRow } from "@/components/ui/TradeResolvedRow";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
@@ -91,24 +89,11 @@ function tradeAsset(p: SimTradeAsset): TradeCardAsset {
   return { key: a.key, player: a.player, pickLabel: a.pickLabel, detail: a.detail, pickId: a.pickLabel ? p.id : undefined };
 }
 
-/** Players and picks in an offer: the same shared asset cards the scale and the trade card use, never a bespoke row. */
-function PlayerList({ players }: { players: SimTradeAsset[] }) {
-  return (
-    <ul className="flex flex-col">
-      {players.map((p) => (
-        <li key={p.id}>
-          <TradeAssetCard asset={tradeAsset(p)} mode="sim" />
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 /** How long an answered offer stays as its "Trade done" / "Declined" row before it collapses away. */
 const SIM_RESOLVED_LINGER_MS = 2000;
 
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
-function Inbox({ ctx }: { ctx: SimCtx }) {
+function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; onOffer: (partner: string, get?: string, give?: string) => void }) {
   const { gameId, call } = ctx;
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -176,26 +161,33 @@ function Inbox({ ctx }: { ctx: SimCtx }) {
   if (!items) return <SkeletonCard lines={4} />;
   const shown = simKeepResolved(items, resolved);
   if (shown.length === 0) {
-    return <EmptyState title="No offers right now" subtitle="AI managers send at most a few offers a week. They show up here and expire when you advance." />;
+    return (
+      <div className="flex flex-col gap-3">
+        <EmptyState title="No offers right now" subtitle="AI managers send at most a few offers a week. They show up here and expire when you advance." />
+        <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+      </div>
+    );
   }
+  const me = teams?.find((t) => t.is_you);
   return (
-    <ul className="flex flex-col gap-2" aria-label="Trade offers">
-      <PresenceList
-        as="li"
-        items={shown}
-        getKey={(item) => item.id}
-        render={(item, index) => (
-          <OfferCard index={index} count={shown.length} item={item} defaultOpen={index === 0} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} resolved={resolved[item.id]?.kind ?? null} onRespond={respond} />
-        )}
-      />
-    </ul>
+    <div className="flex flex-col gap-3">
+      <ul className="flex flex-col gap-2" aria-label="Trade offers">
+        <PresenceList
+          as="li"
+          items={shown}
+          getKey={(item) => item.id}
+          render={(item, index) => (
+            <OfferCard index={index} count={shown.length} item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} resolved={resolved[item.id]?.kind ?? null} onRespond={respond} />
+          )}
+        />
+      </ul>
+      <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
+    </div>
   );
 }
 
-/** One AI offer as a compact card: who, what moves and when it expires; tap to expand the players and the Accept / Decline buttons. */
-function OfferCard({ item, index, count, defaultOpen, busy, canTrade, resolved, onRespond }: { item: SimInboxItem; index: number; count: number; defaultOpen: boolean; busy: boolean; canTrade: boolean; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void }) {
-  const [open, setOpen] = useState(defaultOpen);
-  const names = (list: SimTradeAsset[]) => list.map((p) => (simIsPick(p) ? simPickLabelText(p) : playerSurname(p.name))).join(", ");
+/** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade done" / "Declined" row. */
+function OfferCard({ item, index, count, busy, canTrade, resolved, onRespond, ctx, me, partner }: { item: SimInboxItem; index: number; count: number; busy: boolean; canTrade: boolean; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   return (
     <div className="enter-rise" style={shouldAnimateList(count) ? { animationDelay: `${staggerDelay(index, count)}ms` } : undefined}>
       <PresenceSwap swapKey={resolved ?? "open"}>
@@ -204,48 +196,7 @@ function OfferCard({ item, index, count, defaultOpen, busy, canTrade, resolved, 
           <TradeResolvedRow kind={resolved} label={resolved === "accepted" ? `Trade done with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
-      <AccentCard accent="var(--color-accent)" compact as="div">
-        <button
-          type="button"
-          className="flex w-full flex-col gap-1 text-left"
-          style={{ minHeight: "var(--touch-target-min)" }}
-          aria-expanded={open}
-          onClick={() => setOpen((v) => !v)}
-        >
-          <span className="flex items-center justify-between gap-2">
-            <SimTeamIdentity name={item.from.name} size="chip" className="flex-1" />
-            <span className="flex shrink-0 items-center gap-2">
-              {item.via_block ? <PlayerBadge kind="block" detail="yours" /> : null}
-              <ToneBadge label={`Wk ${item.expires_week}`} color="var(--color-warning)" size="xs" />
-              <span aria-hidden="true" className="text-xs" style={{ color: "var(--color-text-muted)" }}>{open ? "\u2212" : "+"}</span>
-            </span>
-          </span>
-          <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            <span className="font-bold" style={{ color: "var(--color-text-muted)" }}>Give</span> {names(item.you_give)}
-            {" · "}
-            <span className="font-bold" style={{ color: "var(--color-success)" }}>Get</span> {names(item.you_get)}
-          </span>
-        </button>
-        <Collapse open={open}>
-          <div className="flex flex-col gap-2">
-            {item.message ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{item.message}</p> : null}
-            <div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
-              <div>
-                <SimSideLabel side="give" />
-                <PlayerList players={item.you_give} />
-              </div>
-              <div>
-                <SimSideLabel side="get" />
-                <PlayerList players={item.you_get} />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <Button size="sm" fullWidth loading={busy} disabled={!canTrade} onClick={() => onRespond(item, "accept")}>Accept</Button>
-              <Button size="sm" fullWidth variant="secondary" disabled={busy} onClick={() => onRespond(item, "decline")}>Decline</Button>
-            </div>
-          </div>
-        </Collapse>
-      </AccentCard>
+        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} onRespond={onRespond} onOpenPlayer={ctx.openPlayer} />
       )}
       </PresenceSwap>
     </div>
@@ -285,10 +236,9 @@ function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
 }
 
 /** Build an offer to any AI team, preview the (deterministic) verdict, then send it. */
-function Builder({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void }) {
+function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx; seed: SimTradeSeed | null; onSeedUsed: () => void; rosters: SimLeagueRostersState; onRetryTeams: () => void }) {
   const { gameId, game, call } = ctx;
   const [draft, dispatch] = useReducer(simTradeReducer, SIM_TRADE_EMPTY);
-  const [teamsAttempt, setTeamsAttempt] = useState(0);
   const [partnerLoaded, setPartnerLoaded] = useState<{ partner: string; players: SimGamePlayer[] } | null>(null);
   const [mine, setMine] = useState<SimGamePlayer[]>([]);
   // A failed roster load must not leave the builder silently empty ("nothing to trade").
@@ -306,7 +256,6 @@ function Builder({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: SimTradeSeed | 
   const picks = useSimPicks(ctx);
 
   // Every partner's record, top assets, needs and depth from one request (the shared team card's data).
-  const rosters = useSimLeagueRosters(gameId, ctx.tick, teamsAttempt);
   const teams = useMemo(() => (rosters.status === "ready" ? rosters.teams.filter((t) => !t.is_you) : null), [rosters]);
   const teamsError = rosters.status === "error" ? (rosters.message ?? "We could not load the other teams. Check your connection and try again.") : null;
 
@@ -404,7 +353,7 @@ function Builder({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: SimTradeSeed | 
   }
   // The partner list never renders empty without saying why.
   if (teamsError && !teams) {
-    return <EmptyState title={SIM_LOAD_ERROR.teams} subtitle={teamsError} actionLabel="Try again" onAction={() => setTeamsAttempt((n) => n + 1)} />;
+    return <EmptyState title={SIM_LOAD_ERROR.teams} subtitle={teamsError} actionLabel="Try again" onAction={onRetryTeams} />;
   }
   if (rosterFailed) {
     return <ErrorState bare message={SIM_LOAD_ERROR.roster} onRetry={() => setRosterAttempt((n) => n + 1)} />;
@@ -571,6 +520,10 @@ export function SimTradesTab({
     setMode("build");
   }
   const hasBlock = (ctx.game.settings.block_v ?? 0) >= 1;
+  // One roster read feeds the offer chips (your needs, their needs) and the best fits under the inbox.
+  const [teamsAttempt, setTeamsAttempt] = useState(0);
+  const rosters = useSimLeagueRosters(ctx.gameId, ctx.tick, teamsAttempt);
+  const rosterTeams = rosters.status === "ready" ? rosters.teams : undefined;
   return (
     <TapForWhyOff>
     <div className="flex flex-col gap-3">
@@ -587,11 +540,11 @@ export function SimTradesTab({
       />
       {!ctx.game.can_trade && mode === "inbox" ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{simTradeClosedReason(ctx.game)}</p> : null}
       {mode === "inbox" ? (
-        <Inbox ctx={ctx} />
+        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode("build"); }} />
       ) : mode === "block" ? (
         <SimBlockView ctx={ctx} onMakeOffer={(partner, get) => { setBlockSeed({ partner, get }); setMode("build"); }} />
       ) : (
-        <Builder ctx={ctx} seed={blockSeed ?? seed} onSeedUsed={() => { setBlockSeed(null); onSeedUsed(); }} />
+        <Builder ctx={ctx} rosters={rosters} onRetryTeams={() => setTeamsAttempt((n) => n + 1)} seed={blockSeed ?? seed} onSeedUsed={() => { setBlockSeed(null); onSeedUsed(); }} />
       )}
     </div>
     </TapForWhyOff>

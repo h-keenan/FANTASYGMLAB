@@ -19,10 +19,10 @@ export function useSimLeagueRosters(gameId: string, tick: number, attempt = 0, e
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    api.getSimLeagueRosters(gameId).then(
+    Promise.resolve(api.getSimLeagueRosters(gameId)).then(
       (body) => {
         if (cancelled) return;
-        setState({ key, value: body.reason || !body.teams ? { status: "error", message: body.reason ? body.message || simGameReasonMessage(body.reason, body) : undefined } : { status: "ready", teams: body.teams } });
+        setState({ key, value: !body || body.reason || !body.teams ? { status: "error", message: body?.reason ? body.message || simGameReasonMessage(body.reason, body) : undefined } : { status: "ready", teams: body.teams } });
       },
       () => {
         if (!cancelled) setState({ key, value: { status: "error" } });

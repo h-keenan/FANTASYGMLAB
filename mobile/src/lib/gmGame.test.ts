@@ -124,7 +124,7 @@ test('sim player photo helpers: Sleeper id or initials fallback', () => {
 });
 
 test('every mobile sim list that names a player uses the shared chip or line', () => {
-  for (const file of ['SimGameRecap.tsx', 'SimGameTeam.tsx', 'SimGameDraft.tsx', 'SimGameLeague.tsx']) {
+  for (const file of ['SimGameRecap.tsx', 'SimGameTeam.tsx', 'SimGameDraft.tsx', 'SimLeagueFeed.tsx']) {
     assert.match(read('components', file), /SimPlayerChip|SimPlayerLine/, file);
   }
   const parts = read('components', 'SimGameParts.tsx');

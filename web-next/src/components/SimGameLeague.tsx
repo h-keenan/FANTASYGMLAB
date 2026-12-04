@@ -6,8 +6,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
-import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
-import { SimPlayerChip, SimSectionTitle, SimSeeAll, SimSheet, SimTeamLink, SimToneBadge, simToneColor, simToneInk, useSimWide, type SimCtx } from "@/components/SimGameParts";
+import { SimSectionTitle, SimSheet, SimTeamLink, SimToneBadge, simToneColor, simToneInk, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { CountUp, MotionIn } from "@/components/Motion";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimLeaguePlayersView, SimLeagueTeamsView } from "@/components/SimLeagueWho";
@@ -16,7 +15,8 @@ import { Hero } from "@/components/ui/ModuleTemplates";
 import { simStandingHero } from "@/lib/simSummaries";
 import { ToneBadge } from "@/components/ToneBadge";
 import { api } from "@/lib/api";
-import { simMatchupMargin, simMatchupStatus, simPreview, simScoreboardLabel } from "@/lib/simLayout";
+import { SimLeagueFeed } from "@/components/SimLeagueFeed";
+import { simMatchupMargin, simMatchupStatus, simScoreboardLabel } from "@/lib/simLayout";
 import { useSimLeagueRosters } from "@/lib/useSimLeagueRosters";
 import {
   simFmtPts,
@@ -25,10 +25,7 @@ import {
   simPlayoffStatusLabel,
   simPlayoffStatusTone,
   simStreakTone,
-  simTransactionGlyph,
-  simTransactionRoleTone,
   simTeamNameMap,
-  simTransactionText,
   type SimLeagueResponse,
   type SimRecapScore,
   type SimStandingRow,
@@ -218,7 +215,6 @@ export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
   const [league, setLeague] = useState<SimLeagueResponse | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [allMoves, setAllMoves] = useState(false);
   const [rosterAttempt, setRosterAttempt] = useState(0);
   // One request for every team's roster, only once Teams or Players is opened.
   const rosters = useSimLeagueRosters(gameId, ctx.tick, rosterAttempt, view === "teams" || view === "players");
@@ -275,37 +271,7 @@ export function SimLeagueTab({ ctx }: { ctx: SimCtx }) {
         </section>
       ) : null}
       {view === "scores" ? <Scoreboard game={game} schedule={league.schedule ?? []} names={names} /> : null}
-      {view === "feed" ? (
-        <section className="flex flex-col gap-2" aria-label="Transactions">
-          <SimSectionTitle glyph="league" tone="accent" note="AI trades and waiver moves, newest first.">Around the league</SimSectionTitle>
-          {(league.transactions ?? []).length === 0 ? (
-            <EmptyState title="Quiet so far" subtitle="Moves show up here once the season gets going." />
-          ) : (
-            simPreview(league.transactions ?? [], allMoves, 6).shown.map((tx, i) => (
-              <AccentCard key={i} accent={simToneColor(simTransactionGlyph(tx).tone)} compact as="div">
-                <div className="flex items-center gap-2">
-                  {tx.team_id ? <SimTeamLink teamId={tx.team_id} name={names[tx.team_id] ?? "Team"} size="chip" hideName /> : null}
-                  <ReviewGlyphChip glyph={simTransactionGlyph(tx).glyph} tone={simTransactionGlyph(tx).tone} size={24} />
-                  {tx.week != null ? <ToneBadge label={`Week ${tx.week}`} color="var(--color-text-secondary)" size="xs" /> : null}
-                  <ToneBadge label={String(tx.type ?? tx.kind ?? "move").replace(/_/g, " ")} color={simToneColor(simTransactionGlyph(tx).tone)} size="xs" />
-                </div>
-                <p className="text-sm">{simTransactionText(tx)}</p>
-                {(tx.players ?? []).length > 0 ? (
-                  <ul className="flex flex-col gap-1" aria-label="Players in this move">
-                    {tx.players!.map((p) => (
-                      <li key={`${p.role}-${p.id}`} className="flex items-center gap-2">
-                        <span className="w-10 shrink-0"><ToneBadge label={p.role} color={simToneColor(simTransactionRoleTone(p.role))} size="xs" /></span>
-                        <SimPlayerChip player={p} size={28} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </AccentCard>
-            ))
-          )}
-          <SimSeeAll hidden={simPreview(league.transactions ?? [], allMoves, 6).hidden} expanded={allMoves} onToggle={() => setAllMoves((v) => !v)} />
-        </section>
-      ) : null}
+      {view === "feed" ? <SimLeagueFeed ctx={ctx} league={league} names={names} /> : null}
       {view === "teams" ? <SimLeagueTeamsView ctx={ctx} state={rosters} onRetry={() => setRosterAttempt((n) => n + 1)} /> : null}
       {view === "players" ? <SimLeaguePlayersView ctx={ctx} state={rosters} onRetry={() => setRosterAttempt((n) => n + 1)} /> : null}
       </PresenceSwap>
