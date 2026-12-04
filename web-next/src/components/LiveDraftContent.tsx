@@ -1,5 +1,6 @@
 "use client";
 
+import { Delta } from "@/components/ui/Delta";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
 import { deltaText } from "@/lib/adpPresentation";
 import { EmptyState } from "@/components/EmptyState";
@@ -184,11 +185,8 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
           ) : null}
         </PlayerIdentity>
         <div className="flex items-center gap-2 shrink-0">
-          <span
-            className="text-xs font-bold w-10 text-right"
-            style={{ color: row.movement >= 2 ? "var(--color-success)" : row.movement <= -2 ? "var(--color-danger)" : "var(--color-text-muted)" }}
-          >
-            {movement}
+          <span className="text-xs font-bold w-10 text-right" style={{ color: "var(--color-text-muted)" }}>
+            {Math.abs(row.movement ?? 0) >= 2 ? <Delta value={row.movement} testId="draft-movement" /> : movement}
           </span>
           {/* coridian_: "another redirect to the classic website to view
               the full live draft" — this tap-to-reveal breakdown is what
@@ -251,11 +249,8 @@ function TeamRankingRowView({ row }: { row: LiveDraftTeamRow }) {
         </div>
       </div>
       <div className="flex items-center gap-3 shrink-0 text-right">
-        <span
-          className="text-xs font-bold w-10"
-          style={{ color: row.movement >= 2 ? "var(--color-success)" : row.movement <= -2 ? "var(--color-danger)" : "var(--color-text-muted)" }}
-        >
-          {movement}
+        <span className="text-xs font-bold w-10" style={{ color: "var(--color-text-muted)" }}>
+          {Math.abs(row.movement ?? 0) >= 2 ? <Delta value={row.movement} testId="draft-movement" /> : movement}
         </span>
         <div className="flex flex-col">
           <span className="text-sm font-extrabold" style={{ color: "var(--color-accent)" }}>

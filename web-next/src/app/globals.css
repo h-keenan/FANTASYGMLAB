@@ -97,15 +97,30 @@
   --color-prestige-depth: #626a75;
   --color-prestige-replacement: #ef6a6a;
 
-  /* Player tier ladder (src/lib/playerTier.ts) — byte-for-byte port of
-     mobile's PLAYER_TIER_LADDER dark-mode hex values. */
-  --color-tier-generational: #78f2d5;
-  --color-tier-elite: #ef6cef;
-  --color-tier-impact-starter: #f06233;
-  --color-tier-starter: #b2c766;
-  --color-tier-contributor: #d7dbe2;
-  --color-tier-committee-role: #51c534;
-  --color-tier-depth-developmental: #626a75;
+  /* Player tier ladder (src/lib/playerTier.ts): one-hue ice ramp, mirrors mobile PLAYER_TIER_LADDER. */
+  /* Colour with meaning (owner-approved 2026-12-04): tier = one-hue ice ramp (gem pips are the non-colour cue); grade = green to slate, never red;
+  delta = green up / amber down / slate flat (always arrow + signed number); category = module icon tile + header dot only. Team colour: lib/teamColors.ts (decoration only). */
+  --color-tier-generational: #7ff5c9;
+  --color-tier-elite: #67d4ee;
+  --color-tier-impact-starter: #86b8e6;
+  --color-tier-starter: #a3b6cf;
+  --color-tier-contributor: #aab4c2;
+  --color-tier-committee-role: #9aa4b4;
+  --color-tier-depth-developmental: #8793a3;
+  --color-grade-a: #4ade80;
+  --color-grade-b: #7fd6a0;
+  --color-grade-c: #a9bbd0;
+  --color-grade-d: #93a0b2;
+  --color-grade-f: #8793a3;
+  --color-delta-up: #4ade80;
+  --color-delta-down: #f59e0b;
+  --color-delta-flat: #94a3b8;
+  --color-cat-lineup: #5bb8f5;
+  --color-cat-waivers: #2dd4bf;
+  --color-cat-trades: #b09cff;
+  --color-cat-news: #e08cf0;
+  --color-cat-playoffs: #aebfd6;
+  --color-cat-next-week: #7f8cf5;
 
   /* Position identity */
   --color-position-qb: #d8f34a;
@@ -330,12 +345,26 @@
 
     /* Player tier ladder — byte-for-byte port of mobile's TIER_COLOR_LIGHT. */
     --color-tier-generational: #0c7d6e;
-    --color-tier-elite: #972697;
-    --color-tier-impact-starter: #ae3013;
-    --color-tier-starter: #5c701a;
+    --color-tier-elite: #0b6a85;
+    --color-tier-impact-starter: #245d8f;
+    --color-tier-starter: #3f5a78;
     --color-tier-contributor: #475569;
-    --color-tier-committee-role: #2b701a;
+    --color-tier-committee-role: #4d5967;
     --color-tier-depth-developmental: #52525b;
+    --color-grade-a: #15803d;
+    --color-grade-b: #2d7a52;
+    --color-grade-c: #4b6179;
+    --color-grade-d: #566274;
+    --color-grade-f: #5f6877;
+    --color-delta-up: #15803d;
+    --color-delta-down: #8f4200;
+    --color-delta-flat: #475569;
+    --color-cat-lineup: #1d5fa8;
+    --color-cat-waivers: #0f766e;
+    --color-cat-trades: #6d3fd1;
+    --color-cat-news: #9a2fb0;
+    --color-cat-playoffs: #4a5d78;
+    --color-cat-next-week: #4338ca;
 
     --color-position-qb: #687a1f;
     --color-position-rb: #15803d;
@@ -428,12 +457,26 @@
 
   /* Player tier ladder — byte-for-byte port of mobile's TIER_COLOR_LIGHT. */
   --color-tier-generational: #0c7d6e;
-  --color-tier-elite: #972697;
-  --color-tier-impact-starter: #ae3013;
-  --color-tier-starter: #5c701a;
+  --color-tier-elite: #0b6a85;
+  --color-tier-impact-starter: #245d8f;
+  --color-tier-starter: #3f5a78;
   --color-tier-contributor: #475569;
-  --color-tier-committee-role: #2b701a;
+  --color-tier-committee-role: #4d5967;
   --color-tier-depth-developmental: #52525b;
+  --color-grade-a: #15803d;
+  --color-grade-b: #2d7a52;
+  --color-grade-c: #4b6179;
+  --color-grade-d: #566274;
+  --color-grade-f: #5f6877;
+  --color-delta-up: #15803d;
+  --color-delta-down: #8f4200;
+  --color-delta-flat: #475569;
+  --color-cat-lineup: #1d5fa8;
+  --color-cat-waivers: #0f766e;
+  --color-cat-trades: #6d3fd1;
+  --color-cat-news: #9a2fb0;
+  --color-cat-playoffs: #4a5d78;
+  --color-cat-next-week: #4338ca;
 
   --color-position-qb: #687a1f;
   --color-position-rb: #15803d;
@@ -1133,6 +1176,47 @@ a {
   align-items: center;
   padding: var(--space-md);
 }
+/* Team colour (decoration only): a gradient edge + corner glow on the player hero and a crest ring on the team pill. Never status. */
+.team-hero {
+  position: relative;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), -10px -8px 44px -14px color-mix(in srgb, var(--tm) 60%, transparent), 0 20px 40px rgba(0, 0, 0, 0.28) !important;
+}
+.team-hero-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  padding: 1.5px;
+  background: linear-gradient(135deg, var(--tm) 0%, transparent 42%, transparent 70%, color-mix(in srgb, var(--tm) 40%, transparent) 100%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0.9;
+}
+.team-hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(100% 85% at 0% 0%, color-mix(in srgb, var(--tm) 55%, transparent), transparent 70%);
+}
+.team-hero > :not(.team-hero-edge) {
+  position: relative;
+  z-index: 1;
+}
+.team-crest {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+  background: color-mix(in srgb, var(--tm) 34%, rgba(8, 12, 16, 0.7));
+  border: 1.5px solid color-mix(in srgb, var(--tm) 80%, transparent);
+}
+
 .pp-hero-id {
   display: flex;
   flex-direction: column;
@@ -1426,6 +1510,24 @@ a {
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
+.pos-accent {
+  position: relative;
+  padding-left: 8px;
+}
+.pos-accent::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--row-pos, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--row-pos, transparent) 55%, transparent);
+  pointer-events: none;
+}
+
 .position-badge-sm {
   font-size: var(--text-caption);
   height: 20px;
@@ -2534,13 +2636,27 @@ body:has(.fd-landing-dark) {
   --color-prestige-development: #79818c;
   --color-prestige-depth: #626a75;
   --color-prestige-replacement: #ef6a6a;
-  --color-tier-generational: #78f2d5;
-  --color-tier-elite: #ef6cef;
-  --color-tier-impact-starter: #f06233;
-  --color-tier-starter: #b2c766;
-  --color-tier-contributor: #d7dbe2;
-  --color-tier-committee-role: #51c534;
-  --color-tier-depth-developmental: #626a75;
+  --color-tier-generational: #7ff5c9;
+  --color-tier-elite: #67d4ee;
+  --color-tier-impact-starter: #86b8e6;
+  --color-tier-starter: #a3b6cf;
+  --color-tier-contributor: #aab4c2;
+  --color-tier-committee-role: #9aa4b4;
+  --color-tier-depth-developmental: #8793a3;
+  --color-grade-a: #4ade80;
+  --color-grade-b: #7fd6a0;
+  --color-grade-c: #a9bbd0;
+  --color-grade-d: #93a0b2;
+  --color-grade-f: #8793a3;
+  --color-delta-up: #4ade80;
+  --color-delta-down: #f59e0b;
+  --color-delta-flat: #94a3b8;
+  --color-cat-lineup: #5bb8f5;
+  --color-cat-waivers: #2dd4bf;
+  --color-cat-trades: #b09cff;
+  --color-cat-news: #e08cf0;
+  --color-cat-playoffs: #aebfd6;
+  --color-cat-next-week: #7f8cf5;
   --color-position-qb: #d8f34a;
   --color-position-rb: #4ade80;
   --color-position-wr: #38bdf8;

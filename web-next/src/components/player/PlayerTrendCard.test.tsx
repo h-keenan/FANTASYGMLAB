@@ -10,11 +10,11 @@ describe("PlayerTrendCard", () => {
   it("defaults to 1Y once history is longer than 90 days and switches ranges from stored days only", () => {
     render(<PlayerTrendCard points={long} status="ok" name="Test" />);
     expect(screen.getByRole("tab", { name: "1Y", selected: true })).toBeInTheDocument();
-    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("+10 over 200 days");
+    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("\u25B2+10 over 200 days");
     fireEvent.click(screen.getByRole("tab", { name: "30D" }));
-    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("+2 over 30 days");
+    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("\u25B2+2 over 30 days");
     fireEvent.click(screen.getByRole("tab", { name: "90D" }));
-    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("+5 over 90 days");
+    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("\u25B2+5 over 90 days");
   });
 
   it("shows only the current value and an honest start date with no history", () => {
@@ -28,7 +28,11 @@ describe("PlayerTrendCard", () => {
     const down = Array.from({ length: 10 }, (_, i) => ({ date: day(i), rating: 90 - i }));
     render(<PlayerTrendCard points={down} status="ok" name="Test" />);
     const delta = screen.getByTestId("player-trend-delta");
-    expect(delta).toHaveTextContent("-9 over 9 days");
-    expect(delta.getAttribute("style")).not.toMatch(/danger|red/);
+    // A drop is the amber down delta: arrow, real minus sign, number, never red.
+    expect(delta).toHaveTextContent("\u25BC\u22129 over 9 days");
+    const inner = delta.querySelector("[data-delta]") as HTMLElement;
+    expect(inner.getAttribute("data-delta")).toBe("down");
+    expect(inner.getAttribute("style")).toContain("--color-delta-down");
+    expect(inner.getAttribute("style")).not.toMatch(/danger|red/);
   });
 });

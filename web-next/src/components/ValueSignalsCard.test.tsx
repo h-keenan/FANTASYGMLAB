@@ -81,7 +81,7 @@ describe("PlayerValueHistory", () => {
     });
     render(<PlayerValueHistory playerId="9" />);
     await waitFor(() => expect(screen.getByTestId("chart")).toBeTruthy());
-    expect(screen.getByText(/\+6 over 9 days/)).toBeTruthy();
+    expect(screen.getByTestId("player-trend-delta")).toHaveTextContent("\u25B2+6 over 9 days");
   });
 
   it("shows only a short-history note for one snapshot", async () => {

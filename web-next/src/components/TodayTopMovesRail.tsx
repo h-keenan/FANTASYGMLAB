@@ -1,5 +1,7 @@
 "use client";
 
+import { Delta } from "@/components/ui/Delta";
+import { posAccentStyle } from "@/lib/playerPresentation";
 import Link from "next/link";
 
 import { ButtonLink } from "@/components/Button";
@@ -30,12 +32,18 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
       ) : (
         <ul className="m-0 flex list-none flex-col gap-2 p-0">
           {rows.map((row) => (
-            <li key={row.key} className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[var(--radius-card,12px)] p-2" style={{ background: "color-mix(in srgb, var(--color-text-primary) 5%, transparent)", border: "1px solid var(--glass-border, var(--color-border))" }} data-testid="today-rail-row">
+            <li key={row.key} className="pos-accent flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[var(--radius-card,12px)] p-2" style={{ ...posAccentStyle(row.player.position), background: "color-mix(in srgb, var(--color-text-primary) 5%, transparent)", border: "1px solid var(--glass-border, var(--color-border))" }} data-testid="today-rail-row">
               <PlayerAvatarSlot player={{ id: row.player.id, name: row.player.name, position: row.player.position, team: row.player.team, tier: row.player.tier }} tier="row" nonInteractive="the row's action is the tap target" />
               <span className="flex min-w-0 flex-1 basis-28 flex-col">
-                <span className="truncate text-caption font-extrabold uppercase" style={KICKER}>{row.kicker}</span>
+                <span className="truncate text-caption font-extrabold uppercase" style={{ ...KICKER, color: /trade/i.test(row.kicker) ? "var(--color-cat-trades)" : /waiver/i.test(row.kicker) ? "var(--color-cat-waivers)" : KICKER.color }}>{row.kicker}</span>
                 <span className="line-clamp-3 text-body-sm font-extrabold leading-snug">{row.title}</span>
-                {row.sub ? <span className="truncate text-caption" style={{ color: "var(--color-text-muted)" }}>{row.sub}</span> : null}
+                {row.sub ? (
+                  (() => {
+                    // A "+14 value" sub-line is a real trade value change: the shared Delta (never a plain coloured string).
+                    const m = /^([+\u2212-])\s?(\d[\d,]*(?:\.\d+)?)\s+value\b/i.exec(row.sub);
+                    return m ? <Delta value={(m[1] === "+" ? 1 : -1) * Number(m[2].replace(/,/g, ""))} label="value" className="text-caption uppercase" /> : <span className="truncate text-caption" style={{ color: "var(--color-text-muted)" }}>{row.sub}</span>;
+                  })()
+                ) : null}
               </span>
               <ButtonLink
                 href={actionHref(row.action, leagueId, leagueName, tradeHref)}

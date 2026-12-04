@@ -4,6 +4,9 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PositionBadge } from "@/components/PositionBadge";
 import { ValueRing } from "@/components/ValueRing";
 import { heroInitials } from "@/lib/playerQuickViewPresentation";
+import { hasTeamColor, teamColor } from "@/lib/teamColors";
+import { resolvePlayerTier } from "@/lib/playerTier";
+import type { CSSProperties } from "react";
 
 /**
  * The player page hero, shared by the public SEO page and the in-app profile: a large real headshot (Sleeper CDN,
@@ -61,7 +64,8 @@ export function PlayerHeroPanel({
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const pos = (position ?? "").toUpperCase();
   const clamped = rating != null ? Math.max(0, Math.min(99, Math.round(rating))) : null;
-  const ringNode = clamped != null ? <ValueRing percent={clamped} tint="var(--color-accent)" display={String(clamped)} ariaLabel={`${clamped} overall rating`} size="xl" /> : null;
+  const ringNode = clamped != null ? <ValueRing percent={clamped} tint={tier ? `var(${resolvePlayerTier(tier).colorVar})` : "var(--color-accent)"} display={String(clamped)} ariaLabel={`${clamped} overall rating`} size="xl" /> : null;
+  const teamTint = hasTeamColor(team) ? teamColor(team) : null;
   const ring = wrapRing && ringNode ? wrapRing(ringNode) : ringNode;
   const valueBlock =
     valueScore != null ? (
@@ -73,7 +77,15 @@ export function PlayerHeroPanel({
       </>
     ) : null;
   return (
-    <section className="glass-surface glass-surface--primary pp-hero" aria-label={`${name} summary`} data-testid="player-hero">
+    <section
+      className={`glass-surface glass-surface--primary pp-hero${teamTint ? " team-hero" : ""}`}
+      style={teamTint ? ({ "--tm": teamTint } as CSSProperties) : undefined}
+      aria-label={`${name} summary`}
+      data-testid="player-hero"
+      data-team-glow={teamTint ? team : undefined}
+    >
+      {/* Team colour is decoration only: a faint edge + corner glow, never text or status (lib/teamColors.ts). */}
+      {teamTint ? <span className="team-hero-edge" aria-hidden="true" /> : null}
       <PlayerAvatar playerId={playerId} tier={tier} size={112} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
       <div className="pp-hero-id">
         {kicker ? (
@@ -94,7 +106,12 @@ export function PlayerHeroPanel({
         </Heading>
         <div className="pp-hero-chips">
           <PositionBadge position={position} size="md" />
-          {team ? <span className="pqv-meta-pill">{team}</span> : null}
+          {team ? (
+            <span className="pqv-meta-pill inline-flex items-center gap-1.5">
+              {teamTint ? <span className="team-crest" style={{ "--tm": teamTint } as CSSProperties} aria-hidden="true" /> : null}
+              {team}
+            </span>
+          ) : null}
           {age != null ? <span className="pqv-meta-pill">Age {age}</span> : null}
         </div>
         {sub ? (

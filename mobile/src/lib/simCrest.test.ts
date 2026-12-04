@@ -22,7 +22,7 @@ test('the crest letter skips filler words and the art is a 64 box', () => {
 test('home dashboard helpers', () => {
   assert.equal(simWinChanceLabel(0.624), '62%');
   assert.deepEqual(simTrendText(6.14), { text: '+6.1', arrow: '▲', tone: 'success' });
-  assert.equal(simTrendText(-4).tone, 'danger');
+  assert.equal(simTrendText(-4).tone, 'warning');
   assert.equal(simRowEdge({ you: { projection: 20 } as never, opp: { projection: 10 } as never }), 'you');
   assert.deepEqual(simChecklistProgress([{ done: true }, { done: false }]), { done: 1, total: 2 });
   assert.equal(simStrengthNeedLine(['RB'], ['TE']), 'Strong at RB. Needs TE.');

@@ -1,5 +1,6 @@
 "use client";
 
+import { Delta } from "@/components/ui/Delta";
 import { useState, type ReactNode } from "react";
 
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -86,8 +87,8 @@ export function TradeSummaryRow({
           </p>
         </div>
         {delta ? (
-          <span className="shrink-0 text-lg font-black tabular-nums" style={{ color: CHIP_COLOR[delta.tone] }} data-testid="trade-value-delta" title="Value trend since the trade">
-            {delta.label}
+          <span className="shrink-0 text-lg font-black tabular-nums" data-testid="trade-value-delta" title="Value trend since the trade">
+            <Delta value={Number(delta.label.replace(/[^\d.+-]/g, ""))} suffix="%" />
           </span>
         ) : null}
       </div>

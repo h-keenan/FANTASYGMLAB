@@ -133,3 +133,36 @@ test('app background wash is neutral: top stop equals web --color-bg (no blue ti
   assert.deepEqual(grad('gradients', 'hero'), [cssVar(darkCss, 'color-bg'), cssVar(darkCss, 'color-bg')]);
   assert.deepEqual(grad('lightGradients', 'headerWash'), [cssVar(lightCss, 'color-bg'), cssVar(lightCss, 'color-bg')]);
 });
+
+// Colour with meaning (2026-12-04): tier / grade / delta / category tokens are one palette on both platforms, dark AND light.
+test('colour-with-meaning tokens match web in dark and light', () => {
+  const dark = themeBlock('darkColors');
+  const light = themeBlock('lightColors');
+  const pairs: Array<[string, string]> = [
+    ['gradeA', 'color-grade-a'], ['gradeB', 'color-grade-b'], ['gradeC', 'color-grade-c'], ['gradeD', 'color-grade-d'], ['gradeF', 'color-grade-f'],
+    ['deltaUp', 'color-delta-up'], ['deltaDown', 'color-delta-down'], ['deltaFlat', 'color-delta-flat'],
+    ['catLineup', 'color-cat-lineup'], ['catWaivers', 'color-cat-waivers'], ['catTrades', 'color-cat-trades'],
+    ['catNews', 'color-cat-news'], ['catPlayoffs', 'color-cat-playoffs'], ['catNextWeek', 'color-cat-next-week'],
+  ];
+  const lightCssBlock = css.slice(css.indexOf(':root[data-theme="light"] {'));
+  for (const [key, variable] of pairs) {
+    assert.equal(themeColor(dark, key), cssVar(darkCss, variable), `dark ${key}`);
+    assert.equal(themeColor(light, key), cssVar(lightCssBlock, variable), `light ${key}`);
+  }
+});
+
+test('tier ramp matches web in dark and light', () => {
+  const tiers = readFileSync(resolve(process.cwd(), 'src/lib/playerTier.ts'), 'utf8');
+  const lightCssBlock = css.slice(css.indexOf(':root[data-theme="light"] {'));
+  const ids: Array<[string, string]> = [
+    ['generational', 'generational'], ['elite', 'elite'], ['impact_starter', 'impact-starter'], ['starter', 'starter'],
+    ['contributor', 'contributor'], ['committee_role', 'committee-role'], ['depth_developmental', 'depth-developmental'],
+  ];
+  for (const [id, cssId] of ids) {
+    const d = tiers.match(new RegExp(`tierId: '${id}',[^\\n]*color: '(#[0-9A-Fa-f]{6})'`));
+    const l = tiers.match(new RegExp(`^\\s{2}${id}: '(#[0-9A-Fa-f]{6})'`, 'm'));
+    assert.ok(d && l, `tier ${id}`);
+    assert.equal(d[1].toLowerCase(), cssVar(darkCss, `color-tier-${cssId}`), `dark tier ${id}`);
+    assert.equal(l[1].toLowerCase(), cssVar(lightCssBlock, `color-tier-${cssId}`), `light tier ${id}`);
+  }
+});

@@ -13,6 +13,7 @@
 
 import { bandSimTone, probabilityBand } from "./verdictTone.ts";
 import { SIM_WATCH_DEFAULTS } from "./simWatch.ts";
+import { gradeBand } from "./colorMeaning.ts";
 import type { SimAttributeGrade, SimGradeLetter } from "./simGrade";
 import type { SimAchievementsPayload, SimRecapAchievements } from "./simAchievements";
 import type { ReviewGlyph } from "./simReview";
@@ -2281,13 +2282,10 @@ export function simPlayoffRoundLabel(week: number, settings: Pick<SimGameSetting
   return "Quarterfinals";
 }
 
+/** A letter grade as a chip tone: green for A / B, slate (muted) below, never orange or red. The full green-to-slate ramp is LetterGrade's. */
 export function simGradeTone(letter: string | null | undefined): SimGameTone {
-  const first = (letter ?? "").trim().charAt(0).toUpperCase();
-  if (first === "A") return "success";
-  if (first === "B") return "accent";
-  if (first === "C") return "warning";
-  if (first === "D" || first === "F") return "danger";
-  return "muted";
+  const band = gradeBand(letter);
+  return band === "a" || band === "b" ? "success" : "muted";
 }
 
 export function simPlayoffStatusLabel(status: string | undefined): string {
@@ -3119,11 +3117,11 @@ export function simWinChanceTone(prob: number | null | undefined): SimGameTone {
   return prob == null ? "muted" : bandSimTone(probabilityBand(prob));
 }
 
-/** Green up / red down trend text, e.g. "+6.1" with a matching arrow. */
+/** Green up / amber down trend text, e.g. "+6.1" with a matching arrow. A decline is never red. */
 export function simTrendText(delta: number | null | undefined): { text: string; arrow: string; tone: SimGameTone } {
   if (delta == null || Math.abs(delta) < 0.05) return { text: "0.0", arrow: "", tone: "muted" };
   const up = delta > 0;
-  return { text: `${up ? "+" : "-"}${Math.abs(delta).toFixed(1)}`, arrow: up ? "\u25B2" : "\u25BC", tone: up ? "success" : "danger" };
+  return { text: `${up ? "+" : "-"}${Math.abs(delta).toFixed(1)}`, arrow: up ? "\u25B2" : "\u25BC", tone: up ? "success" : "warning" };
 }
 
 export function simChecklistTone(severity: SimChecklistSeverity): SimGameTone {
@@ -3778,7 +3776,7 @@ export function simRookiePickLine(row: Pick<SimRookieOrderRow, "round" | "n" | "
 
 export function simAgeDeltaTone(delta: number): SimGameTone {
   if (delta >= 0.5) return "success";
-  if (delta <= -0.5) return "danger";
+  if (delta <= -0.5) return "warning";
   return "muted";
 }
 
@@ -3790,7 +3788,7 @@ export function simMoverText(row: Pick<SimOffseasonMover, "delta" | "age_before"
   tone: SimGameTone;
 } {
   const tone = simAgeDeltaTone(row.delta);
-  const arrow = tone === "success" ? "▲" : tone === "danger" ? "▼" : "–";
+  const arrow = tone === "success" ? "▲" : tone === "warning" ? "▼" : "–";
   const sign = row.delta > 0 ? "+" : row.delta < 0 ? "-" : "";
   const age = row.age_before != null && row.age_after != null ? `${row.age_before} to ${row.age_after}` : "";
   return { arrow, delta: `${sign}${Math.abs(row.delta).toFixed(1)}`, age, tone };

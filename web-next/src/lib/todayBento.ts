@@ -28,8 +28,8 @@ export const BENTO_SLOTS: ReadonlyArray<BentoSlot> = [
 export const BENTO_GAP = 10;
 /** Tile heights in px: the matchup hero, a half tile, a wide tile. */
 export const BENTO_HERO_HEIGHT = 216;
-export const BENTO_HALF_HEIGHT = 140;
-export const BENTO_WIDE_HEIGHT = 148;
+export const BENTO_HALF_HEIGHT = 168;
+export const BENTO_WIDE_HEIGHT = 156;
 /** A quiet half tile's minimum height (it stretches to its row mate); a quiet wide tile is one compact line. */
 export const BENTO_QUIET_HALF_MIN_HEIGHT = 96;
 export const BENTO_QUIET_WIDE_HEIGHT = 52;

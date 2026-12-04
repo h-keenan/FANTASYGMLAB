@@ -11,17 +11,15 @@ describe("LetterGrade", () => {
     expect(el).toHaveAttribute("aria-label", "Grade A minus, very good starter");
     expect(el.textContent).not.toMatch(/\d/);
   });
-  it("tints by tone with existing tokens only", () => {
+  it("tints on the green-to-slate grade ramp: never red, never orange", () => {
     const { rerender } = render(<LetterGrade grade={{ grade: "A" }} />);
-    expect(screen.getByTestId("letter-grade").style.boxShadow).toContain("var(--color-success)");
-    rerender(<LetterGrade grade={{ grade: "B" }} />);
-    expect(screen.getByTestId("letter-grade").style.boxShadow).toContain("var(--color-accent)");
-    rerender(<LetterGrade grade={{ grade: "C" }} />);
-    expect(screen.getByTestId("letter-grade").style.boxShadow).toContain("var(--color-action)");
-    rerender(<LetterGrade grade={{ grade: "D" }} />);
-    expect(screen.getByTestId("letter-grade").style.boxShadow).toContain("var(--color-warning)");
-    rerender(<LetterGrade grade={{ grade: "F" }} />);
-    expect(screen.getByTestId("letter-grade").style.boxShadow).toContain("var(--color-danger)");
+    for (const [letter, token] of [["A", "grade-a"], ["B", "grade-b"], ["C", "grade-c"], ["D", "grade-d"], ["F", "grade-f"]]) {
+      rerender(<LetterGrade grade={{ grade: letter as "A" }} />);
+      const shadow = screen.getByTestId("letter-grade").style.boxShadow;
+      expect(shadow).toContain(`var(--color-${token})`);
+      expect(shadow).not.toMatch(/danger|warning|success/);
+      expect(screen.getByTestId("letter-grade")).toHaveTextContent(letter);
+    }
   });
   it("shows a ? and the range for an unsure grade; reserves its footprint with no grade", () => {
     const { rerender } = render(<LetterGrade grade={{ grade: "B", grade_uncertain: true, grade_range: ["B-", "A-"] }} size="lg" />);

@@ -16,13 +16,13 @@ import {
   type SimGradeTone,
 } from "@/lib/simGrade";
 
-/** The ramp: green, cyan, gold, orange, red, from existing semantic tokens only. */
+/** The grade ramp (colour with meaning): green A to slate F, never red. The letter is always printed. */
 const TONE_COLOR: Record<SimGradeTone, string> = {
-  success: "var(--color-success)",
-  accent: "var(--color-accent)",
-  gold: "var(--color-action)",
-  warning: "var(--color-warning)",
-  danger: "var(--color-danger)",
+  "grade-a": "var(--color-grade-a)",
+  "grade-b": "var(--color-grade-b)",
+  "grade-c": "var(--color-grade-c)",
+  "grade-d": "var(--color-grade-d)",
+  "grade-f": "var(--color-grade-f)",
 };
 
 const SIZE = { xs: { h: 18, min: 24, font: "0.75rem" }, sm: { h: 24, min: 34, font: "0.8125rem" }, md: { h: 32, min: 44, font: "1rem" }, lg: { h: 48, min: 64, font: "1.5rem" } } as const;

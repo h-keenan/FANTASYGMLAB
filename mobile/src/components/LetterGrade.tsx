@@ -20,14 +20,14 @@ import {
 } from '../lib/simGrade';
 import { spacing, type ThemeColors, FS } from '../theme';
 
-/** The ramp: green, cyan, gold, orange, red, from existing theme tokens only (twin of web ui/LetterGrade.tsx). */
+/** The grade ramp: green A to slate F, never red (twin of web ui/LetterGrade.tsx). */
 function toneColor(tone: SimGradeTone, colors: ThemeColors): string {
   switch (tone) {
-    case 'success': return colors.success;
-    case 'accent': return colors.accent;
-    case 'gold': return colors.premium;
-    case 'warning': return colors.warning;
-    default: return colors.danger;
+    case 'grade-a': return colors.gradeA;
+    case 'grade-b': return colors.gradeB;
+    case 'grade-c': return colors.gradeC;
+    case 'grade-d': return colors.gradeD;
+    default: return colors.gradeF;
   }
 }
 

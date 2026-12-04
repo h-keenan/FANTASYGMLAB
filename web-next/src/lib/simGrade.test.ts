@@ -24,7 +24,7 @@ describe("sim letter grades", () => {
     expect(simGradeIndex("Z")).toBe(-1);
   });
   it("rides one five-tone ramp: green, cyan, gold, orange, red", () => {
-    expect(["A+", "A-", "B", "C+", "D", "F"].map(simGradeTone)).toEqual(["success", "success", "accent", "gold", "warning", "danger"]);
+    expect(["A+", "A-", "B", "C+", "D", "F"].map(simGradeTone)).toEqual(["grade-a", "grade-a", "grade-b", "grade-c", "grade-d", "grade-f"]);
   });
   it("shows a ? for a scouting estimate and a range for the legend", () => {
     expect(simGradeText({ grade: "B+" })).toBe("B+");

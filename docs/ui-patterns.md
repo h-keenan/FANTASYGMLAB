@@ -1467,6 +1467,20 @@ Run both with `npm run guard:layout` from `web-next/` (or `scripts/run_layout_gu
 - **D3**: a page's explainer is one "?" in the header (`PageTitle info`), built with `usePageHelp(lines)` (`components/PageHelpLines.tsx`, respects the account's help level). The labelled inline `BeginnerHelp` rows on My Team, Matchup, League Rankings and Waivers ("? this matchup page", "? playoff odds", "? waiver value" ...) are gone; their lines are in the popover. App: it never had the labelled orphan rows (its `BeginnerHelp` is plain explanatory text), so no app change.
 - **D9**: the Trade Finder roster row is `PlayerAccordionRow` in selection mode (`selected` prop: leading check, `aria-pressed`, the whole row toggles, `nonInteractive`), showing TEAM · OVR in the meta line and Value at the right. App: `PlayerAccordionRow` inside the existing checkbox `SelectableRow`.
 
+## Colour with meaning (owner-approved 2026-12-04, web + app)
+
+Every colour answers ONE question and is never alone (a label, glyph or shape always says the same thing):
+
+| Question | Colour | Tokens (web `--color-*` / app `theme.ts`) | Non-colour cue |
+| --- | --- | --- | --- |
+| Who | Position (QB lime, RB green, WR blue, TE orange, ...) | `position-*`; shared chip, avatar ring (`PlayerAvatar`, ring is position, tier only as a fallback), 3px row bar (`pos-accent` / `PositionAccentBar` on `CompactPlayerCard`, `PlayerRow`, `PlayerAccordionRow`, `PlayerListRow`) | the position letters are always printed |
+| Where | NFL team (decoration only: hero edge / corner glow, crest ring) | `lib/teamColors.ts` (desaturated; KC ARI ATL TB SF WAS all map to rose-mauve `hsl(338 26% 58%)`) | the team code is printed; never text, never status |
+| How good | Tier: one ice hue ramp, mint (Generational) to slate (Depth). Grade: green (A) to slate (F) | `tier-*`, `grade-a..f`; no magenta, orange, lime or red | tier = gem pips (`TierGems`, `tierGemCount`), grade = the letter |
+| Which way | Delta: green up, amber down, slate flat | `delta-up/down/flat`; the ONE `Delta` component (`ui/Delta.tsx`, `components/Delta.tsx`) | arrow + signed number |
+| Which module | Category tint on the icon tile + header dot only: lineup blue, waivers teal, trades violet, news orchid, playoffs ice-silver, next week indigo | `cat-*` (`Tile` `category` prop) | icon + title; status is a small chip ("\u2713 Set", "\u25BC Bye") |
+
+Gold stays premium-only; cyan stays interactive. There is no red verdict anywhere: a decline is amber, a low grade is slate. A `Delta` renders nothing when its value is missing (never fabricate one). Every token has explicit dark AND light values; `scripts/check_verdict_colors.mjs` fails on a red tier / grade / team / delta-down token and on a tier or grade mapped to `danger`.
+
 ## Verdict colours
 
 One shared map, `lib/verdictTone.ts` (byte-identical web/app twin; web wraps it in `verdictToneCss.ts`, the app in `verdictToneTheme.ts`), turns a probability, win %, odds figure or verdict word into a band: good (green), neutral (secondary text), caution (amber), bad (red). Probability cuts: 60% and up good, 40-60% neutral, 20-40% caution, under 20% bad.

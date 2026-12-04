@@ -87,4 +87,30 @@ describe("verdict colour guard", () => {
     expect(scanAs("x.tsx", "    cooling: colors.warning,")).toHaveLength(0);
     expect(scanAs("lib/usageTrendPresentation.ts", "  if (highConfidence) return 'warning';")).toHaveLength(0);
   });
+
+  it("flags a red tier / grade / team / delta-down token and a tier or grade mapped to danger (colour with meaning)", () => {
+    const tokens = (file: string, text: string) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["-e", `import(${JSON.stringify(script)}).then((m) => console.log(JSON.stringify(m.scanTokenText(${JSON.stringify(file)}, ${JSON.stringify(text)}))))`],
+          { encoding: "utf8" },
+        ),
+      ) as string[];
+    // Red tokens fail.
+    expect(tokens("web-next/src/app/globals.css", "  --color-tier-elite: #ef4444;")).toHaveLength(1);
+    expect(tokens("web-next/src/app/globals.css", "  --color-grade-f: #b91c1c;")).toHaveLength(1);
+    expect(tokens("web-next/src/app/globals.css", "  --color-delta-down: #dc2626;")).toHaveLength(1);
+    expect(tokens("mobile/src/theme.ts", "  gradeF: '#ff3b30',")).toHaveLength(1);
+    expect(tokens("mobile/src/lib/playerTier.ts", "  { tierId: 'elite', color: '#EF4444' },")).toHaveLength(1);
+    expect(tokens("web-next/src/lib/teamColors.ts", '  KC: "#E31837",')).toHaveLength(1);
+    expect(tokens("web-next/src/components/Chip.tsx", "const gradeColor = bad ? colors.danger : colors.gradeA;")).toHaveLength(1);
+    // The approved ramps and the rose-mauve red-team tint pass.
+    expect(tokens("web-next/src/app/globals.css", "  --color-tier-generational: #7ff5c9;")).toHaveLength(0);
+    expect(tokens("web-next/src/app/globals.css", "  --color-grade-f: #8793a3;")).toHaveLength(0);
+    expect(tokens("web-next/src/app/globals.css", "  --color-delta-down: #f59e0b;")).toHaveLength(0);
+    expect(tokens("web-next/src/lib/teamColors.ts", '  KC: "hsl(338 26% 58%)",')).toHaveLength(0);
+    // Position colours (TE is orange-red-adjacent in light) are not a tier / grade / team token.
+    expect(tokens("mobile/src/theme.ts", "  TE: '#C2410C',")).toHaveLength(0);
+  });
 });

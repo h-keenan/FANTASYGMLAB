@@ -15,6 +15,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageTrend } from '../lib/api';
 import { byePills } from '../lib/playerByePresentation';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
+import { hasTeamColor, teamColor } from '../lib/teamColors';
+import TierGems from './TierGems';
 import { byePillText } from '../lib/playerAvailability';
 import { sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from '../lib/usageTrendPresentation';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -136,6 +138,8 @@ export default function PlayerHero({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const bye = byePills(byeWeek, onByeThisWeek);
+  // Team colour is decoration only: a faint edge + corner glow, never text or status (lib/teamColors.ts).
+  const teamTint = hasTeamColor(team) ? teamColor(team) : null;
   // One-line stand-in for the tiles at peek: "Score 64 · Value 60 · ▼ 22%" (the sim shows its own tiles' values only).
   const summary = (simTiles && simTiles.length > 0
     ? [...(gradeTile || overallRating == null ? [] : [`Score ${overallRating}`]), ...simTiles.map((t) => `${t.label} ${t.value}`)]
@@ -163,15 +167,15 @@ export default function PlayerHero({
   );
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, teamTint ? { borderTopWidth: 1.5, borderLeftWidth: 1.5, borderColor: teamTint, shadowColor: teamTint, shadowOpacity: 0.45, shadowRadius: 22, shadowOffset: { width: -8, height: -6 } } : null]} testID={teamTint ? 'player-hero-team-glow' : undefined}>
       <View style={styles.identityRow}>
         <View style={styles.avatarCol}>
           <View style={[styles.avatarGlow, { shadowColor: colors.accent, backgroundColor: colors.surfaceSolid }]}>
-            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : 84} tier={tier} fallbackLabel={heroInitials(name)} />
+            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : 84} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
           </View>
           {tierLabel && !compact ? (
             <View style={[styles.archetypePill, { borderColor: tierColor }]}>
-              <Ionicons name="person" size={11} color={tierColor} />
+              {tier ? <TierGems tier={tier} size={5} /> : <Ionicons name="person" size={11} color={tierColor} />}
               <AppText style={styles.archetypeText} numberOfLines={1}>
                 {tierLabel}
               </AppText>
@@ -187,6 +191,7 @@ export default function PlayerHero({
             <PositionBadge position={position} size="md" />
             <View style={styles.metaPill}>
               {teamLogo ? <Image source={{ uri: teamLogo }} style={styles.teamLogo} contentFit="contain" accessibilityLabel="" /> : null}
+              {teamTint ? <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: teamTint, backgroundColor: `${teamTint}55` }} accessibilityElementsHidden importantForAccessibility="no" /> : null}
               <AppText style={styles.metaPillText}>{team || (usageLoading ? '—' : 'FA')}</AppText>
               <AppText style={styles.metaPillDot}>•</AppText>
               <AppText style={styles.metaPillText}>{metaLine ?? `Age ${age ?? (usageLoading ? '—' : 'N/A')}`}</AppText>

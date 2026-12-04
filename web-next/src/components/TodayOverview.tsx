@@ -13,6 +13,7 @@ import { TRADES_BLOCK_COPY } from "@/lib/dashboardLayout";
 import { Tile } from "@/components/ui/Tile";
 import { StatusRingMark } from "@/components/ui/StatusHeader";
 import { ToneBadge } from "@/components/ToneBadge";
+import { Delta } from "@/components/ui/Delta";
 import { statusRing } from "@/lib/statusHeader";
 import { BENTO_GAP, BENTO_SLOTS } from "@/lib/todayBento";
 import { PlayerName } from "@/components/PlayerName";
@@ -100,6 +101,24 @@ function StatusText({ r }: { r: OverviewRow }) {
   );
 }
 
+/** The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real, plain-language status. */
+function statusChipFor(r: OverviewRow): { text: string; tone: "up" | "down" } | null {
+  if (r.key === "lineup" && r.big) return r.state === "ok" ? { text: "\u2713 Set", tone: "up" } : r.state === "act" ? { text: `\u25BC ${r.status}`, tone: "down" } : null;
+  if (r.key === "nextWeek" && r.big) return r.state === "ok" ? { text: "\u2713 Clear", tone: "up" } : r.state === "act" ? { text: "\u25BC Bye", tone: "down" } : null;
+  return null;
+}
+
+function StatusChip({ r }: { r: OverviewRow }) {
+  const chip = statusChipFor(r);
+  if (!chip) return null;
+  const color = chip.tone === "up" ? "var(--color-delta-up)" : "var(--color-delta-down)";
+  return (
+    <span className="mt-1 inline-flex w-fit max-w-full items-center truncate text-caption font-extrabold uppercase" data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
+      {chip.text}
+    </span>
+  );
+}
+
 function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
   return (
     <span className="flex min-w-0 flex-col">
@@ -112,6 +131,7 @@ function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
           {r.caption}
         </span>
       ) : null}
+      <StatusChip r={r} />
     </span>
   );
 }
@@ -133,6 +153,17 @@ function ActionButton({ r, href, userId, leagueId }: { r: OverviewRow; href: str
       {a.label}
     </ButtonLink>
   );
+}
+
+/** A "+14 value" trade chip is a real value delta: draw it as the shared Delta pill. Any other chip ("Bid $3-$6") stays a plain badge. */
+const VALUE_CHIP = /^([+\u2212-])\s?(\d[\d,]*(?:\.\d+)?)\s+value\b/i;
+function OverviewChip({ r }: { r: OverviewRow }) {
+  const m = r.key === "trades" ? VALUE_CHIP.exec(r.chip ?? "") : null;
+  if (m) {
+    const n = Number(m[2].replace(/,/g, ""));
+    return <Delta value={m[1] === "+" ? n : -n} pill suffix="" label="value" testId="overview-chip" className="text-caption uppercase" />;
+  }
+  return <ToneBadge label={r.chip ?? ""} color={r.key === "waivers" ? "var(--color-cat-waivers)" : "var(--color-accent)"} size="xs" truncate testId="overview-chip" />;
 }
 
 /** Which tiles carry their action inside the tile; the rest (no room on a half tile) open it in the tap panel. */
@@ -353,7 +384,8 @@ export function TodayOverview({
                 onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
                 expanded={hasPanel ? open : undefined}
                 controls={hasPanel ? panelId : undefined}
-                trailing={r.chip && r.state === "act" ? <ToneBadge label={r.chip} color="var(--color-accent)" size="xs" truncate testId="overview-chip" /> : undefined}
+                category={slot.key}
+                trailing={r.chip && r.state === "act" ? <OverviewChip r={r} /> : undefined}
               >
                 <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />
               </Tile>,

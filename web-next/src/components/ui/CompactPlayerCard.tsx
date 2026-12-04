@@ -7,6 +7,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import type { PlayerRef } from "@/lib/playerAnatomy";
+import { posAccentStyle } from "@/lib/playerPresentation";
 
 /**
  * The compact player card used INSIDE other modules (trade give/get sides, bar rows, lineup slots): avatar, name +
@@ -18,7 +19,7 @@ import type { PlayerRef } from "@/lib/playerAnatomy";
  */
 export function CompactPlayerCard({ player, detail, trailing, testId = "compact-player-card", onOpen, nonInteractive, shortName = false, stacked = false }: { player: PlayerRef; detail?: ReactNode; trailing?: ReactNode; testId?: string; onOpen?: () => void; nonInteractive?: string; /** Trade cards: always "J. Surname" (PlayerName `short`). */ shortName?: boolean; /** Two-column sides (the trade scale): name on line one, position badge left and the trailing chips right-aligned on line two, so both sides share one column layout. */ stacked?: boolean }) {
   const card = stacked ? (
-    <div className="flex min-w-0 flex-col gap-0.5 py-0.5" data-testid={testId}>
+    <div className="pos-accent flex min-w-0 flex-col gap-0.5 py-0.5" style={posAccentStyle(player.position)} data-testid={testId}>
       <span className="flex min-w-0 items-center gap-2">
         <PlayerAvatarSlot player={player} tier="dense" nonInteractive="the whole card is the tap target" />
         <span className="flex min-w-0 flex-1 flex-col">
@@ -34,7 +35,7 @@ export function CompactPlayerCard({ player, detail, trailing, testId = "compact-
   ) : (
     // Principled narrow-width layout: the identity block (avatar + name + pill) keeps a 10rem floor, and the trailing
     // chips (grade ring + value) wrap onto a second line instead of squeezing the name to a sliver.
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" style={{ minHeight: 40 }} data-testid={testId}>
+    <div className="pos-accent flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5" style={{ minHeight: 40, ...posAccentStyle(player.position) }} data-testid={testId}>
       <span className="flex min-w-0 flex-1 basis-40 items-center gap-2">
       <PlayerAvatarSlot player={player} tier="dense" nonInteractive="the whole card is the tap target" />
       <span className="flex min-w-0 flex-1 flex-col">

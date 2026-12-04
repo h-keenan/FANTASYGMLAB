@@ -10,6 +10,7 @@ import { PlayerBadges } from "@/components/ui/PlayerBadge";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { canOpenPlayer } from "@/lib/playerTap";
+import { posAccentStyle } from "@/lib/playerPresentation";
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFactsInput, type PlayerFact } from "@/lib/playerAnatomy";
 import type { BadgeInput } from "@/lib/playerBadges";
 import type { SimGradeInput } from "@/lib/simGrade";
@@ -101,11 +102,12 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
   const metaLine: MetaPart[] = metaParts ?? metaPartsFromStrings(model.meta);
   return (
     <div
-      className="min-w-0"
+      className="pos-accent min-w-0"
       data-testid={testId}
       data-open={open ? "true" : "false"}
-      style={
-        open
+      style={{
+        ...posAccentStyle(player.position),
+        ...(open
           ? {
               background: "var(--glass-bg, var(--color-surface))",
               border: "1px solid var(--color-accent)",
@@ -114,8 +116,8 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
               padding: "0.25rem 0.5rem 0.625rem",
               margin: "0.25rem 0",
             }
-          : { borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)", padding: "0.125rem 0.5rem", background: selected ? "var(--surface-selected)" : undefined }
-      }
+          : { borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)", padding: "0.125rem 0.5rem", background: selected ? "var(--surface-selected)" : undefined }),
+      }}
     >
       <div className="flex min-w-0 items-center gap-1.5">
         {split ? (

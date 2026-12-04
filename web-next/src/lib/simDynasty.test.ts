@@ -250,7 +250,7 @@ describe("offseason", () => {
   });
 
   it("shapes the aging report and retirees", () => {
-    expect(simMoverText({ delta: -2.34, age_before: 29, age_after: 30, mean_before: 14, mean_after: 11.7 })).toEqual({ arrow: "▼", delta: "-2.3", age: "29 to 30", tone: "danger" });
+    expect(simMoverText({ delta: -2.34, age_before: 29, age_after: 30, mean_before: 14, mean_after: 11.7 })).toEqual({ arrow: "▼", delta: "-2.3", age: "29 to 30", tone: "warning" });
     expect(simMoverText({ delta: 1.2, age_before: 22, age_after: 23, mean_before: 8, mean_after: 9.2 }).tone).toBe("success");
     expect(simMoverText({ delta: 0.1, age_before: null, age_after: null, mean_before: 8, mean_after: 8.1 })).toMatchObject({ tone: "muted", age: "" });
     const sorted = simRetireesSorted([

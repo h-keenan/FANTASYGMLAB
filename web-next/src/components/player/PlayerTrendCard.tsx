@@ -3,11 +3,10 @@
 import { useMemo, useState } from "react";
 
 import { PillRow } from "@/components/PillRow";
+import { Delta } from "@/components/ui/Delta";
 import { RatingHistoryChart } from "@/components/RatingHistoryChart";
 import type { RatingHistoryPoint } from "@/lib/api";
 import { defaultRange, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, type TrendRange } from "@/lib/playerPage";
-
-const DELTA_COLOR = { up: "var(--color-success)", down: "var(--color-warning)", flat: "var(--color-text-primary)" } as const;
 
 /**
  * The value trend: the player's 0-99 rating over the REAL stored daily snapshots (the series behind
@@ -49,8 +48,8 @@ export function PlayerTrendCard({
             </h2>
           )}
           {caption.headline && delta ? (
-            <p className="text-title font-extrabold tabular-nums" style={{ color: DELTA_COLOR[delta.direction] }} data-testid="player-trend-delta">
-              {caption.headline}
+            <p className="text-title font-extrabold tabular-nums" data-testid="player-trend-delta" aria-label={caption.headline}>
+              <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`} />
             </p>
           ) : latest != null ? (
             <p className="text-title font-extrabold tabular-nums" data-testid="player-trend-current">
@@ -69,7 +68,7 @@ export function PlayerTrendCard({
         ) : null}
       </div>
       {caption.chart ? (
-        <RatingHistoryChart points={slice as RatingHistoryPoint[]} />
+        <RatingHistoryChart points={slice as RatingHistoryPoint[]} lineColor={delta?.direction === "up" ? "var(--color-delta-up)" : delta?.direction === "down" ? "var(--color-delta-down)" : undefined} />
       ) : null}
       <p className="text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="player-trend-note">
         {caption.note}

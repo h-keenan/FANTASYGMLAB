@@ -126,3 +126,9 @@ export function metricToneBand(percentile: number | null): "low" | "mid" | "high
   if (percentile < 67) return "mid";
   return "high";
 }
+
+/** Colour with meaning: a row's 3px left accent bar is its player's POSITION colour (the "who"). Use with the `pos-accent` class (globals.css). */
+export function posAccentStyle(position: string | null | undefined): React.CSSProperties | undefined {
+  const v = positionColorVar(position);
+  return v ? ({ "--row-pos": `var(${v})` } as React.CSSProperties) : undefined;
+}

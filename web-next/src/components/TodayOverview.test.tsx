@@ -94,7 +94,7 @@ describe("Today bento alignment", () => {
   it("every tile header has the same fixed height, and the hero's side columns are equal around the score", async () => {
     render(<TodayOverview overview={buildTodayOverview(input())} {...props} />);
     const heads = BENTO_SLOTS.map((s) => screen.getByTestId(`overview-${s.key}`).firstElementChild as HTMLElement);
-    for (const head of heads) expect(head.className).toContain("h-5");
+    for (const head of heads) expect(head.className).toContain("h-7");
     const { readFileSync } = await import("node:fs");
     const hero = readFileSync(`${__dirname}/TodayMatchupCard.tsx`, "utf8");
     expect(hero).toContain('gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)"');

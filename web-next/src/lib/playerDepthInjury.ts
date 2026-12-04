@@ -118,7 +118,7 @@ export function depthChartParts(chart: DepthChartData | null | undefined): Compa
 
 export interface DepthChange {
   text: string;
-  tone: "success" | "danger";
+  tone: "success" | "warning";
   arrow: "up" | "down";
 }
 
@@ -126,7 +126,7 @@ export interface DepthChange {
 export function depthChange(change: number | null | undefined): DepthChange | null {
   if (change == null || change === 0) return null;
   const n = Math.abs(change);
-  return change > 0 ? { text: `Up ${n}`, tone: "success", arrow: "up" } : { text: `Down ${n}`, tone: "danger", arrow: "down" };
+  return change > 0 ? { text: `Up ${n}`, tone: "success", arrow: "up" } : { text: `Down ${n}`, tone: "warning", arrow: "down" };
 }
 
 /** Who is ahead / behind / him, in order, for the list. */
