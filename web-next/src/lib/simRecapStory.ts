@@ -110,6 +110,58 @@ export function simRecapOutcome(recap: SimWeekRecap, youId?: string | null): Sim
   return { variant: "tie", headline: "Tie", sub: "", tone: "warning", trophy: false, celebrate: false };
 }
 
+export interface SimRecapHeroChip {
+  /** "Upset loss · −15.9", "Win · +12.4": outcome, margin and context in one chip. */
+  label: string;
+  /** Never red: a win is "success", a loss slate ("muted") or amber ("warning") when it was an upset, a tie amber. */
+  tone: "success" | "muted" | "warning";
+}
+
+export interface SimRecapHeroModel {
+  yours: number;
+  theirs: number;
+  chip: SimRecapHeroChip;
+  /** "You were 66% favourites"; null without a stored win probability. */
+  context: string | null;
+  /** The standings move as one chip ("▼ to 3rd"); null in the playoffs or without a previous rank. */
+  move: { text: string; tone: "success" | "warning" | "muted" } | null;
+}
+
+const MINUS = "\u2212";
+
+/** The result hero in one pass: the final score, ONE chip (outcome + margin + context), the favourites line and the standings move. Each fact appears once. */
+export function simRecapHeroModel(recap: SimWeekRecap, youId?: string | null): SimRecapHeroModel | null {
+  const g = recap.your_game;
+  if (!g || g.result === "bye" || typeof g.your_pts !== "number" || typeof g.opp_pts !== "number") return null;
+  const diff = Math.round((g.your_pts - g.opp_pts) * 10) / 10;
+  const wp = typeof g.win_prob === "number" ? g.win_prob : null;
+  const favourite = wp != null && wp >= 0.5; // a coin flip counts as favourite: the chip names an upset only against a real underdog call
+  let word: string;
+  let tone: SimRecapHeroChip["tone"];
+  if (g.result === "tie" || diff === 0) {
+    word = "Tie";
+    tone = "warning";
+  } else if (g.result === "win") {
+    word = wp == null ? "Win" : favourite ? "Expected win" : "Upset win";
+    tone = "success";
+  } else {
+    word = wp == null ? "Loss" : favourite ? "Upset loss" : "Expected loss";
+    tone = favourite ? "warning" : "muted";
+  }
+  const margin = diff === 0 ? "" : ` \u00b7 ${diff > 0 ? "+" : MINUS}${fmt(Math.abs(diff))}`;
+  const pct = wp == null ? null : Math.round(wp * 100);
+  const context = pct == null ? null : favourite ? `You were ${pct}% favourites` : `You had a ${pct}% win chance going in`;
+  const me = recap.kind === "playoff" ? null : (recap.standings ?? []).find((r) => (youId ? r.team_id === youId : r.is_you)) ?? null;
+  let move: SimRecapHeroModel["move"] = null;
+  const prev = me == null ? null : typeof me.rank_prev === "number" ? me.rank_prev : typeof me.rank_delta === "number" ? me.rank + me.rank_delta : null;
+  if (me && typeof me.rank === "number" && prev != null) {
+    if (me.rank < prev) move = { text: `\u25b2 to ${ordinal(me.rank)}`, tone: "success" };
+    else if (me.rank > prev) move = { text: `\u25bc to ${ordinal(me.rank)}`, tone: "warning" };
+    else move = { text: `Still ${ordinal(me.rank)}`, tone: "muted" };
+  }
+  return { yours: g.your_pts, theirs: g.opp_pts, chip: { label: `${word}${margin}`, tone }, context, move };
+}
+
 export interface SimRecapSeasonModel {
   championName: string | null;
   youChampion: boolean;
@@ -289,16 +341,15 @@ export function simRecapPageTitle(key: SimRecapPageKey, recap: SimWeekRecap, opt
   switch (key) {
     case "result": {
       if (!g || g.result === "bye") return { eyebrow, title: playoff ? "Playoff Bye" : "Bye Week", subtitle: playoff ? "You skip this round" : null };
-      const diff = Math.round(Math.abs(g.your_pts - g.opp_pts) * 10) / 10;
-      const vs = g.opponent_name ? ` ${g.result === "win" ? "over" : "to"} ${g.opponent_name}` : "";
-      const subtitle = g.result === "tie" ? `You tied ${g.opponent_name}`.trim() : `You ${g.result === "win" ? "won" : "lost"} by ${fmt(diff)}${vs}`;
-      return { eyebrow, title: playoff ? opts.roundLabel || "Playoffs" : "Matchup Result", subtitle };
+      // The page itself carries the score, the margin and who won: no subtitle repeating them.
+      return playoff ? { eyebrow, title: opts.roundLabel || "Playoffs", subtitle: null } : { eyebrow: "Matchup result", title: `Week ${recap.week} Recap`, subtitle: null };
     }
     case "achievements":
       return { eyebrow, title: "Achievement Unlocked", subtitle: null };
     case "awards":
       return { eyebrow, title: "Weekly Awards", subtitle: `Week ${recap.week}` };
     case "matchup":
+      // The best-possible number lives in the header only; the hero ring says just what the percentage is.
       return { eyebrow, title: "How You Scored", subtitle: g && g.optimal_pts != null ? `Best possible lineup: ${fmt(g.optimal_pts)}` : null };
     case "injuries":
       return { eyebrow, title: "Injuries & Lineup", subtitle: null };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SimWeekRecap } from "./simGame";
-import { simMovementText, simRecapPageKeys, simRecapPageTitle, simRecapStandingsModel } from "./simRecapStory";
+import { simRecapHeroModel, simMovementText, simRecapPageKeys, simRecapPageTitle, simRecapStandingsModel } from "./simRecapStory";
 import { SIM_TEAM_SIZES, simTeamNameFit } from "./simTeamIdentity";
 
 const row = (rank: number, id: string, delta: number | null, over: Record<string, unknown> = {}) => ({
@@ -55,11 +55,11 @@ describe("standings page", () => {
 });
 
 describe("simRecapPageTitle", () => {
-  it("has one big title per page and a result subtitle", () => {
+  it("has one big title per page; the result page repeats nothing in a subtitle", () => {
     const r = recap();
-    expect(simRecapPageTitle("result", r).title).toBe("Matchup Result");
-    expect(simRecapPageTitle("result", r).subtitle).toBe("You lost by 7.3 to Snap Crackle Pop");
-    expect(simRecapPageTitle("result", r).eyebrow).toBe("Week 6 recap");
+    expect(simRecapPageTitle("result", r).title).toBe("Week 6 Recap");
+    expect(simRecapPageTitle("result", r).subtitle).toBeNull();
+    expect(simRecapPageTitle("result", r).eyebrow).toBe("Matchup result");
     expect(simRecapPageTitle("matchup", r).title).toBe("How You Scored");
     expect(simRecapPageTitle("injuries", r).title).toBe("Injuries & Lineup");
     expect(simRecapPageTitle("league", r).title).toBe("Around the League");
@@ -72,7 +72,7 @@ describe("simRecapPageTitle", () => {
     expect(simRecapPageTitle("result", po, { roundLabel: "Semifinals" }).title).toBe("Semifinals");
     expect(simRecapPageTitle("result", recap({ kind: "playoff", your_game: { result: "bye", starters: [] } as never }), { roundLabel: "Semifinals" }).title).toBe("Playoff Bye");
     expect(simRecapPageTitle("result", recap({ your_game: { result: "bye", starters: [] } as never })).title).toBe("Bye Week");
-    expect(simRecapPageTitle("result", recap({ your_game: { ...recap().your_game!, result: "win", your_pts: 130, opp_pts: 100 } })).subtitle).toBe("You won by 30.0 over Snap Crackle Pop");
+    expect(simRecapPageTitle("result", recap({ your_game: { ...recap().your_game!, result: "win", your_pts: 130, opp_pts: 100 } })).subtitle).toBeNull();
   });
 });
 
@@ -85,5 +85,28 @@ describe("team identity fit ladder", () => {
   it("has a size table", () => {
     expect(SIM_TEAM_SIZES.hero).toBeGreaterThan(SIM_TEAM_SIZES.card);
     expect(SIM_TEAM_SIZES.row).toBeGreaterThan(SIM_TEAM_SIZES.chip);
+  });
+});
+
+describe("simRecapHeroModel", () => {
+  const game = (over: Record<string, unknown>) => recap({ your_game: { ...recap().your_game!, ...over } as never });
+  it("one chip: outcome, margin and context, never red", () => {
+    expect(simRecapHeroModel(game({ result: "loss", your_pts: 93.3, opp_pts: 109.2, win_prob: 0.66 }), "t5")!.chip).toEqual({ label: "Upset loss \u00b7 \u221215.9", tone: "warning" });
+    expect(simRecapHeroModel(game({ result: "win", your_pts: 112.4, opp_pts: 100, win_prob: 0.7 }), "t5")!.chip).toEqual({ label: "Expected win \u00b7 +12.4", tone: "success" });
+    expect(simRecapHeroModel(game({ result: "win", your_pts: 112.4, opp_pts: 100, win_prob: 0.4 }), "t5")!.chip.label).toBe("Upset win \u00b7 +12.4");
+    expect(simRecapHeroModel(game({ result: "loss", your_pts: 90, opp_pts: 100, win_prob: 0.3 }), "t5")!.chip).toEqual({ label: "Expected loss \u00b7 \u221210.0", tone: "muted" });
+    expect(simRecapHeroModel(game({ result: "win", your_pts: 112.4, opp_pts: 100 }), "t5")!.chip.label).toBe("Win \u00b7 +12.4");
+    expect(simRecapHeroModel(game({ result: "tie", your_pts: 100, opp_pts: 100 }), "t5")!.chip.label).toBe("Tie");
+  });
+  it("context only with a win probability", () => {
+    expect(simRecapHeroModel(game({ win_prob: 0.66 }), "t5")!.context).toBe("You were 66% favourites");
+    expect(simRecapHeroModel(game({ win_prob: 0.38 }), "t5")!.context).toBe("You had a 38% win chance going in");
+    expect(simRecapHeroModel(game({}), "t5")!.context).toBeNull();
+  });
+  it("standings move chip, none in the playoffs, none for a bye", () => {
+    expect(simRecapHeroModel(recap(), "t5")!.move).toEqual({ text: "\u25b2 to 5th", tone: "success" });
+    expect(simRecapHeroModel(recap({ standings: [row(3, "t5", -1, { rank_prev: 2 })] as never }), "t5")!.move).toEqual({ text: "\u25bc to 3rd", tone: "warning" });
+    expect(simRecapHeroModel(recap({ kind: "playoff" }), "t5")!.move).toBeNull();
+    expect(simRecapHeroModel(recap({ your_game: { result: "bye", starters: [] } as never }), "t5")).toBeNull();
   });
 });

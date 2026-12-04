@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapOutcome, simRecapPageKeys, simRecapProj, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions } from './simRecapStory.ts';
+import { simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapOutcome, simRecapHeroModel, simRecapPageKeys, simRecapProj, simRecapPageTitle, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions } from './simRecapStory.ts';
 
 const p = (id: string, name: string, pos: string) => ({ id, name, pos, projection: 10 });
 const st = (slot: string, player: ReturnType<typeof p> | null, pts: number, flag: string | null = null) => ({ slot, player, pts, flag });
@@ -79,4 +79,19 @@ test('simRecapStoryActions: dismiss (X, swipe down, Android back) is always the 
 test('simRecapStoryActions: the finish button advances while recaps are queued and closes on the last one', () => {
   assert.equal(simRecapStoryActions(false, { onNext: 'next', onClose: 'close' }).finish, 'next');
   assert.equal(simRecapStoryActions(true, { onNext: 'next', onClose: 'close' }).finish, 'close');
+});
+
+test('result hero: one chip (outcome, margin, context), favourites line only with a win probability, standings move', () => {
+  const lost: any = { ...recap, standings: [{ rank: 3, rank_prev: 2, team_id: '9', is_you: true }], your_game: { ...recap.your_game, result: 'loss', your_pts: 93.3, opp_pts: 109.2, win_prob: 0.66 } };
+  const h = simRecapHeroModel(lost, '9')!;
+  assert.deepEqual(h.chip, { label: 'Upset loss \u00b7 \u221215.9', tone: 'warning' });
+  assert.equal(h.context, 'You were 66% favourites');
+  assert.deepEqual(h.move, { text: '\u25bc to 3rd', tone: 'warning' });
+  const w = simRecapHeroModel(recap, '9')!;
+  assert.equal(w.chip.label, 'Win \u00b7 +18.7');
+  assert.equal(w.context, null);
+  assert.equal(simRecapHeroModel({ ...recap, your_game: { ...recap.your_game, win_prob: 0.4 } }, '9')!.chip.label, 'Upset win \u00b7 +18.7');
+  assert.equal(simRecapHeroModel({ ...recap, your_game: { result: 'bye', starters: [] } }, '9'), null);
+  assert.equal(simRecapPageTitle('result', recap).title, 'Week 4 Recap');
+  assert.equal(simRecapPageTitle('result', recap).subtitle, null);
 });

@@ -408,8 +408,7 @@ describe("SimGameContent", () => {
     // The recap is a full-screen story: Result first, Next week last (this recap has no starters, scores or injuries).
     const story = await screen.findByTestId("week-recap-story");
     expect(story).toHaveAttribute("aria-label", "Week 4 recap");
-    expect(screen.getByText("Win")).toBeInTheDocument();
-    expect(screen.getByText("Won by 18.7")).toBeInTheDocument();
+    expect(screen.getByTestId("recap-result-chip")).toHaveTextContent(/^Win · \+18\.7/);
     expect(mocked.advanceSimGame).toHaveBeenCalledWith("g1", 4);
     fireEvent.keyDown(story, { key: "ArrowRight" });
     fireEvent.click(screen.getByRole("button", { name: "Back to your team" }));

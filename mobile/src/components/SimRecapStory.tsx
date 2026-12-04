@@ -10,7 +10,6 @@ import { SimGameDayRows } from './SimGameDay';
 import { api } from '../lib/api';
 import CircularProgressRing from './CircularProgressRing';
 import { Confetti, CountUp, MotionIn } from './Motion';
-import { SimWeekStamp } from './SimMoments';
 import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles, type SimCtx } from './SimGameParts';
 import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
 import RecapCard from './RecapCard';
@@ -18,6 +17,7 @@ import { recapCardModel, recapRowsFromItems } from '../lib/recapCard';
 import TrophyIcon from './TrophyIcon';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievements';
+import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { EASE, HERO_GLOW } from '../lib/motion';
 import { simGradeOf } from '../lib/simGrade';
@@ -38,6 +38,7 @@ import {
   simRecapStandingsModel,
   type SimStandingsRow,
   simRecapProj,
+  simRecapHeroModel,
   simRecapResultModel,
   simRecapSeasonModel,
   simTopStarters,
@@ -205,6 +206,14 @@ export default function SimWeekRecapStory({
     ) : (
       <Fact key={label} label={label} accent={accent}>{`${p.name} · ${simFmtPts(p.pts)}`}</Fact>
     );
+  const ResultChip = ({ text, tone, testID }: { text: string; tone: 'success' | 'muted' | 'warning'; testID?: string }) => {
+    const c = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary;
+    return (
+      <View style={{ borderRadius: 999, borderWidth: 1, borderColor: withAlpha(c, 0.45), backgroundColor: withAlpha(c, 0.14), paddingHorizontal: 14, paddingVertical: 5 }}>
+        <AppText style={{ color: c, fontSize: FS.label, fontWeight: '800' }} testID={testID}>{text}</AppText>
+      </View>
+    );
+  };
   const Team = ({ name }: { name: string }) => (
     <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}>
       <SimTeamIdentity name={name} size="hero" stacked bold={false} fontSize={13} />
@@ -244,36 +253,45 @@ export default function SimWeekRecapStory({
 
   const pageFor = (key: SimRecapPageKey): ReactNode => {
     if (key === 'result') {
+      const heroModel = simRecapHeroModel(recap, facts.youId);
       return (
         <>
-          <HeroZone tone={tc}>
+          <HeroZone tone={tc} compact={result.kind === 'game'}>
             <Confetti wonTitle={outcome.celebrate} />
             {outcome.trophy ? (
               <MotionIn>
                 <TrophyIcon size={outcome.celebrate ? 88 : 64} color={outcome.celebrate || outcome.variant === 'runner_up' ? gold : tc} label={outcome.headline} />
               </MotionIn>
             ) : null}
-            <MotionIn>
-              <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
-            </MotionIn>
-            {outcome.sub ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{outcome.sub}</AppText> : null}
-            {result.kind === 'game' ? (
-              <View style={styles.versus} accessible accessibilityLabel={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
-                <Team name={youName} />
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-                  <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '800', color: tc }}>{t}</AppText>} />
-                  <AppText style={common.muted}>-</AppText>
-                  <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '700', color: colors.textSecondary }}>{t}</AppText>} />
-                </View>
-                <Team name={result.opponent} />
-              </View>
+            {/* A plain regular-season week has no headline word: the chip below says win or loss once. Playoff rounds and byes keep theirs. */}
+            {!heroModel || outcome.trophy ? (
+              <MotionIn>
+                <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
+              </MotionIn>
             ) : null}
-            {result.kind === 'game' ? <AppText style={[common.bodyStrong, { textAlign: 'center' }]}>{result.margin}</AppText> : null}
-            {result.kind === 'game' ? <SimWeekStamp key={recap.week} recap={recap} /> : null}
+            {outcome.sub && (!heroModel || outcome.trophy) ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{outcome.sub}</AppText> : null}
+            {heroModel && result.kind === 'game' ? (
+              <>
+                <View style={styles.versus} accessible accessibilityLabel={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
+                  <Team name={youName} />
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <CountUp value={result.yours} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: Math.round(FS.hero * 1.1), fontWeight: '800', color: colors.textPrimary }} testID="recap-score-you">{t}</AppText>} />
+                    <AppText style={common.muted}>-</AppText>
+                    <CountUp value={result.theirs} render={(t) => <AppText style={{ fontSize: FS.hero, lineHeight: Math.round(FS.hero * 1.1), fontWeight: '800', color: colors.textSecondary }}>{t}</AppText>} />
+                  </View>
+                  <Team name={result.opponent} />
+                </View>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm }}>
+                  <ResultChip text={heroModel.chip.label} tone={heroModel.chip.tone} testID="recap-result-chip" />
+                  {heroModel.move ? <ResultChip text={heroModel.move.text} tone={heroModel.move.tone} testID="recap-move-chip" /> : null}
+                </View>
+                {heroModel.context ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]} testID="recap-context">{heroModel.context}</AppText> : null}
+              </>
+            ) : null}
           </HeroZone>
           {result.kind === 'game' ? (
             <View style={{ gap: 8 }}>
-              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} />
+              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} inHero />
               {result.worst ? performer('Lowest scorer', result.worst, colors.warning) : null}
             </View>
           ) : null}
@@ -345,7 +363,7 @@ export default function SimWeekRecapStory({
             ) : (
               <Hero value={simFmtPts(game.your_pts)} color={colors.accent} />
             )}
-            <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{game.optimal_pts != null ? `Lineup efficiency. Best possible: ${simFmtPts(game.optimal_pts)}` : 'Your lineup'}</AppText>
+            <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{game.optimal_pts != null ? 'Lineup efficiency' : 'Your lineup'}</AppText>
             <View style={[common.wrapRow, { justifyContent: 'center' }]} accessibilityLabel="Points by position">
               {totals.map((t) => {
                 const c = positionColor(t.pos, isDark);
@@ -399,7 +417,7 @@ export default function SimWeekRecapStory({
             ))}
           </View>
           {m.zeroStarters.length > 0 ? <AppText style={[common.body, { textAlign: 'center', color: colors.warning }]}>{`${m.zeroStarters.map((z) => `${z.name} (${z.flag})`).slice(0, 3).join(', ')} scored 0.`}</AppText> : null}
-          {facts.lineupWarnings > 0 ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.warning }]}>{`${facts.lineupWarnings} lineup issue${facts.lineupWarnings === 1 ? '' : 's'} for next week.`}</AppText> : null}
+          {facts.lineupWarnings > 0 && (m.yours > 0 || m.items.length > 0) ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.warning }]}>{`${facts.lineupWarnings} lineup issue${facts.lineupWarnings === 1 ? '' : 's'} for next week.`}</AppText> : null}
         </>
       );
     }
@@ -408,9 +426,8 @@ export default function SimWeekRecapStory({
       return (
         <>
           <HeroZone tone={colors.success}>
-            <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>Top score of the week</AppText>
             {h.hero?.value ? <CountUp value={Number(h.hero.value)} render={(t) => <Hero value={t} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color={colors.success} />} /> : null}
-            {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" label /> : null}
+            {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
           </HeroZone>
           <RecapCard model={recapCardModel({ kicker: 'Around the league', rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === 'closest' ? ('warning' as const) : it.key === 'blowout' ? ('warning' as const) : undefined }))) })} />
         </>
@@ -419,7 +436,6 @@ export default function SimWeekRecapStory({
     if (key === 'standings') {
       const m = simRecapStandingsModel(recap, facts);
       const you = m.you;
-      const moveColor = !you || you.delta == null || you.delta === 0 ? colors.textTertiary : you.delta > 0 ? colors.success : colors.warning;
       if (fullTable) {
         return (
           <>
@@ -432,7 +448,6 @@ export default function SimWeekRecapStory({
         <>
           <HeroZone tone={you && you.seed != null ? colors.success : colors.accent}>
             <Hero value={you ? you.rank : ''} caption={m.caption || undefined} color={you && you.seed != null ? colors.success : undefined} />
-            {you && you.delta != null ? <AppText style={{ fontSize: FS.headline, fontWeight: '800', color: moveColor }} testID="standings-move">{simMovementText(you.delta)}</AppText> : null}
           </HeroZone>
           {standingsList(m.compact, m.spots)}
           {m.rows.length > m.compact.length ? <Button label="Full standings" variant="secondary" onPress={() => setFullTable(true)} /> : null}
@@ -452,7 +467,7 @@ export default function SimWeekRecapStory({
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</AppText>
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: 'Season complete', badge: m.finish, rows: recapRowsFromItems(m.items) })} />
+          <RecapCard model={recapCardModel({ kicker: 'Season complete', rows: recapRowsFromItems(m.items) })} />
         </>
       );
     }
@@ -461,7 +476,7 @@ export default function SimWeekRecapStory({
       return (
         <>
           <HeroZone>
-            {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" label /> : null}
+            {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" /> : null}
             <Hero value={n.opponent ?? `Week ${n.week ?? ''}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? ' opponent' : ''}` : undefined} />
             {n.yours != null && n.theirs != null ? <AppText style={[common.bodyStrong, { textAlign: 'center', fontSize: FS.titleSm }]}>{`${simFmtPts(n.yours)} proj vs ${simFmtPts(n.theirs)}`}</AppText> : null}
             {n.edge ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{n.edge}</AppText> : null}

@@ -1,6 +1,5 @@
 "use client";
 
-import { SimWeekStamp } from "@/components/SimMoments";
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 
 import { SimAwardsList, SimRivalryCard } from "@/components/SimArcParts";
@@ -37,6 +36,7 @@ import {
   simRecapStandingsModel,
   type SimStandingsRow,
   simRecapProj,
+  simRecapHeroModel,
   simRecapResultModel,
   simRecapSeasonModel,
   simTopStarters,
@@ -231,40 +231,50 @@ export function SimWeekRecapStory({
   const pageFor = (key: SimRecapPageKey): ReactNode => {
     if (key === "result") {
       const label = outcome.headline;
+      const heroModel = simRecapHeroModel(recap, facts.youId);
       return (
         <Page tone={outcome.tone}>
-          <HeroZone>
+          <HeroZone compact={result.kind === "game"}>
             <Confetti wonTitle={outcome.celebrate} />
             {outcome.trophy ? (
               <span className="ui-recap-trophy enter-pop" data-testid="recap-trophy">
                 <TrophyIcon size={outcome.celebrate ? 88 : 64} color={toneVar(outcome.celebrate || outcome.variant === "runner_up" ? "premium" : outcome.tone)} label={outcome.headline} />
               </span>
             ) : null}
-            <MotionIn>
-              <p className="ui-recap-headline" data-testid="recap-headline">{label}</p>
-            </MotionIn>
-            {outcome.sub ? <p className="ui-recap-sub">{outcome.sub}</p> : null}
-            {result.kind === "game" ? (
-              <div className="ui-recap-versus" aria-label={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
-                <div className="ui-recap-team">
-                  <SimTeamIdentity name={youName} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
-                </div>
-                <div className="ui-recap-score">
-                  <CountUp value={result.yours} className="ui-recap-score-num" style={{ color: toneVar(outcome.tone) }} />
-                  <span style={{ color: "var(--color-text-muted)" }}>-</span>
-                  <CountUp value={result.theirs} className="ui-recap-score-num" style={{ color: "var(--color-text-secondary)", fontWeight: 700 }} />
-                </div>
-                <div className="ui-recap-team">
-                  <SimTeamIdentity name={result.opponent} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
-                </div>
-              </div>
+            {/* A plain regular-season week has no headline word: the chip below says win or loss once. Playoff rounds and byes keep theirs. */}
+            {!heroModel || outcome.trophy ? (
+              <MotionIn>
+                <p className="ui-recap-headline" data-testid="recap-headline">{label}</p>
+              </MotionIn>
             ) : null}
-            {result.kind === "game" ? <p className="text-base font-bold">{result.margin}</p> : null}
-            {result.kind === "game" ? <SimWeekStamp key={recap.week} recap={recap} /> : null}
+            {!heroModel && outcome.sub ? <p className="ui-recap-sub">{outcome.sub}</p> : null}
+            {heroModel && outcome.trophy && outcome.sub ? <p className="ui-recap-sub">{outcome.sub}</p> : null}
+            {heroModel && result.kind === "game" ? (
+              <>
+                <div className="ui-recap-versus" aria-label={`${youName} ${simFmtPts(result.yours)}, ${result.opponent} ${simFmtPts(result.theirs)}`}>
+                  <div className="ui-recap-team">
+                    <SimTeamIdentity name={youName} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
+                  </div>
+                  <div className="ui-recap-score" data-testid="recap-score">
+                    <CountUp value={result.yours} className="ui-recap-score-num" style={{ color: "var(--color-text-primary)" }} />
+                    <span style={{ color: "var(--color-text-muted)" }}>-</span>
+                    <CountUp value={result.theirs} className="ui-recap-score-num" style={{ color: "var(--color-text-secondary)" }} />
+                  </div>
+                  <div className="ui-recap-team">
+                    <SimTeamIdentity name={result.opponent} size="hero" stacked bold={false} nameClassName="ui-recap-team-name" />
+                  </div>
+                </div>
+                <div className="ui-recap-chips">
+                  <span className="ui-recap-result-chip" data-tone={heroModel.chip.tone} data-testid="recap-result-chip">{heroModel.chip.label}</span>
+                  {heroModel.move ? <span className="ui-recap-result-chip" data-tone={heroModel.move.tone} data-testid="recap-move-chip">{heroModel.move.text}</span> : null}
+                </div>
+                {heroModel.context ? <p className="ui-recap-sub" data-testid="recap-context">{heroModel.context}</p> : null}
+              </>
+            ) : null}
           </HeroZone>
           {result.kind === "game" ? (
             <div className="ui-recap-rows">
-              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} />
+              <SimGameDayRows recap={recap} ctx={ctx} youName={youName} inHero />
               {result.worst ? performer("Lowest scorer", result.worst, ctx, "var(--color-warning)") : null}
             </div>
           ) : null}
@@ -332,7 +342,7 @@ export function SimWeekRecapStory({
           <HeroZone>
             {game.efficiency != null ? <EfficiencyRing efficiency={game.efficiency} /> : <Hero value={<CountUp value={game.your_pts} />} color="var(--color-accent)" />}
             <p className="text-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
-              {game.optimal_pts != null ? `Lineup efficiency. Best possible: ${simFmtPts(game.optimal_pts)}` : "Your lineup"}
+              {game.optimal_pts != null ? "Lineup efficiency" : "Your lineup"}
             </p>
             <ul className="flex flex-wrap justify-center gap-2" aria-label="Points by position">
               {totals.map((t) => posChip(t.pos, <><span>{t.pos}</span> <b>{simFmtPts(t.pts)}</b></>))}
@@ -377,7 +387,7 @@ export function SimWeekRecapStory({
             ))}
           </ul>
           {m.zeroStarters.length > 0 ? <p className="text-center text-sm" style={{ color: "var(--color-warning)" }}>{m.zeroStarters.map((z) => `${z.name} (${z.flag})`).slice(0, 3).join(", ")} scored 0.</p> : null}
-          {facts.lineupWarnings > 0 ? <p className="text-center text-sm font-semibold" style={{ color: "var(--color-warning)" }}>{facts.lineupWarnings} lineup issue{facts.lineupWarnings === 1 ? "" : "s"} for next week.</p> : null}
+          {facts.lineupWarnings > 0 && (m.yours > 0 || m.items.length > 0) ? <p className="text-center text-sm font-semibold" style={{ color: "var(--color-warning)" }}>{facts.lineupWarnings} lineup issue{facts.lineupWarnings === 1 ? "" : "s"} for next week.</p> : null}
         </Page>
       );
     }
@@ -386,9 +396,8 @@ export function SimWeekRecapStory({
       return (
         <Page tone="success">
           <HeroZone>
-            <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Top score of the week</p>
             <Hero value={h.hero?.value ? <CountUp value={Number(h.hero.value)} /> : ""} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color="var(--color-success)" />
-            {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" label /> : null}
+            {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
           </HeroZone>
           <RecapCard model={recapCardModel({ kicker: "Around the league", rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === "closest" ? ("warning" as const) : it.key === "blowout" ? ("warning" as const) : undefined }))) })} />
         </Page>
@@ -397,12 +406,10 @@ export function SimWeekRecapStory({
     if (key === "standings") {
       const m = simRecapStandingsModel(recap, facts);
       const you = m.you;
-      const moveColor = !you || you.delta == null || you.delta === 0 ? "var(--color-text-muted)" : you.delta > 0 ? "var(--color-success)" : "var(--color-warning)";
       return (
         <Page tone={you && you.seed != null ? "success" : "accent"}>
           <HeroZone>
             <Hero value={you ? <CountUp value={you.rank} /> : ""} caption={m.caption || undefined} color={you && you.seed != null ? "var(--color-success)" : undefined} />
-            {you && you.delta != null ? <p className="text-2xl font-extrabold tabular-nums" style={{ color: moveColor }} data-testid="standings-move">{simMovementText(you.delta)}</p> : null}
           </HeroZone>
           <StandingsList rows={m.compact} spots={m.spots} />
           {m.rows.length > m.compact.length ? <Button fullWidth variant="secondary" onClick={() => setFullTable(true)}>Full standings</Button> : null}
@@ -425,7 +432,7 @@ export function SimWeekRecapStory({
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <p className="ui-recap-sub">{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</p>
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: "Season complete", badge: m.finish, rows: recapRowsFromItems(m.items) })} />
+          <RecapCard model={recapCardModel({ kicker: "Season complete", rows: recapRowsFromItems(m.items) })} />
         </Page>
       );
     }
@@ -434,7 +441,7 @@ export function SimWeekRecapStory({
       return (
         <Page>
           <HeroZone>
-            {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" label /> : null}
+            {n.opponent ? <SimTeamLogo name={n.opponent} size="hero" /> : null}
             <Hero value={n.opponent ?? `Week ${n.week ?? ""}`} caption={n.week != null ? `Week ${n.week}${n.opponent ? " opponent" : ""}` : undefined} />
             {n.yours != null && n.theirs != null ? (
               <p className="text-lg font-bold tabular-nums">

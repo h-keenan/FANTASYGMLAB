@@ -40,8 +40,8 @@ describe("SimWeekRecapStory", () => {
     render(<SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={onClose} onFixLineup={onFix} />);
     const labels = screen.getAllByRole("button", { name: /^Go to / }).map((b) => b.getAttribute("aria-label"));
     expect(labels).toHaveLength(6);
-    expect(screen.getByTestId("story-title")).toHaveTextContent("Matchup Result");
-    expect(screen.getByText("Won by 18.7")).toBeInTheDocument();
+    expect(screen.getByTestId("story-title")).toHaveTextContent("Week 4 Recap");
+    expect(screen.getByTestId("recap-result-chip")).toHaveTextContent("Win · +18.7");
     const dialog = screen.getByRole("dialog");
     fireEvent.keyDown(dialog, { key: "ArrowRight" });
     expect(screen.getByText("96%")).toBeInTheDocument();
@@ -62,6 +62,23 @@ describe("SimWeekRecapStory", () => {
     expect(screen.getByText("You are favored by 3.5")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Back to your team" }));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("result page states each fact once: no headline word, no subtitle, no L stamp, no second top-scorer or win-prob block", () => {
+    render(<SimWeekRecapStory recap={{ ...recap, your_game: { ...recap.your_game!, result: "loss", your_pts: 93.3, opp_pts: 109.2, win_prob: 0.66 } } as unknown as SimWeekRecap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
+    expect(screen.getByTestId("recap-result-chip")).toHaveTextContent("Upset loss · −15.9");
+    expect(screen.getByTestId("recap-context")).toHaveTextContent("You were 66% favourites");
+    expect(screen.getByTestId("recap-move-chip")).toHaveTextContent("▼ to 2nd");
+    expect(screen.queryByTestId("recap-headline")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("week-stamp")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("gameday-winprob")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("gameday-top")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lost by|You lost by/)).not.toBeInTheDocument();
+  });
+
+  it("result page without a win probability has no context line", () => {
+    render(<SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
+    expect(screen.queryByTestId("recap-context")).not.toBeInTheDocument();
   });
 
   it("result page: sim team logos (never initials circles), names uncut, and no blank Grade chip when a player has no grade", () => {
@@ -108,7 +125,8 @@ describe("SimWeekRecapStory", () => {
     expect(screen.queryByTestId("confetti")).not.toBeInTheDocument();
     unmount();
     render(<SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
-    expect(screen.getByTestId("recap-headline")).toHaveTextContent("Win");
+    expect(screen.queryByTestId("recap-headline")).not.toBeInTheDocument();
+    expect(screen.getByTestId("recap-result-chip")).toHaveTextContent(/^Win/);
     expect(screen.queryByTestId("recap-trophy")).not.toBeInTheDocument();
     expect(screen.queryByTestId("confetti")).not.toBeInTheDocument();
   });
