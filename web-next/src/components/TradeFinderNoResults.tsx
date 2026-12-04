@@ -1,4 +1,6 @@
 import { EmptyState } from "@/components/EmptyState";
+import { Delta } from "@/components/ui/Delta";
+import { partnersCheckedLabel } from "@/lib/computedSurface";
 import { ToneBadge } from "@/components/ToneBadge";
 import { TradeIdeaCardView } from "@/components/TradeIdeaCard";
 import type { TradeFinderClosestIdea, TradeFinderNote, TradeFinderSearch } from "@/lib/api";
@@ -48,6 +50,11 @@ export function TradeFinderNoResults({
         }
         subtitle={search?.headline || undefined}
       >
+        {partnersCheckedLabel(search?.partners_checked) ? (
+          <p className="text-caption font-semibold mt-2" style={{ color: "var(--color-text-muted)" }} data-testid="partners-checked">
+            {partnersCheckedLabel(search?.partners_checked)}
+          </p>
+        ) : null}
         {reasons.length > 0 ? (
           <ul className="flex flex-col gap-2 mt-3 w-full">
             {reasons.map((reason) => (
@@ -82,14 +89,21 @@ export function TradeFinderNoResults({
  * package contains (or why nothing does). Never blank: the headline comes from
  * modules.trade_ideas.finder_search_payload. */
 export function TradeFinderSummary({ search }: { search?: TradeFinderSearch }) {
-  if (!search?.headline) return null;
+  const checked = partnersCheckedLabel(search?.partners_checked);
+  if (!search?.headline && !checked) return null;
   return (
     <p
       className="text-sm"
       style={{ color: "var(--color-text-secondary, var(--color-text-muted))" }}
       data-testid="trade-finder-summary"
     >
-      {search.headline}
+      {search?.headline}
+      {checked ? (
+        <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }} data-testid="partners-checked">
+          {search?.headline ? " · " : ""}
+          {checked}
+        </span>
+      ) : null}
     </p>
   );
 }
@@ -139,6 +153,7 @@ export function TradeFinderNoteRow({
   return (
     <div className="flex items-start gap-2" data-testid="trade-finder-note">
       <ToneBadge label={note?.label ?? fallbackLabel ?? ""} color={tone} />
+      <Delta value={note?.value_gap} suffix=" value" epsilon={0.5} hideFlat className="text-caption shrink-0" testId="value-gap" />
       {note?.reason ? (
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {note.reason}

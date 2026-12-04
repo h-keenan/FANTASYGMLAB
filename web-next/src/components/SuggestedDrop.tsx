@@ -17,6 +17,8 @@ import {
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { Collapse } from "@/components/ui/Presence";
+import { Delta } from "@/components/ui/Delta";
+import { dropPointsPerWeek, startShareLabel } from "@/lib/computedSurface";
 
 /**
  * Suggested drops (modules/drop_candidates.py), shared by the Waivers cards and
@@ -213,6 +215,12 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
         {pills.map((pill) => (
           <ToneBadge key={pill.label} label={pill.label} color={pill.color} title={pill.title} />
         ))}
+        <Delta value={dropPointsPerWeek(selected.effect)} decimals={1} suffix=" pts/wk" epsilon={0.05} testId="swap-per-week" />
+        {startShareLabel(selected.start_share) ? (
+          <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }} data-testid="swap-start-share">
+            {startShareLabel(selected.start_share)}
+          </span>
+        ) : null}
       </div>
       {chips.length > 0 ? (
         <div className="flex items-center gap-1.5 flex-wrap" data-testid="swap-reasons">

@@ -64,6 +64,8 @@ import { TickNumber } from "@/components/TickNumber";
 import { formatMoney } from "@/lib/money";
 import { SkeletonList } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
+import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
+import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
 
 /**
  * Waivers page, laid out as: compact header + 3-stat strip, a
@@ -235,6 +237,8 @@ function ViewDetailsButton({ player }: { player: WaiverPlayer }) {
 function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd; addNowHref: string | null }) {
   const acquisition = acquisitionView(player);
   const { openPlayer } = usePlayerQuickView();
+  const contextChips = waiverContextChips(player, waiverReasonChips(player, 6));
+  const confidenceHint = faabConfidenceHint(player.faab);
   const moveParts: CompactPart[] = [
     { key: "move", text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : "Roster move and reasoning", strong: true },
   ];
@@ -247,6 +251,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         <WaiverIdentity player={player} avatarSize={48} />
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
         <ReasonChips chips={waiverReasonChips(player)} />
+        <SurfaceChipRow chips={contextChips} testId="waiver-context-chips" />
         <UsageFlagChip player={player} />
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <ValueWithRing player={player} big />
@@ -266,6 +271,12 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         )}
       </AccentCard>
       <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
+        <SurfaceChipRow chips={contextChips} only="hidden" testId="waiver-context-more" />
+        {confidenceHint ? (
+          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="faab-low-confidence">
+            {confidenceHint}
+          </p>
+        ) : null}
         {player.recommendation_reason ? (
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-fit-reason">
             <span className="font-bold">Fit: </span>
@@ -361,6 +372,8 @@ function RecommendedRow({
   const acquisition = acquisitionView(player);
   const chips = waiverReasonChips(player, 6);
   const reasonLine = waiverReasonLine(player);
+  const contextChips = waiverContextChips(player, chips);
+  const confidenceHint = faabConfidenceHint(player.faab);
   const flag = player.usage_flag;
   const ownDrop = player.drop_suggestion?.drop?.player_id;
   // The group's cut is said once above the list (SharedDropNote); the expanded row never repeats it.
@@ -408,14 +421,19 @@ function RecommendedRow({
             <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} />
           </span>
         ) : null}
-        {reasonLine.line ? (
-          <span className="flex items-center gap-1 pl-[3.75rem] w-full min-w-0" data-testid="waiver-reason-line">
-            <ReasonPill label={reasonLine.line} kind={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "down" : "spark"} tone={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "warning" : "accent"} />
-            {reasonLine.more > 0 ? (
-              <span className="text-caption font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>
-                +{reasonLine.more} more
+        {reasonLine.line || contextChips.length > 0 ? (
+          <span className="flex flex-wrap items-center gap-1 pl-[3.75rem] w-full min-w-0">
+            {reasonLine.line ? (
+              <span className="flex items-center gap-1 min-w-0 max-w-full" data-testid="waiver-reason-line">
+                <ReasonPill label={reasonLine.line} kind={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "down" : "spark"} tone={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "warning" : "accent"} />
+                {reasonLine.more > 0 ? (
+                  <span className="text-caption font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>
+                    +{reasonLine.more} more
+                  </span>
+                ) : null}
               </span>
             ) : null}
+            <SurfaceChipRow chips={contextChips} inline testId="waiver-context-chips" />
           </span>
         ) : null}
         </div>
@@ -426,6 +444,12 @@ function RecommendedRow({
             <ValueWithRing player={player} />
             <FaabRange player={player} />
           </div>
+          <SurfaceChipRow chips={contextChips} only="hidden" testId="waiver-context-more" />
+          {confidenceHint ? (
+            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="faab-low-confidence">
+              {confidenceHint}
+            </p>
+          ) : null}
           <span className="flex flex-wrap items-center gap-1 empty:hidden">
             {chips.map((chip) => (
               <ReasonPill key={chip} label={chip} kind="spark" tone="accent" />
@@ -717,7 +741,7 @@ export function WaiversContent({
           tone="accent"
           value={waiversHeaderValue(teamNeedStat(data))?.text}
           valueTone={waiversHeaderValue(teamNeedStat(data))?.tone}
-          parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data) })}
+          parts={waiversHeaderParts({ available: data.available_count ?? data.players.length, faabLabel: faabItem.label, faab: faabItem.value, need: teamNeedStat(data), room: rosterRoomChip(data.roster_state) })}
           action={
             leagueId && !isEspnLeagueId(leagueId) ? (
               <a href={sleeperLeagueUrl(leagueId)} target="_blank" rel="noopener noreferrer" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>

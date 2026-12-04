@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { quietReasonLine } from '../lib/computedSurface';
 import { Linking, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -56,7 +57,10 @@ export default function TodayOverview({
   pending = false,
   proUpsell,
   entitlement,
+  quietReason,
 }: {
+  /** The dashboard's `quiet_reason`: said as one muted line when every tile is quiet. */
+  quietReason?: string | null;
   overview: Overview;
   leagueId: string;
   leagueName: string;
@@ -356,6 +360,7 @@ export default function TodayOverview({
 
   const { overflow } = overview;
   const anyAct = overview.rows.some((r) => r.state === 'act');
+  const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== 'act'));
   return (
     <View style={styles.block} testID="today-overview">
       <SectionHeading
@@ -371,6 +376,11 @@ export default function TodayOverview({
       <View style={styles.grid} testID="overview-rows">
         {tiles}
       </View>
+      {quietReasonText ? (
+        <AppText style={styles.quietReason} testID="overview-quiet-reason">
+          {quietReasonText}
+        </AppText>
+      ) : null}
       <PressableScale accessibilityRole="link" onPress={() => onNavigate('GmPlan', { leagueId, leagueName })} hitSlop={LINK_HIT_SLOP} style={styles.seeAll} testID="overview-see-all">
         {overflow.count > 0 && overflow.lead ? (
           <AppText style={styles.lead} numberOfLines={1}>
@@ -430,6 +440,7 @@ function createStyles(colors: ThemeColors) {
     newsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     newsHeadline: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    quietReason: { fontSize: FS.bodySm, color: colors.textTertiary },
     lead: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },
     link: { color: colors.accent, fontWeight: '700', fontSize: FS.bodySm },
     upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.premium, backgroundColor: colors.surface },

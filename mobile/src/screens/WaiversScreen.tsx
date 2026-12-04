@@ -52,9 +52,10 @@ import WaiverRecommendationCard, {
   waiverOpponentContextColor,
   waiverTrendingAddLabel,
 } from '../components/WaiverRecommendationCard';
-import { api, type DroppablePlayers, type ModelStatus, type NeedsModel, type WaiverPlayer, type WaiverPriorityAdd } from '../lib/api';
+import { api, type DroppablePlayers, type ModelStatus, type NeedsModel, type RosterState, type WaiverPlayer, type WaiverPriorityAdd } from '../lib/api';
 import { DROP_RULES_NOTE, DroppablePlayersSection, SharedDropNote, needsBreakdownText } from '../components/SuggestedDrop';
 import { waiversHeaderParts, waiversHeaderValue } from '../lib/waiversHeader';
+import { rosterRoomChip } from '../lib/computedSurface';
 import { limitedDataNote, needsHeadline, teamNeedStat } from '../lib/dropsPresentation';
 import { bestAvailableCardVisual } from '../lib/bestAvailableCardVisual';
 import { toUserErrorMessage } from '../lib/errorMessages';
@@ -150,6 +151,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const [neededPositions, setNeededPositions] = useState<string[]>([]);
   const [needsModel, setNeedsModel] = useState<NeedsModel | null>(null);
   const [droppable, setDroppable] = useState<DroppablePlayers | null>(null);
+  const [rosterState, setRosterState] = useState<RosterState | null>(null);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [stashCandidates, setStashCandidates] = useState<WaiverPlayer[]>([]);
   const [watchlistCandidates, setWatchlistCandidates] = useState<WaiverPlayer[]>([]);
@@ -208,6 +210,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           setNeededPositions(result.needed_positions);
           setNeedsModel(result.needs_model ?? null);
           setDroppable(result.droppable_players ?? null);
+          setRosterState(result.roster_state ?? null);
           setModelStatus(result.model_status ?? null);
           setStashCandidates(result.stash_candidates);
           setWatchlistCandidates(result.watchlist_candidates);
@@ -423,6 +426,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
             faabLabel: stats.faabLabel,
             faab: stats.faab,
             need: teamNeedStat({ needs_model: needsModel, needed_positions: neededPositions }),
+            room: rosterRoomChip(rosterState),
           })}
           action={
             !isEspnLeagueId(leagueId) ? (

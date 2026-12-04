@@ -1,4 +1,6 @@
 import { bandColor } from '../lib/verdictToneTheme';
+import GainSplit from '../components/GainSplit';
+import { offerGainLines } from '../lib/computedSurface';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useLatestGate } from '../lib/useLatestGate';
@@ -143,6 +145,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
                 netValue={offer.receive_value - offer.send_value}
               >
                 {offer.price_note ? <AppText style={styles.priceNote}>{offer.price_note}</AppText> : null}
+                <GainSplit gains={offerGainLines(offer)} />
                 {offer.why.map((line) => (
                   <AppText key={line} style={styles.why}>
                     {'• '}

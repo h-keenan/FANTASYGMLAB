@@ -1,5 +1,6 @@
 import type { WaiverFaabGuidance } from './api';
 import { formatMoney, formatMoneyRange } from './money.ts';
+import { faabBand } from './computedSurface.ts';
 
 /**
  * Display text for a waiver recommendation's FAAB guidance. Mirrors
@@ -28,9 +29,10 @@ export function faabDisplayText(
     return { isBid: false, primary: 'Waiver claim', secondary };
   }
   const hasDollars = faab.dollars_known && faab.remaining != null;
+  const band = faabBand(faab);
   return {
     isBid: true,
-    primary: hasDollars ? formatMoneyRange(faab.low_bid, faab.high_bid) : `${faab.pct_low}–${faab.pct_high}%`,
+    primary: hasDollars ? formatMoneyRange(band.low, band.high) : `${faab.pct_low}–${faab.pct_high}%`,
     secondary: hasDollars && faab.remaining != null ? `of ${formatMoney(faab.remaining)} remaining` : 'of remaining FAAB',
   };
 }

@@ -506,3 +506,37 @@ describe("MatchupContent", () => {
     expect(screen.getByText("Best ball sets your lineup for you.")).toBeInTheDocument();
   });
 });
+
+describe("MatchupContent surfaced honesty fields", () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it("shows the imputed-starters caveat as one chip (note one tap away) and not the plain note line", () => {
+    const odds = { ...ODDS, imputed_starters: { my: 1, opponent: 1 }, note: "2 starters without projection data counted at a replacement-level week, so this chance is less certain." };
+    render(<MatchupContent leagueName="L" matchup={liveResponse({ win_probability: odds })} />);
+    expect(screen.getAllByTestId("imputed-caveat").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Win % assumes 2 projected starters").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/counted at a replacement-level week/)).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: /Win % assumes 2 projected starters/ })[0]);
+    expect(screen.getAllByTestId("imputed-caveat-note")[0]).toHaveTextContent(/replacement-level week/);
+  });
+
+  it("shows no caveat chip when the server flagged none", () => {
+    render(<MatchupContent leagueName="L" matchup={liveResponse()} />);
+    expect(screen.queryByTestId("imputed-caveat")).toBeNull();
+  });
+
+  it("states the starters compared per position and what each lineup was ranked on, hiding both when absent", () => {
+    const withBasis = liveResponse({
+      position_edges: { actual: [{ ...EDGES[0], unmodeled: 1 }, EDGES[1]], suggested: EDGES },
+      my_team: { ...liveResponse().my_team!, lineup_basis_label: "this week's projections" },
+      opponent: { ...liveResponse().opponent!, lineup_basis_label: "this week's projections" },
+    });
+    const { unmount } = render(<MatchupContent leagueName="L" matchup={withBasis} />);
+    expect(screen.getByTestId("edge-counts")).toHaveTextContent("Starters compared: WR 3 v 3 · TE 1 v 1 · 1 starter has no projection and adds nothing");
+    expect(screen.getByTestId("lineup-basis")).toHaveTextContent("Lineups ranked on: this week's projections");
+    unmount();
+    render(<MatchupContent leagueName="L" matchup={liveResponse({ position_edges: { actual: null, suggested: [] } })} />);
+    expect(screen.queryByTestId("edge-counts")).toBeNull();
+    expect(screen.queryByTestId("lineup-basis")).toBeNull();
+  });
+});

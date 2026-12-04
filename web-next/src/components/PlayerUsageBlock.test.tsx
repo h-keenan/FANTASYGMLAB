@@ -118,3 +118,23 @@ describe("usage presentation helpers", () => {
     expect(screen.getByTestId("usage-credit").textContent).toContain("nflverse");
   });
 });
+
+describe("PlayerUsageBlock why this flag", () => {
+  it("opens the numbers behind the flag: last 4 vs season, games of data, totals and the sample size", () => {
+    const p = profile();
+    p.metrics[0] = { ...p.metrics[0], season_total: 214, last4_total: 120, percentile_note: "Small sample" };
+    render(<PlayerUsageBlock profile={p} position="WR" playerId="p1" />);
+    expect(screen.queryByTestId("usage-why-rows")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Why this flag" }));
+    const rows = screen.getByTestId("usage-why-rows");
+    expect(rows).toHaveTextContent("Snap share: Last 4 78% vs season 66% · 8 games of data · season total 214, last 4 120 · Small sample");
+    expect(screen.getByTestId("usage-why-sample")).toHaveTextContent("Based on 8 games");
+  });
+
+  it("offers no expander when the flag names no metric on the profile", () => {
+    const p = profile();
+    p.flags = [{ ...p.flags[0], evidence_metrics: [] }];
+    render(<PlayerUsageBlock profile={p} position="WR" playerId="p1" />);
+    expect(screen.queryByTestId("usage-why")).toBeNull();
+  });
+});

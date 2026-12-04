@@ -545,6 +545,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           pending={queuePending}
           proUpsell={queue.proUpsell}
           entitlement={entitlement}
+          quietReason={dashboardData?.quiet_reason}
           forceNewsOpen={focusAlerts}
           newsBody={
             hasNewsFeed ? (

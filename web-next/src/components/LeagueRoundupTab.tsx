@@ -1,5 +1,7 @@
 "use client";
 
+import { Delta } from "@/components/ui/Delta";
+import { roundupHero } from "@/lib/computedSurface";
 import { useEffect, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -235,11 +237,28 @@ function LineupSection({ roundup }: { roundup: WeeklyRoundup }) {
 
 function SeasonSection({ season }: { season: NonNullable<RoundupResponse["season"]> }) {
   const worst = Math.max(0, ...season.weeks.map((w) => w.left_on_bench));
+  const hero = roundupHero(season);
   return (
     <section className="flex flex-col gap-2" aria-label="Season bench regret">
       <SectionHeading kicker="Season to date">Bench regret</SectionHeading>
       <AccentCard accent="var(--color-diagnostic)" as="div">
-        <p className="text-sm" style={{ color: "var(--color-text-primary)" }} data-testid="season-summary">
+        {hero ? (
+          <div className="flex flex-col gap-0.5" data-testid="season-hero">
+            <span className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
+              <span className="text-display font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }} data-testid="season-hero-share">
+                {hero.share}
+              </span>
+              <Delta value={hero.avgLostPerWeek} decimals={1} suffix=" / wk" label="left on the bench" testId="season-hero-delta" className="text-sm" />
+            </span>
+            <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              of your lost points were foreseeable
+            </span>
+            <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+              {hero.caption}
+            </span>
+          </div>
+        ) : null}
+        <p className={hero ? "text-xs" : "text-sm"} style={{ color: hero ? "var(--color-text-muted)" : "var(--color-text-primary)" }} data-testid="season-summary">
           {season.summary}
         </p>
         <div className="flex flex-col gap-1">

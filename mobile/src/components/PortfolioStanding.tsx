@@ -1,4 +1,7 @@
 import InfoMark from './InfoMark';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
+import PositionBadge from './PositionBadge';
+import { rosterValueRankLabel } from '../lib/computedSurface';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
@@ -573,6 +576,8 @@ function PortfolioLeagueCard({
   const isChampion = league.power_rank === 1;
   const record = recordLabel(league);
   const { showRankBadge, metadata, rankText } = portfolioMetadata(record, league.power_rank, league.power_rank_tied);
+  const valueRank = rosterValueRankLabel(league.roster_value_rank, league.roster_value_rank_tied);
+  const topAsset = league.top_asset?.name ? league.top_asset : null;
   const winFill = winShare(league.wins, league.losses, league.ties);
   const showHealthFlag = Boolean(league.health_flag) && league.health_flag !== 'Stable';
   // Quick-glance signals for this league: whichever are genuinely true
@@ -593,6 +598,7 @@ function PortfolioLeagueCard({
                 {league.team_name || 'Unclaimed team'} — {league.league_name}
               </AppText>
               {metadata ? <AppText style={styles.record}>{metadata}</AppText> : null}
+              {valueRank ? <AppText style={styles.valueRank} testID="portfolio-value-rank">{valueRank}</AppText> : null}
             </View>
             {showRankBadge ? (
               <ToneBadge label={rankText} color={colors.premium} icon={isChampion ? 'trophy' : undefined} />
@@ -603,6 +609,14 @@ function PortfolioLeagueCard({
             <ToneBadge label={league.health_flag} color={colors.warning} style={styles.healthBadge} />
           ) : null}
         </PressableScale>
+        {topAsset ? (
+          <View style={styles.topAssetRow} testID="portfolio-top-asset">
+            <PlayerAvatarSlot player={{ id: topAsset.player_id, name: topAsset.name ?? '', position: topAsset.position, team: topAsset.team, tier: topAsset.tier }} tier="row" />
+            <AppText style={styles.topAssetKicker}>TOP ASSET</AppText>
+            <AppText style={styles.topAssetName}>{topAsset.name}</AppText>
+            {topAsset.position ? <PositionBadge position={topAsset.position} /> : null}
+          </View>
+        ) : null}
         {signals.length > 0 ? (
           <View>
             {signals.map((item, index) => (
@@ -749,6 +763,10 @@ function createStyles(colors: ThemeColors) {
     leagueName: { fontSize: FS.label, color: colors.textSecondary, marginTop: 1 },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginTop: spacing.xs },
     record: { fontSize: FS.label, color: colors.textTertiary, marginTop: spacing.xs },
+    valueRank: { fontSize: FS.label, color: colors.textTertiary },
+    topAssetRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+    topAssetKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
+    topAssetName: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     healthBadge: { alignSelf: 'flex-start', marginTop: spacing.xs },
     skeletonGap: { marginTop: spacing.xs },
     slowRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingBottom: spacing.md },

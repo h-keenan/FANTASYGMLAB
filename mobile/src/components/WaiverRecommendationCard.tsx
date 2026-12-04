@@ -26,6 +26,8 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import { Collapse } from './Presence';
 import { toneColor } from '../lib/verdictToneTheme';
+import { SurfaceChipRow } from './SurfaceChips';
+import { faabConfidenceHint, waiverContextChips } from '../lib/computedSurface';
 
 
 /** Same risk-vs-watch split WaiversScreen has always used, just relocated
@@ -251,6 +253,8 @@ export default function WaiverRecommendationCard({
     />
   ) : null;
 
+  const contextChips = waiverContextChips(player, waiverReasonChips(player, 6));
+  const confidenceHint = faabConfidenceHint(player.faab);
   const moveParts: CompactPart[] = [
     { key: 'move', text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : 'Roster move and reasoning', strong: true },
   ];
@@ -277,6 +281,7 @@ export default function WaiverRecommendationCard({
         <View style={styles.identityWrap}>{identity}</View>
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
         <ReasonChips player={player} />
+        <SurfaceChipRow chips={contextChips} testID="waiver-context-chips" />
         <UsageFlagChip player={player} />
         <View style={styles.metricsRow}>
           <View style={styles.scoreBlock}>
@@ -291,6 +296,12 @@ export default function WaiverRecommendationCard({
         <Button label="Review add" variant={addNowButton ? 'secondary' : undefined} onPress={onPress} />
       </AnimatedCard>
         <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
+        <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />
+        {confidenceHint ? (
+          <AppText style={styles.faabWhy} testID="faab-low-confidence">
+            {confidenceHint}
+          </AppText>
+        ) : null}
         {/* Evidence-backed "why" for the bid (or the claim guidance in
             non-FAAB leagues) — modules/faab.py FaabGuidance.why. */}
         {player.recommendation_reason ? (
@@ -374,17 +385,26 @@ export default function WaiverRecommendationCard({
           </View>
         </View>
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
-        {reasonLine.line ? (
+        {reasonLine.line || contextChips.length > 0 ? (
           <View style={chipStyles.row}>
-            {flag && reasonLine.line === flag.label
-              ? pill('line', reasonLine.line, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down')
-              : pill('line', reasonLine.line, colors.accent, 'flash')}
-            {reasonLine.more > 0 ? <AppText style={styles.moreText}>{`+${reasonLine.more} more`}</AppText> : null}
+            {reasonLine.line
+              ? flag && reasonLine.line === flag.label
+                ? pill('line', reasonLine.line, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down')
+                : pill('line', reasonLine.line, colors.accent, 'flash')
+              : null}
+            {reasonLine.line && reasonLine.more > 0 ? <AppText style={styles.moreText}>{`+${reasonLine.more} more`}</AppText> : null}
+            <SurfaceChipRow chips={contextChips} inline />
           </View>
         ) : null}
       </PressableScale>
       <Collapse open={open}>
         <View style={styles.compactDetails} testID="waiver-rec-details">
+          <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />
+          {confidenceHint ? (
+            <AppText style={styles.faabWhy} testID="faab-low-confidence">
+              {confidenceHint}
+            </AppText>
+          ) : null}
           <View style={chipStyles.row}>
             {chips.map((chip) => pill(`d-${chip}`, chip, colors.accent, 'flash'))}
             {flag ? pill('d-flag', flag.label, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down') : null}

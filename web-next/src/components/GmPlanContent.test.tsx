@@ -696,3 +696,15 @@ describe("GmPlanContent concept structure", () => {
     expect(screen.getByRole("button", { name: "Open Trade Hub" })).toBeInTheDocument();
   });
 });
+
+describe("GmPlanContent phase chip", () => {
+  it("shows the season phase label as a chip, and nothing when the server sent none", () => {
+    const { unmount } = render(<GmPlanContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
+    expect(screen.getByTestId("gm-plan-phase-chip")).toHaveTextContent("Trade Deadline Approaching");
+    // The plan's team_stance IS the declared stance already drawn as the Stance tile, so it is not said twice.
+    expect(screen.getAllByTestId("gm-plan-phase-chip")).toHaveLength(1);
+    unmount();
+    render(<GmPlanContent leagueName="Dynasty Overlords" data={{ ...BASE_RESPONSE, season_phase_label: undefined }} />);
+    expect(screen.queryByTestId("gm-plan-phase-chips")).toBeNull();
+  });
+});

@@ -1,4 +1,6 @@
 import { TERMS } from '../lib/terms';
+import { SurfaceChipPill } from '../components/SurfaceChips';
+import { planPhaseChips } from '../lib/computedSurface';
 import { useUndoableRemoval } from '../components/UndoToast';
 import ModuleMore from '../components/ModuleMore';
 import Button from '../components/Button';
@@ -345,6 +347,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     needs: countPlanNeeds(plan?.focus_areas ?? []),
   });
   const planWhy = buildPlanWhy(stanceKey, facts, weekAhead);
+  const phaseChips = planPhaseChips({ phaseLabel: plan?.season_phase_label, stanceLabel: plan?.team_stance_label, stanceTileShown: stanceKey !== '' });
 
   const tradeIdeasParts = () =>
     gateNotice
@@ -524,6 +527,13 @@ export default function GmPlanScreen({ route, navigation }: Props) {
             </View>
             </CompactModule>
 
+            {!gateNotice && phaseChips.length > 0 ? (
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs }} testID="gm-plan-phase-chips">
+                {phaseChips.map((chip) => (
+                  <SurfaceChipPill key={chip.key} chip={chip} testID="gm-plan-phase-chip" />
+                ))}
+              </View>
+            ) : null}
             {!gateNotice ? (
               <DashboardStatRow
                 dense

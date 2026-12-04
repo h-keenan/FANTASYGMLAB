@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { exposureTotalValue } from '../lib/computedSurface';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
@@ -85,12 +86,14 @@ export default function PortfolioExposurePanel() {
     .map((p) => `${p.position} ${percent(p.share_of_value)}`)
     .join(' · ');
   const skipped = data.skipped_leagues;
+  const totalValue = exposureTotalValue(exposure.total_value);
 
   return (
     <View style={styles.gap}>
       <DashboardStatRow
         style={{ marginBottom: 0 }}
         items={[
+          ...(totalValue ? [{ label: 'Total value', value: totalValue }] : []),
           { label: 'Leagues', value: String(exposure.league_count) },
           { label: 'Players', value: String(exposure.player_count) },
           { label: `Top ${exposure.concentration.top_n} share`, value: percent(exposure.concentration.top_share_of_value) },

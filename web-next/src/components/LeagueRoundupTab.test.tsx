@@ -88,7 +88,6 @@ describe("LeagueRoundupTab", () => {
     expect(screen.getByText("2 more missed swaps with Pro.")).toBeTruthy();
     expect(screen.getByText("See your full weekly roundup")).toBeTruthy();
     expect(screen.queryByText("Your lineup vs the best one")).toBeNull();
-    expect(screen.queryByTestId("season-summary")).toBeNull();
   });
 
   it("degrades offseason and unsupported leagues to an explanation", async () => {
@@ -117,5 +116,25 @@ describe("LeagueRoundupTab", () => {
     mock.mockResolvedValue(response());
     fireEvent.click(screen.getByText("Try again"));
     expect(await screen.findByText("Week 3")).toBeTruthy();
+  });
+});
+
+describe("LeagueRoundupTab season hero", () => {
+  beforeEach(() => mock.mockReset());
+
+  it("shows the foreseeable share as the hero number with the weekly average as a Delta, above the summary sentence", async () => {
+    mock.mockResolvedValue(response());
+    render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByTestId("season-hero-share")).toHaveTextContent("60%");
+    expect(screen.getByTestId("season-hero-delta")).toHaveAttribute("data-delta", "down");
+    expect(screen.getByTestId("season-hero")).toHaveTextContent("of your lost points were foreseeable");
+  });
+
+  it("falls back to the summary sentence when nothing was left on the bench or the share is missing", async () => {
+    const base = response();
+    mock.mockResolvedValue(response({ season: { ...base.season!, total_left_on_bench: 0, avg_left_on_bench: 0, summary: "Over 3 weeks you never left points on the bench." } }));
+    render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByTestId("season-summary")).toHaveTextContent("never left points");
+    expect(screen.queryByTestId("season-hero")).toBeNull();
   });
 });

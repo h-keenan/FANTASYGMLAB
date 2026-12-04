@@ -15,3 +15,11 @@ describe("waiversHeaderParts", () => {
     expect(waiversHeaderValue("—")).toBeNull();
   });
 });
+
+describe("waiversHeaderParts roster room", () => {
+  it("adds the roster-room part when given and omits it when null", () => {
+    const room = { label: "Roster full", tone: "warning" as const };
+    expect(waiversHeaderParts({ available: 10, faabLabel: "FAAB", faab: "$81", need: "QB", room }).map((p) => p.text)).toEqual(["10 available", "$81 FAAB", "Roster full"]);
+    expect(waiversHeaderParts({ available: 10, faabLabel: "FAAB", faab: "$81", need: "QB", room: null }).map((p) => p.text)).toEqual(["10 available", "$81 FAAB"]);
+  });
+});

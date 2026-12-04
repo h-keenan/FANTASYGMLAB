@@ -1554,3 +1554,22 @@ One layout for the public SEO page (`/dynasty-players/[slug]`), the in-app profi
 - **Compact rows** (`PlayerSectionRows` on `CompactModule`): scouting read, news (in-app only), contract and age curve, trade value context, each a one-line summary and one value chip with the detail on tap. The public page opens the scouting read and "Nearby players" by default so the model facts are in the server HTML; `playerFactEntries` tags each fact with its row.
 - **Actions**: the existing flows (watch / add to trade / build an offer, share, compare) in the rail card; the public page's rail carries the sample-league CTA with its UTM tags.
 - **Desktop (from 1024)**: hero + trend + rows span 8/12, tiles + actions rail 4/12 (`.pp-layout`, `.pp-main`, `.pp-rows`, `.pp-rail`); phone is one column in the order hero, trend, tiles, actions, rows. The in-app tabs (Stats, Trends, Schedule, Career, Model, News) and Awards / Bio stay below the rows.
+
+## Surfaced computed fields (data-surfacing pass, 2026-12-04, web + app)
+
+Fields the API already sent but no page drew. All pure logic lives in `lib/computedSurface.ts` (byte-identical twin, IDENTICAL in `check_lib_twins.mjs`); every formatter returns null / [] for a missing field, so the UI hides instead of inventing a value. Shared UI: `SurfaceChips` (`SurfaceChipPill`, `SurfaceChipRow`: at most 2 chips on a face row plus "+N", the rest on expand), `CaveatChip` (amber, the server note one tap away) and `WeatherNoteLine`, `GainSplit`.
+
+| Page | Now shown | Field |
+|---|---|---|
+| Waivers row | "Handcuff: X", "Covers: X", "Fills RB need", "Waivers clear Wed", schedule note (2 on the face, rest on expand; never repeats a reason chip) | `handcuff_of`, `injury_cover_for`, `fills_need`, `acquisition_until`, `schedule_note` |
+| Waivers header | "2 open spots" / "Roster full" | `roster_state` |
+| Waivers drop | Delta pts/wk and "Starts 12% of weeks" | `DropEffect.lineup_points_per_week`, `DropPlayer.start_share` |
+| Waivers bid | low `data_confidence` draws the range 25% wider (capped at what is left) plus a hint | `faab.data_confidence` |
+| Matchup | "Win % assumes N projected starters" chip (replaces the plain note line), weather reason (+ points moved), starters compared per position, lineup basis | `imputed_starters`, `weather_reason`, `points_before`, `opponent_count`, `unmodeled`, `lineup_basis_label` |
+| Build an offer / Trade Finder | "You gain" (lineup pts Delta + the server's words) and "They gain"; value-gap Delta; "Checked N partners" | `you_gain`, `they_gain`, `lineup_points`, `value_gap`, `partners_checked` |
+| GM Plan, Today | season-phase chip; Today's one-line quiet reason when no tile needs you | `season_phase_label`, `quiet_reason` |
+| Portfolio | "Roster value #3", top asset face (web + app), total value tile | `roster_value_rank`, `top_asset`, `total_value` |
+| Roundup | "62% of your lost points were foreseeable" hero with the weekly average as a Delta | `foreseeable_share`, `avg_left_on_bench` |
+| Usage | "Why this flag" expander (last 4 vs season, games of data, totals, percentile caveat) | `evidence_metrics`, `season_total`, `last4_total`, `games_with_data`, `percentile_note` |
+
+`they_gain` / `you_gain` are plain-words reasons from the server, not numbers, so the only number beside them is `lineup_points`. `team_stance_label` is the declared stance the Stance tile already shows, so the GM Plan chip row adds only the phase.

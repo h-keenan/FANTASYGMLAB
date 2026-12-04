@@ -238,6 +238,7 @@ export function DashboardContent({
         pending={queuePending}
         proUpsell={queue.proUpsell}
         entitlement={data.entitlement}
+        quietReason={sample ? null : data.quiet_reason}
         newsBody={!sample && alerts.data && alerts.items && (alerts.items.length > 0 || watchItems.length > 0) ? <DashboardAlerts leagueId={leagueId} leagueName={leagueName} data={{ ...alerts.data, items: alerts.items }} userId={alerts.userId} watchItems={watchItems} /> : undefined}
       />
 
