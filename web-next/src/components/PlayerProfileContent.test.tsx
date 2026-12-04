@@ -357,4 +357,3 @@ describe("PlayerProfileContent", () => {
     expect(screen.getByText("Compare this player")).toBeInTheDocument();
   });
 });
-
