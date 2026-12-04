@@ -700,11 +700,12 @@ describe("GmPlanContent concept structure", () => {
 describe("GmPlanContent phase chip", () => {
   it("shows the season phase label as a chip, and nothing when the server sent none", () => {
     const { unmount } = render(<GmPlanContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
-    expect(screen.getByTestId("gm-plan-phase-chip")).toHaveTextContent("Trade Deadline Approaching");
-    // The plan's team_stance IS the declared stance already drawn as the Stance tile, so it is not said twice.
-    expect(screen.getAllByTestId("gm-plan-phase-chip")).toHaveLength(1);
+    const chips = screen.getAllByTestId("gm-plan-phase-chip").map((c) => c.textContent);
+    expect(chips[0]).toBe("Trade Deadline Approaching");
+    // With no stance declared in this test the Stance tile reads "Not set", so the plan's own label fills in; once a stance is declared the tile owns it.
+    expect(chips).toEqual(["Trade Deadline Approaching", "Stance: Rebuilding"]);
     unmount();
-    render(<GmPlanContent leagueName="Dynasty Overlords" data={{ ...BASE_RESPONSE, season_phase_label: undefined }} />);
+    render(<GmPlanContent leagueName="Dynasty Overlords" data={{ ...BASE_RESPONSE, season_phase_label: undefined, team_stance_label: undefined }} />);
     expect(screen.queryByTestId("gm-plan-phase-chips")).toBeNull();
   });
 });
