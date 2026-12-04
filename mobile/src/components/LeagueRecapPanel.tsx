@@ -13,6 +13,8 @@ import ModuleMore from './ModuleMore';
 import PlayerAccordionRow, { usePlayerAccordion } from './PlayerAccordionRow';
 import { PresenceSwap } from './Presence';
 import RoundupPanel from './RoundupPanel';
+import LeagueHistoryPanel from './LeagueHistoryPanel';
+import LeagueStorylinesPanel from './LeagueStorylinesPanel';
 import RecapSharePreviewModal from './RecapSharePreviewModal';
 import PageControlRow, { ViewTabs, WeekSelect } from './PageControlRow';
 import { SkeletonModule, SkeletonPage, SkeletonRegion, SkeletonStatusHeader } from './Skeleton';
@@ -32,8 +34,11 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
-type RecapView = 'Recaps' | 'Roundup';
-const RECAP_VIEWS: readonly RecapView[] = ['Recaps', 'Roundup'];
+type RecapView = 'Recaps' | 'Roundup' | 'History' | 'Storylines';
+const RECAP_VIEWS: readonly RecapView[] = ['Recaps', 'Roundup', 'History', 'Storylines'];
+export type RecapTab = 'recap' | 'roundup' | 'history' | 'storylines';
+const TAB_OF_VIEW: Record<RecapView, RecapTab> = { Recaps: 'recap', Roundup: 'roundup', History: 'history', Storylines: 'storylines' };
+const VIEW_OF_TAB: Record<RecapTab, RecapView> = { recap: 'Recaps', roundup: 'Roundup', history: 'History', storylines: 'Storylines' };
 
 export type RosterMap = Record<string, { playerIds: string[]; teamName: string; avatarId: string; ownerName: string }>;
 
@@ -53,7 +58,7 @@ export default function LeagueRecapPanel({
 }: {
   leagueId: string;
   leagueName: string;
-  initialTab?: 'recap' | 'roundup';
+  initialTab?: RecapTab;
   week?: number;
   /** The page's section select (NFL / My League): first in the one control row. */
   leading?: React.ReactNode;
@@ -62,7 +67,8 @@ export default function LeagueRecapPanel({
   const orbClearance = useOrbClearance();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [tab, setTab] = useState<'recap' | 'roundup'>(initialTab ?? 'recap');
+  const [tab, setTab] = useState<RecapTab>(initialTab ?? 'recap');
+  const [historyFilter, setHistoryFilter] = useState<string | undefined>(undefined);
   // Picked from the GM orb or a weekly-roundup push while Recaps is already open.
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -127,8 +133,11 @@ export default function LeagueRecapPanel({
   const viewSelect = (
     <ViewTabs<RecapView>
       options={RECAP_VIEWS}
-      value={tab === 'roundup' ? 'Roundup' : 'Recaps'}
-      onChange={(label) => setTab(label === 'Roundup' ? 'roundup' : 'recap')}
+      value={VIEW_OF_TAB[tab]}
+      onChange={(label) => {
+        setHistoryFilter(undefined);
+        setTab(TAB_OF_VIEW[label]);
+      }}
       testID="recap-view-select"
     />
   );
@@ -139,6 +148,30 @@ export default function LeagueRecapPanel({
       {weekSelect}
     </PageControlRow>
   );
+
+  if (tab === 'history') {
+    return (
+      <View style={styles.root}>
+        <LeagueHistoryPanel leagueId={leagueId} bottomInset={orbClearance} leading={<>{leading}{viewSelect}</>} initialFilter={historyFilter} />
+      </View>
+    );
+  }
+
+  if (tab === 'storylines') {
+    return (
+      <View style={styles.root}>
+        <LeagueStorylinesPanel
+          leagueId={leagueId}
+          bottomInset={orbClearance}
+          leading={<>{leading}{viewSelect}</>}
+          onOpenHistory={(filter) => {
+            setHistoryFilter(filter);
+            setTab('history');
+          }}
+        />
+      </View>
+    );
+  }
 
   if (tab === 'roundup') {
     return (

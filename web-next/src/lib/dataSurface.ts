@@ -322,3 +322,37 @@ export function teamValueLine(row: { starter_value?: number | null; total_value?
   if (!finite(row.starter_value) || !finite(row.total_value)) return null;
   return `Starters ${fmtInt(row.starter_value)} · Total ${fmtInt(row.total_value)}`;
 }
+
+export interface AdpSignalsInput {
+  adp_verdict?: string | null;
+  adp_trend?: number | null;
+  adp_drafts?: number | null;
+  adp_est_sf_delta?: number | null;
+  canonical_overall_rank?: number | null;
+  canonical_position_rank?: number | null;
+  position?: string | null;
+}
+
+export interface AdpSignals {
+  /** "Value" / "Reach" chip (face). */
+  verdict: SurfaceChip | null;
+  /** Positive = ADP is rising (going earlier); a Delta value. Face. */
+  riser: number | null;
+  /** Expansion: the sample size, the format-independent rank and the Est. SF gap. */
+  drafts: string | null;
+  canonical: string | null;
+  estSfDelta: number | null;
+}
+
+/** Everything a live-draft player row can say about ADP movement; null when the row has none of it. */
+export function adpSignals(row: AdpSignalsInput | null | undefined): AdpSignals | null {
+  if (!row) return null;
+  const out: AdpSignals = {
+    verdict: adpVerdictChip(row.adp_verdict),
+    riser: adpRiserDelta(row.adp_trend),
+    drafts: adpDraftsLabel(row.adp_drafts),
+    canonical: canonicalRankLabel(row),
+    estSfDelta: finite(row.adp_est_sf_delta) && Math.abs(row.adp_est_sf_delta) >= 0.1 ? row.adp_est_sf_delta : null,
+  };
+  return out.verdict || out.riser !== null || out.drafts || out.canonical || out.estSfDelta !== null ? out : null;
+}

@@ -18,6 +18,7 @@ function expect(actual: unknown) {
 
 import {
   adpDraftsLabel,
+  adpSignals,
   adpRiserDelta,
   adpVerdictChip,
   canonicalRankLabel,
@@ -198,5 +199,20 @@ describe("live draft", () => {
     expect(mySlotLabel(0)).toBeNull();
     expect(teamValueLine({ starter_value: 7420, total_value: 9850 })).toBe("Starters 7,420 · Total 9,850");
     expect(teamValueLine({ starter_value: 7420 })).toBeNull();
+  });
+});
+
+describe("adpSignals", () => {
+  it("collects the face chips and the expansion facts", () => {
+    const s = adpSignals({ adp_verdict: "value", adp_trend: -3.2, adp_drafts: 40, adp_est_sf_delta: -2.5, canonical_overall_rank: 12, canonical_position_rank: 5, position: "WR" })!;
+    expect(s.verdict?.label).toBe("Value");
+    expect(s.riser).toBe(3.2);
+    expect(s.drafts).toBe("40 drafts");
+    expect(s.canonical).toBe("Consensus #12 · WR5");
+    expect(s.estSfDelta).toBe(-2.5);
+  });
+  it("is null when the row carries none of it", () => {
+    expect(adpSignals({ adp_verdict: "aligned", adp_trend: 0.2, adp_drafts: null })).toBeNull();
+    expect(adpSignals(null)).toBeNull();
   });
 });

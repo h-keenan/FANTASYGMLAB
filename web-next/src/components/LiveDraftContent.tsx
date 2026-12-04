@@ -7,6 +7,10 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { ValueStat } from "@/components/ValueStat";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { AdpDetailLine, AdpFaceSignals } from "@/components/ui/AdpSignals";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { Collapse } from "@/components/ui/Presence";
+import { adpSignals, mySlotLabel, teamValueLine } from "@/lib/dataSurface";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import { useMemo, useState } from "react";
 
@@ -36,7 +40,6 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
-import { Collapse } from "@/components/ui/Presence";
 
 /**
  * Live Draft (Revision 21) — the last page on the original migration punch
@@ -111,6 +114,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
             {rec.position_need_impact}
           </span>
         ) : null}
+        {primary ? <AdpFaceSignals signals={adpSignals(rec)} /> : null}
       </div>
       {primary ? (
         <div className="flex flex-col gap-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>
@@ -128,6 +132,7 @@ function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; pr
               ) : null}
             </span>
             {rec.adp_read ? <span>{rec.adp_read}</span> : null}
+            <AdpDetailLine signals={adpSignals(rec)} />
             <span>Confidence: {rec.confidence}</span>
           </div>
           {rec.context_notes && rec.context_notes.length > 0 ? (
@@ -158,9 +163,10 @@ const SCORE_BREAKDOWN_FIELDS: { key: keyof LiveDraftRankingRow; label: string }[
 function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRow; leagueId: string; leagueName: string }) {
   const movement = movementGlyph(row.movement);
   const [showBreakdown, setShowBreakdown] = useState(false);
+  const signals = adpSignals(row);
   return (
     <div className="py-2" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-center justify-between gap-x-3 gap-y-1 max-sm:flex-wrap">
         <PlayerIdentity
           identity={{ ...row, leagueId, leagueName, sourceLabel: "Live Draft" }}
           playerId={row.player_id}
@@ -184,7 +190,7 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
             </>
           ) : null}
         </PlayerIdentity>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:justify-end">
           <span className="text-xs font-bold w-10 text-right" style={{ color: "var(--color-text-muted)" }}>
             {Math.abs(row.movement ?? 0) >= 2 ? <Delta value={row.movement} testId="draft-movement" /> : movement}
           </span>
@@ -206,14 +212,29 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
           <OvrGauge rating={row.overall_rating} size="sm" />
           <a
             href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(row.player_id)}&name=${encodeURIComponent(leagueName)}`}
-            className="px-2 py-1 text-xs font-bold"
+            className="px-2 py-1 text-xs font-bold max-sm:hidden"
             style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
           >
             Compare
           </a>
         </div>
       </div>
+      {signals && (signals.verdict || signals.riser !== null) ? (
+        <div className="mt-1 pl-11">
+          <AdpFaceSignals signals={signals} />
+        </div>
+      ) : null}
       <Collapse open={showBreakdown}>
+        <div className="mt-2 flex flex-col gap-1.5 pl-11">
+          <AdpDetailLine signals={signals} />
+          <a
+            href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(row.player_id)}&name=${encodeURIComponent(leagueName)}`}
+            className="self-start px-2 py-1 text-xs font-bold sm:hidden"
+            style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
+          >
+            Compare
+          </a>
+        </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 pl-11 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           {SCORE_BREAKDOWN_FIELDS.map(({ key, label }) => (
             <span key={key}>
@@ -228,11 +249,12 @@ function RankingRowView({ row, leagueId, leagueName }: { row: LiveDraftRankingRo
 
 function TeamRankingRowView({ row }: { row: LiveDraftTeamRow }) {
   const movement = movementGlyph(row.movement);
-  return (
-    <div
-      className="flex items-center justify-between gap-3 py-2"
-      style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}
-    >
+  const [open, setOpen] = useState(false);
+  const valueLine = teamValueLine(row);
+  const hasTop = Boolean(row.top_player_id && row.top_player && row.top_player !== "No players yet");
+  const expandable = hasTop || valueLine !== null;
+  const face = (
+    <div className="flex items-center justify-between gap-3 py-2 w-full">
       <div className="flex items-center gap-3 min-w-0">
         <span className="text-xs font-bold w-8 shrink-0" style={{ color: "var(--color-text-muted)" }}>
           #{row.team_rank}
@@ -260,7 +282,30 @@ function TeamRankingRowView({ row }: { row: LiveDraftTeamRow }) {
             {row.pick_count} picks
           </span>
         </div>
+        {expandable ? (
+          <span aria-hidden="true" className="text-caption" style={{ color: "var(--color-text-muted)" }}>
+            {open ? "▴" : "▾"}
+          </span>
+        ) : null}
       </div>
+    </div>
+  );
+  return (
+    <div style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="team-ranking-row">
+      {expandable ? (
+        <button type="button" aria-expanded={open} aria-label={`${row.team_name}: ${open ? "hide" : "show"} roster value`} onClick={() => setOpen((v) => !v)} className="block w-full text-left" style={{ background: "none", border: "none", padding: 0, color: "inherit", cursor: "pointer" }}>
+          {face}
+        </button>
+      ) : (
+        face
+      )}
+      <Collapse open={open}>
+        <div className="flex items-center gap-2 pb-2 pl-11 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="team-row-detail">
+          {hasTop ? <PlayerAvatarSlot player={{ id: row.top_player_id, name: row.top_player }} tier="dense" nonInteractive="the team row opens the roster value" /> : null}
+          {hasTop ? <span className="font-bold" data-testid="team-top-player">{row.top_player}</span> : null}
+          {valueLine ? <span data-testid="team-value-line">{valueLine}</span> : null}
+        </div>
+      </Collapse>
     </div>
   );
 }
@@ -482,7 +527,8 @@ export function LiveDraftContent({
                   state.league_settings.qb_format,
                   state.league_settings.league_format,
                   state.score_label,
-                ].map((chip, index) => (
+                  mySlotLabel(state.my_slot),
+                ].filter((chip): chip is string => Boolean(chip)).map((chip, index) => (
                   <span
                     key={index}
                     className="px-2 py-1 text-xs font-bold uppercase"
