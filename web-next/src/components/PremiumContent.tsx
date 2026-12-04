@@ -18,29 +18,17 @@ const EmbeddedCheckoutModal = dynamic(() => import("@/components/EmbeddedCheckou
 });
 import { PlanTierGlyph } from "@/components/PremiumGlyph";
 import { Button } from "@/components/Button";
-import { ComparisonDisclosure, PaywallLegalLinks, ProHighlights } from "@/components/PaywallParts";
+import { ComparisonCard, PaywallLegalLinks, PlanOption, ProPreview } from "@/components/PaywallParts";
 import { HelpLink } from "@/components/HelpLink";
-import { PillRow } from "@/components/PillRow";
-import { ToneBadge } from "@/components/ToneBadge";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import {
   PAYWALL_CARD_NOTE,
   PAYWALL_HERO_SUB,
   PAYWALL_HERO_TITLE,
   PAYWALL_TRIAL_REASSURANCE,
-  annualSavingsPercent,
-  parsePrice,
+  perMonthEquivalent,
 } from "@/lib/paywallCopy";
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
-import { Money } from "@/components/Money";
-
-/** "$59.99" -> "$5.00" (the yearly price over 12 months), keeping the currency prefix. */
-function annualPerMonth(price: string): string | null {
-  const n = parsePrice(price);
-  if (n === null) return null;
-  const prefix = /^[^\d]*/.exec(price)?.[0].trim() ?? "";
-  return `${prefix}${(n / 12).toFixed(2)}`;
-}
 
 const TIER_LABELS: Record<BillingPlan["tier"], string> = {
   pro: "Pro",
@@ -100,30 +88,21 @@ export function PlanCheckout({
     }
   };
 
-  const perMonth = plan.interval === "annual" ? annualPerMonth(plan.price) : null;
-  const savings = plan.interval === "annual" && monthlyPlan ? annualSavingsPercent(monthlyPlan.price, plan.price) : null;
+  const perMonth = plan.interval === "annual" ? perMonthEquivalent(plan.price) : null;
 
   return (
-    <div className="glass-surface p-4 flex flex-col gap-3 premium-glow-card" data-testid="plan-checkout">
-      <div className="flex items-start justify-between gap-2">
-        <span className="flex items-center gap-1.5 text-xs font-bold uppercase" style={{ color: "var(--color-premium)" }}>
-          <PlanTierGlyph name={plan.tier} />
-          {TIER_LABELS[plan.tier]} — {plan.label}
+    <div className="plan-cta-bar flex flex-col gap-2" data-testid="plan-checkout">
+      <div className="flex items-baseline justify-between gap-2" aria-live="polite">
+        <span className="text-sm font-bold">
+          {TIER_LABELS[plan.tier]} {plan.label}
         </span>
-        {savings ? <ToneBadge label={`Save ${savings}%`} color="var(--color-success)" /> : null}
-      </div>
-      <div className="flex flex-col">
-        <span style={{ font: "var(--type-primary-metric)" }}>
-          <Money all>{plan.price}</Money> <span className="text-sm font-normal">{plan.cadence}</span>
+        <span style={{ color: "var(--color-premium)", font: "var(--type-primary-metric)" }}>
+          {plan.price} <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>{plan.cadence}</span>
+          {perMonth ? <span className="sr-only"> About {perMonth} per month</span> : null}
         </span>
-        {perMonth ? (
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            About <Money all>{perMonth}</Money>/month, billed yearly
-          </span>
-        ) : null}
       </div>
       {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs m-0" style={{ color: "var(--color-danger)" }}>
           {error}
         </p>
       ) : null}
@@ -135,7 +114,7 @@ export function PlanCheckout({
         </Button>
       )}
       <p className="text-xs text-center m-0" style={{ color: "var(--color-text-muted)" }}>
-        {trialDays > 0 ? <Money>{`${thenPriceLine(plan)} ${PAYWALL_CARD_NOTE}`}</Money> : PAYWALL_TRIAL_REASSURANCE}
+        {trialDays > 0 ? `${thenPriceLine(plan)} ${PAYWALL_CARD_NOTE}` : PAYWALL_TRIAL_REASSURANCE}
       </p>
       {clientSecret ? (
         <EmbeddedCheckoutModal clientSecret={clientSecret} publishableKey={publishableKey} onClose={() => setClientSecret(null)} />
@@ -144,21 +123,26 @@ export function PlanCheckout({
   );
 }
 
-/** Monthly / Annual toggle for one tier, defaulting to annual (the better deal), with the saving on the tab. */
+/** Plan selector for one tier (annual preselected, the better deal) with the purchase bar beneath it; sticky to the bottom on phones. */
 function TierPlans({ plans, publishableKey, trialDays }: { plans: BillingPlan[]; publishableKey: string; trialDays: number }) {
   const monthly = plans.find((p) => p.interval === "monthly") ?? null;
   const annual = plans.find((p) => p.interval === "annual") ?? null;
   const [interval, setInterval] = useState<string>(annual ? "annual" : plans[0].interval);
   const active = plans.find((p) => p.interval === interval) ?? plans[0];
-  const savings = monthly && annual ? annualSavingsPercent(monthly.price, annual.price) : null;
-  const options = plans.map((p) => ({
-    value: p.interval,
-    label: p.interval === "annual" && savings ? `${p.label} · Save ${savings}%` : p.label,
-  }));
+  // Annual first: it is the recommended plan.
+  const ordered = [...plans].sort((a, b) => Number(b.interval === "annual") - Number(a.interval === "annual"));
   return (
-    <div className="flex flex-col gap-3">
-      {plans.length > 1 ? <PillRow ariaLabel="Billing period" options={options} active={active.interval} onSelect={setInterval} variant="fill" /> : null}
-      <PlanCheckout plan={active} monthlyPlan={monthly} publishableKey={publishableKey} trialDays={active.tier === "pro" ? trialDays : 0} />
+    <div className="flex flex-col gap-3 max-lg:contents">
+      {plans.length > 1 ? (
+        <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
+          {ordered.map((p) => (
+            <PlanOption key={p.interval} plan={p} monthlyPlan={monthly} selected={p.interval === active.interval} onSelect={() => setInterval(p.interval)} />
+          ))}
+        </div>
+      ) : null}
+      <div className="premium-cta-sticky">
+        <PlanCheckout plan={active} monthlyPlan={monthly} publishableKey={publishableKey} trialDays={active.tier === "pro" ? trialDays : 0} />
+      </div>
     </div>
   );
 }
@@ -232,36 +216,37 @@ export function PremiumContent({
   const rows = comparison ?? FALLBACK_PREMIUM_COMPARISON;
   const tiers = Array.from(new Set(plans.map((p) => p.tier)));
   return (
-    <main className="page-shell page-shell-prose">
-      <header className="flex flex-col gap-2">
-        <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          Pro
-        </span>
-        <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
-        <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
-          {PAYWALL_HERO_SUB}
-        </p>
+    <main className="page-shell page-shell-app premium-page">
+      <header className="premium-hero">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            Pro
+          </span>
+          <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
+          <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
+            {PAYWALL_HERO_SUB}
+          </p>
+        </div>
+        <ProPreview rows={rows} />
       </header>
 
       {isPro ? <ManageBilling trialEndsAt={trialEndsAt} /> : null}
 
-      <section className="flex flex-col gap-3" aria-label="What Pro adds">
-        <ProHighlights rows={rows} />
-        <ComparisonDisclosure rows={rows} />
-      </section>
-
-      {(
-        <section className="flex flex-col gap-3" aria-labelledby="plans-heading">
+      <div className="premium-columns">
+        <ComparisonCard rows={rows} />
+        <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
           <SectionHeading id="plans-heading">Choose your plan</SectionHeading>
           {tiers.map((tier) => (
             <TierPlans key={tier} plans={plans.filter((p) => p.tier === tier)} publishableKey={publishableKey} trialDays={trialDays} />
           ))}
-          <PaywallLegalLinks />
-          <div className="flex justify-center">
-            <HelpLink context={{ topic: "premium_page" }} />
-          </div>
         </section>
-      )}
+      </div>
+      <div className="flex flex-col gap-2 premium-footer">
+        <PaywallLegalLinks />
+        <div className="flex justify-center">
+          <HelpLink context={{ topic: "premium_page" }} />
+        </div>
+      </div>
     </main>
   );
 }

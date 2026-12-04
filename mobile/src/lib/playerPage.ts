@@ -268,18 +268,29 @@ export function primeWindowLabel(window: { start_age?: unknown; end_age?: unknow
   return `In Prime · ${range}`;
 }
 
-/** The value-trend tile: first-to-last change over the last `days` stored days (null with under two stored days: no tile, no made-up number). */
-export function valueTrendTile(points: readonly TrendPoint[] | null | undefined, days = 90): PlayerTile | null {
-  const slice = sliceByRange(points ?? [], days);
-  const delta = trendDelta(slice);
-  if (!delta) return null;
-  const arrow = delta.direction === "up" ? "\u2191" : delta.direction === "down" ? "\u2193" : "\u2192";
+const PEAK_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function peakDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${PEAK_MONTHS[Number(m[2]) - 1] ?? ""} ${Number(m[3])}` : "";
+}
+
+/**
+ * The peak-rating tile: the highest 0-99 rating in the stored daily history and the date it was first reached (the
+ * trend card above already owns the first-to-last change, so this never repeats it). Null with under two stored days:
+ * no tile, no made-up number.
+ */
+export function peakRatingTile(points: readonly TrendPoint[] | null | undefined): PlayerTile | null {
+  if (!points || points.length < 2) return null;
+  let peak = points[0];
+  for (const p of points) if (p.rating > peak.rating) peak = p;
+  const latest = points[points.length - 1];
+  const when = peakDate(peak.date);
   return {
-    key: "valuetrend",
-    label: `${days}-day value trend`,
-    value: `${arrow} ${formatDelta(delta.delta)}`,
-    sub: `${delta.from} to ${delta.to} over ${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`,
-    tone: delta.direction === "up" ? "good" : "neutral",
+    key: "peakrating",
+    label: "Peak rating",
+    value: String(peak.rating),
+    sub: latest.rating === peak.rating ? `At peak now, first reached ${when}` : `Reached ${when}, now ${latest.rating}`,
+    tone: latest.rating === peak.rating ? "good" : "neutral",
   };
 }
 

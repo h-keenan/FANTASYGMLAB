@@ -8,7 +8,7 @@ import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
 import { PlayerTrendCard } from "@/components/player/PlayerTrendCard";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
-import { playerSections, valueTrendTile, type PlayerTile } from "@/lib/playerPage";
+import { playerSections, peakRatingTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
 import { isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
 import { webPageLd } from "@/lib/seo/jsonld";
@@ -78,7 +78,7 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
 
   const trend = trendLabel(player.trend);
   const tiles: PlayerTile[] = [
-    valueTrendTile(history?.points ?? []),
+    peakRatingTile(history?.points ?? []),
     player.age !== null ? { key: "age", label: "Age", value: String(player.age), sub: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null, tone: "neutral" } : null,
     trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral" } : null,
     tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral" } : null,

@@ -30,7 +30,7 @@ import PlayerHero from '../components/PlayerHero';
 import PlayerSectionRows from '../components/PlayerSectionRows';
 import PlayerStatTiles from '../components/PlayerStatTiles';
 import PlayerTrendCard from '../components/PlayerTrendCard';
-import { byeTile, last4Tile, nextGameTile, playerSections, ppgTile, usageTile, type PlayerTile } from '../lib/playerPage';
+import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
 import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
@@ -1497,7 +1497,8 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: posForTiles } : null),
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
-      ].filter((tile): tile is PlayerTile => tile !== null);
+        peakRatingTile(trend?.points ?? []),
+      ].filter((tile): tile is PlayerTile => tile !== null).slice(0, 4);
       content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
       const sections = playerSections({
         tier: player.tier,

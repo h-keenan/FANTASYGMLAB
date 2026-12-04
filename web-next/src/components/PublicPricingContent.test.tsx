@@ -20,10 +20,19 @@ describe("PublicPricingContent", () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false });
     render(<PublicPricingContent />);
 
-    expect(screen.getByRole("heading", { name: "Unlock the full GM toolkit" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Make the right call every week" })).toBeInTheDocument();
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-    expect(screen.getByText("$3.99")).toBeInTheDocument();
-    expect(screen.getByText("$19.99")).toBeInTheDocument();
+    const radios = screen.getAllByRole("radio");
+    // Annual first and selected, with the real saving (1 - 19.99 / (3.99 * 12) = 58%) and the per-month equivalent.
+    expect(radios[0]).toHaveTextContent("$19.99");
+    expect(radios[0]).toHaveTextContent("Best value \u00b7 Save 58%");
+    expect(radios[0]).toHaveTextContent("About $1.67/month, billed yearly");
+    expect(radios[0]).toHaveAttribute("aria-checked", "true");
+    expect(radios[1]).toHaveTextContent("$3.99");
+    // The enforced Free vs Pro table is on the page, not hidden.
+    expect(screen.getByRole("rowheader", { name: "Trade Hub ideas" })).toBeInTheDocument();
+    fireEvent.click(radios[1]);
+    expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true");
   });
 
   it("swaps in live plan data when the public billing-plans function responds", async () => {
@@ -36,8 +45,8 @@ describe("PublicPricingContent", () => {
     });
     render(<PublicPricingContent />);
 
-    expect(await screen.findByText("$4.99")).toBeInTheDocument();
-    expect(screen.getByText("A live feature")).toBeInTheDocument();
+    expect((await screen.findAllByText("$4.99")).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("radio")).toHaveLength(1);
   });
 
   it("stores the current path before sending a visitor to create an account", () => {

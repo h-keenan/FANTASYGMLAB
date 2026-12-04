@@ -1243,11 +1243,14 @@ a {
 }
 .pp-trend-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-sm);
 }
+/* The headline takes the left, the 30D / 90D / 1Y toggle sits in the same header row on the right (never over the plot). */
+.pp-trend-head > :first-child { min-width: 0; flex: 1 1 auto; }
+.pp-trend-head > :last-child:not(:first-child) { flex: 0 0 auto; }
 .pp-sections {
   display: flex;
   flex-direction: column;
@@ -4550,6 +4553,29 @@ main > header:has(> h1.sr-only:only-child) {
 }
 .page-shell-narrow {
   max-width: 42rem;
+}
+
+/* /premium (PremiumContent): hero + product preview, then Free-vs-Pro table and plan selector.
+   Phone: one column with the purchase bar sticky to the bottom (above the bottom bar). Desktop: two columns. */
+.premium-hero { display: flex; flex-direction: column; gap: var(--page-gap); }
+.premium-columns { display: flex; flex-direction: column; gap: var(--page-gap); }
+.premium-cta-sticky {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  padding: var(--space-sm) var(--page-gutter) calc(var(--space-sm) + env(safe-area-inset-bottom));
+  margin-inline: calc(var(--page-gutter) * -1);
+  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
+  border-top: 1px solid var(--color-border);
+}
+@media (min-width: 1024px) {
+  .premium-hero { flex-direction: row; align-items: center; justify-content: space-between; gap: 2.5rem; }
+  .premium-hero > :first-child { flex: 1 1 0%; }
+  .premium-hero > :last-child { flex: 0 0 26rem; }
+  .premium-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
+  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
 /* ---- Player card system (components/PlayerCardKit.tsx, docs/player-card.md) ----
