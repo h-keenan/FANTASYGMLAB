@@ -54,14 +54,16 @@ export default function PlayerTrendCard({
             </AppText>
           ) : null}
         </View>
+        {points.length >= 2 ? (
+          <View style={styles.range}>
+            <SegmentedTabBar
+              options={TREND_RANGES.map((days) => ({ key: String(days), label: rangeLabel(days) }))}
+              active={String(range)}
+              onChange={(key) => setPicked(Number(key) as TrendRange)}
+            />
+          </View>
+        ) : null}
       </View>
-      {points.length >= 2 ? (
-        <SegmentedTabBar
-          options={TREND_RANGES.map((days) => ({ key: String(days), label: rangeLabel(days) }))}
-          active={String(range)}
-          onChange={(key) => setPicked(Number(key) as TrendRange)}
-        />
-      ) : null}
       {caption.chart ? (
         <TrendChart
           points={ratingChartPoints(slice)}
@@ -88,6 +90,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.sm },
     headText: { gap: 2, flex: 1 },
+    // The 30D / 90D / 1Y toggle sits in the header row, beside the headline, never over the plot.
+    range: { width: 168 },
     eyebrow: { fontSize: FS.label, fontWeight: '700', letterSpacing: 1, color: colors.accent },
     delta: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     note: { fontSize: FS.caption, color: colors.textTertiary },

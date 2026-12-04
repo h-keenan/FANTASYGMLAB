@@ -34,7 +34,7 @@ describe("PremiumPage signed-out visitor", () => {
     vi.mocked(useAuth).mockReturnValue({ session: null, loading: false } as unknown as ReturnType<typeof useAuth>);
     render(<PremiumPage />);
 
-    expect(await screen.findByRole("heading", { name: "Unlock the full GM toolkit" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Make the right call every week" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create your account" })).toBeInTheDocument();
     expect(api.getMe).not.toHaveBeenCalled();
     expect(api.getBillingPlans).not.toHaveBeenCalled();
@@ -44,7 +44,7 @@ describe("PremiumPage signed-out visitor", () => {
     vi.mocked(useAuth).mockReturnValue({ session: null, loading: true } as unknown as ReturnType<typeof useAuth>);
     render(<PremiumPage />);
 
-    expect(screen.queryByRole("heading", { name: "Unlock the full GM toolkit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Make the right call every week" })).not.toBeInTheDocument();
   });
 });
 

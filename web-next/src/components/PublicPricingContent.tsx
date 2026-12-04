@@ -5,17 +5,13 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
-import { FeatureIncludedGlyph, PlanTierGlyph } from "@/components/PremiumGlyph";
+import { ComparisonCard, PaywallLegalLinks, PlanOption, ProPreview } from "@/components/PaywallParts";
 import { SectionHeading } from "@/components/SectionHeading";
 import type { BillingPlan } from "@/lib/api";
+import { PAYWALL_HERO_TITLE } from "@/lib/paywallCopy";
+import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import { FALLBACK_PUBLIC_PLANS, fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
-import { Money } from "@/components/Money";
-
-const TIER_LABELS: Record<BillingPlan["tier"], string> = {
-  pro: "Pro",
-  front_office: "Front Office",
-};
 
 /**
  * Public pricing for a signed-out visitor who lands on /premium (shared
@@ -47,87 +43,73 @@ export function PublicPricingContent() {
     return () => controller.abort();
   }, []);
 
-  // Monthly and annual carry the same feature list, so list it once under the
-  // prices instead of repeating six bullets per card (390px phone: the page
-  // was two identical screens tall).
-  const sharedFeatures =
-    plans.length > 1 && plans.every((plan) => plan.features.join("\n") === plans[0].features.join("\n"))
-      ? plans[0].features
-      : null;
+  // Pro plans only: Front Office is not sold here. Annual first (the better deal), selected by default.
+  const proPlans = plans.filter((p) => p.tier === "pro").sort((a, b) => Number(b.interval === "annual") - Number(a.interval === "annual"));
+  const [selected, setSelected] = useState<string | null>(null);
+  const active = proPlans.find((p) => p.interval === selected) ?? proPlans[0] ?? null;
+  const monthly = proPlans.find((p) => p.interval === "monthly") ?? null;
+
+  const createAccount = () => {
+    storeCurrentPathForReturnAfterSignIn();
+    router.push("/");
+  };
 
   return (
-    <main className="page-shell page-shell-prose">
-      <header className="flex flex-col gap-1">
-        <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Pro
-        </span>
-        <h1 style={{ font: "var(--font-page-title)" }}>Unlock the full GM toolkit</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          Create a free account to get started -- connect your league, look around, and upgrade to Pro whenever
-          you&apos;re ready.
-        </p>
+    <main className="page-shell page-shell-app premium-page">
+      <header className="premium-hero">
+        <div className="flex flex-col gap-2">
+          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            Pro
+          </span>
+          <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
+          <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
+            Create a free account to get started: connect your league, look around, and upgrade to Pro whenever you&apos;re ready.
+          </p>
+        </div>
+        <ProPreview rows={FALLBACK_PREMIUM_COMPARISON} />
       </header>
 
-      <section className="flex flex-col gap-3" aria-labelledby="plans-heading">
-        <SectionHeading id="plans-heading">Plans</SectionHeading>
-        <div className="grid gap-3 sm:grid-cols-2">
-          {plans.map((plan) => (
-            <div key={`${plan.tier}-${plan.interval}`} className="glass-surface p-4 flex flex-col gap-2 premium-glow-card">
-              <span
-                className="flex items-center gap-1.5 text-xs font-bold uppercase"
-                style={{ color: "var(--color-premium)" }}
-              >
-                <PlanTierGlyph name={plan.tier} />
-                {TIER_LABELS[plan.tier]} — {plan.label}
-              </span>
-              <span style={{ font: "var(--type-primary-metric)" }}>
-                <Money all>{plan.price}</Money> <span className="text-sm font-normal">{plan.cadence}</span>
-              </span>
-              {sharedFeatures ? null : <FeatureList features={plan.features} />}
-            </div>
-          ))}
-        </div>
-        {sharedFeatures ? (
-          <div className="glass-surface p-4 flex flex-col gap-2">
-            <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)" }}>
-              Included in every plan
-            </span>
-            <FeatureList features={sharedFeatures} />
+      <div className="premium-columns">
+        <ComparisonCard rows={FALLBACK_PREMIUM_COMPARISON} />
+        <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
+          <SectionHeading id="plans-heading">Plans</SectionHeading>
+          <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
+            {proPlans.map((plan) => (
+              <PlanOption
+                key={`${plan.tier}-${plan.interval}`}
+                plan={plan}
+                monthlyPlan={monthly}
+                selected={active?.interval === plan.interval}
+                onSelect={() => setSelected(plan.interval)}
+              />
+            ))}
           </div>
-        ) : null}
-        <Button
-          variant="premium"
-          type="button"
-          onClick={() => {
-            storeCurrentPathForReturnAfterSignIn();
-            router.push("/");
-          }}
-        >
-          Create your account
-        </Button>
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          Already have an account?{" "}
-          <Link href="/" className="underline tap-link" style={{ color: "var(--color-text-secondary)" }}>
-            Sign in
-          </Link>
-          .
-        </p>
-      </section>
+          <div className="premium-cta-sticky flex flex-col gap-2">
+            {active ? (
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-sm font-bold">Pro {active.label}</span>
+                <span style={{ color: "var(--color-premium)", font: "var(--type-primary-metric)" }}>
+                  {active.price}{" "}
+                  <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>
+                    {active.cadence}
+                  </span>
+                </span>
+              </div>
+            ) : null}
+            <Button variant="premium" type="button" onClick={createAccount} fullWidth>
+              Create your account
+            </Button>
+            <p className="text-xs text-center m-0" style={{ color: "var(--color-text-muted)" }}>
+              Cancel anytime. Already have an account?{" "}
+              <Link href="/" className="underline tap-link" style={{ color: "var(--color-text-secondary)" }}>
+                Sign in
+              </Link>
+              .
+            </p>
+          </div>
+        </section>
+      </div>
+      <PaywallLegalLinks />
     </main>
-  );
-}
-
-function FeatureList({ features }: { features: string[] }) {
-  return (
-    <ul className="flex flex-col gap-1.5">
-      {features.map((feature) => (
-        <li key={feature} className="text-sm flex items-start gap-2" style={{ color: "var(--color-text-secondary)" }}>
-          <span style={{ color: "var(--color-success)", marginTop: "0.1rem", flexShrink: 0 }}>
-            <FeatureIncludedGlyph />
-          </span>
-          <span>{feature}</span>
-        </li>
-      ))}
-    </ul>
   );
 }

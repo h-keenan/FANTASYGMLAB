@@ -1,12 +1,12 @@
 import HelpLink from '../components/HelpLink';
 import {
-  PAYWALL_COMPARISON_TITLE,
+  PAYWALL_BEST_VALUE,
+  PAYWALL_PREVIEW_TITLE,
   PAYWALL_HERO_SUB,
   PAYWALL_HERO_TITLE,
   PAYWALL_TRIAL_REASSURANCE,
   annualSavingsPercent,
-  proHighlights,
-  type HighlightIcon,
+  proPreviewRows,
 } from '../lib/paywallCopy';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,7 +51,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
 import { disabledOpacity, LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import Money from '../components/Money';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SkeletonList } from '../components/Skeleton';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Paywall'>;
@@ -60,6 +60,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Paywall'>;
 // error state, and the delay multiplier between them (attempt 1 waits 1x,
 // attempt 2 waits 2x, …). Kept short — this is a foreground wait on a screen
 // the user is actively looking at, not a background job.
+// Room under the scrolling content for the sticky purchase bar (price row + button + terms line).
+const STICKY_BAR_CLEARANCE = 150;
 const INITIAL_LOAD_MAX_ATTEMPTS = 3;
 const INITIAL_LOAD_BACKOFF_MS = 900;
 
@@ -119,12 +121,6 @@ function packagePriceSuffix(type: PurchasesPackage['packageType']): string {
   }
 }
 
-const HIGHLIGHT_ICONS: Record<HighlightIcon, React.ComponentProps<typeof Ionicons>['name']> = {
-  today: 'checkbox-outline',
-  trades: 'swap-horizontal-outline',
-  waivers: 'list-outline',
-};
-
 export default function PaywallScreen({ navigation, route }: Props) {
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
@@ -158,6 +154,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [createAccountOpen, setCreateAccountOpen] = useState(false);
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
+  const insets = useSafeAreaInsets();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [offering, setOffering] = useState<PurchasesOffering | null>(null);
@@ -172,7 +169,6 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
   const [purchased, setPurchased] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [showAllRows, setShowAllRows] = useState(false);
   const mountedRef = useRef(true);
 
   // Shared by the initial load, pull-to-refresh, and the explicit Retry
@@ -258,6 +254,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
   }, [loadOffering, loadFeatures]);
 
   const packages = offering?.availablePackages ?? [];
+  // Annual first: it is the recommended plan.
+  const isAnnualPack = (p: PurchasesPackage) => p.packageType === PACKAGE_TYPE.ANNUAL || p.identifier === 'annual';
+  const orderedPackages = [...packages].sort((a, b) => Number(isAnnualPack(b)) - Number(isAnnualPack(a)));
   const selected = packages.find((p) => p.identifier === selectedId) ?? null;
   // Only promise a trial the store will actually grant for the selected
   // package (RevenueCat introPrice / Play free phase), never a hardcoded one.
@@ -338,7 +337,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
     <GridBackground />
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
+      contentContainerStyle={[styles.content, { paddingBottom: orbClearance + STICKY_BAR_CLEARANCE, paddingTop: headerHeight }]}
       showsVerticalScrollIndicator={false}
       refreshControl={
         <RefreshControl
@@ -368,43 +367,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
       </AppText>
       <AppText style={styles.subtitle}>{PAYWALL_HERO_SUB}</AppText>
 
-      <View style={styles.highlights} testID="pro-highlights">
-        {proHighlights(comparison).map((item) => (
-          <View key={item.key} style={styles.highlightTile}>
-            <View style={styles.highlightIcon}>
-              <Ionicons name={HIGHLIGHT_ICONS[item.icon]} size={20} color={colors.premium} />
+      {/* The product, not a feature wall: the server's own Today / Trade Hub / Waiver rows, Free limit against Pro. */}
+      <View style={styles.preview} testID="pro-preview">
+        <AppText style={styles.previewTitle}>{PAYWALL_PREVIEW_TITLE}</AppText>
+        {proPreviewRows(comparison).map((row) => (
+          <View key={row.key} style={styles.previewRow}>
+            <View style={styles.previewLeft}>
+              <AppText style={styles.previewLabel}>{row.label}</AppText>
+              <AppText style={styles.previewFree}>Free: {row.free}</AppText>
             </View>
-            <AppText style={styles.highlightTitle}>{item.title}</AppText>
-            <AppText style={styles.highlightStat}>{item.stat}</AppText>
+            <AppText style={styles.previewPro}>{row.pro}</AppText>
           </View>
         ))}
       </View>
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ expanded: showAllRows }}
-        onPress={() => setShowAllRows((v) => !v)}
-        style={styles.compareToggle}
-        hitSlop={LINK_HIT_SLOP}
-      >
-        <AppText style={styles.compareToggleText}>{PAYWALL_COMPARISON_TITLE}</AppText>
-        <Ionicons name={showAllRows ? 'chevron-up' : 'chevron-down'} size={16} color={colors.premium} />
-      </PressableScale>
-      {showAllRows ? (
-        <View style={styles.featuresCard} accessibilityLabel="Free compared with Pro">
-          <View style={[styles.compareRow, styles.compareHeaderRow]}>
-            <AppText style={[styles.compareLabel, styles.compareHeaderText]}>What you get</AppText>
-            <AppText style={[styles.compareCell, styles.compareHeaderText]}>Free</AppText>
-            <AppText style={[styles.compareCell, styles.compareHeaderText, styles.compareProHeader]}>Pro</AppText>
-          </View>
-          {comparison.map((row) => (
-            <View key={row.key} style={[styles.compareRow, styles.featureRowDivider]}>
-              <AppText style={styles.compareLabel}>{row.label}</AppText>
-              <AppText style={[styles.compareCell, styles.compareFree]}>{row.free}</AppText>
-              <AppText style={[styles.compareCell, styles.comparePro]}>{row.pro}</AppText>
-            </View>
-          ))}
-        </View>
-      ) : null}
 
       {loading ? (
         <SkeletonList label="plans" count={3} tier="card" />
@@ -418,8 +393,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
       ) : (
         <>
           <SectionHeading title="Choose your plan" icon="card-outline" />
-          <View style={styles.packages}>
-            {packages.map((pack) => {
+          <View style={styles.packages} accessibilityRole="radiogroup">
+            {orderedPackages.map((pack) => {
               const monthlyPack = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
               const isSelected = pack.identifier === selectedId;
               // packageType (RevenueCat's predefined-package enum), not the
@@ -434,8 +409,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
               return (
                 <AnimatedCard
                   key={pack.identifier}
-                  glow={isAnnual}
+                  glow={isSelected}
                   glowColor={colors.premium}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: isSelected }}
                   onPress={() => setSelectedId(pack.identifier)}
                 >
                   <View style={styles.packageRow}>
@@ -459,7 +436,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                         {isAnnual ? (
                           <View style={styles.bestValueBadge}>
                             <AppText style={styles.bestValueBadgeText}>
-                              {savingsPercent ? `Save ${savingsPercent}%` : 'Best value'}
+                              {savingsPercent ? `${PAYWALL_BEST_VALUE} · Save ${savingsPercent}%` : PAYWALL_BEST_VALUE}
                             </AppText>
                           </View>
                         ) : null}
@@ -476,7 +453,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                     </View>
                     <View style={styles.packagePriceGroup}>
                       <AppText style={styles.packagePrice}>
-                        <Money all>{pack.product.priceString}</Money>
+                        {pack.product.priceString}
                         {priceSuffix ? (
                           <AppText style={styles.packagePriceSuffix}>{priceSuffix}</AppText>
                         ) : null}
@@ -487,7 +464,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                           inventing a number RevenueCat didn't give us. */}
                       {isAnnual && pack.product.pricePerMonthString ? (
                         <AppText style={styles.packagePriceSub}>
-                          <Money all>{pack.product.pricePerMonthString}</Money>/mo
+                          {pack.product.pricePerMonthString}/mo
                         </AppText>
                       ) : null}
                     </View>
@@ -499,32 +476,21 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </>
       )}
 
-      {purchaseError ? <AppText style={styles.error}>{purchaseError}</AppText> : null}
-
-      {isGuest ? (
-        <View>
-          <Button label={GUEST_PURCHASE_CTA} variant="premium" onPress={() => setCreateAccountOpen(true)} />
-          <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
+      <View style={styles.featuresCard} accessibilityLabel="Free compared with Pro" testID="pro-comparison">
+        <AppText style={styles.compareTitle}>Free vs Pro</AppText>
+        <View style={[styles.compareRow, styles.compareHeaderRow]}>
+          <AppText style={[styles.compareLabel, styles.compareHeaderText]}>What you get</AppText>
+          <AppText style={[styles.compareCell, styles.compareHeaderText]}>Free</AppText>
+          <AppText style={[styles.compareCell, styles.compareHeaderText, styles.compareProHeader]}>Pro</AppText>
         </View>
-      ) : (
-        <>
-      <Button
-        variant="premium"
-        label={trial ? trialCtaLabel(trial) : 'Continue'}
-        onPress={() => selected && onPurchase(selected)}
-        disabled={!selected}
-        loading={purchasing}
-        style={styles.glowWrap}
-      />
-      {trial && selected ? (
-        <Money style={styles.trialTerms}>
-          {thenPriceLine(selected.product.priceString, packagePriceSuffix(selected.packageType))}
-        </Money>
-      ) : (
-        <AppText style={styles.trialTerms}>{PAYWALL_TRIAL_REASSURANCE}</AppText>
-      )}
-        </>
-      )}
+        {comparison.map((row) => (
+          <View key={row.key} style={[styles.compareRow, styles.featureRowDivider]}>
+            <AppText style={styles.compareLabel}>{row.label}</AppText>
+            <AppText style={[styles.compareCell, styles.compareFree]}>{row.free}</AppText>
+            <AppText style={[styles.compareCell, styles.comparePro]}>{row.pro}</AppText>
+          </View>
+        ))}
+      </View>
 
       {/* Upgraded from a bare text link to a real bordered secondary button
           (same recipe LoginScreen's socialButton already uses: 1px border +
@@ -573,6 +539,44 @@ export default function PaywallScreen({ navigation, route }: Props) {
         .
       </AppText>
     </ScrollView>
+    <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="paywall-sticky-bar">
+      {purchaseError ? <AppText style={styles.error}>{purchaseError}</AppText> : null}
+
+      {isGuest ? (
+        <View>
+          <Button label={GUEST_PURCHASE_CTA} variant="premium" onPress={() => setCreateAccountOpen(true)} />
+          <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
+        </View>
+      ) : (
+        <>
+      {selected ? (
+        <View style={styles.stickyPriceRow}>
+          <AppText style={styles.stickyPlan}>Pro {packagePeriodLabel(selected.packageType)}</AppText>
+          <AppText style={styles.stickyPrice}>
+            {selected.product.priceString}
+            <AppText style={styles.packagePriceSuffix}>{packagePriceSuffix(selected.packageType)}</AppText>
+          </AppText>
+        </View>
+      ) : null}
+      <Button
+        variant="premium"
+        label={trial ? trialCtaLabel(trial) : 'Continue'}
+        onPress={() => selected && onPurchase(selected)}
+        disabled={!selected}
+        loading={purchasing}
+        style={styles.glowWrap}
+      />
+      {trial && selected ? (
+        <AppText style={styles.trialTerms}>
+          {thenPriceLine(selected.product.priceString, packagePriceSuffix(selected.packageType))}
+        </AppText>
+      ) : (
+        <AppText style={styles.trialTerms}>{PAYWALL_TRIAL_REASSURANCE}</AppText>
+      )}
+        </>
+      )}
+
+    </View>
     <GuestCreateAccountModal
       visible={createAccountOpen}
       onClose={() => setCreateAccountOpen(false)}
@@ -637,41 +641,41 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.xs,
   },
   featureBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
-  highlights: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },
-  highlightTile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.xs,
+  preview: {
     backgroundColor: colors.glass,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    borderColor: colors.hairline,
-  },
-  highlightIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: radii.pill,
-    backgroundColor: colors.premiumMuted,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  highlightTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-  highlightStat: { fontSize: FS.label, fontWeight: '800', color: colors.premium, textAlign: 'center' },
-  compareToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'center',
-    gap: spacing.xs,
-    minHeight: 44,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-    borderRadius: radii.pill,
+    borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.premium,
+    padding: spacing.md,
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  compareToggleText: { fontSize: FS.label, fontWeight: '700', color: colors.premium },
+  previewTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', color: colors.premium },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.premiumMuted,
+  },
+  previewLeft: { flex: 1 },
+  previewLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+  previewFree: { fontSize: FS.caption, color: colors.textSecondary },
+  previewPro: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.premium, textAlign: 'right' },
+  compareTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, paddingTop: spacing.md },
+  stickyBar: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.md,
+    backgroundColor: colors.glass,
+    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
+    borderTopColor: colors.glassBorder,
+  },
+  stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
+  stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+  stickyPrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.premium },
   loadingIndicator: { marginVertical: spacing.xl },
   packages: { gap: spacing.sm, marginBottom: spacing.lg },
   packageRow: { flexDirection: 'row', alignItems: 'center' },
@@ -683,7 +687,7 @@ function createStyles(colors: ThemeColors) {
   // rendered when it says something the period label doesn't already.
   packageSubtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
   packagePriceGroup: { alignItems: 'flex-end' },
-  packagePrice: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+  packagePrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.premium },
   packagePriceSuffix: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   // Real RevenueCat-provided per-month equivalent for the annual plan — never
   // a client-side computed approximation.

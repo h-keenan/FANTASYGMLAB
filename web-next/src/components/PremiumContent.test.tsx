@@ -54,29 +54,37 @@ describe("PremiumContent", () => {
     vi.mocked(api.openBillingPortal).mockReset();
   });
 
-  it("shows one plan at a time (annual first, with the saving), toggles to monthly, and no Manage Billing for a free account", () => {
+  it("lists the plans as a selector (annual first, Best value with the real saving), and monthly switches the purchase bar", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
 
-    // Annual is the default, with the real saving: 1 - 59.99 / (9.99 * 12) = 50%.
-    expect(screen.getByText("$59.99")).toBeInTheDocument();
-    expect(screen.getByText((_, el) => el?.tagName === "SPAN" && el.textContent === "About $5.00/month, billed yearly")).toBeInTheDocument();
-    expect(screen.getByRole("tab", { name: /Annual · Save 50%/ })).toHaveAttribute("aria-selected", "true");
-    expect(screen.queryByText("$9.99")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Monthly" }));
-    expect(screen.getByText("$9.99")).toBeInTheDocument();
+    // Annual is preselected, with the real saving: 1 - 59.99 / (9.99 * 12) = 50%, and 59.99 / 12 = $5.00 a month.
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(2);
+    expect(radios[0]).toHaveTextContent(/Annual/);
+    expect(radios[0]).toHaveTextContent("Best value \u00b7 Save 50%");
+    expect(radios[0]).toHaveTextContent("About $5.00/month, billed yearly");
+    expect(radios[0]).toHaveAttribute("aria-checked", "true");
+    expect(radios[1]).toHaveTextContent("$9.99");
+    expect(radios[1]).toHaveAttribute("aria-checked", "false");
+    const bar = screen.getAllByTestId("plan-checkout")[0];
+    expect(bar).toHaveTextContent("$59.99");
+    fireEvent.click(radios[1]);
+    expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true");
+    expect(within(screen.getAllByTestId("plan-checkout")[0]).getByText("$9.99")).toBeInTheDocument();
+    expect(screen.getAllByTestId("plan-checkout")[0]).not.toHaveTextContent("$59.99");
+    // Front Office (one plan) has no selector but its own price.
     expect(screen.getByText("$99.99")).toBeInTheDocument();
     expect(screen.queryByText("Manage Billing")).not.toBeInTheDocument();
   });
 
-  it("shows the benefits once (3 highlights with the real Free limits), not repeated per plan", () => {
+  it("sells the outcome: a hero preview from the real rows and the Free vs Pro table visible on the page, no repeated feature wall", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
 
-    const highlights = screen.getByTestId("pro-highlights");
-    expect(highlights.querySelectorAll("li")).toHaveLength(3);
-    expect(within(highlights).getByText("4 \u2192 All")).toBeInTheDocument();
-    expect(within(highlights).getByText("2 \u2192 All")).toBeInTheDocument();
-    expect(screen.getByText("Compare plans")).toBeInTheDocument();
-    // The old per-plan feature wall is gone.
+    const preview = screen.getByTestId("pro-preview");
+    expect(preview.querySelectorAll("li")).toHaveLength(3);
+    expect(within(preview).getByText("Free: Top 4")).toBeInTheDocument();
+    expect(within(preview).getByText("Every idea")).toBeInTheDocument();
+    expect(screen.getByText("Free vs Pro")).toBeInTheDocument();
     expect(screen.queryByText("Full League Pulse")).not.toBeInTheDocument();
     expect(screen.queryByText("Priority support")).not.toBeInTheDocument();
   });
@@ -185,8 +193,10 @@ describe("PremiumContent", () => {
 
   it("renders the Free vs Pro comparison", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
-    // Collapsed behind the "Compare plans" chip so it is not a wall of text.
-    expect(screen.getByTestId("pro-comparison").tagName).toBe("DETAILS");
-    expect(screen.getByRole("rowheader", { name: "Trade Hub ideas", hidden: true })).toBeTruthy();
+    // Always visible (not behind a disclosure), with the server's Free and Pro cells.
+    expect(screen.getByTestId("pro-comparison").tagName).toBe("SECTION");
+    expect(screen.getByRole("rowheader", { name: "Trade Hub ideas" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "First 2" })).toBeTruthy();
+    expect(screen.getByRole("cell", { name: "Every idea" })).toBeTruthy();
   });
 });

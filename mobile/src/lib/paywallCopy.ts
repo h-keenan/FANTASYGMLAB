@@ -64,3 +64,28 @@ export function annualSavingsPercent(monthly: string | number | null | undefined
 export const PAYWALL_TRIAL_REASSURANCE = "Cancel anytime. You can switch plans or stop whenever you like.";
 export const PAYWALL_CARD_NOTE = "The Pro trial needs a card. The free plan never does.";
 export const PAYWALL_COMPARISON_TITLE = "Compare plans";
+
+export interface PreviewRow {
+  key: string;
+  label: string;
+  free: string;
+  pro: string;
+}
+
+/** The product preview in the hero: the server's own Today, Trade Hub and Waiver rows (Free vs Pro), never invented ones. */
+export function proPreviewRows(rows: PreviewRow[]): PreviewRow[] {
+  return ["next_moves", "trade_hub", "waivers"]
+    .map((key) => rows.find((r) => r.key === key))
+    .filter((r): r is PreviewRow => !!r);
+}
+
+/** Yearly price over 12 months, keeping the currency prefix ("$59.99" -> "$5.00"); null when unparseable. */
+export function perMonthEquivalent(annualPrice: string): string | null {
+  const n = parsePrice(annualPrice);
+  if (n === null) return null;
+  const prefix = /^[^\d]*/.exec(annualPrice)?.[0].trim() ?? "";
+  return `${prefix}${(n / 12).toFixed(2)}`;
+}
+
+export const PAYWALL_BEST_VALUE = "Best value";
+export const PAYWALL_PREVIEW_TITLE = "What Pro unlocks";

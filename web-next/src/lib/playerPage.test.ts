@@ -8,7 +8,7 @@ import {
   nextGameTile,
   fitTileValueStep,
   playerSections,
-  valueTrendTile,
+  peakRatingTile,
   primeWindowLabel,
   ppgTile,
   sliceByRange,
@@ -121,15 +121,26 @@ describe("prime window", () => {
   });
 });
 
-describe("value trend tile", () => {
-  it("shows the 90-day delta with an arrow, green when up", () => {
-    const t = valueTrendTile(series(100, 70));
-    expect(t).toMatchObject({ key: "valuetrend", value: "\u2191 +9", tone: "good" });
-    expect(t?.sub).toContain("over 90 days");
+describe("peak rating tile", () => {
+  it("shows the highest stored rating and the date it was first reached, not the trend delta", () => {
+    const pts = [
+      { date: "2026-10-01", rating: 90 },
+      { date: "2026-10-12", rating: 97 },
+      { date: "2026-10-13", rating: 97 },
+      { date: "2026-11-02", rating: 94 },
+    ];
+    const t = peakRatingTile(pts);
+    expect(t).toMatchObject({ key: "peakrating", label: "Peak rating", value: "97", tone: "neutral" });
+    expect(t?.sub).toBe("Reached Oct 12, now 94");
+  });
+  it("says so when the player is at his peak now", () => {
+    const t = peakRatingTile(series(100, 70));
+    expect(t).toMatchObject({ value: "80", tone: "good" });
+    expect(t?.sub).toMatch(/^At peak now, first reached /);
   });
   it("is absent without two stored days", () => {
-    expect(valueTrendTile([])).toBeNull();
-    expect(valueTrendTile([{ date: "2026-09-01", rating: 70 }])).toBeNull();
+    expect(peakRatingTile([])).toBeNull();
+    expect(peakRatingTile([{ date: "2026-09-01", rating: 70 }])).toBeNull();
   });
 });
 
