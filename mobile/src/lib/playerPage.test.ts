@@ -22,7 +22,9 @@ import {
   formatDelta,
   last4Tile,
   nextGameTile,
+  fitTileValueStep,
   playerSections,
+  valueTrendTile,
   primeWindowLabel,
   ppgTile,
   sliceByRange,
@@ -109,12 +111,14 @@ describe("stat tiles", () => {
 
 describe("sections", () => {
   it("builds one-line summaries and a chip each", () => {
-    const s = playerSections({ tier: "Elite", age: 26, position: "WR", primeLabel: "In Prime · 24-29", score: 8420, tradeScore: 8100, positionRank: 3, overallRank: 5, availabilityLabel: "Healthy" });
+    const s = playerSections({ tier: "Elite", age: 26, primeLabel: "In Prime · 24-29", score: 8420, tradeScore: 8100, availabilityLabel: "Healthy" });
     expect(s.map((x) => x.id)).toEqual(["scouting", "news", "contract", "trade"]);
     expect(s[0].summary).toBe("Elite");
     expect(s[2].summary).toBe("Age 26 · In Prime · 24-29");
-    expect(s[3].summary).toBe("Value 8,420 · trade price 8,100 with the age curve · WR3 · #5 overall");
-    expect(s[3].chip).toBe("8,420");
+    // The hero owns the value and ranks: the trade row says only what the market adds (the age-curve price gap).
+    expect(s[3].summary).toBe("Trade price 8,100, 320 below his value with the age curve");
+    expect(s[3].chip).toBe("-320");
+    expect(/8,420|overall/.test(s[3].summary + (s[3].chip ?? ""))).toBe(false);
     expect(s[1].chip).toBe("Healthy");
   });
   it("degrades to plain prompts, never invented facts", () => {
@@ -130,5 +134,30 @@ describe("prime window", () => {
     expect(primeWindowLabel({ start_age: 22, end_age: 27, status: "before" })).toBe("Enters Prime · 22-27");
     expect(primeWindowLabel({ start_age: 25, end_age: 30, status: "after" })).toBe("Past Prime · 25-30");
     expect(primeWindowLabel(null)).toBeNull();
+  });
+});
+
+describe("value trend tile", () => {
+  it("shows the 90-day delta with an arrow, green when up", () => {
+    const t = valueTrendTile(series(100, 70));
+    expect(t).toMatchObject({ key: "valuetrend", value: "\u2191 +9", tone: "good" });
+    expect(t?.sub).toContain("over 90 days");
+  });
+  it("is absent without two stored days", () => {
+    expect(valueTrendTile([])).toBeNull();
+    expect(valueTrendTile([{ date: "2026-09-01", rating: 70 }])).toBeNull();
+  });
+});
+
+describe("big tile value fit", () => {
+  const sizes = { display: 34, headline: 24, title: 20 };
+  it("keeps short values at display and steps a long single word down the ramp, never breaking it", () => {
+    expect(fitTileValueStep("9,400", 160, sizes)).toBe("display");
+    expect(fitTileValueStep("Generational", 180, sizes)).toBe("headline");
+    expect(fitTileValueStep("Generational", 140, sizes)).toBe("title");
+    expect(fitTileValueStep("Generational", 20, sizes)).toBe("title");
+  });
+  it("fits by the longest word, since a value wraps only at spaces", () => {
+    expect(fitTileValueStep("Rising fast", 130, sizes)).toBe("display");
   });
 });

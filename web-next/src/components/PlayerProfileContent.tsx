@@ -248,12 +248,9 @@ export function PlayerProfileContent({
     decisionFit: model?.decision_fit_narrative,
     availabilityLabel: injury.label || null,
     age: player.age ?? identity?.age ?? null,
-    position,
     primeLabel,
     contract: bio?.contract_status || null,
     score: player.score ?? identity?.value_score ?? null,
-    overallRank: player.overall_rank,
-    positionRank: player.position_rank,
   });
 
   return (

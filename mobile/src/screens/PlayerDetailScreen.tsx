@@ -1505,12 +1505,9 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         decisionFit: model?.decision_fit_narrative,
         availabilityLabel: identity?.availability?.unavailable ? 'Out' : null,
         age: player.age ?? identity?.age ?? null,
-        position: player.position ?? identity?.position ?? null,
         primeLabel: primeWindowLabel(stats?.prime_window ?? null),
         contract: bio?.contract_status || null,
         score: player.score ?? identity?.value_score ?? null,
-        overallRank: rank.overall_rank,
-        positionRank: rank.position_rank,
       });
       content.push(
         <PlayerSectionRows

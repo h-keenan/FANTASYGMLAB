@@ -8,7 +8,7 @@ import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
 import { PlayerTrendCard } from "@/components/player/PlayerTrendCard";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
-import { playerSections, type PlayerTile } from "@/lib/playerPage";
+import { playerSections, valueTrendTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
 import { isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
 import { webPageLd } from "@/lib/seo/jsonld";
@@ -78,7 +78,7 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
 
   const trend = trendLabel(player.trend);
   const tiles: PlayerTile[] = [
-    sf ? { key: "sf", label: "Superflex value", value: sf.score.toLocaleString("en-US"), sub: `${names.upper}${sf.position_rank} · #${sf.overall_rank} overall`, tone: "neutral" } : null,
+    valueTrendTile(history?.points ?? []),
     player.age !== null ? { key: "age", label: "Age", value: String(player.age), sub: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null, tone: "neutral" } : null,
     trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral" } : null,
     tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral" } : null,
@@ -89,11 +89,8 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
     opportunityLabel: trend ? `Workload ${trend}` : null,
     age: player.age,
     contract: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null,
-    position: player.position,
     score: player.score,
     tradeScore: player.trade_score ?? null,
-    positionRank: player.position_rank,
-    overallRank: player.overall_rank,
   }).filter((s) => s.id !== "news");
   const factList = (group: string) => (
     <ul className="flex flex-col gap-2 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
