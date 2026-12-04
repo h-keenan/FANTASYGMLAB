@@ -3,7 +3,6 @@
 import Link from "next/link";
 
 import { ButtonLink } from "@/components/Button";
-import { PlayerName } from "@/components/PlayerName";
 import { SkeletonAvatar, SkeletonBlock } from "@/components/Skeleton";
 import { actionHref } from "@/components/TodayOverview";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
@@ -35,7 +34,7 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
               <PlayerAvatarSlot player={{ id: row.player.id, name: row.player.name, position: row.player.position, team: row.player.team, tier: row.player.tier }} tier="row" nonInteractive="the row's action is the tap target" />
               <span className="flex min-w-0 flex-1 basis-28 flex-col">
                 <span className="truncate text-caption font-extrabold uppercase" style={KICKER}>{row.kicker}</span>
-                {row.key === "waivers" ? <PlayerName name={row.player.name} className="block min-w-0 text-body-sm font-extrabold" /> : <span className="line-clamp-3 text-body-sm font-extrabold leading-snug">{row.title}</span>}
+                <span className="line-clamp-3 text-body-sm font-extrabold leading-snug">{row.title}</span>
                 {row.sub ? <span className="truncate text-caption" style={{ color: "var(--color-text-muted)" }}>{row.sub}</span> : null}
               </span>
               <ButtonLink
