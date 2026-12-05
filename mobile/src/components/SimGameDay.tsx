@@ -20,7 +20,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * projection), the best single performance of the week (the engine stores no play-by-play, so it says so), and Share. Mirrors web-next
  * components/SimGameDay.tsx; the model is lib/simArcView.ts.
  */
-export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; ctx: SimCtx; youName: string }) {
+export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap: SimWeekRecap; ctx: SimCtx; youName: string; /** On the recap result page the hero already shows the win chance, the standings move and the top scorer: show only the performers. */ inHero?: boolean }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -32,7 +32,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
   const winTone = day.winPct != null ? bandSimNoRedTone(percentBand(day.winPct)) : 'accent';
   return (
     <View style={{ gap: spacing.md, alignSelf: 'stretch' }} testID="sim-gameday">
-      {day.winPct != null ? (
+      {!inHero && day.winPct != null ? (
         <View style={{ gap: 6 }} testID="gameday-winprob">
           <View style={common.rowBetween}>
             <AppText style={common.small}>Win probability going in</AppText>
@@ -61,7 +61,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           );
         })}
       </View>
-      {day.top ? (
+      {!inHero && day.top ? (
         <View style={[styles.top, { borderColor: withAlpha(colors.premium, 0.5) }]} accessibilityLabel="Top performance of the week" testID="gameday-top">
           <SimFace player={day.top.performer.starter.player!} size={52} onOpen={ctx.openPlayer} />
           <View style={common.grow}>
@@ -72,7 +72,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           </View>
         </View>
       ) : null}
-      {day.chips.length ? (
+      {!inHero && day.chips.length ? (
         <View style={[common.wrapRow, { justifyContent: 'center' }]}>
           {day.chips.map((c) => (
             <View key={c} style={[styles.chip, { borderColor: withAlpha(colors.accent, 0.45) }]}>

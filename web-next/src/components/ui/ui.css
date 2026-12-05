@@ -1327,8 +1327,8 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-recap-standing-move { min-width: 2.25rem; text-align: right; font-size: var(--text-label); font-weight: 800; }
 .ui-recap-cut { display: flex; align-items: center; gap: 8px; list-style: none; margin: 2px 0; font-size: var(--text-caption); font-weight: 800; text-transform: uppercase; letter-spacing: var(--letter-spacing-badge); color: var(--color-warning); }
 .ui-recap-cut::before, .ui-recap-cut::after { content: ""; flex: 1; border-top: 1px dashed var(--color-warning); }
-.ui-recap-score { display: flex; align-items: center; align-self: start; min-height: 56px; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.ui-recap-score-num { font-size: clamp(1.375rem, 6vw, 2.25rem); font-weight: 800; line-height: 1; }
+.ui-recap-score { display: flex; align-items: center; align-self: start; min-height: 64px; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ui-recap-score-num { font-size: clamp(1.625rem, 8.4vw, 3.5rem); font-weight: 800; line-height: 1; }
 .ui-recap-chip {
   --pos: var(--color-text-secondary);
   display: inline-flex;
@@ -1457,3 +1457,23 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   scale: 1;
   opacity: 1;
 }
+
+/* Result hero: the score is the dominant element; one outcome chip and one standings-move chip under it, never red. */
+.ui-recap-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-sm); }
+.ui-recap-result-chip {
+  --chip: var(--color-text-secondary);
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-label);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--chip);
+  background: color-mix(in srgb, var(--chip) 14%, transparent);
+  border: var(--border-width-default) solid color-mix(in srgb, var(--chip) 45%, transparent);
+}
+.ui-recap-result-chip[data-tone="success"] { --chip: var(--color-success); }
+.ui-recap-result-chip[data-tone="warning"] { --chip: var(--color-warning); }
+.ui-recap-hero--compact:has(.ui-recap-versus) { gap: var(--space-sm); padding-block: var(--space-xs, 4px); }
+.ui-recap-versus { max-width: 38rem; margin-inline: auto; }

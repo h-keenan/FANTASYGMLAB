@@ -43,13 +43,13 @@ export function SimWeekShareButton({ recap, youName, youId, gameId }: { recap: S
  * The game-day detail under the result hero: the win chance going in, the top three performers with faces (points and points
  * against projection), the best single performance of the week (the engine stores no play-by-play, so it says so), and Share.
  */
-export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; ctx: SimCtx; youName: string }) {
+export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap: SimWeekRecap; ctx: SimCtx; youName: string; /** On the recap result page the hero already shows the win chance, the standings move and the top scorer: show only the performers. */ inHero?: boolean }) {
   const day = simGameDayModel(recap, ctx.game.you?.team_id);
   if (!day) return null;
   const winTone = day.winPct != null ? simToneColor(bandSimNoRedTone(percentBand(day.winPct))) : "var(--color-accent)";
   return (
     <div className="flex w-full flex-col gap-3" data-testid="sim-gameday">
-      {day.winPct != null ? (
+      {!inHero && day.winPct != null ? (
         <section className="flex flex-col gap-1.5" aria-label="Win probability going in" data-testid="gameday-winprob">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>Win probability going in</span>
@@ -78,7 +78,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           );
         })}
       </section>
-      {day.top ? (
+      {!inHero && day.top ? (
         <section className="flex items-center gap-3 p-3" style={{ borderRadius: "var(--radius-card, 12px)", border: "1px solid color-mix(in srgb, var(--color-premium) 50%, transparent)", background: "var(--color-surface-secondary)" }} aria-label="Top performance of the week" data-testid="gameday-top">
           <SimFace player={day.top.performer.starter.player!} size={52} onOpen={ctx.openPlayer} />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -89,7 +89,7 @@ export function SimGameDayRows({ recap, ctx, youName }: { recap: SimWeekRecap; c
           </span>
         </section>
       ) : null}
-      {day.chips.length ? (
+      {!inHero && day.chips.length ? (
         <ul className="flex flex-wrap justify-center gap-2" aria-label="Week highlights">
           {day.chips.map((c) => (
             <li key={c}><span className="inline-flex px-3 py-1 text-xs font-extrabold" style={{ borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-accent) 45%, transparent)", color: "var(--color-accent)" }}>{c}</span></li>
