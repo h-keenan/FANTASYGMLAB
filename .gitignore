@@ -101,3 +101,6 @@ data/*.lock
 # Runtime news caches/stores (written by modules.news / modules.news_ingest; never committed seeds)
 data/news_cache.json
 data/news_items.json
+
+# Growth audit raw data (never commit)
+audit/fantasydesk/data/
