@@ -1001,3 +1001,59 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-05T23:26:01Z,2026,13,8110,DAL,TE,Active,Out,Knee,,,sleeper_live
 2026-12-05T23:26:01Z,2026,13,8121,NE,WR,Active,Questionable,Shoulder,,,sleeper_live
 2026-12-06T04:13:59Z,2026,13,8183,SF,QB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11439,LAC,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11559,ATL,QB,Active,Out,Shoulder,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11566,WAS,QB,Active,Out,Ankle,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11581,GB,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11597,NYG,TE,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11600,CAR,TE,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11618,TB,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11632,NYG,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,11637,BUF,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12477,SF,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12489,DEN,RB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12509,LAC,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12512,CLE,RB,Active,Questionable,Undisclosed,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12523,CLE,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12775,MIN,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,12889,ATL,WR,Active,Questionable,Concussion,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13075,MIN,WR,Active,Out,Groin,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13277,NO,RB,Active,Questionable,Leg,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13279,TEN,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13306,CLE,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13320,ATL,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13335,PHI,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13346,CLE,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13400,MIA,TE,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13415,CAR,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13418,WAS,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13428,ARI,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13533,NO,WR,Active,Questionable,Knee,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13557,WAS,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13577,DEN,TE,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,13602,ATL,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,1479,SF,WR,Active,Questionable,Undisclosed,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,1737,CHI,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,2216,SF,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,3161,MIN,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,3202,ATL,TE,Active,Questionable,Concussion,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,4033,LAC,TE,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,4037,TB,WR,Active,Questionable,Shoulder,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,4144,GB,TE,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,5850,GB,RB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,5938,DEN,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,6111,LAC,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,6185,TB,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,6770,CIN,QB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,6797,LAC,QB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,6801,CIN,WR,Active,Out,Hamstring,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,7525,PHI,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,7527,SF,QB,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,7531,CAR,TE,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,7583,DEN,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,8112,ATL,WR,Active,Questionable,Arm,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,8121,NE,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,8148,DET,WR,Active,Questionable,Arm,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,8167,GB,WR,Active,,,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,9221,DET,RB,Active,Questionable,Ankle,,,sleeper_live
+2026-12-06T21:42:55Z,2026,13,9756,MIN,WR,Active,,,,,sleeper_live
