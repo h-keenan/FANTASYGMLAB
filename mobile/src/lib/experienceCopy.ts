@@ -84,7 +84,7 @@ export const BEGINNER_HELP = {
     "You'd send far more value than you get back, or the deal clearly hurts how your roster fits together.",
   verdictFair: "Value and roster fit come out roughly even, so either answer can be right.",
   analyzerValueBalance:
-    "The total value you receive minus the total value you send, using this league's player values. A positive number means you gain value.",
+    "The trade score: the value you receive minus the value you send, adjusted for injuries and for how the deal changes your lineup. A positive number means the deal helps you.",
   analyzerConfidence:
     "How clear-cut the verdict is, based on the size of the value gap and how much the deal helps or hurts your roster. A close call sits near the line between two verdicts. It isn't a prediction.",
 

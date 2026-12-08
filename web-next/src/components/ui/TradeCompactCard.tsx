@@ -32,6 +32,8 @@ export interface TradeCardAsset {
   onOpenPick?: () => void;
   /** Opt out of the tap, with the reason (a picker row that selects). */
   nonInteractive?: string;
+  /** Extra line under the card in the builder's sides (an injury timing chip). */
+  footer?: ReactNode;
 }
 
 /** One asset as a compact player card (avatar included, tap opens the sheet) or a pick row with the round pick avatar. Shared by the trade card and the builder. */

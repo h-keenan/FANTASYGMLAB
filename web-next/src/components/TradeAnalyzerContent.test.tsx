@@ -158,9 +158,18 @@ function addVia(side: "You send" | "You receive", ...names: string[]) {
   fireEvent.click(within(dialog).getByRole("button", { name: /^(Add \d+ to trade|Update trade|Done)/ }));
 }
 
+/** Open the Why / Risks rows (their full detail sits behind a tap). */
+function openFactRows() {
+  for (const id of ["verdict-why", "verdict-risks"]) {
+    const row = screen.queryByTestId(id);
+    const toggle = row?.querySelector('button[aria-expanded="false"]');
+    if (toggle) fireEvent.click(toggle);
+  }
+}
+
 /** The verdict's secondary blocks are CompactModules; open them all once the verdict is on screen. */
 async function openVerdictModules() {
-  await screen.findByText("Reviewed package");
+  await screen.findByTestId("verdict-hero");
   for (let pass = 0; pass < 2; pass += 1) {
     for (const b of document.querySelectorAll('button[aria-expanded="false"][aria-label$=". Expand"]')) fireEvent.click(b);
   }
@@ -297,17 +306,16 @@ describe("TradeAnalyzerContent", () => {
       expect.objectContaining({ sendPlayerIds: ["send-1"], receivePlayerIds: ["receive-1"] }),
     );
 
-    expect(await screen.findByText("Reviewed package")).toBeInTheDocument();
+    expect(await screen.findByTestId("verdict-hero")).toBeInTheDocument();
     await openVerdictModules();
-    expect(screen.getAllByText("ACCEPT").length).toBeGreaterThan(0);
+    openFactRows();
+    expect(screen.getByTestId("verdict-headline")).toHaveTextContent("You win on asset value");
+    expect(screen.getByTestId("verdict-action")).toHaveTextContent("Suggest: Accept");
 
-    // The exact bug fixed three times tonight: the give/receive matchup grid
-    // must declare `minmax(0,1fr)` columns, never shrink-to-fit/max-content.
-    const matchupGrid = document.querySelector('[class*="minmax(0,1fr)_1.5rem_minmax(0,1fr)"]');
-    expect(matchupGrid).not.toBeNull();
-
-    // Single value bar — never a second meter duplicating the same number.
-    expect(document.querySelectorAll(".lean-bar-track").length).toBe(1);
+    // No raw-market fairness bar or second "who wins" meter next to the verdict.
+    expect(document.querySelectorAll(".lean-bar-track").length).toBe(0);
+    expect(screen.queryByTestId("fairness-label")).toBeNull();
+    expect(screen.queryByText(/You (win|lose) by ~/)).toBeNull();
 
     expect(screen.getByRole("img", { name: "Confidence: High confidence" })).toBeInTheDocument();
     expect(screen.getAllByText("Minimal injury risk on either side.").length).toBeGreaterThan(0);
@@ -318,6 +326,109 @@ describe("TradeAnalyzerContent", () => {
       "href",
       expect.stringMatching(/^\/trade-finder\/league-1\?name=/),
     );
+  });
+
+  it("one verdict hero: the trade score, its build-up chips summing to it, three impact tiles, and no contradicting market bar", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({
+      ok: true,
+      verdict: {
+        ...VERDICT,
+        band: "COUNTER",
+        ui_verdict: "COUNTER",
+        tone: "counter",
+        value_summary: "Slightly against you",
+        counter_guidance: "Ask for a pick back. Then ask again.",
+        counter_action: { action: "ask_for", asset_type: "pick", label: "2027 2nd" } as never,
+        confidence_pct: 61,
+        confidence: "Moderate confidence",
+        alternate_packages: [],
+        value_delta: 1146,
+        trade_score: -310,
+        score_breakdown: { market: 1496, injury: -350, fit: -1456, total: -310 },
+        injury_lines: [
+          { player_id: "receive-1", name: "Their WR", side: "receive", status: "Out", estimated_weeks_out: 6, estimated_weeks_low: 4, estimated_weeks_high: 8, season_ending: false, unconfirmed: false, listed_value: 1100, healthy_value: 1450, availability_cost: 350 },
+        ],
+        lineup_model: {
+          trade_score: -310,
+          confidence_pct: 61,
+          confidence_label: "Moderate confidence",
+          explanation: "You lose lineup depth.",
+          posture: "retool",
+          weights: { now: 1, future: 1 },
+          weeks: { first: 8, last: 17, count: 10 },
+          points: { ros_before: 1, ros_after: 0, ros_delta: -14, per_week_delta: -1.4, this_week_delta: -3.1, future_delta: 0 },
+          worst_position: "TE",
+          pickup: null,
+          waiver_pool_used: false,
+          uncertainty: { sigma_points: 5, estimate_sigma_points: 4 },
+          win_now_delta: 0,
+          future_delta: 180,
+        },
+      },
+      reason: "",
+    });
+    renderPage();
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    await screen.findByTestId("verdict-hero");
+
+    expect(screen.getByTestId("verdict-headline")).toHaveTextContent("Slightly against you");
+    expect(screen.getByTestId("verdict-action")).toHaveTextContent("Suggest: Counter");
+    expect(screen.getByTestId("verdict-action")).toHaveTextContent("Ask for a pick back.");
+    // ONE number, the engine's trade score (not value_delta, which excludes injuries and posture).
+    expect(screen.getByTestId("verdict-score-line")).toHaveTextContent("\u2212310 trade score");
+    expect(screen.queryByText(/1,146/)).toBeNull();
+
+    // The chips add up to the score.
+    const chipValues = Array.from(document.querySelectorAll('[data-testid="score-buildup"] li')).map((li) => ({
+      key: li.querySelector("[data-chip]")?.getAttribute("data-chip"),
+      value: Number(li.getAttribute("data-chip-value")),
+    }));
+    expect(chipValues.map((c) => c.key)).toEqual(["market", "injury", "fit", "total"]);
+    const parts = chipValues.filter((c) => c.key !== "total").reduce((n, c) => n + c.value, 0);
+    expect(parts).toBe(chipValues.find((c) => c.key === "total")?.value);
+    expect(screen.getByTestId("score-chip-market")).toHaveTextContent("Market +1,496");
+    expect(screen.getByTestId("score-chip-fit")).toHaveTextContent("Roster fit \u22121,456");
+
+    // No market-only bar contradicting the verdict.
+    expect(screen.queryByTestId("fairness-label")).toBeNull();
+    expect(screen.queryByText(/You (win|lose) by ~/)).toBeNull();
+    expect(screen.queryByText("Value balance")).toBeNull();
+
+    // Three impact tiles from the lineup model.
+    expect(screen.getByTestId("impact-week")).toHaveTextContent("\u22123.1");
+    expect(screen.getByTestId("impact-ros")).toHaveTextContent("\u00b15 lineup pts");
+    expect(screen.getByTestId("impact-future")).toHaveTextContent("+180");
+
+    // Both sides are listed ONCE (the builder's cards), not again inside the verdict.
+    expect(screen.getAllByTestId("scale-asset")).toHaveLength(2);
+    expect(screen.getAllByText("You send")).toHaveLength(1);
+    expect(screen.getAllByText("You receive")).toHaveLength(1);
+
+    // The injury chip sits under the hurt player (once), Counter + Share are the actions.
+    expect(screen.getAllByTestId("injury-timing")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Counter" })).toBeInTheDocument();
+    expect(screen.getByTestId("verdict-actions")).toHaveTextContent("Share");
+  });
+
+  it("drops a build-up that does not add up to the score instead of showing a contradiction", async () => {
+    vi.mocked(api.postTradeAnalyzer).mockResolvedValue({
+      ok: true,
+      verdict: { ...VERDICT, trade_score: 650, score_breakdown: { market: 900, injury: 0, fit: -100, total: 650 } },
+      reason: "",
+    });
+    renderPage();
+    addVia("You send", "My RB");
+    addVia("You receive", "Their WR");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
+    });
+    await screen.findByTestId("verdict-hero");
+    expect(screen.queryByTestId("score-buildup")).toBeNull();
+    expect(screen.getByTestId("verdict-score-line")).toHaveTextContent("+650 trade score");
   });
 
   it("shows a lineup-hole warning and a direction-matched rationale heading (coridian_ 2026-10-27)", async () => {
@@ -352,6 +463,7 @@ describe("TradeAnalyzerContent", () => {
     });
 
     const warnings = await screen.findByTestId("lineup-warnings");
+    openFactRows();
     expect(warnings).toHaveTextContent("Leaves you without a startable RB in Week 8");
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(screen.getByText("Why it needs changes")).toBeInTheDocument();
@@ -407,13 +519,12 @@ describe("TradeAnalyzerContent", () => {
     expect(screen.getByTestId("lineup-pickup")).toHaveTextContent("Waiver pickup Waiver Runner recovers");
     expect(screen.getByTestId("lineup-split-now")).toHaveAttribute("data-delta", "down");
     expect(screen.getByTestId("lineup-split-future")).toHaveAttribute("data-delta", "up");
-    // Secondary copy sits behind a default-collapsed "Read more".
+    // Secondary copy sits behind the tap-to-open Why row; the one score is the hero's.
     expect(block).not.toHaveTextContent("Trade score");
-    const more = screen.getByTestId("verdict-read-more") as HTMLDetailsElement;
-    expect(more.open).toBe(false);
-    expect(more).toHaveTextContent("pick up Waiver Runner");
-    expect(more).toHaveTextContent("Trade score");
-    expect(screen.getByText("High confidence (93%)")).toBeInTheDocument();
+    openFactRows();
+    expect(screen.getByTestId("verdict-why")).toHaveTextContent("pick up Waiver Runner");
+    expect(screen.getByTestId("verdict-score-line")).toHaveTextContent("1,704");
+    expect(screen.getByTestId("verdict-risks")).toHaveTextContent("High confidence (93%)");
   });
 
   it("puts an OUT timing chip and the priced-in value cost under the injured asset's face", async () => {
@@ -447,7 +558,7 @@ describe("TradeAnalyzerContent", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
     });
-    await screen.findByText("Value balance");
+    await screen.findByTestId("verdict-hero");
     expect(screen.queryByTestId("injury-timing")).toBeNull();
     expect(screen.queryByTestId("lineup-surface")).toBeNull();
   });
@@ -501,10 +612,11 @@ describe("TradeAnalyzerContent", () => {
     });
 
     const chip = await screen.findByTestId("posture-chip");
+    openFactRows();
     expect(chip).toHaveTextContent("Contender");
     expect(chip).toHaveTextContent("#2 of 12, 4-2");
     expect(chip.querySelector("a")).toHaveAttribute("href", expect.stringContaining("/team-situation/"));
-    expect(screen.getByText("GOOD VALUE, COSTS YOUR LINEUP")).toBeInTheDocument();
+    expect(screen.getByTestId("verdict-why")).toHaveTextContent("GOOD VALUE, COSTS YOUR LINEUP");
     expect(screen.getByText("The trade-off")).toBeInTheDocument();
     expect(screen.queryByText("Why this works")).not.toBeInTheDocument();
   });
@@ -600,7 +712,8 @@ describe("TradeAnalyzerContent", () => {
         future_delta: 0,
       },
     });
-    await screen.findByTestId("verdict-read-more");
+    await screen.findByTestId("verdict-why");
+    openFactRows();
     expect(screen.getAllByText(new RegExp(sentence.replace(/\./g, "\\.").replace("/", "\\/"))).length).toBe(1);
   });
 
@@ -686,7 +799,7 @@ describe("TradeAnalyzerContent", () => {
       expect(screen.queryByText(/gone-player/)).not.toBeInTheDocument();
     });
 
-    it("shows both sides as scale cards with the live fairness meter and Send-style Analyze / Tweak actions", () => {
+    it("shows both sides as scale cards with no market-only fairness meter, and Send-style Analyze / Tweak actions", () => {
       render(
         <TradeAnalyzerContent
           leagueId="league-1"
@@ -703,7 +816,8 @@ describe("TradeAnalyzerContent", () => {
       expect(screen.getByTestId("scale-give")).toBeInTheDocument();
       expect(screen.getByTestId("scale-get")).toBeInTheDocument();
       expect(screen.getAllByTestId("player-avatar-slot").length).toBeGreaterThanOrEqual(2);
-      expect(screen.getByTestId("fairness-label").textContent).not.toMatch(/^Add /);
+      // The raw-market fairness bar is gone from the Analyzer: the verdict's one trade score is the only "who wins" number.
+      expect(screen.queryByTestId("fairness-label")).toBeNull();
       expect(screen.getByRole("button", { name: /^Analyze$/ })).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Tweak" })).toBeInTheDocument();
     });
@@ -821,7 +935,7 @@ describe("TradeAnalyzerContent", () => {
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: /^Analyze$/ }));
       });
-      await screen.findByText("Reviewed package");
+      await screen.findByTestId("verdict-hero");
     }
 
     async function analyzeAndShare() {

@@ -1,4 +1,4 @@
-import { bandColorVar, verdictColorVar } from "@/lib/verdictToneCss";
+import { bandColorVar } from "@/lib/verdictToneCss";
 import { mergeSearchMatches, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
 import type { OfferPrefill } from "@/lib/tradeOffer";
 import { bridgeNotice, resolveBridgeTrade, type BridgeTrade } from "@/lib/tradeBridge";
@@ -6,7 +6,6 @@ import { VerdictTrust } from "@/components/VerdictTrust";
 import type { VerdictAssumptions } from "@/lib/verdictTrust";
 import type { RosterOverflow } from "@/lib/api";
 import { RosterOverflowNote } from "@/components/SuggestedDrop";
-import { AccentCard } from "@/components/AccentCard";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Button, ButtonLink } from "@/components/Button";
 import { LimitWall } from "@/components/LimitWall";
@@ -45,8 +44,10 @@ import type { TradeCardAsset } from "@/components/ui/TradeCompactCard";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { Select } from "@/components/Input";
 import { selectedItems, type SheetItem } from "@/lib/tradeSheetPicker";
-import { LeanBarMeter } from "@/components/LeanBarMeter";
-import { TickNumber } from "@/components/TickNumber";
+import { TradeVerdictHero, ImpactTiles, FactRow } from "@/components/TradeVerdictHero";
+import { InjuryTimingNote } from "@/components/ui/InjuryTimingNote";
+import { injuryLineFor } from "@/lib/dataSurface";
+import { tradeScoreOf } from "@/lib/tradeVerdictHero";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { selectionPrimary } from "@/lib/bottomNav";
 import { usePillState } from "@/lib/useBottomPillContext";
@@ -141,13 +142,6 @@ interface OtherTeam {
   playerIds: Set<string>;
 }
 
-const TONE_COLOR: Record<TradeVerdict["tone"], string> = {
-  accept: verdictColorVar("accept"),
-  decline: verdictColorVar("decline"),
-  counter: "var(--color-accent)",
-  fair: "var(--color-text-secondary)",
-};
-
 /** Reusable 2-column (builder) / 3-column-with-FOR-divider (verdict review)
  * matchup grid — `minmax(0,1fr)` on every asset column, never max-content,
  * so a short side never lets the row shrink to its content width instead of
@@ -220,7 +214,7 @@ function ShareVerdictButton({
   const text =
     `${title}: ${verdict.ui_verdict} (${verdict.band})\n` +
     `You send: ${label(sendAssets)}\nYou get: ${label(receiveAssets)}\n` +
-    `Balance: ${formatTradeGain(verdict.value_delta)}` +
+    `Trade score: ${formatTradeGain(tradeScoreOf(verdict))}` +
     (cautionShareLine(verdict) ? `\n${cautionShareLine(verdict)}` : "");
 
   // Branded PNG (QR + "For <partner>") drawn in the browser from the
@@ -249,8 +243,8 @@ function ShareVerdictButton({
   });
 
   return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <Button variant="accentOutline" size="sm" onClick={share.onClick} disabled={share.busy} className="shrink-0">
+    <span className="inline-flex flex-col items-stretch gap-1">
+      <Button variant="secondary" fullWidth onClick={share.onClick} disabled={share.busy}>
         {copied ? "Copied!" : share.label("Share")}
       </Button>
       {share.status ? (
@@ -283,10 +277,7 @@ function VerdictCard({
   lens: string;
   cardTeams: AnalyzerCardTeams;
 }) {
-  const toneColor = TONE_COLOR[verdict.tone];
   const confidenceLvl = confidenceLevel(verdict.confidence);
-  const sendTotal = sendAssets.reduce((sum, asset) => sum + (asset.score ?? 0), 0);
-  const receiveTotal = receiveAssets.reduce((sum, asset) => sum + (asset.score ?? 0), 0);
   const alternatePackages = verdict.alternate_packages ?? [];
   const copy = useExperienceCopy();
   // The lineup sentence used to print twice (lineup explanation + rationale).
@@ -295,46 +286,55 @@ function VerdictCard({
   const summary = shortSummary(verdict.rationale || lineupExplanation);
   const rationaleRest = dropRepeatedSentences(verdict.rationale ?? "", [summary]);
   const lineupRest = dropRepeatedSentences(lineupExplanation, [summary, verdict.rationale ?? ""]);
-  const hasMore = Boolean(
-    rationaleRest || lineupRest || verdict.lineup_model || verdict.roster_summary || verdict.strategy_summary,
-  );
+
+  const hasCounter = Boolean(verdict.counter_action);
+  const weakest = verdict.lineup_model?.worst_position ?? "";
+  const riskLine = shortSummary(verdict.risk_summary ?? "");
+  const confidenceText = `${verdict.confidence}${verdict.confidence_pct != null ? ` (${Math.round(verdict.confidence_pct)}%)` : ""}`;
+  const whyLabel = verdict.rationale_label === "The trade-off" ? "Trade-off" : "Why";
 
   return (
-    <AccentCard accent="var(--color-accent)" as="section">
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="flex items-center">
-          <span
-            className="text-xs uppercase font-bold"
-            style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
+    <div className="flex flex-col gap-3" data-testid="verdict-body">
+      <ImpactTiles verdict={verdict} />
+
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        {summary ? (
+          <FactRow label={whyLabel} color="var(--color-information)" summary={summary} testId="verdict-why">
+            {verdict.band !== verdict.ui_verdict ? <strong>{verdict.band}</strong> : null}
+            {verdict.rationale_label ? <strong>{verdict.rationale_label}</strong> : null}
+            {rationaleRest ? <p className="m-0">{rationaleRest}</p> : null}
+            {lineupRest ? <p className="m-0">{lineupRest}</p> : null}
+            {verdict.roster_summary ? <p className="m-0"><strong>Roster impact:</strong> {verdict.roster_summary}</p> : null}
+            {verdict.strategy_summary ? <p className="m-0"><strong>Strategy fit:</strong> {verdict.strategy_summary}</p> : null}
+            {verdict.posture_note ? <p className="m-0">{verdict.posture_note}</p> : null}
+          </FactRow>
+        ) : null}
+        {riskLine || weakest || verdict.confidence ? (
+          <FactRow
+            label="Risks"
+            color="var(--color-warning)"
+            testId="verdict-risks"
+            summary={
+              <>
+                {riskLine}
+                {weakest ? <> {weakest} becomes your weakest spot.</> : null} {confidenceText}.
+              </>
+            }
           >
-            Reviewed package
-          </span>
-          <InfoMark label="this verdict" lines={[copy.verdictHelp(verdict.ui_verdict), copy.help("analyzerValueBalance")]} beginnerOnly />
-        </span>
-        <span className="flex items-center gap-2">
-          <span
-            className="inline-flex min-h-[var(--touch-target-min)] items-center px-3 text-sm font-black uppercase"
-            style={{ color: toneColor, borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${toneColor} 14%, transparent)` }}
-            data-testid="verdict-chip"
-          >
-            {verdict.ui_verdict}
-          </span>
-          <ShareVerdictButton
-            leagueId={leagueId}
-            partnerTeamName={partnerTeamName}
-            lens={lens}
-            verdict={verdict}
-            sendAssets={sendAssets}
-            receiveAssets={receiveAssets}
-            cardTeams={cardTeams}
-          />
-        </span>
+            {verdict.risk_summary ? <p className="m-0">{verdict.risk_summary}</p> : null}
+            <div className="flex items-center">
+              <ConfidenceMeter
+                label="Confidence"
+                value={verdict.confidence_pct != null ? `${verdict.confidence} (${Math.round(verdict.confidence_pct)}%)` : verdict.confidence}
+                level={LEVEL_SEGMENTS[confidenceLvl]}
+                color={levelColor(confidenceLvl)}
+              />
+              <InfoMark label="confidence" lines={[copy.help("analyzerConfidence")]} beginnerOnly />
+            </div>
+          </FactRow>
+        ) : null}
       </div>
-      {verdict.band !== verdict.ui_verdict ? (
-        <span className="text-xs font-bold self-start" style={{ color: "var(--color-text-secondary)" }}>
-          {verdict.band}
-        </span>
-      ) : null}
+
       {verdict.posture ? <PostureChip posture={verdict.posture} leagueId={leagueId} /> : null}
       {verdictCautions(verdict).map((caution) => (
         <div
@@ -353,18 +353,6 @@ function VerdictCard({
         </div>
       ))}
 
-      {/* Trade zone: the actual give/receive matchup, visually separated
-          from the analysis content below it via an elevated panel — the
-          same fix PR #1058 gave Streamlit's .toa-trade-zone after
-          coridian_'s "everything is pretty much just on the gray or
-          lighter gray background" flag. */}
-      <div
-        className="p-3"
-        style={{ background: "var(--color-surface-raised)", border: "var(--border-width-default) solid var(--color-border)" }}
-      >
-        <TradeMatchup sendAssets={sendAssets} receiveAssets={receiveAssets} injuryLines={verdict.injury_lines} />
-      </div>
-
       {(verdict.lineup_warnings ?? []).length > 0 ? (
         <ul className="flex flex-col gap-2" aria-label="Lineup warnings" data-testid="lineup-warnings">
           {(verdict.lineup_warnings ?? []).map((warning) => {
@@ -376,10 +364,10 @@ function VerdictCard({
                 className="flex flex-col gap-0.5 p-3"
                 style={{
                   background: "var(--color-warning-soft)",
-                  borderLeft: `4px solid ${critical ? "var(--color-danger)" : "var(--color-warning)"}`,
+                  borderLeft: "4px solid var(--color-warning)",
                 }}
               >
-                <span className="text-sm font-bold" style={{ color: critical ? "var(--color-danger)" : "var(--color-text-primary)" }}>
+                <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
                   {warning.headline}
                 </span>
                 <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
@@ -391,21 +379,21 @@ function VerdictCard({
         </ul>
       ) : null}
 
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-baseline gap-2">
-          <span
-            className="text-xs uppercase font-bold"
-            style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
-          >
-            Value balance
-          </span>
-          <span className="text-2xl font-black" style={{ color: "var(--color-text-primary)", fontVariantNumeric: "tabular-nums" }}>
-            <TickNumber value={verdict.value_delta} format={(n) => formatTradeGain(n)} />
-          </span>
-        </div>
-        {/* Single value bar — never duplicated alongside a second meter for
-            the same number (PR #1057 removed Streamlit's own duplicate). */}
-        <LeanBarMeter sendScore={sendTotal} receiveScore={receiveTotal} />
+      <div className="grid grid-flow-col auto-cols-fr items-stretch gap-2" data-testid="verdict-actions">
+        {hasCounter ? (
+          <Button fullWidth onClick={onBuildCounter}>
+            Counter
+          </Button>
+        ) : null}
+        <ShareVerdictButton
+          leagueId={leagueId}
+          partnerTeamName={partnerTeamName}
+          lens={lens}
+          verdict={verdict}
+          sendAssets={sendAssets}
+          receiveAssets={receiveAssets}
+          cardTeams={cardTeams}
+        />
       </div>
 
       <CompactModule
@@ -450,14 +438,6 @@ function VerdictCard({
 
       <TradeOddsEffect leagueId={leagueId} send={sendAssets} receive={receiveAssets} lens={lens} />
       </CompactModule>
-
-      {summary ? (
-        <InsightRow color="var(--color-information)" label={verdict.rationale_label || "Why this works"} icon={<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z" />}>
-          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {summary}
-          </p>
-        </InsightRow>
-      ) : null}
 
       <CompactModule
         id="analyzer.counter"
@@ -516,7 +496,7 @@ function VerdictCard({
               ) : null}
               <TradeMatchup sendAssets={pkg.send_assets} receiveAssets={pkg.receive_assets} />
               <p className="text-xs mt-2" style={{ color: "var(--color-text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                Value balance {formatTradeGain(pkg.value_delta)}
+                Trade score {formatTradeGain(pkg.trade_score ?? pkg.value_delta)}
               </p>
             </div>
           ))}
@@ -527,64 +507,6 @@ function VerdictCard({
         </p>
       ) : null}
       </CompactModule>
-
-      <CompactModule
-        id="analyzer.confidence"
-        title="Confidence and risk"
-        persist={false}
-        parts={[
-          { key: "c", text: `${verdict.confidence}${verdict.confidence_pct != null ? ` (${Math.round(verdict.confidence_pct)}%)` : ""} confidence`, strong: true },
-          verdict.risk_summary ? { key: "r", text: shortSummary(verdict.risk_summary), tone: "warning" } : null,
-        ]}
-      >
-      <div className="flex items-center">
-        <ConfidenceMeter
-          label="Confidence"
-          value={verdict.confidence_pct != null ? `${verdict.confidence} (${Math.round(verdict.confidence_pct)}%)` : verdict.confidence}
-          level={LEVEL_SEGMENTS[confidenceLvl]}
-          color={levelColor(confidenceLvl)}
-        />
-        <InfoMark label="confidence" lines={[copy.help("analyzerConfidence")]} beginnerOnly />
-      </div>
-
-      {verdict.risk_summary ? (
-        <InsightRow color="var(--color-warning)" label="Risk" icon={<path d="M12 4l9 16H3L12 4zM12 10v4M12 17h.01" />}>
-          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {verdict.risk_summary}
-          </p>
-        </InsightRow>
-      ) : null}
-      </CompactModule>
-
-      {hasMore ? (
-        <details data-testid="verdict-read-more">
-          <summary
-            className="cursor-pointer text-xs uppercase font-bold"
-            style={{ color: "var(--color-text-muted)" }}
-          >
-            Read more
-          </summary>
-          <div className="flex flex-col gap-2 pt-2 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {rationaleRest ? <p>{rationaleRest}</p> : null}
-            {lineupRest ? <p>{lineupRest}</p> : null}
-            {verdict.lineup_model ? (
-              <p className="text-xs" style={{ color: "var(--color-text-muted)", fontVariantNumeric: "tabular-nums" }}>
-                Trade score {formatTradeGain(verdict.lineup_model.trade_score)} = value balance plus lineup points under your posture.
-              </p>
-            ) : null}
-            {verdict.roster_summary ? (
-              <p>
-                <strong>Roster impact:</strong> {verdict.roster_summary}
-              </p>
-            ) : null}
-            {verdict.strategy_summary ? (
-              <p>
-                <strong>Strategy fit:</strong> {verdict.strategy_summary}
-              </p>
-            ) : null}
-          </div>
-        </details>
-      ) : null}
 
       <ShareToCommunityToggle
         key={[...sendAssets, ...receiveAssets].map((a) => a.player_id || a.label || a.name).join("|") + verdict.band}
@@ -598,7 +520,7 @@ function VerdictCard({
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         Reply to your partner directly — no in-app accept.
       </p>
-    </AccentCard>
+    </div>
   );
 }
 
@@ -709,6 +631,7 @@ export function TradeAnalyzerContent({
   const [sheetSide, setSheetSide] = useState<"send" | "receive" | null>(null);
   const [sheetSearch, setSheetSearch] = useState("");
   const { openPlayer } = usePlayerQuickView();
+  const copy = useExperienceCopy();
   const [selectedTeamId, setSelectedTeamId] = useState(ALL_TEAMS_ID);
   const [analyzing, setAnalyzing] = useState(false);
   const { barPresent } = usePillState();
@@ -1000,6 +923,10 @@ export function TradeAnalyzerContent({
     value: p.score,
     ovr: p.overall_rating ?? null,
     onOpen: () => openPlayer({ ...p, leagueId, leagueName, sourceLabel: "Trade Analyzer" }),
+    footer: verdict && !quickMode ? (() => {
+      const line = injuryLineFor(verdict.injury_lines, p.player_id);
+      return line ? <InjuryTimingNote line={line} /> : undefined;
+    })() : undefined,
   });
   // Same short pick label and projection line the Ideas cards use ("2027 2nd", "proj. 2.05 · Owner's pick").
   const scalePick = (p: DraftPickAsset): TradeCardAsset => ({
@@ -1058,7 +985,17 @@ export function TradeAnalyzerContent({
         </label>
       ) : null}
 
+      {verdict && !quickMode ? (
+        <TradeVerdictHero
+          verdict={verdict}
+          headerExtra={
+            <InfoMark label="this verdict" lines={[copy.verdictHelp(verdict.ui_verdict), copy.help("analyzerValueBalance")]} beginnerOnly />
+          }
+        />
+      ) : null}
+
       <TradeScale
+        hideMeter={!quickMode}
         giveLabel="You send"
         getLabel="You receive"
         give={sendScaleAssets}

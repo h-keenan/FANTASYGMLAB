@@ -70,6 +70,23 @@ def _safe_text(value: Any, default: str = "") -> str:
     return str(value)
 
 
+def build_score_breakdown(*, trade_score: int, market: int, injury: int) -> dict[str, int]:
+    """The trade score as a sum the UI can show: Market + Injury + Roster fit = Total.
+
+    ``market`` is the listed asset-value delta (receive minus send), ``injury``
+    the availability cost the engine priced for injured assets (the same
+    "-350 injury" shown under each hurt player: a hurt player you receive
+    subtracts, one you send adds). ``fit`` is everything else the engine layered on
+    (redundancy, consolidation, lineup-points model, posture) as the exact
+    remainder, so the three parts always add up to ``total``.
+    """
+
+    total = int(trade_score)
+    market = int(market)
+    injury = int(injury)
+    return {"market": market, "injury": injury, "fit": total - market - injury, "total": total}
+
+
 def _model_risk_summary(lineup_model: dict, injury_lines, window) -> str:
     """Risk text from the lineup model's own numbers: who is estimated out and
     for how long, what stays open, and how wide the outcome range is."""
@@ -1193,6 +1210,13 @@ def evaluate_trade_analyzer_fit(
         "posture_note": posture_note,
         "confidence_pct": (lineup_model or {}).get("confidence_pct"),
         "raw_value_delta": raw_value_delta,
+        "score_breakdown": build_score_breakdown(
+            trade_score=trade_score,
+            market=raw_value_delta,
+            injury=int(
+                sum(line.cost for line in send_injury_lines) - sum(line.cost for line in receive_injury_lines)
+            ),
+        ),
         "value_adjustments": {
             "injury": injury_value_adjustment,
             "consolidation": consolidation_adjustment,
