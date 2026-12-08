@@ -1,4 +1,4 @@
-import { bandColor, verdictColor } from '../lib/verdictToneTheme';
+import { bandColor } from '../lib/verdictToneTheme';
 import { TRADE_SIDE_LABEL } from '../lib/tradeSideLabels';
 import ExchangeSide from '../components/ExchangeSide';
 import InjuryTimingNote from '../components/InjuryTimingNote';
@@ -20,7 +20,6 @@ import {
 import PressableScale from '../components/PressableScale';
 import PostureChip from '../components/PostureChip';
 import AppText from '../components/AppText';
-import ToneBadge, { withAlpha } from '../components/ToneBadge';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import Button from '../components/Button';
@@ -28,9 +27,7 @@ import LimitWall from '../components/LimitWall';
 import { limitWallForReason, type LimitWallModel } from '../lib/limitWall';
 import { useAuth } from '../context/AuthContext';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Ionicons } from '@expo/vector-icons';
 
-import AnimatedCard from '../components/AnimatedCard';
 import { SkeletonPage } from '../components/Skeleton';
 import GridBackground from '../components/GridBackground';
 import InfoMark from '../components/InfoMark';
@@ -50,7 +47,7 @@ import type { VerdictAssumptions } from '../lib/verdictTrust';
 import type { RosterOverflow } from '../lib/api';
 import { fetchMissingPlayersById, mergeSearchMatches, useLeaguePlayerSearch } from '../lib/leaguePlayerSearch';
 import { RosterOverflowNote } from '../components/SuggestedDrop';
-import TradeValueHero from '../components/TradeValueHero';
+import { TradeVerdictHero, ImpactTiles, FactRow } from '../components/TradeVerdictHero';
 import {
   api,
   type DraftPickAsset,
@@ -83,7 +80,7 @@ import type { MultiTransfer } from '../lib/multiTeamTrade';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import ValuesCredit from '../components/ValuesCredit';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
 
@@ -110,20 +107,6 @@ interface Props {
 }
 type Side = 'send' | 'receive';
 
-
-function toneColors(colors: ThemeColors): Record<TradeVerdict['tone'], string> {
-  return {
-    // The verdict WORD (ACCEPT / DECLINE chip) takes its colour from the shared verdict map.
-    accept: verdictColor(colors, 'accept'),
-    decline: verdictColor(colors, 'decline'),
-    counter: colors.accent,
-    fair: colors.textSecondary,
-    // Never actually produced here — Trade Analyzer only ever renders a
-    // real accept/decline/counter/fair verdict, never Trade Hub's 'idea'
-    // tone — included only so this stays a valid Record<TradeVerdict['tone'], ...>.
-    idea: colors.accent,
-  };
-}
 
 // modules/trade_offer_analyzer.py's only three confidence strings — mapped
 // to a ring fill so "how sure is the model" reads as a glanceable number
@@ -209,6 +192,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   const [sheetSide, setSheetSide] = useState<Side | null>(null);
   const [sheetSearch, setSheetSearch] = useState('');
   const { openPlayer: openQuickView } = usePlayerQuickView();
+  const copy = useExperienceCopy();
   // Quick Compare: an instant, client-side players-only value readout that
   // folds in what used to be the standalone Trade Calculator screen. Picks
   // never supported Trade Calculator, so they're force-excluded below.
@@ -651,7 +635,25 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
         </View>
       ) : null}
 
+      {verdict && !quickMode && !multiMode ? (
+        <TradeVerdictHero
+          verdict={verdict}
+          headerExtra={
+            <InfoMark
+              label="this verdict"
+              beginnerOnly
+              lines={[
+                copy.verdictHelp(verdict.ui_verdict),
+                copy.help('analyzerValueBalance') && `Trade score: ${copy.help('analyzerValueBalance')}`,
+                copy.help('analyzerConfidence') && `Confidence: ${copy.help('analyzerConfidence')}`,
+              ]}
+            />
+          }
+        />
+      ) : null}
+
       <TradeScale
+        hideMeter={!quickMode}
         giveLabel={TRADE_SIDE_LABEL.send}
         getLabel={TRADE_SIDE_LABEL.receive}
         give={sendScaleAssets}
@@ -846,33 +848,6 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
   );
 }
 
-function VerdictSection({
-  icon,
-  label,
-  text,
-  color,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  label: string;
-  text: string;
-  color: string;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  if (!text) return null;
-  return (
-    <View style={styles.verdictSection}>
-      <View style={[styles.verdictGlyph, { backgroundColor: withAlpha(color, 0.15) }]}>
-        <Ionicons name={icon} size={16} color={color} />
-      </View>
-      <View style={styles.verdictSectionBody}>
-        <ToneBadge label={label} color={color} />
-        <AppText style={styles.verdictText}>{text}</AppText>
-      </View>
-    </View>
-  );
-}
-
 function toShareAssets(players: RankedPlayer[], picks: DraftPickAsset[]): SharedTradeAssetInput[] {
   return [
     ...players.map((p): SharedTradeAssetInput => ({
@@ -907,11 +882,8 @@ function VerdictCard({
   onBuildCounter: () => void;
 }) {
   const { colors } = useThemeMode();
-  const copy = useExperienceCopy();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [shareOpen, setShareOpen] = useState(false);
-  const [readMore, setReadMore] = useState(false);
-  const toneColor = toneColors(colors)[verdict.tone];
   // The card itself stays neutral: semantic colour is only on the verdict chip, never a red border or glow.
   const cardAccent = colors.accent;
   // The lineup sentence used to print twice (lineup explanation + rationale).
@@ -921,64 +893,46 @@ function VerdictCard({
   const rationaleRest = dropRepeatedSentences(verdict.rationale ?? '', [summary]);
   const lineupRest = dropRepeatedSentences(lineupExplanation, [summary, verdict.rationale ?? '']);
   const alternatePackages = verdict.alternate_packages ?? [];
-  // trade_offer_analyzer.py's decide_offer_verdict already separates a
-  // routine ACCEPT/DECLINE from a genuinely lopsided one into its own named
-  // band (VERDICT_SMASH_ACCEPT / VERDICT_HARD_DECLINE) — that split only
-  // fires at the value/fit extremes _VALUE_SMASH / _VALUE_HARD, well beyond
-  // a normal accept/decline gap. Reusing that existing band string here
-  // (rather than re-deriving a client-side value-delta threshold) is what
-  // coridian_ asked for after a 2-for-nothing trade came back as a plain
-  // "HARD DECLINE, 90% confidence" card indistinguishable from a mild
-  // decline: "we need a custom screens for things like this ... when it's
-  // absolutely lopsided."
-  const isExtreme = verdict.band === 'HARD DECLINE' || verdict.band === 'SMASH ACCEPT';
+  const weakest = verdict.lineup_model?.worst_position ?? '';
+  const riskLine = shortSummary(verdict.risk_summary ?? '');
+  const confidenceText = `${verdict.confidence}${verdict.confidence_pct != null ? ` (${Math.round(verdict.confidence_pct)}%)` : ''}`;
+  const whyLabel = verdict.rationale_label === 'The trade-off' ? 'Trade-off' : 'Why';
   // Recorded alongside the share so the quiet Trade Outcomes result sweep
   // can re-value these same players under the same lens later.
   const { lens } = useValuationLens(leagueId);
 
   return (
-    <AnimatedCard
-      style={StyleSheet.flatten([
-        styles.verdictCard,
-        { borderLeftColor: cardAccent },
-        isExtreme && styles.verdictCardExtreme,
-      ])}
-      // `glow` is this app's existing "the one card on screen that matters"
-      // treatment (Dashboard's Top Priority card) — reused as-is instead of
-      // inventing a second emphasis language, tinted to the verdict's own
-      // tone so an extreme accept glows success-green and an extreme decline
-      // glows danger-red.
-      glow={isExtreme}
-      glowColor={cardAccent}
-    >
-      {isExtreme ? (
-        <View style={[styles.extremeEyebrowRow, { backgroundColor: toneColor }]}>
-          <Ionicons name="alert-circle" size={13} color={colors.onAccent} />
-          <AppText style={styles.extremeEyebrowText}>
-            {verdict.tone === 'accept' ? 'Extremely Lopsided In Your Favor' : 'Extremely Lopsided Against You'}
-          </AppText>
-        </View>
+    <View style={styles.verdictBody} testID="verdict-body">
+      <ImpactTiles verdict={verdict} />
+
+      {summary ? (
+        <FactRow label={whyLabel} color={colors.accent} summary={summary} testID="verdict-why">
+          {verdict.band !== verdict.ui_verdict ? <AppText style={styles.verdictText}>{verdict.band}</AppText> : null}
+          {verdict.rationale_label ? <AppText style={styles.verdictText}>{verdict.rationale_label}</AppText> : null}
+          {rationaleRest ? <AppText style={styles.verdictText}>{rationaleRest}</AppText> : null}
+          {lineupRest ? <AppText style={styles.lineupWarningDetail}>{lineupRest}</AppText> : null}
+          {verdict.roster_summary ? <AppText style={styles.verdictText}>{`Roster impact: ${verdict.roster_summary}`}</AppText> : null}
+          {verdict.strategy_summary ? <AppText style={styles.verdictText}>{`Strategy fit: ${verdict.strategy_summary}`}</AppText> : null}
+          {verdict.posture_note ? <AppText style={styles.verdictText}>{verdict.posture_note}</AppText> : null}
+        </FactRow>
       ) : null}
-      <View style={styles.verdictHeaderRow}>
-        <View style={styles.verdictBandGroup}>
-          <AppText style={[styles.verdictBand, isExtreme && styles.verdictBandExtreme, { color: toneColor }]}>
-            {verdict.band}
-          </AppText>
-          <InfoMark
-            label="this verdict"
-            beginnerOnly
-            lines={[
-              copy.verdictHelp(verdict.ui_verdict),
-              copy.help('analyzerValueBalance') && `Value balance: ${copy.help('analyzerValueBalance')}`,
-              copy.help('analyzerConfidence') && `Confidence: ${copy.help('analyzerConfidence')}`,
-            ]}
+      {riskLine || weakest || verdict.confidence ? (
+        <FactRow
+          label="Risks"
+          color={colors.warning}
+          testID="verdict-risks"
+          summary={`${riskLine}${weakest ? ` ${weakest} becomes your weakest spot.` : ''} ${confidenceText}.`.trim()}
+        >
+          {verdict.risk_summary ? <AppText style={styles.verdictText}>{verdict.risk_summary}</AppText> : null}
+          <MeterRow
+            label="CONFIDENCE"
+            value={verdict.confidence_pct != null ? `${verdict.confidence} (${Math.round(verdict.confidence_pct)}%)` : verdict.confidence}
+            level={confidenceLevel(verdict)}
+            color={cardAccent}
           />
-        </View>
-        <PressableScale accessibilityRole="button" style={styles.shareButton} onPress={() => setShareOpen(true)} hitSlop={8}>
-          <Ionicons name="share-outline" size={16} color={colors.textSecondary} />
-          <AppText style={styles.shareButtonText}>Share</AppText>
-        </PressableScale>
-      </View>
+        </FactRow>
+      ) : null}
+
       {verdict.posture ? <PostureChip posture={verdict.posture} /> : null}
       {verdictCautions(verdict).map((caution) => (
         <View
@@ -991,43 +945,28 @@ function VerdictCard({
           <AppText style={styles.lineupWarningDetail}>{cautionDetail(caution, verdict.band)}</AppText>
         </View>
       ))}
-
-      {/* Quick visual: the same big color-coded value-change number the share
-          PNG leads with, so the verdict reads at a glance without tapping
-          Share. Rationale moved below the strip — it was cramped into the
-          remaining width beside the ring before. */}
-      <View style={styles.verdictHeroRow}>
-        <TradeValueHero delta={verdict.value_delta} size="lg" style={styles.verdictValueHero} />
-        <View style={styles.verdictMeter}>
-          <MeterRow
-            label="CONFIDENCE"
-            value={verdict.confidence_pct != null ? `${verdict.confidence} (${Math.round(verdict.confidence_pct)}%)` : verdict.confidence}
-            level={confidenceLevel(verdict)}
-            color={cardAccent}
-          />
-        </View>
-      </View>
-      {/* Same "who's winning" shape-reinforcement TradeValueBar gives Trade
-          Hub's cards, applied to the verdict's own value_delta so the two
-          surfaces agree on what a value edge looks like. */}
-      <TradeValueBar delta={verdict.value_delta} style={styles.verdictValueBar} />
       {(verdict.lineup_warnings ?? []).map((warning) => (
         <View
           key={`${warning.code}-${warning.position}`}
           accessibilityRole={warning.severity === 'critical' ? 'alert' : undefined}
-          style={[
-            styles.lineupWarning,
-            { borderLeftColor: warning.severity === 'critical' ? colors.danger : colors.warning },
-          ]}
+          style={[styles.lineupWarning, { borderLeftColor: colors.warning }]}
         >
-          <AppText
-            style={[styles.lineupWarningHeadline, warning.severity === 'critical' && { color: colors.danger }]}
-          >
-            {warning.headline}
-          </AppText>
+          <AppText style={styles.lineupWarningHeadline}>{warning.headline}</AppText>
           <AppText style={styles.lineupWarningDetail}>{warning.detail}</AppText>
         </View>
       ))}
+
+      <View style={styles.verdictActions} testID="verdict-actions">
+        {verdict.counter_action ? (
+          <View style={styles.verdictAction}>
+            <Button label="Counter" onPress={onBuildCounter} />
+          </View>
+        ) : null}
+        <View style={styles.verdictAction}>
+          <Button label="Share" variant="secondary" onPress={() => setShareOpen(true)} />
+        </View>
+      </View>
+
       {verdict.lineup_model ? (
         <View testID="lineup-model" style={styles.lineupModel}>
           <AppText style={styles.lineupModelLabel}>LINEUP IMPACT</AppText>
@@ -1051,14 +990,6 @@ function VerdictCard({
         receive={receiveIds}
         hasPicks={sendPicks.length > 0 || receivePicks.length > 0}
       />
-      {summary ? (
-        <VerdictSection
-          icon="bulb-outline"
-          label={verdict.rationale_label || 'Why this works'}
-          text={summary}
-          color={colors.accent}
-        />
-      ) : null}
       {alternatePackages.length > 0 ? (
         <View testID="alternate-packages" style={styles.lineupModel}>
           <AppText style={styles.lineupModelLabel}>
@@ -1072,7 +1003,7 @@ function VerdictCard({
               {pkg.why ? <AppText style={styles.lineupWarningDetail}>{pkg.why}</AppText> : null}
               <ExchangeSide side="send" assets={pkg.send_assets} />
               <ExchangeSide side="get" assets={pkg.receive_assets} />
-              <AppText style={styles.lineupModelFootnote}>Value balance {formatTradeGain(pkg.value_delta)}</AppText>
+              <AppText style={styles.lineupModelFootnote}>Trade score {formatTradeGain(pkg.trade_score ?? pkg.value_delta)}</AppText>
             </View>
           ))}
         </View>
@@ -1081,46 +1012,6 @@ function VerdictCard({
           {verdict.counter_search.message || 'No better package found.'}
         </AppText>
       ) : null}
-      {verdict.counter_action ? (
-        <PressableScale accessibilityRole="button" style={styles.counterButton} onPress={onBuildCounter}>
-          <Ionicons name="swap-horizontal" size={16} color={colors.accent} />
-          <AppText style={styles.counterButtonText}>Build the counter</AppText>
-        </PressableScale>
-      ) : null}
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ expanded: readMore }}
-        testID="verdict-read-more"
-        onPress={() => setReadMore((v) => !v)}
-        hitSlop={8}
-      >
-        <AppText style={styles.lineupModelLabel}>{readMore ? 'READ LESS' : 'READ MORE'}</AppText>
-      </PressableScale>
-      {readMore ? (
-        <>
-          {rationaleRest ? <AppText style={[styles.verdictText, styles.verdictRationale]}>{rationaleRest}</AppText> : null}
-          {lineupRest ? <AppText style={styles.lineupWarningDetail}>{lineupRest}</AppText> : null}
-          {verdict.lineup_model ? (
-            <AppText style={styles.lineupModelFootnote}>
-              Trade score {formatTradeGain(verdict.lineup_model.trade_score)} = value balance plus lineup points under
-              your posture.
-            </AppText>
-          ) : null}
-          <VerdictSection icon="cash-outline" label="Value" text={verdict.value_summary} color={cardAccent} />
-          <VerdictSection icon="people-outline" label="Roster fit" text={verdict.roster_summary} color={cardAccent} />
-          <VerdictSection icon="compass-outline" label="Strategy fit" text={verdict.strategy_summary} color={cardAccent} />
-          <VerdictSection icon="warning-outline" label="Risk" text={verdict.risk_summary} color={bandColor(colors, 'caution')} />
-          {verdict.counter_guidance ? (
-            <VerdictSection
-              icon="arrow-forward"
-              label="Next move"
-              text={verdict.counter_guidance}
-              color={colors.accent}
-            />
-          ) : null}
-        </>
-      ) : null}
-
       <ShareToCommunityToggle
         key={[...sendIds, ...receiveIds].map((p) => p.player_id).join('|') + [...sendPicks, ...receivePicks].map((p) => p.pick_id).join('|') + verdict.band}
         verdict={verdict}
@@ -1144,7 +1035,7 @@ function VerdictCard({
         receivePlayers={receiveIds}
         valuationLens={lens}
       />
-    </AnimatedCard>
+    </View>
   );
 }
 
@@ -1161,6 +1052,9 @@ function VerdictCard({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     verdictBandGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
+    verdictBody: { gap: spacing.sm, marginBottom: spacing.md },
+    verdictActions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
+    verdictAction: { flex: 1, minWidth: 0 },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent', padding: spacing.lg },
   center: {

@@ -2151,6 +2151,8 @@ export interface TradeVerdict {
   cautions?: TradeCaution[];
   /** Estimated timing and priced-in cost for each injured asset in the package (modules/trade_analyzer_fit.py `injury_lines`). Additive; empty when nobody is hurt. */
   injury_lines?: TradeInjuryLine[];
+  /** How the one score is built: Market + Injury + Roster fit = total (modules/trade_analyzer_fit.py `build_score_breakdown`). Additive; absent on older servers. */
+  score_breakdown?: { market: number; injury: number; fit: number; total: number } | null;
   // Real counter packages (modules/trade_offer_analyzer.py), verbatim.
   alternate_packages?: TradeAlternatePackage[];
   // Outcome of the counter search; 'none' = nothing better exists.

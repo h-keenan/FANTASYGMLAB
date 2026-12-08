@@ -48,6 +48,7 @@ function Column({
           <div className="flex min-w-0 items-center gap-1" data-testid="scale-asset">
             <div className="min-w-0 flex-1">
               <TradeAssetCard asset={a} mode={mode} stacked />
+              {a.footer}
             </div>
             {editing && onRemove ? (
               <button type="button" aria-label={`Remove ${a.player?.name ?? a.pickLabel ?? "asset"}`} onClick={() => onRemove(side, a.key)} className="inline-flex shrink-0 items-center justify-center text-base font-bold" style={{ width: 32, minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }}>
@@ -105,6 +106,7 @@ export function TradeScale({
   footer,
   buildingAction,
   testId = "trade-scale",
+  hideMeter = false,
 }: {
   give: TradeCardAsset[];
   get: TradeCardAsset[];
@@ -131,6 +133,8 @@ export function TradeScale({
   /** Shown while the offer is still being built (one side empty), e.g. the Analyzer's one-sided "Analyze" button. */
   buildingAction?: ReactNode;
   testId?: string;
+  /** Skip the market-only fairness meter (the Analyzer shows the verdict's one trade score instead, so two "who wins" numbers never disagree). */
+  hideMeter?: boolean;
 }) {
   const [tweaking, setTweaking] = useState(false);
   const phase = tradeScalePhase({ giveCount: give.length, getCount: get.length, tweaking });
@@ -145,10 +149,12 @@ export function TradeScale({
         <Column side="give" label={giveLabel} assets={give} mode={mode} max={max} editing={editing} addHint={addHint?.give} onAdd={onAdd} onRemove={onRemove} />
         <Column side="get" label={getLabel} assets={get} mode={mode} max={max} editing={editing} addHint={addHint?.get} onAdd={onAdd} onRemove={onRemove} />
       </div>
-      <div className="glass-surface flex flex-col gap-1 p-2" style={{ borderRadius: "var(--radius-panel)" }}>
-        <FairnessMeterRow meter={shown} />
-        {footer}
-      </div>
+      {hideMeter && !footer ? null : (
+        <div className="glass-surface flex flex-col gap-1 p-2" style={{ borderRadius: "var(--radius-panel)" }}>
+          {hideMeter ? null : <FairnessMeterRow meter={shown} />}
+          {footer}
+        </div>
+      )}
       {(phase === "building" || phase === "empty") && buildingAction ? <div className="flex flex-col gap-2" data-testid="scale-building-action">{buildingAction}</div> : null}
       {phase === "review" || phase === "tweak" ? (
         <div className="enter-rise flex flex-col gap-2" key={phase} data-testid="scale-actions">

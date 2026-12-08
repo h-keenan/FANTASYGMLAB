@@ -79,7 +79,7 @@ function Column({ side, label, assets, mode, max, editing, addHint, onAdd, onRem
  */
 export default function TradeScale({
   give, get, mode = 'desk', giveLabel = 'You send', getLabel = 'You get', max, meter, netValue, addHint, onAdd, onRemove,
-  verdict, onSend, canSend = true, sending = false, sendLabel = 'Send offer', footer, buildingAction, testID = 'trade-scale',
+  verdict, onSend, canSend = true, sending = false, sendLabel = 'Send offer', footer, buildingAction, testID = 'trade-scale', hideMeter = false,
 }: {
   give: TradeCardAsset[];
   get: TradeCardAsset[];
@@ -100,6 +100,8 @@ export default function TradeScale({
   footer?: ReactNode;
   buildingAction?: ReactNode;
   testID?: string;
+  /** Skip the market-only fairness meter (the Analyzer shows the verdict's one trade score instead). */
+  hideMeter?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -117,10 +119,12 @@ export default function TradeScale({
         <Column side="give" label={giveLabel} assets={give} mode={mode} max={max} editing={editing} addHint={addHint?.give} onAdd={onAdd} onRemove={onRemove} styles={styles} colors={colors} />
         <Column side="get" label={getLabel} assets={get} mode={mode} max={max} editing={editing} addHint={addHint?.get} onAdd={onAdd} onRemove={onRemove} styles={styles} colors={colors} />
       </View>
-      <View style={styles.meterCard}>
-        <FairnessMeterRow meter={shown} />
-        {footer}
-      </View>
+      {hideMeter && !footer ? null : (
+        <View style={styles.meterCard}>
+          {hideMeter ? null : <FairnessMeterRow meter={shown} />}
+          {footer}
+        </View>
+      )}
       {(phase === 'building' || phase === 'empty') && buildingAction ? <View style={{ gap: spacing.sm }} testID="scale-building-action">{buildingAction}</View> : null}
       {phase === 'review' || phase === 'tweak' ? (
         <MotionIn key={phase}>

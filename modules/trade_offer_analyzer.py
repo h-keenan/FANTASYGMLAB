@@ -107,6 +107,10 @@ class OfferVerdict:
     # and the availability cost priced in. Additive; empty when nobody in the
     # package is injured.
     injury_lines: tuple[dict[str, Any], ...] = ()
+    # How trade_score is built: {market, injury, fit, total}; the three parts
+    # sum exactly to total (modules.trade_analyzer_fit.build_score_breakdown).
+    # None when the fit engine did not run.
+    score_breakdown: dict[str, int] | None = None
 
     def to_public_dict(self) -> dict[str, Any]:
         return {
@@ -136,6 +140,7 @@ class OfferVerdict:
             "score_band": self.score_band or self.band,
             "cautions": [dict(c) for c in self.cautions],
             "injury_lines": [dict(line) for line in self.injury_lines],
+            "score_breakdown": dict(self.score_breakdown) if self.score_breakdown else None,
         }
 
     def with_alternate_packages(
@@ -953,6 +958,9 @@ def decide_offer_verdict(
         cautions=tuple(cautions),
         injury_lines=tuple(
             dict(line) for line in (fit.get("injury_lines") or ()) if isinstance(line, Mapping) and line.get("player_id")
+        ),
+        score_breakdown=(
+            dict(fit["score_breakdown"]) if isinstance(fit.get("score_breakdown"), Mapping) else None
         ),
     )
 

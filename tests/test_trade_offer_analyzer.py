@@ -684,3 +684,15 @@ def test_offer_verdict_injury_lines_empty_without_injuries_and_drop_malformed():
     fit["injury_lines"] = ["junk", {"name": "no id"}, _injury_line()]
     kept = toa.decide_offer_verdict(fit, send_assets=[], receive_assets=[]).to_public_dict()["injury_lines"]
     assert [line["player_id"] for line in kept] == ["p1"]
+
+
+def test_offer_verdict_public_dict_exposes_score_breakdown_that_sums_to_trade_score():
+    fit = _fit(
+        value_delta=-310,
+        components={"value": -1, "lineup": 0, "needs": 0, "age": 0, "draft": 0, "strategy": 0, "injury": 0},
+    )
+    fit["score_breakdown"] = {"market": 1496, "injury": -350, "fit": -1456, "total": -310}
+    public = toa.decide_offer_verdict(fit, send_assets=[], receive_assets=[]).to_public_dict()
+    bd = public["score_breakdown"]
+    assert bd["market"] + bd["injury"] + bd["fit"] == bd["total"]
+    assert toa.decide_offer_verdict(_fit(value_delta=0, components={}), send_assets=[], receive_assets=[]).to_public_dict()["score_breakdown"] is None

@@ -130,3 +130,26 @@ def test_value_curve_index_matches_linear_scan():
     for value in probes:
         for pos in ("RB", "QB", "WR"):
             assert model._value_curve_ppg(curves, pos, value) == reference(pos, value)
+
+
+def test_score_breakdown_sums_exactly_to_trade_score_for_every_scenario_trade():
+    """Market + Injury + Roster fit = the one trade score, in-season (lineup model) for every package."""
+    universe, roster, waiver, trades = _scenario()
+    _clear_caches()
+    ctx = taf.prepare_current_roster_context(roster, None, "retool", SETTINGS, "dynasty_score")
+    seen = 0
+    for send, recv in trades:
+        fit = _fit(roster, universe, waiver, send, recv, ctx)
+        if not fit.get("available"):
+            continue
+        bd = fit["score_breakdown"]
+        assert bd["market"] == fit["raw_value_delta"]
+        assert bd["total"] == fit["trade_score"]
+        assert bd["market"] + bd["injury"] + bd["fit"] == bd["total"]
+        seen += 1
+    assert seen >= 5
+
+
+def test_build_score_breakdown_fit_is_the_exact_remainder():
+    bd = taf.build_score_breakdown(trade_score=-310, market=1496, injury=-350)
+    assert bd == {"market": 1496, "injury": -350, "fit": -1456, "total": -310}
