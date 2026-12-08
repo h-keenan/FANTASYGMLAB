@@ -252,6 +252,9 @@ def team_level_snapshot():
                     fit = trade_analyzer_fit.evaluate_trade_analyzer_fit(
                         rost, universe, send, receive, None, p, T.SETTINGS, "dynasty_score",
                         waiver_df=T._fas(("RB", 3.5), ("WR", 5), ("TE", 3)), posture=None)
+                    # score_breakdown (PR #2314) is an additive display field derived from trade_score;
+                    # it postdates this golden, so it is excluded to keep the age-cutoff guard unchanged.
+                    fit = {k: v for k, v in fit.items() if k != "score_breakdown"} if isinstance(fit, dict) else fit
                     res.append([p, age, send_id, fit])
     out["analyzer_fit"] = _pack(res)
     return out
