@@ -4,13 +4,9 @@ import { useMemo, useState } from "react";
 import { AccentCard } from "@/components/AccentCard";
 import { Button, ButtonLink } from "@/components/Button";
 import { PlayerIdentity } from "@/components/PlayerRow";
-import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ViewTabs } from "@/components/ui/ViewTabs";
-import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
-import { PlayerTap } from "@/components/ui/PlayerOpenContext";
-import { PlayerName } from "@/components/PlayerName";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
 import type { WaiverPlayer } from "@/lib/api";
@@ -109,11 +105,11 @@ function PairLine({ item }: { item: WaiverBoardItem }) {
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0" data-testid="board-add-drop" aria-label={addDropLine(item)}>
       <span className="font-bold" style={{ color: "var(--color-success)" }}>Add</span>
-      <span className="font-semibold min-w-0 truncate">{add.name}</span>
+      <span className="font-semibold min-w-0">{add.name}</span>
       {drop ? (
         <>
           <span className="font-bold" style={{ color: "var(--color-warning)" }}>Drop</span>
-          <span className="font-semibold min-w-0 truncate">{drop.name}</span>
+          <span className="font-semibold min-w-0">{drop.name}</span>
         </>
       ) : (
         <span style={{ color: "var(--color-text-muted)" }}>{item.add_drop.open_spot ? "open roster spot, no cut" : "no good drop on your roster"}</span>
@@ -303,16 +299,16 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
             {rows.map((r) => (
               <tr key={r.player.player_id} style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="explore-row">
                 <td className="px-2 py-1.5 min-w-[10rem]">
-                  <PlayerTap player={{ id: r.player.player_id, name: r.player.name || "Unknown player", position: r.player.position, tier: r.player.tier }} className="flex items-center gap-2 min-w-0 text-left" minHeight={32}>
-                    <PlayerAvatarSlot player={{ id: r.player.player_id, name: r.player.name || "Unknown player", position: r.player.position, tier: r.player.tier }} tier="row" />
-                    <span className="flex flex-col min-w-0">
-                      <PlayerName name={r.player.name || "Unknown player"} className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
-                      <span className="flex items-center gap-1 text-caption" style={{ color: "var(--color-text-muted)" }}>
-                        <PositionBadge position={r.player.position} />
-                        {r.player.team || "FA"}
-                      </span>
-                    </span>
-                  </PlayerTap>
+                  <PlayerIdentity
+                    identity={{ ...r.player, sourceLabel: "Waivers" }}
+                    playerId={r.player.player_id}
+                    name={r.player.name || "Unknown player"}
+                    position={r.player.position}
+                    tier={r.player.tier}
+                    avatarSize={32}
+                  >
+                    {r.player.team || "FA"}
+                  </PlayerIdentity>
                 </td>
                 <td className="px-2 text-right tabular-nums whitespace-nowrap" >{usageArrow(r.usage)}</td>
                 <td className="px-2 text-right tabular-nums">{r.ppg != null ? r.ppg.toFixed(1) : "—"}</td>

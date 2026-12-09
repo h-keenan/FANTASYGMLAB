@@ -91,11 +91,11 @@ function PairLine({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<
   return (
     <View style={styles.pair} accessibilityLabel={addDropLine(item)} testID="board-add-drop">
       <AppText style={[styles.pairTag, styles.add]}>Add</AppText>
-      <AppText style={styles.pairName} numberOfLines={1}>{add.name}</AppText>
+      <AppText style={styles.pairName}>{add.name}</AppText>
       {drop ? (
         <>
           <AppText style={[styles.pairTag, styles.drop]}>Drop</AppText>
-          <AppText style={styles.pairName} numberOfLines={1}>{drop.name}</AppText>
+          <AppText style={styles.pairName}>{drop.name}</AppText>
         </>
       ) : (
         <AppText style={styles.muted}>{item.add_drop.open_spot ? 'open roster spot, no cut' : 'no good drop on your roster'}</AppText>
@@ -276,9 +276,9 @@ function createStyles(colors: ThemeColors) {
     item: { gap: spacing.sm, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     statRow: { flexDirection: 'row', gap: spacing.xs },
     stat: { flex: 1, minWidth: 0, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, borderRadius: radii.sm, backgroundColor: colors.glass },
-    statLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
+    statLabel: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
     statValue: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
-    statSub: { fontSize: 10, color: colors.textTertiary },
+    statSub: { fontSize: FS.caption, color: colors.textTertiary },
     pair: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
     pairTag: { fontSize: FS.label, fontWeight: '800' },
     add: { color: colors.success },
@@ -288,7 +288,7 @@ function createStyles(colors: ThemeColors) {
     evidence: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: radii.sm },
     evidenceRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     evidenceDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    evidenceLabel: { fontSize: 10, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
+    evidenceLabel: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
     evidenceText: { fontSize: FS.label, flexShrink: 1, textAlign: 'right' },
     agreeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm },
     agree: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },

@@ -17,7 +17,7 @@ function board(): WaiverBoard {
   const empty = (label: string) => ({ label, count: 0, items: [], empty_reason: 'None. Reason with numbers.' });
   const a = item('a', 'stashes');
   return {
-    model_version: 'x', checked: 120, actionable: 100, total: 2, needs: 0, no_need: true, 
+    model_version: 'x', checked: 120, actionable: 100, total: 2, needs: 0, no_need: true,
     counts: { upgrades: 0, stashes: 1, block: 0, streamers: 1, next_year: 0, swap: 0 },
     categories: {
       upgrades: empty('Upgrades'), stashes: { label: 'Stashes', count: 1, items: [a], empty_reason: '' }, block: empty('Block'),
