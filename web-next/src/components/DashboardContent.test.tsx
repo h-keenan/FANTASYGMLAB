@@ -80,7 +80,7 @@ describe("DashboardContent", () => {
   });
 
   // The bento display order (lib/todayBento.ts BENTO_SLOTS); the model order stays Lineup, Waiver, Trades, News, Next week, Playoffs.
-  const ROW_KEYS = ["lineup", "playoffs", "waivers", "trades", "news", "nextWeek"];
+  const ROW_KEYS = ["lineup", "waivers", "trades", "playoffs", "nextWeek", "news"];
   const rowKeys = () => within(screen.getByTestId("overview-rows")).getAllByTestId(/^overview-(lineup|waivers|trades|news|nextWeek|playoffs)$/).map((el) => el.getAttribute("data-testid")!.replace("overview-", ""));
   const matchupMock = (moves: unknown[] = []) =>
     vi.spyOn(api, "getLeagueMatchup").mockResolvedValue({
@@ -139,7 +139,7 @@ describe("DashboardContent", () => {
     expect(screen.getByTestId("overview-nextWeek")).toHaveTextContent("0 byes in Wk");
     expect(screen.getByTestId("overview-see-all")).toHaveTextContent("Full GM Plan");
     const marks = screen.getAllByTestId("overview-state");
-    expect(marks.map((m) => m.getAttribute("data-state"))).toEqual(["ok", "muted", "ok", "ok", "ok", "ok"]);
+    expect(marks.map((m) => m.getAttribute("data-state"))).toEqual(["ok", "ok", "ok", "muted", "ok", "ok"]);
     expect(within(screen.getByTestId("today-overview")).queryByTestId("overview-rows")!.innerHTML).not.toContain("--color-danger");
     // Nothing to act on: no tile carries a button.
     expect(screen.queryAllByTestId("overview-primary")).toEqual([]);

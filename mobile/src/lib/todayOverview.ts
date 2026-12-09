@@ -79,6 +79,8 @@ export interface OverviewRow {
   partner: string | null;
   /** Waiver row only: the cut for the add, drawn as add -> drop. */
   drop: OverviewPlayer | null;
+  /** Lineup row only: the first swap with a bench replacement (OUT face -> IN face, "+1.5 pts"); null when there is none. */
+  swap: DecisionSwap | null;
   action: OverviewAction | null;
   details: OverviewDetail[];
 }
@@ -97,7 +99,7 @@ const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" 
 const NO_ACTION = (label: string, target: OverviewTarget, extra: Partial<OverviewAction> = {}): OverviewAction => ({ label, target, playerId: null, swap: null, link: null, alertKey: null, ...extra });
 
 function row(key: OverviewKey, label: string, state: OverviewState, status: string, rest: Partial<OverviewRow> = {}): OverviewRow {
-  return { key, label, state, status, note: null, players: [], big: null, caption: null, ring: null, chip: null, reason: null, faces: [], facesMore: 0, give: [], get: [], partner: null, drop: null, action: null, details: [], ...rest };
+  return { key, label, state, status, note: null, players: [], big: null, caption: null, ring: null, chip: null, reason: null, faces: [], facesMore: 0, give: [], get: [], partner: null, drop: null, swap: null, action: null, details: [], ...rest };
 }
 
 function toPlayer(p: { id?: string | null; name: string; position?: string | null; team?: string | null; tier?: string | null }): OverviewPlayer {
@@ -191,6 +193,7 @@ function lineupRow(input: OverviewLineupInput): OverviewRow {
     // A single issue is told by `reason` alone (no "1 / lineup issue" figure that repeats it); several lead with "2 to fix".
     big: count > 1 ? `${count} to fix` : null,
     reason: swapLine,
+    swap: best,
     faces: issues.slice(0, TILE_FACE_LIMIT).map((i) => i.player),
     facesMore: Math.max(0, issues.length - TILE_FACE_LIMIT),
     note: best?.replacement?.name ? `Start ${playerSurname(best.replacement.name)}${best.gain != null && best.gain > 0 ? ` (+${best.gain.toFixed(1)})` : ""}` : null,

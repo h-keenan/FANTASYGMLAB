@@ -1152,8 +1152,10 @@ V1/V2 `PlayerRow` lands, swap it inside `AttentionRow` only.
 Today lists problems only, so a fine week was nearly empty. Today now shows the approved **bento**: a matchup hero, then the **This week** tiles.
 The model is unchanged: ALWAYS the same six rows, built by ONE model (`lib/todayOverview.ts` `buildTodayOverview`, byte-identical web /
 app twin); the model's order stays Lineup, Waiver adds, Trades, News, Next week, Playoffs, the display order is `BENTO_SLOTS`
-(`lib/todayBento.ts`, also a twin): **Lineup + Playoffs** (half tiles), a wide **Waiver add**, a wide **Trade**, **News + Next week**
-(half tiles). Web `components/TodayOverview.tsx` + `components/TodayMatchupCard.tsx`, app twins of the same names.
+(`lib/todayBento.ts`, also a twin). Phone / 2 columns (2026-12-09, owner: the square Lineup tile "looks forced"): wide **Lineup** (the swap
+as OUT face -> IN face, names, "+1.5 pts", Fix on one row; several issues add "2 to fix" + "see all"; fine = "6/6 starters active", Set, a
+face stack), wide **Waiver add**, wide **Trade**, **Playoffs + Next week** (halves), wide **News** (face, 1-2 line headline, age). Desktop
+>= 1280 (12 columns, waiver and trade live in the rail): two full 6+6 rows, lineup + news then playoffs + next week (`desktopSystemCss.test.ts`). Web `components/TodayOverview.tsx` + `components/TodayMatchupCard.tsx`, app twins of the same names.
 - **Hero** (`TodayMatchupCard`): "WK 12 · LIVE", both teams (shared `TeamNameLink` avatar + name + record, taps open the team sheet),
   the two big scores, a "13% to win" chip, a thin win bar and the one "Best move" line (muted "No better lineup move right now" when
   there is none). The trailing / leading chip and the win chip are amber / green / cyan, **never red** (`todayMatchupRing` maps the sim

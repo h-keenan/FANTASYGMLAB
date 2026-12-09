@@ -99,6 +99,7 @@ test('busy week: every row says what to do, with avatars and exactly one action 
   assert.equal(lineup.action?.label, 'Fix');
   assert.equal(lineup.players.length, 2);
   assert.equal(lineup.note, 'Start Ortiz (+4.2)');
+  assert.equal(lineup.swap?.replacement?.name, 'Sam Ortiz');
   assert.equal(lineup.details.length, 2);
   assert.ok(lineup.details.every((d) => d.swap != null));
   assert.equal(waivers.status, 'Add Jo Add, drop Dan Drop');

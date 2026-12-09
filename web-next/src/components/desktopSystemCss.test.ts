@@ -49,10 +49,13 @@ describe("desktop system CSS contract", () => {
     expect(media(1600)).not.toContain("repeat(4, minmax(0, 1fr))");
   });
 
-  it("packs the 12-column bento into one full 3+3+3+3 row; waiver and trade tiles step aside for the rail", () => {
+  it("packs the 12-column bento into two full 6+6 rows (lineup + news, playoffs + next week); waiver and trade tiles step aside for the rail", () => {
     const span = (css: string, key: string) => css.match(new RegExp(`\\[data-testid="overview-${key}"\\][^{]*\\{[^}]*grid-column: span (\\d+)`))?.[1];
     const desk = media(1280);
-    expect(["lineup", "playoffs", "news", "nextWeek"].map((k) => span(desk, k))).toEqual(["3", "3", "3", "3"]);
+    expect(["lineup", "playoffs", "news", "nextWeek"].map((k) => span(desk, k))).toEqual(["6", "6", "6", "6"]);
+    const order = (k: string) => Number(desk.match(new RegExp(`\\[data-testid="overview-${k}"\\][^{]*\\{[^}]*order: (\\d+)`))?.[1]);
+    // Row 1 = lineup + news, row 2 = playoffs + next week: orders ascend in that sequence.
+    expect([order("lineup"), order("news"), order("playoffs"), order("nextWeek")]).toEqual([2, 4, 6, 8]);
     expect(span(desk, "waivers")).toBeUndefined();
     const from1024 = media(1024);
     for (const key of ["overview-waivers", "skeleton-tile-waivers", "overview-trades", "skeleton-tile-trades"]) expect(from1024).toContain(`[data-testid="${key}"]`);

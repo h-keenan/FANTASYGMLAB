@@ -5407,7 +5407,7 @@ main > header:has(> h1.sr-only:only-child) {
 }
 /* Every row is full at every width. 2 columns (768 to 1023): the phone's own slots (1+1, 2, 2, 1+1). From 1024 the Today page is the
    desktop cockpit on a 12-column grid: the hero spans 8 beside the Top-moves rail on 4 (the hero's row; both stretch to the taller),
-   then ONE 12-wide row of tiles: lineup 3 + playoffs 3 + news 3 + next week 3 (waiver and trade live in the rail, so they are not repeated). The hero is always
+   then two 12-wide rows of tiles: lineup 6 + news 6, playoffs 6 + next week 6 (waiver and trade live in the rail, so they are not repeated). The hero is always
    its own row, so "This week" sits above every overview tile. `order` carries the sequence (tiles 2n, their open panel 2n+1,
    See all / upsell 20, anything after Today's overview 30), and `dense` backfills a panel's row. The rail is desktop-only. */
 .today-rail, .today-hero-desktop { display: none; }
@@ -5441,20 +5441,20 @@ main > header:has(> h1.sr-only:only-child) {
   .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"],
   .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"],
   .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"],
-  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 3 !important; }
-  /* One 4-across row: lineup, playoffs, news, next week (3+3+3+3); the waiver and trade tiles live in the rail. */
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 6 !important; }
+  /* Two full 6+6 rows: lineup + news, then playoffs + next week (the waiver and trade tiles live in the rail). */
   .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"] { order: 2; }
   .today-shell [data-testid="overview-lineup-panel"] { order: 3; }
-  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"] { order: 4; }
-  .today-shell [data-testid="overview-playoffs-panel"] { order: 5; }
-  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"] { order: 6; }
-  .today-shell [data-testid="overview-waivers-panel"] { order: 7; }
-  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { order: 8; }
-  .today-shell [data-testid="overview-trades-panel"] { order: 9; }
-  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"] { order: 10; }
-  .today-shell [data-testid="overview-news-panel"] { order: 11; }
-  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { order: 12; }
-  .today-shell [data-testid="overview-nextWeek-panel"] { order: 13; }
+  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"] { order: 4; }
+  .today-shell [data-testid="overview-news-panel"] { order: 5; }
+  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"] { order: 6; }
+  .today-shell [data-testid="overview-playoffs-panel"] { order: 7; }
+  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"] { order: 10; }
+  .today-shell [data-testid="overview-waivers-panel"] { order: 11; }
+  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { order: 12; }
+  .today-shell [data-testid="overview-trades-panel"] { order: 13; }
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { order: 8; }
+  .today-shell [data-testid="overview-nextWeek-panel"] { order: 9; }
 }
 
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */

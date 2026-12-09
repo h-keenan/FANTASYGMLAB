@@ -20,6 +20,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import type { DecisionSwap } from '../lib/decisionQueue';
+import { playerSurname } from '../lib/playerNameDisplay';
 import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
@@ -183,27 +184,50 @@ export default function TodayOverview({
     switch (r.key) {
       case 'lineup': {
         if (!r.big && !r.reason) return status(r);
-        const limit = r.state === 'act' ? 3 : 4;
+        if (r.state !== 'act') {
+          // Fine: "6/6 starters active" + "Set" chip, with a compact stack of the starters' faces on the right.
+          return (
+            <View style={styles.lineupRow}>
+              {big(r)}
+              {faces(r.faces, r.facesMore)}
+            </View>
+          );
+        }
+        const swap = r.swap;
+        const pair = swap?.out && swap.replacement ? { out: swap.out, rep: swap.replacement } : null;
+        const gain = swap?.gain != null && swap.gain > 0 ? `+${swap.gain.toFixed(1)} pts` : null;
         return (
           <>
-            {r.state === 'act' ? (
-              <View style={styles.issue} testID="overview-issue">
-                {r.big ? (
-                  <AppText style={styles.issueFigure} numberOfLines={1} testID="overview-big">
-                    {r.big}
-                  </AppText>
-                ) : null}
-                {r.reason ? (
-                  <AppText style={[styles.swapLine, r.big ? { color: colors.textSecondary, fontSize: FS.bodySm } : null]} numberOfLines={3} testID="overview-swap">
-                    {r.reason}
+            {r.big ? (
+              <View style={styles.lineupRow} testID="overview-issue">
+                <AppText style={styles.issueFigure} numberOfLines={1} testID="overview-big">
+                  {r.big}
+                </AppText>
+                <AppText style={[styles.caption, { color: colors.accent, fontWeight: '700' }]} testID="overview-see-all-issues">
+                  see all
+                </AppText>
+              </View>
+            ) : null}
+            <View style={styles.tradeRow} testID={r.big ? undefined : 'overview-issue'}>
+              {pair ? (
+                <View style={styles.tradeFaces} testID="overview-swap-faces">
+                  <PlayerAvatarSlot player={ref(pair.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+                  <AppText style={styles.caption}>→</AppText>
+                  <PlayerAvatarSlot player={ref(pair.rep)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+                </View>
+              ) : (
+                faces(r.faces.slice(0, 3), Math.max(0, r.faces.length - 3) + r.facesMore)
+              )}
+              <View style={styles.leadText}>
+                <AppText style={styles.swapLine} numberOfLines={2} testID="overview-swap">
+                  {pair ? `${playerSurname(pair.out.name)} \u2192 ${playerSurname(pair.rep.name)}` : r.reason}
+                </AppText>
+                {gain ? (
+                  <AppText style={[styles.caption, { color: colors.deltaUp, fontWeight: '800' }]} testID="overview-swap-gain">
+                    {gain}
                   </AppText>
                 ) : null}
               </View>
-            ) : (
-              big(r)
-            )}
-            <View style={styles.bottomRow}>
-              {faces(r.faces.slice(0, limit), Math.max(0, r.faces.length - limit) + r.facesMore)}
               {inline}
             </View>
           </>
@@ -299,19 +323,19 @@ export default function TodayOverview({
         const p = r.players[0];
         if (!p) return status(r);
         return (
-          <>
-            <View style={styles.newsRow}>
-              <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
-            </View>
-            <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
-              {wordClamp(r.status)}
-            </AppText>
-            {r.caption ? (
-              <AppText style={[styles.caption, { marginTop: 'auto', paddingTop: 4 }]} numberOfLines={1} testID="overview-caption">
-                {r.caption}
+          <View style={styles.newsRow}>
+            <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+            <View style={styles.leadText}>
+              <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
+                {wordClamp(r.status)}
               </AppText>
-            ) : null}
-          </>
+              {r.caption ? (
+                <AppText style={[styles.caption, { paddingTop: 2 }]} numberOfLines={1} testID="overview-caption">
+                  {r.caption}
+                </AppText>
+              ) : null}
+            </View>
+          </View>
         );
       }
       default:
@@ -454,6 +478,7 @@ function createStyles(colors: ThemeColors) {
     tradeRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     tradeFaces: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
     newsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    lineupRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     issue: { minWidth: 0, gap: 4 },
     issueFigure: { fontSize: FS.title, fontWeight: '800', lineHeight: 24, color: colors.warning },
     swapLine: { fontSize: FS.body, fontWeight: '800', lineHeight: 20, color: colors.textPrimary },
