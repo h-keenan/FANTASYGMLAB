@@ -27,7 +27,7 @@ from typing import Any, Callable, Mapping, Sequence
 import pandas as pd
 
 from modules import age_profile, drop_candidates as dc, roster_value_model as rvm
-from modules.coerce import float_finite_or_default
+from modules.coerce import float_finite_or_default, float_finite_or_none
 from modules.frame_records import frame_records
 from modules.rankings import age_multiplier
 
@@ -64,14 +64,9 @@ def _text(value: Any) -> str:
     return rvm._text(value)
 
 
-def _num(value: Any) -> float | None:
-    out = float_finite_or_default(value, float("nan"))
-    return None if out != out else out
-
-
 def _ppg(row: Mapping[str, Any]) -> float | None:
-    proj = _num(row.get("proj_ppg"))
-    return proj if proj is not None else _num(row.get("ppg"))
+    proj = float_finite_or_none(row.get("proj_ppg"))
+    return proj if proj is not None else float_finite_or_none(row.get("ppg"))
 
 
 def _blocked(row: Mapping[str, Any]) -> bool:
@@ -189,7 +184,7 @@ def _stash_candidates(rvc: rvm.RosterValueContext, rows: Sequence[Mapping[str, A
         pid, pos = _text(r["player_id"]), _text(r.get("position")).upper()
         if pid in seen or pos not in SKILL or _value(r, score_field) < floor.get(pos, 0.0):
             continue
-        age = _num(r.get("age"))
+        age = float_finite_or_none(r.get("age"))
         rising = _text(r.get("workload_trend")).casefold() == "rising"
         label = _text(r.get("opportunity_label")).casefold() in UPSIDE_LABELS
         if (rising or label) and age is not None and age <= age_profile.YOUNG_UPSIDE_MAX_AGE and _value(r, score_field) > 0:
@@ -244,7 +239,7 @@ def _next_year_candidates(
     gap_positions = {e["position"] for e in (needs_model or {}).get("positions") or () if e.get("future_gap")}
     out: list[tuple[str, float, dict[str, Any]]] = []
     for r in rows:
-        pos, age, value = _text(r.get("position")).upper(), _num(r.get("age")), _value(r, score_field)
+        pos, age, value = _text(r.get("position")).upper(), float_finite_or_none(r.get("age")), _value(r, score_field)
         if pos not in SKILL or age is None or value <= 0 or age > age_profile.YOUNG_UPSIDE_MAX_AGE + 1:
             continue
         rising = _text(r.get("workload_trend")).casefold() == "rising" or _text(r.get("opportunity_label")).casefold() in UPSIDE_LABELS
@@ -509,7 +504,7 @@ def build_waiver_board(
                     "why": drop.get("why") or "",
                 },
                 "evidence": {
-                    "ppg": _num(row.get("ppg")), "proj_ppg": _num(row.get("proj_ppg")),
+                    "ppg": float_finite_or_none(row.get("ppg")), "proj_ppg": float_finite_or_none(row.get("proj_ppg")),
                     "position_rank": base.get("position_rank"), "opponent": opponent,
                     "opponent_defense_tier": base.get("opponent_defense_tier"),
                     "schedule_note": base.get("schedule_note"), "bye_week": base.get("bye_week"),
