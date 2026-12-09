@@ -27,13 +27,13 @@ function item(id: string, category: WaiverBoardItem["category"], extra: Partial<
 
 function board(): WaiverBoard {
   const empty = (label: string, reason: string) => ({ label, count: 0, items: [], empty_reason: reason });
-  const stashes = [item("a", "stashes", { also: ["Next-year stashes"] }), item("b", "stashes"), item("c", "stashes")];
+  const stashes = [item("a", "stashes"), item("b", "stashes", { also: ["Next-year stashes"] }), item("c", "stashes"), item("d", "stashes")];
   return {
     model_version: "x", checked: 120, actionable: 100, total: 4, needs: 0, no_need: true,
     counts: { upgrades: 0, stashes: 3, block: 0, streamers: 1, next_year: 0, swap: 0 },
     categories: {
       upgrades: empty("Upgrades", "None. Best priced add per position (pts/wk): QB +0.1. The bar is 0.25."),
-      stashes: { label: "Stashes", count: 3, items: stashes, empty_reason: "" },
+      stashes: { label: "Stashes", count: 4, items: stashes, empty_reason: "" },
       block: empty("Block", "Playoff odds are not ready, so likely opponents are unknown."),
       streamers: { label: "Streamers this week", count: 1, items: [item("s", "streamers", { week_only: true })], empty_reason: "" },
       next_year: empty("Next-year stashes", "Dynasty and keeper leagues only."), swap: empty("Swap dead weight", "None. No bench player is cuttable."),
@@ -58,6 +58,8 @@ describe("WaiverBoardSection", () => {
     fireEvent.click(within(card).getByRole("button", { name: /See 1 more/ }));
     expect(within(card).getAllByTestId("board-item").length).toBe(3);
     expect(within(card).getAllByText("Also: Next-year stashes").length).toBe(1);
+    // The Best move player (a) is shown once, in the Best move card, not repeated in his category list.
+    expect(within(card).queryByText(/Name a/)).toBeNull();
     const notShown = screen.getByTestId("board-not-shown");
     expect(within(notShown).getByText(/The bar is 0.25/)).toBeTruthy();
     expect(screen.queryByTestId("board-card-upgrades")).toBeNull();

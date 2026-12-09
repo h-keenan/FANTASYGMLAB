@@ -58,3 +58,15 @@ test('explore rows carry the delta against the cut, the fit category, and sort w
   assert.equal(rows.find((r) => r.player.player_id === 'z')?.delta, 3000);
   assert.equal(exploreRows(players, { ...b, cut: null })[0].delta, null);
 });
+
+test('the best-move player is shown once: left out of his category list and its count', () => {
+  const b = board();
+  const cols = boardColumns(b);
+  const ids = cols.flatMap((c) => c.items.map((i) => i.player_id));
+  assert.ok(!ids.includes(b.best_move!.player_id));
+  assert.ok(ids.includes('s'));
+  const stashes = cols.find((c) => c.key === 'stashes')!;
+  assert.equal(stashes.items.length, 0);
+  assert.equal(stashes.count, 0);
+  assert.equal(cols.find((c) => c.key === 'streamers')!.count, 1);
+});
