@@ -14,6 +14,7 @@ import type { WaiverTab } from "@/lib/pageTabs";
 
 import { api, type WaiverPlayer, type WaiverPriorityAdd, type WaiversResponse } from "@/lib/api";
 import { PageTitle } from "@/components/PageTitle";
+import { WaiverBoardSection, WaiverExploreTable } from "@/components/WaiverBoard";
 import { AccentCard } from "@/components/AccentCard";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import type { CompactPart } from "@/lib/compactModule";
@@ -849,13 +850,16 @@ export function WaiversContent({
 
       {tab === "recommended" ? (
         <>
+          {data.waiver_board ? <WaiverBoardSection board={data.waiver_board} addNowHref={addNowHref} /> : null}
           <section className="flex flex-col gap-3" aria-labelledby="priority-adds-heading">
             <span id="priority-adds-heading" className="sr-only">
               Priority Adds
             </span>
             {!topPriority ? (
               <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-                No waiver option clearly helps right now. See Position Snapshot below.
+                {data.waiver_board && data.waiver_board.total > 0
+                  ? "No Priority Add is a need right now. The board above has the moves that still help."
+                  : "No waiver option clearly helps right now. See Position Snapshot below."}
               </p>
             ) : (
               <HighlightTarget active={topPriority.player_id === highlightPlayerId}>
@@ -960,7 +964,9 @@ export function WaiversContent({
       ) : null}
 
       {tab === "explore" ? (
-        <section className="flex flex-col gap-3" aria-labelledby="all-free-agents-heading">
+        <>
+        {data.waiver_board ? <WaiverExploreTable players={filteredFreeAgents} board={data.waiver_board} /> : null}
+        {data.waiver_board ? null : <section className="flex flex-col gap-3" aria-labelledby="all-free-agents-heading">
           <SectionHeading
             help={
               <InfoMark
@@ -989,7 +995,8 @@ export function WaiversContent({
               ) : null}
             </>
           )}
-        </section>
+        </section>}
+        </>
       ) : null}
 
       {tab === "watchlist" ? (

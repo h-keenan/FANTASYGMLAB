@@ -17185,6 +17185,19 @@ def test_waivers_carry_the_roster_value_needs_drops_and_status(monkeypatch):
     assert len(body["droppable_players"]["players"]) <= 2
 
 
+def test_waivers_carry_an_additive_waiver_board_with_honest_empty_reasons(monkeypatch):
+    body = _get_waivers_for_drop_tests(monkeypatch).json()
+    board = body["waiver_board"]
+    assert board["model_version"] == "waiver-board-v1" and board["checked"] >= 1
+    assert set(board["categories"]) == {"upgrades", "stashes", "block", "streamers", "next_year", "swap"}
+    for col in board["categories"].values():
+        assert col["items"] or col["empty_reason"]
+    ids = [i["player_id"] for col in board["categories"].values() for i in col["items"]]
+    assert len(ids) == len(set(ids))
+    assert "usage_locked" not in board  # basic usage is free for everyone
+    assert [p["player_id"] for p in body["priority_adds"]] == ["target_rb"]
+
+
 def test_waivers_report_a_failed_need_model_instead_of_silently_falling_back(monkeypatch):
     response = _get_waivers_for_drop_tests(monkeypatch, bundle_error=KeyError("position"))
     assert response.status_code == 200

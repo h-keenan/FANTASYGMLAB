@@ -21,6 +21,7 @@ import { isTradeItem } from "@/lib/dashboardLayout";
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from "@/lib/teamStatus";
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from "@/lib/todayView";
 import { sampleTodayModel } from "@/lib/sampleDashboard";
+import { boardTile } from "@/lib/waiverBoard";
 import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor } from "@/lib/todayOverview";
 
 // Below-the-fold and conditional modules load as their own chunks (after the above-the-fold content has hydrated), so they are not
@@ -162,7 +163,7 @@ export function DashboardContent({
       openSlots: teamStatus.matchup?.open_slots?.length ?? 0,
       roster: teamStatus.matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers) },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiverRead.waivers, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiverRead.waivers), board: boardTile(waiverRead.waivers?.waiver_board) },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: Boolean(data.trade_ideas_deferred), tradeWindow: data.trade_window },
     news: { items: alerts.items, unavailableReason: alerts.unavailable, nowMs: new Date().getTime() },
     nextWeek: { currentWeek: data.this_week?.week ?? data.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },

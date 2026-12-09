@@ -622,7 +622,8 @@ def wire_options(rvc: RosterValueContext, position: str, limit: int = WIRE_OPTIO
     is the one list both the need headline and the Priority Adds ranking read,
     so they cannot disagree about who helps."""
 
-    cached = rvc.wire_cache.get(position)
+    cache_key = position if limit == WIRE_OPTIONS_PER_POSITION else f"{position}:{limit}"
+    cached = rvc.wire_cache.get(cache_key)
     if cached is not None:
         return cached
     out: list[dict[str, Any]] = []
@@ -647,7 +648,7 @@ def wire_options(rvc: RosterValueContext, position: str, limit: int = WIRE_OPTIO
                     "ppg": round(float(p.ppg or 0.0), 1), "ppw": round(ros / weeks, 2), "ros": round(ros, 1),
                 })
             out.sort(key=lambda o: (-o["ppw"], -o["ppg"], o["player_id"]))
-    rvc.wire_cache[position] = out
+    rvc.wire_cache[cache_key] = out
     return out
 
 

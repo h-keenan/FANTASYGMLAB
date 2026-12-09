@@ -15,6 +15,7 @@ import { playerSurname } from "./playerNameDisplay.ts";
 import { todayAlertRows, tradeGainLabel, type TodayAlertInput, type TodayTradeIdea } from "./todayView.ts";
 import type { Decision, DecisionItem, DecisionSwap, DecisionTradeWindow } from "./decisionQueue";
 import type { TeamStatusStanding } from "./teamStatus";
+import type { BoardTile } from "./waiverBoard.ts";
 
 export type OverviewKey = "lineup" | "waivers" | "trades" | "news" | "nextWeek" | "playoffs";
 /** ok = handled (green), act = something to do (amber), muted = unavailable or neutral. Never red. */
@@ -253,6 +254,8 @@ export interface OverviewWaiverInput {
   bid: string | null;
   /** waiverStealFor: a starter-level free agent who can be added now (no bid); null / absent when there is none. */
   steal?: OverviewPlayer | null;
+  /** lib/waiverBoard.ts boardTile: the Waiver Board's best item (any category); null / absent when the board is empty. */
+  board?: BoardTile | null;
 }
 
 function waiverRow(input: OverviewWaiverInput): OverviewRow {
@@ -274,7 +277,21 @@ function waiverRow(input: OverviewWaiverInput): OverviewRow {
       details: isLead || !lead ? adds.slice(1).map((p) => ({ text: `Also: add ${p.name}`, player: toPlayer(p), swap: null })) : [{ text: `Also: add ${lead.name}`, player: toPlayer(lead), swap: null }],
     });
   }
-  if (!input.decision || !lead) return row("waivers", "Waiver adds", "ok", "No adds worth it");
+  if (!input.decision || !lead) {
+    // Priority Adds only answers "what do you need". The board also finds stashes, blocks, streamers and the future, so
+    // "no adds" is said only when every one of those is empty too.
+    const board = input.board ?? null;
+    if (board) {
+      return row("waivers", "Waiver adds", "act", board.text, {
+        note: board.summary,
+        chip: board.summary,
+        reason: board.summary,
+        players: [{ id: board.playerId, name: board.name, position: null, team: null, tier: null }],
+        action: NO_ACTION("Review", "waivers", { playerId: board.playerId }),
+      });
+    }
+    return row("waivers", "Waiver adds", "ok", "No adds worth it");
+  }
   const drop = input.decision.drop ?? null;
   return row("waivers", "Waiver adds", "act", `Add ${lead.name}${drop ? `, drop ${drop.name}` : ""}`, {
     note: input.bid,
