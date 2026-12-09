@@ -1158,16 +1158,17 @@ app twin); the model's order stays Lineup, Waiver adds, Trades, News, Next week,
   the two big scores, a "13% to win" chip, a thin win bar and the one "Best move" line (muted "No better lineup move right now" when
   there is none). The trailing / leading chip and the win chip are amber / green / cyan, **never red** (`todayMatchupRing` maps the sim
   band's "danger" to amber; trailing is amber).
-- **`Tile`** (web `components/ui/Tile.tsx`, app `components/Tile.tsx`): THE glass tile: kicker, status dot (green handled, amber act, grey
-  unavailable), content, optional chip. Height is FIXED per span (`BENTO_HALF_HEIGHT` / `BENTO_WIDE_HEIGHT`, hero `BENTO_HERO_HEIGHT`).
+- **`Tile`** (web `components/ui/Tile.tsx`, app `components/Tile.tsx`): THE glass tile: category icon tile + kicker, content, optional chip.
+  ONE status signal per tile (the chip / figure): a categorised tile draws NO coloured dot (screen-reader name only). Tiles are never a fixed
+  height: they size to their content above a per-span minimum (`BENTO_HALF_MIN_HEIGHT` / `BENTO_WIDE_MIN_HEIGHT`) and the grid row stretches
+  half tiles to equal height (a fixed 168 / 156 clipped the Lineup faces + Fix on a real phone). Only the hero is fixed (`BENTO_HERO_HEIGHT`).
 - **Loading**: `SkeletonTodayHero` + `SkeletonBentoGrid` (`Skeleton.tsx`) render the same `Tile` shell from the same `BENTO_SLOTS` and
-  heights, so nothing jumps (pinned by `TodayOverview.test.tsx`). Because heights are fixed, an empty tile ("No adds worth it") keeps its
-  tile's height.
+  minimum heights, so nothing jumps (pinned by `TodayOverview.test.tsx`).
 - **Tile content** (the model's `big` / `caption` / `ring` / `chip` / `reason` / `faces` / `give` / `get` / `partner`; nothing is
   estimated, a field with no data is simply not drawn and the tile says why in muted text): Lineup `9/9 starters active` + face stack, or
-  the amber issue count + Fix; Playoffs odds ring + standing + record + the server's own playoff-status line when it has one (no "need N wins" note: no data for one); Waiver face, name, pos / team,
+  the issue told ONCE (the swap, "Start Vele over Williams \u00B7 +1.5", or "2 to fix" + the first swap) + Fix (never a count + caption + chip repeating it); Playoffs odds ring + standing + record + the server's own playoff-status line when it has one (no "need N wins" note: no data for one); Waiver face, name, pos / team,
   `-> drop` face + name, bid chip, one-line reason, Claim (no roster % : no data); Trade give / get face stacks, partner, value chip,
-  deadline, View; News face, headline (2 lines max), age + "N new"; Next week the bye count. Names and lines truncate (one line, two for
+  deadline, View; News face + age + "N new", headline (2 lines, cut at a word boundary by `wordClamp`); Next week the bye count. Names and lines truncate (one line, two for
   a headline); never three.
 - **Detail panel**: a tap on a tile opens a full-width panel under its grid row with the lines the old rows had behind their tap (each lineup
   fix with its own Swap, the add / send / get lists, the power rank, projected record) and, for the tiles with no room for a button (Playoffs
@@ -1478,7 +1479,7 @@ Every colour answers ONE question and is never alone (a label, glyph or shape al
 | Where | NFL team (decoration only: hero edge / corner glow, crest ring) | `lib/teamColors.ts` (desaturated; KC ARI ATL TB SF WAS all map to rose-mauve `hsl(338 26% 58%)`) | the team code is printed; never text, never status |
 | How good | Tier: one ice hue ramp, mint (Generational) to slate (Depth). Grade: green (A) to slate (F) | `tier-*`, `grade-a..f`; no magenta, orange, lime or red | tier = gem pips (`TierGems`, `tierGemCount`), grade = the letter |
 | Which way | Delta: green up, amber down, slate flat | `delta-up/down/flat`; the ONE `Delta` component (`ui/Delta.tsx`, `components/Delta.tsx`) | arrow + signed number |
-| Which module | Category tint on the icon tile + header dot only: lineup blue, waivers teal, trades violet, news orchid, playoffs ice-silver, next week indigo | `cat-*` (`Tile` `category` prop) | icon + title; status is a small chip ("\u2713 Set", "\u25BC Bye") |
+| Which module | Category tint on the icon tile only (no header dot): lineup blue, waivers teal, trades violet, news orchid, playoffs ice-silver, next week indigo | `cat-*` (`Tile` `category` prop) | icon + title; status is a small chip ("\u2713 Set", "\u25BC Bye") |
 
 Gold stays premium-only; cyan stays interactive. There is no red verdict anywhere: a decline is amber, a low grade is slate. A `Delta` renders nothing when its value is missing (never fabricate one). Every token has explicit dark AND light values; `scripts/check_verdict_colors.mjs` fails on a red tier / grade / team / delta-down token and on a tier or grade mapped to `danger`.
 

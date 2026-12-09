@@ -56,7 +56,7 @@ describe("colour with meaning components", () => {
     expect(card.className).toContain("pos-accent");
     expect(card.getAttribute("style")).toContain("--color-position-rb");
   });
-  it("tints the tile icon and header dot by category, status stays on the state", () => {
+  it("tints the tile icon by category; the header dot is screen-reader only (status lives on the chip)", () => {
     render(
       <>
         <CategoryTile category="waivers" />
@@ -66,7 +66,7 @@ describe("colour with meaning components", () => {
     expect(screen.getByTestId("tile-category-icon").getAttribute("style")).toContain("--color-cat-waivers");
     const dot = screen.getByTestId("overview-state");
     expect(dot).toHaveAttribute("data-state", "act");
-    expect(dot.getAttribute("style")).toContain("--color-cat-waivers");
+    expect(dot.className).toContain("sr-only");
   });
   it("prints gem pips that fall with the tier", () => {
     const { rerender } = render(<TierGems tier="generational" />);

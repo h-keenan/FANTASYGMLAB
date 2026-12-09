@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
-import { bentoHeight, bentoMinHeight, type BentoMode } from "@/lib/todayBento";
+import { bentoMinHeight, type BentoMode } from "@/lib/todayBento";
 import type { OverviewState } from "@/lib/todayOverview";
 
 import type { CategoryKey } from "@/lib/colorMeaning";
@@ -48,13 +48,16 @@ export function CategoryTile({ category }: { category: CategoryKey }) {
 }
 
 /**
- * The tile's header dot. With a `category` it is the module's tint (the status moved to a small chip, e.g. "\u2713 Set" / "\u25BC Bye");
- * without one it keeps the old status colours: green = handled, amber = act, grey = unavailable. Never red.
+ * The tile's header dot. With a `category` it is not drawn (screen-reader name only: the module's tint lives on the icon tile and
+ * the status on its chip); without one it keeps the status colours: green = handled, amber = act, grey = unavailable. Never red.
  */
 export function StatusDot({ state, category }: { state: OverviewState; category?: CategoryKey }) {
-  const color = category ? CATEGORY_VAR[category] : DOT_COLOR[state];
+  const color = DOT_COLOR[state];
+  // A categorised tile carries its status in ONE place (its chip / figure), never also as a coloured dot: the dot stays only as
+  // the screen-reader name.
+  if (category) return <span role="img" aria-label={DOT_NAME[state]} data-testid="overview-state" data-state={state} className="sr-only" />;
   return (
-    <span role="img" aria-label={DOT_NAME[state]} data-testid="overview-state" data-state={state} className="shrink-0" style={{ width: 10, height: 10, borderRadius: "var(--radius-pill)", background: color, boxShadow: category ? `0 0 8px ${color}` : undefined }} />
+    <span role="img" aria-label={DOT_NAME[state]} data-testid="overview-state" data-state={state} className="shrink-0" style={{ width: 10, height: 10, borderRadius: "var(--radius-pill)", background: color }} />
   );
 }
 
@@ -131,15 +134,14 @@ export function Tile({
     </span>
   );
   const shell = { id, "data-testid": testId, "data-tile-span": span, "data-tile-mode": mode, "aria-hidden": loading ? true : undefined } as const;
-  const height = bentoHeight(span, mode) ?? undefined;
-  const minHeight = bentoMinHeight(span, mode) ?? undefined;
+  const minHeight = bentoMinHeight(span, mode);
   if (wideQuiet) {
     // One compact line: icon, kicker, the status, the dot.
     return (
-      <div {...shell} className="glass-surface relative flex min-w-0 flex-col justify-center overflow-hidden px-3.5" style={{ gridColumn: "1 / -1", height, ...style }}>
+      <div {...shell} className="glass-surface relative flex min-w-0 flex-col justify-center px-3.5 py-2" style={{ gridColumn: "1 / -1", minHeight, ...style }}>
         {toggle}
         <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center gap-2 leading-none`}>
-          <QuietIcon state={state} />
+          {category ? null : <QuietIcon state={state} />}
           <span className="shrink-0">{kickerEl}</span>
           <span className="min-w-0 flex-1 truncate text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
             {summary}
@@ -153,7 +155,7 @@ export function Tile({
     );
   }
   return (
-    <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className="glass-surface relative flex min-w-0 flex-col gap-2 overflow-hidden p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, height, minHeight, ...style }}>
+    <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className="glass-surface relative flex min-w-0 flex-col gap-2 p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, minHeight, ...style }}>
       {toggle}
       <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center justify-between gap-2 leading-none`}>
         {kickerEl}

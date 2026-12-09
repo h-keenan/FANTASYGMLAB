@@ -22,7 +22,7 @@ import { trackUse } from '../lib/analytics';
 import type { DecisionSwap } from '../lib/decisionQueue';
 import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
-import { isQuietRow, quietLine, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
+import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 function ref(p: OverviewPlayer) {
@@ -141,7 +141,8 @@ export default function TodayOverview({
   // The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real status.
   const statusChip = (r: OverviewRow) => {
     let chip: { text: string; up: boolean } | null = null;
-    if (r.key === 'lineup' && r.big) chip = r.state === 'ok' ? { text: '\u2713 Set', up: true } : r.state === 'act' ? { text: `\u25BC ${r.status}`, up: false } : null;
+    // A lineup in trouble says so ONCE, through the swap it shows (never again as a chip); only "Set" is a chip.
+    if (r.key === 'lineup' && r.big && r.state === 'ok') chip = { text: '\u2713 Set', up: true };
     if (r.key === 'nextWeek' && r.big) chip = r.state === 'ok' ? { text: '\u2713 Clear', up: true } : r.state === 'act' ? { text: '\u25BC Bye', up: false } : null;
     if (!chip) return null;
     const color = chip.up ? colors.deltaUp : colors.deltaDown;
@@ -168,7 +169,7 @@ export default function TodayOverview({
         {r.big}
       </AppText>
       {r.caption ? (
-        <AppText style={styles.caption} numberOfLines={1} testID="overview-caption">
+        <AppText style={styles.caption} numberOfLines={2} testID="overview-caption">
           {r.caption}
         </AppText>
       ) : null}
@@ -181,11 +182,26 @@ export default function TodayOverview({
     const inline = INLINE_ACTION.has(r.key) ? actionButton(r) : null;
     switch (r.key) {
       case 'lineup': {
-        if (!r.big) return status(r);
+        if (!r.big && !r.reason) return status(r);
         const limit = r.state === 'act' ? 3 : 4;
         return (
           <>
-            {big(r, r.state === 'act' ? colors.warning : undefined)}
+            {r.state === 'act' ? (
+              <View style={styles.issue} testID="overview-issue">
+                {r.big ? (
+                  <AppText style={styles.issueFigure} numberOfLines={1} testID="overview-big">
+                    {r.big}
+                  </AppText>
+                ) : null}
+                {r.reason ? (
+                  <AppText style={[styles.swapLine, r.big ? { color: colors.textSecondary, fontSize: FS.bodySm } : null]} numberOfLines={3} testID="overview-swap">
+                    {r.reason}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : (
+              big(r)
+            )}
             <View style={styles.bottomRow}>
               {faces(r.faces.slice(0, limit), Math.max(0, r.faces.length - limit) + r.facesMore)}
               {inline}
@@ -286,12 +302,12 @@ export default function TodayOverview({
           <>
             <View style={styles.newsRow}>
               <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
-              <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
-                {r.status}
-              </AppText>
             </View>
+            <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
+              {wordClamp(r.status)}
+            </AppText>
             {r.caption ? (
-              <AppText style={[styles.caption, { marginTop: 'auto' }]} numberOfLines={1} testID="overview-caption">
+              <AppText style={[styles.caption, { marginTop: 'auto', paddingTop: 4 }]} numberOfLines={1} testID="overview-caption">
                 {r.caption}
               </AppText>
             ) : null}
@@ -438,7 +454,10 @@ function createStyles(colors: ThemeColors) {
     tradeRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     tradeFaces: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 0 },
     newsRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    newsHeadline: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    issue: { minWidth: 0, gap: 4 },
+    issueFigure: { fontSize: FS.title, fontWeight: '800', lineHeight: 24, color: colors.warning },
+    swapLine: { fontSize: FS.body, fontWeight: '800', lineHeight: 20, color: colors.textPrimary },
+    newsHeadline: { minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     quietReason: { fontSize: FS.bodySm, color: colors.textTertiary },
     lead: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },

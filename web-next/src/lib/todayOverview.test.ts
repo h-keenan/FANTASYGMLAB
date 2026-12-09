@@ -235,8 +235,9 @@ test('tile fields: lineup, playoffs, next week, waiver and trade carry only real
   assert.equal(po.reason, null);
   const b = buildTodayOverview(busy());
   const byKey = (k: string) => b.rows.find((r) => r.key === k)!;
-  assert.equal(byKey('lineup').big, '2');
-  assert.equal(byKey('lineup').caption, 'lineup issues');
+  assert.equal(byKey('lineup').big, '2 to fix');
+  assert.equal(byKey('lineup').caption, null);
+  assert.ok(byKey('lineup').reason);
   assert.equal(byKey('nextWeek').big, '1');
   assert.equal(byKey('nextWeek').caption, 'bye in Wk 9');
   assert.equal(byKey('waivers').chip, 'Bid $4–$7');

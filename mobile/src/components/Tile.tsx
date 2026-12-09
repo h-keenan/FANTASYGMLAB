@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { Ionicons } from '@expo/vector-icons';
 
-import { bentoHeight, bentoMinHeight, type BentoMode } from '../lib/todayBento';
+import { bentoMinHeight, type BentoMode } from '../lib/todayBento';
 import type { OverviewState } from '../lib/todayOverview';
 import type { CategoryKey } from '../lib/colorMeaning';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -45,12 +45,14 @@ export function CategoryTile({ category }: { category: CategoryKey }) {
 }
 
 /**
- * The tile's header dot. With a `category` it is the module's tint (the status moved to a small chip, e.g. "\u2713 Set" / "\u25BC Bye");
- * without one it keeps the old status colours: green = handled, amber = act, grey = unavailable. Never red.
+ * The tile's header dot. With a `category` it is not drawn (screen-reader name only: the module's tint lives on the icon tile and the
+ * status on its chip); without one it keeps the status colours: green = handled, amber = act, grey = unavailable. Never red.
  */
 export function StatusDot({ state, category }: { state: OverviewState; category?: CategoryKey }) {
   const { colors } = useThemeMode();
-  const color = category ? categoryColor(category, colors) : state === 'ok' ? colors.success : state === 'act' ? colors.warning : colors.textTertiary;
+  const color = state === 'ok' ? colors.success : state === 'act' ? colors.warning : colors.textTertiary;
+  // A categorised tile carries its status in ONE place (its chip / figure), never also as a coloured dot: the dot stays only as the screen-reader name.
+  if (category) return <View accessibilityRole="image" accessibilityLabel={DOT_NAME[state]} testID="overview-state" style={{ width: 1, height: 1, opacity: 0, position: 'absolute' }} />;
   return <View accessibilityRole="image" accessibilityLabel={DOT_NAME[state]} testID="overview-state" style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: color }} />;
 }
 
@@ -146,9 +148,8 @@ export default function Tile({
       )}
     </>
   );
-  const height = bentoHeight(span, mode) ?? undefined;
-  const minHeight = bentoMinHeight(span, mode) ?? undefined;
-  const box = [styles.tile, wideQuiet && styles.tileLine, { height, minHeight, width: span === 2 ? '100%' : '48.5%' }, style] as StyleProp<ViewStyle>;
+  const minHeight = bentoMinHeight(span, mode);
+  const box = [styles.tile, wideQuiet && styles.tileLine, { minHeight, width: span === 2 ? '100%' : '48.5%' }, style] as StyleProp<ViewStyle>;
   if (!onToggle || loading) {
     return (
       <View style={box} testID={testID} importantForAccessibility={loading ? 'no-hide-descendants' : 'auto'}>
@@ -165,9 +166,9 @@ export default function Tile({
 
 function createStyles(colors: ThemeColors, category?: CategoryKey) {
   return StyleSheet.create({
-    tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm, overflow: 'hidden' },
-    tileLine: { paddingVertical: 0, justifyContent: 'center' },
-    quietBody: { flex: 1, minHeight: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
+    tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm },
+    tileLine: { paddingVertical: 8, justifyContent: 'center' },
+    quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     head: { flexDirection: 'row', alignItems: 'center', height: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
@@ -175,6 +176,6 @@ function createStyles(colors: ThemeColors, category?: CategoryKey) {
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
     contentWide: { justifyContent: 'center' },
-    content: { flex: 1, minHeight: 0, gap: 6, justifyContent: 'flex-start' },
+    content: { flexGrow: 1, flexShrink: 0, gap: 6, justifyContent: 'flex-start' },
   });
 }
