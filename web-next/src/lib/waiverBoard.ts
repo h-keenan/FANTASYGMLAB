@@ -119,9 +119,19 @@ export interface WaiverBoard {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** Visible categories in display order, each with its items. */
+/**
+ * Visible categories in display order, each with its items. The "Best move" player is shown once, in the
+ * Best move card, so he is left out of his category list (and that card's count) rather than repeated.
+ */
 export function boardColumns(board: WaiverBoard): Array<{ key: BoardCategory } & WaiverBoardColumn> {
-  return BOARD_CATEGORY_ORDER.map((key) => ({ key, ...board.categories[key] }));
+  const bestId = board.best_move?.player_id;
+  return BOARD_CATEGORY_ORDER.map((key) => {
+    const col = board.categories[key];
+    const items = bestId ? col.items.filter((i) => i.player_id !== bestId) : col.items;
+    const removed = col.items.length - items.length;
+    const count = Math.max(0, col.count - removed);
+    return { key, ...col, items, count, empty_reason: count === 0 && !col.empty_reason ? "Its only pick is your Best move, shown above." : col.empty_reason };
+  });
 }
 
 /** Items shown before "see more" on a card. */
@@ -259,6 +269,7 @@ export const EXPLORE_SORT_LABEL: Record<ExploreSort, string> = {
 export function exploreRows(players: ReadonlyArray<WaiverPlayer>, board: WaiverBoard | null | undefined): ExploreRow[] {
   const usage = new Map<string, WaiverBoardUsage | null>();
   if (board) for (const c of BOARD_CATEGORY_ORDER) for (const i of board.categories[c].items) usage.set(i.player_id, i.evidence.usage);
+  if (board?.best_move) usage.set(board.best_move.player_id, board.best_move.evidence.usage);
   const cutValue = board?.cut?.value ?? null;
   return players
     .filter((p) => !p.stale_free_agent)
