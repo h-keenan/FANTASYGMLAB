@@ -13,13 +13,16 @@ export function useTeamStatusData(
   /** Requests the page already started (alongside the Dashboard call), so the
    * hero does not wait a full Dashboard round trip before asking for them. */
   prefetch?: TeamStatusPrefetch,
+  /** Last-known answers (lib/todaySnapshot.ts) shown until the live reads land; the page marks the view as updating. */
+  initial?: TeamStatusInitial,
 ) {
-  const [matchup, setMatchup] = useState<MatchupResponse | null>(null);
-  const [needs, setNeeds] = useState<MyTeamNeedsResponse | null>(null);
-  const [rankings, setRankings] = useState<LeagueTeamRankingsResponse | null>(null);
+  const [matchup, setMatchup] = useState<MatchupResponse | null>(initial?.matchup ?? null);
+  const [needs, setNeeds] = useState<MyTeamNeedsResponse | null>(initial?.needs ?? null);
+  const [rankings, setRankings] = useState<LeagueTeamRankingsResponse | null>(initial?.rankings ?? null);
   // True once all three reads have landed or failed; until then Today holds
   // its place with a skeleton instead of popping in and pushing the page down.
-  const [settled, setSettled] = useState(!enabled);
+  // A last-known matchup counts as an answer: the hero shows it (marked updating) instead of a skeleton.
+  const [settled, setSettled] = useState(!enabled || Boolean(initial?.matchup));
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
@@ -41,5 +44,7 @@ export function useTeamStatusData(
   }, [leagueId, lens, enabled, teamRankings, prefetch]);
   return { matchup, needs, rankings, settled };
 }
+
+export type TeamStatusInitial = { matchup?: MatchupResponse; needs?: MyTeamNeedsResponse; rankings?: LeagueTeamRankingsResponse };
 
 export type TeamStatusPrefetch = { matchup: Promise<MatchupResponse>; needs: Promise<MyTeamNeedsResponse> };

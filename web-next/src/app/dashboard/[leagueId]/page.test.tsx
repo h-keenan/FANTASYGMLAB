@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import DashboardPage from "./page";
 import { useAuth } from "@/context/AuthContext";
-import { api, type DashboardResponse, type LeagueTeamRankingsResponse } from "@/lib/api";
+import { api, ApiError, type DashboardResponse, type LeagueTeamRankingsResponse } from "@/lib/api";
+import { readTodaySnapshot, resetTodaySnapshotPending, writeTodaySnapshot } from "@/lib/todaySnapshot";
+import { LEAGUE_GONE_TITLE } from "@/lib/badDayCopy";
 import { deferred, mockLeagueType, renderWithLens, signedIn } from "@/lib/pageFetchTestKit";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
@@ -25,8 +27,13 @@ vi.mock("@/lib/api", async () => {
 
 // The page's job here is fetching; render a marker that shows what it handed down.
 vi.mock("@/components/DashboardContent", () => ({
-  DashboardContent: ({ teamRankings }: { teamRankings?: Promise<unknown> }) => (
-    <div data-testid="dashboard-content" data-has-rankings={String(Boolean(teamRankings))} />
+  DashboardContent: ({ teamRankings, lastKnown, data }: { teamRankings?: Promise<unknown>; lastKnown?: unknown; data?: { marker?: string } }) => (
+    <div
+      data-testid="dashboard-content"
+      data-has-rankings={String(Boolean(teamRankings))}
+      data-last-known={String(Boolean(lastKnown))}
+      data-marker={data?.marker ?? ""}
+    />
   ),
 }));
 
@@ -36,6 +43,7 @@ const rankings = { ok: true, teams: [] } as unknown as LeagueTeamRankingsRespons
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  resetTodaySnapshotPending();
   vi.mocked(useAuth).mockReturnValue(signedIn);
 });
 
@@ -120,5 +128,73 @@ describe("DashboardPage fetch order", () => {
     expect(await screen.findByTestId("dashboard-content")).toBeInTheDocument();
     await act(async () => full.resolve(dashboard));
     expect(screen.getByTestId("dashboard-content")).toBeInTheDocument();
+  });
+});
+
+describe("DashboardPage last-known Today (stale-while-revalidate across page loads)", () => {
+  const stored = { ...dashboard, marker: "stored" } as unknown as DashboardResponse;
+  const live = { ...dashboard, marker: "live" } as unknown as DashboardResponse;
+
+  it("paints this device's last-known Today before the server answers, marks it updating, then swaps in the live one", async () => {
+    mockLeagueType(2);
+    writeTodaySnapshot("user-1", "league-1", "Dynasty", { dashboard: stored });
+    const dash = deferred<DashboardResponse>();
+    vi.mocked(api.getDashboard).mockReturnValue(dash.promise);
+    vi.mocked(api.getTeamRankings).mockReturnValue(deferred<LeagueTeamRankingsResponse>().promise);
+
+    renderWithLens(<DashboardPage />);
+
+    const content = await screen.findByTestId("dashboard-content");
+    expect(content).toHaveAttribute("data-marker", "stored");
+    expect(content).toHaveAttribute("data-last-known", "true");
+    expect(screen.getByTestId("today-updating")).toHaveAttribute("data-state", "updating");
+
+    await act(async () => dash.resolve({ ...live, trade_ideas_deferred: false } as DashboardResponse));
+    expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-marker", "live");
+    expect(screen.queryByTestId("today-updating")).not.toBeInTheDocument();
+    // The live answer replaced what is stored for next time.
+    expect((readTodaySnapshot("user-1", "league-1", "Dynasty")?.dashboard as unknown as { marker: string }).marker).toBe("live");
+  });
+
+  it("never paints another account's last-known Today", async () => {
+    mockLeagueType(2);
+    writeTodaySnapshot("someone-else", "league-1", "Dynasty", { dashboard: stored });
+    vi.mocked(api.getDashboard).mockReturnValue(deferred<DashboardResponse>().promise);
+    vi.mocked(api.getTeamRankings).mockReturnValue(deferred<LeagueTeamRankingsResponse>().promise);
+
+    renderWithLens(<DashboardPage />);
+
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalledTimes(1));
+    expect(screen.queryByTestId("dashboard-content")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("today-updating")).not.toBeInTheDocument();
+  });
+
+  it("keeps the last-known view, saying so, when the server cannot be reached; retry asks again", async () => {
+    mockLeagueType(2);
+    writeTodaySnapshot("user-1", "league-1", "Dynasty", { dashboard: stored });
+    vi.mocked(api.getDashboard).mockRejectedValueOnce(new ApiError(0, "offline"));
+    vi.mocked(api.getTeamRankings).mockReturnValue(deferred<LeagueTeamRankingsResponse>().promise);
+
+    renderWithLens(<DashboardPage />);
+
+    const pill = await screen.findByText(/Could not refresh/);
+    expect(pill).toHaveAttribute("data-state", "failed");
+    expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-marker", "stored");
+    vi.mocked(api.getDashboard).mockReturnValue(deferred<DashboardResponse>().promise);
+    await act(async () => pill.click());
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalledTimes(2));
+  });
+
+  it("drops the stored copy and shows the error when the server says the league is gone", async () => {
+    mockLeagueType(2);
+    writeTodaySnapshot("user-1", "league-1", "Dynasty", { dashboard: stored });
+    vi.mocked(api.getDashboard).mockRejectedValueOnce(new ApiError(404, "League not found"));
+    vi.mocked(api.getTeamRankings).mockReturnValue(deferred<LeagueTeamRankingsResponse>().promise);
+
+    renderWithLens(<DashboardPage />);
+
+    expect(await screen.findByText(LEAGUE_GONE_TITLE)).toBeInTheDocument();
+    expect(screen.queryByTestId("dashboard-content")).not.toBeInTheDocument();
+    expect(readTodaySnapshot("user-1", "league-1", "Dynasty")).toBeNull();
   });
 });

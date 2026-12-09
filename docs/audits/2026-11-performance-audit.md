@@ -394,3 +394,80 @@ correctly not shared. Warm calls are unchanged (dashboard 35, waivers 96, my-tea
    compose header). Check `redis-cli info stats | grep evicted_keys` after a day; it should stay near 0.
 2. Optional env on `mobile-api`: `LEAGUE_PREWARM_ACTIVE_DAYS` (default 3), `LEAGUE_PREWARM_MAX_LEAGUES` (default 400), `LEAGUE_PREWARM=0` kill switch.
 3. After deploy, watch `sleeper_budget` calls/min: the warm pass stops at the soft threshold, so it can only borrow idle budget.
+
+## Round 6 (2026-12-09): "first load is slow" on the owner's phone, signed in, opening Today
+
+Method: Playwright Chrome, iPhone 390x844, DPR 3, CDP 4x CPU, 4G 9/1.5 Mbps with 150 ms RTT, against a local production build
+(`next build && next start`, API origin and Supabase on different localhost origins like production) talking to a local API
+(`services.mobile_api_service` behind a stub Sleeper/Supabase at 30 ms, throwaway Redis at the production 200 MB / allkeys-lru,
+copy of `data/`) with fixture leagues. Signed-in session seeded in localStorage. "usable" = the Today `<main>` has real text and no
+skeleton region left. Median of 1 to 4 loads per cell (cold-server cells are single loads of distinct never-seen leagues). The harness is a throwaway local script, not committed; `scripts/perf/desk_cold.mjs` and `scripts/bench_endpoints.py` are the committed equivalents.
+Every API response carries `Server-Timing: app;dur=<ms>` (already present), captured per request.
+
+### What the waterfall showed (first visit, warm server, before)
+
+| t (ms) | event |
+|---:|---|
+| 150 | HTML (TTFB), FCP about 450 |
+| 373 | early-fetch script sends the dashboard request (done at about 540) |
+| 1140 | the 23 initial JS chunks (about 350 KB wire) are downloaded and hydrate |
+| 1180-1320 | only now do team-rankings, matchup, my-team-needs, the league record and 5 other reads leave |
+| 1760 | matchup (the hero) answers: 150 ms RTT + 477 ms of server time. Today is usable |
+
+So with a warm server the first paint was bound by hydration plus a SECOND round trip for the hero's reads, and the matchup read itself
+was 320-480 ms warm (it is live, so never response-cached). With a cold server (no warmed league, evicted Redis) the dashboard compute
+(2.2-3.4 s, cProfile: news article player-identity scans 0.5 s, waiver pick 0.6 s, league needs 0.5 s, rankings frame 0.4 s) is the
+whole wait, and the page shows a skeleton for all of it.
+
+### Root causes and fixes
+
+1. Hero reads left after hydration. `lib/earlyFetch.ts` already started the dashboard request from an inline script in `<head>`; the other
+   first-paint reads (team rankings, matchup, team needs, the league record that settles the valuation lens) waited for the bundle. The
+   script now starts all five in the same tick (same token, same API origin, exact URLs `lib/api.ts` asks for, single use, same
+   user/league/URL binding and TTL; kept in a second global `__fdEarlyMore` so the dashboard entry keeps its shape). On `/` it does the same
+   for the remembered league. All five are in flight at about 0.4 s instead of 1.2 s.
+2. Matchup re-parsed the 5 MB season aggregate a dozen times per request (`sleeper._load_cached_season_stats`, 33 ms each; 0.4 s of the
+   0.52 s request). Memoised by (path, mtime_ns, size); callers get row copies, so the shared object cannot be edited. Matchup warm p50
+   322 -> 40 ms. This also speeds every other endpoint that reads weekly rows without fetching.
+3. A cold server shows a skeleton, and so did every first paint of a returning user. Today now keeps a last-known copy per account on the
+   device (`lib/todaySnapshot.ts`): dashboard body plus the matchup / needs / rankings reads, painted in a layout effect at hydration with
+   a small "Updating" pill, replaced when the live answer lands. If the server cannot be reached (offline, timeout, 5xx) the view stays
+   and the pill says so with a retry; any other answer (league gone, access ended) drops the copy and shows the error. Isolation: stored
+   under `u:<userId>:fgl:today-snapshot:v1:<league>:<lens>` (the account-isolation scope, purged on sign-out and user change), every
+   entry also carries the user id, reads need the id, 6 h maximum age, 450 KB cap per entry, 4 entries per user, never written in privacy mode.
+
+### Before / after (ms, "usable" unless noted)
+
+| Scenario | before | after |
+|---|---:|---:|
+| First visit, warm server | 2288 (LCP 1860) | 1443 (LCP 1452) |
+| First visit, never-seen league (cold server), median of 3 | 2890 | 2679 |
+| Returning visit (cached shell), warm server | 1563 | 605 |
+| Returning visit, cold server (Redis flushed between visits), snapshot on / off | 2401 and 3521 (off) | 631 to 731 (on, 5 loads) |
+| Time the hero's reads leave | 1180-1320 | 370-410 |
+| `/matchup` warm p50 (bench) | 322 | 40 |
+
+The returning/cold "before" is the same build with the snapshot removed from storage (the true pre-change number is at least that: it also
+lacked the early companions). First visit with a cold server is still bound by the server (dashboard compute 2.2 s on one worker while the
+other reads compete for it); the fix for that is prewarm coverage and Redis headroom (Round 5 owner steps), not client work.
+
+### Not changed, and why
+
+- The shared shell (about 350 KB wire, hydrate at about 1.15 s on this profile) is the floor of a first visit. `lib/api.ts` (220 KB of
+  source: one object literal, so nothing tree-shakes) is imported by the auth context, header and shell nav and is the largest single
+  piece; splitting it per domain is the next shell cut (not done here: it touches every page).
+- Today's waivers read (`/waivers?limit=25`, feeds the waiver card's cut / bid / board tile) does not gate first paint (it starts after the
+  queue names a waiver add) but its per-roster board is 0.1 s warm and 1.1-2.3 s cold. A per-(league fingerprint, roster, lens) cache or
+  warming it in `league_prewarm` is the next step; the board is per user (drop suggestions use the caller's untouchables) so it must stay per user.
+- `news_signal.phrase_index_matches` scans every rostered name against every article (0.5 s on a process's first dashboard build): an
+  Aho-Corasick or word n-gram index would remove it; the multi-word case is a raw substring match today, so the replacement needs an equivalence test.
+
+### Owner steps (no code)
+
+1. Redis memory (Round 5 step 1) is still the main lever for cold first visits: `--maxmemory 768mb`, `mem_limit: 1g`; check `evicted_keys`.
+2. Caddy: gzip/zstd for `application/json` from the API origin, and `Cache-Control: public, max-age=31536000, immutable` for `/_next/static/*`
+   on the web origin (verify with `curl -sI`); confirm HTTP/2 or 3 between phone and both origins (the early fetches share one connection).
+3. After deploy, spot-check `Server-Timing` on `/v1/leagues/<id>/matchup` (expect tens of ms warm).
+
+Mobile: no change needed. The app's react-query cache is persisted (24 h gcTime) and already paints the last-known Today on launch; there is no
+equivalent of the first-visit shell or the head-script early fetch on a native client.

@@ -2,7 +2,7 @@
 
 import { useParams, useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { KeyedByLens, useValuationLens } from "@/context/ValuationLensContext";
@@ -15,6 +15,10 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { clearLastLeague, writeLastLeague } from "@/lib/lastLeagueHint";
+import { peekStoredSession } from "@/lib/supabase";
+import { clearTodaySnapshot, readTodaySnapshot, writeTodaySnapshot, type TodaySnapshot } from "@/lib/todaySnapshot";
+import { ApiError } from "@/lib/api";
+import { TodayUpdatingPill } from "@/components/TodayUpdatingPill";
 
 export default function DashboardPage() {
   const params = useParams<{ leagueId: string }>();
@@ -41,6 +45,25 @@ function DashboardPageBody() {
   const userId = session?.user?.id;
 
   const [data, setData] = useState<DashboardResponse | null>(null);
+  // Last-known Today from this device (lib/todaySnapshot.ts), painted at hydration while the live reads are in flight.
+  // `refreshFailed`: the live refresh could not reach the server, so the last-known view stays up and says so.
+  const [lastKnown, setLastKnown] = useState<TodaySnapshot | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  // Mirrors "a last-known view is on screen" for the fetch callbacks below (state would lag a render behind them).
+  const lastKnownShownRef = useRef(false);
+  useLayoutEffect(() => {
+    // Not gated on lens detection: the entry is keyed by lens, and the skeleton below still holds until the lens is ready.
+    const uid = userId ?? peekStoredSession()?.user?.id;
+    const snap = readTodaySnapshot(uid, leagueId, lens);
+    if (!snap) return;
+    /* One read of this device's storage after hydration (SSR cannot see it); the layout effect runs before the first paint. */
+    /* eslint-disable react-hooks/set-state-in-effect */
+    lastKnownShownRef.current = true;
+    setLastKnown(snap);
+    setData((current) => current ?? snap.dashboard);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [leagueId, lens]);
   useSiblingTabPrefetch(leagueId, lens, "dashboard", lensReady && data !== null);
   // League Pulse's source, started in the same tick as the Dashboard request
   // (it used to start only after the Dashboard rendered, a full round trip
@@ -68,7 +91,7 @@ function DashboardPageBody() {
     // Remember this league for the next cold start (landing redirect + early fetch); cleared below if it fails to load.
     if (userId) writeLastLeague(userId, leagueId, new URLSearchParams(window.location.search).get("name") ?? "");
     const rankings = api.getTeamRankings(leagueId, lens);
-    rankings.catch(() => {
+    rankings.then((value) => writeTodaySnapshot(userId, leagueId, lens, { rankings: value })).catch(() => {
       /* the tile renders nothing on failure; avoid an unhandled rejection */
     });
     // Handed down right away so League Pulse can paint while the (slower)
@@ -77,8 +100,8 @@ function DashboardPageBody() {
     // above-the-fold set is in flight at once instead of after the Dashboard.
     const matchup = api.getLeagueMatchup(leagueId, lens);
     const needs = api.getMyTeamNeeds(leagueId, lens);
-    matchup.catch(() => {});
-    needs.catch(() => {});
+    matchup.then((value) => writeTodaySnapshot(userId, leagueId, lens, { matchup: value })).catch(() => {});
+    needs.then((value) => writeTodaySnapshot(userId, leagueId, lens, { needs: value })).catch(() => {});
     void Promise.resolve().then(() => {
       if (cancelled) return;
       setTeamRankings(rankings);
@@ -94,6 +117,10 @@ function DashboardPageBody() {
           if (!cancelled) {
             setData(result);
             setError(null);
+            lastKnownShownRef.current = false;
+            setLastKnown(null);
+            setRefreshFailed(false);
+            writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
           }
         });
     api
@@ -103,6 +130,10 @@ function DashboardPageBody() {
         if (!result.trade_ideas_deferred) {
           setData(result);
           setError(null);
+          lastKnownShownRef.current = false;
+          setLastKnown(null);
+          setRefreshFailed(false);
+          writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
           return;
         }
         // Always paint the first pass: the trade rows keep their reserved
@@ -113,21 +144,38 @@ function DashboardPageBody() {
         const painted = true;
         setData(result);
         setError(null);
+        lastKnownShownRef.current = false;
+        setLastKnown(null);
+        setRefreshFailed(false);
+        // The first pass is stored too (trade tile pending); the full read below replaces it when it lands.
+        writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
         return loadFull().catch((err) => {
           // Keep an already-painted first pass if the follow-up fails.
           if (!cancelled && !painted) setError(err instanceof Error ? err.message : "Could not load Today.");
         });
       })
       .catch((err) => {
-        if (!cancelled) clearLastLeague(leagueId);
-        if (!cancelled) setError(err instanceof Error ? err.message : "Could not load Today.");
+        if (cancelled) return;
+        // A last-known Today stays up when the server just could not be reached (offline, timeout, 5xx); any other answer
+        // (league gone, access ended) is the truth, so the stored copy is dropped and the error shows.
+        const unreachable = err instanceof ApiError && (err.status === 0 || err.status >= 500);
+        if (unreachable && lastKnownShownRef.current) {
+          setRefreshFailed(true);
+          return;
+        }
+        clearLastLeague(leagueId);
+        clearTodaySnapshot(userId, leagueId, lens);
+        lastKnownShownRef.current = false;
+        setLastKnown(null);
+        setData(null);
+        setError(err instanceof Error ? err.message : "Could not load Today.");
       });
     return () => {
       cancelled = true;
     };
   }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken]);
 
-  if (authLoading) {
+  if (authLoading && !data) {
     return <LoadingScreen label="Today" layout="dashboard" />;
   }
 
@@ -162,15 +210,27 @@ function DashboardPageBody() {
   }
 
   return (
-    <DashboardContent
-      leagueId={leagueId}
-      leagueName={leagueName}
-      data={data}
-      teamRankings={teamRankings ?? undefined}
-      prefetch={prefetch ?? undefined}
-      lens={lens}
-      userId={session?.user?.id}
-      accountCreatedAt={session?.user?.created_at}
-    />
+    <>
+      <DashboardContent
+        leagueId={leagueId}
+        leagueName={leagueName}
+        data={data}
+        teamRankings={teamRankings ?? undefined}
+        prefetch={prefetch ?? undefined}
+        lastKnown={lastKnown ?? undefined}
+        lens={lens}
+        userId={session?.user?.id}
+        accountCreatedAt={session?.user?.created_at}
+      />
+      {lastKnown ? (
+        <TodayUpdatingPill
+          failed={refreshFailed}
+          onRetry={() => {
+            setRefreshFailed(false);
+            setRetryToken((token) => token + 1);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
