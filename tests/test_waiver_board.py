@@ -13,7 +13,7 @@ def _r(pid, pos, val, ppg, team, **kw):
     return _row(pid, pos, val, ppg=ppg, age=kw.pop("age", 26), team=team, **kw)
 
 
-def _fixture(wr_ppg=16.5):
+def _fixture(wr_ppg=16.5, te_injury="", cuff_injury=""):
     roster = [
         _r("QB1", "QB", 7000, 24, "KC", overall_rating=90), _r("RB1", "RB", 7500, 20, "SF", overall_rating=88),
         _r("RB2", "RB", 6500, 17, "BAL", overall_rating=82), _r("WR1", "WR", 7500, 20, "MIN", overall_rating=89),
@@ -25,9 +25,9 @@ def _fixture(wr_ppg=16.5):
     pool = [
         _r("FA_WR_A", "WR", 3200, wr_ppg, "HOU", age=24, overall_rating=66, workload_trend="Rising", opportunity_label="Backup With Upside"),
         _r("FA_WR_B", "WR", 2800, 11.8, "SEA", age=23, overall_rating=62, workload_trend="Rising"),
-        _r("FA_RB_cuff", "RB", 2900, 8.0, "SF", age=24, overall_rating=60, handcuff_of="RB1", opportunity_label="Handcuff"),
+        _r("FA_RB_cuff", "RB", 2900, 8.0, "SF", age=24, overall_rating=60, handcuff_of="RB1", opportunity_label="Handcuff", injury=cuff_injury),
         _r("FA_RB_B", "RB", 3100, 10.5, "CIN", age=22, overall_rating=63, workload_trend="Rising"),
-        _r("FA_TE_S", "TE", 2300, 12.5, "LV", age=25, overall_rating=58),
+        _r("FA_TE_S", "TE", 2300, 12.5, "LV", age=25, overall_rating=58, injury=te_injury),
         _r("FA_QB_A", "QB", 2100, 15, "TEN", age=27, overall_rating=55),
         _r("FA_WR_blocked", "WR", 3000, 0, "ARI", age=22, overall_rating=60, workload_trend="Blocked"),
         _r("FA_WR_noGame", "WR", 3400, None, "JAX", age=21, overall_rating=64),
@@ -53,7 +53,7 @@ TIERS = {("LV", "TE"): "weak", ("KC", "TE"): "tough"}
 
 
 def _board(**kw):
-    roster, pool, df = _fixture(kw.pop("wr_ppg", 16.5))
+    roster, pool, df = _fixture(kw.pop("wr_ppg", 16.5), kw.pop("te_injury", ""), kw.pop("cuff_injury", ""))
     rvc = _make(roster, pool)
     needs = _needs(rvc)
     played = set(df.player_id) - {"FA_WR_noGame"}
@@ -128,6 +128,40 @@ def test_streamers_need_a_real_projection_gain_and_say_defense_is_not_projected(
     none, *_ = _board(wr_ppg=12.5, tier_for=lambda team, pos: None)
     assert none["categories"]["streamers"]["items"] == []
     assert "D/ST" in none["categories"]["streamers"]["empty_reason"]
+
+
+def test_a_streamer_must_be_able_to_play_this_week(monkeypatch):
+    """Replay finding (docs/audits/2026-12-waiver-board-replay.md): streamers who were out or on a bye scored 0 and made up a large
+    share of the category. The week projection is weighted by the lineup model's own availability."""
+    assert [i["player_id"] for i in _board()[0]["categories"]["streamers"]["items"]] == ["FA_TE_S"]
+    out, *_ = _board(te_injury="Out")
+    assert out["categories"]["streamers"]["items"] == []
+    monkeypatch.setattr(nfl_schedule, "team_bye_week", lambda team, season, **kw: 8 if team == "LV" else 99)
+    bye, *_ = _board()
+    assert bye["categories"]["streamers"]["items"] == []
+
+
+def test_a_handcuff_who_is_ruled_out_is_not_insurance():
+    """Replay finding: handcuffs who were themselves hurt started 10-20% of the time vs 53% for healthy ones."""
+    def stash_ids(**kw):
+        board, *_ = _board(**kw)
+        return {i["player_id"] for col in board["categories"].values() for i in col["items"] if i.get("stash_kind") == "handcuff"}
+
+    assert "FA_RB_cuff" in stash_ids()
+    assert "FA_RB_cuff" not in stash_ids(cuff_injury="IR")
+
+
+def test_availability_covers_every_free_agent_row_not_only_the_model_waiver_shortlist():
+    """``model_ctx.waiver`` keeps only the few who could crack a lineup (and drops ruled-out players), so a lookup there
+    would read a hurt free agent as fully available. Every row is profiled."""
+    from modules.frame_records import frame_records
+
+    _board_, _needs, df, rvc = _board(cuff_injury="IR")
+    rows = frame_records(df)
+    avail = wb._availability(rvc, rows, wb.STASH_HORIZON_WEEKS)
+    assert set(avail) == set(df.player_id)
+    assert avail["FA_RB_cuff"] < wb.STASH_MIN_AVAILABILITY and avail["FA_WR_A"] == 1.0
+    assert wb._availability(rvc, [], 4) == {}
 
 
 def test_likely_opponents_are_labelled_as_probabilities_and_offseason_is_honest():

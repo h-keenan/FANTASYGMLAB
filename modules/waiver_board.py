@@ -26,7 +26,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 import pandas as pd
 
-from modules import age_profile, drop_candidates as dc, roster_value_model as rvm
+from modules import age_profile, drop_candidates as dc, roster_value_model as rvm, trade_lineup_model as tlm
 from modules.coerce import float_finite_or_default, float_finite_or_none
 from modules.frame_records import frame_records
 from modules.rankings import age_multiplier
@@ -44,8 +44,15 @@ CATEGORY_LABELS = {
 UPGRADE_MIN_PPW = rvm.FILLS_NEED_MIN_PPW  # 0.25 pts/wk; the same bar a Priority Add uses, minus the need-tier gate
 WIRE_PRICED_PER_POSITION = 10  # Priority Adds prices 5; the board prices 10
 STASH_TOP_STARTERS = 3
-# Share of a starter's weekly points a direct backup inherits when he misses time (judgment calls, one place).
-BACKUP_TRANSFER_SHARE = {"QB": 0.9, "RB": 0.7, "WR": 0.4, "TE": 0.5}
+# Share of a starter's weekly points a direct backup inherits when he misses time. Measured by the season replay
+# (scripts/waiver_board_replay.py tune; docs/audits/2026-12-waiver-board-replay.md): the stash's points in the weeks
+# his lead was out over the lead's projection, shrunk toward the previous judgment values (30 pseudo-observations).
+# Was QB 0.9 / RB 0.7 / WR 0.4 / TE 0.5.
+BACKUP_TRANSFER_SHARE = {"QB": 0.7, "RB": 0.6, "WR": 0.35, "TE": 0.4}
+STASH_HORIZON_WEEKS = 4  # a stash is insurance for the next month: he must be able to play in it
+STASH_MIN_AVAILABILITY = 0.5  # mean availability (lineup model: bye, ruled out, absence) over that window
+SIGNAL_MIN_SNAP_PCT = 40.0  # "Role" signal: snap share at or above this
+SIGNAL_MIN_PPG = 9.0  # "Output" signal: points per game at or above this (replay: best separation of winners, was 7.0)
 UPSIDE_LABELS = frozenset({"backup with upside", "starter at risk", "committee back", "handcuff"})
 UPSIDE_VALUE_QUANTILE = 0.75  # upside stashes must sit in the top quartile of the wire's value at their position
 STREAMER_MIN_GAIN = 1.5  # projected points this week over your weakest starter at the slot
@@ -91,6 +98,18 @@ def _starters(rvc: rvm.RosterValueContext) -> list[Any]:
 def _weakest_starter(rvc: rvm.RosterValueContext, position: str, *, flex: bool = False) -> Any | None:
     pool = [p for p in _starters(rvc) if (p.position in FLEX_POSITIONS if flex else p.position == position)]
     return min(pool, key=lambda p: (p.ppg or 0.0, p.player_id)) if pool else None
+
+
+def _availability(rvc: rvm.RosterValueContext, rows: Sequence[Mapping[str, Any]], weeks: int = 1) -> dict[str, float]:
+    """Mean availability of each free agent row over the next ``weeks`` weeks, from the lineup model's own profile of him
+    (bye, ruled out, estimated absence). Every row is profiled: ``model_ctx.waiver`` only keeps the few who could crack a lineup."""
+
+    if not rows:
+        return {}
+    now = max(1, rvc.window.current_week)
+    span = range(now, now + max(1, weeks))
+    profiles = tlm.profile_roster(pd.DataFrame(list(rows)), rvc.model_ctx, free_agent=True)
+    return {p.player_id: sum(p.availability(w, now) for w in span) / len(span) for p in profiles}
 
 
 def _fa_rows(free_agents: pd.DataFrame, played_ids: set[str] | None) -> list[dict[str, Any]]:
@@ -140,6 +159,9 @@ def _upgrade_candidates(rvc: rvm.RosterValueContext, by_id: Mapping[str, Mapping
 
 
 def _stash_candidates(rvc: rvm.RosterValueContext, rows: Sequence[Mapping[str, Any]], score_field: str) -> list:
+    # Insurance is only worth a roster spot if the stash can play in the window it insures (not hurt himself).
+    availability = _availability(rvc, rows, STASH_HORIZON_WEEKS)
+    rows = [r for r in rows if availability.get(_text(r.get("player_id")), 1.0) >= STASH_MIN_AVAILABILITY]
     starters_by_pos: dict[str, list[Any]] = {}
     for p in _starters(rvc):
         if p.position in BACKUP_TRANSFER_SHARE:
@@ -206,6 +228,9 @@ def _streamer_candidates(
     rvc: rvm.RosterValueContext, rows: Sequence[Mapping[str, Any]], tier_for: Callable[[str, str], str | None]
 ) -> list:
     out: list[tuple[str, float, dict[str, Any]]] = []
+    # A streamer only scores if he plays THIS week: weight his projection by the lineup model's own availability
+    # (bye, ruled out, partial absence), the same figure that prices every roster player.
+    availability = _availability(rvc, rows, 1)
     for r in rows:
         pos = _text(r.get("position")).upper()
         if pos not in ("TE", "K", "RB", "WR") or (_ppg(r) is None):
@@ -217,7 +242,7 @@ def _streamer_candidates(
             continue
         team = _text(r.get("team"))
         fa_tier, st_tier = tier_for(team, pos), tier_for(target.team, target.position)
-        fa_week = _ppg(r) * TIER_FACTOR.get(fa_tier or "average", 1.0)
+        fa_week = _ppg(r) * TIER_FACTOR.get(fa_tier or "average", 1.0) * availability.get(_text(r["player_id"]), 1.0)
         st_week = target.ppg * TIER_FACTOR.get(st_tier or "average", 1.0)
         gain = fa_week - st_week
         if gain >= STREAMER_MIN_GAIN and (fa_tier == "weak" or fa_tier is None or gain >= STREAMER_MIN_GAIN * 1.5):
@@ -358,7 +383,7 @@ def _signals(item: Mapping[str, Any]) -> list[dict[str, Any]]:
             return None, "No snap data"
         d = u.get("snap_delta")
         window = "last 4" if d is not None else "this season"
-        return (u.get("direction") != "down" and snap >= 40), f"Snaps {snap:.0f}% {window}" + (f" ({d:+.0f} pts)" if d is not None else "")
+        return (u.get("direction") != "down" and snap >= SIGNAL_MIN_SNAP_PCT), f"Snaps {snap:.0f}% {window}" + (f" ({d:+.0f} pts)" if d is not None else "")
 
     def volume(u: Mapping[str, Any]) -> tuple[bool | None, str]:
         v = u.get("volume")
@@ -375,7 +400,7 @@ def _signals(item: Mapping[str, Any]) -> list[dict[str, Any]]:
     return [
         usage_signal("role", "Role", role),
         usage_signal("volume", "Volume", volume),
-        {"key": "output", "label": "Output", "agree": (ppg is not None and ppg >= 7.0) if ppg is not None else None, "text": out_text},
+        {"key": "output", "label": "Output", "agree": (ppg is not None and ppg >= SIGNAL_MIN_PPG) if ppg is not None else None, "text": out_text},
         {"key": "schedule", "label": "Schedule", "agree": None if not tier else tier != "tough",
          "text": f"{tier.capitalize()} matchup" + (f" vs {ev['opponent']}" if ev.get("opponent") else "") if tier else "No matchup tier"},
         {"key": "lineup", "label": "Lineup math", "agree": bool(lineup_ok), "text": item.get("why", "")},
