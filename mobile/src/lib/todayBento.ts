@@ -14,14 +14,17 @@ export interface BentoSlot {
   span: 1 | 2;
 }
 
-/** Display order (the model's row order is fixed separately in `OVERVIEW_KEYS`): Lineup + Playoffs, Waiver, Trade, News + Next week. */
+/**
+ * Display order (the model's row order is fixed separately in `OVERVIEW_KEYS`). Phone, 2 columns: Lineup, Waivers, Trades (wide),
+ * Playoffs + Next week (halves), News (wide, so the headline fits on one or two lines with its face and age). Every row is full.
+ */
 export const BENTO_SLOTS: ReadonlyArray<BentoSlot> = [
-  { key: "lineup", span: 1 },
-  { key: "playoffs", span: 1 },
+  { key: "lineup", span: 2 },
   { key: "waivers", span: 2 },
   { key: "trades", span: 2 },
-  { key: "news", span: 1 },
+  { key: "playoffs", span: 1 },
   { key: "nextWeek", span: 1 },
+  { key: "news", span: 2 },
 ];
 
 export const BENTO_GAP = 10;
@@ -33,7 +36,7 @@ export const BENTO_HERO_HEIGHT = 216;
  * only keep a row from looking squashed, and the skeleton uses the same ones so a tile that fills in does not jump.
  */
 export const BENTO_HALF_MIN_HEIGHT = 132;
-export const BENTO_WIDE_MIN_HEIGHT = 92;
+export const BENTO_WIDE_MIN_HEIGHT = 112;
 /** A quiet half tile's minimum height; a quiet wide tile is one compact line. */
 export const BENTO_QUIET_HALF_MIN_HEIGHT = 96;
 export const BENTO_QUIET_WIDE_MIN_HEIGHT = 52;

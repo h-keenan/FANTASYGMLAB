@@ -45,12 +45,12 @@ describe("Today bento tiles", () => {
 
   it("a tile with content keeps the loading minimum (no jump) and sizes to its content; a quiet one collapses, centred with a status icon", () => {
     const standing = { record: "6-4", place: "3rd of 12", playoffStatus: null, powerRank: 3, playoffOdds: "82%", projectedRecord: null, tone: "neutral" as const };
-    render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing } }))} {...props} />);
+    render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing }, nextWeek: { currentWeek: null, byes: [] } }))} {...props} />);
     const full = screen.getByTestId("overview-playoffs");
     expect(full.getAttribute("data-tile-mode")).toBe("full");
     expect(full.style.minHeight).toBe(`${bentoMinHeight(1, "loading")}px`);
     expect(full.style.height).toBe("");
-    const quietHalf = screen.getByTestId("overview-news");
+    const quietHalf = screen.getByTestId("overview-nextWeek");
     expect(quietHalf.getAttribute("data-tile-mode")).toBe("quiet");
     expect(quietHalf.style.height).toBe("");
     expect(quietHalf.style.minHeight).toBe(`${bentoMinHeight(1, "quiet")}px`);
@@ -71,7 +71,7 @@ describe("Today bento tiles", () => {
   it("draws every tile, in order, with a muted reason (not a made-up figure) when there is no data", () => {
     render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing: null }, lineup: { known: false, unavailableReason: "Reading your lineup", swaps: [], openSlots: 0 } }))} {...props} />);
     const keys = Array.from(screen.getByTestId("overview-rows").children).map((el) => el.getAttribute("data-testid"));
-    expect(keys).toEqual(["overview-lineup", "overview-playoffs", "overview-waivers", "overview-trades", "overview-news", "overview-nextWeek"]);
+    expect(keys).toEqual(["overview-lineup", "overview-waivers", "overview-trades", "overview-playoffs", "overview-nextWeek", "overview-news"]);
     expect(screen.getByTestId("overview-lineup")).toHaveTextContent("Reading your lineup");
     expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("Standings not available yet");
     expect(within(screen.getByTestId("overview-playoffs")).queryByTestId("overview-big")).toBeNull();
@@ -118,7 +118,12 @@ describe("Today tiles never clip and never say a thing twice", () => {
   it("one lineup issue is told once: the swap, never a figure + caption + chip repeating it", () => {
     render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [swap as never], openSlots: 0 } }))} {...props} />);
     const tile = screen.getByTestId("overview-lineup");
-    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Start Vele over Williams \u00B7 +1.5");
+    // The swap reads OUT face -> IN face, names and the gain on one row with Fix.
+    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Williams \u2192 Vele");
+    expect(within(tile).getByTestId("overview-swap-gain")).toHaveTextContent("+1.5 pts");
+    expect(within(within(tile).getByTestId("overview-swap-faces")).getAllByTestId("player-avatar-slot")).toHaveLength(2);
+    expect(within(tile).queryByTestId("overview-see-all-issues")).toBeNull();
+    expect(tile.getAttribute("data-tile-span")).toBe("2");
     expect(within(tile).queryByTestId("overview-status-chip")).toBeNull();
     expect(within(tile).queryByTestId("overview-big")).toBeNull();
     expect((tile.textContent ?? "").toLowerCase().match(/issue/g)).toBeNull();
@@ -130,7 +135,30 @@ describe("Today tiles never clip and never say a thing twice", () => {
     render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [swap as never, second as never], openSlots: 0 } }))} {...props} />);
     const tile = screen.getByTestId("overview-lineup");
     expect(within(tile).getByTestId("overview-big")).toHaveTextContent("2 to fix");
-    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Start Vele over Williams");
+    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Williams \u2192 Vele");
+    expect(within(tile).getByTestId("overview-see-all-issues")).toHaveTextContent("see all");
+    expect(within(tile).getByTestId("overview-primary")).toHaveTextContent("Fix");
+  });
+
+  it("a fine lineup reads 6/6 starters active with Set and a compact face stack, wide", () => {
+    const roster = Array.from({ length: 6 }, (_, i) => ({ player_id: `p${i}`, name: `Player ${i}`, position: "WR", team: "KC", tier: null }));
+    render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [], openSlots: 0, roster } }))} {...props} />);
+    const tile = screen.getByTestId("overview-lineup");
+    expect(tile.getAttribute("data-tile-span")).toBe("2");
+    expect(within(tile).getByTestId("overview-big")).toHaveTextContent("6/6");
+    expect(tile).toHaveTextContent("starters active");
+    expect(within(tile).getByTestId("overview-status-chip")).toHaveTextContent("Set");
+    expect(within(tile).getByTestId("overview-faces")).toBeTruthy();
+  });
+
+  it("the phone packs 2 columns with no orphan: wide, wide, wide, half + half, wide", () => {
+    expect(BENTO_SLOTS.map((s) => `${s.key}:${s.span}`)).toEqual(["lineup:2", "waivers:2", "trades:2", "playoffs:1", "nextWeek:1", "news:2"]);
+    let col = 0;
+    for (const s of BENTO_SLOTS) {
+      expect(s.span === 2 ? col === 0 : true).toBe(true);
+      col = (col + s.span) % 2;
+    }
+    expect(col).toBe(0);
   });
 
   it("a categorised tile has no coloured status dot (screen-reader name only) and the news headline breaks at a word", () => {

@@ -19,6 +19,7 @@ import { statusRing } from "@/lib/statusHeader";
 import { BENTO_GAP, BENTO_SLOTS } from "@/lib/todayBento";
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { playerSurname } from "@/lib/playerNameDisplay";
 import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
@@ -176,24 +177,48 @@ const INLINE_ACTION: ReadonlySet<OverviewKey> = new Set(["lineup", "waivers", "t
 function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string | null; userId: string; leagueId: string }) {
   const action = r.action && href && INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
   switch (r.key) {
-    case "lineup":
+    case "lineup": {
       if (!r.big && !r.reason) return <StatusText r={r} />;
+      if (r.state !== "act") {
+        // Fine: "6/6 starters active" + "Set" chip, with a compact stack of the starters' faces on the right.
+        return (
+          <span className="flex min-w-0 items-center justify-between gap-3">
+            <BigFigure r={r} />
+            <FaceStack players={r.faces} more={r.facesMore} />
+          </span>
+        );
+      }
+      const swap = r.swap;
+      const gain = swap?.gain != null && swap.gain > 0 ? `+${swap.gain.toFixed(1)} pts` : null;
       return (
         <>
-          {r.state === "act" ? (
-            <span className="flex min-w-0 flex-col gap-1" data-testid="overview-issue">
-              {r.big ? <span className="text-xl font-extrabold leading-none" style={{ color: "var(--color-warning)" }} data-testid="overview-big">{r.big}</span> : null}
-              {r.reason ? <span className={`line-clamp-3 text-sm font-bold leading-snug [overflow-wrap:break-word] ${r.big ? "" : "text-base"}`} style={r.big ? TEXT_SECONDARY : undefined} data-testid="overview-swap">{r.reason}</span> : null}
+          {r.big ? (
+            <span className="flex min-w-0 items-center justify-between gap-2" data-testid="overview-issue">
+              <span className="text-xl font-extrabold leading-none" style={{ color: "var(--color-warning)" }} data-testid="overview-big">{r.big}</span>
+              <span className="shrink-0 text-sm font-bold" style={{ color: "var(--color-accent)" }} data-testid="overview-see-all-issues">see all</span>
             </span>
-          ) : (
-            <BigFigure r={r} />
-          )}
-          <span className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-1">
-            <FaceStack players={r.faces.slice(0, r.state === "act" ? 3 : 4)} more={r.state === "act" ? Math.max(0, r.faces.length - 3) + r.facesMore : r.facesMore} />
+          ) : null}
+          <span className="flex min-w-0 items-center gap-2.5" data-testid={r.big ? undefined : "overview-issue"}>
+            {swap?.out && swap.replacement ? (
+              <span className="flex shrink-0 items-center gap-1.5" data-testid="overview-swap-faces">
+                <PlayerAvatarSlot player={ref(swap.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+                <span aria-hidden="true" style={TEXT_MUTED}>&rarr;</span>
+                <PlayerAvatarSlot player={ref(swap.replacement)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+              </span>
+            ) : (
+              <FaceStack players={r.faces.slice(0, 3)} more={Math.max(0, r.faces.length - 3) + r.facesMore} />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-base font-extrabold leading-snug [overflow-wrap:break-word]" data-testid="overview-swap">
+                {swap?.out && swap.replacement ? `${playerSurname(swap.out.name)} \u2192 ${playerSurname(swap.replacement.name)}` : r.reason}
+              </span>
+              {gain ? <span className="text-sm font-bold" style={{ color: "var(--color-delta-up)" }} data-testid="overview-swap-gain">{gain}</span> : null}
+            </span>
             {action}
           </span>
         </>
       );
+    }
     case "playoffs": {
       if (!r.big) return <StatusText r={r} />;
       const tone = r.state === "ok" ? "success" : r.state === "act" ? "warning" : "muted";
@@ -268,13 +293,13 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
       const p = r.players[0];
       if (!p) return <StatusText r={r} />;
       return (
-        <>
-          <span className="flex min-w-0 items-center gap-2">
-            <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+        <span className="flex min-w-0 items-center gap-2.5">
+          <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
+            {r.caption ? <span className="truncate pt-0.5 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>
-          <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
-          {r.caption ? <span className="mt-auto truncate pt-1 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
-        </>
+        </span>
       );
     }
     default:
