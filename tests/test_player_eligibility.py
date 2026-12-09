@@ -498,3 +498,15 @@ def test_trade_search_and_recommendation_pools_drop_retired_assets():
     )
     assert "138" not in pool["player_id"].astype(str).tolist()
     assert all(str(item.get("player_id")) != "138" for item in recommendations)
+
+
+def test_a_restamped_news_timestamp_does_not_revive_a_retired_teamed_veteran():
+    # Sleeper re-stamped a retired quarterback's `news_updated` (2022 -> yesterday) while its own `age` field
+    # stayed 39. The birth date says 44, past retirement age with no depth-chart slot: the lifecycle authority
+    # (modules.player_universe) classes him retired_or_unknown, so a fresh timestamp must not make him current.
+    ben = {**_stale_roethlisberger_record(), "news_updated": RECENT_NEWS_MS, "age": 39, "birth_date": "1982-03-02"}
+    result = player_eligibility(ben, now=NOW)
+    assert result["eligible"] is False and result["reason"] == "retired_or_unknown_lifecycle"
+    # A current veteran with the same fresh news and a real birth date is untouched.
+    veteran = _player("vet", "Current Veteran", team="LAC", position="WR", years_exp=12, age=33)
+    assert player_eligibility({**veteran, "birth_date": "1993-05-01"}, now=NOW)["eligible"] is True

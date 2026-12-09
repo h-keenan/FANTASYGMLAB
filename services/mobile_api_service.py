@@ -306,6 +306,7 @@ from modules import public_dynasty_values, public_playoff_sos, public_try_exampl
 from modules import model_status
 from modules import drop_candidates, roster_value_model
 from modules import usage_trends
+from modules import waiver_board
 from modules import bye_cover, gm_plan_outlook
 from modules import team_profile as team_profile_module
 from modules import live_draft_context, playoff_context
@@ -18298,6 +18299,8 @@ def _project_waiver_row(
         "tier": _clean_json_value(row.get("player_tier")),
         "opportunity_label": _clean_json_value(row.get("opportunity_label")),
         "score": _clean_json_value(row.get(score_field)),
+        # Season PPG (Waiver Board / Explore table); null with no games.
+        "ppg": _clean_json_value(row.get("ppg")),
         # This week's real opponent (modules.nfl_schedule) — context only,
         # same "never overweighted" contract as Player Detail's Schedule
         # tab: doesn't touch score/position_rank/overall_rank above.
@@ -18443,6 +18446,36 @@ def _waivers_team_defense_context(settings: dict[str, Any], roster_player_ids: A
     }
 
 
+def _waiver_board_usage(row: Any, season_stats: dict[str, Any] | None, *, pro: bool) -> dict[str, Any] | None:
+    """Basic usage numbers for a Waiver Board item: season snap %, target share and opportunities per game.
+
+    Free for everyone (owner decision 2026-12-09: snap %, target share and the basic player-view stats are free).
+    The last-4 trend (direction, delta) and role flags stay Pro, same split as ``usage_trends.free_view``.
+    None without weekly stats."""
+
+    pid, pos = str(row.get("player_id") or ""), str(row.get("position") or "").upper()
+    if not season_stats or pos not in usage_trends.COVERED_POSITIONS:
+        return None
+    profile = usage_trends.profile_from_season_stats(pid, pos, season_stats)
+    blocks = {m["key"]: m for m in profile.get("metrics") or ()}
+    snap, target, opps = blocks.get("snap_share"), blocks.get("target_share"), blocks.get("opportunities") or blocks.get("touches")
+    flag = (profile.get("flags") or [None])[0] if pro else None
+    if snap is None and target is None and opps is None:
+        return None
+    pct = lambda block, key: None if not block or block.get(key) is None else round(float(block[key]) * 100, 0)  # noqa: E731
+    out: dict[str, Any] = {
+        "snap_pct": pct(snap, "season"),
+        "target_share_pct": pct(target, "season"),
+        "snap_delta": pct(snap, "delta_last4_vs_prior") if pro else None,
+        "direction": ((snap or {}).get("direction") or "unknown") if pro else "unknown",
+        "volume": None,
+        "flag": ({k: flag[k] for k in ("key", "label", "tone")} if flag else None),
+    }
+    if opps and opps.get("season") is not None:
+        out["volume"] = {"per_game": round(float(opps["season"]), 1), "unit": "opps", "good": 10.0 if pos == "RB" else 5.0}
+    return out
+
+
 _WAIVER_BUNDLE_MEMO = derived_cache.Memo("waiver_bundle", max_entries=48, copier=derived_cache.share)
 
 
@@ -18544,6 +18577,61 @@ def _waiver_usage_guard(
         built = usage_trends.profile_from_season_stats(pid, profile.position, season_stats)
         out[pid] = drop_candidates.usage_guard(built, display=display)
     return out
+
+
+def _build_league_waiver_board(
+    *, league_id: str, lens: str, league: dict[str, Any], settings: dict[str, Any], rosters: list[dict[str, Any]],
+    roster_id: str, value_bundle: dict[str, Any], needs_model: dict[str, Any] | None, needed_positions: list[str],
+    free_agents: pd.DataFrame, score_field: str, played_ids: set[str] | None, opponent_by_team: dict[str, dict[str, Any]],
+    defense_strength_by_position: dict[str, dict[str, dict[str, Any]]], untouchable_ids: set[str],
+    usage_guard: dict[str, dict[str, Any]], season_stats: dict[str, Any], current_week: int, is_premium: bool,
+    faab_ctx: dict[str, Any], faab_enabled: bool,
+) -> dict[str, Any]:
+    """modules.waiver_board over this request's shared roster-value model (additive to Priority Adds)."""
+
+    rvc = value_bundle["rvc"]
+    in_season = current_week > 0
+    opponents: list[dict[str, Any]] = []
+    opponents_reason = "The season is not underway, so there are no playoff opponents to block."
+    opponent_needs: dict[str, Any] = {}
+    if in_season:
+        try:
+            odds = _shared_playoff_odds(league_id, lens)
+        except Exception:
+            logger.warning("playoff odds unavailable for waiver board (league=%s)", league_id, exc_info=True)
+            odds = None
+        opponents, opponents_reason = waiver_board.likely_opponents(odds, roster_id)
+        if opponents:
+            ids = [o["roster_id"] for o in opponents[: waiver_board.BLOCK_MAX_OPPONENTS]]
+            table = roster_value_model.league_needs(
+                valued=value_bundle["valued"], rosters=rosters, league=league, settings=settings, score_field=score_field,
+                strategy=rvc.strategy, pool=rvc.pool, only_roster_ids=ids,
+            )
+            opponent_needs = {rid: table.for_roster(rid) for rid in ids if table.for_roster(rid)}
+
+    def tier_for(team: str, position: str) -> str | None:
+        opp = (opponent_by_team.get(str(team or "")) or {}).get("opponent")
+        return ((defense_strength_by_position.get(str(opp or "")) or {}).get(str(position or "")) or {}).get("tier")
+
+    def cost_for(row: Any) -> dict[str, Any]:
+        if row.get("acquisition") == acquisition_status.FREE_AGENT_NOW:
+            return {"text": "Free agent: add now, no bid", "fair": True}
+        if not faab_enabled:
+            return {"text": "Claim by waiver priority", "fair": True}
+        g = faab.faab_guidance_for_free_agent(
+            row, needed_positions=[], **faab_ctx,
+        )
+        return {"text": g.as_label(), "fair": bool(g.dollars_known and g.high_bid <= max(1, (g.remaining or 0) * 0.25))}
+
+    return waiver_board.build_waiver_board(
+        rvc=rvc, free_agents=free_agents, score_field=score_field, needs_model=needs_model,
+        project=lambda row: _project_waiver_row(row, score_field, opponent_by_team, defense_strength_by_position),
+        played_ids=played_ids, tier_for=tier_for, opponents=opponents, opponents_reason=opponents_reason,
+        opponent_needs=opponent_needs, dynasty=str(settings.get("league_format") or "") == "Dynasty", in_season=in_season,
+        untouchable=untouchable_ids, usage_guard=usage_guard,
+        usage_for=lambda row: _waiver_board_usage(row, season_stats, pro=is_premium),
+        cost_for=cost_for, needed_positions=needed_positions,
+    )
 
 
 @app.get("/v1/leagues/{league_id}/waivers")
@@ -18879,6 +18967,7 @@ def get_league_waivers(
         )
 
     droppable: dict[str, Any] | None = None
+    board: dict[str, Any] | None = None
     if value_bundle is not None:
         try:
             gm_rows, gm_error = _fetch_gm_target_rows(
@@ -18914,6 +19003,24 @@ def get_league_waivers(
                     if str(item.get("player_id")) in suggestions:
                         item["drop_suggestion"] = suggestions[str(item.get("player_id"))]
                 droppable["roster"] = rvc.limits.to_public()
+                try:
+                    board = _build_league_waiver_board(
+                        league_id=league_id, lens=lens, league=league, settings=settings, rosters=rosters, roster_id=roster_id,
+                        value_bundle=value_bundle, needs_model=needs_model, needed_positions=needed_positions,
+                        free_agents=free_agents, score_field=score_field, played_ids=played_ids,
+                        opponent_by_team=opponent_by_team, defense_strength_by_position=defense_strength_by_position,
+                        untouchable_ids=untouchable_ids, usage_guard=usage_guard, season_stats=faab_season_stats,
+                        current_week=current_week, is_premium=is_premium, faab_ctx=dict(
+                            score_field=score_field, league_settings=settings, waiver_mode=waiver_mode, market=faab_market,
+                            budget_initial=faab_budget.initial, remaining_budget=faab_budget.remaining,
+                            min_bid=faab.sleeper_min_bid(league), week=current_week or None, team_strategy=faab_strategy,
+                            season_stats=faab_season_stats, best_ball=league_calendar.is_best_ball(league), bid_history=bid_history,
+                        ),
+                        faab_enabled=faab_enabled,
+                    )
+                except model_status.LOOKUP_ERRORS:
+                    logger.warning("waiver board failed (league=%s)", league_id, exc_info=True)
+                    model_status.add(waivers_status, "waiver_board_failed")
         except model_status.LOOKUP_ERRORS:
             logger.warning("suggested drops failed (league=%s)", league_id, exc_info=True)
             model_status.add(waivers_status, "drop_model_failed")
@@ -18957,6 +19064,9 @@ def get_league_waivers(
         # (if any) this roster already holds.
         "team_defense": _waivers_team_defense_context(settings, roster_player_ids),
         "priority_adds": priority_adds,
+        # Additive: the always-useful board (upgrades / stashes / block / streamers / next-year / swap). Priority Adds
+        # above are untouched; null when the roster-value model could not be built.
+        "waiver_board": board,
         "needed_positions": needed_positions,
         "available_count": int(len(free_agents)),
         "avg_wire_score": avg_wire_score,

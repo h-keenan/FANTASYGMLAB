@@ -46,6 +46,8 @@ import CompactModule from '../components/CompactModule';
 import InfoMark from '../components/InfoMark';
 import ViewModeToggle from '../components/ViewModeToggle';
 import ValuesCredit from '../components/ValuesCredit';
+import { ExploreAllHeader, ExploreAllRow, WaiverBoardSection, exploreBoardRows } from '../components/WaiverBoard';
+import type { ExploreRow, ExploreSort, WaiverBoard } from '../lib/waiverBoard';
 import WaiverRecommendationCard, {
   waiverInjuryDisplay,
   waiverOpponentContext,
@@ -134,7 +136,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const copy = useExperienceCopy();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName, playerId: deepLinkPlayerId } = route.params;
-  const listRef = useRef<FlatList<WaiverPlayer>>(null);
+  const listRef = useRef<FlatList<WaiverPlayer | ExploreRow>>(null);
   const listWrapRef = useRef<View>(null);
   const scrollY = useRef(0);
   const handledDeepLink = useRef<string | null>(null);
@@ -170,6 +172,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
     if (requestedTab) setTab(requestedTab);
   }, [requestedTab]);
   const [recFilter, setRecFilter] = useState<WaiverRecFilter>('all');
+  const [waiverBoard, setWaiverBoard] = useState<WaiverBoard | null>(null);
+  const [exploreSort, setExploreSort] = useState<ExploreSort>('delta');
   const [targetIds, setTargetIds] = useState<string[] | null>(null);
   const [targetsFailed, setTargetsFailed] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -207,6 +211,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           setIdpAgents(result.idp_players ?? []);
           setDefenseSlotOpen(result.team_defense?.empty_slot === true);
           setPriorityAdds(result.priority_adds);
+          setWaiverBoard(result.waiver_board ?? null);
           setNeededPositions(result.needed_positions);
           setNeedsModel(result.needs_model ?? null);
           setDroppable(result.droppable_players ?? null);
@@ -374,9 +379,16 @@ export default function WaiversScreen({ route, navigation }: Props) {
     [openQuickView, leagueId, leagueName],
   );
 
+  const exploreSorted = useMemo(
+    () => (waiverBoard ? exploreBoardRows(filtered, waiverBoard, exploreSort) : []),
+    [filtered, waiverBoard, exploreSort],
+  );
   const lastFilteredIndex = filtered.length - 1;
   const renderFreeAgentItem = useCallback(
-    ({ item, index }: { item: WaiverPlayer; index: number }) => (
+    ({ item, index }: { item: WaiverPlayer | ExploreRow; index: number }) =>
+      'player' in item ? (
+        <ExploreAllRow row={item} onOpen={openPlayer} />
+      ) : (
       <FreeAgentListItem
         player={item}
         index={index}
@@ -386,7 +398,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
         onOpenPlayer={openPlayer}
       />
     ),
-    [lastFilteredIndex, viewMode, highlightId, openPlayer],
+    [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard],
   );
 
   const topPriority = priorityAdds[0] ?? null;
@@ -545,13 +557,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
           }}
           ListFooterComponent={<ValuesCredit freshness={['values', 'injuries']} />}
           key={`${tab}-${viewMode}`}
-          data={tab === 'explore' ? filtered : tab === 'watchlist' ? watchlistPlayers : []}
-          keyExtractor={(item) => item.player_id}
-          numColumns={tab === 'explore' && viewMode === 'grid' ? 2 : 1}
-          columnWrapperStyle={tab === 'explore' && viewMode === 'grid' ? styles.gridRow : undefined}
+          data={tab === 'explore' ? (waiverBoard ? exploreSorted : filtered) : tab === 'watchlist' ? watchlistPlayers : []}
+          keyExtractor={(item) => ('player' in item ? item.player.player_id : item.player_id)}
+          numColumns={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? 2 : 1}
+          columnWrapperStyle={tab === 'explore' && viewMode === 'grid' && !waiverBoard ? styles.gridRow : undefined}
           ListHeaderComponent={
             tab === 'recommended' ? (
               <View>
+                {waiverBoard ? <WaiverBoardSection board={waiverBoard} onOpen={openPlayer} /> : null}
                 {topPriority ? (
                   <View style={styles.sectionBlock}>
                     <SectionHeading title="Top Waiver Target" caption={priorityCaption} />
@@ -565,7 +578,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
                     </HighlightFrame>
                   </View>
                 ) : (
-                  <AppText style={styles.secondaryCaption}>No waiver option clearly helps right now.</AppText>
+                  <AppText style={styles.secondaryCaption}>
+                    {waiverBoard && waiverBoard.total > 0
+                      ? 'No Priority Add is a need right now. The board above has the moves that still help.'
+                      : 'No waiver option clearly helps right now.'}
+                  </AppText>
                 )}
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
@@ -646,7 +663,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
                     autoCapitalize="none"
                   />
                 </GlassCard>
-                <SectionHeading title="All Free Agents" />
+                {waiverBoard ? (
+                  <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
+                ) : (
+                  <SectionHeading title="All Free Agents" />
+                )}
               </View>
             ) : (
               <View>

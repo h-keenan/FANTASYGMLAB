@@ -294,3 +294,13 @@ test('quiet rows: nothing-to-draw tiles are flagged so they render compact; rows
   assert.equal(quietLine({ ...byKey.trades, status: 'Nothing worth sending', caption: 'Deadline Wk 12' }), 'Nothing worth sending · Deadline Wk 12');
   assert.equal(quietLine({ ...byKey.news, status: 'No news' }), 'No news');
 });
+
+test('the waiver row reads the Waiver Board: never "No adds worth it" while the board has a stash, streamer or block', () => {
+  const board = { playerId: 'cuff', name: 'Back Up', category: 'stashes' as const, text: 'Stash: add Back Up, drop Tutu Atwell', summary: 'No needs, 2 stashes, 1 streamer' };
+  const row = buildTodayOverview(quiet({ waiver: { decision: null, bid: null, steal: null, board } })).rows[1];
+  assert.equal(row.status, 'Stash: add Back Up, drop Tutu Atwell');
+  assert.equal(row.state, 'act');
+  assert.equal(row.reason, 'No needs, 2 stashes, 1 streamer');
+  assert.equal(row.action?.playerId, 'cuff');
+  assert.equal(buildTodayOverview(quiet({ waiver: { decision: null, bid: null, steal: null, board: null } })).rows[1].status, 'No adds worth it');
+});

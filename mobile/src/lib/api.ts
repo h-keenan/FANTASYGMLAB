@@ -1,4 +1,5 @@
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
+import type { WaiverBoard } from './waiverBoard';
 import { reportRequestOutcome } from './connectivity';
 import { normalizeProspectProfile, type ProspectProfileResponse } from './prospectProfile';
 import type { DraftSignalRow } from './draftSignals';
@@ -1462,6 +1463,8 @@ export interface LeagueIdpValuesResponse {
 // services/mobile_api_service.py's get_league_waivers.
 export interface WaiverPlayer {
   player_id: string;
+  /** Season PPG (null with no games). */
+  ppg?: number | null;
   name: string | null;
   position: string | null;
   team: string | null;
@@ -1730,6 +1733,8 @@ export interface WaiversResponse {
   /** Team-defense (D/ST) context: real slot count and rostered D/ST only. No D/ST ranking or recommendations exist. */
   team_defense?: WaiverTeamDefenseContext;
   priority_adds: WaiverPriorityAdd[];
+  /** Additive Waiver Board (modules/waiver_board.py); null when the roster model could not be built. */
+  waiver_board?: WaiverBoard | null;
   needed_positions: string[];
   available_count?: number;
   avg_wire_score?: number;

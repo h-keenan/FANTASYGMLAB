@@ -1,4 +1,5 @@
 import type { DraftSignalRow } from "./draftSignals";
+import type { WaiverBoard } from "./waiverBoard";
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError, OFFLINE_ERROR_MESSAGE } from "./badDayCopy";
 import { normalizeProspectProfile, type ProspectProfileResponse } from "./prospectProfile";
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
@@ -1552,6 +1553,8 @@ export interface TradeFinderResponse {
 // this endpoint.
 export interface WaiverPlayer {
   player_id: string;
+  /** Season PPG (null with no games). */
+  ppg?: number | null;
   name: string | null;
   position: string | null;
   team: string | null;
@@ -1793,6 +1796,8 @@ export interface WaiversResponse {
   /** Team-defense (D/ST) context: real slot count and rostered D/ST only. No D/ST ranking or recommendations exist. */
   team_defense?: WaiverTeamDefenseContext;
   priority_adds: WaiverPriorityAdd[];
+  /** Additive Waiver Board (modules/waiver_board.py); null when the roster model could not be built. */
+  waiver_board?: WaiverBoard | null;
   needed_positions: string[];
   available_count?: number;
   avg_wire_score?: number;
