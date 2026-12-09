@@ -183,9 +183,13 @@ function lineupRow(input: OverviewLineupInput): OverviewRow {
   }
   if (open > 0 && !input.swaps.some((s) => !s.out)) details.push({ text: plural(open, "open slot"), player: null, swap: null });
   const best = input.swaps.find((s) => s.replacement?.name) ?? null;
+  // The ONE line the tile says about the problem: the specific swap ("Start Vele over Williams \u00B7 +1.5"), else the first issue.
+  const gainText = best?.gain != null && best.gain > 0 ? ` \u00B7 +${best.gain.toFixed(1)}` : "";
+  const swapLine = best?.replacement?.name ? `Start ${playerSurname(best.replacement.name)}${best.out?.name ? ` over ${playerSurname(best.out.name)}` : ""}${gainText}` : (details[0]?.text ?? null);
   return row("lineup", "Lineup", "act", plural(count, "lineup issue"), {
-    big: String(count),
-    caption: count === 1 ? "lineup issue" : "lineup issues",
+    // A single issue is told by `reason` alone (no "1 / lineup issue" figure that repeats it); several lead with "2 to fix".
+    big: count > 1 ? `${count} to fix` : null,
+    reason: swapLine,
     faces: issues.slice(0, TILE_FACE_LIMIT).map((i) => i.player),
     facesMore: Math.max(0, issues.length - TILE_FACE_LIMIT),
     note: best?.replacement?.name ? `Start ${playerSurname(best.replacement.name)}${best.gain != null && best.gain > 0 ? ` (+${best.gain.toFixed(1)})` : ""}` : null,
@@ -195,6 +199,16 @@ function lineupRow(input: OverviewLineupInput): OverviewRow {
   });
 }
 
+/** A headline cut at a word boundary ("Seahawks To Sign RB Joe\u2026"), never mid-word; whole when it fits `max` characters. */
+export function wordClamp(text: string, max = 64): string {
+  const t = text.trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  const at = cut.lastIndexOf(" ");
+  return `${(at > max * 0.5 ? cut.slice(0, at) : t.slice(0, max)).replace(/[\s,;:.\u2013-]+$/, "")}\u2026`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // ---------------------------------------------------------------------------------------------------------------------
 // Row 2: Waiver adds
 // ---------------------------------------------------------------------------------------------------------------------
@@ -493,6 +507,8 @@ export function isQuietRow(r: OverviewRow): boolean {
       return r.players.length === 0;
     case "trades":
       return r.state !== "act";
+    case "lineup":
+      return !r.big && !r.reason;
     default:
       return !r.big;
   }

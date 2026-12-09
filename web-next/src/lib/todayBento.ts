@@ -2,11 +2,10 @@
  * The Today bento layout, shared by the loaded tiles and the loading skeleton so the two cannot drift (a skeleton with its own
  * numbers is how a layout jump happens). Pure; byte-identical twin of mobile/src/lib/todayBento.ts.
  *
- * Tiles are a flat two-column grid: `span: 1` is a half tile, `span: 2` a wide one. Height is decided by the tile's MODE, and
- * the mode by its content: a `full` tile (a figure, faces, a player) has one fixed height per span; a `quiet` tile (nothing to
+ * Tiles are a flat two-column grid: `span: 1` is a half tile, `span: 2` a wide one. Min-height is decided by the tile's MODE, and
+ * the mode by its content: a `full` tile (a figure, faces, a player) sizes to its content above a per-span minimum; a `quiet` tile (nothing to
  * draw: empty / unavailable / "all handled" with no figure) is compact, content centred with a status icon, and a quiet wide
- * tile collapses to one line; `loading` uses the full heights (the skeleton only ever shows while loading). Heights depend only
- * on the mode, so a tile that stays full (or stays quiet) from loading to loaded never moves what is below.
+ * tile collapses to one line; `loading` uses the full minimums (the skeleton only ever shows while loading).
  */
 import type { OverviewKey } from "./todayOverview.ts";
 
@@ -26,22 +25,23 @@ export const BENTO_SLOTS: ReadonlyArray<BentoSlot> = [
 ];
 
 export const BENTO_GAP = 10;
-/** Tile heights in px: the matchup hero, a half tile, a wide tile. */
+/** The matchup hero's fixed height in px (its content is a fixed anatomy: two teams and a score). */
 export const BENTO_HERO_HEIGHT = 216;
-export const BENTO_HALF_HEIGHT = 168;
-export const BENTO_WIDE_HEIGHT = 156;
-/** A quiet half tile's minimum height (it stretches to its row mate); a quiet wide tile is one compact line. */
+/**
+ * Tile MINIMUM heights in px. Tiles never have a fixed height: they size to their content (a fixed 168 / 156 clipped the Lineup
+ * tile's faces and Fix button on a real phone) and the grid row stretches the two half tiles to the taller one. The minimums
+ * only keep a row from looking squashed, and the skeleton uses the same ones so a tile that fills in does not jump.
+ */
+export const BENTO_HALF_MIN_HEIGHT = 132;
+export const BENTO_WIDE_MIN_HEIGHT = 92;
+/** A quiet half tile's minimum height; a quiet wide tile is one compact line. */
 export const BENTO_QUIET_HALF_MIN_HEIGHT = 96;
-export const BENTO_QUIET_WIDE_HEIGHT = 52;
+export const BENTO_QUIET_WIDE_MIN_HEIGHT = 52;
 
 export type BentoMode = "full" | "quiet" | "loading";
 
-/** Fixed height in px for a tile, or null when it is only bounded below (`bentoMinHeight`) and stretches to its row. */
-export function bentoHeight(span: 1 | 2, mode: BentoMode = "full"): number | null {
-  if (mode === "quiet") return span === 2 ? BENTO_QUIET_WIDE_HEIGHT : null;
-  return span === 2 ? BENTO_WIDE_HEIGHT : BENTO_HALF_HEIGHT;
-}
-
-export function bentoMinHeight(span: 1 | 2, mode: BentoMode = "full"): number | null {
-  return mode === "quiet" && span === 1 ? BENTO_QUIET_HALF_MIN_HEIGHT : null;
+/** The tile's minimum height in px for its span and mode. There is no fixed height: content decides the rest. */
+export function bentoMinHeight(span: 1 | 2, mode: BentoMode = "full"): number {
+  if (mode === "quiet") return span === 2 ? BENTO_QUIET_WIDE_MIN_HEIGHT : BENTO_QUIET_HALF_MIN_HEIGHT;
+  return span === 2 ? BENTO_WIDE_MIN_HEIGHT : BENTO_HALF_MIN_HEIGHT;
 }

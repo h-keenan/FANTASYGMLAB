@@ -23,7 +23,7 @@ import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { DecisionSwap } from "@/lib/decisionQueue";
-import { isQuietRow, quietLine, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
+import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
@@ -104,7 +104,8 @@ function StatusText({ r }: { r: OverviewRow }) {
 
 /** The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real, plain-language status. */
 function statusChipFor(r: OverviewRow): { text: string; tone: "up" | "down" } | null {
-  if (r.key === "lineup" && r.big) return r.state === "ok" ? { text: "\u2713 Set", tone: "up" } : r.state === "act" ? { text: `\u25BC ${r.status}`, tone: "down" } : null;
+  // A lineup in trouble says so ONCE, through the swap it shows (never again as a chip); only "Set" is a chip.
+  if (r.key === "lineup") return r.big && r.state === "ok" ? { text: "\u2713 Set", tone: "up" } : null;
   if (r.key === "nextWeek" && r.big) return r.state === "ok" ? { text: "\u2713 Clear", tone: "up" } : r.state === "act" ? { text: "\u25BC Bye", tone: "down" } : null;
   return null;
 }
@@ -127,9 +128,11 @@ function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
         {r.big}
       </span>
       {r.caption ? (
-        <span className="truncate pt-1 text-sm" style={TEXT_MUTED} data-testid="overview-caption">
+        <span className="line-clamp-2 pt-1 text-sm leading-tight" style={TEXT_MUTED} data-testid="overview-caption">
           {" "}
-          {r.caption}
+          {r.caption.split(" \u00B7 ").map((part, i) => (
+            <span key={part} className="whitespace-nowrap">{i > 0 ? " \u00B7 " : ""}{part}</span>
+          ))}
         </span>
       ) : null}
       <StatusChip r={r} />
@@ -174,11 +177,18 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
   const action = r.action && href && INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
   switch (r.key) {
     case "lineup":
-      if (!r.big) return <StatusText r={r} />;
+      if (!r.big && !r.reason) return <StatusText r={r} />;
       return (
         <>
-          <BigFigure r={r} color={r.state === "act" ? "var(--color-warning)" : undefined} />
-          <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
+          {r.state === "act" ? (
+            <span className="flex min-w-0 flex-col gap-1" data-testid="overview-issue">
+              {r.big ? <span className="text-xl font-extrabold leading-none" style={{ color: "var(--color-warning)" }} data-testid="overview-big">{r.big}</span> : null}
+              {r.reason ? <span className={`line-clamp-3 text-sm font-bold leading-snug [overflow-wrap:break-word] ${r.big ? "" : "text-base"}`} style={r.big ? TEXT_SECONDARY : undefined} data-testid="overview-swap">{r.reason}</span> : null}
+            </span>
+          ) : (
+            <BigFigure r={r} />
+          )}
+          <span className="mt-auto flex min-w-0 items-center justify-between gap-2 pt-1">
             <FaceStack players={r.faces.slice(0, r.state === "act" ? 3 : 4)} more={r.state === "act" ? Math.max(0, r.faces.length - 3) + r.facesMore : r.facesMore} />
             {action}
           </span>
@@ -261,9 +271,9 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
         <>
           <span className="flex min-w-0 items-center gap-2">
             <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
-            <span className="line-clamp-2 min-w-0 flex-1 text-sm font-bold leading-snug" data-testid="overview-status">{r.status}</span>
           </span>
-          {r.caption ? <span className="mt-auto truncate text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
+          {r.caption ? <span className="mt-auto truncate pt-1 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
         </>
       );
     }

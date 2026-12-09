@@ -207,7 +207,7 @@ describe("DashboardContent", () => {
     try {
       render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [] }} />);
       const row = await screen.findByTestId("overview-lineup");
-      await waitFor(() => expect(row).toHaveTextContent("2 lineup issues"));
+      await waitFor(() => expect(row).toHaveTextContent("2 to fix"));
       // The locked move (his game started: the shared lock rule) is never counted or offered.
       expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Fix");
       expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", expect.stringContaining("plan=all"));

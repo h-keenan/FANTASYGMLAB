@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { SkeletonBentoGrid, SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayOverview } from "@/components/TodayOverview";
-import { BENTO_HERO_HEIGHT, BENTO_QUIET_WIDE_HEIGHT, BENTO_SLOTS, bentoHeight, bentoMinHeight } from "@/lib/todayBento";
+import { BENTO_HERO_HEIGHT, BENTO_SLOTS, bentoMinHeight } from "@/lib/todayBento";
 import { buildTodayOverview, type TodayOverviewInput } from "@/lib/todayOverview";
 
 function input(over: Partial<TodayOverviewInput> = {}): TodayOverviewInput {
@@ -21,7 +21,7 @@ function input(over: Partial<TodayOverviewInput> = {}): TodayOverviewInput {
 const props = { leagueId: "L", leagueName: "League", userId: "u", tradeHref: "/trade-hub/L" };
 
 describe("Today bento tiles", () => {
-  it("the loading skeleton has the loaded tiles' slots, spans and fixed heights (no layout jump)", () => {
+  it("the loading skeleton has the loaded tiles' slots, spans and minimum heights (no layout jump)", () => {
     const skeleton = render(<TodayOverview overview={buildTodayOverview(input())} {...props} pending />);
     const skel = within(screen.getByTestId("skeleton-bento"));
     const skeletonTiles = BENTO_SLOTS.map((s) => skel.getByTestId(`skeleton-tile-${s.key}`));
@@ -33,7 +33,8 @@ describe("Today bento tiles", () => {
     BENTO_SLOTS.forEach((slot, i) => {
       // The skeleton is only ever the loading mode: the full heights.
       expect(skeletonTiles[i].getAttribute("data-tile-span")).toBe(String(slot.span));
-      expect(skeletonTiles[i].style.height).toBe(`${bentoHeight(slot.span, "loading")}px`);
+      expect(skeletonTiles[i].style.minHeight).toBe(`${bentoMinHeight(slot.span, "loading")}px`);
+      expect(skeletonTiles[i].style.height).toBe("");
       expect(loadedTiles[i].getAttribute("data-tile-span")).toBe(String(slot.span));
     });
     // Same container grid in both states.
@@ -42,12 +43,13 @@ describe("Today bento tiles", () => {
     expect(render(<SkeletonBentoGrid />).getByTestId("skeleton-bento").className).toBe("bento-rows grid grid-cols-2");
   });
 
-  it("a tile with content keeps the loading height (no jump); a quiet one collapses, centred with a status icon", () => {
+  it("a tile with content keeps the loading minimum (no jump) and sizes to its content; a quiet one collapses, centred with a status icon", () => {
     const standing = { record: "6-4", place: "3rd of 12", playoffStatus: null, powerRank: 3, playoffOdds: "82%", projectedRecord: null, tone: "neutral" as const };
     render(<TodayOverview overview={buildTodayOverview(input({ playoffs: { standing } }))} {...props} />);
     const full = screen.getByTestId("overview-playoffs");
     expect(full.getAttribute("data-tile-mode")).toBe("full");
-    expect(full.style.height).toBe(`${bentoHeight(1, "loading")}px`);
+    expect(full.style.minHeight).toBe(`${bentoMinHeight(1, "loading")}px`);
+    expect(full.style.height).toBe("");
     const quietHalf = screen.getByTestId("overview-news");
     expect(quietHalf.getAttribute("data-tile-mode")).toBe("quiet");
     expect(quietHalf.style.height).toBe("");
@@ -56,8 +58,8 @@ describe("Today bento tiles", () => {
     expect(quietHalf.querySelector(".justify-center")).not.toBeNull();
     const quietWide = screen.getByTestId("overview-waivers");
     expect(quietWide.getAttribute("data-tile-mode")).toBe("quiet");
-    expect(quietWide.style.height).toBe(`${BENTO_QUIET_WIDE_HEIGHT}px`);
-    expect(bentoHeight(2, "quiet")).toBeLessThan(bentoHeight(2, "full") as number);
+    expect(quietWide.style.minHeight).toBe(`${bentoMinHeight(2, "quiet")}px`);
+    expect(bentoMinHeight(2, "quiet")).toBeLessThan(bentoMinHeight(2, "full"));
     expect(within(quietWide).getByTestId("overview-status")).toHaveTextContent("No adds worth it");
   });
 
@@ -87,6 +89,57 @@ describe("Today bento tiles", () => {
     expect(within(tile).getByTestId("overview-drop")).toHaveTextContent("drop");
     expect(within(tile).getByTestId("overview-primary")).toHaveTextContent("Claim");
     expect(within(tile).getAllByTestId("player-avatar-slot").length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Today tiles never clip and never say a thing twice", () => {
+  const swap = {
+    key: "swap-1",
+    out: { id: "o1", name: "Tyler Williams", position: "WR", team: "KC", tier: null },
+    status: "OUT",
+    reason: "",
+    tone: "neutral" as const,
+    replacement: { id: "r1", name: "Jake Vele", position: "WR", team: "SEA", tier: null },
+    gain: 1.5,
+  };
+  const idea = { title: "Trade with King Titus", partner: "King Titus", send: [{ id: "s1", name: "A Sender", position: "RB", team: "DAL", tier: null, isPick: false }], receive: [{ id: "g1", name: "B Getter", position: "WR", team: "MIA", tier: null, isPick: false }], gain: 118 } as never;
+  const news = { items: [{ matched_player_id: "n1", matched_player: "Joe Mixon", roster_relationship: "roster", title: "Seahawks To Sign RB Joe Mixon After Workout Tuesday Afternoon Report", published_ts: 1, read: false } as never], nowMs: 3_240_000 };
+
+  it("no tile is a fixed height or clips its content (min-height only, no overflow-hidden)", () => {
+    render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [swap as never], openSlots: 0 }, news }))} {...props} />);
+    for (const slot of BENTO_SLOTS) {
+      const tile = screen.getByTestId(`overview-${slot.key}`);
+      expect(tile.style.height).toBe("");
+      expect(tile.style.minHeight).not.toBe("");
+      expect(tile.className).not.toContain("overflow-hidden");
+    }
+  });
+
+  it("one lineup issue is told once: the swap, never a figure + caption + chip repeating it", () => {
+    render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [swap as never], openSlots: 0 } }))} {...props} />);
+    const tile = screen.getByTestId("overview-lineup");
+    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Start Vele over Williams \u00B7 +1.5");
+    expect(within(tile).queryByTestId("overview-status-chip")).toBeNull();
+    expect(within(tile).queryByTestId("overview-big")).toBeNull();
+    expect((tile.textContent ?? "").toLowerCase().match(/issue/g)).toBeNull();
+    expect(within(tile).getByTestId("overview-primary")).toHaveTextContent("Fix");
+  });
+
+  it("several lineup issues lead with the count and still show the first swap", () => {
+    const second = { ...swap, key: "swap-2", out: { ...swap.out, id: "o2", name: "Sam Jones" } };
+    render(<TodayOverview overview={buildTodayOverview(input({ lineup: { known: true, swaps: [swap as never, second as never], openSlots: 0 } }))} {...props} />);
+    const tile = screen.getByTestId("overview-lineup");
+    expect(within(tile).getByTestId("overview-big")).toHaveTextContent("2 to fix");
+    expect(within(tile).getByTestId("overview-swap")).toHaveTextContent("Start Vele over Williams");
+  });
+
+  it("a categorised tile has no coloured status dot (screen-reader name only) and the news headline breaks at a word", () => {
+    render(<TodayOverview overview={buildTodayOverview(input({ news }))} {...props} />);
+    for (const mark of screen.getAllByTestId("overview-state")) expect(mark.className).toContain("sr-only");
+    const text = within(screen.getByTestId("overview-news")).getByTestId("overview-status").textContent ?? "";
+    expect(text.endsWith("\u2026")).toBe(true);
+    expect(text).toMatch(/\s?\S+\u2026$/);
+    expect(text.slice(0, -1).trim().split(" ").every((w) => "Seahawks To Sign RB Joe Mixon After Workout Tuesday Afternoon Report".split(" ").includes(w))).toBe(true);
   });
 });
 
