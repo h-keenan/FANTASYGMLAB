@@ -10,7 +10,7 @@
     "/community": 810,
     "/connect-league": 808,
     "/dashboard": 769,
-    "/dashboard/[leagueId]": 945,
+    "/dashboard/[leagueId]": 975,
     "/design": 971,
     "/draft-center/[leagueId]": 826,
     "/dynasty-players/[slug]": 766,

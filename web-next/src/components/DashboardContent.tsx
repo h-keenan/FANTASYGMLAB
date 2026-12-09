@@ -5,7 +5,7 @@ import { useState, type MouseEvent } from "react";
 import type { DashboardResponse, LeagueTeamRankingsResponse } from "@/lib/api";
 import { GuillotineCard, useGuillotineState } from "@/components/GuillotineCard";
 import { formatRank } from "@/components/SnapshotTile";
-import { useTeamStatusData, type TeamStatusPrefetch } from "@/lib/useTeamStatusData";
+import { useTeamStatusData, type TeamStatusInitial, type TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
@@ -58,6 +58,7 @@ export function DashboardContent({
   data,
   teamRankings,
   prefetch,
+  lastKnown,
   userId,
   accountCreatedAt,
   sample,
@@ -73,6 +74,8 @@ export function DashboardContent({
   teamRankings?: Promise<LeagueTeamRankingsResponse>;
   /** The hero's matchup / roster-needs reads, also started by the page. */
   prefetch?: TeamStatusPrefetch;
+  /** Last-known hero reads (lib/todaySnapshot.ts), shown until the live ones land. */
+  lastKnown?: TeamStatusInitial;
   /** Signed-in user, for the first-run Start here card (omitted: no card). */
   userId?: string;
   accountCreatedAt?: string | null;
@@ -99,7 +102,7 @@ export function DashboardContent({
   // hero number, so it starts once the first pass has painted and the server
   // is no longer busy with the trade-idea search.
   const { sim } = useSeasonOdds(leagueId, !sample && !data.trade_ideas_deferred);
-  const teamStatus = useTeamStatusData(leagueId, lens, !sample, teamRankings, prefetch);
+  const teamStatus = useTeamStatusData(leagueId, lens, !sample, teamRankings, prefetch, lastKnown);
   const teams = teamStatus.rankings?.teams ?? null;
   // The Decision Queue (lib/decisionQueue.ts): ONE ranked, deduped list of what needs a decision (lineup swaps, waivers,
   // deadline, injuries, draft events). Until the matchup read has settled the queue is a skeleton, so nothing moves when

@@ -579,16 +579,39 @@ def season_stats_cache_written_at(season: int | None = None) -> float | None:
         return None
 
 
+# Parsed season aggregates, keyed by path and validated against the file's (mtime_ns, size) on every read. The aggregate is
+# one league-independent file (5 MB by mid-season) and `/matchup` (never response-cached: it is live) re-parsed it a dozen
+# times per request, about 33 ms each, which was most of Today's hero read. The parsed object is shared read-only data:
+# the readers only fill derived fields idempotently (`_fill_played_zero_points`) and never hold a per-user value in it.
+_SEASON_STATS_PARSE_MEMO: dict[str, tuple[int, int, Any]] = {}
+_SEASON_STATS_PARSE_MEMO_LOCK = threading.Lock()
+
+
 def _load_cached_season_stats(cache_path: str) -> Any:
     """Never-fetching read: the on-disk aggregate, else the in-memory build kept
     when the disk cache cannot be written (ephemeral/read-only prod FS)."""
 
-    if os.path.exists(cache_path):
+    try:
+        stat = os.stat(cache_path)
+    except OSError:
+        stat = None
+    if stat is not None:
+        signature = (stat.st_mtime_ns, stat.st_size)
+        with _SEASON_STATS_PARSE_MEMO_LOCK:
+            hit = _SEASON_STATS_PARSE_MEMO.get(cache_path)
+        if hit is not None and (hit[0], hit[1]) == signature:
+            return hit[2]
         try:
             with open(cache_path, "r", encoding="utf-8") as handle:
-                return json.load(handle)
+                parsed = json.load(handle)
         except Exception:
-            pass
+            parsed = None
+        else:
+            with _SEASON_STATS_PARSE_MEMO_LOCK:
+                if len(_SEASON_STATS_PARSE_MEMO) > 4:
+                    _SEASON_STATS_PARSE_MEMO.clear()
+                _SEASON_STATS_PARSE_MEMO[cache_path] = (signature[0], signature[1], parsed)
+            return parsed
     entry = _season_stats_fallback_peek(cache_path)
     return entry[1] if entry is not None else None
 
@@ -616,7 +639,8 @@ def cached_season_player_weekly(player_id: str, season: int | None = None) -> Li
     if not isinstance(weekly, list):
         return []
     include_box = season_stats_cache_has_box_scores(cached)
-    rows = [row for row in weekly if isinstance(row, dict)]
+    # Copies: the parsed aggregate is shared (see _SEASON_STATS_PARSE_MEMO), a caller must never be able to edit it.
+    rows = [dict(row) for row in weekly if isinstance(row, dict)]
     for row in rows:
         _fill_played_zero_points(row, include_box_score_points=include_box)
     return rows
@@ -631,7 +655,7 @@ def _weekly_map_from_aggregate(cached: Any) -> Dict[str, List[Dict[str, Any]]]:
         weekly = record.get("weekly") if isinstance(record, dict) else None
         if not isinstance(weekly, list):
             continue
-        rows = [row for row in weekly if isinstance(row, dict)]
+        rows = [dict(row) for row in weekly if isinstance(row, dict)]
         for row in rows:
             _fill_played_zero_points(row, include_box_score_points=include_box)
         out[str(identifier)] = rows

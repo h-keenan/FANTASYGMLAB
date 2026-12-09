@@ -22,12 +22,25 @@
  *    request cache key is the same as today's). If the signed-in user, league or URL differs, the early response is ignored
  *    and the app fetches normally; a rejected early request also falls back to a normal fetch. Response handling, error
  *    mapping and the coalescing key are all unchanged because the consumer feeds the response into the same code path.
+ *  - Companion reads: the other requests Today's first paint waits on (team rankings, matchup, team needs and the league record
+ *    that settles the valuation lens) leave in the same tick, instead of after hydration (about 0.8 s later on a phone). They
+ *    follow every rule above: same user / league / exact-URL binding, single use, same TTL, plain GET with the same header.
+ *    They are held in EARLY_FETCH_MORE_GLOBAL (a list) so the single dashboard entry above keeps its shape.
  *  - The script is inline like THEME_BOOT_SCRIPT and is allowed by a sha256 hash in the CSP (constant per build; src/proxy.ts, lib/csp.ts,
  *    components/BootScripts.tsx), never by a blanket 'unsafe-inline'.
  */
 
 /** `window` property holding the in-flight early request. */
 export const EARLY_FETCH_GLOBAL = "__fdEarly";
+/** `window` property holding the companion first-paint reads (a list of EarlyFetch). */
+export const EARLY_FETCH_MORE_GLOBAL = "__fdEarlyMore";
+/** Paths (after /v1/leagues/<id>) of the companion reads, in the exact form lib/api.ts builds them (lens appended when lensed). */
+export const EARLY_FETCH_COMPANIONS: ReadonlyArray<{ path: string; lensed: boolean }> = [
+  { path: "", lensed: false },
+  { path: "/team-rankings", lensed: true },
+  { path: "/matchup", lensed: true },
+  { path: "/my-team-needs", lensed: true },
+];
 /** An unclaimed early request is dropped this long after it started. */
 export const EARLY_FETCH_TTL_MS = 30_000;
 /** Same floor as supabase.ts FAST_PATH_MIN_TTL_SECONDS: below this the real auth client must run (and refresh). */
@@ -48,6 +61,7 @@ export interface EarlyFetch {
 export function buildEarlyFetchScript({ apiBase, storageKey }: { apiBase: string; storageKey: string }): string {
   // JSON.stringify gives valid JS string literals; escape "<" so a value can never close the script element.
   const lit = (value: string) => JSON.stringify(value).replace(/</g, "\\u003c");
+  const COMPANIONS_JSON = JSON.stringify(EARLY_FETCH_COMPANIONS).replace(/</g, "\\u003c");
   return (
     "(function(){try{" +
     'var m=/^\\/dashboard\\/([^\\/]+)\\/?$/.exec(location.pathname);var home=location.pathname==="/";if(!m&&!home)return;' +
@@ -63,15 +77,22 @@ export function buildEarlyFetchScript({ apiBase, storageKey }: { apiBase: string
     "var lens=\"Dynasty\";" +
     "try{var d=JSON.parse(localStorage.getItem(" + lit(LENS_STORAGE_KEY) + ")||\"null\");if(d&&d[lid]===\"Non-Dynasty\")lens=\"Non-Dynasty\"}catch(e){}" +
     'var url=' + lit(apiBase) + '+"/v1/leagues/"+encodeURIComponent(lid)+"/dashboard?lens="+encodeURIComponent(lens)+"&defer_trade_ideas=true";' +
-    'var p=fetch(url,{headers:{Authorization:"Bearer "+s.access_token}});p.catch(function(){});' +
+    'var h={headers:{Authorization:"Bearer "+s.access_token}};' +
+    'var p=fetch(url,h);p.catch(function(){});' +
     "var e={url:url,uid:s.user.id,lid:lid,p:p};window." + EARLY_FETCH_GLOBAL + "=e;" +
     "setTimeout(function(){if(window." + EARLY_FETCH_GLOBAL + "===e)window." + EARLY_FETCH_GLOBAL + "=undefined}," + EARLY_FETCH_TTL_MS + ");" +
+    // Companion reads: same token, same API origin, the exact URLs lib/api.ts asks for (lens appended when the path is lensed).
+    "var more=[];" + COMPANIONS_JSON + ".forEach(function(c){try{" +
+    'var u=' + lit(apiBase) + '+"/v1/leagues/"+encodeURIComponent(lid)+c.path+(c.lensed?"?lens="+encodeURIComponent(lens):"");' +
+    "var q=fetch(u,h);q.catch(function(){});more.push({url:u,uid:s.user.id,lid:lid,p:q})}catch(x){}});" +
+    "window." + EARLY_FETCH_MORE_GLOBAL + "=more;" +
+    "setTimeout(function(){if(window." + EARLY_FETCH_MORE_GLOBAL + "===more)window." + EARLY_FETCH_MORE_GLOBAL + "=undefined}," + EARLY_FETCH_TTL_MS + ");" +
     "}catch(e){}})();"
   );
 }
 
 function leagueIdOf(url: string): string | null {
-  const match = /\/v1\/leagues\/([^/?]+)\/dashboard\?/.exec(url);
+  const match = /\/v1\/leagues\/([^/?]+)(?:[/?]|$)/.exec(url);
   if (!match) return null;
   try {
     return decodeURIComponent(match[1]);
@@ -86,10 +107,24 @@ function leagueIdOf(url: string): string | null {
  */
 export function takeEarlyFetch(url: string, userId: string | undefined): Promise<Response> | null {
   if (typeof window === "undefined") return null;
-  const holder = window as unknown as Record<string, EarlyFetch | undefined>;
-  const early = holder[EARLY_FETCH_GLOBAL];
-  if (!early || early.url !== url) return null;
-  holder[EARLY_FETCH_GLOBAL] = undefined;
+  const holder = window as unknown as Record<string, EarlyFetch | EarlyFetch[] | undefined>;
+  const main = holder[EARLY_FETCH_GLOBAL] as EarlyFetch | undefined;
+  if (main && main.url === url) {
+    holder[EARLY_FETCH_GLOBAL] = undefined;
+    return claim(main, url, userId);
+  }
+  const more = holder[EARLY_FETCH_MORE_GLOBAL] as EarlyFetch[] | undefined;
+  if (Array.isArray(more)) {
+    const index = more.findIndex((entry) => entry.url === url);
+    if (index >= 0) {
+      const [entry] = more.splice(index, 1);
+      return claim(entry, url, userId);
+    }
+  }
+  return null;
+}
+
+function claim(early: EarlyFetch, url: string, userId: string | undefined): Promise<Response> | null {
   if (!userId || early.uid !== userId || early.lid !== leagueIdOf(url)) {
     early.p.catch(() => {});
     return null;
