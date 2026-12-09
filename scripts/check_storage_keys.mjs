@@ -25,6 +25,7 @@ export const ALLOWED = {
   // ---- helpers
   "web-next/src/lib/userStorage.ts": "helper: web scoped storage and purge",
   "mobile/src/lib/userStorage.ts": "helper: app scoped storage (AsyncStorage binding)",
+  "web-next/src/lib/todaySnapshot.ts": "helper: last-known Today, stored under userScopedKey(<explicit uid>) because it is read at hydration before AuthContext has applied the user; every key is u:-scoped so the purge removes it",
   // ---- auth (off limits)
   "web-next/src/lib/supabase.ts": "auth: Supabase auth storage adapter",
   "mobile/src/lib/supabase.ts": "auth: Supabase auth storage adapter",
