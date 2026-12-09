@@ -314,6 +314,23 @@ def player_eligibility(
 
     current_signal = bool(recent_news or current_depth or current_stats or current_market or rookie)
 
+    # One lifecycle authority (modules.player_universe, the same state the valuation layer stores as
+    # ``lifecycle_state``): a club-listed player the lifecycle model classes retired_or_unknown (past
+    # retirement age with no depth-chart slot, or a veteran with no depth/stats/market and no news) is not
+    # current, however recently the provider touched his record. Age comes from the birth date, because
+    # Sleeper's own ``age`` field goes stale on retired records (a 44-year-old listed as 39 read "not
+    # past retirement age" and, with a re-stamped ``news_updated``, passed corroboration).
+    lifecycle_retired = False
+    if not young_active and _universe.has_team(row):
+        lifecycle_view = {
+            **dict(row),
+            "age": _universe.resolve_age(row.get("birth_date"), row.get("age"), as_of=now.astimezone(timezone.utc).date()),
+        }
+        lifecycle_retired = _universe.lifecycle_state(lifecycle_view, now=now, season=season) == _universe.RETIRED_OR_UNKNOWN
+
+    if lifecycle_retired and current_signal:
+        return {"eligible": False, "reason": "retired_or_unknown_lifecycle", "current_signal": False}
+
     status_is_current = status in CURRENT_STATUS_TERMS
     if active is True and current_signal:
         reason = "current_rookie" if rookie else "corroborated_current_player"
