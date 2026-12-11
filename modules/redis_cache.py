@@ -144,6 +144,46 @@ def build_cache_key(namespace: str, *parts: Any) -> str:
 # to not hammer Redis with a busy-wait.
 _LOCK_POLL_INTERVAL_SECONDS = 0.05
 
+# The scheduled league prewarm runs inside ``warming()``. A warming caller must never make a USER wait on it and never wait on a
+# user: it takes its own lock namespace (``lock:warm:``), so a request-path miss never polls behind a warm-up, and it SKIPS (raises
+# ``WarmSkipped``) instead of polling when the key is already being built by anyone.
+import contextlib as _contextlib
+import contextvars as _contextvars
+
+_warming: _contextvars.ContextVar[bool] = _contextvars.ContextVar("redis_cache_warming", default=False)
+
+
+class WarmSkipped(Exception):
+    """A warming caller found the entry being built by someone else (or by a user request); nothing to do."""
+
+
+@_contextlib.contextmanager
+def warming():
+    token = _warming.set(True)
+    try:
+        yield
+    finally:
+        _warming.reset(token)
+
+
+def is_warming() -> bool:
+    return _warming.get()
+
+
+def compute_lock_key(client: "redis.Redis", cache_key: str) -> str:
+    """The lock key this caller takes to build ``cache_key``. Request path: ``lock:<key>`` (what users coalesce on). Warming: a
+    separate ``lock:warm:<key>``, and a request-path lock already held means a user is building it now, so skip."""
+
+    if not _warming.get():
+        return f"lock:{cache_key}"
+    try:
+        if client.exists(f"lock:{cache_key}"):
+            raise WarmSkipped(cache_key)
+    except redis_exceptions.RedisError:
+        pass
+    return f"lock:warm:{cache_key}"
+
+
 # Safe check-then-delete release, guarding the lock so a caller can never
 # delete a lock it no longer owns (it expired and someone else already
 # re-acquired it) — WATCH/MULTI/EXEC (optimistic locking) rather than a
@@ -232,7 +272,7 @@ def redis_single_flight_cache(
         except Exception:
             logger.exception("Corrupt cached entry for %s; recomputing.", cache_key)
 
-    lock_key = f"lock:{cache_key}"
+    lock_key = compute_lock_key(client, cache_key)
     token = uuid.uuid4().hex.encode("utf-8")
     lock_ttl_ms = max(1000, int(lock_timeout_seconds * 1000))
     deadline = time.monotonic() + lock_timeout_seconds
@@ -283,6 +323,8 @@ def redis_single_flight_cache(
                 _release_lock(client, lock_key, token)
             return result
 
+        if _warming.get():
+            raise WarmSkipped(cache_key)  # someone else holds the (warm) lock: never poll on the warm-up path
         if time.monotonic() >= deadline:
             logger.warning(
                 "Timed out after %.1fs waiting for the single-flight lock on "

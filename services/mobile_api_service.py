@@ -296,7 +296,7 @@ from modules import decision_log
 from modules import derived_cache
 from modules import swr_cache
 from modules import wrapped_real
-from modules import league_prewarm
+from modules import league_prewarm, prewarm_governor
 from modules import stats_self_heal
 from modules import prefetch
 from modules.frame_records import frame_records
@@ -804,6 +804,7 @@ class _ServerTimingMiddleware:
         async def timed_send(message):
             if message.get("type") == "http.response.start":
                 dur = (time.perf_counter() - started) * 1000
+                prewarm_governor.record_request(dur)  # the league prewarm backs off while requests are slow
                 headers = list(message.get("headers") or [])
                 names = {k.lower() for k, _ in headers}
                 entry = f"app;dur={dur:.1f}".encode()
@@ -11026,6 +11027,20 @@ def require_external_api_key(authorization: str | None = Header(default=None)) -
     token = token.strip()
     if scheme.lower() != "bearer" or not token or not secrets.compare_digest(token, expected):
         raise HTTPException(status_code=401, detail="Invalid API key.")
+
+
+@app.get("/v1/internal/prewarm", include_in_schema=False, dependencies=[Depends(require_external_api_key)])
+def get_internal_prewarm_stats() -> dict[str, Any]:
+    """Ops only (bearer ops key, hidden from the schema): the league prewarm's duty cycle, skip reasons and counts, as last
+    published by the elected leader, plus the box's current load and this worker's request p95."""
+
+    return {
+        "leader": prewarm_governor.read_published(),
+        "this_worker_role": prewarm_governor.snapshot().get("role"),
+        "enabled": not league_prewarm._disabled(),
+        "load_per_core": round(prewarm_governor.load_per_core(), 3),
+        "request_p95_ms": round(prewarm_governor.request_p95_ms(), 1),
+    }
 
 
 def _external_projection_payload(
