@@ -6,7 +6,7 @@ import threading
 
 import pytest
 
-from modules import derived_cache, league_prewarm, redis_cache
+from modules import derived_cache, league_prewarm, prewarm_governor, redis_cache
 
 
 @pytest.fixture(autouse=True)
@@ -15,6 +15,8 @@ def _enabled(monkeypatch):
     league_prewarm._recent_local.clear()
     monkeypatch.setattr(league_prewarm, "_scheduler_started", False)
     league_prewarm._recipe_local.clear()
+    # isolate from this machine's real load; the governor itself is covered in test_prewarm_governor.py
+    monkeypatch.setattr(prewarm_governor, "decide", lambda **k: ("run", ""))
 
 
 def test_touch_records_the_league_and_warms_it_once_per_debounce_window(monkeypatch):
@@ -152,7 +154,9 @@ def test_trade_recipes_are_stored_per_roster_replayed_and_capped(monkeypatch):
     for rid in range(3, 40):
         league_prewarm.record_trade_recipe("L1", "Dynasty", rid, {**base, "roster_id": rid, "untouchable_player_ids": [], "gm_target_player_ids": []})
     calls.clear()
-    assert league_prewarm.replay_trade_recipes("L1", "Dynasty", "x.db") == league_prewarm.MAX_RECIPES_PER_LEAGUE
+    # every roster was just active, but only the most recent MAX_REPLAYED_RECIPES are replayed per pass (each is seconds of CPU)
+    assert league_prewarm.replay_trade_recipes("L1", "Dynasty", "x.db") == league_prewarm.MAX_REPLAYED_RECIPES
+    assert redis_cache.get_redis_client().hlen(league_prewarm.RECIPES_PREFIX + "L1|Dynasty") == league_prewarm.MAX_RECIPES_PER_LEAGUE
 
 
 def test_replayed_idea_search_fills_only_that_users_entry_never_another_users(monkeypatch):

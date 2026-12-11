@@ -51,7 +51,8 @@ def warm_mode(kind: str, seconds: float = 0.0) -> Iterator[None]:
         raise ValueError(kind)
     token = _warm_mode.set((kind, float(seconds)))
     try:
-        yield
+        with redis_cache.warming():  # own lock namespace; never waits on / makes a user wait on a build (see redis_cache.warming)
+            yield
     finally:
         _warm_mode.reset(token)
 
@@ -93,15 +94,15 @@ def _refresh_in_background(
             return
         _inflight.add(cache_key)
 
-    lock_key = f"lock:{cache_key}"
     token = uuid.uuid4().hex.encode("utf-8")
 
     def _run() -> None:
         acquired = False
         try:
             try:
+                lock_key = redis_cache.compute_lock_key(client, cache_key)
                 acquired = bool(client.set(lock_key, token, nx=True, px=max(1000, int(lock_timeout_seconds * 1000))))
-            except redis_exceptions.RedisError:
+            except (redis_exceptions.RedisError, redis_cache.WarmSkipped):
                 return
             if not acquired:
                 return  # another worker is already refreshing this key
@@ -159,7 +160,7 @@ def redis_swr_cache(
             _refresh_in_background(client, cache_key, stale_ttl_seconds, compute, lock_timeout_seconds, clock)
         return value
 
-    lock_key = f"lock:{cache_key}"
+    lock_key = redis_cache.compute_lock_key(client, cache_key)
     token = uuid.uuid4().hex.encode("utf-8")
     lock_ttl_ms = max(1000, int(lock_timeout_seconds * 1000))
     deadline = time.monotonic() + lock_timeout_seconds
@@ -183,6 +184,8 @@ def redis_swr_cache(
             finally:
                 redis_cache._release_lock(client, lock_key, token)
             return result
+        if redis_cache.is_warming():
+            raise redis_cache.WarmSkipped(cache_key)  # never poll on the warm-up path
         if time.monotonic() >= deadline:
             return compute()
         time.sleep(redis_cache._LOCK_POLL_INTERVAL_SECONDS)
