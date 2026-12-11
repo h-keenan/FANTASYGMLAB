@@ -20,6 +20,9 @@ def _enabled(monkeypatch):
     monkeypatch.setattr(league_prewarm.sleeper_budget, "over_soft_threshold", lambda: False)
     monkeypatch.setattr(league_prewarm, "_duty", prewarm_governor.DutyCycle())
     prewarm_governor._requests.clear()
+    # isolate from the machine's real load (CI runners are busy); tests of the decision pass explicit signals
+    monkeypatch.setattr(prewarm_governor, "load_per_core", lambda: 0.0)
+    monkeypatch.setattr(prewarm_governor, "scheduling_lag_ms", lambda *a, **k: 0.0)
 
 
 # ---------------------------------------------------------------------------------------------------- leader election

@@ -130,12 +130,15 @@ def scheduling_lag_ms(sleep: Callable[[float], None] = time.sleep, clock: Callab
 
 def decide(
     *,
-    load: Callable[[], float] = load_per_core,
-    p95: Callable[[], float] = request_p95_ms,
-    lag: Callable[[], float] = scheduling_lag_ms,
+    load: Callable[[], float] | None = None,
+    p95: Callable[[], float] | None = None,
+    lag: Callable[[], float] | None = None,
 ) -> tuple[str, str]:
-    """('run' | 'hot_only' | 'skip', reason)."""
+    """('run' | 'hot_only' | 'skip', reason). Signals default to the live ones, looked up at call time."""
 
+    load = load or load_per_core
+    p95 = p95 or request_p95_ms
+    lag = lag or scheduling_lag_ms
     ratio = load()
     if ratio >= LOAD_PER_CORE_SKIP:
         return "skip", f"load {ratio:.2f}/core"
