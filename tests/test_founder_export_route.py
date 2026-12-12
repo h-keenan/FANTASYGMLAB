@@ -1,0 +1,104 @@
+"""FOUNDER_EXPORT_KEY: the desktop exporter's read-only credential."""
+
+from __future__ import annotations
+
+import json
+from unittest.mock import patch
+
+import pytest
+
+pytest.importorskip("httpx")
+from fastapi.testclient import TestClient
+
+KEY = "k" * 40
+
+
+@pytest.fixture
+def client(monkeypatch):
+    monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.co")
+    monkeypatch.setenv("SUPABASE_ANON_KEY", "anon-key-for-tests")
+    from services import mobile_api_service as svc
+
+    svc._FOUNDER_EXPORT_CACHE.clear()
+    svc._FOUNDER_EXPORT_LOCAL_HITS.clear()
+    svc._rate_limiter.reset()
+    return TestClient(svc.app)
+
+
+REPORT = {
+    "window_key": "30d",
+    "window_label": "Last 30 days",
+    "measured": True,
+    "event_count": 3,
+    "audience": {"mau": 2},
+    "onboarding_conversion": {"steps": [], "who": {"email": "leak@example.com", "anon_id": "anon_x", "n": 1}},
+    "premium": [{"secret_internal": 1}],
+    "storage": {"path": "/srv/data/analytics.jsonl"},
+}
+
+
+def _get(client, key=KEY, path="/v1/founder/export/analytics", **kw):
+    headers = {"Authorization": f"Bearer {key}"} if key is not None else {}
+    return client.get(path, headers=headers, **kw)
+
+
+def test_fails_closed_when_unset_or_weak(client, monkeypatch):
+    monkeypatch.delenv("FOUNDER_EXPORT_KEY", raising=False)
+    assert _get(client, key="").status_code == 503
+    assert _get(client, key="anything").status_code == 503
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", "short")
+    assert _get(client, key="short").status_code == 503
+
+
+def test_rejects_missing_wrong_and_non_bearer(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    assert _get(client, key=None).status_code == 401
+    assert _get(client, key="wrong" * 10).status_code == 401
+    assert client.get("/v1/founder/export/analytics", headers={"Authorization": KEY}).status_code == 401
+
+
+def test_serves_allowlisted_aggregates_only_and_scrubs_identifiers(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=REPORT) as build:
+        resp = _get(client, params={"window": "30d"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["ok"] is True and body["export_schema_version"] == 1
+    report = body["report"]
+    assert set(report) <= set(__import__("services.mobile_api_service", fromlist=["x"])._FOUNDER_EXPORT_SAFE_KEYS)
+    assert "premium" not in report and "storage" not in report
+    blob = json.dumps(body)
+    assert "leak@example.com" not in blob and "anon_x" not in blob
+    build.assert_called_once_with(window_key="30d")
+
+
+def test_unknown_window_falls_back_and_result_is_cached(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=REPORT) as build:
+        assert _get(client, params={"window": "banana"}).status_code == 200
+        assert _get(client, params={"window": "banana"}).status_code == 200
+    build.assert_called_once_with(window_key="30d")
+
+
+def test_bad_key_attempts_are_throttled(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    codes = [_get(client, key="x" * 40).status_code for _ in range(12)]
+    assert codes[0] == 401 and 429 in codes
+    # Once throttled, even the right key is refused for the window by the shared per-IP bucket? No: only bad attempts
+    # count against the bad bucket, so the right key still works until the general bucket is spent.
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=REPORT):
+        assert _get(client).status_code == 200
+
+
+def test_general_rate_limit(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=REPORT):
+        codes = [_get(client).status_code for _ in range(33)]
+    assert codes[:30] == [200] * 30 and codes[30:] == [429] * 3
+
+
+def test_the_export_key_is_not_a_user_credential_anywhere_else(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    with patch("modules.auth_supabase.fetch_auth_user_cached", return_value=(None, "Invalid or expired session.")):
+        assert _get(client, path="/v1/founder/analytics").status_code == 401
+        assert _get(client, path="/v1/me").status_code == 401

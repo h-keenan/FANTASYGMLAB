@@ -143,6 +143,7 @@ import concurrent.futures
 import dataclasses
 import functools
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -1540,6 +1541,115 @@ def get_founder_analytics(
     window_key = window if window in valid_windows else "7d"
     report = founder_analytics.build_report(window_key=window_key)
     return {"ok": True, "report": report}
+
+
+# --- Read-only founder analytics EXPORT (desktop exporter credential) ------------------------------------------------
+#
+# A dedicated, narrow credential for the owner's desktop exporter so it never needs a founder user session or the
+# service-role key. FOUNDER_EXPORT_KEY is accepted ONLY by GET /v1/founder/export/analytics (below): not by
+# require_user, not by any other route. Fail closed: unset (or shorter than 32 chars) means the route answers 503 and
+# no bearer is ever accepted. Aggregates only; rate limited per client IP; every call is logged (never the key).
+FOUNDER_EXPORT_KEY_ENV = "FOUNDER_EXPORT_KEY"
+_FOUNDER_EXPORT_MIN_KEY_LEN = 32
+_FOUNDER_EXPORT_MAX_PER_WINDOW = 30
+_FOUNDER_EXPORT_MAX_BAD_PER_WINDOW = 8
+_FOUNDER_EXPORT_WINDOW_SECONDS = 600
+_FOUNDER_EXPORT_CACHE_SECONDS = 60.0
+_FOUNDER_EXPORT_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_FOUNDER_EXPORT_LOCAL_HITS: dict[str, list[float]] = {}
+_FOUNDER_EXPORT_SAFE_KEYS = (
+    "window_key",
+    "window_label",
+    "measured",
+    "event_count",
+    "audience",
+    "sample_league_funnel",
+    "try_link_funnel",
+    "signup_reconciliation",
+    "onboarding_conversion",
+    "onboarding_funnel",
+    "espn_import_outcomes",
+    "platforms",
+    "errors",
+    "bot_filtered_sessions",
+    "read_truncated",
+    "partial_notes",
+)
+# Defense in depth: nothing identifying may ever leave through this route even if a future report field adds one.
+_FOUNDER_EXPORT_FORBIDDEN_KEYS = frozenset(
+    {"email", "user_id", "user_key", "account_hash", "anon_id", "session_key", "username", "name", "token", "league_id"}
+)
+
+
+def _founder_export_scrub(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _founder_export_scrub(v) for k, v in value.items() if str(k).casefold() not in _FOUNDER_EXPORT_FORBIDDEN_KEYS}
+    if isinstance(value, list):
+        return [_founder_export_scrub(v) for v in value]
+    return value
+
+
+def _founder_export_local_hit(scope: str, limit: int) -> bool:
+    """Per-process backstop for the Redis limiter (which fails open): True while under `limit` in the window."""
+
+    now = time.time()
+    hits = [t for t in _FOUNDER_EXPORT_LOCAL_HITS.get(scope, []) if now - t < _FOUNDER_EXPORT_WINDOW_SECONDS]
+    hits.append(now)
+    if len(_FOUNDER_EXPORT_LOCAL_HITS) > 2048:
+        _FOUNDER_EXPORT_LOCAL_HITS.clear()
+    _FOUNDER_EXPORT_LOCAL_HITS[scope] = hits
+    return len(hits) <= limit
+
+
+def _founder_export_rate_ok(scope: str, ip: str, limit: int) -> bool:
+    key = f"{scope}|{ip}"
+    redis_ok, _retry = _rate_limiter.hit(key, limit, _FOUNDER_EXPORT_WINDOW_SECONDS)
+    return _founder_export_local_hit(key, limit) and redis_ok
+
+
+@app.get("/v1/founder/export/analytics")
+def get_founder_export_analytics(
+    request: Request,
+    window: str = "30d",
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    """Read-only aggregate analytics report for the owner's desktop exporter, authenticated by FOUNDER_EXPORT_KEY only."""
+
+    expected = os.environ.get(FOUNDER_EXPORT_KEY_ENV, "").strip()
+    if len(expected) < _FOUNDER_EXPORT_MIN_KEY_LEN:
+        # Fail closed: not configured (or a key too weak to trust). Nothing is compared, nothing is served.
+        raise HTTPException(status_code=503, detail="Export is not configured.")
+    ip = _client_ip(request)
+    ip_ref = hashlib.sha256(ip.encode("utf-8")).hexdigest()[:10]
+    if not _founder_export_rate_ok("founder_export", ip, _FOUNDER_EXPORT_MAX_PER_WINDOW):
+        logger.warning("founder_export denied reason=rate_limited ip=%s", ip_ref)
+        raise HTTPException(status_code=429, detail="Too many requests.", headers={"Retry-After": "60"})
+    scheme, _, presented = (authorization or "").strip().partition(" ")
+    presented = presented.strip()
+    good = scheme.lower() == "bearer" and bool(presented) and hmac.compare_digest(
+        hashlib.sha256(presented.encode("utf-8")).digest(), hashlib.sha256(expected.encode("utf-8")).digest()
+    )
+    if not good:
+        if not _founder_export_rate_ok("founder_export_bad", ip, _FOUNDER_EXPORT_MAX_BAD_PER_WINDOW):
+            logger.warning("founder_export denied reason=too_many_bad_keys ip=%s", ip_ref)
+            raise HTTPException(status_code=429, detail="Too many requests.", headers={"Retry-After": "300"})
+        logger.warning("founder_export denied reason=bad_key ip=%s", ip_ref)
+        raise HTTPException(status_code=401, detail="Not authorized.")
+    valid_windows = {key for key, _label, _seconds in founder_analytics.WINDOWS}
+    window_key = window if window in valid_windows else "30d"
+    logger.info("founder_export served window=%s ip=%s", window_key, ip_ref)
+    cached = _FOUNDER_EXPORT_CACHE.get(window_key)
+    if cached and time.time() - cached[0] < _FOUNDER_EXPORT_CACHE_SECONDS:
+        return cached[1]
+    report = founder_analytics.build_report(window_key=window_key)
+    payload: dict[str, Any] = {
+        "ok": True,
+        "export_schema_version": 1,
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "report": _founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
+    }
+    _FOUNDER_EXPORT_CACHE[window_key] = (time.time(), payload)
+    return payload
 
 
 class AnalyticsEventRequest(BaseModel):
