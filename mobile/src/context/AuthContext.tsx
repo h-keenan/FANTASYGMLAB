@@ -85,6 +85,8 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+let guestSessionInFlight: Promise<{ error: string | null }> | null = null;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -282,8 +284,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // downstream (saved leagues, Sleeper linking, entitlement) keys off
         // the session's user id, never email, so an anonymous session works
         // transparently through the rest of the app.
-        const { error } = await supabase.auth.signInAnonymously();
-        return { error: error?.message ?? null };
+        // Reuse a persisted session and share one in-flight request: guarding on the React `session` value alone minted a
+        // new anonymous user per call (double tap, session still loading).
+        if (guestSessionInFlight) return guestSessionInFlight;
+        const run = (async () => {
+          try {
+            const { data } = await supabase.auth.getSession();
+            if (data?.session) return { error: null };
+          } catch {
+            // unreadable stored session: a new guest is the only way forward
+          }
+          const { error } = await supabase.auth.signInAnonymously();
+          return { error: error?.message ?? null };
+        })();
+        guestSessionInFlight = run;
+        const clear = () => {
+          if (guestSessionInFlight === run) guestSessionInFlight = null;
+        };
+        void run.then(clear, clear);
+        return run;
       },
       signOut: async () => {
         userSignOutRef.current = true;

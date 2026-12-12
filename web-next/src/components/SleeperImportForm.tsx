@@ -8,6 +8,7 @@ import { LEAGUE_CAP_UPSELL, isSaveFailure, saveFailureMessage } from "@/lib/leag
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
+import { trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { clearPendingReferralCode, getPendingReferralCode } from "@/lib/attribution";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { describeSleeperConnectError, isConnectivityFailure, type SleeperConnectError } from "@/lib/sleeperConnectErrors";
@@ -240,7 +241,7 @@ function SleeperUsernameImport({
         setStatus("error");
         setMessage(saveFailureMessage(saved?.reason));
       }
-      trackFeatureUse("league_import_failed", { dedupe: false, props: { reason: saved?.reason || "unavailable" } });
+      trackImportFailed("sleeper", saved?.reason || "unavailable");
       return false;
     }
     return true;
@@ -267,7 +268,7 @@ function SleeperUsernameImport({
     // Mirrors app.py's load_leagues_for_username, which fires this on every
     // lookup attempt (once per session) regardless of outcome -- this is
     // the "attempted a Sleeper connect" signal, not "succeeded".
-    trackFeatureUse("league_import_started");
+    trackImportStarted("sleeper");
 
     try {
       if (!session) {
@@ -276,6 +277,7 @@ function SleeperUsernameImport({
         if (error) {
           setStatus("error");
           setMessage(error);
+          trackImportFailed("sleeper", "guest_session_failed");
           return;
         }
       }
@@ -303,7 +305,7 @@ function SleeperUsernameImport({
           }),
         );
         if (!result.ok) {
-          trackFeatureUse("league_import_failed", { dedupe: false, props: { reason: result.status || "unavailable" } });
+          trackImportFailed("sleeper", result.status || "unavailable");
         }
         return;
       }
@@ -320,7 +322,7 @@ function SleeperUsernameImport({
         if (finishSave(saved)) {
           // once_key scoped by leagueId (trackFeatureUse's default dedupe),
           // matching app.py's set_selected_league: once_key=selected_league_id.
-          trackFeatureUse("league_import_completed", { leagueId: only.league_id });
+          trackImportCompleted("sleeper", only.league_id);
           setStatus("idle");
           continueAfterSave(saved, only.league_id, only.name);
         }
@@ -342,7 +344,7 @@ function SleeperUsernameImport({
       } else {
         setMessage(error instanceof Error ? error.message : "Something went wrong.");
       }
-      trackFeatureUse("league_import_failed", { dedupe: false, props: { reason: "exception" } });
+      trackImportFailed("sleeper", "exception", error);
     }
   };
 
@@ -358,14 +360,14 @@ function SleeperUsernameImport({
         const saved = await api.saveLeague({ leagueId: league.league_id, sleeperUsername: username.trim(), leagueName: league.name });
         if (isSaveFailure(saved)) {
           outcomes.push({ leagueId: league.league_id, leagueName: league.name, ok: false, reason: saved?.reason || "unavailable" });
-          trackFeatureUse("league_import_failed", { dedupe: false, props: { reason: saved?.reason || "unavailable" } });
+          trackImportFailed("sleeper", saved?.reason || "unavailable");
         } else {
           outcomes.push({ leagueId: league.league_id, leagueName: league.name, ok: true, warming: Boolean(saved?.warming) });
-          trackFeatureUse("league_import_completed", { leagueId: league.league_id });
+          trackImportCompleted("sleeper", league.league_id);
         }
       } catch (error) {
         outcomes.push({ leagueId: league.league_id, leagueName: league.name, ok: false, reason: error instanceof Error ? error.message : "exception" });
-        trackFeatureUse("league_import_failed", { dedupe: false, props: { reason: "exception" } });
+        trackImportFailed("sleeper", "exception", error);
       }
     }
     const summary = summarizeSaves(outcomes);

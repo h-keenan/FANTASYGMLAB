@@ -57,6 +57,23 @@ const analytics = createAnalytics({
 export const trackEvent = analytics.track;
 export const trackUse = analytics.trackUse;
 export const trackScreen = analytics.trackScreen;
+
+export type ImportProvider = 'sleeper' | 'espn' | 'yahoo' | 'mfl' | 'fleaflicker';
+
+/** Same league_import_* funnel events and props as web (lib/importAnalytics.ts): fixed tokens only, never a username or id. */
+export function trackImport(
+  kind: 'started' | 'completed' | 'failed',
+  provider: string,
+  options?: { reason?: string; leagueId?: string },
+): void {
+  const clean = String(provider || '').toLowerCase();
+  const reason = String(options?.reason ?? '').trim().toLowerCase();
+  analytics.track(`league_import_${kind}`, {
+    provider: ['sleeper', 'espn', 'yahoo', 'mfl', 'fleaflicker'].includes(clean) ? clean : 'sleeper',
+    ...(kind === 'failed' ? { reason: /^[a-z0-9_]{1,40}$/.test(reason) ? reason : reason ? 'other' : 'unavailable' } : {}),
+    ...(options?.leagueId ? { league_id: options.leagueId } : {}),
+  });
+}
 export const flushAnalytics = analytics.flush;
 export const analyticsEnabled = analytics.isEnabled;
 

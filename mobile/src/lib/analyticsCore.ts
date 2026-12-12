@@ -69,6 +69,8 @@ const ALLOWED_PROP_KEYS = new Set([
   'interval',
   'trigger',
   'error_class',
+  // League-import funnel: sleeper | espn | yahoo | mfl | fleaflicker (platform stays the device).
+  'provider',
   // Onboarding funnel (feature_use feature=onboarding) -- fixed ids/indices.
   // These were missing, so every mobile onboarding event reached the backend
   // with its step / step_index / experience stripped.

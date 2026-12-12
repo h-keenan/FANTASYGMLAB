@@ -13,7 +13,7 @@ import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatform
 import { ApiError, api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from '../lib/api';
 import YahooConnectStep from './YahooConnectStep';
 import { yahooReasonMessage } from '../lib/yahooConnect';
-import { trackUse } from '../lib/analytics';
+import { trackImport, trackUse } from '../lib/analytics';
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, ESPN_SAVE_FAILURE_COPY, espnImportFailureResult, espnSeasonOptions } from '../lib/leaguePlatform';
 
 export type ImportPlatform = 'espn' | 'fleaflicker' | 'mfl' | 'yahoo';
@@ -115,16 +115,19 @@ export default function EspnLeagueImport({
     setMessage(null);
     setPreview(null);
     setRosterId('');
+    trackImport('started', platform);
     try {
       const result = await api.previewYahooLeague(league.league_key);
       if (!result.league) {
         setMessage(yahooReasonMessage(result.reason, result.message));
+        trackImport('failed', platform, { reason: result.reason || 'unavailable' });
         return;
       }
       setPreview(result);
       if (!result.ok) setMessage(result.message);
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
+      trackImport('failed', platform, { reason: 'exception' });
     } finally {
       setBusy(false);
     }
@@ -143,6 +146,7 @@ export default function EspnLeagueImport({
     setCanConnect(false);
     setPreview(null);
     setRosterId('');
+    trackImport('started', platform);
     try {
       const result =
         platform === 'espn'
@@ -154,6 +158,7 @@ export default function EspnLeagueImport({
         setCanConnect(espnPrivate && Boolean(result.can_connect));
         setMessage(espnPrivate && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: espnImportFailureResult(result.reason) } });
+        trackImport('failed', platform, { reason: result.reason || 'unavailable' });
         return;
       }
       setPreview(result);
@@ -161,6 +166,7 @@ export default function EspnLeagueImport({
     } catch (error) {
       setMessage(error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.');
       if (platform === 'espn') trackUse('league_import', 'failed', { props: { result: 'espn_error' } });
+      trackImport('failed', platform, { reason: 'exception' });
     } finally {
       setBusy(false);
     }
@@ -178,6 +184,7 @@ export default function EspnLeagueImport({
     try {
       const result = await api.saveLeague({ leagueId: key, leagueName: name, rosterId, makeDefault: true });
       trackUse('league_connect', result.ok ? 'completed' : 'failed', { props: { source_surface: platform } });
+      trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
         onSaved(key, name);
         return;

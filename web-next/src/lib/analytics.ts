@@ -167,6 +167,8 @@ export function resetSessionId(): void {
  * backend endpoint allows both (most TRACKED_EVENTS are guest/pre-auth
  * events).
  */
+const ACCOUNT_EVENTS: ReadonlySet<string> = new Set(["signup_completed", "guest_session_started", "login_completed"]);
+
 function postEvent(input: AnalyticsEventBody, options?: { demo?: boolean }): void {
   // The hidden /design reference page renders real components with static
   // sample data and must make no API calls (analytics included).
@@ -176,10 +178,13 @@ function postEvent(input: AnalyticsEventBody, options?: { demo?: boolean }): voi
   // real product usage (the backend never counts demo events as engagement) but still lets us measure
   // demo usage -> signup conversion. Everything else on that route stays silent.
   // The no-signup /try/<topic> ad landing pages are demo surfaces of the same kind (sample data): same rule.
+  // Real account events are the exception: someone who creates or upgrades an account on a demo route is a real signup, and
+  // dropping it silently under-counts the conversions the demos exist to drive.
   if (
     typeof window !== "undefined" &&
     (window.location?.pathname?.startsWith("/sample-league") || window.location?.pathname?.startsWith("/try/")) &&
-    !options?.demo
+    !options?.demo &&
+    !ACCOUNT_EVENTS.has(input.event)
   )
     return;
   // The founder's own visits to the analytics dashboard must never count as

@@ -311,3 +311,27 @@ describe("lib/analytics", () => {
     }
   });
 });
+
+describe("lib/analytics demo-route silence", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    vi.mocked(supabase.auth.getSession).mockResolvedValue({ data: { session: null } } as never);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.resetModules();
+    window.history.replaceState({}, "", "/");
+  });
+
+  it("stays silent for ordinary events on /try/ but still reports a real signup_completed", async () => {
+    const mockFetch = mockFetchOk();
+    window.history.replaceState({}, "", "/try/trade-check");
+    const { trackFeatureUse } = await import("./analytics");
+    trackFeatureUse("pqv_opened", { dedupe: false });
+    await Promise.resolve();
+    expect(mockFetch).not.toHaveBeenCalled();
+    trackFeatureUse("signup_completed", { dedupe: false, props: { signup_method: "email" } });
+    await vi.waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(1));
+    expect(JSON.parse((mockFetch.mock.calls[0][1] as { body: string }).body).event).toBe("signup_completed");
+  });
+});

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/Button";
 import { SkeletonRows } from "@/components/Skeleton";
 import { useAuth } from "@/context/AuthContext";
-import { trackFeatureUse } from "@/lib/analytics";
+import { trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { api, type YahooLeagueOption } from "@/lib/api";
 import {
   YAHOO_CONNECT_LABEL,
@@ -35,6 +35,11 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
   });
   const [leagues, setLeagues] = useState<YahooLeagueOption[]>([]);
   const [busy, setBusy] = useState(false);
+  // The Yahoo round trip ended in an error (denied, expired state, token exchange refused): record the cause once.
+  useEffect(() => {
+    const returned = typeof window === "undefined" ? null : parseYahooReturn(window.location.search);
+    if (returned && !returned.connected) trackImportFailed("yahoo", returned.reason || "exchange_failed");
+  }, []);
   // No session yet (landing, signed out): nothing to look up, go straight to Connect (which starts a guest session).
   const phase: Phase = session ? loadedPhase : "connect";
 
@@ -80,13 +85,14 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
   const connect = async () => {
     setBusy(true);
     setMessage(null);
-    trackFeatureUse("league_import_started", { props: { platform: "yahoo" } });
+    trackImportStarted("yahoo");
     try {
       if (!session) {
         const { error } = await signInAsGuest();
         if (error) {
           setMessage(error);
           setBusy(false);
+          trackImportFailed("yahoo", "guest_session_failed");
           return;
         }
       }
@@ -94,12 +100,14 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
       if (!result.ok || !result.authorize_url) {
         setMessage(yahooReasonMessage(result.reason, result.message));
         setBusy(false);
+        trackImportFailed("yahoo", result.reason || "oauth_start_failed");
         return;
       }
       window.location.assign(result.authorize_url);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : yahooReasonMessage("yahoo_unavailable"));
       setBusy(false);
+      trackImportFailed("yahoo", "exception", error);
     }
   };
 

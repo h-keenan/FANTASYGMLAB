@@ -1627,6 +1627,13 @@ def record_analytics_event(
         # Platform split for the founder dashboard: web clients historically
         # sent none, so a missing/unknown value means "web".
         platform = str(raw_props.get("platform") or "").strip().casefold()
+        if (
+            event_name in launch_analytics.LEAGUE_IMPORT_EVENTS
+            and platform in launch_analytics.IMPORT_PROVIDERS
+            and not str(raw_props.get("provider") or "").strip()
+        ):
+            # Older clients sent the league provider as `platform`; keep it as `provider` (the device falls back to web).
+            raw_props["provider"] = platform
         raw_props["platform"] = platform if platform in launch_analytics.CLIENT_PLATFORMS else "web"
 
         user_id = str((user or {}).get("id") or "").strip()
