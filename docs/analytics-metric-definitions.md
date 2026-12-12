@@ -83,3 +83,26 @@ The exporter is not in this repo, so this is the exact contract to update (do no
 5. Read `read_truncated`; if true, write the value but flag the cell (a floor).
 6. Attribution: read `account_acquisition` (service role) for signups by `utm_campaign`/`utm_source`/`signup_method`, and join to `profiles` / `billing_webhook_events` on `user_id` (impossible via `analytics_events`, whose keys are hashed).
 7. Sample-league tile from `sample_league_funnel`.
+
+## Sequential conversion funnel (2026-12, `modules/onboarding_funnel.py`)
+Exposed as `report.onboarding_conversion` on `GET /v1/founder/analytics` and on the read-only export route below. Aggregates only
+(no account key, anon id, email, name, username or league id). Same cleaned rows and the same stitched person as above.
+- `steps[]` (strict, sequential): visit -> started a league import -> completed an import -> completed sign-up -> viewed a league
+  (`dashboard_reached` / `first_game_plan_seen` / `league_overview_opened`). A person counts at a step only if they reached the
+  previous one and the event is at or after it; `ever_reached_any_order` shows the unordered count (guests usually import before they register).
+- `onboarding_branch[]`: sequential among people who saw onboarding: saw -> connect step -> import started -> import completed.
+- `imports.by_provider[sleeper|espn|yahoo|mfl|fleaflicker|unknown]`: attempted / started / completed / failed persons, `abandoned_after_start`,
+  `stranded` (failed and never completed anything in the window), `recovered_after_failure`, and the top `failure_reasons` and `failure_error_classes`.
+  `unknown` = rows with no provider (written before 2026-12; ESPN/Yahoo rows from older web builds had the provider overwritten to `platform=web`).
+- `platforms.{web,ios,android}`: events, persons, first/last event, `session_started` count, 14-day daily counts, and for ios/android a `diagnosis`.
+- `pages`: entry page, last observed page, single-page exits without an import. `attribution`: first-touch channel (utm_source, else `referrer:<host>`, else direct) with persons, import-completed persons and sign-up persons, plus top campaigns, and `attribution_coverage_pct`.
+- `diagnostics`: rows analyzed, exclusions (test rows, bot-like sessions), `read_truncated`, `account_acquisition_available`, and `expected_events_with_zero_rows`.
+
+League-import events (`league_import_started|completed|failed`) now carry `provider` (device `platform` is web|ios|android) and failures carry `reason` (stable code)
+and, for a thrown error, `error_class` (`http_401`, `network`, ...). Mobile now emits the same events (it previously sent only `feature_use league_connect`, which the funnel still reads for old builds).
+
+## Read-only export route for the desktop exporter
+`GET /v1/founder/export/analytics?window=24h|7d|30d|all` with `Authorization: Bearer <FOUNDER_EXPORT_KEY>`.
+- The key is accepted ONLY by this route. Unset or shorter than 32 characters: 503 (fail closed, nothing is compared). Wrong key: 401, and 8 wrong attempts per 10 minutes per IP: 429. 30 requests per 10 minutes per IP: 429. Result cached 60 s per window. Every call is logged as `founder_export served|denied` with a hashed IP, never the key.
+- Returns `{ok, export_schema_version, generated_at, report}`; `report` is an allow-list (`audience`, `onboarding_conversion`, `signup_reconciliation`, `sample_league_funnel`, `try_link_funnel`, `onboarding_funnel`, `espn_import_outcomes`, `platforms`, `errors`, `event_count`, `bot_filtered_sessions`, `read_truncated`, `partial_notes`, window fields) with identifier-named keys scrubbed. No emails, names or user ids.
+- Owner steps: (1) generate a key: `openssl rand -base64 48 | tr -d '\n='`; (2) put `FOUNDER_EXPORT_KEY=<key>` in the API's environment on the box (next to `ANALYTICS_HASH_SALT`) and restart the API; (3) in the desktop exporter, send `Authorization: Bearer <key>` to the URL above instead of a founder user session; keep the key in the exporter's own secret store, never in the repo; (4) to rotate or revoke, change or unset the variable and restart.
