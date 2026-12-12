@@ -14,6 +14,7 @@ vi.mock("@/lib/analytics", () => ({
   trackFeatureUse: vi.fn(),
   trackUse: vi.fn(),
   trackClientError: vi.fn(),
+  errorClassOf: vi.fn(() => "unknown"),
 }));
 
 vi.mock("@/lib/api", async () => {
@@ -234,7 +235,7 @@ describe("SleeperImportForm", () => {
     fireEvent.change(screen.getByPlaceholderText("e.g. gridiron_gm"), { target: { value: "someone" } });
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
 
-    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_started");
+    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_started", { dedupe: false, props: { provider: "sleeper" } });
   });
 
   it("fires sleeper_connected on a successful lookup even with zero eligible leagues (identity resolved)", async () => {
@@ -274,7 +275,7 @@ describe("SleeperImportForm", () => {
     expect(trackFeatureUse).not.toHaveBeenCalledWith("sleeper_connected");
     expect(trackFeatureUse).toHaveBeenCalledWith("league_import_failed", {
       dedupe: false,
-      props: { reason: "user_not_found" },
+      props: { provider: "sleeper", reason: "user_not_found" },
     });
   });
 
@@ -296,7 +297,7 @@ describe("SleeperImportForm", () => {
     fireEvent.click(screen.getByRole("button", { name: /^connect$/i }));
 
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-solo", "Solo League"));
-    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-solo" });
+    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-solo", props: { provider: "sleeper" } });
   });
 
   it("fires league_import_completed with the real leagueId when a league is picked from a multi-league list", async () => {
@@ -327,7 +328,7 @@ describe("SleeperImportForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Connect 1 league" }));
 
     await waitFor(() => expect(onLeagueChosen).toHaveBeenCalledWith("league-b", "League B"));
-    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-b" });
+    expect(trackFeatureUse).toHaveBeenCalledWith("league_import_completed", { leagueId: "league-b", props: { provider: "sleeper" } });
     expect(api.saveLeague).toHaveBeenCalledTimes(1);
   });
 
@@ -380,7 +381,7 @@ describe("SleeperImportForm", () => {
     await waitFor(() =>
       expect(trackFeatureUse).toHaveBeenCalledWith("league_import_failed", {
         dedupe: false,
-        props: { reason: "exception" },
+        props: { provider: "sleeper", reason: "exception", error_class: "unknown" },
       }),
     );
   });

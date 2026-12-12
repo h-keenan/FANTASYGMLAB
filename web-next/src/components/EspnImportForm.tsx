@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { trackFeatureUse, trackUse } from "@/lib/analytics";
+import { trackUse } from "@/lib/analytics";
+import { importProviderOf, trackImportCompleted, trackImportFailed, trackImportStarted } from "@/lib/importAnalytics";
 import { api, type EspnLeaguePreviewResponse, type YahooLeagueOption } from "@/lib/api";
 import { ESPN_PRIVATE_HELP_STEPS, ESPN_PRIVATE_LEAGUE_HINT, espnImportFailureResult, espnSeasonOptions } from "@/lib/leaguePlatform";
 import { Button } from "@/components/Button";
@@ -144,13 +145,13 @@ export function EspnImportForm({
     setMessage(null);
     setPreview(null);
     setRosterId("");
-    trackFeatureUse("league_import_started", { props: { platform } });
+    trackImportStarted(importProviderOf(platform));
     try {
       const result = await api.previewYahooLeague(league.league_key);
       setStatus("idle");
       if (!result.league) {
         setMessage(yahooReasonMessage(result.reason, result.message));
-        trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: result.reason || "unavailable" } });
+        trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
         return;
       }
       setPreview(result);
@@ -158,7 +159,7 @@ export function EspnImportForm({
     } catch (error) {
       setStatus("idle");
       setMessage(error instanceof Error ? error.message : "Something went wrong.");
-      trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: "exception" } });
+      trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
 
@@ -176,13 +177,14 @@ export function EspnImportForm({
     setCanConnect(false);
     setPreview(null);
     setRosterId("");
-    trackFeatureUse("league_import_started", { props: { platform } });
+    trackImportStarted(importProviderOf(platform));
     try {
       if (!session) {
         const { error } = await signInAsGuest();
         if (error) {
           setStatus("idle");
           setMessage(error);
+          trackImportFailed(importProviderOf(platform), "guest_session_failed");
           return;
         }
       }
@@ -195,19 +197,19 @@ export function EspnImportForm({
         setCanConnect(espnPrivate && Boolean(result.can_connect));
         setMessage(espnPrivate && result.can_connect ? null : espnPrivate ? ESPN_PRIVATE_LEAGUE_HINT : result.message || `That ${copy.label} league couldn't be loaded.`);
         if (platform === "espn") trackUse("league_import", "failed", { props: { result: espnImportFailureResult(result.reason) } });
-        trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: result.reason || "unavailable" } });
+        trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
         return;
       }
       setPreview(result);
       if (!result.ok) {
         setMessage(result.message);
-        trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: result.reason || "unavailable" } });
+        trackImportFailed(importProviderOf(platform), result.reason || "unavailable");
       }
     } catch (error) {
       setStatus("idle");
       setMessage(error instanceof Error ? error.message : "Something went wrong.");
       if (platform === "espn") trackUse("league_import", "failed", { props: { result: "espn_error" } });
-      trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: "exception" } });
+      trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
 
@@ -225,16 +227,16 @@ export function EspnImportForm({
         } else {
           setMessage(saveFailureMessage(result?.reason));
         }
-        trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: result?.reason || "unavailable" } });
+        trackImportFailed(importProviderOf(platform), result?.reason || "unavailable");
         return;
       }
-      trackFeatureUse("league_import_completed", { leagueId: key, props: { platform } });
+      trackImportCompleted(importProviderOf(platform), key);
       setStatus("idle");
       onLeagueChosen(key, name);
     } catch (error) {
       setStatus("idle");
       setMessage(error instanceof Error ? error.message : "Could not save that league.");
-      trackFeatureUse("league_import_failed", { dedupe: false, props: { platform, reason: "exception" } });
+      trackImportFailed(importProviderOf(platform), "exception", error);
     }
   };
 

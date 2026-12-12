@@ -205,3 +205,8 @@ test('resolveAnalyticsEnabled: production defaults ON, dev OFF, explicit value a
   assert.equal(resolveAnalyticsEnabled('false', false), false);
   assert.equal(resolveAnalyticsEnabled('1', true), true);
 });
+
+test('sanitizeProps keeps the league-import provider (and reason) but still drops usernames', () => {
+  const clean = sanitizeProps({ provider: 'espn', reason: 'private_league', username: 'someone', league_name: 'x' });
+  assert.deepEqual(clean, { provider: 'espn', reason: 'private_league' });
+});

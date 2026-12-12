@@ -164,6 +164,13 @@ TRACKED_EVENTS: frozenset[str] = frozenset(
 
 CLIENT_PLATFORMS: frozenset[str] = frozenset({"web", "ios", "android"})
 
+# League-import funnel events and the league providers they may name. `platform` is the DEVICE (web | ios | android);
+# older web builds put the league provider there (platform=espn), which the server coerces to "web" and so lost it.
+LEAGUE_IMPORT_EVENTS: frozenset[str] = frozenset(
+    {"league_import_started", "league_import_completed", "league_import_failed"}
+)
+IMPORT_PROVIDERS: frozenset[str] = frozenset({"sleeper", "espn", "yahoo", "mfl", "fleaflicker"})
+
 LEGACY_EVENT_ALIASES: dict[str, str] = {
     "landing_visit": "landing_viewed",
     "account_created": "signup_completed",

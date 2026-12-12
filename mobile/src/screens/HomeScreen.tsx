@@ -43,7 +43,7 @@ import PlatformBadge from '../components/PlatformBadge';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import PlatformPicker from '../components/PlatformPicker';
 import { ApiError, api, type MeResponse, type SleeperLeagueOption } from '../lib/api';
-import { trackUse } from '../lib/analytics';
+import { trackImport, trackUse } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
@@ -309,6 +309,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       trackUse('league_connect', result.ok ? 'completed' : 'failed', {
         props: { source_surface: 'sleeper', ...(result.ok ? {} : { reason: String(result.reason ?? 'unknown') }) },
       });
+      trackImport(result.ok ? 'completed' : 'failed', 'sleeper', { reason: String(result.reason ?? 'unavailable'), leagueId: input.leagueId });
       if (result.ok) {
         // Fix 1 (welcome/signup audit): a genuine-first-run onboarding
         // "Get Started" arms this signal (OnboardingContext), and this is
@@ -347,6 +348,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           : (ESPN_SAVE_FAILURE_COPY[result.reason] ?? 'Could not save that league right now. Please try again in a moment.'),
       );
     } catch (error) {
+      trackImport('failed', 'sleeper', { reason: 'exception' });
       setAddMessage(
         error instanceof ApiError ? error.message : 'Could not reach the FantasyDesk API.',
       );
@@ -394,6 +396,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     setAddMessage(null);
     setAddConnectError(null);
     setAddCapMessage(null);
+    trackImport('started', 'sleeper');
     try {
       const pendingRef = await getPendingReferralCode();
       const result = await api.lookupSleeperLeagues(trimmed, pendingRef || undefined);
@@ -410,6 +413,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         return;
       }
       if (!result.ok || result.leagues.length === 0) {
+        trackImport('failed', 'sleeper', { reason: result.ok ? 'no_leagues' : result.status });
         setAddConnectError(
           describeSleeperConnectError({
             status: result.ok ? 'no_leagues' : result.status,
@@ -425,6 +429,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       }
     } catch (error) {
       setAddOptions(null);
+      trackImport('failed', 'sleeper', { reason: 'exception' });
       if (isConnectivityFailure(error)) {
         setAddConnectError(describeSleeperConnectError({ status: 'network', username: trimmed }));
       } else {

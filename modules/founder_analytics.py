@@ -16,6 +16,7 @@ import requests
 from modules import account_acquisition
 from modules import analytics_metrics
 from modules import launch_analytics as la
+from modules import onboarding_funnel
 
 WINDOWS: tuple[tuple[str, str, float | None], ...] = (
     ("24h", "Last 24 hours", 86400.0),
@@ -666,7 +667,9 @@ def build_report(
     read_meta = la.last_read_meta()
     # Drop pytest/CI rows if a test run ever shared the durable table; legacy
     # rows with no environment stamp are kept.
+    rows_read = len(rows)
     rows = [r for r in rows if str(r.get("environment") or "").strip().casefold() != "test"]
+    test_rows_excluded = rows_read - len(rows)
     rows, bot_filtered_sessions = _filter_bot_like_sessions(rows)
     lifecycle_rows: list[dict[str, Any]] = []
     billing_lifecycle: dict[str, Any] | None = None
@@ -699,6 +702,18 @@ def build_report(
     if path is None and source == "supabase":
         accounts = account_acquisition.fetch_accounts(since)
     reconciliation = analytics_metrics.signup_reconciliation(rows, accounts)
+    conversion = onboarding_funnel.build_onboarding_conversion(
+        rows,
+        now=audience_now,
+        excluded={
+            "rows_read": rows_read,
+            "test_environment_rows": test_rows_excluded,
+            "bot_like_sessions": bot_filtered_sessions,
+            "internal_traffic": "dropped at write time (modules.launch_analytics.is_internal_analytics_traffic); not countable",
+        },
+        accounts_available=accounts is not None,
+        read_truncated=bool(read_meta.get("truncated")),
+    )
 
     modules = []
     adoption = la.feature_adoption_summary(rows=rows)
@@ -727,6 +742,7 @@ def build_report(
         "sample_league_funnel": sample_funnel,
         "try_link_funnel": try_funnel,
         "signup_reconciliation": reconciliation,
+        "onboarding_conversion": conversion,
         "read_truncated": bool(read_meta.get("truncated")),
         "sessions": _unique_ids(rows, field="session_key") or _unique_ids(rows, field="anon_id"),
         "anonymous_users": _unique_ids(rows, field="anon_id"),

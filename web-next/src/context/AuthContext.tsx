@@ -135,6 +135,35 @@ export function stableSession(prev: Session | null, next: Session | null): Sessi
   return prev;
 }
 
+let guestSessionInFlight: Promise<{ error: string | null }> | null = null;
+
+/**
+ * Start a guest (anonymous) session ONLY if this browser has no session yet. Every caller used to guard with the React
+ * `session` value, which is null until the lazily-loaded auth client answers (and after a transient refresh failure), so a
+ * returning device, a double tap or two forms mounting together each minted a brand-new anonymous Supabase user. Asking the
+ * auth client itself (the persisted session is authoritative) and sharing one in-flight request makes the guest user
+ * per-device, not per-call.
+ */
+export function startGuestSession(): Promise<{ error: string | null }> {
+  if (guestSessionInFlight) return guestSessionInFlight;
+  const run = (async () => {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session) return { error: null };
+    } catch {
+      // fall through: if the stored session cannot be read, a new guest is the only way forward
+    }
+    const { error } = await supabase.auth.signInAnonymously();
+    return { error: error?.message ?? null };
+  })();
+  guestSessionInFlight = run;
+  const clear = () => {
+    if (guestSessionInFlight === run) guestSessionInFlight = null;
+  };
+  void run.then(clear, clear);
+  return run;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
@@ -336,8 +365,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Requires "Allow anonymous sign-ins" enabled in the Supabase
         // project (already on, since mobile uses this same call) — see
         // mobile/src/context/AuthContext.tsx's signInAsGuest comment.
-        const { error } = await supabase.auth.signInAnonymously();
-        return { error: error?.message ?? null };
+        return startGuestSession();
       },
       signOut: async () => {
         userSignOutRef.current = true;
