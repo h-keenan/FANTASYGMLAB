@@ -103,7 +103,7 @@ def test_stale_active_source_record_is_not_currently_eligible():
 
     assert result == {
         "eligible": False,
-        "reason": "missing_current_player_corroboration",
+        "reason": "retired_or_unknown_lifecycle",
         "current_signal": False,
     }
 
@@ -312,7 +312,10 @@ def test_draft_assistant_filters_every_path_and_recommendation_bucket():
     assert all(str(item.get("player_id")) != "138" for item in recommendations)
 
 
-def test_active_unsigned_veteran_with_current_structured_news_is_eligible():
+def test_unsigned_veteran_with_only_a_news_stamp_is_not_eligible():
+    # Phase 2: the lifecycle model is the single gate. A news timestamp alone is never evidence of a live career for an
+    # unsigned player (Sleeper bumps it on non-football edits; Le'Veon Bell, Antonio Brown). Replaces the phase-1
+    # contract that admitted him.
     player = _player(
         "536",
         "Veteran Unsigned News Only",
@@ -325,8 +328,25 @@ def test_active_unsigned_veteran_with_current_structured_news_is_eligible():
 
     result = player_eligibility(player, now=NOW)
 
+    assert result["eligible"] is False
+    assert result["reason"] == "retired_or_unknown_lifecycle"
+
+
+def test_active_unsigned_veteran_with_current_stats_is_eligible():
+    player = _player(
+        "537",
+        "Veteran Cut This Year",
+        team="",
+        years_exp=12,
+        news_updated=RECENT_NEWS_MS,
+        fantasycalc_value=0,
+        age=34,
+    )
+    player["stats_season"] = 2026
+
+    result = player_eligibility(player, now=NOW)
+
     assert result["eligible"] is True
-    assert result["reason"] == "corroborated_current_player"
 
 
 def test_veteran_unsigned_with_market_value_remains_eligible():

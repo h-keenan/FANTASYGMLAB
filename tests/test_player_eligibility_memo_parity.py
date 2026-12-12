@@ -182,9 +182,11 @@ def test_clock_dependent_thresholds_are_part_of_the_key():
     rows = []
     # News just inside each freshness window at NOW; a few seconds later it
     # falls outside, which changes eligibility without any field changing.
-    for player_id, days in (("1", pe.NEWS_FRESHNESS_DAYS), ("2", pe.UNSIGNED_VETERAN_NEWS_FRESHNESS_DAYS)):
+    # Row 1: a club-listed veteran whose only evidence is news (the lifecycle model counts news only while a club holds him).
+    # Row 2: the same unsigned (his news no longer counts at all, so only the clock-independent verdict is compared).
+    for player_id, days, team in (("1", pe.NEWS_FRESHNESS_DAYS, "KC"), ("2", pe.UNSIGNED_VETERAN_NEWS_FRESHNESS_DAYS, "")):
         edge = NOW - timedelta(days=days) + timedelta(seconds=2)
-        rows.append({**base, "player_id": player_id, "news_updated": int(edge.timestamp() * 1000)})
+        rows.append({**base, "player_id": player_id, "team": team, "news_updated": int(edge.timestamp() * 1000)})
     frame = pd.DataFrame(rows)
     before = _assert_parity(frame, now=NOW)
     after = _assert_parity(frame, now=NOW + timedelta(seconds=5))

@@ -20,6 +20,7 @@ import {
   EXPLORE_SORT_LABEL,
   addDropLine,
   alsoLine,
+  dropCostLine,
   boardColumns,
   boardHero,
   evidenceRows,
@@ -38,7 +39,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The Waiver Board (modules/waiver_board.py), app twin of web-next's components/WaiverBoard.tsx: hero, "Best move
- * today" with its evidence rows and "N of 6 signals agree", compact category cards (top 2 + see more), and the
+ * today" with its evidence rows, why it won and "N of 4 signals agree", compact category cards (top 2 + see more), and the
  * "Not shown today" reasons. Every sentence comes from lib/waiverBoard.ts (identical twin).  Basic usage is free for everyone.
  */
 
@@ -50,6 +51,7 @@ function categoryAccent(colors: ThemeColors, category: BoardCategory): string {
       return colors.warning;
     case 'stashes':
     case 'next_year':
+    case 'dynasty_upside':
       return colors.success;
     case 'swap':
       return colors.textTertiary;
@@ -98,10 +100,15 @@ function PairLine({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<
           <AppText style={styles.pairName}>{drop.name}</AppText>
         </>
       ) : (
-        <AppText style={styles.muted}>{item.add_drop.open_spot ? 'open roster spot, no cut' : 'no good drop on your roster'}</AppText>
+        <AppText style={styles.muted}>{item.add_drop.open_spot ? 'open roster spot, no cut' : 'No good drop: hold your spot'}</AppText>
       )}
     </View>
   );
+}
+
+function DropCost({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<typeof createStyles> }) {
+  const line = dropCostLine(item);
+  return line ? <AppText style={styles.why} testID="board-drop-cost">{line}</AppText> : null;
 }
 
 function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; onOpen: (p: WaiverPlayer) => void; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
@@ -127,6 +134,7 @@ function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; on
         {also ? <ToneBadge size="xs" shrink label={also} color={colors.textTertiary} /> : null}
       </View>
       <PairLine item={item} styles={styles} />
+      <DropCost item={item} styles={styles} />
       <Button label="Review" variant="accentOutline" size="sm" onPress={() => onOpen(item)} />
     </View>
   );
@@ -136,6 +144,7 @@ function BestMove({ item, onOpen, styles, colors }: { item: WaiverBoardItem; onO
   return (
     <AccentCard accent={colors.accent}>
       <AppText style={styles.kicker}>{`Best move today · ${BOARD_CHIP_LABEL[item.category]}`}</AppText>
+      {item.best_move_reason ? <AppText style={styles.agree} testID="best-move-reason">{item.best_move_reason}</AppText> : null}
       <Identity item={item} onOpen={onOpen} />
       <View style={styles.evidence} testID="best-move">
         {evidenceRows(item).map((r, i) => (
@@ -152,6 +161,7 @@ function BestMove({ item, onOpen, styles, colors }: { item: WaiverBoardItem; onO
         <ToneBadge size="xs" label={signalsConfidence(item)} color={colors.accent} />
       </View>
       <PairLine item={item} styles={styles} />
+      <DropCost item={item} styles={styles} />
       <Button label="Review" variant="accentOutline" size="sm" onPress={() => onOpen(item)} />
     </AccentCard>
   );

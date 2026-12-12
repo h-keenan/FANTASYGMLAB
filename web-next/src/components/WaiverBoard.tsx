@@ -17,6 +17,7 @@ import {
   EXPLORE_SORT_LABEL,
   addDropLine,
   alsoLine,
+  dropCostLine,
   boardColumns,
   boardHero,
   evidenceRows,
@@ -34,7 +35,7 @@ import {
 
 /**
  * The Waiver Board (modules/waiver_board.py): the always-useful half of Waivers. A hero line with what was checked, one
- * "Best move today" card with its evidence rows and "N of 6 signals agree", compact category cards (top 2 + see more),
+ * "Best move today" card with its evidence rows, why it won and "N of 4 signals agree", compact category cards (top 2 + see more),
  * and a "Not shown today" box with the honest reason for each empty category. Presentation only: every sentence comes
  * from lib/waiverBoard.ts, which the app shares. Basic usage (snaps, volume) is free for everyone.
  */
@@ -45,6 +46,7 @@ const CATEGORY_ACCENT: Record<BoardCategory, string> = {
   block: "var(--color-warning)",
   streamers: "var(--color-accent)",
   next_year: "var(--color-success)",
+  dynasty_upside: "var(--color-success)",
   swap: "var(--color-text-muted)",
 };
 
@@ -112,9 +114,18 @@ function PairLine({ item }: { item: WaiverBoardItem }) {
           <span className="font-semibold min-w-0">{drop.name}</span>
         </>
       ) : (
-        <span style={{ color: "var(--color-text-muted)" }}>{item.add_drop.open_spot ? "open roster spot, no cut" : "no good drop on your roster"}</span>
+        <span style={{ color: "var(--color-text-muted)" }}>{item.add_drop.open_spot ? "open roster spot, no cut" : "No good drop: hold your spot"}</span>
       )}
     </div>
+  );
+}
+
+/** What the cut costs: position rank, ppg, value, and the delta against the add. */
+function DropCost({ item }: { item: WaiverBoardItem }) {
+  const line = dropCostLine(item);
+  if (!line) return null;
+  return (
+    <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="board-drop-cost">{line}</p>
   );
 }
 
@@ -158,6 +169,7 @@ function BoardItemCard({ item }: { item: WaiverBoardItem }) {
         <PairLine item={item} />
         <ReviewButton item={item} />
       </div>
+      <DropCost item={item} />
     </div>
   );
 }
@@ -169,6 +181,9 @@ function BestMoveCard({ item, addNowHref }: { item: WaiverBoardItem; addNowHref:
       <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
         Best move today · {BOARD_CHIP_LABEL[item.category]}
       </span>
+      {item.best_move_reason ? (
+        <p className="m-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} data-testid="best-move-reason">{item.best_move_reason}</p>
+      ) : null}
       <ItemIdentity item={item} />
       <div className="flex flex-col" style={{ border: "var(--border-width-default) solid var(--color-border)" }}>
         {rows.map((r, i) => (
@@ -193,6 +208,7 @@ function BestMoveCard({ item, addNowHref }: { item: WaiverBoardItem; addNowHref:
         <ToneBadge label={signalsConfidence(item)} color="var(--color-accent)" />
       </div>
       <PairLine item={item} />
+      <DropCost item={item} />
       <div className="flex gap-2">
         <ReviewButton item={item} />
         {addNowHref && item.acquisition === "free_agent_now" ? (

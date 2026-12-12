@@ -193,7 +193,15 @@ def run_board(league: R.League, uni: pd.DataFrame, hist: R.History, sched: R.Sch
                 "age": row.get("age"), "score": row.get("score"), "position_rank": int(row["position_rank"]) if pd.notna(row.get("position_rank")) else None,
                 "opponent": o, "opponent_defense_tier": tier_for(str(row.get("team")), str(row["position"])), "schedule_note": "", "bye_week": None}
 
+    import inspect
+
+    extra: dict[str, Any] = {}
+    if "playoff_odds" in inspect.signature(wb.build_waiver_board).parameters:  # the board before the posture/calendar change has none
+        mine = next((t for t in (odds.get("teams") or []) if str(t.get("roster_id")) == str(rid)), None)
+        if mine is not None and mine.get("playoff_probability") is not None:
+            extra["playoff_odds"] = max(0.0, min(1.0, float(mine["playoff_probability"]) / 100.0))
     return wb.build_waiver_board(
+        **extra,
         rvc=rvc, free_agents=pool, score_field=league.score_field, needs_model=needs, project=project, played_ids=played, tier_for=tier_for,
         opponents=opponents, opponents_reason=reason, opponent_needs=opp_needs, dynasty=dynasty, in_season=True, untouchable=set(),
         usage_guard=uguard, usage_for=usage, cost_for=lambda row: {"text": "Free agent: add now, no bid", "fair": True},
@@ -201,7 +209,7 @@ def run_board(league: R.League, uni: pd.DataFrame, hist: R.History, sched: R.Sch
     )
 
 
-def _item_record(it: dict[str, Any], league: R.League, week: int, rid: str, info: pd.DataFrame) -> dict[str, Any]:
+def _item_record(it: dict[str, Any], league: R.League, week: int, rid: str, info: pd.DataFrame, best: str | None = None) -> dict[str, Any]:
     lineup = it.get("lineup") or {}
     drop = (it["add_drop"].get("drop") or {}).get("player_id")
     sig = {s["key"]: s["agree"] for s in it["signals"]}
@@ -224,6 +232,8 @@ def _item_record(it: dict[str, Any], league: R.League, week: int, rid: str, info
         "volume": (((it.get("evidence") or {}).get("usage") or {}).get("volume") or {}).get("per_game"),
         "ppg": (it.get("evidence") or {}).get("ppg"), "proj_ppg": (it.get("evidence") or {}).get("proj_ppg"),
         "tier": (it.get("evidence") or {}).get("opponent_defense_tier"),
+        "is_best": best is not None and it["player_id"] == best, "pick_kind": it.get("kind"), "priority": it.get("priority"),
+        "hold": bool(it["add_drop"].get("hold")),
     }
 
 
@@ -289,9 +299,10 @@ def run(cache: Path, out: Path, config: str, seasons: list[int], limit_weeks: in
                     }
                     for rid in rids:
                         board = run_board(league, uni, hist, sched, tiers, week, rid, odds)
+                        best = (board.get("best_move") or {}).get("player_id")
                         for cat, col in board["categories"].items():
                             for it in col["items"]:
-                                records.append(_item_record(it, league, week, rid, info))
+                                records.append(_item_record(it, league, week, rid, info, best))
                         records.append({"season": season, "kind": league.kind, "week": week, "roster": rid, "category": "_board", "pid": "",
                                         "n_items": board["total"], "no_need": board["no_need"]})
                     print(f"{config} {season} {kind} week {week} items={sum(1 for r in records if r['season']==season and r['kind']==kind and r['week']==week and r['category']!='_board')}", flush=True)
@@ -334,13 +345,13 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
     """Per-category outcome table (the numbers the audit reports)."""
 
     rows = []
-    for cat in ("upgrades", "stashes", "block", "streamers", "next_year", "swap"):
+    for cat in ("upgrades", "streamers", "stashes", "block", "next_year", "dynasty_upside", "swap"):
         d = df[df["category"] == cat]
         if d.empty:
             rows.append({"category": cat, "n": 0})
             continue
         r: dict[str, Any] = {"category": cat, "n": len(d)}
-        if cat in ("upgrades", "swap", "next_year", "stashes"):
+        if cat in ("upgrades", "swap", "next_year", "dynasty_upside", "stashes"):
             r["beat_drop"] = _rate(d["beat_drop"]) if "beat_drop" in d else "n/a"
         r["beat_top10_FA"] = _rate(d["beat_base"])
         r["beat_trending"] = _rate(d["beat_trend"])
@@ -355,15 +366,32 @@ def summarize(df: pd.DataFrame) -> pd.DataFrame:
             r["win_vs_benched"] = _rate(d["hit"])
         if cat == "block":
             r["opponent_would_start"] = _rate(d["hit"])
-        if cat == "next_year":
+        if cat in ("next_year", "dynasty_upside"):
             d2 = d.dropna(subset=["ny_add", "ny_base"])
             r["next_season_ppg_beats_baseline"] = _rate(d2["ny_add"] > d2["ny_base"]) if len(d2) else "n/a"
         rows.append(r)
     return pd.DataFrame(rows)
 
 
+def summarize_best(df: pd.DataFrame) -> pd.DataFrame:
+    """The Best move pick only (one per roster-week): its category mix and how it did against the same baselines."""
+
+    if "is_best" not in df.columns:
+        return pd.DataFrame()
+    d = df[df["is_best"].fillna(False).astype(bool)]
+    if d.empty:
+        return pd.DataFrame([{"best_move": "none scored"}])
+    rows = []
+    for cat, g in [("all", d), *d.groupby("category")]:
+        r = {"best_move_category": cat, "n": len(g), "beat_top10_FA": _rate(g["beat_base"]), "beat_trending": _rate(g["beat_trend"])}
+        r["hit"] = _rate(g["hit"]) if "hit" in g else "n/a"
+        r["avg_pts_gained"] = round(float(g["gain"].mean()), 2) if "gain" in g and g["gain"].notna().any() else None
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
 def calibration(df: pd.DataFrame, outcome: str = "beat_base") -> pd.DataFrame:
-    d = df[df["category"].isin(["upgrades", "stashes", "swap", "streamers", "next_year"])].dropna(subset=[outcome])
+    d = df[df["category"].isin(["upgrades", "stashes", "swap", "streamers", "next_year", "dynasty_upside"])].dropna(subset=[outcome])
     g = d.groupby("agree")[outcome].agg(["count", "mean"]).rename(columns={"count": "n", "mean": "hit_rate"})
     return g
 
@@ -470,7 +498,7 @@ if __name__ == "__main__":
             if f.exists():
                 d = pd.read_csv(f)
                 d = d[d["season"] == a.season]
-                print(f"### {cfg} (season {a.season}, n={len(d)})\n" + summarize(d).to_string(index=False) + "\n" + calibration(d).T.round(3).to_string() + "\n")
+                print(f"### {cfg} (season {a.season}, n={len(d)})\n" + summarize(d).to_string(index=False) + "\nBEST MOVE ONLY\n" + summarize_best(d).to_string(index=False) + "\n" + calibration(d).T.round(3).to_string() + "\n")
     elif a.cmd == "score":
         d = score(a.cache, a.items, a.out)
         print(summarize(d).to_string())

@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+import dataclasses
+
 import pandas as pd
 
 from modules import nfl_schedule, waiver_board as wb
+from modules.trade_grade import SeasonWindow
 from modules import roster_value_model as rvm, waivers_logic as wl
 from tests.test_drop_candidates import BASE_SETTINGS, _make, _row
 
@@ -54,7 +57,14 @@ TIERS = {("LV", "TE"): "weak", ("KC", "TE"): "tough"}
 
 def _board(**kw):
     roster, pool, df = _fixture(kw.pop("wr_ppg", 16.5), kw.pop("te_injury", ""), kw.pop("cuff_injury", ""))
-    rvc = _make(roster, pool)
+    extra_pool = kw.pop("extra_pool", [])
+    pool = pool + extra_pool
+    if extra_pool:
+        df = pd.concat([df, pd.DataFrame(extra_pool).assign(stale_free_agent=False, injury_replacement_fit=False, acquisition="free_agent_now", acquisition_can_start_this_week=True)], ignore_index=True)
+    window = kw.pop("window", None)
+    rvc = _make(roster, pool, strategy=kw.pop("strategy", "retool"), limit=kw.pop("limit", None))
+    if window is not None:
+        rvc = dataclasses.replace(rvc, window=window)
     needs = _needs(rvc)
     played = set(df.player_id) - {"FA_WR_noGame"}
     args = dict(
@@ -85,7 +95,10 @@ def test_no_player_is_duplicated_and_also_tags_are_carried():
     board, *_ = _board()
     ids = [i["player_id"] for col in board["categories"].values() for i in col["items"]]
     assert len(ids) == len(set(ids))
-    assert "FA_WR_blocked" not in ids and "FA_WR_noGame" not in ids
+    assert "FA_WR_blocked" not in ids
+    # A player with no game yet is never a weekly pick; he can only appear as a dynasty-upside stash (item 5).
+    homes = {i["player_id"]: c for c, col in board["categories"].items() for i in col["items"]}
+    assert homes.get("FA_WR_noGame", "dynasty_upside") == "dynasty_upside"
     tagged = [i for col in board["categories"].values() for i in col["items"] if i["also"]]
     assert tagged, "FA_WR_B qualifies as upgrade-or-stash and for block; the extra categories show as Also tags"
 
@@ -95,7 +108,8 @@ def test_every_item_has_evidence_an_add_drop_pair_and_signals():
     for col in board["categories"].values():
         for item in col["items"]:
             assert item["add_drop"]["add"]["player_id"] == item["player_id"]
-            assert len(item["signals"]) == 6 and item["signals_total"] == 6
+            assert len(item["signals"]) == 4 and item["signals_total"] == 4
+            assert [x["key"] for x in item["signals"]] == ["role", "volume", "output", "outlook"]
             assert "evidence" in item and item["evidence"]["roster_pct"] is None
             assert item["add_drop"]["drop"] or item["add_drop"]["open_spot"] or item["add_drop"]["no_good_drop"]
 
@@ -173,3 +187,150 @@ def test_likely_opponents_are_labelled_as_probabilities_and_offseason_is_honest(
     opps, reason = wb.likely_opponents(odds, "1")
     assert [o["roster_id"] for o in opps] == ["7"] and "likely opponent" in opps[0]["meet_note"] and reason == ""
     assert wb.likely_opponents({"reason": "offseason", "teams": []}, "1")[0] == []
+
+
+# --- best move: posture + calendar weighted choice --------------------------------------------------------------------
+RACE = SeasonWindow(current_week=14, remaining_weeks=4, in_season=True, source="league", last_week=17, playoff_start_week=15, playoff_reach=0.8)
+OFFSEASON = SeasonWindow(current_week=0, remaining_weeks=0, in_season=False, source="calendar", last_week=17, playoff_start_week=15)
+NEAL = _r("FA_RB_neal", "RB", 4500, None, "WAS", age=22, overall_rating=61, depth_chart_order=2, depth_chart_position="RB", years_exp=1)
+
+
+def test_now_weight_follows_posture_and_calendar():
+    contender, code, line = wb.now_weight("contender", RACE, 0.8)
+    assert contender >= 0.9 and code == "race" and line == "You're in a playoff race: this week's points come first."
+    rebuild, rcode, _ = wb.now_weight("rebuild", RACE, 0.1)
+    assert rebuild <= 0.3 and rcode == "future"
+    early = SeasonWindow(current_week=3, remaining_weeks=15, in_season=True, source="league", last_week=17, playoff_start_week=15)
+    assert wb.now_weight("retool", early, 0.5)[0] < wb.now_weight("retool", RACE, 0.8)[0]
+    off, ocode, oline = wb.now_weight("contender", OFFSEASON, 0.9)
+    assert off == 0.0 and ocode == "offseason" and "future value" in oline
+    out_of_it = SeasonWindow(current_week=16, remaining_weeks=2, in_season=True, source="league", last_week=17, playoff_start_week=15)
+    assert wb.now_weight("retool", out_of_it, 0.0)[0] == 0.5  # eliminated: only the posture is left
+
+
+def test_a_contender_in_a_playoff_race_takes_this_weeks_points_over_the_future():
+    board, *_ = _board(strategy="contender", window=RACE, playoff_odds=0.8, limit=14, extra_pool=[NEAL])
+    best = board["best_move"]
+    assert best["kind"] == "now" and best["category"] in ("upgrades", "streamers")
+    assert best["best_move_reason"] == "You're in a playoff race: this week's points come first."
+    assert board["priorities"]["code"] == "race"
+    future = [i for c in ("next_year", "dynasty_upside") for i in board["categories"][c]["items"]]
+    assert all(best["priority"] > i["priority"] for i in future)
+
+
+def test_a_rebuilder_in_the_offseason_takes_future_value():
+    board, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL])
+    best = board["best_move"]
+    assert best["kind"] == "future" and best["category"] in ("next_year", "dynasty_upside")
+    assert "future value" in best["best_move_reason"]
+
+
+def test_stashes_rank_below_upgrades_and_streamers_even_when_they_would_score_higher():
+    board, *_ = _board(strategy="rebuild", window=RACE, playoff_odds=0.1, limit=40)
+    now_best = max(i["priority"] for c in ("upgrades", "streamers") for i in board["categories"][c]["items"])
+    assert all(i["priority"] < now_best for i in board["categories"]["stashes"]["items"])
+    # Only a handcuff to one of YOUR starters is a stash; the old "upside" stash kind is gone.
+    for i in board["categories"]["stashes"]["items"]:
+        assert i["stash_kind"] == "handcuff" and i["stash_for"]["player_id"] in {"RB1", "RB2", "WR1", "WR2", "WR3", "QB1", "TE1"}
+
+
+# --- drop safety ------------------------------------------------------------------------------------------------------
+def test_a_future_add_never_cuts_a_player_worth_more_or_in_your_startable_group():
+    # Full roster. Every bench player is worth more than the stash or is a bye/injury fill-in: nobody is a legal cut.
+    board, _n, _df, rvc = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=14, extra_pool=[NEAL])
+    for cat in ("stashes", "next_year", "dynasty_upside"):
+        for item in board["categories"][cat]["items"]:
+            cut = item["add_drop"]["drop"]
+            if cut:
+                assert rvc.healthy_value[cut["player_id"]] < item["value"]
+                assert rvc.start_share.get(cut["player_id"], 0.0) <= 0.0
+            else:
+                assert item["add_drop"]["open_spot"] or item["add_drop"]["hold"]
+
+
+def test_no_good_drop_is_a_hold_never_the_cheapest_fallback():
+    # A cheap handcuff to WR1 on a full roster: every player you could cut is worth more than he is, so nobody is a legal
+    # cut. The engine's "cheapest" fallback exists for diagnostics only and is never shown as the pick.
+    cuff = _r("FA_WR_cuff", "WR", 1500, 6.0, "MIN", age=25, handcuff_of="WR1", opportunity_label="Handcuff")
+    board, _n, _df, rvc = _board(strategy="contender", window=RACE, playoff_odds=0.8, limit=14, extra_pool=[cuff])
+    item = next(i for i in board["categories"]["stashes"]["items"] if i["player_id"] == "FA_WR_cuff")
+    ad = item["add_drop"]
+    assert ad["drop"] is None and ad["drop_cost"] is None and ad["hold"] is True and ad["no_good_drop"] is True
+    assert ad["why"].startswith("No good drop: hold your spot.")
+    assert dc_suggestion_has_diagnostic_fallback(rvc, cuff)
+    assert board["best_move"] is None or not board["best_move"]["add_drop"]["hold"]
+
+
+def dc_suggestion_has_diagnostic_fallback(rvc, row):
+    from modules import drop_candidates as dc
+
+    raw = dc.suggest_drop_for_add(rvc, row, untouchable=set(), usage={}, outside_startable=True, max_drop_value=1500.0)
+    return raw["no_good_drop"] is True and raw["drop"] is None
+
+
+def test_every_suggested_drop_shows_what_you_lose_and_the_delta_against_the_add():
+    board, _n, _df, rvc = _board(strategy="contender", window=RACE, playoff_odds=0.8, limit=14)
+    shown = [i for col in board["categories"].values() for i in col["items"] if i["add_drop"]["drop"]]
+    assert shown
+    for i in shown:
+        cost = i["add_drop"]["drop_cost"]
+        assert cost["player_id"] == i["add_drop"]["drop"]["player_id"]
+        assert cost["value"] == round(rvc.healthy_value[cost["player_id"]]) and cost["ppg"] is not None
+        assert cost["value_delta"] == round(i["value"] - rvc.healthy_value[cost["player_id"]])
+        assert cost["position_rank"] is not None
+        assert cost["text"].startswith("You lose ") and "value" in cost["text"] and "ppg" in cost["text"]
+
+
+# --- dynasty upside ---------------------------------------------------------------------------------------------------
+def test_dynasty_upside_lists_young_valuable_low_production_players_with_reasons_from_the_data():
+    board, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL])
+    col = board["categories"]["dynasty_upside"]
+    assert col["label"] == "Dynasty upside"
+    item = next(i for i in col["items"] if i["player_id"] == "FA_RB_neal")
+    text = item["why"]
+    assert "Age 22" in text and "Season 2 in the league" in text and "RB2 on WAS" in text
+    assert "Value 4,500" in text and "No game stats on record yet" in text
+    assert "A rebuild buys this kind of asset" in text
+    # Facts the data does not hold are never claimed: no draft capital, no contract.
+    assert "Drafted" not in text and "contract" not in text.lower()
+    assert item["add_drop"]["add"]["player_id"] == "FA_RB_neal"
+
+
+def test_dynasty_upside_is_dynasty_only_and_skips_producers_and_old_players():
+    redraft, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL], dynasty=False)
+    assert redraft["categories"]["dynasty_upside"]["items"] == []
+    assert "Dynasty" in redraft["categories"]["dynasty_upside"]["empty_reason"]
+    producer = _r("FA_RB_prod", "RB", 4500, 9.0, "WAS", age=22, depth_chart_order=2)
+    veteran = _r("FA_RB_old", "RB", 4500, None, "WAS", age=29, depth_chart_order=2)
+    board, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[producer, veteran])
+    ids = {i["player_id"] for i in board["categories"]["dynasty_upside"]["items"]}
+    assert "FA_RB_prod" not in ids and "FA_RB_old" not in ids
+
+
+def test_a_rebuilder_ranks_dynasty_upside_above_a_contender_in_season():
+    reb, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL])
+    con, *_ = _board(strategy="contender", window=RACE, playoff_odds=0.8, limit=40, extra_pool=[NEAL])
+    pick = lambda b: next(i for i in b["categories"]["dynasty_upside"]["items"] if i["player_id"] == "FA_RB_neal")["priority"]
+    assert pick(reb) > pick(con)
+
+
+def test_a_this_week_pick_can_outweigh_the_value_of_a_non_startable_cut_and_says_so(monkeypatch):
+    """Owner case: a +4.1 streamer for a team in a playoff race. The drop engine says "no good drop" because every cut gives
+    up value; the board weighs this week's points against that value at the posture/calendar weight, uses only a cut
+    outside the startable group, and shows what it costs."""
+    real = wb.dc.suggest_drop_for_add
+
+    def fake(rvc, row, **kw):
+        base = real(rvc, row, **{**kw, "outside_startable": False, "max_drop_value": None})
+        legal = {"player_id": "RD2", "name": "RD2", "position": "RB", "effect": {"lineup_points_ros": 0.0, "value_delta": -900}}
+        if kw.get("outside_startable") and not kw.get("max_drop_value"):
+            return {**base, "drop": None, "no_good_drop": True, "cheapest": legal}
+        return {**base, "drop": None, "no_good_drop": True, "cheapest": legal} if row["player_id"] == "FA_TE_S" else base
+
+    monkeypatch.setattr(wb.dc, "suggest_drop_for_add", fake)
+    board, *_ = _board(strategy="contender", window=RACE, playoff_odds=0.8, limit=14)
+    streamer = next(i for i in board["categories"]["streamers"]["items"] if i["player_id"] == "FA_TE_S")
+    ad = streamer["add_drop"]
+    assert ad["drop"]["player_id"] == "RD2" and ad["weighted"] is True and ad["hold"] is False
+    assert "outweigh" in ad["why"] and ad["drop_cost"]["name"] == "RD2"
+    assert streamer["priority"] > 0.5

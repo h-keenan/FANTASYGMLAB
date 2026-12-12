@@ -18589,6 +18589,8 @@ def _waiver_board_usage(row: Any, season_stats: dict[str, Any] | None, *, pro: b
     if not season_stats or pos not in usage_trends.COVERED_POSITIONS:
         return None
     profile = usage_trends.profile_from_season_stats(pid, pos, season_stats)
+    if not profile:  # a player with no weekly stats yet (a dynasty-upside stash) has no usage profile
+        return None
     blocks = {m["key"]: m for m in profile.get("metrics") or ()}
     snap, target, opps = blocks.get("snap_share"), blocks.get("target_share"), blocks.get("opportunities") or blocks.get("touches")
     flag = (profile.get("flags") or [None])[0] if pro else None
@@ -18726,12 +18728,17 @@ def _build_league_waiver_board(
     opponents: list[dict[str, Any]] = []
     opponents_reason = "The season is not underway, so there are no playoff opponents to block."
     opponent_needs: dict[str, Any] = {}
+    my_playoff_odds: float | None = None
     if in_season:
         try:
             odds = _shared_playoff_odds(league_id, lens)
         except Exception:
             logger.warning("playoff odds unavailable for waiver board (league=%s)", league_id, exc_info=True)
             odds = None
+        mine = next((t for t in ((odds or {}).get("teams") or []) if str(t.get("roster_id")) == str(roster_id)), None)
+        if mine is not None and mine.get("playoff_probability") is not None:
+            # The team's own odds decide how much of the calendar's pull toward this week applies to it (Best move weighting).
+            my_playoff_odds = max(0.0, min(1.0, float(mine["playoff_probability"]) / 100.0))
         opponents, opponents_reason = waiver_board.likely_opponents(odds, roster_id)
         if opponents:
             ids = [o["roster_id"] for o in opponents[: waiver_board.BLOCK_MAX_OPPONENTS]]
@@ -18762,7 +18769,7 @@ def _build_league_waiver_board(
         opponent_needs=opponent_needs, dynasty=str(settings.get("league_format") or "") == "Dynasty", in_season=in_season,
         untouchable=untouchable_ids, usage_guard=usage_guard,
         usage_for=lambda row: _waiver_board_usage(row, season_stats, pro=is_premium),
-        cost_for=cost_for, needed_positions=needed_positions,
+        cost_for=cost_for, needed_positions=needed_positions, playoff_odds=my_playoff_odds,
     )
 
 

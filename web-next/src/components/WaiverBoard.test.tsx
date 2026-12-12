@@ -10,18 +10,16 @@ function item(id: string, category: WaiverBoardItem["category"], extra: Partial<
     player_id: id, name: `Name ${id}`, position: "WR", team: "HOU", age: 24, status: null, injury_status: null, tier: null, opportunity_label: null,
     score: 3000, position_rank: 20, overall_rank: 50, stale_free_agent: false, injury_replacement_fit: false, injury_replacement_note: "",
     sleeper_trending_add: false, sleeper_trending_add_count: null, sleeper_trending_add_rank: null, opponent: "CAR", opponent_is_home: null,
-    opponent_defense_tier: "weak", overall_rating: null, acquisition: "free_agent_now", category, also: [], why: `Why ${id}.`, board_score: 1, value: 3000, value_delta: 500, lineup: {},
-    add_drop: { add: { player_id: id, name: `Name ${id}`, position: "WR" }, drop: { player_id: "cut", name: "Cut Guy", position: "WR" }, open_spot: false, no_good_drop: false, why: "" },
+    opponent_defense_tier: "weak", overall_rating: null, acquisition: "free_agent_now", category, kind: "now", priority: 0.5, also: [], why: `Why ${id}.`, board_score: 1, value: 3000, value_delta: 500, lineup: {},
+    add_drop: { add: { player_id: id, name: `Name ${id}`, position: "WR" }, drop: { player_id: "cut", name: "Cut Guy", position: "WR" }, drop_cost: { player_id: "cut", name: "Cut Guy", position: "WR", position_rank: 40, ppg: 7.1, value: 1200, start_share: 0, value_delta: 900, ppg_delta: 1.5, text: "You lose Cut Guy (WR40, 7.1 ppg, value 1,200). Add vs him: +900 value, +1.5 ppg." }, open_spot: false, no_good_drop: false, hold: false, why: "" },
     evidence: { ppg: 10.2, proj_ppg: null, position_rank: 20, opponent: "CAR", opponent_defense_tier: "weak", usage: null, roster_pct: null, cost: { text: "Free agent: add now, no bid" } },
     signals: [
       { key: "role", label: "Role", agree: null, text: "Snaps 66% last 4" },
-      { key: "volume", label: "Volume", agree: null, text: "Snaps 66% last 4" },
+      { key: "volume", label: "Volume", agree: true, text: "11.0 opps/g" },
       { key: "output", label: "Output", agree: true, text: "10.2 PPG" },
-      { key: "schedule", label: "Schedule", agree: true, text: "Weak matchup vs CAR" },
-      { key: "lineup", label: "Lineup math", agree: true, text: "Beats your FLEX" },
-      { key: "cost", label: "Cost", agree: true, text: "Free agent: add now, no bid" },
+      { key: "outlook", label: "Schedule", agree: true, text: "Weak matchup vs CAR" },
     ],
-    signals_agree: 4, signals_known: 6, signals_total: 6, ...extra,
+    signals_agree: 3, signals_known: 4, signals_total: 4, ...extra,
   } as WaiverBoardItem;
 }
 
@@ -30,28 +28,30 @@ function board(): WaiverBoard {
   const stashes = [item("a", "stashes"), item("b", "stashes", { also: ["Next-year stashes"] }), item("c", "stashes"), item("d", "stashes")];
   return {
     model_version: "x", checked: 120, actionable: 100, total: 4, needs: 0, no_need: true,
-    counts: { upgrades: 0, stashes: 3, block: 0, streamers: 1, next_year: 0, swap: 0 },
+    counts: { upgrades: 0, stashes: 3, block: 0, streamers: 1, next_year: 0, dynasty_upside: 0, swap: 0 },
     categories: {
       upgrades: empty("Upgrades", "None. Best priced add per position (pts/wk): QB +0.1. The bar is 0.25."),
       stashes: { label: "Stashes", count: 4, items: stashes, empty_reason: "" },
       block: empty("Block", "Playoff odds are not ready, so likely opponents are unknown."),
       streamers: { label: "Streamers this week", count: 1, items: [item("s", "streamers", { week_only: true })], empty_reason: "" },
-      next_year: empty("Next-year stashes", "Dynasty and keeper leagues only."), swap: empty("Swap dead weight", "None. No bench player is cuttable."),
+      next_year: empty("Next-year stashes", "Dynasty and keeper leagues only."), dynasty_upside: empty("Dynasty upside", "Dynasty and keeper leagues only."), swap: empty("Swap dead weight", "None. No bench player is cuttable."),
     },
-    best_move: stashes[0],
+    best_move: { ...stashes[0], best_move_reason: "You're in a playoff race: this week's points come first." },
     not_shown: [{ category: "upgrades", label: "Upgrades", reason: "None. Best priced add per position (pts/wk): QB +0.1. The bar is 0.25." }],
     fits: { a: "Stashes", s: "Streamers this week" }, cut: { player_id: "cut", name: "Cut Guy", value: 2000 },
   };
 }
 
 describe("WaiverBoardSection", () => {
-  it("shows the hero, best move with evidence and 'N of 6 signals agree', top 2 per card and the not-shown reasons", () => {
+  it("shows the hero, best move with evidence and 'N of 4 signals agree', top 2 per card and the not-shown reasons", () => {
     render(<WaiverBoardSection board={board()} addNowHref={null} />);
     expect(screen.getByText("Strong roster. 4 moves still help you.")).toBeTruthy();
     expect(screen.getByText("Checked 120 free agents")).toBeTruthy();
     const best = screen.getByTestId("best-move");
-    expect(within(best).getByText("4 of 6 signals agree")).toBeTruthy();
-    expect(within(best).getByTestId("evidence-schedule")).toBeTruthy();
+    expect(within(best).getByText("3 of 4 signals agree")).toBeTruthy();
+    expect(within(best).getByTestId("best-move-reason").textContent).toBe("You're in a playoff race: this week's points come first.");
+    expect(within(best).getByTestId("board-drop-cost").textContent).toContain("You lose Cut Guy (WR40, 7.1 ppg, value 1,200)");
+    expect(within(best).getByTestId("evidence-outlook")).toBeTruthy();
     expect(within(best).getByTestId("evidence-role").textContent).toContain("Snaps 66% last 4");
     const card = screen.getByTestId("board-card-stashes");
     expect(within(card).getAllByTestId("board-item").length).toBe(2);

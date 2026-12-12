@@ -17188,13 +17188,15 @@ def test_waivers_carry_the_roster_value_needs_drops_and_status(monkeypatch):
 def test_waivers_carry_an_additive_waiver_board_with_honest_empty_reasons(monkeypatch):
     body = _get_waivers_for_drop_tests(monkeypatch).json()
     board = body["waiver_board"]
-    assert board["model_version"] == "waiver-board-v1" and board["checked"] >= 1
-    assert set(board["categories"]) == {"upgrades", "stashes", "block", "streamers", "next_year", "swap"}
+    assert board["model_version"] == "waiver-board-v2" and board["checked"] >= 1
+    assert set(board["categories"]) == {"upgrades", "stashes", "block", "streamers", "next_year", "dynasty_upside", "swap"}
     for col in board["categories"].values():
         assert col["items"] or col["empty_reason"]
     ids = [i["player_id"] for col in board["categories"].values() for i in col["items"]]
     assert len(ids) == len(set(ids))
     assert "usage_locked" not in board  # basic usage is free for everyone
+    assert board["priorities"]["reason"] and board["category_order"]
+    assert board["best_move"] is None or board["best_move"]["best_move_reason"] == board["priorities"]["reason"]
     assert [p["player_id"] for p in body["priority_adds"]] == ["target_rb"]
 
 
