@@ -61,6 +61,12 @@ VETERAN_MIN_AGE = 35
 # Nobody at this age is an unsigned/undepth-charted fantasy asset. (Kickers and
 # punters are exempt where a team holds them.)
 RETIREMENT_AGE = 40
+# Career stage: a player in his first league year (``years_exp`` 0) who is still young is a new entrant to the league,
+# not a lingering record, so he is live evidence even before a club, stats or a market print exist (an undrafted or
+# unsigned rookie). The age cap keeps a frozen old-class record (years_exp never advances on a retired row) from
+# reading as a rookie.
+ROOKIE_CLASS_MAX_YEARS_EXP = 0
+ROOKIE_CLASS_MAX_AGE = 30
 
 _DAY_SECONDS = 24 * 60 * 60
 
@@ -165,6 +171,11 @@ def evidence(row: Mapping[str, Any], *, now: datetime, season: int) -> dict[str,
         "market": (_number(row.get("fantasycalc_value")) or 0) > 0,
         "news": fresh_news,
         "veteran": veteran,
+        "rookie_class": bool(
+            years_exp is not None
+            and years_exp <= ROOKIE_CLASS_MAX_YEARS_EXP
+            and (age is None or age <= ROOKIE_CLASS_MAX_AGE)
+        ),
     }
 
 
@@ -177,7 +188,7 @@ def has_current_evidence(ev: Mapping[str, bool], *, teamed: bool = True) -> bool
     fresh timestamp alone is how retirees (Antonio Brown, Henry Ruggs) linger.
     """
 
-    return bool(ev["depth"] or ev["stats"] or ev["market"] or (teamed and ev["news"]))
+    return bool(ev["depth"] or ev["stats"] or ev["market"] or ev.get("rookie_class") or (teamed and ev["news"]))
 
 
 def lifecycle_state(

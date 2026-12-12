@@ -143,3 +143,25 @@ baseline" is 0.74 on both halves; a logistic reweighting of the six signals fit 
 * 2026 covers weeks 1-13 played; byes after week 13 are unknown, and the 2026 held-out half is 8 board-weeks.
 * Held-out = the next season, tuned once; with three constants moved and several tested, a small multiple-comparison risk remains.
   No threshold with weak evidence was changed.
+
+## Addendum 2026-12-12: posture and calendar aware Best move, drop safety, four signals
+
+`python scripts/waiver_board_replay.py run --seasons 2026` (weeks 4-11, 20 simulated rosters per week, baseline config), the
+merged board (`--board-ref origin/main`) against the working tree. Percentages are "beat the top-10 same-position free
+agents" unless noted; `n` is picks scored.
+
+| Category | before n / beat top-10 | after n / beat top-10 |
+|---|---|---|
+| Upgrades | 187 / 67% | 200 / 63% |
+| Streamers | 58 / 59% | 69 / 62% |
+| Stashes (now handcuffs only) | 584 / 16% | 371 / 19% |
+| Block | 4 / 50% | 4 / 25% |
+| Next year | 267 / 32% | 268 / 34% |
+| Dynasty upside | none | not measurable here (the replay universe holds only players with game history) |
+| Swap | 595 / 70% | 597 / 70% |
+| Best move only | 152 / 66% (hit 87%) | 160 / 78% (hit 90%) |
+
+Signal selection (share of picks that beat the top-10 baseline, signal true vs false, before board): role 60 vs 26, volume
+65 vs 21, output 66 vs 21, schedule 47 vs 42, lineup math 45 vs 26 (true for 97% of picks), cost constant. The four kept are
+role, volume, output and outlook (this week's matchup, or the age-curve value trend for a future pick). Hit rate by signals
+agreeing, after: 0: 16%, 1: 16%, 2: 60%, 3: 56%, 4: 71%.

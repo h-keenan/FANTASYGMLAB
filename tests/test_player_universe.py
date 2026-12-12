@@ -122,12 +122,13 @@ def test_named_predicates_per_surface():
 
 
 # --- eligibility gate (membership is preserved; the rookie rule is evidence-based) ----
-def test_gate_rookie_requires_a_club_but_membership_is_retained():
+def test_gate_rookie_requires_a_club_or_evidence():
     teamed = player_eligibility(row(team="NE", years_exp=1, age=22), now=NOW)
     assert teamed == {"eligible": True, "reason": "current_rookie", "current_signal": True}
     ghost = player_eligibility(row(years_exp=1, age=22), now=NOW)
-    assert ghost["eligible"] is True  # nobody leaves the pool in this phase
-    assert ghost["reason"] == "retained_unevidenced_record" and ghost["current_signal"] is False
+    # Phase 2: a second-year record with no club and no depth, stats, market or rookie-class evidence is not a career.
+    assert ghost == {"eligible": False, "reason": "retired_or_unknown_lifecycle", "current_signal": False}
+    assert player_eligibility(row(years_exp=0, age=22), now=NOW)["eligible"] is True  # a first-year entrant stays
 
 
 def test_gate_unchanged_for_ordinary_rows():
@@ -144,3 +145,38 @@ def test_retention_policy_is_one_switch(monkeypatch):
     monkeypatch.setattr(pe, "RETAIN_UNEVIDENCED_ROOKIE_RECORDS", False)
     assert pe.player_eligibility(row(years_exp=1, age=22), now=NOW)["eligible"] is False
     assert pe.player_eligibility(row(team="NE", years_exp=1, age=22), now=NOW)["eligible"] is True
+
+
+# --- one lifecycle gate: retired players cannot slip into any pool by an older rule --------------------------------
+RETIRED_RECORDS = {
+    # Le'Veon Bell: unsigned, news stamped 142 days ago, no stats, no depth chart, no market print.
+    "bell": dict(position="RB", team="", years_exp=9, age=34, birth_date="1992-02-18", news_updated=news_days_ago(142)),
+    # Carl Tucker: second-year record frozen since 2021, no club, nothing since.
+    "tucker": dict(position="TE", team="", years_exp=1, age=29, birth_date="1997-02-06", news_updated=news_days_ago(1900)),
+    # Ben Roethlisberger: club listed, Sleeper age frozen at 39 (really 44), news re-stamped yesterday.
+    "roethlisberger": dict(position="QB", team="PIT", years_exp=18, age=39, birth_date="1982-03-02", news_updated=news_days_ago(1)),
+}
+
+
+@pytest.mark.parametrize("name", sorted(RETIRED_RECORDS))
+def test_retired_players_fail_the_single_lifecycle_gate(name):
+    record = row(**RETIRED_RECORDS[name])
+    assert pu.lifecycle_state({**record, "age": pu.resolve_age(record["birth_date"], record["age"], as_of=NOW.date())}, now=NOW, season=SEASON) == pu.RETIRED_OR_UNKNOWN
+    verdict = player_eligibility(record, now=NOW)
+    assert verdict == {"eligible": False, "reason": "retired_or_unknown_lifecycle", "current_signal": False}
+
+
+@pytest.mark.parametrize("name", sorted(RETIRED_RECORDS))
+def test_retired_players_stay_out_of_every_frame_filter(name):
+    from modules.player_eligibility import filter_current_fantasy_players
+
+    frame = pd.DataFrame([{**row(**RETIRED_RECORDS[name]), "player_id": name, "name": name, "fantasy_positions": [RETIRED_RECORDS[name]["position"]], "sport": "nfl"}])
+    assert filter_current_fantasy_players(frame, now=NOW).empty
+    from modules import rankings
+    assert rankings.is_probably_stale_free_agent({**frame.iloc[0].to_dict()}) is True
+
+
+def test_real_free_agent_with_last_season_stats_is_still_actionable():
+    # A veteran cut this year keeps current evidence (stats from last season), so the gate admits him.
+    cut = row(years_exp=9, age=30, birth_date="1996-05-01", prior_season=2025, news_updated=news_days_ago(20))
+    assert pu.lifecycle_state(cut, now=NOW, season=SEASON) == pu.FREE_AGENT

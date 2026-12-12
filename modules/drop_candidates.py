@@ -358,8 +358,17 @@ def suggest_drop_for_add(
     *,
     untouchable: set[str],
     usage: Mapping[str, Mapping[str, Any]],
+    outside_startable: bool = False,
+    max_drop_value: float | None = None,
 ) -> dict[str, Any]:
-    """"Add X, drop Y" for one waiver target, with up to two alternatives."""
+    """"Add X, drop Y" for one waiver target, with up to two alternatives.
+
+    ``outside_startable`` and ``max_drop_value`` are the drop-safety rule for an add that does not help this week's lineup
+    (a handcuff stash, a next-year or dynasty-upside stash): the cut must be BOTH worth less than the add
+    (``max_drop_value``, healthy value) AND outside the startable group, i.e. he never starts in the lineup model's
+    best lineup for any remaining week, byes and injuries included (``start_share`` is 0). The depth floor
+    (starters plus one cover per position) still applies to everyone. When no one qualifies the answer is
+    ``no_good_drop``; ``cheapest`` is then only a diagnostic of the least-bad cut and is never a recommendation."""
 
     add_id = str(add_row.get("player_id"))
     add_pos = rvm._text(add_row.get("position")).upper()
@@ -374,6 +383,10 @@ def suggest_drop_for_add(
         return {**base, "status": "unmodeled", "drop": None, "alternatives": [], "no_good_drop": False,
                 "why": f"{add_pos or 'This position'} is not part of the lineup model, so no drop is suggested."}
     ids, protected = candidate_pool(rvc, untouchable=untouchable, usage=usage, add_positions=[add_pos])
+    if outside_startable:
+        ids = [pid for pid in ids if rvc.start_share.get(pid, 0.0) <= 0.0]
+    if max_drop_value is not None:
+        ids = [pid for pid in ids if rvc.healthy_value.get(pid, 0.0) < max_drop_value]
     scored: list[tuple[float, str, dict[str, Any], bool]] = []
     # Cheap pre-ranking on standalone cost keeps the number of swap evaluations bounded.
     pre = sorted(ids, key=lambda pid: (rvc.healthy_value.get(pid, 0.0), pid))[: CANDIDATES_PER_ADD * 2]
@@ -387,6 +400,8 @@ def suggest_drop_for_add(
     ir_candidates = [
         pid for pid in limits.active_ids
         if pid in rvc.profiles and pid not in {s[1] for s in scored} and _ir_move_possible(rvc, pid)
+        and not (outside_startable and rvc.start_share.get(pid, 0.0) > 0.0)
+        and not (max_drop_value is not None and rvc.healthy_value.get(pid, 0.0) >= max_drop_value)
     ]
     for pid in ir_candidates:
         swap = rvm.evaluate_swap(rvc, [], [add_row])

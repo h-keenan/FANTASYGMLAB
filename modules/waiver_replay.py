@@ -468,7 +468,7 @@ def horizon_gain(
 
 # --- outcome scoring (the only place that reads weeks >= W) -------------------------------------------------------------------
 
-HORIZON_WEEKS = {"upgrades": 3, "stashes": 4, "block": 3, "streamers": 1, "next_year": 3, "swap": 3}
+HORIZON_WEEKS = {"upgrades": 3, "stashes": 4, "block": 3, "streamers": 1, "next_year": 3, "dynasty_upside": 3, "swap": 3}
 
 
 def _mean(xs: Sequence[float]) -> float | None:
@@ -518,6 +518,7 @@ def score_items(
         row.update({k: r.get(k) for k in (
             "missed", "games_played", "ppw", "bar", "week_gain", "week_proj", "vs_week_proj", "at_risk_ppw", "tier", "label", "trend",
             "stash_kind", "stash_for", "block_for", "snap_pct", "snap_delta", "direction", "volume", "next_year_gain", "fills_future_gap", "age", "value", "value_delta", "proj_ppg", "ppg",
+            "is_best", "pick_kind", "priority", "hold",
         )})
         row["proj_lead"] = snap["proj"].get(r.get("stash_for")) if r.get("stash_for") else None
         row.update({"sig_" + k: v for k, v in (r.get("sig") or {}).items()})
@@ -543,8 +544,21 @@ def score_items(
             row["gain"] = None if vs_pts is None else row["pts_add"] - vs_pts
             row["gain_base"] = None if row["pts_base"] is None or vs_pts is None else row["pts_base"] - vs_pts
         else:
+            if cat in ("next_year", "dynasty_upside"):
+                # The outcome of a future pick is next season's points per game, and needs no cut to be read.
+                ny = None
+                if season + 1 in (2025, 2026) and hist.last_week(season + 1) >= 6:
+                    L = hist.last_week(season + 1)
+                    nxt = points_table(hist, season + 1, 1, L)
+                    s_add = sum(nxt.get(add, {}).values()) / L
+                    s_base = _mean(sum(nxt.get(p, {}).values()) / L for p in base_ids)
+                    ny = (s_add, s_base)
+                row["ny_add"], row["ny_base"] = (ny if ny else (None, None))
             drop = r.get("swap_out") if cat == "swap" and r.get("swap_out") else r.get("drop")
             if not drop:
+                # A pick the board holds (no legal cut) is still an item with a season outcome; a lineup outcome needs a cut.
+                if cat in ("next_year", "dynasty_upside"):
+                    out.append(row)
                 continue
             row["pts_drop"] = total(drop)
             row["beat_drop"] = row["pts_add"] > row["pts_drop"]
@@ -562,14 +576,5 @@ def score_items(
                     per = {w: (g, st) for w, g, st in horizon_weekly(roster, add, drop, pts, pos_of, weeks)}
                     row["started_when_lead_out"] = any(per[w][1] for w in out_weeks)
                     row["pts_when_lead_out"] = sum(pts.get(add, {}).get(w, 0.0) for w in out_weeks) / len(out_weeks)
-            if cat == "next_year":
-                ny = None
-                if season + 1 in (2025, 2026) and hist.last_week(season + 1) >= 6:
-                    L = hist.last_week(season + 1)
-                    nxt = points_table(hist, season + 1, 1, L)
-                    s_add = sum(nxt.get(add, {}).values()) / L
-                    s_base = _mean(sum(nxt.get(p, {}).values()) / L for p in base_ids)
-                    ny = (s_add, s_base)
-                row["ny_add"], row["ny_base"] = (ny if ny else (None, None))
         out.append(row)
     return pd.DataFrame(out)

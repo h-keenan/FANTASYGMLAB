@@ -27,7 +27,11 @@ def test_trust_fixture_ignores_provider_and_disk_drift(tmp_path_factory, drift):
         frame, _ = public_player_trust_fixture.__wrapped__(tmp_path_factory)
     assert frame["player_id"].tolist() == expected["player_id"].tolist()
     assert len(frame) >= 1000
-    assert {"5199", "8058"} <= set(frame.player_id.astype(str))
+    # Marker players that stay in the universe under the single lifecycle gate (Christian McCaffrey, Justin Jefferson). The
+    # previous markers, Byron Pringle and Nate McCrary, are unsigned with news from 2024 and no stats: the lifecycle model
+    # classes them retired_or_unknown, so they correctly leave the universe.
+    assert {"4034", "6794"} <= set(frame.player_id.astype(str))
+    assert not {"5199", "8058"} & set(frame.player_id.astype(str))
     assert "extra-live-player" not in set(frame.player_id.astype(str))
     provider.assert_not_called()
     disk.assert_not_called()

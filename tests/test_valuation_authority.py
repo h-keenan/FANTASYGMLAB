@@ -100,11 +100,8 @@ def test_actual_keenan_cached_provider_value_runs_canonical_local_model(cached_2
     assert trade_analyzer_builder.valid_package_assets([asset]) == [asset]
 
 
-def test_reconciled_player_without_cached_provider_support_remains_unmodeled(tmp_path, monkeypatch):
-    empty_cache = tmp_path / "fantasycalc.csv"
-    pd.DataFrame(columns=["name", "position", "team", "value"]).to_csv(empty_cache, index=False)
-    monkeypatch.setattr(rankings, "FANTASYCALC_CACHE_PATH", str(empty_cache))
-    unsupported = {
+def _unsupported_record(**overrides):
+    record = {
         "player_id": "active-no-local-evidence",
         "full_name": "Active No Evidence",
         "position": "WR",
@@ -116,6 +113,16 @@ def test_reconciled_player_without_cached_provider_support_remains_unmodeled(tmp
         "years_exp": 3,
         "news_updated": 1787350000000,
     }
+    record.update(overrides)
+    return record
+
+
+def test_reconciled_player_without_cached_provider_support_remains_unmodeled(tmp_path, monkeypatch):
+    empty_cache = tmp_path / "fantasycalc.csv"
+    pd.DataFrame(columns=["name", "position", "team", "value"]).to_csv(empty_cache, index=False)
+    monkeypatch.setattr(rankings, "FANTASYCALC_CACHE_PATH", str(empty_cache))
+    # A club holds him (lifecycle: active_rostered), so he is in the universe, but nothing prices him.
+    unsupported = _unsupported_record(team="KC")
 
     with patch("modules.fantasycalc.requests.get", side_effect=AssertionError("network")):
         frame = structured_player_refresh.refresh_structured_player_state(
@@ -127,6 +134,22 @@ def test_reconciled_player_without_cached_provider_support_remains_unmodeled(tmp
     assert int(row["value_score"]) == 0
     asset = trade_analyzer_assembly.player_asset_from_mapping(row.to_dict())
     assert trade_analyzer_builder.valid_package_assets([asset]) == []
+
+
+def test_teamless_player_without_any_current_evidence_is_outside_the_universe(tmp_path, monkeypatch):
+    # Single lifecycle gate: no club, no depth chart, no stats, no market print. A fresh news stamp alone is not a career
+    # (phase 1 kept such a record as "unmodeled"; he now never enters the frame, so nothing can value or trade him).
+    empty_cache = tmp_path / "fantasycalc.csv"
+    pd.DataFrame(columns=["name", "position", "team", "value"]).to_csv(empty_cache, index=False)
+    monkeypatch.setattr(rankings, "FANTASYCALC_CACHE_PATH", str(empty_cache))
+    unsupported = _unsupported_record()
+
+    with patch("modules.fantasycalc.requests.get", side_effect=AssertionError("network")):
+        frame = structured_player_refresh.refresh_structured_player_state(
+            _persisted(), {str(unsupported["player_id"]): unsupported}
+        )
+
+    assert "Active No Evidence" not in frame["name"].tolist()
 
 
 def test_retired_player_remains_outside_actionable_universe():

@@ -69,8 +69,8 @@ VETERAN_UNSIGNED_MIN_AGE = _universe.VETERAN_MIN_AGE
 # retired_or_unknown by the lifecycle model and are not valued from popularity.
 # Flip to False in phase 2, once every surface asks a lifecycle predicate, to stop
 # admitting them at all.
-RETAIN_UNEVIDENCED_ROOKIE_RECORDS = True
-PLAYER_ELIGIBILITY_CONTRACT_VERSION = "active-fantasy-player-v3"
+RETAIN_UNEVIDENCED_ROOKIE_RECORDS = False
+PLAYER_ELIGIBILITY_CONTRACT_VERSION = "active-fantasy-player-v4"
 TRUST_ANNOTATION_COLUMNS = {
     "is_current_fantasy_eligible",
     "player_eligibility_reason",
@@ -235,11 +235,24 @@ def player_eligibility(
 
     years_exp = _safe_number(row.get("years_exp"))
     season = _season_clock.current_season(now.astimezone(timezone.utc).date())
-    # A rookie is "current" because a club holds him (lifecycle state), not merely
+    # ONE lifecycle authority (modules.player_universe, the same state the valuation layer stores as ``lifecycle_state``)
+    # decides whether a record is a live NFL career, for every row, teamed or not: age (from the birth date, because
+    # Sleeper's own ``age`` goes stale on retired records), last season with stats, market value, depth chart and news.
+    # A player it classes retired_or_unknown is never eligible, however recently the provider touched his record, and
+    # no older rule (a re-stamped news timestamp, a retained rookie record, an unsigned-veteran news window) can
+    # re-admit him.
+    lifecycle_view = {
+        **dict(row),
+        "age": _universe.resolve_age(row.get("birth_date"), row.get("age"), as_of=now.astimezone(timezone.utc).date()),
+    }
+    lifecycle = _universe.lifecycle_state(lifecycle_view, now=now, season=season)
+    if lifecycle == _universe.RETIRED_OR_UNKNOWN:
+        return {"eligible": False, "reason": "retired_or_unknown_lifecycle", "current_signal": False}
+    # A rookie is "current" because a club holds him or he is a new-class entrant (lifecycle), not merely
     # because Sleeper still marks a first/second-year record Active.
     young_active = active is True and years_exp is not None and years_exp <= 1
-    rookie = young_active and _universe.is_team_held(
-        _universe.lifecycle_state(row, now=now, season=season)
+    rookie = young_active and (
+        _universe.is_team_held(lifecycle) or lifecycle == _universe.FREE_AGENT
     )
 
     news_timestamp = _news_timestamp_seconds(row.get("news_updated"))
@@ -313,23 +326,6 @@ def player_eligibility(
         recent_news = bool(recent_news and current_market)
 
     current_signal = bool(recent_news or current_depth or current_stats or current_market or rookie)
-
-    # One lifecycle authority (modules.player_universe, the same state the valuation layer stores as
-    # ``lifecycle_state``): a club-listed player the lifecycle model classes retired_or_unknown (past
-    # retirement age with no depth-chart slot, or a veteran with no depth/stats/market and no news) is not
-    # current, however recently the provider touched his record. Age comes from the birth date, because
-    # Sleeper's own ``age`` field goes stale on retired records (a 44-year-old listed as 39 read "not
-    # past retirement age" and, with a re-stamped ``news_updated``, passed corroboration).
-    lifecycle_retired = False
-    if not young_active and _universe.has_team(row):
-        lifecycle_view = {
-            **dict(row),
-            "age": _universe.resolve_age(row.get("birth_date"), row.get("age"), as_of=now.astimezone(timezone.utc).date()),
-        }
-        lifecycle_retired = _universe.lifecycle_state(lifecycle_view, now=now, season=season) == _universe.RETIRED_OR_UNKNOWN
-
-    if lifecycle_retired and current_signal:
-        return {"eligible": False, "reason": "retired_or_unknown_lifecycle", "current_signal": False}
 
     status_is_current = status in CURRENT_STATUS_TERMS
     if active is True and current_signal:

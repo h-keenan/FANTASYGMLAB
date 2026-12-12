@@ -61,7 +61,9 @@ def test_active_veteran_with_valid_team_is_included():
 
 
 def test_active_unsigned_veteran_is_not_excluded_by_missing_team_metadata():
-    record = _record(team=None, team_abbr=None, fantasycalc_value=None)
+    # Real unsigned veterans carry last season's stats (the lifecycle model's "last season with stats" evidence); a news
+    # stamp alone is not evidence of a live career (see test_unsigned_veteran_with_only_a_news_stamp_is_not_eligible).
+    record = _record(team=None, team_abbr=None, fantasycalc_value=None, prior_season=2025)
 
     result = player_eligibility(record, now=NOW)
 
@@ -124,7 +126,7 @@ def test_actual_keenan_survives_normalization_and_prepared_universe_filter():
 
 
 def test_eligibility_contract_version_invalidates_stored_annotation():
-    player = pd.DataFrame([_record(team=None, team_abbr=None, fantasycalc_value=None)])
+    player = pd.DataFrame([_record(team=None, team_abbr=None, fantasycalc_value=None, prior_season=2025)])
     stale = annotate_player_eligibility(player, now=NOW)
     stale.loc[:, "is_current_fantasy_eligible"] = False
     stale.loc[:, "trust_validation_fingerprint"] = "legacy-contract-fingerprint"

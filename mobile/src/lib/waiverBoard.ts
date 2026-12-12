@@ -2,9 +2,9 @@
 // the same copy from here (identical twin: web-next/src/lib and mobile/src/lib).
 import type { WaiverPlayer } from "./api";
 
-export type BoardCategory = "upgrades" | "stashes" | "block" | "streamers" | "next_year" | "swap";
+export type BoardCategory = "upgrades" | "streamers" | "stashes" | "block" | "next_year" | "dynasty_upside" | "swap";
 
-export const BOARD_CATEGORY_ORDER: ReadonlyArray<BoardCategory> = ["upgrades", "stashes", "block", "streamers", "next_year", "swap"];
+export const BOARD_CATEGORY_ORDER: ReadonlyArray<BoardCategory> = ["upgrades", "streamers", "stashes", "block", "next_year", "dynasty_upside", "swap"];
 
 /** Short chip label per category (the column's own `label` is the card title). */
 export const BOARD_CHIP_LABEL: Record<BoardCategory, string> = {
@@ -13,21 +13,23 @@ export const BOARD_CHIP_LABEL: Record<BoardCategory, string> = {
   block: "Block",
   streamers: "Streamers",
   next_year: "Next year",
+  dynasty_upside: "Dynasty upside",
   swap: "Dead weight",
 };
 
 /** One line under each card title. */
 export const BOARD_CATEGORY_BLURB: Record<BoardCategory, string> = {
   upgrades: "Beats one of your starters. Ranked by lineup points per week.",
-  stashes: "Backups and handcuffs to your stars. Insurance, ranked by what you lose without them.",
+  stashes: "Handcuffs to your own starters. Insurance, ranked below upgrades and streamers.",
   block: "Players your likely playoff opponents need. Ranked by points they would gain.",
   streamers: "Weak-spot matchups at TE, K and FLEX. One week only.",
   next_year: "Dynasty: young players with rising roles. Ranked by projected value gain.",
+  dynasty_upside: "Dynasty: young, valuable players who have not produced yet. Every reason comes from the data we hold.",
   swap: "Your worst bench player against the best available.",
 };
 
 export interface WaiverBoardSignal {
-  key: "role" | "volume" | "output" | "schedule" | "lineup" | "cost";
+  key: "role" | "volume" | "output" | "outlook";
   label: string;
   /** true = supports the move, false = argues against, null = no data. */
   agree: boolean | null;
@@ -47,6 +49,23 @@ export interface WaiverBoardPlayerRef {
   player_id: string;
   name: string | null;
   position: string | null;
+}
+
+export interface WaiverBoardDropCost {
+  player_id: string;
+  name: string | null;
+  position: string | null;
+  /** League-wide rank by value at his position. */
+  position_rank: number | null;
+  ppg: number | null;
+  value: number;
+  start_share: number;
+  /** The add's value minus his value. */
+  value_delta: number;
+  ppg_delta: number | null;
+  lineup_pts_ros?: number | null;
+  /** "You lose X (WR24, 9.8 ppg, value 2,768). Y vs him: +854 value, -1.2 ppg." */
+  text: string;
 }
 
 export interface WaiverBoardItem extends WaiverPlayer {
@@ -69,7 +88,25 @@ export interface WaiverBoardItem extends WaiverPlayer {
     vs_week_proj?: number;
     their_ppw?: number;
   };
-  add_drop: { add: WaiverBoardPlayerRef; drop: WaiverBoardPlayerRef | null; open_spot: boolean; no_good_drop: boolean; why: string };
+  /** "now" = this season's points, "insurance" = a handcuff, "block" = denying a rival, "future" = value beyond this season. */
+  kind: "now" | "insurance" | "block" | "future";
+  /** 0-1 weighted choice score (category weight from posture and calendar times the pick's strength). */
+  priority: number;
+  /** Only on the Best move: one line on why it won (posture and calendar). */
+  best_move_reason?: string;
+  add_drop: {
+    add: WaiverBoardPlayerRef;
+    drop: WaiverBoardPlayerRef | null;
+    /** What the cut costs: rank, ppg, value and the delta against the add. Null with no cut. */
+    drop_cost: WaiverBoardDropCost | null;
+    open_spot: boolean;
+    no_good_drop: boolean;
+    /** A this-week pick whose cut gives up value but loses to the weighted gain (posture and calendar); the cost is shown. */
+    weighted?: boolean;
+    /** No legal cut: the user holds their spot. Never a recommendation to cut someone anyway. */
+    hold: boolean;
+    why: string;
+  };
   evidence: {
     ppg: number | null;
     proj_ppg: number | null;
@@ -85,7 +122,9 @@ export interface WaiverBoardItem extends WaiverPlayer {
   signals_agree: number;
   signals_known: number;
   signals_total: number;
-  stash_kind?: "handcuff" | "upside";
+  stash_kind?: "handcuff";
+  upside_reasons?: string[];
+  depth?: { slot: number; ahead: { name: string; age: number | null } | null } | null;
   stash_for?: { player_id: string; name: string; position: string; ppg: number };
   block_for?: { team_name: string | null; seed: number | null; playoff_probability: number | null; meet_note: string | null; their_ppw: number };
   next_year_gain?: number;
@@ -110,6 +149,9 @@ export interface WaiverBoard {
   needs: number;
   no_need: boolean;
   categories: Record<BoardCategory, WaiverBoardColumn>;
+  /** Categories by their best pick's priority, so the order follows posture and calendar. */
+  category_order?: BoardCategory[];
+  priorities?: { now_weight: number; code: string; reason: string; posture: string; week: number | null; in_season: boolean; playoff_odds: number | null };
   best_move: WaiverBoardItem | null;
   not_shown: Array<{ category: BoardCategory; label: string; reason: string }>;
   /** player_id -> the category label he lives in (Explore all "Fits" column). */
@@ -125,7 +167,8 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
  */
 export function boardColumns(board: WaiverBoard): Array<{ key: BoardCategory } & WaiverBoardColumn> {
   const bestId = board.best_move?.player_id;
-  return BOARD_CATEGORY_ORDER.map((key) => {
+  const order = board.category_order && board.category_order.length === BOARD_CATEGORY_ORDER.length ? board.category_order : BOARD_CATEGORY_ORDER;
+  return order.map((key) => {
     const col = board.categories[key];
     const items = bestId ? col.items.filter((i) => i.player_id !== bestId) : col.items;
     const removed = col.items.length - items.length;
@@ -175,8 +218,9 @@ export function signalsLine(item: Pick<WaiverBoardItem, "signals_agree" | "signa
   return `${item.signals_agree} of ${item.signals_total} signals agree${locked > 0 ? ` (${locked} unknown)` : ""}`;
 }
 
-export function signalsConfidence(item: Pick<WaiverBoardItem, "signals_agree">): "High confidence" | "Medium confidence" | "Low confidence" {
-  return item.signals_agree >= 5 ? "High confidence" : item.signals_agree >= 3 ? "Medium confidence" : "Low confidence";
+export function signalsConfidence(item: Pick<WaiverBoardItem, "signals_agree" | "signals_total">): "High confidence" | "Medium confidence" | "Low confidence" {
+  const share = item.signals_total > 0 ? item.signals_agree / item.signals_total : 0;
+  return share >= 0.75 ? "High confidence" : share >= 0.5 ? "Medium confidence" : "Low confidence";
 }
 
 /** Evidence rows for the Best move card (label, text, tone). */
@@ -189,12 +233,22 @@ export function evidenceRows(item: WaiverBoardItem): Array<{ label: string; text
   }));
 }
 
-/** The line under the add: "Add X, drop Y" / "Add X (open roster spot)" / why there is no good cut. */
+/** The line under the add: "Add X, drop Y" / "Add X (open roster spot)" / "No good drop: hold your spot". */
 export function addDropLine(item: Pick<WaiverBoardItem, "add_drop">): string {
   const { add, drop, open_spot, no_good_drop } = item.add_drop;
   if (drop) return `Add ${add.name}, drop ${drop.name}`;
   if (open_spot) return `Add ${add.name} (open roster spot, no cut)`;
-  return no_good_drop ? `Add ${add.name}: no good drop on your roster` : `Add ${add.name}`;
+  return no_good_drop ? "No good drop: hold your spot" : `Add ${add.name}`;
+}
+
+/** What the suggested cut costs (position rank, ppg, value and the delta against the add); null with no cut. */
+export function dropCostLine(item: Pick<WaiverBoardItem, "add_drop">): string | null {
+  return item.add_drop.drop_cost?.text ?? null;
+}
+
+/** One line on why the Best move won (posture and calendar). */
+export function bestMoveReason(board: Pick<WaiverBoard, "best_move" | "priorities">): string | null {
+  return board.best_move?.best_move_reason ?? board.priorities?.reason ?? null;
 }
 
 /** The headline sentence for a category with an `also` tag line. */
@@ -213,10 +267,11 @@ export interface BoardTile {
 
 const TILE_VERB: Record<BoardCategory, string> = {
   upgrades: "Upgrade",
-  stashes: "Stash",
+  stashes: "Handcuff",
   block: "Block",
   streamers: "Streamer",
   next_year: "Next-year stash",
+  dynasty_upside: "Dynasty upside stash",
   swap: "Swap",
 };
 
@@ -226,6 +281,7 @@ const TILE_NOUN: Record<BoardCategory, [string, string]> = {
   block: ["block", "blocks"],
   streamers: ["streamer", "streamers"],
   next_year: ["next-year stash", "next-year stashes"],
+  dynasty_upside: ["dynasty upside stash", "dynasty upside stashes"],
   swap: ["swap", "swaps"],
 };
 
