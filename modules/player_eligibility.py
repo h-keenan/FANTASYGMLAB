@@ -70,7 +70,7 @@ VETERAN_UNSIGNED_MIN_AGE = _universe.VETERAN_MIN_AGE
 # Flip to False in phase 2, once every surface asks a lifecycle predicate, to stop
 # admitting them at all.
 RETAIN_UNEVIDENCED_ROOKIE_RECORDS = False
-PLAYER_ELIGIBILITY_CONTRACT_VERSION = "active-fantasy-player-v3"
+PLAYER_ELIGIBILITY_CONTRACT_VERSION = "active-fantasy-player-v4"
 TRUST_ANNOTATION_COLUMNS = {
     "is_current_fantasy_eligible",
     "player_eligibility_reason",
