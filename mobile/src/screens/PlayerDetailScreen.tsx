@@ -30,7 +30,7 @@ import PlayerHero from '../components/PlayerHero';
 import PlayerSectionRows from '../components/PlayerSectionRows';
 import PlayerStatTiles from '../components/PlayerStatTiles';
 import PlayerTrendCard from '../components/PlayerTrendCard';
-import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, type PlayerTile } from '../lib/playerPage';
+import { byeTile, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, usageTile, valueTile, workloadTile, type PlayerTile } from '../lib/playerPage';
 import ToneBadge from '../components/ToneBadge';
 import DecisionFitCard from '../components/DecisionFitCard';
 import PlayerSharePreviewModal from '../components/PlayerSharePreviewModal';
@@ -1476,6 +1476,18 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
   // identity, value, trend and what to do, and the tabs below hold the deep detail.
   {
     const trend = trendQuery.data ?? null;
+    const trendIdentity = quickViewQuery.data?.identity ?? null;
+    if (!loading) {
+      const identity = trendIdentity;
+      // The strip under the hero: value, workload, peak (this view has no trade price). The season row follows.
+      const usageTrend = model?.usage_trend ?? null;
+      const strip = [
+        valueTile(player.score ?? identity?.value_score ?? null),
+        workloadTile(usageTrend ? (usageTrend.direction === 'up' ? 'Rising' : 'Easing') : player.opportunity_label),
+        peakRatingTile(trend?.points ?? []),
+      ].filter((tile): tile is PlayerTile => tile !== null);
+      content.push(<PlayerStatTiles key="strip" tiles={strip} />);
+    }
     content.push(
       <PlayerTrendCard
         key="trend"
@@ -1497,8 +1509,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
         usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: posForTiles } : null),
         last4Tile(model?.usage_trend ?? null),
         nextGameTile(scheduleQuery.data?.weeks ?? null, identity?.bye_week ?? null) ?? byeTile(identity?.bye_week ?? null),
-        peakRatingTile(trend?.points ?? []),
-      ].filter((tile): tile is PlayerTile => tile !== null).slice(0, 4);
+      ].filter((tile): tile is PlayerTile => tile !== null);
       content.push(<PlayerStatTiles key="tiles" tiles={tiles} />);
       const sections = playerSections({
         tier: player.tier,

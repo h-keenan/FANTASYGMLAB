@@ -57,6 +57,8 @@ export interface TrendChartProps {
   /** The line / area tint. Defaults to the accent; a rising-value chart passes the delta-up green. */
   lineColor?: string;
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }, colors: ThemeColors) => string | undefined;
+  /** Annotations pinned to a real x / y on the plot (a data reset): a hollow amber ring and a short label, never a spike. */
+  markers?: readonly { x: number; y: number; label: string }[];
   testID?: string;
 }
 
@@ -85,6 +87,7 @@ export default function TrendChart(props: TrendChartProps) {
     smooth = true,
     emptyText,
     pointColor,
+    markers = [],
     testID,
     lineColor: lineColorProp,
   } = props;
@@ -211,6 +214,23 @@ export default function TrendChart(props: TrendChartProps) {
                   </SvgText>
                 ))
               : null}
+            {compact
+              ? null
+              : markers
+                  .filter((m) => m.x >= series.xDomain[0] && m.x <= series.xDomain[1])
+                  .map((m) => {
+                    const mx = scales.x(m.x);
+                    const my = scales.y(m.y);
+                    const flip = mx > scales.plot.right - 90;
+                    return (
+                      <React.Fragment key={`m${m.x}`}>
+                        <Circle cx={mx} cy={my} r={5} fill="none" stroke={colors.warning} strokeWidth={2} />
+                        <SvgText x={flip ? mx + 6 : mx - 6} y={my + 20} textAnchor={flip ? 'end' : 'start'} fontSize={12} fontWeight="700" fill={colors.warning}>
+                          {m.label}
+                        </SvgText>
+                      </React.Fragment>
+                    );
+                  })}
             {active ? <Circle cx={active.x} cy={active.y} r={7} fill="none" stroke={colors.textPrimary} strokeWidth={2} /> : null}
           </Svg>
         ) : null}

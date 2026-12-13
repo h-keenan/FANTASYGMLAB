@@ -25,6 +25,12 @@ import {
   fitTileValueStep,
   playerSections,
   peakRatingTile,
+  cleanTrend,
+  heroSubline,
+  trendHeadline,
+  valueTile,
+  vsTradeTile,
+  workloadTile,
   primeWindowLabel,
   ppgTile,
   sliceByRange,
@@ -146,13 +152,13 @@ describe("peak rating tile", () => {
       { date: "2026-11-02", rating: 94 },
     ];
     const t = peakRatingTile(pts);
-    expect(t).toMatchObject({ key: "peakrating", label: "Peak rating", value: "97", tone: "neutral" });
-    expect(t?.sub).toBe("Reached Oct 12, now 94");
+    expect(t).toMatchObject({ key: "peakrating", label: "Peak", value: "97", tone: "neutral" });
+    expect(t?.sub).toBe("Oct 12");
   });
   it("says so when the player is at his peak now", () => {
     const t = peakRatingTile(series(100, 70));
     expect(t).toMatchObject({ value: "80", tone: "good" });
-    expect(t?.sub).toMatch(/^At peak now, first reached /);
+    expect(t?.sub).toMatch(/^[A-Z][a-z]{2} \d+$/);
   });
   it("is absent without two stored days", () => {
     expect(peakRatingTile([])).toBeNull();
@@ -170,5 +176,62 @@ describe("big tile value fit", () => {
   });
   it("fits by the longest word, since a value wraps only at spaces", () => {
     expect(fitTileValueStep("Rising fast", 130, sizes)).toBe("display");
+  });
+});
+
+describe("data resets", () => {
+  const mk = (ratings: number[]) => ratings.map((rating, i) => ({ date: day(i), rating }));
+  it("pulls a one-day outlier out of the line and reports it", () => {
+    const out = cleanTrend(mk([99, 99, 94, 99, 99]));
+    expect(out.points.map((p) => p.rating)).toEqual([99, 99, 99, 99]);
+    expect(out.resets).toEqual([{ date: day(2), kind: "blip", rating: 99 }]);
+  });
+  it("drops a spike at the very start of the series", () => {
+    const out = cleanTrend(mk([60, 90, 90, 91, 91]));
+    expect(out.points[0].rating).toBe(90);
+    expect(out.resets[0]).toMatchObject({ kind: "blip", date: day(0) });
+  });
+  it("restarts the line after a lasting step", () => {
+    const out = cleanTrend(mk([70, 71, 71, 85, 85, 86]));
+    expect(out.points.map((p) => p.rating)).toEqual([85, 85, 86]);
+    expect(out.resets).toEqual([{ date: day(3), kind: "step", rating: 85 }]);
+  });
+  it("leaves gradual movement alone", () => {
+    const out = cleanTrend(mk([70, 72, 74, 76, 79, 81]));
+    expect(out.points).toHaveLength(6);
+    expect(out.resets).toEqual([]);
+  });
+  it("peak ignores a reset blip", () => {
+    expect(peakRatingTile(mk([80, 99, 80, 81, 81]))?.value).toBe("81");
+  });
+});
+
+describe("trend headline and strip tiles", () => {
+  const d = (delta: number, from = 90) => ({ delta, spanDays: 46, from, to: from + delta, direction: delta > 0 ? ("up" as const) : delta < 0 ? ("down" as const) : ("flat" as const) });
+  it("reads the real change in plain words", () => {
+    expect(trendHeadline(d(0, 99), 99)).toEqual({ headline: "Holding at the top", detail: "Flat over 46 days" });
+    expect(trendHeadline(d(0, 80), 80)?.headline).toBe("Holding steady");
+    expect(trendHeadline(d(5), 95)).toEqual({ headline: "Rising", detail: "+5 over 46 days" });
+    expect(trendHeadline(d(-4), 86)).toEqual({ headline: "Sliding", detail: "\u22124 over 46 days" });
+    expect(trendHeadline(null, 80)).toBeNull();
+  });
+  it("builds value, trade gap and workload tiles only from real numbers", () => {
+    expect(valueTile(9545)?.value).toBe("9,545");
+    expect(valueTile(null)).toBeNull();
+    expect(vsTradeTile(9550, 9932)).toMatchObject({ value: "+382", delta: 382, tone: "good" });
+    expect(vsTradeTile(9550, 9000)).toMatchObject({ value: "\u2212550", delta: -550, tone: "neutral" });
+    expect(vsTradeTile(9550, null)).toBeNull();
+    expect(workloadTile("stable")).toMatchObject({ value: "Stable", tone: "neutral" });
+    expect(workloadTile("rising")).toMatchObject({ tone: "good" });
+    expect(workloadTile(null)).toBeNull();
+  });
+});
+
+describe("hero subline", () => {
+  it("joins what is known", () => {
+    expect(heroSubline({ tierLabel: "Generational", yearsExp: 3, overallRank: 1 })).toBe("Generational tier \u00b7 3 NFL years \u00b7 #1 overall");
+    expect(heroSubline({ yearsExp: 0 })).toBe("Rookie");
+    expect(heroSubline({ yearsExp: 1 })).toBe("1 NFL year");
+    expect(heroSubline({})).toBeNull();
   });
 });

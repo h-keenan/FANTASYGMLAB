@@ -58,6 +58,63 @@ export function trendDelta(points: readonly TrendPoint[]): TrendDelta | null {
   };
 }
 
+export interface TrendReset {
+  date: string;
+  /** blip = a one-day outlier between two steady days; step = a lasting jump (the rating basis was recalculated). */
+  kind: "blip" | "step";
+  /** Where to pin the marker on the chart: the neighbouring steady rating. */
+  rating: number;
+}
+
+const BLIP_MIN = 4;
+const STEP_MIN = 8;
+
+/**
+ * Splits the stored series into the line to draw and the data resets to annotate instead. The snapshots are a daily
+ * recompute of a pool-relative 0-99 rating, so a source reset shows up as (a) a one-day outlier between two steady
+ * days or (b) a lasting step. A blip is left out of the line, a step restarts the line after it (the days before sit on
+ * a different basis); both come back in `resets` so the card says so rather than drawing a spike. Real, gradual
+ * movement is never touched.
+ */
+export function cleanTrend(points: readonly TrendPoint[]): { points: TrendPoint[]; resets: TrendReset[] } {
+  const sorted = [...points].filter((p) => Number.isFinite(dayNumber(p.date))).sort((a, b) => dayNumber(a.date) - dayNumber(b.date));
+  const resets: TrendReset[] = [];
+  const kept: TrendPoint[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const p = sorted[i];
+    const next = sorted[i + 1];
+    const prev = kept[kept.length - 1];
+    if (!prev && next && sorted[i + 2] && Math.abs(p.rating - next.rating) >= STEP_MIN && Math.abs(next.rating - sorted[i + 2].rating) < BLIP_MIN) {
+      resets.push({ date: p.date, kind: "blip", rating: next.rating });
+      continue;
+    }
+    if (prev && next) {
+      const a = p.rating - prev.rating;
+      const b = p.rating - next.rating;
+      if (Math.abs(a) >= BLIP_MIN && Math.abs(b) >= BLIP_MIN && Math.sign(a) === Math.sign(b) && Math.abs(prev.rating - next.rating) < BLIP_MIN) {
+        resets.push({ date: p.date, kind: "blip", rating: prev.rating });
+        continue;
+      }
+    }
+    if (prev && Math.abs(p.rating - prev.rating) >= STEP_MIN) {
+      resets.push({ date: p.date, kind: "step", rating: p.rating });
+      kept.length = 0;
+    }
+    kept.push(p);
+  }
+  return { points: kept, resets };
+}
+
+/** The plain-English read of one range: a headline from the real change ("Holding at the top", "Rising", "Sliding") and the detail line. */
+export function trendHeadline(delta: TrendDelta | null, latest: number | null | undefined): { headline: string; detail: string } | null {
+  if (!delta) return null;
+  const days = `${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`;
+  const headline =
+    Math.abs(delta.delta) <= 1 ? (latest != null && latest >= 95 ? "Holding at the top" : "Holding steady") : delta.delta > 0 ? "Rising" : "Sliding";
+  const detail = delta.delta === 0 ? `Flat over ${days}` : `${delta.delta > 0 ? "+" : "\u2212"}${Math.abs(delta.delta)} over ${days}`;
+  return { headline, detail };
+}
+
 export function formatDelta(delta: number): string {
   return delta === 0 ? "0" : delta > 0 ? `+${delta}` : `${delta}`;
 }
@@ -122,6 +179,8 @@ export interface PlayerTile {
   tier?: string | null;
   /** Direction of a usage / trend tile: drawn as a green up / slate flat / amber down glyph beside the value. */
   glyph?: "up" | "flat" | "down";
+  /** A real signed gap the tile's value stands for (trade price vs value): drawn as the shared Delta, never red. */
+  delta?: number | null;
 }
 
 function topPercent(percentile: number | null | undefined, position: string | null | undefined): string | null {
@@ -291,17 +350,54 @@ function peakDate(iso: string): string {
  */
 export function peakRatingTile(points: readonly TrendPoint[] | null | undefined): PlayerTile | null {
   if (!points || points.length < 2) return null;
-  let peak = points[0];
-  for (const p of points) if (p.rating > peak.rating) peak = p;
-  const latest = points[points.length - 1];
+  const series = cleanTrend(points).points;
+  if (series.length < 2) return null;
+  let peak = series[0];
+  for (const p of series) if (p.rating > peak.rating) peak = p;
+  const latest = series[series.length - 1];
   const when = peakDate(peak.date);
   return {
     key: "peakrating",
-    label: "Peak rating",
+    label: "Peak",
     value: String(peak.rating),
-    sub: latest.rating === peak.rating ? `At peak now, first reached ${when}` : `Reached ${when}, now ${latest.rating}`,
+    sub: when,
     tone: latest.rating === peak.rating ? "good" : "neutral",
   };
+}
+
+/** The hero's one quiet line: "Generational tier · 3 NFL years · #1 overall" (each part only when known; 0 years reads Rookie). */
+export function heroSubline(input: { tierLabel?: string | null; yearsExp?: number | null; overallRank?: number | null }): string | null {
+  const years = input.yearsExp;
+  const bits = [
+    input.tierLabel ? `${input.tierLabel} tier` : null,
+    years == null ? null : years === 0 ? "Rookie" : `${years} NFL ${years === 1 ? "year" : "years"}`,
+    input.overallRank ? `#${input.overallRank} overall` : null,
+  ].filter((b): b is string => Boolean(b));
+  return bits.length ? bits.join(" \u00b7 ") : null;
+}
+
+const fmtInt = (n: number) => Math.round(n).toLocaleString("en-US");
+
+/** His dynasty value (the big number the rank comes from). */
+export function valueTile(score: number | null | undefined): PlayerTile | null {
+  if (score == null || !Number.isFinite(score)) return null;
+  return { key: "value", label: "Value", value: fmtInt(score), sub: null, tone: "neutral" };
+}
+
+/** Trade price against his value: a real signed gap (green when the market pays more, never red). Null without both numbers. */
+export function vsTradeTile(score: number | null | undefined, tradeScore: number | null | undefined): PlayerTile | null {
+  if (score == null || tradeScore == null || !Number.isFinite(score) || !Number.isFinite(tradeScore)) return null;
+  const gap = Math.round(tradeScore) - Math.round(score);
+  return { key: "vstrade", label: "vs trade price", value: gap === 0 ? "Even" : `${gap > 0 ? "+" : "\u2212"}${fmtInt(Math.abs(gap))}`, sub: null, tone: gap > 0 ? "good" : "neutral", delta: gap === 0 ? null : gap };
+}
+
+/** The usage direction as a one-word tile ("Stable", "Rising", "Cooling"); the word itself carries the direction (no glyph: the strip is narrow). Null when there is no signal. */
+export function workloadTile(label: string | null | undefined): PlayerTile | null {
+  const word = (label ?? "").trim();
+  if (!word) return null;
+  const lower = word.toLowerCase();
+  const rising = lower === "rising" || lower === "up";
+  return { key: "workload", label: "Workload", value: word[0].toUpperCase() + word.slice(1), sub: null, tone: rising ? "good" : "neutral" };
 }
 
 /** The type ramp steps a big tile value steps down through, largest first (names match the ramp tokens). */

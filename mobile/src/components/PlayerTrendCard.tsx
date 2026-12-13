@@ -3,13 +3,13 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import GlassCard from './GlassCard';
-import { ratingChartPoints } from './RatingHistoryChart';
+import { ratingChartPoints, resetMarkers } from './RatingHistoryChart';
 import SegmentedTabBar from './SegmentedTabBar';
 import Delta from './Delta';
 import TrendChart from './TrendChart';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RatingHistoryPoint } from '../lib/api';
-import { defaultRange, monthDay, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, type TrendRange } from '../lib/playerPage';
+import { cleanTrend, defaultRange, monthDay, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, trendHeadline, type TrendRange } from '../lib/playerPage';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -33,11 +33,18 @@ export default function PlayerTrendCard({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [picked, setPicked] = useState<TrendRange | null>(null);
-  const range = picked ?? defaultRange(points);
-  const slice = useMemo(() => sliceByRange(points, range), [points, range]);
-  const caption = trendCaption(points, range, status, firstDate);
+  // Data resets are annotated, never drawn as a spike: the line and the change use the cleaned series.
+  const cleaned = useMemo(() => cleanTrend(points), [points]);
+  const clean = cleaned.points;
+  const range = picked ?? defaultRange(clean);
+  const slice = useMemo(() => sliceByRange(clean, range), [clean, range]);
+  const caption = trendCaption(clean, range, status, firstDate);
   const delta = trendDelta(slice);
-  const latest = currentRating ?? points[points.length - 1]?.rating ?? null;
+  const latest = currentRating ?? clean[clean.length - 1]?.rating ?? null;
+  const read = trendHeadline(delta, latest);
+  const inRange = new Set(sliceByRange([...clean, ...cleaned.resets], range).map((p) => p.date));
+  const shownResets = cleaned.resets.filter((r) => inRange.has(r.date));
+  const markers = resetMarkers(shownResets.map((r) => ({ date: slice.length && r.date < slice[0].date ? slice[0].date : r.date, rating: r.rating })));
   const lineColor = delta?.direction === 'up' ? colors.deltaUp : delta?.direction === 'down' ? colors.deltaDown : undefined;
 
   return (
@@ -45,17 +52,26 @@ export default function PlayerTrendCard({
       <View style={styles.head}>
         <View style={styles.headText}>
           <AppText style={styles.eyebrow}>VALUE TREND</AppText>
-          {caption.headline && delta ? (
-            <View testID="player-trend-delta" accessibilityLabel={caption.headline}>
-              <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? '' : 's'}`} size={FS.title} />
-            </View>
+          {caption.headline && delta && read ? (
+            <>
+              <AppText style={styles.delta} testID="player-trend-headline">
+                {read.headline}
+              </AppText>
+              <View testID="player-trend-delta" accessibilityLabel={caption.headline}>
+                {delta.delta === 0 ? (
+                  <AppText style={styles.note}>{read.detail}</AppText>
+                ) : (
+                  <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? '' : 's'}`} size={FS.bodySm} />
+                )}
+              </View>
+            </>
           ) : latest != null ? (
             <AppText style={styles.delta} testID="player-trend-current">
               Rating {latest}
             </AppText>
           ) : null}
         </View>
-        {points.length >= 2 ? (
+        {clean.length >= 2 ? (
           <View style={styles.range}>
             <SegmentedTabBar
               options={TREND_RANGES.map((days) => ({ key: String(days), label: rangeLabel(days) }))}
@@ -77,12 +93,14 @@ export default function PlayerTrendCard({
           clamp={[0, 99]}
           height={150}
           lineColor={lineColor}
+          markers={markers}
           testID="player-trend-chart"
         />
       ) : null}
       <AppText style={styles.note} testID="player-trend-note">
         {caption.note}
-        {!caption.chart && latest != null && caption.headline == null && points.length === 1 ? ` Latest rating ${latest}.` : ''}
+        {shownResets.length ? ` Data reset ${shownResets.map((r) => monthDay(r.date)).join(', ')}: ${shownResets.some((r) => r.kind === 'step') ? 'the rating was recalculated, so the line starts after it' : 'that day is left out of the line'}.` : ''}
+        {!caption.chart && latest != null && caption.headline == null && clean.length === 1 ? ` Latest rating ${latest}.` : ''}
       </AppText>
     </GlassCard>
   );

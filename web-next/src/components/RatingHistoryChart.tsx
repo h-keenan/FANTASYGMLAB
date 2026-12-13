@@ -19,7 +19,7 @@ export function ratingChartPoints(points: readonly RatingHistoryPoint[]): ChartI
   return points.map((p) => ({ x: dayOf(p.date), y: p.rating, label: shortDate(p.date) })).filter((p) => Number.isFinite(p.x));
 }
 
-export function RatingHistoryChart({ points, lineColor }: { points: RatingHistoryPoint[]; gradientId?: string; lineColor?: string }) {
+export function RatingHistoryChart({ points, lineColor, resets = [] }: { points: RatingHistoryPoint[]; gradientId?: string; lineColor?: string; resets?: readonly { date: string; rating: number }[] }) {
   return (
     <TrendChart
       points={ratingChartPoints(points)}
@@ -32,6 +32,7 @@ export function RatingHistoryChart({ points, lineColor }: { points: RatingHistor
       clamp={[0, 99]}
       height={RATING_CHART_HEIGHT}
       lineColor={lineColor}
+      markers={resets.map((r) => ({ x: dayOf(r.date), y: r.rating, label: "Data reset" })).filter((m) => Number.isFinite(m.x))}
       testId="rating-history-chart"
     />
   );

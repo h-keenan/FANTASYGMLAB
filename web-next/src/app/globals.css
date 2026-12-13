@@ -1171,8 +1171,8 @@ a {
 }
 .pp-hero {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-md);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-sm);
   align-items: center;
   padding: var(--space-md);
 }
@@ -1230,50 +1230,49 @@ a {
   align-items: center;
 }
 .pp-hero-nums {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  gap: var(--space-md);
-  padding-top: var(--space-md);
-  border-top: 1px solid var(--glass-nested-border);
+  justify-content: center;
 }
-.pp-hero-nums-rank {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.pp-hero-nums-extra {
-  margin-left: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  text-align: right;
+@media (min-width: 640px) {
+  .pp-hero { gap: var(--space-md); }
 }
 @media (min-width: 1024px) {
   .pp-hero {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     padding: var(--space-lg);
     gap: var(--space-lg);
   }
-  .pp-hero-nums {
-    grid-column: auto;
-    border-top: 0;
-    padding-top: 0;
-  }
 }
+/* Phone reading order: hero, stat strip, value trend, rows, then the primary action. The columns dissolve into the one
+   flex column and each block carries its slot; from 1024 the columns return and the order only sorts inside them. */
+.pp-order-1 { order: 1; }
+.pp-order-2 { order: 2; }
+.pp-order-3 { order: 3; }
+.pp-order-4 { order: 4; }
+.pp-order-5 { order: 5; }
+@media (max-width: 1023.98px) {
+  .pp-main,
+  .pp-rail { display: contents; }
+}
+/* The stat strip: up to four tiles across, value first, its label under it. */
 .pp-tiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(4.75rem, 1fr));
   gap: var(--space-sm);
 }
 .pp-tile {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 2px;
   min-width: 0;
-  padding: var(--space-sm) var(--space-md);
+  padding: var(--space-sm) var(--space-xs);
   border-radius: var(--radius-panel);
 }
+.pp-tile-label { order: 2; color: var(--color-text-secondary); }
+.pp-tile-value { order: 1; align-self: stretch; text-align: center; }
+.pp-tile-sub { order: 3; }
 /* Big tile values never break inside a word: they wrap only at spaces, and components/ui/FitText.tsx steps the font down
    the type ramp (display, headline, title) until the longest word fits the tile width. */
 .pp-tile-value {
