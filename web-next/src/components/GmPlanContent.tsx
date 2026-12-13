@@ -647,7 +647,7 @@ export function GmPlanContent({
     needs: countPlanNeeds(data.focus_areas ?? []),
   });
   const planWhy = buildPlanWhy(stanceKey, facts, banner ? banner.week : null);
-  const phaseChips = planPhaseChips({ phaseLabel: data.season_phase_label, stanceLabel: data.team_stance_label, stanceTileShown: stanceKey !== "", focusTitles: (data.focus_areas ?? []).filter((a) => a.status === "signal_found").map((a) => a.title) });
+  const phaseChips = planPhaseChips({ phaseLabel: data.season_phase_label, stanceLabel: data.team_stance_label, stanceTileShown: stanceKey !== "" });
 
   // Gate order matches the app (GmPlanScreen): the Pro lock decides first (the server answers Free with the upsell before any
   // work), then a reason notice, then the quiet state. `=== false`, like every other gate.

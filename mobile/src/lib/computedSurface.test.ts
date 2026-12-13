@@ -216,8 +216,4 @@ describe("polish batch chips", () => {
     expect(positionRankGrade("WR", null)).toBeNull();
     expect(positionRankGrade(null, 3)).toBeNull();
   });
-  it("adds a focus chip from the plan areas with a signal", () => {
-    const chips = planPhaseChips({ phaseLabel: "Week 14", stanceLabel: "Contender", stanceTileShown: true, focusTitles: ["Roster construction", "", "Standing", "Third"] });
-    expect(chips.map((c) => c.label)).toEqual(["Week 14", "Focus: Roster construction, Standing"]);
-  });
 });

@@ -139,7 +139,6 @@ function BoardDataChips({ item, styles }: { item: WaiverBoardItem; styles: Retur
 
 function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; onOpen: (p: WaiverPlayer) => void; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
   const u = item.evidence.usage;
-  const tier = item.evidence.opponent_defense_tier;
   const also = alsoLine(item);
   return (
     <View style={styles.item} testID="board-item">
@@ -147,7 +146,6 @@ function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; on
       <View style={styles.statRow}>
         <Stat styles={styles} label="Usage" value={usageArrow(u)} sub={u?.snap_delta != null ? `snaps ${u.snap_delta > 0 ? '+' : ''}${u.snap_delta}` : u?.target_share_pct != null ? `${u.target_share_pct}% tgt share` : undefined} tone={u?.direction === 'up' ? colors.success : undefined} />
         <Stat styles={styles} label="PPG" value={item.evidence.ppg != null ? item.evidence.ppg.toFixed(1) : '—'} sub="season" />
-        <Stat styles={styles} label="Sched" value={tier ? tier[0].toUpperCase() + tier.slice(1) : '—'} sub={item.evidence.opponent ? `vs ${item.evidence.opponent}` : undefined} tone={tier === 'weak' ? colors.success : undefined} />
       </View>
       <BoardDataChips item={item} styles={styles} />
       <AppText style={styles.why}>{item.why}</AppText>

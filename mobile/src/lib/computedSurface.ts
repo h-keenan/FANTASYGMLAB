@@ -223,15 +223,12 @@ export function offerGainLines(offer: { you_gain?: string | null; they_gain?: st
  * show, the plan's stance label. The plan's `team_stance` IS the declared stance, so once the "Stance" tile is on screen a
  * second chip would say it twice.
  */
-export function planPhaseChips(input: { phaseLabel?: string | null; stanceLabel?: string | null; stanceTileShown: boolean; focusTitles?: readonly (string | null | undefined)[] }): SurfaceChip[] {
+export function planPhaseChips(input: { phaseLabel?: string | null; stanceLabel?: string | null; stanceTileShown: boolean }): SurfaceChip[] {
   const out: SurfaceChip[] = [];
   const phase = text(input.phaseLabel);
   if (phase) out.push({ key: "phase", label: phase, tone: "accent" });
   const stance = text(input.stanceLabel);
   if (stance && !input.stanceTileShown) out.push({ key: "stance", label: `Stance: ${stance}`, tone: "neutral" });
-  // The focus areas that carry a signal this week (the caller filters), at most two names so the chip stays one line.
-  const focus = (input.focusTitles ?? []).map(text).filter(Boolean).slice(0, 2);
-  if (focus.length > 0) out.push({ key: "focus", label: `Focus: ${focus.join(", ")}`, tone: "neutral" });
   return out;
 }
 
