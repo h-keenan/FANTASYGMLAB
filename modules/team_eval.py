@@ -3,8 +3,9 @@ from typing import Dict, Any, Iterable, List, Mapping, Optional
 import numpy as np
 import pandas as pd
 
-from modules import age_profile, runtime_trace
+from modules import age_profile, runtime_trace, team_stance_model
 from modules.rank_tie_metadata import add_rank_tie_metadata
+from modules.league_recaps import league_history_window
 from modules.record_signal import blend_percentile_with_record, season_progress_fraction
 from modules.sleeper import get_league_roster_profiles
 from modules.platforms.sleeper import get_sleeper_adapter
@@ -884,9 +885,67 @@ def build_league_summary(
     df_summary["mode"] = modes
     df_summary["strategy"] = strategies
     df_summary["strategy_label"] = strategy_labels
+    df_summary = _attach_season_state(df_summary, league, roster_settings_by_id)
 
     df_summary = _assign_team_rankings(df_summary)
     return df_summary
+
+
+SEASON_STATE_DEFAULTS: Dict[str, Any] = {
+    "season_phase": team_stance_model.PHASE_OFFSEASON,
+    "season_weight": 0.0,
+    "season_state": 0.5,
+    "season_reach": 0.5,
+    "season_record": "",
+    "season_points_rank": 0,
+    "season_games": 0,
+}
+
+
+def _attach_season_state(
+    df_summary: pd.DataFrame, league: Optional[Mapping[str, Any]], records: Mapping[Any, Any]
+) -> pd.DataFrame:
+    """Per-roster current-season state (record, points, playoff reach) and the calendar weight the stance gives it.
+
+    Fails open: no records or an unreadable league leaves the columns neutral (weight 0), so the stance falls back to
+    the roster-only reading exactly as before."""
+
+    out = df_summary.copy()
+    for column, default in SEASON_STATE_DEFAULTS.items():
+        out[column] = default
+    try:
+        recs = {str(k): v for k, v in records.items() if isinstance(v, Mapping)}
+        if not recs:
+            return out
+        played = sorted(sum(float(v.get(x) or 0) for x in ("wins", "losses", "ties")) for v in recs.values())
+        median_played = played[len(played) // 2]
+        phase = team_stance_model.season_phase(league, games_played=int(median_played))
+        _leg, regular_end, _hist = league_history_window(league)
+        settings = (league or {}).get("settings") if isinstance((league or {}).get("settings"), Mapping) else {}
+        playoff_teams = int(float(settings.get("playoff_teams") or 0)) or max(2, round(len(recs) * 0.5))
+        games_left = 0.0 if phase == team_stance_model.PHASE_PLAYOFFS else max(0.0, float(regular_end) - median_played)
+        states = team_stance_model.competitive_states(recs, playoff_teams=playoff_teams, games_left=games_left)
+        weight = team_stance_model.calendar_weight(phase, median_played, games_left)
+        for idx, row in out.iterrows():
+            rid = str(row.get("roster_id"))
+            st = states.get(rid)
+            if st is None:
+                continue
+            rec = recs.get(rid) or {}
+            ties = int(float(rec.get("ties") or 0))
+            out.at[idx, "season_phase"] = phase
+            out.at[idx, "season_weight"] = weight
+            out.at[idx, "season_state"] = st["state"]
+            out.at[idx, "season_reach"] = st["reach"]
+            out.at[idx, "season_points_rank"] = st["points_rank"]
+            out.at[idx, "season_games"] = st["games"]
+            out.at[idx, "season_record"] = (
+                f"{int(float(rec.get('wins') or 0))}-{int(float(rec.get('losses') or 0))}" + (f"-{ties}" if ties else "")
+            )
+    except Exception:
+        for column, default in SEASON_STATE_DEFAULTS.items():
+            out[column] = default
+    return out
 
 
 def _assign_team_rankings(df_summary: pd.DataFrame) -> pd.DataFrame:
@@ -1377,25 +1436,35 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
 
     def choose_strategy(row) -> str:
         baseline = normalize_team_strategy(row.get("strategy") or row.get("mode"))
-        current = float_or_default_any(row.get("_current_strength"), 0.5)
+        roster_now = float_or_default_any(row.get("_current_strength"), 0.5)
         future = float_or_default_any(row.get("_future_strength"), 0.5)
-        starter = float_or_default_any(row.get("_starter_strength"), 0.5)
+        roster_starter = float_or_default_any(row.get("_starter_strength"), 0.5)
         bench = float_or_default_any(row.get("_bench_strength"), 0.5)
         youth = float_or_default_any(row.get("_youth_strength"), 0.5)
         draft = float_or_default_any(row.get("_draft_strength"), 0.5)
         health = float_or_default_any(row.get("_health_strength"), 0.5)
         fragility_score = float_or_default_any(row.get("_fragility"), 0.5)
 
+        # The calendar decides how much this season's competitive state counts against the roster-only reading:
+        # nothing in the offseason (the long-term profile leads), most of it late in the season and in the playoffs.
+        weight = float_or_default_any(row.get("season_weight"), 0.0)
+        phase = str(row.get("season_phase") or team_stance_model.PHASE_OFFSEASON)
+        reach = float_or_default_any(row.get("season_reach"), 0.5)
+        state = float_or_default_any(row.get("season_state"), 0.5)
+        games = float_or_default_any(row.get("season_games"), 0.0)
+        current = team_stance_model.now_strength(state, roster_now, weight)
+        starter = team_stance_model.now_strength(state, roster_starter, weight)
+
         # Health is already part of current_strength, so this gate should only
         # screen out truly injury-cratered contenders instead of blocking an
         # otherwise elite roster twice.
         if current >= 0.80 and starter >= 0.72 and health >= 0.10:
             target = "contender"
-            if future < 0.28 and bench < 0.25 and fragility_score > 0.65:
+            if weight < 0.5 and future < 0.28 and bench < 0.25 and fragility_score > 0.65:
                 target = "fringe_contender"
         elif current >= 0.64 and starter >= 0.56:
             target = "fringe_contender"
-            if future < 0.36 and bench < 0.30 and (health < 0.25 or fragility_score > 0.72):
+            if weight < 0.5 and future < 0.36 and bench < 0.30 and (health < 0.25 or fragility_score > 0.72):
                 target = "retool"
         elif current <= 0.26:
             target = "rebuild" if (future >= 0.54 or draft >= 0.60 or youth >= 0.60) else "tank"
@@ -1422,7 +1491,31 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
             target_idx = baseline_idx + max_shift
         elif target_idx < baseline_idx - max_shift:
             target_idx = baseline_idx - max_shift
+        # Guard rails (modules/team_stance_model.py): a team inside the playoff picture in season is never
+        # rebuild/tank, and an elite roster is never below retool whatever the standings say.
+        target_idx = max(
+            target_idx,
+            team_stance_model.in_season_floor(phase, games, reach),
+            team_stance_model.roster_floor(roster_now) if weight > 0 else 0,
+        )
         return order[target_idx]
+
+    def explain_strategy(row) -> str:
+        weight = float_or_default_any(row.get("season_weight"), 0.0)
+        try:
+            lineup_rank = int(row.get("starter_rank") or 0)
+        except (TypeError, ValueError):
+            lineup_rank = 0
+        return team_stance_model.explain(
+            phase=str(row.get("season_phase") or team_stance_model.PHASE_OFFSEASON),
+            record=str(row.get("season_record") or ""),
+            points_rank=int(float_or_default_any(row.get("season_points_rank"), 0)),
+            reach=float_or_default_any(row.get("season_reach"), 0.5),
+            lineup_rank=lineup_rank,
+            league_size=len(refined),
+            future=float_or_default_any(row.get("_future_strength"), 0.5),
+            weight=weight,
+        )
 
     refined["_total_strength"] = total_strength
     refined["_roster_strength"] = roster_strength
@@ -1437,6 +1530,7 @@ def refine_team_directions(df_summary: pd.DataFrame) -> pd.DataFrame:
     refined["_fragility"] = fragility
 
     refined["strategy"] = refined.apply(choose_strategy, axis=1)
+    refined["strategy_reason"] = refined.apply(explain_strategy, axis=1)
     refined["strategy_label"] = refined["strategy"].map(team_strategy_label)
     refined["mode"] = refined["strategy"].map(team_strategy_mode)
     league_size = len(refined)
