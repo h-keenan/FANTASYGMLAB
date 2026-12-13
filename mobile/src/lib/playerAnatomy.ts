@@ -65,6 +65,8 @@ export interface PlayerFactsInput {
   adp?: number | null;
   /** Numeric overall. Never shown in sim mode. */
   ovr?: number | null;
+  /** League-wide rank at his position (desk only): with a value trailing, the "VALUE" caption becomes a grade-ramp chip ("WR12"). */
+  positionRank?: number | null;
   bye?: number | null;
   /** Short status ("Q", "OUT") shown in meta in the warning tone. */
   status?: string | null;

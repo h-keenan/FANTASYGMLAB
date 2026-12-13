@@ -223,12 +223,15 @@ export function offerGainLines(offer: { you_gain?: string | null; they_gain?: st
  * show, the plan's stance label. The plan's `team_stance` IS the declared stance, so once the "Stance" tile is on screen a
  * second chip would say it twice.
  */
-export function planPhaseChips(input: { phaseLabel?: string | null; stanceLabel?: string | null; stanceTileShown: boolean }): SurfaceChip[] {
+export function planPhaseChips(input: { phaseLabel?: string | null; stanceLabel?: string | null; stanceTileShown: boolean; focusTitles?: readonly (string | null | undefined)[] }): SurfaceChip[] {
   const out: SurfaceChip[] = [];
   const phase = text(input.phaseLabel);
   if (phase) out.push({ key: "phase", label: phase, tone: "accent" });
   const stance = text(input.stanceLabel);
   if (stance && !input.stanceTileShown) out.push({ key: "stance", label: `Stance: ${stance}`, tone: "neutral" });
+  // The focus areas that carry a signal this week (the caller filters), at most two names so the chip stays one line.
+  const focus = (input.focusTitles ?? []).map(text).filter(Boolean).slice(0, 2);
+  if (focus.length > 0) out.push({ key: "focus", label: `Focus: ${focus.join(", ")}`, tone: "neutral" });
   return out;
 }
 
@@ -347,4 +350,60 @@ export function usageWhy(profile: { metrics?: readonly UsageMetricLike[] | null;
     if (rows.length > 0) out.push({ flagKey: flag.key, rows, sample: games ? `Based on ${games} ${games === 1 ? "game" : "games"}` : null });
   }
   return out;
+}
+
+// ---- Matchup, trending and injury-gap chips (waiver board, polish batch 2026-12-12) --------------------------------------------------------
+
+/** "vs CIN · soft D" / "@ DAL · tough D": the opponent, home or away, and the defense's real points-allowed tier. Null with no opponent. Never red. */
+export function matchupChip(opponent: string | null | undefined, tier: "tough" | "average" | "weak" | null | undefined, isHome: boolean | null | undefined): SurfaceChip | null {
+  const opp = text(opponent);
+  if (!opp) return null;
+  const side = isHome === false ? "@" : "vs";
+  const word = tier === "weak" ? "soft D" : tier === "tough" ? "tough D" : tier === "average" ? "avg D" : "";
+  return { key: "matchup", label: word ? `${side} ${opp} · ${word}` : `${side} ${opp}`, tone: tier === "weak" ? "success" : tier === "tough" ? "warning" : "neutral" };
+}
+
+/** "↑ 1,240 adds": Sleeper's cross-league 24h add count. Null with no positive count. */
+export function trendingAddsChip(count: number | null | undefined): SurfaceChip | null {
+  if (typeof count !== "number" || !Number.isFinite(count) || count <= 0) return null;
+  return { key: "trending", label: `\u2191 ${Math.round(count).toLocaleString("en-US")} adds`, tone: "accent" };
+}
+
+export interface WaiverBoardChipInput {
+  sleeper_trending_add_count?: number | null;
+  opponent_is_home?: boolean | null;
+  injury_replacement_note?: string | null;
+  evidence?: { opponent?: string | null; opponent_defense_tier?: "tough" | "average" | "weak" | null } | null;
+}
+
+/** The board card's data chips in order: trending adds, the matchup, the injury gap (its note shows in the expansion). */
+export function waiverBoardChips(item: WaiverBoardChipInput): SurfaceChip[] {
+  const out: SurfaceChip[] = [];
+  const trending = trendingAddsChip(item.sleeper_trending_add_count);
+  if (trending) out.push(trending);
+  const matchup = matchupChip(item.evidence?.opponent, item.evidence?.opponent_defense_tier, item.opponent_is_home);
+  if (matchup) out.push(matchup);
+  if (text(item.injury_replacement_note)) out.push({ key: "injury_gap", label: "Injury gap", tone: "warning" });
+  return out;
+}
+
+/** The injury-gap note (shown when the chip is opened); null when there is none. */
+export function injuryGapNote(item: Pick<WaiverBoardChipInput, "injury_replacement_note">): string | null {
+  return text(item.injury_replacement_note) || null;
+}
+
+export type RankGrade = "A" | "B" | "C" | "D" | "F";
+
+/**
+ * A position rank on the grade ramp (green A to slate F, never red). Bands scale to how deep the position is: QB and TE are
+ * shallow starter pools, RB and WR deep. Null with no real rank, so nothing is invented.
+ */
+export function positionRankGrade(position: string | null | undefined, rank: number | null | undefined): { label: string; grade: RankGrade } | null {
+  if (typeof rank !== "number" || !Number.isFinite(rank) || rank <= 0) return null;
+  const pos = text(position).toUpperCase();
+  if (!pos) return null;
+  const bands = pos === "QB" || pos === "TE" ? [6, 12, 18, 24] : pos === "RB" || pos === "WR" ? [12, 24, 36, 48] : [3, 6, 9, 12];
+  const r = Math.round(rank);
+  const grade: RankGrade = r <= bands[0] ? "A" : r <= bands[1] ? "B" : r <= bands[2] ? "C" : r <= bands[3] ? "D" : "F";
+  return { label: `${pos}${r}`, grade };
 }

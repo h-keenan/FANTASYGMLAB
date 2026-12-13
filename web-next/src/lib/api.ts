@@ -800,6 +800,8 @@ export interface LineupPlayer {
   suggested_starter: boolean;
   roster_slot?: "starter" | "bench" | "ir" | "taxi";
   opportunity_label: string | null;
+  /** League-wide rank at his position (canonical, value based); null/absent when the pool has no rank for him. */
+  position_rank?: number | null;
   overall_rating: number | null;
   /** In-season weekly lineup gate: "Bye" / "Out" / "IR" / "PUP" /
    * "Suspended" when this player can't start this week, else null. Absent

@@ -17406,3 +17406,17 @@ def test_my_team_needs_model_is_null_when_the_model_has_no_result(monkeypatch):
     response = _my_team_needs_with_model(monkeypatch, None)
     assert response.status_code == 200
     assert response.json()["needs_model"] is None
+
+
+def test_matchup_player_identity_fields_carry_position_rank():
+    """Roster rows show the position rank as a grade chip: canonical rank first, plain rank next, None when the row has none."""
+    import pandas as pd
+
+    from services import mobile_api_service as svc
+
+    base = {"player_id": "1", "name": "A", "position": "WR", "team": "CIN", "score": 10.0}
+    canon = svc._matchup_player_identity_fields(pd.Series({**base, "canonical_position_rank": 7, "position_rank": 9}), "score")
+    assert canon["position_rank"] == 7
+    plain = svc._matchup_player_identity_fields(pd.Series({**base, "position_rank": 9}), "score")
+    assert plain["position_rank"] == 9
+    assert svc._matchup_player_identity_fields(pd.Series(base), "score")["position_rank"] is None

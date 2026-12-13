@@ -11,6 +11,7 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { canOpenPlayer } from "@/lib/playerTap";
 import { posAccentStyle } from "@/lib/playerPresentation";
+import { positionRankGrade, type RankGrade } from "@/lib/computedSurface";
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFactsInput, type PlayerFact } from "@/lib/playerAnatomy";
 import type { BadgeInput } from "@/lib/playerBadges";
 import type { SimGradeInput } from "@/lib/simGrade";
@@ -26,6 +27,28 @@ const TONE: Record<FactTone, string> = {
   muted: "var(--color-text-muted)",
   accent: "var(--color-accent)",
 };
+
+const RANK_COLOR: Record<RankGrade, string> = { A: "var(--color-grade-a)", B: "var(--color-grade-b)", C: "var(--color-grade-c)", D: "var(--color-grade-d)", F: "var(--color-grade-f)" };
+
+/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a grade-ramp chip ("WR12"). */
+function TrailingCaption({ fact, position, rank }: { fact: PlayerFact; position?: string | null; rank?: number | null }) {
+  const grade = fact.key === "value" ? positionRankGrade(position, rank) : null;
+  if (!grade) {
+    return <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
+  }
+  const color = RANK_COLOR[grade.grade];
+  return (
+    <span
+      className="text-caption font-extrabold tabular-nums px-1.5"
+      data-testid="row-rank-chip"
+      data-grade={grade.grade}
+      style={{ borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`, color: `color-mix(in srgb, ${color} 55%, var(--color-text-primary))`, lineHeight: "1.125rem" }}
+      aria-label={`${grade.label} at his position, value`}
+    >
+      {grade.label}
+    </span>
+  );
+}
 
 /** One open row at a time across a list: `const acc = usePlayerAccordion(); <PlayerAccordionRow open={acc.isOpen(id)} onToggle={() => acc.toggle(id)} />`. */
 export function usePlayerAccordion() {
@@ -149,7 +172,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
           {model.trailing && input.mode !== "sim" ? (
             <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
               <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}><Money>{model.trailing.value}</Money></span>
-              <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{model.trailing.label}</span>
+              <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
             </span>
           ) : null}
           </div>
@@ -198,7 +221,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
             {model.trailing && input.mode !== "sim" ? (
               <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
                 <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}>{model.trailing.value}</span>
-                <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{model.trailing.label}</span>
+                <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
               </span>
             ) : null}
           </button>

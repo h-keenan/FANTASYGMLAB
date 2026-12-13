@@ -12,6 +12,11 @@ import {
   offerGainLines,
   partnersCheckedLabel,
   planPhaseChips,
+  matchupChip,
+  trendingAddsChip,
+  waiverBoardChips,
+  injuryGapNote,
+  positionRankGrade,
   quietReasonLine,
   rosterRoomChip,
   rosterValueRankLabel,
@@ -169,5 +174,35 @@ describe("usage why", () => {
     expect(usageWhy({ metrics, flags: [{ key: "x", evidence_metrics: ["routes"] }] })).toEqual([]);
     expect(usageWhy({ metrics, flags: [] })).toEqual([]);
     expect(usageWhy(null)).toEqual([]);
+  });
+});
+
+describe("polish batch chips", () => {
+  it("builds the matchup chip with home or away and the defense tier", () => {
+    expect(matchupChip("CIN", "weak", true)).toEqual({ key: "matchup", label: "vs CIN \u00B7 soft D", tone: "success" });
+    expect(matchupChip("DAL", "tough", false)?.label).toBe("@ DAL \u00B7 tough D");
+    expect(matchupChip("DAL", null, null)?.label).toBe("vs DAL");
+    expect(matchupChip(null, "weak", true)).toBeNull();
+  });
+  it("shows trending adds and the injury gap only when the data exists", () => {
+    expect(trendingAddsChip(1240)?.label).toBe("\u2191 1,240 adds");
+    expect(trendingAddsChip(0)).toBeNull();
+    expect(trendingAddsChip(null)).toBeNull();
+    const none = waiverBoardChips({ sleeper_trending_add_count: null, injury_replacement_note: "", evidence: { opponent: null } });
+    expect(none).toEqual([]);
+    const all = waiverBoardChips({ sleeper_trending_add_count: 50, opponent_is_home: true, injury_replacement_note: "Covers an injured RB1", evidence: { opponent: "CIN", opponent_defense_tier: "weak" } });
+    expect(all.map((c) => c.key)).toEqual(["trending", "matchup", "injury_gap"]);
+    expect(injuryGapNote({ injury_replacement_note: " Covers an injured RB1 " })).toBe("Covers an injured RB1");
+  });
+  it("grades a position rank on the ramp and never invents one", () => {
+    expect(positionRankGrade("WR", 12)).toEqual({ label: "WR12", grade: "A" });
+    expect(positionRankGrade("TE", 13)?.grade).toBe("C");
+    expect(positionRankGrade("RB", 60)?.grade).toBe("F");
+    expect(positionRankGrade("WR", null)).toBeNull();
+    expect(positionRankGrade(null, 3)).toBeNull();
+  });
+  it("adds a focus chip from the plan areas with a signal", () => {
+    const chips = planPhaseChips({ phaseLabel: "Week 14", stanceLabel: "Contender", stanceTileShown: true, focusTitles: ["Roster construction", "", "Standing", "Third"] });
+    expect(chips.map((c) => c.label)).toEqual(["Week 14", "Focus: Roster construction, Standing"]);
   });
 });

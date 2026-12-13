@@ -352,7 +352,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     needs: countPlanNeeds(plan?.focus_areas ?? []),
   });
   const planWhy = buildPlanWhy(stanceKey, facts, weekAhead);
-  const phaseChips = planPhaseChips({ phaseLabel: plan?.season_phase_label, stanceLabel: plan?.team_stance_label, stanceTileShown: stanceKey !== '' });
+  const phaseChips = planPhaseChips({ phaseLabel: plan?.season_phase_label, stanceLabel: plan?.team_stance_label, stanceTileShown: stanceKey !== '', focusTitles: (plan?.focus_areas ?? []).filter((a) => a.status === 'signal_found').map((a) => a.title) });
 
   const tradeIdeasParts = () =>
     gateNotice

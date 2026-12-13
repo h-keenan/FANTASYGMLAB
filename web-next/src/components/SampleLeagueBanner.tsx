@@ -8,7 +8,6 @@ import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
 import { ToneBadge } from "@/components/ToneBadge";
 import {
-  SAMPLE_BANNER_BODY,
   SAMPLE_BANNER_TITLE,
   SAMPLE_CONNECT_BODY,
   SAMPLE_CONNECT_ROUTE,
@@ -23,6 +22,9 @@ import {
  * Persistent "Sample league" label + connect CTA, shown on every tab of the
  * sample league. Mobile twin: mobile/src/components/SampleLeagueBanner.tsx.
  */
+/** Web only: the one line that says it all (the old "made up" note under the title is folded in here). */
+const SAMPLE_BANNER_LINE = "Every card and number is made up";
+
 export function SampleLeagueBanner() {
   return (
     <aside
@@ -31,9 +33,9 @@ export function SampleLeagueBanner() {
       className="glass-surface sticky top-2 z-30 flex flex-wrap items-center gap-2 px-3 py-1.5"
       style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)" }}
     >
-      <span className="shrink-0"><ToneBadge label={SAMPLE_BANNER_TITLE} color="var(--color-accent)" /></span>
-      <span className="min-w-0 flex-1 break-words text-xs max-sm:sr-only" style={{ color: "var(--color-text-secondary)" }}>
-        {SAMPLE_BANNER_BODY}
+      <span className="min-w-0 flex-1 basis-40 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        <span className="mr-2 inline-block align-middle"><ToneBadge label={SAMPLE_BANNER_TITLE} color="var(--color-accent)" /></span>
+        <span className="align-middle">{SAMPLE_BANNER_LINE}</span>
       </span>
       <ButtonLink href={SAMPLE_CONNECT_ROUTE} size="sm" className="ml-auto shrink-0" onClick={() => trackSampleLeague("connect_cta")}>
         {SAMPLE_CTA_LABEL}

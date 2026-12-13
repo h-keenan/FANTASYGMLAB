@@ -46,6 +46,7 @@ export function RosterRow({
       mode="desk"
       value={player.score ?? null}
       ovr={isTeamDefense ? null : player.overall_rating}
+      positionRank={isTeamDefense ? null : player.position_rank}
       positionLabel={badgeLabel(player, showSlot)}
       badges={injuryKind ? [{ kind: injuryKind, detail: player.injury_label } as BadgeInput] : []}
       open={open}

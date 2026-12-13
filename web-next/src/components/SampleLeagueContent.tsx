@@ -15,7 +15,6 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { SAMPLE_DASHBOARD_LEAGUE_ID, sampleDashboardResponse, sampleTeamRankings } from "@/lib/sampleDashboard";
 import {
   SAMPLE_BLOCKED_MESSAGE,
-  SAMPLE_DASHBOARD_NOTE,
   SAMPLE_GAME_PLAN,
   SAMPLE_LEAGUE_NAME,
   SAMPLE_ROSTER,
@@ -66,9 +65,6 @@ function DashboardTab() {
   const [blocked, setBlocked] = useState(false);
   return (
     <section className="flex flex-col gap-4" aria-label="Sample dashboard">
-      <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-        {SAMPLE_DASHBOARD_NOTE}
-      </p>
       {blocked ? (
         <p role="status" className="text-xs font-bold" style={{ color: "var(--color-accent)" }} data-testid="sample-blocked">
           {SAMPLE_BLOCKED_MESSAGE}

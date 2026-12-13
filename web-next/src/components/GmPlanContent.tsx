@@ -1,6 +1,7 @@
 "use client";
 
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { planPhaseChips } from "@/lib/computedSurface";
 import { TERMS } from "@/lib/terms";
 import { ModuleMore } from "@/components/ui/ModuleMore";
@@ -207,6 +208,7 @@ function TradeOpportunityCard({ item, detailsHref }: { item: GmPlanTradeItem; de
       id={`gmplan.trade.${item.my_player_id}.${item.their_player_id}`}
       title={item.partner_team_name || "Trade idea"}
       icon="trades"
+      iconNode={item.their_player_id ? <PlayerAvatarSlot player={{ id: item.their_player_id, name: item.their_player, position: null }} tier="dense" nonInteractive="the row's toggle is the tap target" /> : undefined}
       tone="accent"
       value={hasGain ? tradeIdeaGainText(gain!) : undefined}
       valueTone={hasGain ? bandCompactTone(deltaBand(gain!)) : undefined}
@@ -645,7 +647,7 @@ export function GmPlanContent({
     needs: countPlanNeeds(data.focus_areas ?? []),
   });
   const planWhy = buildPlanWhy(stanceKey, facts, banner ? banner.week : null);
-  const phaseChips = planPhaseChips({ phaseLabel: data.season_phase_label, stanceLabel: data.team_stance_label, stanceTileShown: stanceKey !== "" });
+  const phaseChips = planPhaseChips({ phaseLabel: data.season_phase_label, stanceLabel: data.team_stance_label, stanceTileShown: stanceKey !== "", focusTitles: (data.focus_areas ?? []).filter((a) => a.status === "signal_found").map((a) => a.title) });
 
   // Gate order matches the app (GmPlanScreen): the Pro lock decides first (the server answers Free with the upsell before any
   // work), then a reason notice, then the quiet state. `=== false`, like every other gate.

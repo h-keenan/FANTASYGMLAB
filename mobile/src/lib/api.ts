@@ -883,6 +883,8 @@ export interface LineupPlayer {
    * at this position (not just this roster), same curve/gate as
    * QuickViewStats.overall_rating. Null when that position's pool was too
    * thin to rank against. */
+  /** League-wide rank at his position (canonical, value based); null/absent when the pool has no rank for him. */
+  position_rank?: number | null;
   overall_rating: number | null;
   /** In-season weekly lineup gate: 'Bye' / 'Out' / 'IR' / 'PUP' /
    * 'Suspended' when this player can't start this week, else null. Absent

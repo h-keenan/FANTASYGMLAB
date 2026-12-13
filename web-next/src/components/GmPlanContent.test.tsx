@@ -703,9 +703,11 @@ describe("GmPlanContent phase chip", () => {
     const chips = screen.getAllByTestId("gm-plan-phase-chip").map((c) => c.textContent);
     expect(chips[0]).toBe("Trade Deadline Approaching");
     // With no stance declared in this test the Stance tile reads "Not set", so the plan's own label fills in; once a stance is declared the tile owns it.
-    expect(chips).toEqual(["Trade Deadline Approaching", "Stance: Rebuilding"]);
+    expect(chips.slice(0, 2)).toEqual(["Trade Deadline Approaching", "Stance: Rebuilding"]);
+    expect(chips[2]).toMatch(/^Focus: /);
     unmount();
     render(<GmPlanContent leagueName="Dynasty Overlords" data={{ ...BASE_RESPONSE, season_phase_label: undefined, team_stance_label: undefined }} />);
-    expect(screen.queryByTestId("gm-plan-phase-chips")).toBeNull();
+    // Only the focus chip is left: no phase or stance chip without labels.
+    expect(screen.getAllByTestId("gm-plan-phase-chip").map((c) => c.textContent)).toEqual([expect.stringMatching(/^Focus: /)]);
   });
 });
