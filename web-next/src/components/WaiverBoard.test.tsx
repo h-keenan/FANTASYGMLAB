@@ -42,6 +42,19 @@ function board(): WaiverBoard {
   };
 }
 
+describe("WaiverBoardSection data chips", () => {
+  it("shows trending adds, the matchup and an injury gap chip that opens its note", () => {
+    const b = board();
+    b.categories.stashes.items[1] = item("b", "stashes", { sleeper_trending_add_count: 1240, opponent_is_home: false, injury_replacement_note: "Covers an injured RB1." });
+    render(<WaiverBoardSection board={b} addNowHref={null} />);
+    expect(screen.getByTestId("board-chip-trending").textContent).toBe("\u2191 1,240 adds");
+    expect(screen.getAllByTestId("board-chip-matchup").map((c) => c.textContent)).toContain("@ CAR \u00B7 soft D");
+    expect(screen.queryByTestId("board-injury-note")).toBeNull();
+    fireEvent.click(screen.getByTestId("board-injury-chip"));
+    expect(screen.getByTestId("board-injury-note").textContent).toBe("Covers an injured RB1.");
+  });
+});
+
 describe("WaiverBoardSection", () => {
   it("shows the hero, best move with evidence and 'N of 4 signals agree', top 2 per card and the not-shown reasons", () => {
     render(<WaiverBoardSection board={board()} addNowHref={null} />);

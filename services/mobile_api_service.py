@@ -15569,6 +15569,10 @@ def _matchup_player_identity_fields(row: pd.Series, score_field: str) -> dict[st
         "tier": _clean_json_value(row.get("player_tier")),
         "score": _clean_json_value(row.get(score_field)),
         "opportunity_label": _clean_json_value(row.get("opportunity_label")),
+        # League-wide rank at his position (same canonical-then-plain fallback as _project_ranking_row); None when the row has none.
+        "position_rank": _clean_json_value(
+            row.get("canonical_position_rank") if pd.notna(row.get("canonical_position_rank")) else row.get("position_rank")
+        ),
         # 0-99 "OVR" badge — see player_quick_view.overall_ratings_for_pool.
         # _suggested_lineup_split computes this over the FULL league pool
         # (every eligible player at the position), not just this roster's

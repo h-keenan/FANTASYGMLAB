@@ -474,6 +474,7 @@ function LineupRow({
       mode="desk"
       value={player.score ?? null}
       ovr={isTeamDefense ? null : player.overall_rating}
+      positionRank={isTeamDefense ? null : player.position_rank}
       positionLabel={slotLabel}
       badges={kind ? [{ kind, detail: statusLabel }] : []}
       open={open}

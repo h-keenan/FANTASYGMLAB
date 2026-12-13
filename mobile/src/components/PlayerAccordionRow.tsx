@@ -11,6 +11,7 @@ import PositionBadge from './PositionBadge';
 import { LetterGrade } from './LetterGrade';
 import { PlayerBadges } from './PlayerBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { positionRankGrade, type RankGrade } from '../lib/computedSurface';
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFact, type PlayerFactsInput } from '../lib/playerAnatomy';
 import type { BadgeInput } from '../lib/playerBadges';
 import type { SimGradeInput } from '../lib/simGrade';
@@ -19,6 +20,19 @@ import PlayerMetaLine from './PlayerMetaLine';
 import { metaPartsFromStrings, type MetaPart } from '../lib/playerMetaFit';
 import { SkeletonPlayerRow } from './Skeleton';
 import { Collapse } from './Presence';
+
+/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a grade-ramp chip ("WR12"). */
+function TrailingCaption({ fact, position, rank, styles, colors }: { fact: PlayerFact; position?: string | null; rank?: number | null; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
+  const grade = fact.key === 'value' ? positionRankGrade(position, rank) : null;
+  if (!grade) return <AppText style={styles.label}>{fact.label}</AppText>;
+  const byGrade: Record<RankGrade, string> = { A: colors.gradeA, B: colors.gradeB, C: colors.gradeC, D: colors.gradeD, F: colors.gradeF };
+  const color = byGrade[grade.grade];
+  return (
+    <View testID="row-rank-chip" accessibilityLabel={`${grade.label} at his position, value`} style={{ backgroundColor: `${color}26`, borderRadius: radii.pill, paddingHorizontal: 6 }}>
+      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color }}>{grade.label}</AppText>
+    </View>
+  );
+}
 
 function toneColor(tone: FactTone | undefined, colors: ThemeColors): string {
   switch (tone) {
@@ -113,7 +127,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], positi
           {model.trailing && input.mode !== 'sim' ? (
             <View style={styles.trailing}>
               <AppText style={[styles.trailingValue, { color: toneColor(model.trailing.tone, colors) }]}><Money>{model.trailing.value}</Money></AppText>
-              <AppText style={styles.label}>{model.trailing.label}</AppText>
+              <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} styles={styles} colors={colors} />
             </View>
           ) : null}
         </Pressable>

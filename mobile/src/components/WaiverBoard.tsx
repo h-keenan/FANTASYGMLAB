@@ -9,6 +9,8 @@ import PlayerIdentityRow from './PlayerIdentityRow';
 import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
+import { SurfaceChipPill } from './SurfaceChips';
+import { injuryGapNote, waiverBoardChips } from '../lib/computedSurface';
 import { ViewTabs } from './PageControlRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WaiverPlayer } from '../lib/api';
@@ -111,6 +113,30 @@ function DropCost({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<
   return line ? <AppText style={styles.why} testID="board-drop-cost">{line}</AppText> : null;
 }
 
+/** Trending adds, the matchup and the injury gap as compact chips; the gap chip opens its note on tap. */
+function BoardDataChips({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<typeof createStyles> }) {
+  const [open, setOpen] = useState(false);
+  const chips = waiverBoardChips(item);
+  const note = injuryGapNote(item);
+  if (chips.length === 0) return null;
+  return (
+    <>
+      <View style={styles.badgeRow} testID="board-data-chips">
+        {chips.map((chip) =>
+          chip.key === 'injury_gap' && note ? (
+            <PressableScale key={chip.key} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}>
+              <SurfaceChipPill chip={{ ...chip, label: `${chip.label} ${open ? '\u25B4' : '\u25BE'}` }} testID="board-injury-chip" />
+            </PressableScale>
+          ) : (
+            <SurfaceChipPill key={chip.key} chip={chip} testID={`board-chip-${chip.key}`} />
+          ),
+        )}
+      </View>
+      {open && note ? <AppText style={styles.why} testID="board-injury-note">{note}</AppText> : null}
+    </>
+  );
+}
+
 function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; onOpen: (p: WaiverPlayer) => void; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
   const u = item.evidence.usage;
   const tier = item.evidence.opponent_defense_tier;
@@ -123,6 +149,7 @@ function BoardItem({ item, onOpen, styles, colors }: { item: WaiverBoardItem; on
         <Stat styles={styles} label="PPG" value={item.evidence.ppg != null ? item.evidence.ppg.toFixed(1) : '—'} sub="season" />
         <Stat styles={styles} label="Sched" value={tier ? tier[0].toUpperCase() + tier.slice(1) : '—'} sub={item.evidence.opponent ? `vs ${item.evidence.opponent}` : undefined} tone={tier === 'weak' ? colors.success : undefined} />
       </View>
+      <BoardDataChips item={item} styles={styles} />
       <AppText style={styles.why}>{item.why}</AppText>
       <View style={styles.badgeRow}>
         {item.week_only ? <ToneBadge size="xs" label="This week only" color={colors.warning} /> : null}

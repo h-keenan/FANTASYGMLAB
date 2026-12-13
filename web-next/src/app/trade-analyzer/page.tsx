@@ -106,13 +106,24 @@ export default function TradeAnalyzerPublicPage() {
         </p>
       </section>
 
-      <section className="flex flex-col gap-3" aria-labelledby="faq">
-        <h2 id="faq" style={{ font: "var(--type-section-title)" }}>
-          Trade analyzer FAQ
-        </h2>
-        <dl className="flex flex-col gap-3">
+      {/* One accordion (native <details>: the answers stay in the HTML for crawlers and work without JS). */}
+      <details className="glass-surface group p-4" data-testid="trade-faq">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3" style={{ minHeight: "var(--touch-target-min)" }}>
+          <span className="flex min-w-0 flex-col">
+            <h2 id="faq" className="m-0" style={{ font: "var(--type-section-title)" }}>
+              Trade analyzer FAQ
+            </h2>
+            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+              {TRADE_FAQ.length} quick answers about this tool
+            </span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-sm font-bold transition-transform group-open:rotate-180" style={{ color: "var(--color-accent)" }}>
+            &#9662;
+          </span>
+        </summary>
+        <dl className="mt-3 flex flex-col gap-3">
           {TRADE_FAQ.map((item) => (
-            <div key={item.q} className="glass-surface flex flex-col gap-1 p-4">
+            <div key={item.q} className="flex flex-col gap-1">
               <dt className="text-sm font-bold">{item.q}</dt>
               <dd className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
                 {item.a}
@@ -120,7 +131,7 @@ export default function TradeAnalyzerPublicPage() {
             </div>
           ))}
         </dl>
-      </section>
+      </details>
 
       <AppCta
         title="Know if the trade works for your team"

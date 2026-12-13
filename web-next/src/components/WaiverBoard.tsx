@@ -6,6 +6,8 @@ import { Button, ButtonLink } from "@/components/Button";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
+import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
+import { injuryGapNote, waiverBoardChips } from "@/lib/computedSurface";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
@@ -138,6 +140,32 @@ function ReviewButton({ item }: { item: WaiverBoardItem }) {
   );
 }
 
+/** Trending adds, the matchup and the injury gap as compact chips; the gap chip opens its note on tap. */
+function BoardDataChips({ item }: { item: WaiverBoardItem }) {
+  const [open, setOpen] = useState(false);
+  const chips = waiverBoardChips(item);
+  const note = injuryGapNote(item);
+  if (chips.length === 0) return null;
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5" data-testid="board-data-chips">
+        {chips.map((chip) =>
+          chip.key === "injury_gap" && note ? (
+            <button key={chip.key} type="button" className="tap-link" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={{ background: "none", border: 0, padding: 0 }}>
+              <SurfaceChipPill chip={{ ...chip, label: `${chip.label} ${open ? "\u25B4" : "\u25BE"}` }} testId="board-injury-chip" />
+            </button>
+          ) : (
+            <SurfaceChipPill key={chip.key} chip={chip} testId={`board-chip-${chip.key}`} />
+          ),
+        )}
+      </div>
+      {open && note ? (
+        <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="board-injury-note">{note}</p>
+      ) : null}
+    </>
+  );
+}
+
 function BoardItemCard({ item }: { item: WaiverBoardItem }) {
   const also = alsoLine(item);
   return (
@@ -155,6 +183,7 @@ function BoardItemCard({ item }: { item: WaiverBoardItem }) {
         </div>
       </div>
       <ItemStats item={item} />
+      <BoardDataChips item={item} />
       <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{item.why}</p>
       <div className="flex flex-wrap gap-1.5">
         {item.week_only ? <ToneBadge label="This week only" color="var(--color-warning)" /> : null}
