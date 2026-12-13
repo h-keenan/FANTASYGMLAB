@@ -349,6 +349,7 @@ LEAGUE_RANKINGS_FRAME_STALE_TTL_SECONDS = 1800
 CANONICAL_POSTURE_ENV_KEY = "DYNASTYGM_CANONICAL_POSTURE"
 _POSTURE_COLUMNS = (
     "strategy",
+    "strategy_reason",
     "strategy_label",
     "mode",
     "archetype",

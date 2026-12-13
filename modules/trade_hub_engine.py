@@ -1041,6 +1041,7 @@ def roster_posture(
         # fail, so there is nothing to swallow here.
         declared = team_stance_module.team_strategy_for_stance(declared_stance)
     auto = ""
+    auto_reason = ""
     power_rank = None
     league_size = None
     degraded_reason = ""
@@ -1056,6 +1057,7 @@ def roster_posture(
             if not match.empty:
                 row = match.iloc[0]
                 auto = _clean_scalar(row.get("strategy"))
+                auto_reason = _clean_scalar(row.get("strategy_reason")) or ""
                 power_rank = _clean_scalar(row.get("power_rank"))
     except model_status.LOOKUP_ERRORS:
         # "No rankings row yet" (new league / empty frame) is a normal, silent
@@ -1073,6 +1075,7 @@ def roster_posture(
     posture = trade_posture_module.resolve_posture(
         declared_strategy=declared,
         auto_strategy=auto,
+        auto_reason=auto_reason,
         client_strategy=client_strategy,
         power_rank=power_rank,
         league_size=league_size,
