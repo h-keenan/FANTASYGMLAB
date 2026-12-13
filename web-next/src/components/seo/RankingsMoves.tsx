@@ -19,7 +19,7 @@ export function RankingsMoves({ moves }: { moves: readonly BoardRow[] }) {
             <>
               <PlayerAvatarSlot player={{ id: player.player_id, name: player.name, position: player.position, team: player.team, age: player.age, tier: player.tier }} tier="dense" nonInteractive="the chip is one link to the player page" eager />
               <span className="flex min-w-0 flex-col leading-tight">
-                <span className="truncate text-xs font-extrabold" style={{ color: "var(--color-text-primary)" }}>{shortSurname(player.name)}</span>
+                <span className="break-words text-xs font-extrabold" style={{ color: "var(--color-text-primary)" }}>{shortSurname(player.name)}</span>
                 <span className="text-xs"><Delta value={weekDelta} /></span>
               </span>
             </>
