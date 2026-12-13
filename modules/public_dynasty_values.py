@@ -27,6 +27,7 @@ from typing import Any
 import pandas as pd
 
 from modules import (
+    age_profile,
     canonical_player_ranking,
     league_value_settings,
     player_eligibility,
@@ -137,6 +138,8 @@ def build_public_dynasty_values(
         if not (score and score > 0 and name and position and pid and overall and pos_rank):
             continue
         age = _clean(row.get("age"))
+        phase = age_profile.phase(position, age)
+        window = age_profile.window(position)
         rows.append(
             {
                 "player_id": pid,
@@ -154,6 +157,10 @@ def build_public_dynasty_values(
                 "tier": _text_or_none(row.get("player_tier")),
                 "overall_rating": _int_or_none(row.get("_ovr")),
                 "trend": _text_or_none(row.get("workload_trend")),
+                # Where the age sits on the calibrated position curve (rising/prime/declining/cliff) and the
+                # position's prime window; None when the position has no curve or the age is unknown.
+                "age_phase": phase if phase in age_profile.PHASES else None,
+                "prime_window": [round(window[0], 1), round(window[1], 1)] if window else None,
             }
         )
     # Top MAX_PLAYERS overall, plus the top MAX_PER_POSITION at every position so

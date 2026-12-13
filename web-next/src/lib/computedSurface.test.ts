@@ -16,7 +16,9 @@ import {
   trendingAddsChip,
   waiverBoardChips,
   injuryGapNote,
-  positionRankGrade,
+  lineupRole,
+  positionRankLabel,
+  ppgLabel,
   quietReasonLine,
   rosterRoomChip,
   rosterValueRankLabel,
@@ -194,11 +196,26 @@ describe("polish batch chips", () => {
     expect(all.map((c) => c.key)).toEqual(["trending", "matchup", "injury_gap"]);
     expect(injuryGapNote({ injury_replacement_note: " Covers an injured RB1 " })).toBe("Covers an injured RB1");
   });
-  it("grades a position rank on the ramp and never invents one", () => {
-    expect(positionRankGrade("WR", 12)).toEqual({ label: "WR12", grade: "A" });
-    expect(positionRankGrade("TE", 13)?.grade).toBe("C");
-    expect(positionRankGrade("RB", 60)?.grade).toBe("F");
-    expect(positionRankGrade("WR", null)).toBeNull();
-    expect(positionRankGrade(null, 3)).toBeNull();
+  it("labels a position rank plainly (no grade) and never invents one", () => {
+    expect(positionRankLabel("WR", 45)).toBe("WR45");
+    expect(positionRankLabel("te", 3.4)).toBe("TE3");
+    expect(positionRankLabel("WR", null)).toBeNull();
+    expect(positionRankLabel(null, 3)).toBeNull();
+    expect(positionRankLabel("WR", 0)).toBeNull();
+  });
+  it("derives the lineup role from the suggested lineup: starter, flex, depth, and none for IR/taxi or no data", () => {
+    expect(lineupRole({ slot: "WR", suggested_starter: true, roster_slot: "starter" })).toMatchObject({ label: "Starter", tone: "success" });
+    expect(lineupRole({ slot: "FLEX", suggested_starter: true })).toMatchObject({ label: "Flex", tone: "accent" });
+    expect(lineupRole({ slot: "SUPER_FLEX", suggested_starter: true })?.label).toBe("Flex");
+    expect(lineupRole({ slot: "BENCH", suggested_starter: false })).toMatchObject({ label: "Depth", tone: "muted" });
+    expect(lineupRole({ slot: null, suggested_starter: false, roster_slot: "ir" })).toBeNull();
+    expect(lineupRole({ slot: null, suggested_starter: false, roster_slot: "taxi" })).toBeNull();
+    expect(lineupRole({ slot: null })).toBeNull();
+    expect(lineupRole(null)).toBeNull();
+  });
+  it("formats season ppg and omits a missing or zero average", () => {
+    expect(ppgLabel(10.44)).toBe("10.4 ppg");
+    expect(ppgLabel(0)).toBeNull();
+    expect(ppgLabel(null)).toBeNull();
   });
 });

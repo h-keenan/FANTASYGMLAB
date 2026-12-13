@@ -13,11 +13,11 @@ import { avatarSize, playerHeadshotId, playerInitials, type AvatarTier, type Pla
  * `nonInteractive="reason"` only when it sits inside a tap target that already opens the player. Mobile twin:
  * components/PlayerAvatarSlot.tsx.
  */
-export function PlayerAvatarSlot({ player, tier = "row", nonInteractive, onOpen, className = "" }: { player: PlayerRef; tier?: AvatarTier; nonInteractive?: string; onOpen?: () => void; className?: string }) {
+export function PlayerAvatarSlot({ player, tier = "row", nonInteractive, onOpen, className = "", eager = false }: { player: PlayerRef; tier?: AvatarTier; nonInteractive?: string; onOpen?: () => void; className?: string; /** Load the photo now (a short ranked list: no empty circles while scrolling). */ eager?: boolean }) {
   const size = avatarSize(tier);
   const slot = (
     <span className="relative flex shrink-0 items-center justify-center" style={{ width: size, height: size }} data-testid="player-avatar-slot" data-avatar-tier={tier}>
-      <PlayerAvatar playerId={playerHeadshotId(player)} tier={player.tier ?? undefined} size={size} fallbackLabel={playerInitials(player.name)} name={player.name} position={player.position} team={player.team} />
+      <PlayerAvatar playerId={playerHeadshotId(player)} tier={player.tier ?? undefined} size={size} fallbackLabel={playerInitials(player.name)} name={player.name} position={player.position} team={player.team} eager={eager} />
     </span>
   );
   return (

@@ -15581,6 +15581,16 @@ def _matchup_player_identity_fields(row: pd.Series, score_field: str) -> dict[st
     }
 
 
+def _lineup_ppg(value: Any) -> float | None:
+    """Season points per game for a lineup row: one decimal, None when missing or not a positive average."""
+
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return round(number, 1) if number == number and 0 < number < float("inf") else None
+
+
 def _project_lineup_row(
     row: pd.Series, score_field: str, *, reserve_ids: set[str], taxi_ids: set[str]
 ) -> dict[str, Any]:
@@ -15605,6 +15615,8 @@ def _project_lineup_row(
             "ruled_out": bool(row.get("ruled_out")),
             "slot": _clean_json_value(row.get("slot")),
             "suggested_starter": suggested_starter,
+            # Season points per game from the same pool (None with no games), for the roster row's "ppg" line.
+            "ppg": _lineup_ppg(row.get("ppg")),
             "roster_slot": _roster_slot_for_player(
                 player_id, reserve_ids=reserve_ids, taxi_ids=taxi_ids, is_starter=suggested_starter
             ),

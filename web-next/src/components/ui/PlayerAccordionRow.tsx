@@ -6,12 +6,13 @@ import { Money } from "@/components/Money";
 import { PlayerName } from "@/components/PlayerName";
 import { PositionBadge } from "@/components/PositionBadge";
 import { LetterGrade } from "@/components/ui/LetterGrade";
+import { ToneBadge } from "@/components/ToneBadge";
 import { PlayerBadges } from "@/components/ui/PlayerBadge";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { canOpenPlayer } from "@/lib/playerTap";
 import { posAccentStyle } from "@/lib/playerPresentation";
-import { positionRankGrade, type RankGrade } from "@/lib/computedSurface";
+import { positionRankLabel, type LineupRole } from "@/lib/computedSurface";
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFactsInput, type PlayerFact } from "@/lib/playerAnatomy";
 import type { BadgeInput } from "@/lib/playerBadges";
 import type { SimGradeInput } from "@/lib/simGrade";
@@ -28,24 +29,27 @@ const TONE: Record<FactTone, string> = {
   accent: "var(--color-accent)",
 };
 
-const RANK_COLOR: Record<RankGrade, string> = { A: "var(--color-grade-a)", B: "var(--color-grade-b)", C: "var(--color-grade-c)", D: "var(--color-grade-d)", F: "var(--color-grade-f)" };
+const ROLE_COLOR: Record<LineupRole["tone"], string> = { success: "var(--color-success)", accent: "var(--color-accent)", muted: "var(--color-text-muted)" };
 
-/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a grade-ramp chip ("WR12"). */
+/** His role in the user's lineup model (Starter / Flex / Depth), a small chip beside the name. Tones: success / accent / neutral. */
+function RoleChip({ role }: { role: LineupRole }) {
+  return <span data-testid="row-role-chip" data-role={role.key}><ToneBadge label={role.label} color={ROLE_COLOR[role.tone]} /></span>;
+}
+
+/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a plain NEUTRAL label ("WR45"). Never graded: a steady WR45 can be a fine starter. */
 function TrailingCaption({ fact, position, rank }: { fact: PlayerFact; position?: string | null; rank?: number | null }) {
-  const grade = fact.key === "value" ? positionRankGrade(position, rank) : null;
-  if (!grade) {
+  const label = fact.key === "value" ? positionRankLabel(position, rank) : null;
+  if (!label) {
     return <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
   }
-  const color = RANK_COLOR[grade.grade];
   return (
     <span
       className="text-caption font-extrabold tabular-nums px-1.5"
       data-testid="row-rank-chip"
-      data-grade={grade.grade}
-      style={{ borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`, color: `color-mix(in srgb, ${color} 55%, var(--color-text-primary))`, lineHeight: "1.125rem" }}
-      aria-label={`${grade.label} at his position, value`}
+      style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-primary) 8%, transparent)", color: "var(--color-text-secondary)", lineHeight: "1.125rem" }}
+      aria-label={`${label} at his position, value`}
     >
-      {grade.label}
+      {label}
     </span>
   );
 }
@@ -70,6 +74,8 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   open: boolean;
   onToggle: () => void;
   badges?: BadgeInput[];
+  /** His lineup role chip (Starter / Flex / Depth) from the lineup model, shown beside the name. Omit when there is no lineup data. */
+  role?: LineupRole | null;
   /** Replaces the position pill text (a lineup slot such as "FLEX"). */
   positionLabel?: string | null;
   /** The ONE primary action of the expanded tile (the only gold control), e.g. "Trade ideas" / "Draft". */
@@ -118,7 +124,7 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
  * figure, padding) expands the row. The expand control is a full-row button under the content; the avatar and name
  * sit above it. Mobile twin: components/PlayerAccordionRow.tsx; logic: lib/playerAnatomy.ts.
  */
-export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, selected, ...input }: PlayerAccordionRowProps) {
+export function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, selected, ...input }: PlayerAccordionRowProps) {
   const { player } = input;
   const model = playerRowModel(input);
   const split = !nonInteractive && canOpenPlayer(player);
@@ -161,6 +167,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
               <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
               {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
               <PlayerBadges badges={badges} />
+              {role ? <RoleChip role={role} /> : null}
             </PlayerTap>
             {metaLine.length > 0 || gradeTile ? (
               <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testId="row-grade" /> : null} />
@@ -210,6 +217,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel,
                 <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
                 {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
                 <PlayerBadges badges={badges} />
+              {role ? <RoleChip role={role} /> : null}
               </span>
               {metaLine.length > 0 || gradeTile ? (
                 <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testId="row-grade" /> : null} />

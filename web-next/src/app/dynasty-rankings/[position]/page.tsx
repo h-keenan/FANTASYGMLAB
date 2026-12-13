@@ -3,16 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
-import { ValueTable, type ValueRow } from "@/components/seo/ValueTable";
+import { PillRow } from "@/components/PillRow";
+import { RankingsBoard } from "@/components/seo/RankingsBoard";
+import { RankingsMoves } from "@/components/seo/RankingsMoves";
 import { isPageEligible, isRankingsIndexable, RANKINGS_ROWS } from "@/lib/seo/content";
 import { itemListLd, webPageLd } from "@/lib/seo/jsonld";
-import { fetchBoard, formatUpdated, playersAt } from "@/lib/seo/publicValues";
+import { fetchBoard, fetchPublicRatingHistory, formatUpdated, playersAt, type PublicPlayer } from "@/lib/seo/publicValues";
+import { biggestMoves, groupTiers, ratingChange, type BoardRow } from "@/lib/seo/rankingsBoard";
 import {
   absoluteUrl,
   parsePosition,
   PLAYER_PATH,
   POSITION_NAMES,
   RANKINGS_PATH,
+  SEO_POSITIONS,
   type SeoPosition,
   OG_IMAGE,
 } from "@/lib/seo/site";
@@ -27,7 +31,8 @@ export function generateStaticParams() {
 }
 
 async function load(position: SeoPosition) {
-  const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), position === "qb" ? fetchBoard("superflex") : null]);
+  // The Superflex board feeds the expanded row's other-format rank; a failure there must not take the page down.
+  const [oneQb, superflex] = await Promise.all([fetchBoard("1qb"), fetchBoard("superflex").catch(() => null)]);
   const names = POSITION_NAMES[position];
   const players = playersAt(oneQb, names.upper).slice(0, RANKINGS_ROWS);
   return { oneQb, superflex, players, names };
@@ -57,6 +62,22 @@ export async function generateMetadata({ params }: { params: Promise<{ position:
   };
 }
 
+/** Stored rating history for the leading rows only (server-side, cached with the page), so the week change is real data. */
+const HISTORY_ROWS = 40;
+const HISTORY_BATCH = 10;
+async function weekChanges(players: readonly PublicPlayer[]): Promise<Map<string, number | null>> {
+  const out = new Map<string, number | null>();
+  const lead = players.slice(0, HISTORY_ROWS);
+  for (let i = 0; i < lead.length; i += HISTORY_BATCH) {
+    await Promise.all(
+      lead.slice(i, i + HISTORY_BATCH).map(async (p) => {
+        out.set(p.player_id, ratingChange(await fetchPublicRatingHistory(p.player_id, 30)));
+      }),
+    );
+  }
+  return out;
+}
+
 export default async function DynastyRankingsPage({ params }: { params: Promise<{ position: string }> }) {
   const key = parsePosition((await params).position);
   if (!key) notFound();
@@ -65,15 +86,19 @@ export default async function DynastyRankingsPage({ params }: { params: Promise<
 
   const slugs = assignSlugs(oneQb.players.filter(isPageEligible));
   const sfById = new Map((superflex?.players ?? []).map((p) => [p.player_id, p]));
-  const rows: ValueRow[] = players.map((player) => {
+  const changes = await weekChanges(players);
+  const rows: BoardRow[] = players.map((player) => {
     const sf = sfById.get(player.player_id);
     return {
       rank: player.position_rank,
       player,
       slug: isPageEligible(player) ? (slugs.get(player.player_id) ?? null) : null,
-      extra: sf ? { value: sf.score, rank: sf.position_rank } : null,
+      other: sf ? { value: sf.score, rank: sf.position_rank } : null,
+      weekDelta: changes.get(player.player_id) ?? null,
     };
   });
+  const tiers = groupTiers(rows);
+  const moves = biggestMoves(rows);
 
   const updated = formatUpdated(oneQb.source_updated_at);
   const { title, description } = copy(key, new Date(oneQb.source_updated_at).getUTCFullYear());
@@ -81,7 +106,7 @@ export default async function DynastyRankingsPage({ params }: { params: Promise<
   const intro =
     key === "qb"
       ? `The top ${players.length} dynasty quarterbacks ranked by FantasyDesk value in a 12-team PPR 1QB league, with the Superflex value alongside because quarterbacks gain the most when a second QB can start.`
-      : `The top ${players.length} dynasty ${names.plural} ranked by FantasyDesk value in a 12-team PPR 1QB league. Age and the model's workload trend signal are shown under each name.`;
+      : `The top ${players.length} dynasty ${names.plural} ranked by FantasyDesk value in a 12-team PPR 1QB league. Players are grouped into tiers, with age, where each sits on his position's age curve and the model's workload trend shown for every player.`;
 
   return (
     <SeoPageShell
@@ -103,12 +128,14 @@ export default async function DynastyRankingsPage({ params }: { params: Promise<
         }),
       ]}
     >
-      <ValueTable
-        rows={rows}
-        valueHeader="Value"
-        extraHeader={key === "qb" ? "Superflex" : undefined}
-        caption={`Dynasty ${names.upper} rankings`}
+      <PillRow
+        variant="fill"
+        ariaLabel="Position"
+        active={key}
+        options={SEO_POSITIONS.map((p) => ({ label: POSITION_NAMES[p].upper, value: p, href: RANKINGS_PATH(p) }))}
       />
+      <RankingsMoves moves={moves} />
+      <RankingsBoard tiers={tiers} otherLabel="Superflex" positionUpper={names.upper} />
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         Value is FantasyDesk&apos;s dynasty score on a scale that tops out around 10,000, for a 12-team PPR league. See{" "}
         <Link href="/methodology" className="underline">

@@ -26,6 +26,10 @@ export interface PublicPlayer {
   tier: string | null;
   overall_rating: number | null;
   trend: string | null;
+  /** Where the age sits on the position's calibrated age curve; absent on older API builds or with no curve. */
+  age_phase?: "rising" | "prime" | "declining" | "cliff" | null;
+  /** [start, end] of the position's prime window, in years. */
+  prime_window?: [number, number] | null;
 }
 
 export interface PublicBoard {
@@ -146,10 +150,10 @@ export function parseRatingHistory(value: unknown): PublicRatingHistory | null {
  * Real stored history only. Unlike the board fetch this never throws: a missing or failing history must not take the
  * page down, it just renders the honest "history not available" note (null).
  */
-export async function fetchPublicRatingHistory(playerId: string): Promise<PublicRatingHistory | null> {
+export async function fetchPublicRatingHistory(playerId: string, days = 365): Promise<PublicRatingHistory | null> {
   for (const base of apiBases()) {
     try {
-      const response = await fetch(`${base}/v1/public/players/${encodeURIComponent(playerId)}/rating-history?days=365`, {
+      const response = await fetch(`${base}/v1/public/players/${encodeURIComponent(playerId)}/rating-history?days=${days}`, {
         next: { revalidate: SEO_REVALIDATE_SECONDS },
         signal: AbortSignal.timeout(5000),
       });

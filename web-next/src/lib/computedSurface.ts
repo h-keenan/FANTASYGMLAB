@@ -389,18 +389,40 @@ export function injuryGapNote(item: Pick<WaiverBoardChipInput, "injury_replaceme
   return text(item.injury_replacement_note) || null;
 }
 
-export type RankGrade = "A" | "B" | "C" | "D" | "F";
-
 /**
- * A position rank on the grade ramp (green A to slate F, never red). Bands scale to how deep the position is: QB and TE are
- * shallow starter pools, RB and WR deep. Null with no real rank, so nothing is invented.
+ * A position rank as a plain label ("WR45"). Deliberately NOT graded or coloured: a steady 10-ppg WR45 is a fine starter, so
+ * colouring the rank by band misled. Null with no real rank, so nothing is invented.
  */
-export function positionRankGrade(position: string | null | undefined, rank: number | null | undefined): { label: string; grade: RankGrade } | null {
+export function positionRankLabel(position: string | null | undefined, rank: number | null | undefined): string | null {
   if (typeof rank !== "number" || !Number.isFinite(rank) || rank <= 0) return null;
   const pos = text(position).toUpperCase();
-  if (!pos) return null;
-  const bands = pos === "QB" || pos === "TE" ? [6, 12, 18, 24] : pos === "RB" || pos === "WR" ? [12, 24, 36, 48] : [3, 6, 9, 12];
-  const r = Math.round(rank);
-  const grade: RankGrade = r <= bands[0] ? "A" : r <= bands[1] ? "B" : r <= bands[2] ? "C" : r <= bands[3] ? "D" : "F";
-  return { label: `${pos}${r}`, grade };
+  return pos ? `${pos}${Math.round(rank)}` : null;
+}
+
+export type LineupRoleKey = "starter" | "flex" | "depth";
+export interface LineupRole {
+  key: LineupRoleKey;
+  label: "Starter" | "Flex" | "Depth";
+  /** The existing tone names: Starter = success, Flex = accent, Depth = muted (neutral). */
+  tone: "success" | "accent" | "muted";
+}
+
+const FLEX_SLOTS = new Set(["FLEX", "SUPER_FLEX", "SUPERFLEX", "REC_FLEX", "WRRB_FLEX", "WRT_FLEX", "IDP_FLEX"]);
+
+/**
+ * His role in the user's lineup model (the suggested lineup /my-team already returns): in a FLEX-type slot = Flex, in any
+ * other starting slot = Starter, benched = Depth. IR and taxi players have no lineup role (null), as does a row with no slot data.
+ */
+export function lineupRole(row: { slot?: string | null; suggested_starter?: boolean | null; roster_slot?: string | null } | null | undefined): LineupRole | null {
+  if (!row || row.suggested_starter == null) return null;
+  if (row.roster_slot === "ir" || row.roster_slot === "taxi") return null;
+  if (!row.suggested_starter) return { key: "depth", label: "Depth", tone: "muted" };
+  const slot = text(row.slot).toUpperCase();
+  if (!slot || slot === "BENCH") return null;
+  return FLEX_SLOTS.has(slot) ? { key: "flex", label: "Flex", tone: "accent" } : { key: "starter", label: "Starter", tone: "success" };
+}
+
+/** "10.4 ppg" from a season points-per-game figure; null when missing or no games played (0 is not a real average). */
+export function ppgLabel(ppg: number | null | undefined): string | null {
+  return typeof ppg === "number" && Number.isFinite(ppg) && ppg > 0 ? `${ppg.toFixed(1)} ppg` : null;
 }

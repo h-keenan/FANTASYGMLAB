@@ -50,6 +50,7 @@ export function PlayerAvatar({
   name,
   position,
   team,
+  eager = false,
 }: {
   playerId: string | null | undefined;
   tier?: string | null;
@@ -60,6 +61,8 @@ export function PlayerAvatar({
   name?: string | null;
   position?: string | null;
   team?: string | null;
+  /** Load the photo now instead of when scrolled near. Above-the-fold rows and short ranked lists set it so no circle sits empty. */
+  eager?: boolean;
 }) {
   // Keyed by id so a recycled row that now shows a different player retries
   // its photo instead of inheriting the previous player's failure.
@@ -174,7 +177,7 @@ export function PlayerAvatar({
       // them at once. Off-screen rows now wait until scrolled near, and
       // decoding stays off the main thread. Size is fixed by `dimension`,
       // so deferring the load shifts nothing.
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
       decoding="async"
       style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === source.url ? 1 : 0 }}
       className="shrink-0"

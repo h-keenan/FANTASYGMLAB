@@ -884,6 +884,8 @@ export interface LineupPlayer {
    * QuickViewStats.overall_rating. Null when that position's pool was too
    * thin to rank against. */
   /** League-wide rank at his position (canonical, value based); null/absent when the pool has no rank for him. */
+  /** Season points per game from the same player pool; absent/null with no games played. */
+  ppg?: number | null;
   position_rank?: number | null;
   overall_rating: number | null;
   /** In-season weekly lineup gate: 'Bye' / 'Out' / 'IR' / 'PUP' /

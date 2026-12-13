@@ -5,6 +5,7 @@ import { badgeFromInjury, type BadgeInput } from "@/lib/playerBadges";
 import { ToneBadge } from "@/components/ToneBadge";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import type { KeeperPlayerInfo, LineupPlayer } from "@/lib/api";
+import { lineupRole } from "@/lib/computedSurface";
 import { lineupIneligibleTag } from "@/lib/myTeamPresentation";
 
 function surplusText(info: KeeperPlayerInfo | undefined): string | null {
@@ -47,6 +48,8 @@ export function RosterRow({
       value={player.score ?? null}
       ovr={isTeamDefense ? null : player.overall_rating}
       positionRank={isTeamDefense ? null : player.position_rank}
+      ppg={isTeamDefense ? null : player.ppg}
+      role={lineupRole(player)}
       positionLabel={badgeLabel(player, showSlot)}
       badges={injuryKind ? [{ kind: injuryKind, detail: player.injury_label } as BadgeInput] : []}
       open={open}
