@@ -10,8 +10,9 @@ import PlayerName from './PlayerName';
 import PositionBadge from './PositionBadge';
 import { LetterGrade } from './LetterGrade';
 import { PlayerBadges } from './PlayerBadge';
+import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { positionRankGrade, type RankGrade } from '../lib/computedSurface';
+import { positionRankLabel, type LineupRole } from '../lib/computedSurface';
 import { nextOpenId, playerRowModel, type FactTone, type PlayerFact, type PlayerFactsInput } from '../lib/playerAnatomy';
 import type { BadgeInput } from '../lib/playerBadges';
 import type { SimGradeInput } from '../lib/simGrade';
@@ -21,15 +22,19 @@ import { metaPartsFromStrings, type MetaPart } from '../lib/playerMetaFit';
 import { SkeletonPlayerRow } from './Skeleton';
 import { Collapse } from './Presence';
 
-/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a grade-ramp chip ("WR12"). */
+/** His role in the user's lineup model (Starter / Flex / Depth), a small chip beside the name. Tones: success / accent / neutral. */
+function RoleChip({ role, colors }: { role: LineupRole; colors: ThemeColors }) {
+  const color = role.tone === 'success' ? colors.success : role.tone === 'accent' ? colors.accent : colors.textTertiary;
+  return <View testID="row-role-chip"><ToneBadge label={role.label} color={color} /></View>;
+}
+
+/** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a plain NEUTRAL label ("WR45"). Never graded: a steady WR45 can be a fine starter. */
 function TrailingCaption({ fact, position, rank, styles, colors }: { fact: PlayerFact; position?: string | null; rank?: number | null; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
-  const grade = fact.key === 'value' ? positionRankGrade(position, rank) : null;
-  if (!grade) return <AppText style={styles.label}>{fact.label}</AppText>;
-  const byGrade: Record<RankGrade, string> = { A: colors.gradeA, B: colors.gradeB, C: colors.gradeC, D: colors.gradeD, F: colors.gradeF };
-  const color = byGrade[grade.grade];
+  const label = fact.key === 'value' ? positionRankLabel(position, rank) : null;
+  if (!label) return <AppText style={styles.label}>{fact.label}</AppText>;
   return (
-    <View testID="row-rank-chip" accessibilityLabel={`${grade.label} at his position, value`} style={{ backgroundColor: `${color}26`, borderRadius: radii.pill, paddingHorizontal: 6 }}>
-      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color }}>{grade.label}</AppText>
+    <View testID="row-rank-chip" accessibilityLabel={`${label} at his position, value`} style={{ backgroundColor: colors.glass, borderRadius: radii.pill, paddingHorizontal: 6 }}>
+      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary }}>{label}</AppText>
     </View>
   );
 }
@@ -56,6 +61,8 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   open: boolean;
   onToggle: () => void;
   badges?: BadgeInput[];
+  /** His lineup role chip (Starter / Flex / Depth) from the lineup model, shown beside the name. Omit when there is no lineup data. */
+  role?: LineupRole | null;
   /** Replaces the position pill text (a lineup slot such as "FLEX"). */
   positionLabel?: string | null;
   /** The ONE primary action of the expanded tile (the only gold/primary control). */
@@ -99,7 +106,7 @@ export function animateRowExpand() {
  * expands it. Tapped it swells in place into a glass tile with the facts and the actions.
  * `mode="sim"` shows grade / ADP / projection, never OVR or trade value.
  */
-export default function PlayerAccordionRow({ open, onToggle, badges = [], positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, ...input }: PlayerAccordionRowProps) {
+export default function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, ...input }: PlayerAccordionRowProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player } = input;
@@ -117,6 +124,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], positi
                 <PlayerName name={player.name} style={styles.name} />
                 {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
                 <PlayerBadges badges={badges} />
+                {role ? <RoleChip role={role} colors={colors} /> : null}
               </View>
             </PlayerTap>
             {metaLine.length > 0 || gradeTile ? (

@@ -27,6 +27,7 @@ import { TeamArchetypeRead, hasArchetypeRead } from '../components/TeamAnalysisP
 import ToneBadge from '../components/ToneBadge';
 import ValuesCredit from '../components/ValuesCredit';
 import { buildRosterBasis } from '../lib/rosterBasis';
+import { lineupRole } from '../lib/computedSurface';
 import { api, type KeeperPlayerInfo, type KeepersResponse, type LineupPlayer, type TeamRanking } from '../lib/api';
 import { buildRosterComposition, buildTeamAnalysisRows } from '../lib/myTeamAnalysis';
 import { buildLineupFaces, buildStrengthTiles, lineupHealth, needActionLabel, summarizeGroup, valueSplitLine } from '../lib/myTeamCompact';
@@ -475,6 +476,8 @@ function LineupRow({
       value={player.score ?? null}
       ovr={isTeamDefense ? null : player.overall_rating}
       positionRank={isTeamDefense ? null : player.position_rank}
+      ppg={isTeamDefense ? null : player.ppg}
+      role={lineupRole(player)}
       positionLabel={slotLabel}
       badges={kind ? [{ kind, detail: statusLabel }] : []}
       open={open}

@@ -801,6 +801,8 @@ export interface LineupPlayer {
   roster_slot?: "starter" | "bench" | "ir" | "taxi";
   opportunity_label: string | null;
   /** League-wide rank at his position (canonical, value based); null/absent when the pool has no rank for him. */
+  /** Season points per game from the same player pool; absent/null with no games played. */
+  ppg?: number | null;
   position_rank?: number | null;
   overall_rating: number | null;
   /** In-season weekly lineup gate: "Bye" / "Out" / "IR" / "PUP" /

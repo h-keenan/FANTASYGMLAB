@@ -67,6 +67,8 @@ export interface PlayerFactsInput {
   ovr?: number | null;
   /** League-wide rank at his position (desk only): with a value trailing, the "VALUE" caption becomes a grade-ramp chip ("WR12"). */
   positionRank?: number | null;
+  /** Season points per game (desk only), appended to the muted meta line ("10.4 ppg") when it is a real average. */
+  ppg?: number | null;
   bye?: number | null;
   /** Short status ("Q", "OUT") shown in meta in the warning tone. */
   status?: string | null;
@@ -106,6 +108,8 @@ export function playerRowModel(input: PlayerFactsInput): PlayerRowModel {
   const proj = num(input.proj);
   const adp = num(input.adp);
   if (input.metaText) meta.splice(0, meta.length, input.metaText);
+  const ppgText = mode === "desk" && typeof input.ppg === "number" && Number.isFinite(input.ppg) && input.ppg > 0 ? `${input.ppg.toFixed(1)} ppg` : null;
+  if (ppgText) meta.push(ppgText);
   if (mode === "sim") {
     const facts: PlayerFact[] = [];
     if (input.grade) facts.push({ key: "grade", label: "GRADE", value: input.grade, tone: "accent" });

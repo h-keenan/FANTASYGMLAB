@@ -153,6 +153,19 @@ def test_lineup_rows_carry_the_shared_verdicts_for_a_mixed_lineup():
     assert (open_["lineup_issue"], open_["left_game"]) == (True, False)
 
 
+def test_lineup_rows_carry_season_ppg_only_when_it_is_a_real_average():
+    import pandas as pd
+    from services import mobile_api_service as svc
+
+    def projected(ppg):
+        return svc._project_lineup_row(pd.Series({"player_id": "p", "name": "p", "slot": "WR", "suggested_starter": True, "ppg": ppg}), "score", reserve_ids=set(), taxi_ids=set())
+
+    assert projected(10.449)["ppg"] == 10.4
+    assert projected(0)["ppg"] is None
+    assert projected(float("nan"))["ppg"] is None
+    assert projected(None)["ppg"] is None
+
+
 def test_commissioner_lineup_does_not_flag_a_locked_hurt_starter():
     from modules import commissioner_lineups
 

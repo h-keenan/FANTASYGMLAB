@@ -54,3 +54,10 @@ def test_one_neutral_strategy_constant_for_every_surface():
     from services import mobile_api_service
 
     assert mobile_api_service.TradeAnalyzerRequest().strategy == trade_hub_engine.DEFAULT_ANALYZER_STRATEGY
+
+
+def test_public_board_carries_the_real_age_curve_phase_and_prime_window():
+    rows = {r["name"]: r for r in _board()["players"]}
+    assert rows["P0"]["age_phase"] in ("rising", "prime")  # WR, 22
+    assert rows["P1"]["age_phase"] in ("declining", "cliff")  # WR, 33
+    assert rows["P0"]["prime_window"] == list(public_dynasty_values.age_profile.window("WR"))
