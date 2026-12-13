@@ -86,7 +86,7 @@ function ItemIdentity({ item }: { item: WaiverBoardItem }) {
 function ItemStats({ item }: { item: WaiverBoardItem }) {
   const u = item.evidence.usage;
   return (
-    <div className="grid grid-cols-3 gap-1.5" data-testid="board-item-stats">
+    <div className="grid grid-cols-2 gap-1.5" data-testid="board-item-stats">
       <Stat
         label="Usage"
         value={usageArrow(u)}
@@ -94,12 +94,6 @@ function ItemStats({ item }: { item: WaiverBoardItem }) {
         tone={u?.direction === "up" ? "var(--color-success)" : undefined}
       />
       <Stat label="PPG" value={item.evidence.ppg != null ? item.evidence.ppg.toFixed(1) : "—"} sub="season" />
-      <Stat
-        label="Sched"
-        value={item.evidence.opponent_defense_tier ? item.evidence.opponent_defense_tier[0].toUpperCase() + item.evidence.opponent_defense_tier.slice(1) : "—"}
-        sub={item.evidence.opponent ? `vs ${item.evidence.opponent}` : undefined}
-        tone={item.evidence.opponent_defense_tier === "weak" ? "var(--color-success)" : undefined}
-      />
     </div>
   );
 }
