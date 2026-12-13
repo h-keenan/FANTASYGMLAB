@@ -308,6 +308,7 @@ from modules import model_status
 from modules import drop_candidates, roster_value_model
 from modules import usage_trends
 from modules import waiver_board
+from modules import waiver_board_cache
 from modules import bye_cover, gm_plan_outlook
 from modules import team_profile as team_profile_module
 from modules import live_draft_context, playoff_context
@@ -7045,6 +7046,7 @@ def _resolve_trade_posture(
     client_strategy: str,
     declared_stance: Any = _STANCE_UNSET,
     rankings_frame: pd.DataFrame | None = None,
+    stance_capture: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The user's team posture for every trade surface (Analyzer, Trade Hub,
     Finder, Dashboard, GM Plan): modules.trade_hub_engine.roster_posture.
@@ -7070,6 +7072,8 @@ def _resolve_trade_posture(
             logger.warning("declared team stance lookup failed (league=%s)", league_id, exc_info=True)
             declared_stance = ""
             stance_failed = True
+    if stance_capture is not None and not stance_failed:
+        stance_capture["declared_stance"] = str(declared_stance or "")  # recorded for the waiver-board prewarm recipe
     posture = trade_hub_engine.roster_posture(
         league_id=league_id,
         roster=my_roster,
@@ -18626,6 +18630,8 @@ def _waiver_roster_value_bundle(
     lens: str,
     score_field: str,
     config: dict[str, Any],
+    declared_stance: Any = _STANCE_UNSET,
+    stance_capture: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The shared roster-value model for Waivers (team needs + suggested drops).
 
@@ -18642,7 +18648,10 @@ def _waiver_roster_value_bundle(
     roster, the league, the posture or the pool entry is a new key and rebuilds exactly as before. ``DERIVED_CACHE=0``
     bypasses it."""
 
-    posture = _resolve_trade_posture(user, league_id, league, my_roster, lens=lens, client_strategy="auto")
+    posture = _resolve_trade_posture(
+        user, league_id, league, my_roster, lens=lens, client_strategy="auto", declared_stance=declared_stance,
+        stance_capture=stance_capture,
+    )
     window = trade_grade.season_window(settings)
     key: str | None = None
     value_key, pool_key = derived_cache.frame_key(valued), derived_cache.frame_key(free_agents)
@@ -18691,7 +18700,9 @@ def _waiver_roster_value_bundle(
         league_table = roster_value_model.league_position_table(valued_p, rosters, rvc.model_ctx)
         return {"rvc": rvc, "league_table": league_table, "valued": valued_p, "status": status}
 
-    return {**_WAIVER_BUNDLE_MEMO.get_or_compute(key, build), "posture": posture}
+    # ``fp``: the content fingerprint of every input of the context (None when one cannot be fingerprinted); the waiver board's
+    # cache key is built on it (modules.waiver_board_cache).
+    return {**_WAIVER_BUNDLE_MEMO.get_or_compute(key, build), "posture": posture, "fp": key}
 
 
 def _waiver_usage_guard(
@@ -18713,23 +18724,16 @@ def _waiver_usage_guard(
     return out
 
 
-def _build_league_waiver_board(
-    *, league_id: str, lens: str, league: dict[str, Any], settings: dict[str, Any], rosters: list[dict[str, Any]],
-    roster_id: str, value_bundle: dict[str, Any], needs_model: dict[str, Any] | None, needed_positions: list[str],
-    free_agents: pd.DataFrame, score_field: str, played_ids: set[str] | None, opponent_by_team: dict[str, dict[str, Any]],
-    defense_strength_by_position: dict[str, dict[str, dict[str, Any]]], untouchable_ids: set[str],
-    usage_guard: dict[str, dict[str, Any]], season_stats: dict[str, Any], current_week: int, is_premium: bool,
-    faab_ctx: dict[str, Any], faab_enabled: bool,
-) -> dict[str, Any]:
-    """modules.waiver_board over this request's shared roster-value model (additive to Priority Adds)."""
+def _waiver_board_opponents(
+    *, league_id: str, lens: str, roster_id: str, current_week: int
+) -> tuple[list[dict[str, Any]], str, float | None]:
+    """The board's playoff-odds slice: (likely opponents, why none, my own odds as 0-1). Read before the cache lookup because it is
+    a time-varying input of the board (the shared odds are themselves cached)."""
 
-    rvc = value_bundle["rvc"]
-    in_season = current_week > 0
     opponents: list[dict[str, Any]] = []
     opponents_reason = "The season is not underway, so there are no playoff opponents to block."
-    opponent_needs: dict[str, Any] = {}
     my_playoff_odds: float | None = None
-    if in_season:
+    if current_week > 0:
         try:
             odds = _shared_playoff_odds(league_id, lens)
         except Exception:
@@ -18740,13 +18744,47 @@ def _build_league_waiver_board(
             # The team's own odds decide how much of the calendar's pull toward this week applies to it (Best move weighting).
             my_playoff_odds = max(0.0, min(1.0, float(mine["playoff_probability"]) / 100.0))
         opponents, opponents_reason = waiver_board.likely_opponents(odds, roster_id)
-        if opponents:
-            ids = [o["roster_id"] for o in opponents[: waiver_board.BLOCK_MAX_OPPONENTS]]
-            table = roster_value_model.league_needs(
-                valued=value_bundle["valued"], rosters=rosters, league=league, settings=settings, score_field=score_field,
-                strategy=rvc.strategy, pool=rvc.pool, only_roster_ids=ids,
-            )
-            opponent_needs = {rid: table.for_roster(rid) for rid in ids if table.for_roster(rid)}
+    return opponents, opponents_reason, my_playoff_odds
+
+
+def _replay_league_waivers(league_id: str, lens: str, recipe: dict[str, Any]) -> None:
+    """Rebuild one roster's waivers payload from its recorded recipe (no user token): fills the same waiver-board cache entry the
+    user's next request will read. Called by the elected prewarm leader inside a warm-up context (never on a request path)."""
+
+    rosters = sleeper.get_rosters(league_id)
+    mine = next((r for r in rosters if str(r.get("roster_id")) == str(recipe.get("roster_id"))), None)
+    if mine is None:
+        return
+    _league_waivers_payload(
+        user={"id": "", "_access_token": ""}, league_id=league_id, lens=lens, limit=150, config={},
+        profile={"entitlement": premium.PRO if recipe.get("is_premium") else "free"}, my_roster=mine, replay=recipe,
+    )
+
+
+waiver_board_cache.register_replayer(_replay_league_waivers)
+
+
+def _build_league_waiver_board(
+    *, league_id: str, lens: str, league: dict[str, Any], settings: dict[str, Any], rosters: list[dict[str, Any]],
+    roster_id: str, value_bundle: dict[str, Any], needs_model: dict[str, Any] | None, needed_positions: list[str],
+    free_agents: pd.DataFrame, score_field: str, played_ids: set[str] | None, opponent_by_team: dict[str, dict[str, Any]],
+    defense_strength_by_position: dict[str, dict[str, dict[str, Any]]], untouchable_ids: set[str],
+    usage_guard: dict[str, dict[str, Any]], season_stats: dict[str, Any], current_week: int, is_premium: bool,
+    faab_ctx: dict[str, Any], faab_enabled: bool, opponents: list[dict[str, Any]], opponents_reason: str,
+    my_playoff_odds: float | None,
+) -> dict[str, Any]:
+    """modules.waiver_board over this request's shared roster-value model (additive to Priority Adds)."""
+
+    rvc = value_bundle["rvc"]
+    in_season = current_week > 0
+    opponent_needs: dict[str, Any] = {}
+    if in_season and opponents:
+        ids = [o["roster_id"] for o in opponents[: waiver_board.BLOCK_MAX_OPPONENTS]]
+        table = roster_value_model.league_needs(
+            valued=value_bundle["valued"], rosters=rosters, league=league, settings=settings, score_field=score_field,
+            strategy=rvc.strategy, pool=rvc.pool, only_roster_ids=ids,
+        )
+        opponent_needs = {rid: table.for_roster(rid) for rid in ids if table.for_roster(rid)}
 
     def tier_for(team: str, position: str) -> str | None:
         opp = (opponent_by_team.get(str(team or "")) or {}).get("opponent")
@@ -18806,7 +18844,21 @@ def get_league_waivers(
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
     if my_roster is None:
         return {"ok": True, "players": [], "priority_adds": [], "needed_positions": [], "reason": reason}
+    return _league_waivers_payload(
+        user=user, league_id=league_id, lens=lens, limit=limit, config=config, profile=profile, my_roster=my_roster
+    )
 
+
+def _league_waivers_payload(
+    *, user: dict[str, Any], league_id: str, lens: str, limit: int, config: dict[str, Any], profile: dict[str, str],
+    my_roster: dict[str, Any], replay: "dict[str, Any] | None" = None,
+) -> dict[str, Any]:
+    """The waivers response for an already-resolved roster. ``replay`` (the scheduled prewarm, no user token) supplies the four
+    per-user lookups the request path reads from Supabase (declared stance, GM stance, untouchables, entitlement) from a recorded
+    recipe; the request path leaves it None and records the recipe instead (``waiver_board_cache.record_recipe``)."""
+
+    user_id = str(user.get("id") or "")
+    recipe: dict[str, Any] = {}  # the per-user inputs a prewarm needs to rebuild this roster's board (ids/keys only, never tokens)
     league = sleeper.get_league(league_id)
     if not league:
         raise _league_missing_error(league_id)
@@ -18901,6 +18953,7 @@ def get_league_waivers(
             value_bundle = _waiver_roster_value_bundle(
                 user=user, league_id=league_id, league=league, settings=settings, valued=valued,
                 free_agents=free_agents, my_roster=my_roster, rosters=rosters, lens=lens, score_field=score_field, config=config,
+                **({"declared_stance": replay["declared_stance"]} if replay is not None else {"stance_capture": recipe}),
             )
             needs_model = roster_value_model.assess_needs(
                 value_bundle["rvc"], value_bundle["league_table"], roster_id,
@@ -19064,14 +19117,17 @@ def get_league_waivers(
         except Exception:
             bid_history = {}
     faab_strategy = ""
-    try:
-        stance_strategy, stance_is_set = _fetch_gm_stance_with_set_flag(
-            config, str(user.get("_access_token") or ""), user_id=user_id, league_id=league_id
-        )
-        if stance_is_set:
-            faab_strategy = stance_strategy
-    except Exception:
-        faab_strategy = ""
+    if replay is not None:
+        faab_strategy = str(replay.get("faab_strategy") or "")
+    else:
+        try:
+            stance_strategy, stance_is_set = _fetch_gm_stance_with_set_flag(
+                config, str(user.get("_access_token") or ""), user_id=user_id, league_id=league_id
+            )
+            if stance_is_set:
+                faab_strategy = stance_strategy
+        except Exception:
+            faab_strategy = ""
     priority_adds: list[dict[str, Any]] = []
     is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
     for row in frame_records(priority_df):
@@ -19109,9 +19165,12 @@ def get_league_waivers(
     board: dict[str, Any] | None = None
     if value_bundle is not None:
         try:
-            gm_rows, gm_error = _fetch_gm_target_rows(
-                config, user_id, str(user.get("_access_token") or ""), league_id, select="player_id,untouchable"
-            )
+            if replay is not None:
+                gm_rows, gm_error = [{"player_id": pid, "untouchable": True} for pid in replay.get("untouchable_ids") or ()], ""
+            else:
+                gm_rows, gm_error = _fetch_gm_target_rows(
+                    config, user_id, str(user.get("_access_token") or ""), league_id, select="player_id,untouchable"
+                )
             if gm_error:
                 # Without the user's untouchable list a drop could name a player
                 # they protected: suggest nothing rather than guess.
@@ -19143,20 +19202,49 @@ def get_league_waivers(
                         item["drop_suggestion"] = suggestions[str(item.get("player_id"))]
                 droppable["roster"] = rvc.limits.to_public()
                 try:
-                    board = _build_league_waiver_board(
-                        league_id=league_id, lens=lens, league=league, settings=settings, rosters=rosters, roster_id=roster_id,
-                        value_bundle=value_bundle, needs_model=needs_model, needed_positions=needed_positions,
-                        free_agents=free_agents, score_field=score_field, played_ids=played_ids,
-                        opponent_by_team=opponent_by_team, defense_strength_by_position=defense_strength_by_position,
-                        untouchable_ids=untouchable_ids, usage_guard=usage_guard, season_stats=faab_season_stats,
-                        current_week=current_week, is_premium=is_premium, faab_ctx=dict(
-                            score_field=score_field, league_settings=settings, waiver_mode=waiver_mode, market=faab_market,
-                            budget_initial=faab_budget.initial, remaining_budget=faab_budget.remaining,
-                            min_bid=faab.sleeper_min_bid(league), week=current_week or None, team_strategy=faab_strategy,
-                            season_stats=faab_season_stats, best_ball=league_calendar.is_best_ball(league), bid_history=bid_history,
-                        ),
-                        faab_enabled=faab_enabled,
+                    opponents, opponents_reason, my_playoff_odds = _waiver_board_opponents(
+                        league_id=league_id, lens=lens, roster_id=roster_id, current_week=current_week
                     )
+                    faab_ctx = dict(
+                        score_field=score_field, league_settings=settings, waiver_mode=waiver_mode, market=faab_market,
+                        budget_initial=faab_budget.initial, remaining_budget=faab_budget.remaining,
+                        min_bid=faab.sleeper_min_bid(league), week=current_week or None, team_strategy=faab_strategy,
+                        season_stats=faab_season_stats, best_ball=league_calendar.is_best_ball(league), bid_history=bid_history,
+                    )
+                    cache_key = waiver_board_cache.board_key(
+                        bundle_fp=value_bundle.get("fp"),
+                        parts=dict(
+                            league_id=league_id, lens=lens, roster_id=roster_id, score_field=score_field, week=current_week,
+                            premium=is_premium, needs_model=needs_model, needed_positions=needed_positions,
+                            played_ids=played_ids, opponent_by_team=opponent_by_team,
+                            defense=defense_strength_by_position, untouchable=untouchable_ids, usage_guard=usage_guard,
+                            opponents=opponents, opponents_reason=opponents_reason, odds=my_playoff_odds,
+                            trending=trending_adds, bid_history=bid_history, strategy=faab_strategy, waiver_mode=waiver_mode,
+                            faab_enabled=faab_enabled, budget=[faab_budget.initial, faab_budget.remaining],
+                            min_bid=faab.sleeper_min_bid(league), best_ball=league_calendar.is_best_ball(league),
+                        ),
+                        free_agents=free_agents, season_stats=faab_season_stats, season=season_for_acquisition,
+                    )
+                    board = waiver_board_cache.cached_board(
+                        cache_key,
+                        lambda: _build_league_waiver_board(
+                            league_id=league_id, lens=lens, league=league, settings=settings, rosters=rosters, roster_id=roster_id,
+                            value_bundle=value_bundle, needs_model=needs_model, needed_positions=needed_positions,
+                            free_agents=free_agents, score_field=score_field, played_ids=played_ids,
+                            opponent_by_team=opponent_by_team, defense_strength_by_position=defense_strength_by_position,
+                            untouchable_ids=untouchable_ids, usage_guard=usage_guard, season_stats=faab_season_stats,
+                            current_week=current_week, is_premium=is_premium, faab_ctx=faab_ctx, faab_enabled=faab_enabled,
+                            opponents=opponents, opponents_reason=opponents_reason, my_playoff_odds=my_playoff_odds,
+                        ),
+                    )
+                    if replay is None and board is not None:
+                        waiver_board_cache.record_recipe(
+                            league_id, lens, roster_id,
+                            {
+                                "roster_id": roster_id, "is_premium": is_premium, "declared_stance": recipe.get("declared_stance", ""),
+                                "faab_strategy": faab_strategy, "untouchable_ids": sorted(untouchable_ids),
+                            },
+                        )
                 except model_status.LOOKUP_ERRORS:
                     logger.warning("waiver board failed (league=%s)", league_id, exc_info=True)
                     model_status.add(waivers_status, "waiver_board_failed")

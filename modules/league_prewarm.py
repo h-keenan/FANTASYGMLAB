@@ -18,6 +18,9 @@ every 15 s with a 40 s budget was near-continuous CPU, GIL-contending with reque
 * A CPU/latency governor: before every league it checks load average per core, request p95 and the warm thread's own scheduling
   lag; a busy box skips the pass (or runs hot leagues only), and a duty-cycle meter sleeps after each league so the warm thread's
   CPU averages at most ``LEAGUE_PREWARM_MAX_DUTY`` (20%) of one core, however many leagues are active.
+* Waiver boards: the Waivers board (0.7-1.4 s of CPU per roster) is cached under a content fingerprint (``waiver_board_cache``); hot
+  leagues' most recently active rosters (at most ``MAX_REPLAYED_WAIVER_BOARDS``) are replayed from a recorded recipe in ensure mode, so a
+  transaction / lineup change / new week is rebuilt here, governor-checked per roster, before the user opens Waivers.
 * Priorities: hot leagues first (registry order); per-roster idea recipes only for rosters seen in the last 30 minutes, at most
   ``MAX_REPLAYED_RECIPES`` (3) per league and only for hot leagues; warm leagues in ensure mode (missing keys only); fresh entries
   are never rebuilt (refresh-ahead only inside the last 45 s of the fresh TTL).
@@ -69,6 +72,7 @@ from modules import (
     sleeper,
     sleeper_budget,
     swr_cache,
+    waiver_board_cache,
 )
 
 logger = logging.getLogger("fantasygm.league_prewarm")
@@ -97,6 +101,7 @@ LOOP_INTERVAL_SECONDS = 15.0
 PASS_TIME_BUDGET_SECONDS = 40.0
 PACE_SECONDS = 0.25
 MAX_RECIPES_PER_LEAGUE = 24  # recorded (stored) per league
+MAX_REPLAYED_WAIVER_BOARDS = 2  # waiver boards rebuilt per hot pass per league (most recently active rosters; ~1 s CPU each)
 MAX_REPLAYED_RECIPES = 3  # replayed per hot pass per league: only the most recently active rosters
 RECIPE_ACTIVE_SECONDS = 30 * 60  # a roster is "active" for replay if its idea search was seen this recently
 RECIPE_SEEN_PREFIX = "prewarm:recipe_seen:"
@@ -178,6 +183,7 @@ def prewarm_league(league_id: str, lens: str, players_db_path: str, *, hot: bool
                 logger.debug("league prewarm step failed for %s/%s", league_id, lens, exc_info=True)
         if hot and _replay_enabled.get():
             replay_trade_recipes(league_id, lens, players_db_path)
+            replay_waiver_boards(league_id, lens)
 
 
 # --------------------------------------------------------------------------------------------- per-roster idea recipes
@@ -244,6 +250,33 @@ def replay_trade_recipes(league_id: str, lens: str, players_db_path: str, *, now
             logger.debug("trade recipe replay failed for %s/%s", league_id, lens, exc_info=True)
     if ran:
         prewarm_governor.note(recipes_replayed=ran)
+    return ran
+
+
+def replay_waiver_boards(league_id: str, lens: str, *, now: float | None = None) -> int:
+    """Rebuild the Waivers board of the rosters ACTIVE in the last ``RECIPE_ACTIVE_SECONDS`` (most recent first, at most
+    ``MAX_REPLAYED_WAIVER_BOARDS``) so the next waivers read is a cache hit. Ensure mode: an existing entry is left alone, only a
+    missing key (a changed fingerprint: transaction, lineup change, new week) is built. The governor is asked before EVERY roster
+    (a busy box stops here: no extra CPU when busy) and the build skips, never waits, when the key is already being built.
+    Returns how many rosters were replayed."""
+
+    recipes = waiver_board_cache.active_recipes(
+        league_id, lens, within=RECIPE_ACTIVE_SECONDS, limit=MAX_REPLAYED_WAIVER_BOARDS, now=now
+    )
+    ran = 0
+    for recipe in recipes:
+        if prewarm_governor.decide(lag=lambda: 0.0)[0] == "skip":
+            break
+        try:
+            with swr_cache.warm_mode("ensure"):
+                if waiver_board_cache.replay(league_id, lens, recipe):
+                    ran += 1
+        except redis_cache.WarmSkipped:
+            continue
+        except Exception:
+            logger.debug("waiver board replay failed for %s/%s", league_id, lens, exc_info=True)
+    if ran:
+        prewarm_governor.note(waiver_boards_replayed=ran)
     return ran
 
 
