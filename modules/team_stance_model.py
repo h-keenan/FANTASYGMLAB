@@ -28,6 +28,8 @@ from __future__ import annotations
 import math
 from typing import Any, Mapping, Sequence
 
+from modules import coerce
+
 # Games banked before a record counts in full (a record of 1-0 or 0-1 is noise).
 FULL_SAMPLE_GAMES = 4
 # Share of the calendar weight: floor (early, small sample) and the late-season ceiling; playoffs use the ceiling.
@@ -47,12 +49,8 @@ PHASE_REGULAR = "regular_season"
 PHASE_PLAYOFFS = "playoffs"
 
 
-def _num(value: Any, default: float = 0.0) -> float:
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        return default
-    return default if math.isnan(out) else out
+def _val(value: Any, default: float = 0.0) -> float:
+    return coerce.float_nan_to_default(value, default)
 
 
 def _phi(x: float) -> float:
@@ -69,8 +67,8 @@ def season_phase(league: Mapping[str, Any] | None, *, games_played: int) -> str:
     league = league if isinstance(league, Mapping) else {}
     settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
     status = str(league.get("status") or "").strip().lower()
-    leg = int(_num(settings.get("leg"), 0))
-    start = int(_num(settings.get("playoff_week_start"), 0)) or 15
+    leg = int(_val(settings.get("leg"), 0))
+    start = int(_val(settings.get("playoff_week_start"), 0)) or 15
     if status in {"pre_draft", "drafting", "complete"} or leg <= 0 or games_played <= 0:
         return PHASE_OFFSEASON
     return PHASE_PLAYOFFS if leg >= start else PHASE_REGULAR
@@ -90,8 +88,8 @@ def calendar_weight(phase: str, games_played: float, games_left: float) -> float
 
 
 def _games(rec: Mapping[str, Any]) -> tuple[float, float]:
-    wins = _num(rec.get("wins")) + 0.5 * _num(rec.get("ties"))
-    games = _num(rec.get("wins")) + _num(rec.get("losses")) + _num(rec.get("ties"))
+    wins = _val(rec.get("wins")) + 0.5 * _val(rec.get("ties"))
+    games = _val(rec.get("wins")) + _val(rec.get("losses")) + _val(rec.get("ties"))
     return wins, games
 
 
@@ -137,7 +135,7 @@ def competitive_states(
     rows = {}
     for rid, rec in records.items():
         wins, games = _games(rec)
-        rows[str(rid)] = (wins, games, _num(rec.get("fpts")) + _num(rec.get("fpts_decimal")) / 100.0)
+        rows[str(rid)] = (wins, games, _val(rec.get("fpts")) + _val(rec.get("fpts_decimal")) / 100.0)
     pcts = [(w / g if g else 0.0) for w, g, _ in rows.values()]
     pfs = [p for _, _, p in rows.values()]
     out: dict[str, dict[str, Any]] = {}

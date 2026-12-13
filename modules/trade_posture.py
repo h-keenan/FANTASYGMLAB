@@ -215,7 +215,7 @@ def resolve_posture(
         )
     else:
         why = "Default lens; set Team Situation to make this exact"
-    return {
+    out = {
         "key": key,
         "group": GROUP_BY_KEY.get(key, "retool"),
         "label": label,
@@ -227,8 +227,11 @@ def resolve_posture(
         "record": record_text,
         "standing": standing_text,
         "why": why,
-        "factors": str(auto_reason or "").strip() if source == "auto" else "",
     }
+    # Additive and only for an auto posture that has one, so the declared/client posture shape is unchanged.
+    if source == "auto" and str(auto_reason or "").strip():
+        out["factors"] = str(auto_reason).strip()
+    return out
 
 
 def posture_from_strategy(strategy: Any) -> dict[str, Any]:

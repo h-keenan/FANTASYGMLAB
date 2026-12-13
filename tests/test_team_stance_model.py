@@ -113,7 +113,7 @@ def test_declared_stance_still_wins_and_auto_exposes_its_factors():
     auto = trade_posture.resolve_posture(auto_strategy="fringe_contender", auto_reason=reason, power_rank=8, league_size=10)
     assert auto["source"] == "auto" and reason in auto["why"] and auto["factors"] == reason
     declared = trade_posture.resolve_posture(declared_strategy="rebuild", auto_strategy="fringe_contender", auto_reason=reason)
-    assert declared["source"] == "declared" and declared["key"] == "rebuild" and declared["factors"] == ""
+    assert declared["source"] == "declared" and declared["key"] == "rebuild" and "factors" not in declared
 
 
 def test_summary_attaches_neutral_columns_without_records():
