@@ -65,7 +65,20 @@ def _cache_is_fresh(path: str, ttl: int) -> bool:
         return False
 
 
+# One fetch of games.csv at a time per process: the first-paint reads (matchup, My Team, waivers) all need the schedule, and a cold
+# or expired cache used to send each of them to nflverse at once (3 concurrent downloads of the same 0.5-0.9 s file). The later
+# callers wait for the first fetch and then read what it wrote.
+_GAMES_FETCH_LOCK = threading.Lock()
+
+
 def _load_games_uncached(*, refresh: bool = False) -> pd.DataFrame:
+    if refresh:
+        return _load_games_locked(refresh=True)
+    with _GAMES_FETCH_LOCK:
+        return _load_games_locked(refresh=False)
+
+
+def _load_games_locked(*, refresh: bool = False) -> pd.DataFrame:
     _ensure_data_dir()
     if not refresh and _cache_is_fresh(GAMES_CACHE_PATH, GAMES_CACHE_TTL_SECONDS):
         try:

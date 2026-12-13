@@ -299,7 +299,7 @@ from modules import swr_cache
 from modules import wrapped_real
 from modules import league_prewarm, prewarm_governor
 from modules import stats_self_heal
-from modules import prefetch
+from modules import league_bundle, prefetch
 from modules.frame_records import frame_records
 from modules import player_search
 from modules.admission import AdmissionControlMiddleware
@@ -669,10 +669,19 @@ def _warm_players_cache_at_startup() -> None:
 
     if os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("DYNASTYGM_TEST_MODE"):
         return
-    executor = concurrent.futures.ThreadPoolExecutor(max_workers=1, thread_name_prefix="dgm-startup-cache-warm")
-    future = executor.submit(rankings.load_players, PLAYERS_DB_PATH)
+    # The player universe, the NFL schedule (every matchup / My Team / waivers read needs it) and this season's weekly aggregate
+    # are independent process-level loads: started together, so boot takes the slowest of them, not their sum, and no first
+    # request pays for any of them.
+    def _universe() -> None:
+        # In this order: a rebuilt season aggregate is part of the player frame's fingerprint, so loading the frame first would
+        # build it twice.
+        sleeper.get_season_player_stats()
+        rankings.load_players(PLAYERS_DB_PATH)
+
+    executor = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="dgm-startup-cache-warm")
+    futures = [executor.submit(_universe), executor.submit(nfl_schedule.load_games)]
     try:
-        future.result(timeout=_PLAYERS_CACHE_WARM_TIMEOUT_S)
+        concurrent.futures.wait(futures, timeout=_PLAYERS_CACHE_WARM_TIMEOUT_S)
     except Exception:
         pass
     # Not wait=True: if the timeout above fired, the load is still running
@@ -1845,6 +1854,50 @@ def _active_trial_end(row: dict[str, Any]) -> str:
     return end.isoformat() if end > datetime.now(timezone.utc) else ""
 
 
+_SIGN_IN_WARM_SECONDS = 120.0
+_sign_in_warmed: dict[str, float] = {}
+_sign_in_warm_lock = threading.Lock()
+
+
+def _warm_default_league_on_sign_in(config: dict[str, Any], user_id: str, access_token: str) -> bool:
+    """Sign-in / app open: start warming the account's default league before the first league request arrives.
+
+    Every client calls /v1/me when it starts, which is earlier than the first league screen's reads (those leave after the shell
+    hydrates), so the Sleeper reads and the shared derived frames are already in flight when the user lands on Today. Off the request
+    path (a daemon thread), once per user per ``_SIGN_IN_WARM_SECONDS``, and it asks for nothing the league open does not:
+    ``league_bundle.kick`` + ``league_prewarm.touch`` (which the box governor can still decline). Never raises, never blocks /v1/me."""
+
+    if not user_id or not access_token or os.environ.get("PYTEST_CURRENT_TEST") or os.environ.get("LEAGUE_BUNDLE") == "0":
+        return False
+    now = time.monotonic()
+    with _sign_in_warm_lock:
+        if now - _sign_in_warmed.get(user_id, -1e9) < _SIGN_IN_WARM_SECONDS:
+            return False
+        _sign_in_warmed[user_id] = now
+        if len(_sign_in_warmed) > 2048:
+            for key in sorted(_sign_in_warmed, key=_sign_in_warmed.get)[:512]:
+                _sign_in_warmed.pop(key, None)
+
+    def _warm() -> None:
+        try:
+            rows, error = _fetch_saved_leagues_cached(config, access_token, user_id)
+            if error or not rows:
+                return
+            row = next((r for r in rows if r.get("is_default")), rows[0])
+            league_id = str(row.get("league_id") or "")
+            if not league_id or external_leagues.is_external_league_key(league_id):
+                return
+            league_bundle.kick(league_id)
+            league = sleeper.get_league(league_id)
+            if league:
+                league_prewarm.touch(league_id, league_value_settings.default_lens_for_league(league), PLAYERS_DB_PATH)
+        except Exception:
+            logger.debug("sign-in league warm failed", exc_info=True)
+
+    threading.Thread(target=_warm, name="dgm-signin-warm", daemon=True).start()
+    return True
+
+
 @app.get("/v1/me")
 def get_me(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     config = auth_supabase.get_supabase_config()
@@ -1853,6 +1906,7 @@ def get_me(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     if user_id:
         profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or ""))
     trial_ends_at = _active_trial_end({"trial_ends_at": profile.get("trial_ends_at")}) if profile.get("entitlement") != "free" else ""
+    _warm_default_league_on_sign_in(config, user_id, str(user.get("_access_token") or ""))
     return {
         "ok": True,
         "user": {
@@ -2873,6 +2927,7 @@ def _start_league_warmup(user_id: str, league_id: str, roster_id: Any) -> bool:
     progress; False (rate-limited, busy, Redis down) means nothing to wait
     for. Never raises."""
 
+    league_bundle.kick(league_id)  # the league's independent Sleeper reads, in parallel, ahead of the staged warm-up
     try:
         return bool(
             league_warmup.start_warmup(
@@ -2927,10 +2982,16 @@ def resolve_league_path_id(
     league_id: str,
     user: dict[str, Any] = Depends(require_user),
 ) -> str:
+    # Start the league's independent Sleeper reads (league, rosters, users, traded picks, per-week feeds) in parallel NOW, before the
+    # rollover check below spends its own round trip: the check and everything after it then find those reads cached or in flight.
+    if not external_leagues.is_external_league_key(league_id):
+        league_bundle.kick(league_id)
     resolved = _resolve_league_path_id_impl(league_id, user)
     # Any league-scoped request keeps the league in the pre-warm active set (debounced; one Redis write a minute per process).
     if resolved and not external_leagues.is_external_league_key(resolved):
         league_prewarm.note_activity(resolved)
+        if resolved != league_id:
+            league_bundle.kick(resolved)
     return resolved
 
 
@@ -19111,7 +19172,7 @@ def _league_waivers_payload(
                 for pid, pos in zip(valued["player_id"].astype(str), valued["position"].fillna("").astype(str))
             }
             bid_history = faab.build_bid_history(
-                [tx for week_no in range(1, current_week + 1) for tx in sleeper.get_transactions(league_id, week_no)],
+                [tx for txs in sleeper.get_transactions_for_weeks(league_id, range(1, current_week + 1)).values() for tx in txs],
                 position_by_player,
             )
         except Exception:

@@ -471,3 +471,35 @@ other reads compete for it); the fix for that is prewarm coverage and Redis head
 
 Mobile: no change needed. The app's react-query cache is persisted (24 h gcTime) and already paints the last-known Today on launch; there is no
 equivalent of the first-visit shell or the head-script early fetch on a native client.
+
+## Round 7 (2026-12-12): first open of an unwarmed league
+
+Method: `services.mobile_api_service` in-process (ASGI transport), LIVE Sleeper reads (public league 1325866097718620160, roster 3, about
+120 ms RTT from the dev box), throwaway copy of `data/`, throwaway in-memory-style Redis, Supabase stub, real `players.db` copy never
+opened for write. "Boot" = what `_lifespan` does before traffic. Every cell is a separate process with a fresh Redis, so "cold" is a league
+nobody opened recently.
+
+### Root causes (cold first call, boot already done)
+
+1. Each endpoint walked its upstream reads serially in its own request thread: league, user, rosters, users, traded picks, then ONE
+   transaction feed per week (14 serial round trips, 1.9 s on the waivers read) and one matchup feed per week. About 3-4 s of pure waiting.
+2. `nfl_schedule` (games.csv) had no single-flight: the first-paint reads (matchup, My Team, waivers, dashboard) each downloaded it at the
+   same moment (3 concurrent 0.5-0.9 s fetches) and nothing loaded it at boot.
+3. Boot warmed the player universe only; the season aggregate and the schedule were paid by the first requests after a deploy.
+4. Nothing started the league warm before the first league request: `/v1/me` (sent at app start) knew the account but warmed nothing.
+
+### Fixes
+
+- `modules/league_bundle.py`: one bounded (8 threads, process-wide) parallel fan-out of the independent reads, started from
+  `resolve_league_path_id` BEFORE the rollover check, from `/v1/me` (default league, with the governor-checked `league_prewarm.touch`) and
+  from league save. Same cached / single-flight / budget-aware calls the endpoints make, so outputs cannot change; debounced 45 s per
+  league; does nothing over the Sleeper soft threshold; per-week feeds only when nothing (not even a stale copy) is cached, so re-opening
+  a league never multiplies Sleeper calls. `LEAGUE_BUNDLE=0` turns it off.
+- `sleeper.get_transactions_for_weeks`: the serial season scan on the waivers path now overlaps (same results, same order).
+- `nfl_schedule._load_games_uncached`: one fetch at a time per process.
+- Boot: season aggregate, then player frame (that order: a rebuilt aggregate is part of the frame fingerprint), in parallel with the schedule.
+
+### Before / after (seconds, same league, same data; response hashes identical for waivers, my-team, dashboard, team-rankings, needs)
+
+See the PR description for the table. Not changed: the waiver board itself (1.0-1.4 s, cached + prewarmed by #2332) and the playoff-odds
+simulation behind it (not in the league prewarm steps on purpose: it is the most expensive step and #2325 made the loop CPU-bound by design).

@@ -2210,6 +2210,24 @@ def get_transactions(league_id: str, round_num: int) -> List[Dict[str, Any]]:
     return _get_transactions_cached(league_id, round_num, _live_league_cache_bucket())
 
 
+def get_transactions_for_weeks(league_id: str, weeks: Iterable[int]) -> Dict[int, List[Dict[str, Any]]]:
+    """``{week: get_transactions(league_id, week)}`` with the cache misses fetched concurrently.
+
+    A season scan (waiver bid history, every manager's moves) used to call ``get_transactions`` once per week in a loop: up to
+    18 serial Sleeper round trips (about 2 s) on a cold cache. Same per-week function, cache and results as the loop; only the
+    waiting overlaps. The caller's context (Sleeper budget priority / stale tracking) is carried into each task."""
+
+    week_list = list(dict.fromkeys(weeks))
+    if len(week_list) <= 1:
+        return {week: get_transactions(league_id, week) for week in week_list}
+    jobs = [(contextvars.copy_context(), week) for week in week_list]
+    with concurrent.futures.ThreadPoolExecutor(
+        max_workers=min(8, len(week_list)), thread_name_prefix="dgm-transactions"
+    ) as executor:
+        fetched = list(executor.map(lambda job: job[0].run(get_transactions, league_id, job[1]), jobs))
+    return dict(zip(week_list, fetched))
+
+
 def get_transactions_or_none(league_id: str, round_num: int) -> List[Dict[str, Any]] | None:
     """Like ``get_transactions`` but ``None`` when the feed could not be read.
 
