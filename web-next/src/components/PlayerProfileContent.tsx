@@ -11,6 +11,7 @@ import { type UsageProfile,
   type QuickViewStats,
   type RankedPlayer,
   type ScheduleResponse,
+  type RatingHistoryResponse,
 } from "@/lib/api";
 import { AwardsStrip, BioGrid, StatGroup, SubRatingRow } from "@/components/PlayerQuickView";
 import { PillRow } from "@/components/PillRow";
@@ -21,7 +22,8 @@ import { PlayerStatTiles } from "@/components/player/PlayerStatTiles";
 import { PlayerTrendLive } from "@/components/player/PlayerTrendLive";
 import { TapForWhy } from "@/components/ui/TapForWhy";
 import { PlayerBadge } from "@/components/ui/PlayerBadge";
-import { byeTile, last4Tile, nextGameTile, playerSections, ppgTile, primeWindowLabel, usageTile, type PlayerTile } from "@/lib/playerPage";
+import { byeTile, heroSubline, last4Tile, nextGameTile, peakRatingTile, playerSections, ppgTile, primeWindowLabel, usageTile, valueTile, workloadTile, type PlayerTile } from "@/lib/playerPage";
+import { tierTextLabel } from "@/lib/playerTier";
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
 import { HeadlineTiles } from "@/components/StatRows";
@@ -172,6 +174,7 @@ export function PlayerProfileContent({
   const [loadError, setLoadError] = useState(false);
   const [schedule, setSchedule] = useState<{ id: string; data: ScheduleResponse | null } | null>(null);
   const [tab, setTab] = useState<ProfileTab>(initialTab);
+  const [trendHistory, setTrendHistory] = useState<RatingHistoryResponse | null>(null);
   // Which player `detail`/`awards` actually belong to — compared against
   // player.player_id below to derive "still loading" without a second
   // setState call synchronously at the top of the effect (same
@@ -233,6 +236,13 @@ export function PlayerProfileContent({
   const usageRow = headline.find((row) => row.label !== "PPR PPG");
   const season = stats?.seasons[0] ?? null;
   const weeks = schedule?.id === player.player_id ? (schedule.data?.weeks ?? null) : null;
+  // The strip under the hero: value, workload, peak (this view has no trade price; the public page does). The season row follows.
+  const usageTrend = model?.usage_trend ?? null;
+  const strip: PlayerTile[] = [
+    valueTile(player.score ?? identity?.value_score ?? null),
+    workloadTile(usageTrend ? (usageTrend.direction === "up" ? "Rising" : "Easing") : player.opportunity_label),
+    peakRatingTile(trendHistory?.points ?? []),
+  ].filter((tile): tile is PlayerTile => tile !== null);
   const tiles: PlayerTile[] = [
     ppgTile({ value: ppgRow?.value, percentile: ppgRow?.percentile, position: stats?.position ?? position, season: season?.season ?? null }),
     usageTile(usageRow ? { label: usageRow.label, value: usageRow.value, percentile: usageRow.percentile, position: stats?.position ?? position } : null),
@@ -267,20 +277,12 @@ export function PlayerProfileContent({
             team={player.team || identity?.team || (loading ? "—" : "FA")}
             age={player.age ?? identity?.age ?? null}
             tier={player.tier}
-            sub={player.tier ? `${player.tier} tier` : null}
+            sub={heroSubline({ tierLabel: tierTextLabel(player.tier), overallRank: player.overall_rank })}
             rating={overallRating}
             positionRank={player.position_rank}
-            overallRank={player.overall_rank}
-            valueScore={player.score ?? identity?.value_score ?? null}
-            valueLabel="Value"
             wrapRing={(ring) => (
               <TapForWhy metric="ovr" variant="tile" spoken={`Player score ${overallRating}`}>
                 {ring}
-              </TapForWhy>
-            )}
-            wrapValue={(value) => (
-              <TapForWhy metric="value" variant="tile" spoken="Value">
-                <span className="flex flex-col items-end">{value}</span>
               </TapForWhy>
             )}
           >
@@ -295,12 +297,26 @@ export function PlayerProfileContent({
               {injury.label ? <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span> : null}
             </div>
           </PlayerHeroPanel>
-          <PlayerTrendLive playerId={player.player_id} name={name} currentRating={overallRating} />
+          <PlayerTrendLive playerId={player.player_id} name={name} currentRating={overallRating} onHistory={setTrendHistory} />
         </div>
 
         <div className="pp-rail">
+          <PlayerStatTiles
+            tiles={strip}
+            label="Value summary"
+            testId="player-value-strip"
+            wrapTile={(key, node) =>
+              key === "value" ? (
+                <TapForWhy metric="value" variant="tile" spoken="Value">
+                  {node}
+                </TapForWhy>
+              ) : (
+                node
+              )
+            }
+          />
           <PlayerStatTiles tiles={tiles} />
-          <div className="pqv-actions" data-testid="player-actions">
+          <div className="pqv-actions pp-order-5" data-testid="player-actions">
             <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" />
             <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
             <a
@@ -312,7 +328,7 @@ export function PlayerProfileContent({
           </div>
         </div>
 
-        <div className="pp-rows">
+        <div className="pp-rows pp-order-4">
           <div className="pqv-body">
             {loading ? (
               <SkeletonText label="player profile" lines={5} />

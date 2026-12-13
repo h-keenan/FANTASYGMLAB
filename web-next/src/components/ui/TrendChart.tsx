@@ -66,6 +66,8 @@ export interface TrendChartProps {
   /** The line / area tint (a token). Defaults to the accent; a rising-value chart passes the delta-up green. */
   lineColor?: string;
   pointColor?: (point: ChartPoint, ctx: { peak: ChartPoint | null; low: ChartPoint | null }) => string | undefined;
+  /** Annotations pinned to a real x / y on the plot (a data reset): a hollow amber ring and a short label, never a spike. */
+  markers?: readonly { x: number; y: number; label: string }[];
   testId?: string;
 }
 
@@ -89,7 +91,7 @@ function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
 }
 
 export function TrendChart(props: TrendChartProps) {
-  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 4, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId, lineColor = "var(--color-accent)" } = props;
+  const { points, band = null, name, unit = "", xNoun = "week", formatX = (x) => String(x), formatY = DEFAULT_FORMAT, variant = "full", includeZero = false, yPad = 0, clamp = null, yDomain = null, yTickCount = 4, xMax = null, invertY = false, smooth = true, emptyText, pointColor, testId, markers = [], lineColor = "var(--color-accent)" } = props;
   const compact = variant === "compact";
   const height = props.height ?? (compact ? 44 : 160);
   const pad = compact ? COMPACT_PAD : FULL_PAD;
@@ -211,6 +213,21 @@ export function TrendChart(props: TrendChartProps) {
                   <text key={`v${p.x}`} x={scales.x(p.x)} y={scales.y(p.y) - 10} textAnchor="middle" fontSize={11} fontWeight={700} fill="var(--color-text-primary)">{formatY(p.y)}</text>
                 ))
               : null}
+            {compact
+              ? null
+              : markers
+                  .filter((m) => m.x >= series.xDomain[0] && m.x <= series.xDomain[1])
+                  .map((m) => {
+                    const mx = scales.x(m.x);
+                    const my = scales.y(m.y);
+                    const flip = mx > scales.plot.right - 90;
+                    return (
+                      <g key={`m${m.x}`} data-testid="trend-marker">
+                        <circle cx={mx} cy={my} r={5} fill="none" stroke="var(--color-warning)" strokeWidth={2} />
+                        <text x={flip ? mx + 6 : mx - 6} y={my + 20} textAnchor={flip ? "end" : "start"} fontSize={12} fontWeight={700} fill="var(--color-warning)">{m.label}</text>
+                      </g>
+                    );
+                  })}
             {active ? <circle cx={active.x} cy={active.y} r={7} fill="none" stroke="var(--color-text-primary)" strokeWidth={2} /> : null}
             {hits.map((h) => (
               <circle

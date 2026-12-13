@@ -60,7 +60,13 @@ describe("public dynasty player page", () => {
     const hero = screen.getByTestId("player-hero");
     expect(within(hero).getByRole("img", { name: "87 overall rating" })).toBeInTheDocument();
     expect(within(hero).getByText("WR3")).toBeInTheDocument();
-    expect(within(hero).getByText("8,420")).toBeInTheDocument();
+    expect(hero).toHaveTextContent("#5 overall");
+    // value, trade gap and workload live in the stat strip under the hero
+    const strip = screen.getByTestId("player-stat-tiles");
+    expect(strip).toHaveTextContent("8,420");
+    expect(strip).toHaveTextContent("Value");
+    expect(within(strip).getByTestId("player-tile-delta")).toHaveAttribute("data-delta", "down");
+    expect(strip).toHaveTextContent("Rising");
 
     fetchBoard.mockImplementation(async (format: string) => board([p(), ...peers], format as "1qb"));
     const meta = await generateMetadata({ params: Promise.resolve({ slug: "jamarr-chase" }) });

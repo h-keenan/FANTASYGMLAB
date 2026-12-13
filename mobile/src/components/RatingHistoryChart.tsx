@@ -16,6 +16,11 @@ export function ratingChartPoints(points: readonly RatingHistoryPoint[]): ChartI
   return points.map((p) => ({ x: dayOf(p.date), y: p.rating, label: shortDate(p.date) })).filter((p) => Number.isFinite(p.x));
 }
 
+/** Chart annotations for data resets (a hollow ring and "Data reset", pinned at the neighbouring steady rating). */
+export function resetMarkers(resets: readonly { date: string; rating: number }[]): { x: number; y: number; label: string }[] {
+  return resets.map((r) => ({ x: dayOf(r.date), y: r.rating, label: 'Data reset' })).filter((m) => Number.isFinite(m.x));
+}
+
 /** Overall rating (0-99) over the real stored daily snapshots, drawn by the shared TrendChart. Tap a point for its date and value.
  * Web twin: web-next/src/components/RatingHistoryChart.tsx. */
 export default function RatingHistoryChart({ points }: { points: RatingHistoryPoint[] }) {

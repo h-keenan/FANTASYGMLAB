@@ -12,7 +12,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { Delta } from "@/components/ui/Delta";
 import { posAccentStyle } from "@/lib/playerPresentation";
 import { AppCta, SeoPageShell } from "@/components/seo/SeoChrome";
-import { playerSections, peakRatingTile, type PlayerTile } from "@/lib/playerPage";
+import { heroSubline, peakRatingTile, playerSections, valueTile, vsTradeTile, workloadTile, type PlayerTile } from "@/lib/playerPage";
 import { tierTextLabel } from "@/lib/playerTier";
 import { isPlayerPageIndexable, neighbors, playerDescription, playerFactEntries, trendLabel } from "@/lib/seo/content";
 import { webPageLd } from "@/lib/seo/jsonld";
@@ -81,12 +81,13 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
   const history = await fetchPublicRatingHistory(player.player_id);
 
   const trend = trendLabel(player.trend);
+  // The strip: value, vs trade price, workload, peak (each only from a real number; a missing one is simply absent).
   const tiles: PlayerTile[] = [
+    valueTile(player.score),
+    vsTradeTile(player.score, player.trade_score),
+    workloadTile(trend),
     peakRatingTile(history?.points ?? []),
-    player.age !== null ? { key: "age", label: "Age", value: String(player.age), sub: player.years_exp ? `${player.years_exp} NFL ${player.years_exp === 1 ? "year" : "years"}` : null, tone: "neutral" } : null,
-    trend ? { key: "trend", label: "Workload trend", value: trend[0].toUpperCase() + trend.slice(1), sub: "FantasyDesk usage signal", tone: trend === "rising" ? "good" : "neutral", glyph: trend === "rising" ? "up" : trend === "cooling" || trend === "fragile" || trend === "blocked" ? "down" : "flat" } : null,
-    tierTextLabel(player.tier) ? { key: "tier", label: "Tier", value: tierTextLabel(player.tier) as string, sub: `${names.upper} tier in the model`, tone: "neutral", tier: player.tier } : null,
-  ].filter((t): t is PlayerTile => t !== null).slice(0, 4);
+  ].filter((t): t is PlayerTile => t !== null);
 
   const sections = playerSections({
     tier: tierTextLabel(player.tier),
@@ -102,6 +103,16 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
         <li key={fact}>{fact}</li>
       ))}
     </ul>
+  );
+  const scoutingBody = (
+    <div className="flex flex-col gap-2">
+      {intro ? (
+        <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {intro}
+        </p>
+      ) : null}
+      {factList("scouting")}
+    </div>
   );
   const tradeBody = (
     <div className="flex flex-col gap-2">
@@ -165,9 +176,7 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
             tier={player.tier}
             rating={player.overall_rating}
             positionRank={player.position_rank}
-            overallRank={player.overall_rank}
-            valueScore={player.score}
-            sub={intro}
+            sub={heroSubline({ tierLabel: tierTextLabel(player.tier), yearsExp: player.years_exp, overallRank: player.overall_rank })}
           />
           <PlayerTrendCard
             points={history?.points ?? []}
@@ -179,19 +188,21 @@ export default async function DynastyPlayerPage({ params }: { params: Promise<{ 
         </div>
         <div className="pp-rail">
           <PlayerStatTiles tiles={tiles} label="Dynasty value summary" />
-          <AppCta
-            title={`What is ${player.name} worth to your team?`}
-            body="FantasyDesk values him for your league's settings and your roster, then tells you whether a trade offer or waiver move makes sense."
-            campaign="player_page"
-            content={slug}
-          />
+          <div className="pp-order-5">
+            <AppCta
+              title={`What is ${player.name} worth to your team?`}
+              body="FantasyDesk values him for your league's settings and your roster, then tells you whether a trade offer or waiver move makes sense."
+              campaign="player_page"
+              content={slug}
+            />
+          </div>
         </div>
-        <div className="pp-rows">
+        <div className="pp-rows pp-order-4">
           <PlayerSectionRows
             idPrefix="seo.player"
             sections={sections}
             open={["scouting"]}
-            bodies={{ scouting: factList("scouting"), contract: factList("contract"), trade: tradeBody }}
+            bodies={{ scouting: scoutingBody, contract: factList("contract"), trade: tradeBody }}
             extra={
               above || below ? (
                 <CompactModule

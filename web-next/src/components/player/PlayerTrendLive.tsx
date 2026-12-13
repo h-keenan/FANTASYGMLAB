@@ -8,7 +8,7 @@ import { api, type RatingHistoryResponse } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 
 /** The signed-in trend card: fetches the stored daily snapshots (GET /v1/players/{id}/rating-history, 365 days) once; the card slices 30 / 90 / 1Y itself. */
-export function PlayerTrendLive({ playerId, name, currentRating, bare = false, hideWhenUnavailable = false }: { playerId: string; name: string; currentRating?: number | null; bare?: boolean; hideWhenUnavailable?: boolean }) {
+export function PlayerTrendLive({ playerId, name, currentRating, bare = false, hideWhenUnavailable = false, onHistory }: { playerId: string; onHistory?: (history: RatingHistoryResponse | null) => void; name: string; currentRating?: number | null; bare?: boolean; hideWhenUnavailable?: boolean }) {
   const [state, setState] = useState<{ id: string; history: RatingHistoryResponse | null } | null>(null);
 
   useEffect(() => {
@@ -16,16 +16,22 @@ export function PlayerTrendLive({ playerId, name, currentRating, bare = false, h
     api
       .getPlayerRatingHistory(playerId, 365)
       .then((history) => {
-        if (!cancelled) setState({ id: playerId, history });
+        if (!cancelled) {
+          setState({ id: playerId, history });
+          onHistory?.(history);
+        }
       })
       .catch((error) => {
         bestEffort("player_trend")(error);
-        if (!cancelled) setState({ id: playerId, history: null });
+        if (!cancelled) {
+          setState({ id: playerId, history: null });
+          onHistory?.(null);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [playerId]);
+  }, [playerId]); // eslint-disable-line react-hooks/exhaustive-deps -- onHistory is a stable setter
 
   if (!state || state.id !== playerId) return <SkeletonBlock height={220} />;
   const { history } = state;

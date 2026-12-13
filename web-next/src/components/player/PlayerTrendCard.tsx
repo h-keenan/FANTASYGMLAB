@@ -6,7 +6,7 @@ import { PillRow } from "@/components/PillRow";
 import { Delta } from "@/components/ui/Delta";
 import { RatingHistoryChart } from "@/components/RatingHistoryChart";
 import type { RatingHistoryPoint } from "@/lib/api";
-import { defaultRange, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, type TrendRange } from "@/lib/playerPage";
+import { cleanTrend, defaultRange, monthDay, rangeLabel, sliceByRange, TREND_RANGES, trendCaption, trendDelta, trendHeadline, type TrendRange } from "@/lib/playerPage";
 
 /**
  * The value trend: the player's 0-99 rating over the REAL stored daily snapshots (the series behind
@@ -32,11 +32,18 @@ export function PlayerTrendCard({
   bare?: boolean;
 }) {
   const [picked, setPicked] = useState<TrendRange | null>(null);
-  const range = picked ?? defaultRange(points);
-  const slice = useMemo(() => sliceByRange(points, range), [points, range]);
-  const caption = trendCaption(points, range, status, firstDate);
+  // Data resets are annotated, never drawn as a spike: the line and the change use the cleaned series.
+  const cleaned = useMemo(() => cleanTrend(points), [points]);
+  const clean = cleaned.points;
+  const range = picked ?? defaultRange(clean);
+  const slice = useMemo(() => sliceByRange(clean, range), [clean, range]);
+  const caption = trendCaption(clean, range, status, firstDate);
   const delta = trendDelta(slice);
-  const latest = currentRating ?? points[points.length - 1]?.rating ?? null;
+  const latest = currentRating ?? clean[clean.length - 1]?.rating ?? null;
+  const read = trendHeadline(delta, latest);
+  // Resets that fall inside the chosen range (a blip before the first kept day still counts).
+  const inRange = new Set(sliceByRange([...clean, ...cleaned.resets], range).map((p) => p.date));
+  const shownResets = cleaned.resets.filter((r) => inRange.has(r.date));
 
   const body = (
     <>
@@ -47,17 +54,22 @@ export function PlayerTrendCard({
               Value trend
             </h2>
           )}
-          {caption.headline && delta ? (
-            <p className="text-title font-extrabold tabular-nums" data-testid="player-trend-delta" aria-label={caption.headline}>
-              <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`} />
-            </p>
+          {caption.headline && delta && read ? (
+            <>
+              <p className="text-title font-extrabold" data-testid="player-trend-headline">
+                {read.headline}
+              </p>
+              <p className="text-body-sm tabular-nums" style={{ color: "var(--color-text-secondary)" }} data-testid="player-trend-delta" aria-label={caption.headline}>
+                {delta.delta === 0 ? read.detail : <Delta value={delta.delta} label={`over ${delta.spanDays} day${delta.spanDays === 1 ? "" : "s"}`} />}
+              </p>
+            </>
           ) : latest != null ? (
             <p className="text-title font-extrabold tabular-nums" data-testid="player-trend-current">
               Rating {latest}
             </p>
           ) : null}
         </div>
-        {points.length >= 2 ? (
+        {clean.length >= 2 ? (
           <PillRow
             options={TREND_RANGES.map((days) => ({ label: rangeLabel(days), value: String(days) }))}
             active={String(range)}
@@ -68,17 +80,18 @@ export function PlayerTrendCard({
         ) : null}
       </div>
       {caption.chart ? (
-        <RatingHistoryChart points={slice as RatingHistoryPoint[]} lineColor={delta?.direction === "up" ? "var(--color-delta-up)" : delta?.direction === "down" ? "var(--color-delta-down)" : undefined} />
+        <RatingHistoryChart points={slice as RatingHistoryPoint[]} resets={shownResets.map((r) => ({ date: slice.length && r.date < slice[0].date ? slice[0].date : r.date, rating: r.rating }))} lineColor={delta?.direction === "up" ? "var(--color-delta-up)" : delta?.direction === "down" ? "var(--color-delta-down)" : undefined} />
       ) : null}
       <p className="text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="player-trend-note">
         {caption.note}
-        {!caption.chart && latest != null && caption.headline == null && points.length === 1 ? ` Latest rating ${latest}.` : ""}
+        {shownResets.length ? ` Data reset ${shownResets.map((r) => monthDay(r.date)).join(", ")}: ${shownResets.some((r) => r.kind === "step") ? "the rating was recalculated, so the line starts after it" : "that day is left out of the line"}.` : ""}
+        {!caption.chart && latest != null && caption.headline == null && clean.length === 1 ? ` Latest rating ${latest}.` : ""}
       </p>
     </>
   );
   if (bare) return <div className="flex flex-col gap-2" data-testid="player-trend">{body}</div>;
   return (
-    <section className="glass-surface flex flex-col gap-3 p-4" aria-label="Value trend" data-testid="player-trend">
+    <section className="glass-surface pp-order-3 flex flex-col gap-3 p-4" aria-label="Value trend" data-testid="player-trend">
       {body}
     </section>
   );
