@@ -29,6 +29,12 @@ const nextConfig: NextConfig = {
   // wants routes to be statically prerenderable up to a Suspense boundary,
   // which doesn't fit a page whose entire content depends on "am I signed
   // in," so every route is plain dynamic rendering instead.
+  // Player headshots (components/PlayerAvatar.tsx) go through the optimizer so a phone gets a few KB WebP instead of Sleeper's 23-110 KB
+  // JPEG. Only the headshot path is allowed; a month of edge/disk cache since a player's photo rarely changes.
+  images: {
+    remotePatterns: [{ protocol: "https", hostname: "sleepercdn.com", pathname: "/content/nfl/players/**" }],
+    minimumCacheTTL: 60 * 60 * 24 * 30,
+  },
   turbopack: {
     rules: {
       "*.css": {

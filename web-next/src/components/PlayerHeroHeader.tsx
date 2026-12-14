@@ -134,7 +134,7 @@ export function PlayerHeroHeader({
       <header className="pqv-hero">
         <div className="pqv-hero-avatar-col">
           <span className="pqv-avatar-glow">
-            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={88} fallbackLabel={heroInitials(name)} />
+            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={88} fallbackLabel={heroInitials(name)} eager />
           </span>
           {tier ? (
             <span

@@ -2492,6 +2492,11 @@ a {
   opacity: 0;
   animation: prestige-glow-in var(--glow-duration, 2.5s) ease-in-out infinite;
 }
+/* Scrolled out of view (set by PlayerAvatar's shared IntersectionObserver): stop ticking, resume where it left off. */
+.prestige-glow[data-offscreen]::before,
+.prestige-glow[data-offscreen]::after {
+  animation-play-state: paused;
+}
 @keyframes prestige-glow-out {
   0%, 100% {
     opacity: 1;
