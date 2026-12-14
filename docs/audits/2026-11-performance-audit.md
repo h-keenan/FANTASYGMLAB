@@ -503,3 +503,44 @@ nobody opened recently.
 
 See the PR description for the table. Not changed: the waiver board itself (1.0-1.4 s, cached + prewarmed by #2332) and the playoff-odds
 simulation behind it (not in the league prewarm steps on purpose: it is the most expensive step and #2325 made the loop CPU-bound by design).
+
+## Round 8 (2026-12-13): what the phone downloads and animates (web only)
+
+Method: production (https://app.fantasygmlab.com) and a local production build of the same code, one headless Chrome, iPhone 390x844 DPR 3,
+4x CPU, 1.6 Mbps / 150 ms RTT (CDP). Lighthouse 13 (simulated throttling) for a second opinion. Medians of 2 runs. Signed-in routes cannot be
+reached from the harness, so `/sample-league` stands in for the shell.
+
+### Findings
+
+- The shell is not the problem: about 330 KB gzip of JS per route (react-dom + Next are 115 KB of it), 20-29 chunks, no chart / date / icon
+  library on first load, supabase-js only through the auth context. `lib/api.ts` compiles to one 38 KB (10 KB gzip) chunk (220 KB is types and
+  comments), so splitting it per domain would save a few KB and touch 223 files: not done.
+- `/dynasty-rankings/<pos>` rendered 54 `<img>` with `loading="eager"` (the first 50 rows) and React 19 turned 51 of them into `<link rel=preload
+  as=image>` in `<head>`: about 1.5 MB of Sleeper JPEGs (23-110 KB each, drawn at 36 px) requested before the first script, on one shared
+  connection. The last JS chunk finished at 11.7 s on this profile (hydration, navigation, everything interactive).
+- The player page hero photo (opacity 0 until hydration confirms it loaded) is the LCP element; Sleeper's 100 KB JPEG made that 3.3 s.
+- 25 glowing avatars on the rankings page = 50 infinite compositor animations running all the time, most of them off screen.
+- Lighthouse reports a 5 s "unattributable" long task on `/` under simulated throttling; real Chrome with 4x CPU shows TBT 35 ms and no such task
+  (trace: nothing above 250 ms of script, GPU/raster tasks tiny), so it is a headless software-raster artifact, not a page cost.
+- Not changed: aurora layers (3 gradient layers + field + sweep, transform-only, no blur filters, 8 or fewer visible backdrop-filter elements on
+  every route measured). Cannot be measured without a real GPU; the glow change above is the part that can.
+
+### Fixes
+
+- `PlayerAvatar` requests headshots through `/_next/image` (WebP, width = circle x 3 rounded up to 64/96/128/256/384), `images.remotePatterns`
+  allows only `sleepercdn.com/content/nfl/players/**`, 30 day cache. Mobile and the shared `avatarFallback` twin are untouched.
+- Ranked list: 12 eager rows instead of 50; the hero avatar is eager with `fetchPriority=high`.
+- `prestige-glow` pauses while scrolled out of view (one shared IntersectionObserver).
+
+### Before / after (local production build, same machine, same throttle)
+
+| Route | metric | before | after |
+|---|---|---:|---:|
+| /dynasty-rankings/wr | head `<link rel=preload as=image>` | 51 | 16 |
+| | image KB on the wire | 1555 | 78 |
+| | last JS chunk done (ms) | 11700 | 4100 |
+| | LCP (ms) | 1612 | 1672 |
+| | running animations | 50 + 5 | 12 + 5 |
+| /dynasty-players/<slug> | LCP (ms) | 3300 | 3000 |
+| | image KB | 86 | 22 |
+| JS gzip KB, every route | | unchanged (+0.5 KB raw) | |

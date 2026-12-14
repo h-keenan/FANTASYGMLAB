@@ -39,6 +39,23 @@ export function optimizedHeadshotUrl(url: string, size: number): string {
   return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
 }
 
+// A ranked list can hold dozens of glowing avatars, each two infinite compositor animations (perf round 8: 50 running on the
+// rankings page). One shared observer marks the ones scrolled out of view so their glow stops ticking (CSS: `.prestige-glow[data-offscreen]`);
+// the look on screen is unchanged and an element resumes the moment it scrolls back in.
+let glowObserver: IntersectionObserver | null = null;
+
+function observeGlow(el: HTMLElement | null): (() => void) | void {
+  if (!el || typeof IntersectionObserver === "undefined") return;
+  glowObserver ??= new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) entry.target.removeAttribute("data-offscreen");
+      else entry.target.setAttribute("data-offscreen", "");
+    }
+  });
+  glowObserver.observe(el);
+  return () => glowObserver?.unobserve(el);
+}
+
 /** Initials font size as a share of the circle's inner width (the old px rule was size * 0.34 of the outer box). */
 export const INITIALS_FONT_CQW = 38;
 
@@ -136,7 +153,7 @@ export function PlayerAvatar({
   // static shadows, compositor-only); the avatar itself is unchanged.
   const wrap = (avatar: ReactElement) =>
     glowStyle ? (
-      <span className="prestige-glow" style={{ ...dimension, ...glowStyle }}>
+      <span className="prestige-glow" ref={observeGlow} style={{ ...dimension, ...glowStyle }}>
         {avatar}
       </span>
     ) : (

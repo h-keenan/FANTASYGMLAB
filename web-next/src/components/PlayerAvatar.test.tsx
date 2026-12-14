@@ -1,5 +1,5 @@
 import { fireEvent, render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { optimizedHeadshotUrl, PlayerAvatar } from "./PlayerAvatar";
 
@@ -20,6 +20,30 @@ describe("PlayerAvatar", () => {
     expect(optimizedHeadshotUrl(u, 112)).toContain("&w=384&");
     expect(optimizedHeadshotUrl(u, 400)).toContain("&w=384&");
     expect(optimizedHeadshotUrl("https://sleepercdn.com/images/team_logos/nfl/sf.png", 36)).toBe("https://sleepercdn.com/images/team_logos/nfl/sf.png");
+  });
+
+  it("watches a glowing avatar so an off-screen one can pause its glow", () => {
+    const observed: Element[] = [];
+    let callback: IntersectionObserverCallback = () => {};
+    class FakeObserver {
+      constructor(cb: IntersectionObserverCallback) {
+        callback = cb;
+      }
+      observe(el: Element) {
+        observed.push(el);
+      }
+      unobserve() {}
+      disconnect() {}
+    }
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    const { container } = render(<PlayerAvatar playerId="4046" tier="generational" size={36} />);
+    const glow = container.querySelector(".prestige-glow") as HTMLElement;
+    expect(observed).toContain(glow);
+    callback([{ target: glow, isIntersecting: false } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    expect(glow.hasAttribute("data-offscreen")).toBe(true);
+    callback([{ target: glow, isIntersecting: true } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+    expect(glow.hasAttribute("data-offscreen")).toBe(false);
+    vi.unstubAllGlobals();
   });
 
   it("asks for a big eager hero photo at high priority only", () => {

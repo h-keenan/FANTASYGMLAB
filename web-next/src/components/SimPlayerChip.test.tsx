@@ -9,7 +9,8 @@ describe("SimPlayerChip", () => {
     const { container } = render(
       <SimPlayerChip player={{ id: "4046", headshot_id: "4046", name: "Patrick Mahomes", pos: "QB", team: "KC", status: "out", out_weeks: 3 }} />,
     );
-    expect(container.querySelector("img")?.getAttribute("src")).toBe("https://sleepercdn.com/content/nfl/players/4046.jpg");
+    // The photo is requested through the image optimizer (PlayerAvatar.optimizedHeadshotUrl), the Sleeper original in `url`.
+    expect(container.querySelector("img")?.getAttribute("src")).toContain(`/_next/image?url=${encodeURIComponent("https://sleepercdn.com/content/nfl/players/4046.jpg")}&w=`);
     expect(screen.getByText("Patrick Mahomes")).toBeInTheDocument();
     expect(screen.getByText("KC")).toBeInTheDocument();
     expect(screen.getByTestId("player-injury-badge")).toBeInTheDocument();
