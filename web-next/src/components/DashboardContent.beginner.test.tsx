@@ -80,6 +80,7 @@ describe("DashboardContent for a beginner", () => {
 
   it("tells a beginner no move is needed when no row needs action", async () => {
     const quiet: DashboardResponse = { ...FIXTURE, items: [], entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 } };
+    vi.spyOn(api, "getLeagueWaivers").mockResolvedValue({ priority_adds: [], faab_enabled: true, waiver_board: null } as unknown as Awaited<ReturnType<typeof api.getLeagueWaivers>>);
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={quiet} />);
     await screen.findByText("No adds worth it");
     expandHelp();

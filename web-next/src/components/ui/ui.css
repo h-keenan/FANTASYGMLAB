@@ -7,7 +7,8 @@
   position: fixed;
   inset: 0;
   overscroll-behavior: contain; /* a scroll that hits the sheet's end never chains to the page */
-  z-index: 70; /* above the PQV modal (50) so a Sheet opened from it is visible */
+  z-index: 70; /* above the PQV modal (50) so a Sheet opened from it is visible; the page is isolated below it (.app-shell) */
+  isolation: isolate; /* the scrim and the surface composite together, as one layer above the page */
   display: flex;
   align-items: flex-end;
   justify-content: center;

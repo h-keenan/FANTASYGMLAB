@@ -305,3 +305,18 @@ test('the waiver row reads the Waiver Board: never "No adds worth it" while the 
   assert.equal(row.action?.playerId, 'cuff');
   assert.equal(buildTodayOverview(quiet({ waiver: { decision: null, bid: null, steal: null, board: null } })).rows[1].status, 'No adds worth it');
 });
+
+test('the waiver row never says "No adds worth it" before the waivers read answered, or when it failed', () => {
+  const none = { decision: null, bid: null, steal: null, board: null };
+  const pending = buildTodayOverview(quiet({ waiver: { ...none, readState: 'pending' as const } })).rows[1];
+  assert.equal(pending.status, 'Checking the waiver board');
+  assert.equal(pending.state, 'muted');
+  const failed = buildTodayOverview(quiet({ waiver: { ...none, readState: 'unavailable' as const } })).rows[1];
+  assert.equal(failed.status, 'Waiver board unavailable right now');
+  assert.equal(failed.state, 'muted');
+  // An answered read with nothing on the board is the one honest "no adds".
+  assert.equal(buildTodayOverview(quiet({ waiver: { ...none, readState: 'ready' as const } })).rows[1].status, 'No adds worth it');
+  // A best move wins over every read state.
+  const board = { playerId: 'cuff', name: 'Back Up', category: 'stashes' as const, text: 'Stash: add Back Up', summary: 's' };
+  assert.equal(buildTodayOverview(quiet({ waiver: { ...none, board, readState: 'pending' as const } })).rows[1].status, 'Stash: add Back Up');
+});

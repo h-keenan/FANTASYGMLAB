@@ -273,6 +273,8 @@ export interface OverviewWaiverInput {
   steal?: OverviewPlayer | null;
   /** lib/waiverBoard.ts boardTile: the Waiver Board's best item (any category); null / absent when the board is empty. */
   board?: BoardTile | null;
+  /** The waivers read behind the row: "pending" while it loads, "unavailable" when it failed; absent / "ready" once answered. */
+  readState?: "pending" | "ready" | "unavailable";
 }
 
 function waiverRow(input: OverviewWaiverInput): OverviewRow {
@@ -307,6 +309,9 @@ function waiverRow(input: OverviewWaiverInput): OverviewRow {
         action: NO_ACTION("Review", "waivers", { playerId: board.playerId }),
       });
     }
+    // Never say "no adds" before the board has answered, or when it could not be read: that is not the same fact.
+    if (input.readState === "pending") return row("waivers", "Waiver adds", "muted", "Checking the waiver board");
+    if (input.readState === "unavailable") return row("waivers", "Waiver adds", "muted", "Waiver board unavailable right now");
     return row("waivers", "Waiver adds", "ok", "No adds worth it");
   }
   const drop = input.decision.drop ?? null;

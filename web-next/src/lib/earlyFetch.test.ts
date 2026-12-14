@@ -70,6 +70,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.sessionStorage.clear();
   holder()[EARLY_FETCH_GLOBAL] = undefined;
   holder()[EARLY_FETCH_MORE_GLOBAL] = undefined;
   goto("/");
@@ -188,20 +189,47 @@ describe("early-fetch inline script", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("on / fires for the remembered league of the same user, and only then", () => {
-    fetchMock.mockResolvedValue(jsonResponse({}));
+  it("on / sends a returning user straight to the remembered league's Today (the island's own fast path, taken earlier)", () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { ...window.location, pathname: "/", search: "?utm_source=pwa&utm_medium=home_screen", hash: "", replace });
     seed(session());
-    goto("/");
     runScript();
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled(); // no remembered league: nothing to do
     window.localStorage.setItem("fgl.lastLeague.v1", JSON.stringify({ uid: "other", id: "L1", name: "x" }));
     runScript();
-    expect(fetchMock).not.toHaveBeenCalled();
-    window.localStorage.setItem("fgl.lastLeague.v1", JSON.stringify({ uid: "u1", id: "L1", name: "x" }));
+    expect(replace).not.toHaveBeenCalled(); // another user's hint is never used
+    window.localStorage.setItem("fgl.lastLeague.v1", JSON.stringify({ uid: "u1", id: "L 1", name: "My League" }));
     runScript();
-    expect(fetchMock).toHaveBeenCalledTimes(5);
-    expect(fetchMock.mock.calls[0][0]).toBe(DASH());
-    expect(holder()[EARLY_FETCH_GLOBAL]!.lid).toBe("L1");
+    expect(replace).toHaveBeenCalledWith("/dashboard/L%201?name=My%20League");
+    expect(fetchMock).not.toHaveBeenCalled(); // the dashboard document starts its own reads
+    runScript(); // a second try inside 15 s (a loop) does not redirect again
+    expect(replace).toHaveBeenCalledTimes(1);
+    window.sessionStorage.clear();
+  });
+
+  it("on / does not jump when something asks for another landing, but still starts the reads for the remembered league", () => {
+    const replace = vi.fn();
+    fetchMock.mockResolvedValue(jsonResponse({}));
+    seed(session());
+    window.localStorage.setItem("fgl.lastLeague.v1", JSON.stringify({ uid: "u1", id: "L1", name: "x" }));
+    for (const [search, held] of [
+      ["", "fd_pending_bridge_trade_v1"],
+      ["", "fd_protected_route_return_path"],
+      ["?billing=success", ""],
+      ["?ref=abc", ""],
+    ] as const) {
+      window.sessionStorage.clear();
+      window.localStorage.removeItem("fd_pending_bridge_trade_v1");
+      window.localStorage.removeItem("fd_protected_route_return_path");
+      if (held) window.localStorage.setItem(held, "x");
+      vi.stubGlobal("location", { ...window.location, pathname: "/", search, hash: "", replace });
+      fetchMock.mockClear();
+      runScript();
+      expect(replace).not.toHaveBeenCalled();
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(fetchMock.mock.calls[0][0]).toBe(DASH());
+      expect(holder()[EARLY_FETCH_GLOBAL]!.lid).toBe("L1");
+    }
   });
 
   it("does not fire on / for an auth callback", () => {

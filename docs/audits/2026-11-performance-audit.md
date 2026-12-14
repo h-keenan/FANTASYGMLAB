@@ -544,3 +544,45 @@ reached from the harness, so `/sample-league` stands in for the shell.
 | /dynasty-players/<slug> | LCP (ms) | 3300 | 3000 |
 | | image KB | 86 | 22 |
 | JS gzip KB, every route | | unchanged (+0.5 KB raw) | |
+## Round 9 (2026-12-13): signed-in cold start of Today (the owner's "initial load takes too long")
+
+Round 8 could only measure public routes. This round signed in (anonymous guest session through the app's own connect flow, public Sleeper
+league 1325866097718620160 saved as default) and measured production https://app.fantasygmlab.com in one headless Chrome: 390x844,
+4x CPU, 1.6 Mbps / 150 ms RTT, cache disabled (cold) or on (warm). Marks: first skeleton, Today's first real content (shell + hero tiles).
+
+Cold waterfall for the owner's entry, the bare site "/" (PWA `start_url`), signed in with a remembered league:
+
+| t (ms) | event |
+|---:|---|
+| 0-280 | HTML (skeleton is already in it; first paint ~700 with CSS) |
+| 285-2500 | the 20 shell chunks, ~220 KB gz, in parallel: the critical path (bandwidth bound) |
+| 666-1500 | first-paint reads (dashboard, league, rankings, matchup, needs) already in flight from the early-fetch script |
+| ~2700 | hydration; LandingAuthIsland redirects "/" to the league |
+| 2765-3620 | SECOND chunk wave: the dashboard route's own chunks (about 95 KB gz), discoverable only after the redirect |
+| 3688-3900 | third wave (3 small lazy chunks), then Today paints at ~3800 |
+
+Root cause: on "/" the redirect to Today waited for the landing bundle to download and hydrate, and only then did the browser learn which
+route chunks it needed. A direct /dashboard/<id> open paints at ~2900, so the redirect cost ~0.9 s on a phone.
+
+Fix: the inline early-fetch script (already reading the persisted session and `fgl.lastLeague.v1`) now does the island's own fast-path redirect
+itself (`location.replace`, same `?name=`), under the same conditions (same user, clean "/" with only utm_* params, no held trade bridge or
+return path) plus a 15 s sessionStorage loop guard; otherwise it keeps the old behavior (start the reads, let the island redirect).
+
+| Scenario (ms, 2 runs) | first skeleton | Today real content |
+|---|---:|---:|
+| "/" cold, before | 673 / 681 | 3784 / 3804 |
+| "/" cold, after | 592 / 644 | 2798 / 2879 |
+| "/" warm, before | 282 | 1003 |
+| "/" warm, after | 327 | 843 |
+| direct /dashboard/<id> cold (unchanged) | 648 | 2936 |
+
+("After" was measured on production by injecting the new script at head-parse time, since the change is not deployed yet.)
+
+Already fine, not changed: skeleton is in the server HTML; auth does not gate the reads (the stored session is read synchronously by the
+inline script and by supabase.ts' fast path); the API is same-origin (`/__api`), so there is no separate API connection to preconnect;
+the Supabase preconnect is already emitted. What remains is bandwidth: ~340 KB gz of JS at 1.6 Mbps is 1.7 s of pure transfer.
+
+Also fixed in this round (not performance): Today's overlay layering on iOS Safari (page content is now one isolated stacking context
+under all portaled overlays) and the Waiver adds tile saying "No adds worth it" with a best move on the board (the waivers read only ran
+when the dashboard queue named a lead add; it now always runs, and the row says "Checking the waiver board" / "Waiver board unavailable
+right now" until it can truthfully say "No adds").

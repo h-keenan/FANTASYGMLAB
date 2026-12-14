@@ -11,9 +11,11 @@
  *    nothing new anywhere and logs nothing. The access token only ever goes in an Authorization header to the configured API
  *    origin, exactly like lib/api.ts. It is never put in a URL and never stored on `window`: the global holds only the
  *    in-flight request (url, user id, league id, promise).
- *  - On "/" (a returning user opening the bare site, who is about to be redirected to their league) it fires for the league
- *    remembered in `fgl.lastLeague.v1` when that entry belongs to the same signed-in user, so the request is in flight while
- *    the bundle downloads and the redirect resolves. With no remembered league it does nothing.
+ *  - On a clean "/" (a returning user opening the bare site) with a league remembered in `fgl.lastLeague.v1` for the same signed-in
+ *    user and nothing asking for another landing, it sends the browser straight to that league's Today (location.replace, the
+ *    exact path LandingAuthIsland would reach after hydration: ~1 s earlier on a phone). Otherwise (query params, a held trade
+ *    bridge / return path, a redirect within the last 15 s) it fires the first-paint reads for that league so they are in flight
+ *    while the bundle downloads and the island's own redirect resolves. With no remembered league it does nothing.
  *  - It does not fire when there is no session, the stored token has < 120 s left (the same floor supabase.ts uses for its fast
  *    path, so an expiring token goes through the real client and its refresh), on any auth callback URL (OAuth / email-confirm /
  *    recovery, which the real client must parse first), or off the /dashboard/<league> route and "/".
@@ -49,6 +51,11 @@ export const EARLY_FETCH_MIN_TTL_SECONDS = 120;
 const LENS_STORAGE_KEY = "fgl.detectedLens.v1";
 /** Where the last-opened league is remembered (lib/lastLeagueHint.ts). */
 const LAST_LEAGUE_STORAGE_KEY = "fgl.lastLeague.v1";
+/** Keys that make the landing page route somewhere other than the last league (lib/tradeBridge.ts, lib/protectedRouteReturn.ts). */
+const PENDING_BRIDGE_STORAGE_KEY = "fd_pending_bridge_trade_v1";
+const PROTECTED_RETURN_STORAGE_KEY = "fd_protected_route_return_path";
+/** sessionStorage stamp of the last home jump (a redirect loop guard). */
+export const HOME_JUMP_GUARD_KEY = "fgl.homeJump.v1";
 
 export interface EarlyFetch {
   url: string;
@@ -73,7 +80,16 @@ export function buildEarlyFetchScript({ apiBase, storageKey }: { apiBase: string
     'if(typeof s.expires_at!=="number"||s.expires_at-Date.now()/1000<' + EARLY_FETCH_MIN_TTL_SECONDS + ")return;" +
     "var lid;if(m){lid=decodeURIComponent(m[1])}else{" +
     "var L=JSON.parse(localStorage.getItem(" + lit(LAST_LEAGUE_STORAGE_KEY) + ")||\"null\");" +
-    'if(!L||L.uid!==s.user.id||typeof L.id!=="string"||!L.id)return;lid=L.id}' +
+    'if(!L||L.uid!==s.user.id||typeof L.id!=="string"||!L.id)return;lid=L.id;' +
+    // Home jump: the same fast path LandingAuthIsland takes after hydration (remembered league of this user, nothing asking
+    // for a different landing), taken now. Skips downloading and hydrating the landing bundle and the dashboard route's
+    // second chunk wave. Only on a clean "/" (utm_* tracking params only, no hash), once per tab per 15 s (loop guard);
+    // anything else keeps the early reads below and the island's own redirect.
+    'var clean=!location.hash&&(!location.search||/^\\?(utm_[a-z_]+=[^&]*&?)+$/.test(location.search));' +
+    "var held=localStorage.getItem(" + lit(PENDING_BRIDGE_STORAGE_KEY) + ")||localStorage.getItem(" + lit(PROTECTED_RETURN_STORAGE_KEY) + ");" +
+    "var tried=+(sessionStorage.getItem(" + lit(HOME_JUMP_GUARD_KEY) + ")||0);" +
+    'if(clean&&!held&&Date.now()-tried>15000){sessionStorage.setItem(' + lit(HOME_JUMP_GUARD_KEY) + ',String(Date.now()));' +
+    'location.replace("/dashboard/"+encodeURIComponent(lid)+"?name="+encodeURIComponent(typeof L.name==="string"&&L.name?L.name:lid));return}}' +
     "var lens=\"Dynasty\";" +
     "try{var d=JSON.parse(localStorage.getItem(" + lit(LENS_STORAGE_KEY) + ")||\"null\");if(d&&d[lid]===\"Non-Dynasty\")lens=\"Non-Dynasty\"}catch(e){}" +
     'var url=' + lit(apiBase) + '+"/v1/leagues/"+encodeURIComponent(lid)+"/dashboard?lens="+encodeURIComponent(lens)+"&defer_trade_ideas=true";' +

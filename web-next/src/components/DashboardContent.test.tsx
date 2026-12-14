@@ -127,13 +127,14 @@ describe("DashboardContent", () => {
 
   it("a quiet week still shows the same six rows, all handled, with no red and nothing invented", async () => {
     matchupMock([]);
+    vi.spyOn(api, "getLeagueWaivers").mockResolvedValue({ priority_adds: [], faab_enabled: true, waiver_board: null } as unknown as Awaited<ReturnType<typeof api.getLeagueWaivers>>);
     vi.spyOn(api, "getMyTeamNeeds").mockRejectedValue(new Error("x"));
     vi.spyOn(api, "getTeamRankings").mockRejectedValue(new Error("x"));
     const data: DashboardResponse = { ...FIXTURE, items: [], entitlement: { is_premium: true, visible_count: 0, hidden_count: 0 }, this_week: { mode: "in_season", week: 10, rows: [], next_action: null } };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={data} />);
     expect(await screen.findByTestId("overview-lineup")).toHaveTextContent("All starters active");
     expect(rowKeys()).toEqual(ROW_KEYS);
-    expect(screen.getByTestId("overview-waivers")).toHaveTextContent("No adds worth it");
+    await waitFor(() => expect(screen.getByTestId("overview-waivers")).toHaveTextContent("No adds worth it"));
     expect(screen.getByTestId("overview-trades")).toHaveTextContent("Nothing worth sending");
     expect(await screen.findByText("No news on your players")).toBeInTheDocument();
     expect(screen.getByTestId("overview-nextWeek")).toHaveTextContent("0 byes in Wk");
@@ -253,6 +254,26 @@ describe("DashboardContent", () => {
     expect(row).toHaveTextContent("Bid $4–$7");
     expect(within(row).getByTestId("overview-primary")).toHaveTextContent("Claim");
     expect(within(row).getByTestId("overview-primary")).toHaveAttribute("href", expect.stringContaining("/waivers/abc?name=Dynasty+Overlords&playerId=w1"));
+  });
+
+  it("with no Priority Add the waiver tile shows the Waiver Board's best move (it used to say \"No adds worth it\")", async () => {
+    const board = { best_move: { player_id: "cuff", name: "Back Up", category: "stashes", add_drop: { add: { player_id: "cuff" }, drop: null } }, total: 2, counts: { upgrades: 0, streamers: 0, stashes: 2, block: 0, next_year: 0, dynasty_upside: 0, swap: 0 }, needs: 0, no_need: true };
+    const read = vi.spyOn(api, "getLeagueWaivers").mockResolvedValue({ priority_adds: [], faab_enabled: true, waiver_board: board } as unknown as Awaited<ReturnType<typeof api.getLeagueWaivers>>);
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [] }} />);
+    const row = await screen.findByTestId("overview-waivers");
+    // Until the read answers the row says so, never a false "no adds".
+    expect(row).not.toHaveTextContent("No adds worth it");
+    await waitFor(() => expect(screen.getByTestId("overview-waivers")).toHaveTextContent("Back Up"));
+    expect(screen.getByTestId("overview-waivers")).not.toHaveTextContent("No adds worth it");
+    expect(read).toHaveBeenCalledWith("abc", expect.any(String), 25);
+  });
+
+  it("with no Priority Add and an unreadable waivers read the tile says so instead of \"No adds worth it\"", async () => {
+    vi.spyOn(api, "getLeagueWaivers").mockRejectedValue(new Error("down"));
+    render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={{ ...FIXTURE, items: [] }} />);
+    const row = await screen.findByTestId("overview-waivers");
+    await waitFor(() => expect(screen.getByTestId("overview-waivers")).toHaveTextContent("Waiver board unavailable right now"));
+    expect(screen.getByTestId("overview-waivers")).not.toHaveTextContent("No adds worth it");
   });
 
   it("the waiver tile does not flip between the first Dashboard pass and the full pass (waiver_opportunity vs top_priority)", async () => {
