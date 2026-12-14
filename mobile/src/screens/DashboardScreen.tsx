@@ -271,12 +271,14 @@ export default function DashboardScreen({ route, navigation }: Props) {
     enabled: !isRestoring && firstPaintDone,
   });
 
-  // The cut for Today's lead waiver add (the add -> drop pair); shares the waivers cache the quick view reads.
+  // The waivers read behind Today's "Waiver adds" row: the cut for the lead add (the add -> drop pair), the steal and the Waiver
+  // Board's best move. Read whenever Today is live, not only when the queue names a lead add (with no Priority Add the board is
+  // the only source of a best move); shares the waivers cache the quick view reads. Web twin: lib/useWaiverCut.ts.
   const waiverLead = waiverLeadId(dashboardQuery.data?.items ?? []);
   const waiversQuery = useQuery({
     queryKey: queryKeys.waivers(leagueId),
     queryFn: () => api.getLeagueWaivers(leagueId),
-    enabled: !isRestoring && firstPaintDone && waiverLead != null,
+    enabled: !isRestoring && firstPaintDone,
   });
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
@@ -489,7 +491,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       openSlots: matchup?.open_slots?.length ?? 0,
       roster: matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board) },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: false, tradeWindow: dashboardData?.trade_window },
     news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
     nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },

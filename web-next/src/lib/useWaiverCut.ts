@@ -6,26 +6,35 @@ import { api, type WaiversResponse } from "@/lib/api";
 import { waiverCutFor, waiverLeadId, type DecisionItem } from "@/lib/decisionQueue";
 
 /**
- * The waivers read for Today's lead waiver add: the cut it suggests (the add -> drop pair) and the claim guidance (the bid
- * or priority line). One small read, only when the queue names a waiver add; failing just leaves the row without them.
- * Mobile twin: the waivers query in DashboardScreen.
+ * The waivers read behind Today's "Waiver adds" row: the cut for the lead add (the add -> drop pair), the claim guidance (the
+ * bid or priority line), the instant-add steal and the Waiver Board's best move. Read whenever Today is live, NOT only when the
+ * dashboard queue names a lead add: with no Priority Add the board is the only place a best move can come from, and skipping
+ * the read made the row say "No adds worth it" while the board (#2329) had one. `state` lets the row say "checking" or
+ * "unavailable" instead of that false "no adds". Mobile twin: the waivers query in DashboardScreen.
  */
+export type WaiverReadState = "pending" | "ready" | "unavailable";
+
 export function useWaiverCut(leagueId: string, lens: string, enabled: boolean, items: ReadonlyArray<DecisionItem>) {
   const addId = enabled ? waiverLeadId(items) : null;
-  const [loaded, setLoaded] = useState<{ addId: string; waivers: WaiversResponse } | null>(null);
+  const key = `${leagueId}|${lens}`;
+  const [loaded, setLoaded] = useState<{ key: string; waivers: WaiversResponse | null } | null>(null);
   useEffect(() => {
-    if (!addId) return;
+    if (!enabled) return;
     let cancelled = false;
     api
       .getLeagueWaivers(leagueId, lens, 25)
       .then((waivers) => {
-        if (!cancelled) setLoaded({ addId, waivers });
+        if (!cancelled) setLoaded({ key, waivers });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!cancelled) setLoaded({ key, waivers: null });
+      });
     return () => {
       cancelled = true;
     };
-  }, [leagueId, lens, addId]);
-  const waivers = addId && loaded?.addId === addId ? loaded.waivers : null;
-  return { cut: waiverCutFor(waivers, addId), waivers };
+  }, [enabled, leagueId, lens, key]);
+  const settled = enabled && loaded?.key === key ? loaded : null;
+  const waivers = settled?.waivers ?? null;
+  const state: WaiverReadState = !enabled ? "ready" : !settled ? "pending" : waivers ? "ready" : "unavailable";
+  return { cut: waiverCutFor(waivers, addId), waivers, state };
 }

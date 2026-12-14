@@ -152,7 +152,7 @@ export function waiverLeadId(items: ReadonlyArray<DecisionItem>): string | null 
 /** The suggested cut for the add `addId` (the Today waiver row's lead player), as a DecisionPlayer; null when there is none. */
 export function waiverCutFor(waivers: WaiverCutSource | null | undefined, addId: string | null | undefined): { addId: string; drop: DecisionPlayer } | null {
   if (!waivers || !addId) return null;
-  const drop = waivers.priority_adds.find((p) => p.player_id === addId)?.drop_suggestion?.drop;
+  const drop = (waivers.priority_adds ?? []).find((p) => p.player_id === addId)?.drop_suggestion?.drop;
   if (!drop) return null;
   return {
     addId,

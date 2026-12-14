@@ -5167,6 +5167,16 @@ main > header:has(> h1.sr-only:only-child) {
 .app-shell {
   overflow-x: clip;
 }
+/* Layering root (the "tiles drew over the team sheet" bug, iOS Safari): a page's content lives in ONE isolated stacking context, so
+   however many layers its animated / backdrop-filter / transformed tiles get promoted to (WebKit orders a late-promoted layer by
+   paint order, not by z-index, across contexts), the page composites as a single layer that sits below every overlay portaled
+   to <body> (sheets 70, dialogs 90, toasts 100; lib/overlayStack.ts OVERLAY_Z). The header and its dropdowns stay outside it
+   (their popovers must still cover the dock). Nothing in a page may use a z-index at or above the sheet layer:
+   overlayLayering.test.ts guards both. */
+.app-shell main,
+.today-shell {
+  isolation: isolate;
+}
 
 /* Phone shell header (ShellHeader): the one standard page header under the shell flag. */
 .shell-header {
