@@ -320,3 +320,9 @@ test('the waiver row never says "No adds worth it" before the waivers read answe
   const board = { playerId: 'cuff', name: 'Back Up', category: 'stashes' as const, text: 'Stash: add Back Up', summary: 's' };
   assert.equal(buildTodayOverview(quiet({ waiver: { ...none, board, readState: 'pending' as const } })).rows[1].status, 'Stash: add Back Up');
 });
+
+test('a partial waivers answer (no priority_adds) reads as no adds instead of crashing', () => {
+  const partial = {} as unknown as Parameters<typeof waiverStealFor>[0];
+  assert.equal(waiverStealFor(partial), null);
+  assert.equal(waiverBidLine(partial as unknown as Parameters<typeof waiverBidLine>[0], 'x'), null);
+});

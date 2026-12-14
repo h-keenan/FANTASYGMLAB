@@ -229,7 +229,7 @@ export interface WaiverBidSource {
 /** "Bid $4–$7" for a FAAB league, "Claim by waiver priority" otherwise; null when the add has no guidance. */
 export function waiverBidLine(waivers: WaiverBidSource | null | undefined, addId: string | null | undefined): string | null {
   if (!waivers || !addId) return null;
-  const add = waivers.priority_adds.find((p) => p.player_id === addId);
+  const add = (waivers.priority_adds ?? []).find((p) => p.player_id === addId); // a partial or empty answer reads as no adds, never a crash
   if (!add) return null;
   const f = add.faab;
   if (f && f.applicable !== false && waivers.faab_enabled !== false && f.dollars_known && f.high_bid > 0) {
@@ -257,7 +257,7 @@ export interface WaiverStealSource {
  * The server decides (`steal_available`, modules/waivers_logic.free_agent_urgency); this only picks the first one, and
  * never one that is not actually a free agent. */
 export function waiverStealFor(waivers: WaiverStealSource | null | undefined): OverviewPlayer | null {
-  const hit = waivers?.priority_adds.find((p) => p.steal_available === true && p.acquisition === "free_agent_now" && p.name);
+  const hit = (waivers?.priority_adds ?? []).find((p) => p.steal_available === true && p.acquisition === "free_agent_now" && p.name);
   return hit ? { id: hit.player_id, name: hit.name as string, position: hit.position ?? null, team: hit.team ?? null, tier: hit.tier ?? null } : null;
 }
 
