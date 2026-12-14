@@ -2,7 +2,7 @@
 
 import { useCallback, useState, type CSSProperties, type ReactElement } from "react";
 
-import { pickAvatarSource } from "@/lib/avatarFallback";
+import { pickAvatarSource, SLEEPER_HEADSHOT_BASE } from "@/lib/avatarFallback";
 import { positionColorVar } from "@/lib/playerPresentation";
 import { resolvePlayerTier, tierGlowIntensity, type TierGlowIntensity } from "@/lib/playerTier";
 
@@ -25,6 +25,19 @@ const GLOW_STYLE_BY_INTENSITY: Record<Exclude<TierGlowIntensity, null>, { min: s
   medium: { min: "3px", max: "11px", duration: "2.3s" },
   subtle: { min: "2px", max: "7px", duration: "2.8s" },
 };
+
+// Sleeper serves every headshot as a 23-110 KB JPEG (about 350 px) whatever size it is drawn at: a 50-row ranked list pulled ~4 MB and
+// starved the JS chunks of bandwidth on a phone (perf round 8). The photo is requested through Next's image optimizer instead, sized
+// to the circle at up to 3x density (a 36 px row asks for 128 px WebP, a few KB). The optimizer only fetches the one allow-listed
+// Sleeper path (next.config.ts images.remotePatterns); a photo Sleeper does not have still fails and falls through to the monogram.
+const HEADSHOT_WIDTHS = [64, 96, 128, 256, 384];
+
+export function optimizedHeadshotUrl(url: string, size: number): string {
+  if (!url.startsWith(`${SLEEPER_HEADSHOT_BASE}/`)) return url;
+  const want = Math.ceil(size * 3);
+  const width = HEADSHOT_WIDTHS.find((w) => w >= want) ?? HEADSHOT_WIDTHS[HEADSHOT_WIDTHS.length - 1];
+  return `/_next/image?url=${encodeURIComponent(url)}&w=${width}&q=75`;
+}
 
 /** Initials font size as a share of the circle's inner width (the old px rule was size * 0.34 of the outer box). */
 export const INITIALS_FONT_CQW = 38;
@@ -165,11 +178,14 @@ export function PlayerAvatar({
     );
   }
 
+  const imgSrc = source.kind === "headshot" ? optimizedHeadshotUrl(source.url, size) : source.url;
   return wrap(
     // eslint-disable-next-line @next/next/no-img-element
     <img
       ref={imgRef}
-      src={source.url}
+      src={imgSrc}
+      // A big hero photo is usually the page's LCP element: ask for it ahead of the list photos.
+      fetchPriority={eager && size >= 80 ? "high" : undefined}
       alt=""
       title={title}
       // Sleeper serves a ~350 px photo for every avatar (20-40 KB) even in a
@@ -179,9 +195,9 @@ export function PlayerAvatar({
       // so deferring the load shifts nothing.
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === source.url ? 1 : 0 }}
+      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === imgSrc ? 1 : 0 }}
       className="shrink-0"
-      onLoad={() => setLoadedKey(source.url)}
+      onLoad={() => setLoadedKey(imgSrc)}
       onError={() => setFailed({ id: playerId, keys: [...failedKeys, source.key] })}
     />,
   );

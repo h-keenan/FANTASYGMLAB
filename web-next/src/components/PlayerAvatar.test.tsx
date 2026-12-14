@@ -1,12 +1,34 @@
 import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { PlayerAvatar } from "./PlayerAvatar";
+import { optimizedHeadshotUrl, PlayerAvatar } from "./PlayerAvatar";
 
 // The headshot <img> has alt="" (decorative — the player's name is always
 // shown as real text elsewhere in the row), which removes it from the
 // accessibility tree, so these query the DOM directly rather than by role.
 describe("PlayerAvatar", () => {
+  it("requests the headshot through the image optimizer, sized to the circle at 3x", () => {
+    const { container } = render(<PlayerAvatar playerId="4046" size={36} />);
+    const src = container.querySelector("img")?.getAttribute("src") ?? "";
+    expect(src).toBe(`/_next/image?url=${encodeURIComponent("https://sleepercdn.com/content/nfl/players/4046.jpg")}&w=128&q=75`);
+  });
+
+  it("picks the smallest allowed width, capped at 384, and leaves other hosts alone", () => {
+    const u = "https://sleepercdn.com/content/nfl/players/1.jpg";
+    expect(optimizedHeadshotUrl(u, 20)).toContain("&w=64&");
+    expect(optimizedHeadshotUrl(u, 28)).toContain("&w=96&");
+    expect(optimizedHeadshotUrl(u, 112)).toContain("&w=384&");
+    expect(optimizedHeadshotUrl(u, 400)).toContain("&w=384&");
+    expect(optimizedHeadshotUrl("https://sleepercdn.com/images/team_logos/nfl/sf.png", 36)).toBe("https://sleepercdn.com/images/team_logos/nfl/sf.png");
+  });
+
+  it("asks for a big eager hero photo at high priority only", () => {
+    const hero = render(<PlayerAvatar playerId="4046" size={88} eager />).container.querySelector("img");
+    expect(hero?.getAttribute("fetchpriority")).toBe("high");
+    const row = render(<PlayerAvatar playerId="4046" size={36} eager />).container.querySelector("img");
+    expect(row?.getAttribute("fetchpriority")).toBeNull();
+  });
+
   it("titles the ring with the resolved tier's semantic label", () => {
     const { container } = render(<PlayerAvatar playerId="4046" tier="generational" />);
 

@@ -27,6 +27,14 @@ describe("RankingsBoard", () => {
     expect(Array.from(container.querySelectorAll("img")).every((img) => img.getAttribute("loading") === "eager")).toBe(true);
   });
 
+  it("only the first rows load their photo now; the rest wait until scrolled near", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => mk(String(i + 1), i + 1, 9000 - i, "Elite"));
+    const { container } = render(<RankingsBoard tiers={groupTiers(rows)} otherLabel="Superflex" positionUpper="WR" />);
+    const imgs = Array.from(container.querySelectorAll("img"));
+    expect(imgs.filter((img) => img.getAttribute("loading") === "eager")).toHaveLength(12);
+    expect(imgs.filter((img) => img.getAttribute("loading") === "lazy")).toHaveLength(18);
+  });
+
   it("expands on tap, shows the other format and age curve, and fetches the sparkline only then", async () => {
     const fetchSpy = vi.fn(async () => ({ ok: true, json: async () => ({ status: "ok", points: [{ date: "2026-10-01", rating: 90 }, { date: "2026-12-01", rating: 93 }] }) }));
     vi.stubGlobal("fetch", fetchSpy);

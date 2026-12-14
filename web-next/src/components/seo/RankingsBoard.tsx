@@ -17,7 +17,7 @@ import type { PublicRatingHistory } from "@/lib/seo/publicValues";
 import { PLAYER_PATH } from "@/lib/seo/site";
 
 /** The first rows are above or near the fold on every phone: their photos load now so no circle sits empty. */
-const EAGER_ROWS = 50;
+const EAGER_ROWS = 12;
 
 const fmt = (n: number) => n.toLocaleString("en-US");
 const historyCache = new Map<string, PublicRatingHistory | null>();
