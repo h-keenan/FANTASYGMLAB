@@ -220,6 +220,8 @@ def _plain_player(p: Any) -> Any:
 def _digest_recap(rc: dict[str, Any]) -> dict[str, Any]:
     """A recap without its display-only fields (see ``GameState.digest``)."""
     out = dict(rc)
+    out.pop("moves", None)  # the user's moves and rival lines: derived display text
+    out.pop("rival", None)
     out.pop("awards", None)  # phase 2: the week's awards (kept in ``state.awards``) and the pre-week win chance below
     g = rc.get("your_game")
     if isinstance(g, dict):

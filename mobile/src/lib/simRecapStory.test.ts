@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapOutcome, simRecapHeroModel, simRecapPageKeys, simRecapProj, simRecapPageTitle, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions } from './simRecapStory.ts';
+import { simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapOutcome, simRecapHeroModel, simRecapMoveLines, simRecapPageKeys, simRecapProj, simRecapPageTitle, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions } from './simRecapStory.ts';
 
 const p = (id: string, name: string, pos: string) => ({ id, name, pos, projection: 10 });
 const st = (slot: string, player: ReturnType<typeof p> | null, pts: number, flag: string | null = null) => ({ slot, player, pts, flag });
@@ -94,4 +94,10 @@ test('result hero: one chip (outcome, margin, context), favourites line only wit
   assert.equal(simRecapHeroModel({ ...recap, your_game: { result: 'bye', starters: [] } }, '9'), null);
   assert.equal(simRecapPageTitle('result', recap).title, 'Week 4 Recap');
   assert.equal(simRecapPageTitle('result', recap).subtitle, null);
+});
+
+test('rival and Your moves lines: rival first, blanks skipped, empty without them', () => {
+  assert.deepEqual(simRecapMoveLines(recap), []);
+  const lines = simRecapMoveLines({ ...recap, rival: { team_id: '7', name: 'Rats', reason: 'most_played', text: 'Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.' }, moves: [{ kind: 'pickup', text: 'Your Week 3 pickup Q. Moore scored 25.0 in your lineup.' }, { kind: 'trade', text: '  ' }] });
+  assert.deepEqual(lines, ['Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.', 'Your Week 3 pickup Q. Moore scored 25.0 in your lineup.']);
 });

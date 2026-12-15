@@ -34,6 +34,7 @@ from modules.sim.game_ai import (
 )
 from modules.sim.game_ai_depth import ai_waiver_claims, depth_adds
 from modules.sim.game_draft import draft_recap
+from modules.sim import game_moves
 from modules.sim.game_eval import Evaluator, team_params
 from modules.sim.game_posture import update_posture
 from modules.sim.game_scoring import PlayerWeek, ScoringModel, get_model
@@ -886,6 +887,13 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
 
         awards = week_awards(games=games, scores=scores, lineups=lineups, pts=pts, ranks_before=ranks_before, optimal_of=optimal_of,
                              brief=lambda pid: _brief(snap, pid, state.view_no), name_of=lambda tid: snap.team(tid).name)
+    if kind in ("regular", "playoff"):  # display only (out of the digest): the user's own moves paying off, and the rival when he is the opponent
+        moves = game_moves.your_moves(snap, state, W, pts, your_game)
+        if moves:
+            recap["moves"] = moves
+        rival = game_moves.rival_line(game_moves.rival_of(snap, state), your_game)
+        if rival:
+            recap["rival"] = rival
     if awards:
         recap["awards"] = awards  # the week's awards ride with its recap (and, below, into the state's accumulating history)
     em.emit(W, "engine", "week_advanced", week=W, next_week=W + 1, recap=recap, **({"awards": awards} if awards else {}))
