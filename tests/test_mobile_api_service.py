@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -238,7 +239,12 @@ def test_warm_players_cache_at_startup_loads_the_players_db_outside_tests(monkey
     monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
     monkeypatch.delenv("DYNASTYGM_TEST_MODE", raising=False)
 
-    with patch("modules.rankings.load_players", return_value=pd.DataFrame({"player_id": ["1"]})) as mock_load:
+    # The warm also reads the season aggregate and the NFL schedule; keep them off the network and the repo's data/ files.
+    with (
+        patch("modules.sleeper.get_season_player_stats"),
+        patch("modules.nfl_schedule.load_games"),
+        patch("modules.rankings.load_players", return_value=pd.DataFrame({"player_id": ["1"]})) as mock_load,
+    ):
         mobile_api_service._warm_players_cache_at_startup()
 
     mock_load.assert_called_once_with(mobile_api_service.PLAYERS_DB_PATH)
@@ -251,14 +257,26 @@ def test_warm_players_cache_at_startup_does_not_block_past_its_timeout(monkeypat
     monkeypatch.delenv("DYNASTYGM_TEST_MODE", raising=False)
     monkeypatch.setattr(mobile_api_service, "_PLAYERS_CACHE_WARM_TIMEOUT_S", 0.05)
 
+    load_finished = threading.Event()
+
     def slow_load(_db_path):
         time.sleep(2)
+        load_finished.set()
         return pd.DataFrame({"player_id": ["1"]})
 
     started = time.perf_counter()
-    with patch("modules.rankings.load_players", side_effect=slow_load):
+    # ROOT CAUSE of "test rewrote the committed data/players.db" teardown errors: the warm thread outlives this call, and if
+    # the patch is gone by the time it reaches rankings.load_players it loads (and reconciles/writes back) the REAL
+    # data/players.db. The season aggregate / schedule loads are patched so they cannot delay it past the patch either, and
+    # the patches stay active until the background load has finished.
+    with (
+        patch("modules.sleeper.get_season_player_stats"),
+        patch("modules.nfl_schedule.load_games"),
+        patch("modules.rankings.load_players", side_effect=slow_load),
+    ):
         mobile_api_service._warm_players_cache_at_startup()
-    elapsed = time.perf_counter() - started
+        elapsed = time.perf_counter() - started
+        assert load_finished.wait(timeout=30)
 
     # Returns promptly once its own short timeout fires, rather than
     # waiting the full 2s for the (still-running-in-the-background) load.
