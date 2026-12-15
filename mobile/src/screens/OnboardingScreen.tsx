@@ -29,6 +29,7 @@ import type { ExperienceLevelValue } from '../lib/api';
 import { EXPERIENCE_LEVEL_OPTIONS, PLAIN_COPY } from '../lib/experienceCopy';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { experienceBucket, trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
@@ -250,15 +251,15 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
   const onSkip = () => {
     if (isReplay) {
-      if (navigation.canGoBack()) navigation.goBack();
+      leaveOnboarding(navigation, { isReplay: true });
       return;
     }
     trackOnboarding('skipped', { step: STEP_KEYS[index], step_index: index });
     // First-run paywall-after-connect (2026-11): "Decide later" / "Skip" leaves
     // the intro in ONE tap (level stays unanswered: beginner-lite help).
     // The trial offer now comes AFTER the first league connects (HomeScreen).
-    completeOnboarding();
-    if (navigation.canGoBack()) navigation.goBack();
+    // Always names a destination (Home) so the tap never looks dead; see lib/onboardingExit.
+    leaveOnboarding(navigation, { isReplay: false, complete: completeOnboarding });
   };
 
   // Saves the level as soon as the first step is answered,
@@ -274,12 +275,11 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
   const onFinish = () => {
     if (isReplay) {
-      if (navigation.canGoBack()) navigation.goBack();
+      leaveOnboarding(navigation, { isReplay: true });
       return;
     }
     // The trial offer now comes AFTER the first league connects (HomeScreen).
-    completeOnboardingViaGetStarted();
-    if (!isFirstRun && navigation.canGoBack()) navigation.goBack();
+    leaveOnboarding(navigation, { isReplay: false, complete: completeOnboardingViaGetStarted });
   };
 
   const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
