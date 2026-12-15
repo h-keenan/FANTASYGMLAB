@@ -243,7 +243,7 @@ export default function TodayOverview({
               {big(r)}
             </View>
             {r.reason ? (
-              <AppText style={[styles.reason, { marginTop: 'auto' }]} numberOfLines={1} testID="overview-reason">
+              <AppText style={[styles.reason, { marginTop: 'auto' }]} numberOfLines={2} testID="overview-reason">
                 {r.reason}
               </AppText>
             ) : null}
@@ -277,7 +277,7 @@ export default function TodayOverview({
               ) : null}
             </View>
             <View style={styles.bottomRow}>
-              <AppText style={[styles.reason, { flex: 1 }]} numberOfLines={1} testID="overview-reason">
+              <AppText style={[styles.reason, { flex: 1 }]} numberOfLines={2} testID="overview-reason">
                 {r.reason ?? r.status}
               </AppText>
               {inline}
@@ -365,7 +365,7 @@ export default function TodayOverview({
     tiles.push(
       <Tile
         key={r.key}
-        kicker={r.key === 'waivers' ? 'Waiver add' : r.label}
+        kicker={r.key === 'waivers' && r.label === 'Waiver adds' ? 'Waiver add' : r.label}
         state={r.state}
         span={slot.span}
         quiet={isQuietRow(r)}

@@ -309,6 +309,27 @@ def candidate_availability(row) -> tuple[bool, float, str]:
     return out_now, float(cls.p_play), label
 
 
+# A "steal" claims he is starter-level, so it needs real production: this season's points per game at or above
+# a position floor (about a startable flex-level scorer), over at least STEAL_MIN_GAMES games. No ppg on the
+# row means no evidence, so no steal (the add can still rank as an ordinary Add).
+STEAL_MIN_GAMES = 2
+STEAL_MIN_PPG = {"QB": 12.0, "RB": 7.0, "WR": 7.0, "TE": 5.0, "K": 6.0}
+STEAL_MIN_PPG_DEFAULT = 6.0
+
+
+def steal_has_production(row) -> bool:
+    """True when the candidate's actual season scoring backs a "starter-level" claim."""
+
+    ppg = _row_number(row, "ppg")
+    if ppg is None:
+        return False
+    games = _row_number(row, "games_played")
+    if games is not None and games < STEAL_MIN_GAMES:
+        return False
+    pos = _safe_text(row.get("position")).strip().upper()
+    return ppg >= STEAL_MIN_PPG.get(pos, STEAL_MIN_PPG_DEFAULT)
+
+
 def free_agent_urgency(row, *, starter_level: bool, injury_cover: bool) -> tuple[int, bool]:
     """``(urgency_points, steal_available)`` for one candidate.
 
@@ -317,7 +338,7 @@ def free_agent_urgency(row, *, starter_level: bool, injury_cover: bool) -> tuple
     or is a bigger upgrade, by the lineup model), cover for a hurt starter,
     Sleeper's trending adds, and a game still ahead this week so he can start.
     ``steal_available`` is the strongest read: starter-level AND can start
-    this week. The points only reorder otherwise-comparable adds."""
+    this week AND real season production (``steal_has_production``). The points only reorder otherwise-comparable adds."""
 
     if _safe_text(row.get("acquisition")) != acquisition_status.FREE_AGENT_NOW:
         return 0, False
@@ -327,7 +348,7 @@ def free_agent_urgency(row, *, starter_level: bool, injury_cover: bool) -> tuple
     points += 2 if injury_cover else 0
     points += 1 if bool(row.get("sleeper_trending_add")) else 0
     points += 1 if can_start else 0
-    return points, bool(starter_level and can_start)
+    return points, bool(starter_level and can_start and steal_has_production(row))
 
 
 def waiver_recommendation(row, position_rank: int) -> tuple[str, str, str, str]:

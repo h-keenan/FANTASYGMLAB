@@ -256,6 +256,17 @@ export interface WaiverStealSource {
 /** A starter-level free agent that can be added right now (instant add, game still ahead this week), else null.
  * The server decides (`steal_available`, modules/waivers_logic.free_agent_urgency); this only picks the first one, and
  * never one that is not actually a free agent. */
+/** The server's verdict on one priority add (`recommendation_label`: Add / Stash / Watch), null when unknown. The tile's label and button follow it. */
+export type WaiverVerdict = "Add" | "Stash" | "Watch";
+export function waiverVerdictFor(
+  waivers: { priority_adds?: ReadonlyArray<{ player_id: string; recommendation_label?: string | null }> } | null | undefined,
+  addId: string | null | undefined,
+): WaiverVerdict | null {
+  if (!waivers || !addId) return null;
+  const label = (waivers.priority_adds ?? []).find((p) => p.player_id === addId)?.recommendation_label?.trim().toLowerCase();
+  return label === "add" ? "Add" : label === "stash" ? "Stash" : label === "watch" ? "Watch" : null;
+}
+
 export function waiverStealFor(waivers: WaiverStealSource | null | undefined): OverviewPlayer | null {
   const hit = (waivers?.priority_adds ?? []).find((p) => p.steal_available === true && p.acquisition === "free_agent_now" && p.name);
   return hit ? { id: hit.player_id, name: hit.name as string, position: hit.position ?? null, team: hit.team ?? null, tier: hit.tier ?? null } : null;
@@ -269,6 +280,8 @@ export interface OverviewWaiverInput {
   decision: Pick<Decision, "players" | "drop" | "title"> & Partial<Pick<Decision, "summary">> | null;
   /** waiverBidLine for the lead add; null when unknown. */
   bid: string | null;
+  /** waiverVerdictFor the lead add: Add -> "Claim", Stash -> "Stash", Watch -> "View". Null / absent = unknown: the queue's own add ("Claim"). */
+  verdict?: WaiverVerdict | null;
   /** waiverStealFor: a starter-level free agent who can be added now (no bid); null / absent when there is none. */
   steal?: OverviewPlayer | null;
   /** lib/waiverBoard.ts boardTile: the Waiver Board's best item (any category); null / absent when the board is empty. */
@@ -315,14 +328,18 @@ function waiverRow(input: OverviewWaiverInput): OverviewRow {
     return row("waivers", "Waiver adds", "ok", "No adds worth it");
   }
   const drop = input.decision.drop ?? null;
-  return row("waivers", "Waiver adds", "act", `Add ${lead.name}${drop ? `, drop ${drop.name}` : ""}`, {
+  // The label and the button say what the verdict says: a Stash is not an "Add ... Claim" (Herbert, "elite value, no roster need").
+  const verdict = input.verdict ?? null;
+  const verb = verdict === "Stash" ? "Stash" : verdict === "Watch" ? "Watch" : "Add";
+  const cta = verdict === "Stash" ? "Stash" : verdict === "Watch" ? "View" : "Claim";
+  return row("waivers", verdict === "Stash" ? "Waiver stash" : verdict === "Watch" ? "Waiver watch" : "Waiver adds", verdict === "Watch" ? "muted" : "act", `${verb} ${lead.name}${verb === "Add" && drop ? `, drop ${drop.name}` : ""}`, {
     note: input.bid,
     chip: input.bid,
     caption: [lead.position, lead.team].filter(Boolean).join(" · ") || null,
     reason: input.decision.summary?.trim() || null,
     players: [toPlayer(lead)],
-    drop: drop ? toPlayer(drop) : null,
-    action: NO_ACTION("Claim", "waivers", { playerId: lead.id }),
+    drop: verb === "Add" && drop ? toPlayer(drop) : null,
+    action: NO_ACTION(cta, "waivers", { playerId: lead.id }),
     details: adds.slice(1).map((p) => ({ text: `Also: add ${p.name}`, player: toPlayer(p), swap: null })),
   });
 }

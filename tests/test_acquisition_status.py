@@ -119,12 +119,13 @@ def _wire(rows):
     return df
 
 
-def _cand(pid, acquisition, *, score=100.0, trending=False, can_start=True, cover=""):
+def _cand(pid, acquisition, *, score=100.0, trending=False, can_start=True, cover="", ppg=11.0):
     return {
         "player_id": pid, "name": pid, "position": "RB", "team": "KC", "dynasty_score": score,
         "acquisition": acquisition, "acquisition_can_start_this_week": can_start and acquisition == acq.FREE_AGENT_NOW,
         "sleeper_trending_add": trending, "injury_cover_for": cover, "status": "Active", "active": True,
         "waiver_actionable": True, "workload_trend": "", "value_score": score,
+        "ppg": ppg, "games_played": 10,
     }
 
 
@@ -163,3 +164,19 @@ def test_boost_weighs_several_factors_not_one_rule():
 def test_boost_does_not_lift_a_free_agent_who_fills_no_need():
     ranked = _rank([_cand("F", acq.FREE_AGENT_NOW, score=10)], needed=("WR",))
     assert ranked.empty or not bool(ranked["steal_available"].iloc[0])
+
+
+def test_low_production_free_agent_is_never_a_steal():
+    """A free agent who fills the need but has scored ~2 points all season is not "starter-level"."""
+    ranked = _rank([_cand("CJ", acq.FREE_AGENT_NOW, ppg=0.3), _cand("real", acq.FREE_AGENT_NOW, ppg=11.0)])
+    steal = dict(zip(ranked["player_id"], ranked["steal_available"]))
+    assert steal["real"] is True
+    assert steal.get("CJ", False) is False
+
+
+def test_steal_needs_real_ppg_and_games():
+    base = {"position": "WR"}
+    assert waivers_logic.steal_has_production({**base, "ppg": 9.0, "games_played": 8})
+    assert not waivers_logic.steal_has_production({**base, "ppg": 0.3, "games_played": 8})
+    assert not waivers_logic.steal_has_production({**base, "ppg": 20.0, "games_played": 1})
+    assert not waivers_logic.steal_has_production(base)

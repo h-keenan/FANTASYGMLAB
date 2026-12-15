@@ -229,7 +229,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             <BigFigure r={r} />
           </span>
           {r.reason ? (
-            <span className="mt-auto truncate text-sm" style={TEXT_SECONDARY} data-testid="overview-reason">
+            <span className="mt-auto line-clamp-2 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">
               {r.reason}
             </span>
           ) : null}
@@ -259,7 +259,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             ) : null}
           </span>
           <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
-            <span className="truncate text-sm" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
+            <span className="line-clamp-2 min-w-0 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
             {action}
           </span>
         </>
@@ -413,7 +413,7 @@ export function TodayOverview({
             out.push(
               <Tile
                 key={r.key}
-                kicker={r.key === "waivers" ? "Waiver add" : r.label}
+                kicker={r.key === "waivers" && r.label === "Waiver adds" ? "Waiver add" : r.label}
                 state={r.state}
                 span={slot.span}
                 quiet={isQuietRow(r)}
