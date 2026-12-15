@@ -64,9 +64,9 @@ export function TeamSheetFrame({
 }) {
   return (
     <div className="flex flex-col gap-4 pr-1">
-      <header className="flex items-center gap-3 pr-10">
-        {logo}
-        <div className="flex min-w-0 flex-col gap-1">
+      <header className="flex items-start gap-3 pr-10">
+        <div className="shrink-0" data-testid="team-sheet-logo">{logo}</div>
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
           <p className="text-lg font-extrabold break-words" id={nameId} data-testid={nameTestId}>{name}</p>
           <div className="flex flex-wrap items-center gap-2">
             {tag}

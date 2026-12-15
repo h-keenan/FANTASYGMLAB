@@ -76,6 +76,18 @@ describe("Desk team sheet", () => {
     expect(screen.getByText("Hurt Guy")).toBeTruthy();
   });
 
+  it("keeps the avatar a fixed, non-shrinking column beside the title and badges (no overlap at 320px)", async () => {
+    await mount(pro);
+    await screen.findByText("Power #1");
+    const logo = screen.getByTestId("team-sheet-logo");
+    expect(logo.className).toContain("shrink-0");
+    const header = logo.parentElement as HTMLElement;
+    expect(header.className).toContain("items-start");
+    const copy = screen.getByTestId("team-sheet-name").parentElement as HTMLElement;
+    expect(copy.className).toContain("min-w-0");
+    expect(copy.className).toContain("flex-1");
+  });
+
   it("lists the roster and past seasons", async () => {
     await mount(pro);
     fireEvent.click(await screen.findByRole("tab", { name: "Roster" }));

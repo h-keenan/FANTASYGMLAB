@@ -33,4 +33,14 @@ describe("footer pill glass", () => {
     const g = globals.indexOf(".ui-sheet.gm-orb-sheet {");
     expect(globals.slice(g, globals.indexOf("}", g))).toContain("var(--sheet-glass-bg)");
   });
+  it("the hand-built pop-up modal (.pqv-modal: team sheet, PQV) uses the same opaque sheet token in every theme", () => {
+    const globals = readFileSync(path.resolve(__dirname, "../../app/globals.css"), "utf8");
+    const start = globals.indexOf(".pqv-modal {");
+    expect(globals.slice(start, globals.indexOf("}", start))).toContain("var(--sheet-glass-bg)");
+    // No theme override may put a see-through fill back on it.
+    for (const m of globals.matchAll(/[^{}]*\.pqv-modal\s*\{[^}]*\}/g)) {
+      const bg = /background:([^;]+);/.exec(m[0])?.[1] ?? "";
+      for (const a of bg.matchAll(/rgba\([^)]*,\s*([\d.]+)\)/g)) expect(Number(a[1]), m[0]).toBeGreaterThanOrEqual(0.99);
+    }
+  });
 });
