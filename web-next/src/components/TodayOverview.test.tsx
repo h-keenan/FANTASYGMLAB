@@ -92,6 +92,26 @@ describe("Today bento tiles", () => {
   });
 });
 
+describe("waiver tile verdict and reason", () => {
+  const herbert = { title: "Add", summary: "Elite value on the wire, but no roster need today", players: [{ id: "h1", name: "Justin Herbert", position: "QB", team: "LAC", tier: null, injuryStatus: null, note: null, stat: null }], drop: null };
+  it.each([
+    ["Stash", "Stash", "Waiver stash"],
+    ["Watch", "View", "Waiver watch"],
+    ["Add", "Claim", "Waiver add"],
+  ] as const)("a %s verdict gets the %s button, never Claim for a Stash", (verdict, button, status) => {
+    render(<TodayOverview overview={buildTodayOverview(input({ waiver: { decision: herbert, bid: null, verdict } }))} {...props} />);
+    const tile = screen.getByTestId("overview-waivers");
+    expect(within(tile).getByTestId("overview-primary")).toHaveTextContent(button);
+    expect(tile).toHaveTextContent(status);
+  });
+  it("wraps the one-line reason to two lines instead of an ellipsis", () => {
+    render(<TodayOverview overview={buildTodayOverview(input({ waiver: { decision: herbert, bid: null, verdict: "Stash" } }))} {...props} />);
+    const reason = within(screen.getByTestId("overview-waivers")).getByTestId("overview-reason");
+    expect(reason.className).toContain("line-clamp-2");
+    expect(reason.className).not.toContain("truncate");
+  });
+});
+
 describe("Today tiles never clip and never say a thing twice", () => {
   const swap = {
     key: "swap-1",

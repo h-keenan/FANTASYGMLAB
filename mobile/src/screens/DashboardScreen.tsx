@@ -38,7 +38,7 @@ import TodayMatchupCard from '../components/TodayMatchupCard';
 import TodayOverview from '../components/TodayOverview';
 import { useRosterAlerts } from '../lib/useRosterAlerts';
 import { boardTile } from '../lib/waiverBoard';
-import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor } from '../lib/todayOverview';
+import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor, waiverVerdictFor } from '../lib/todayOverview';
 import WeeklyMatchupCard from '../components/WeeklyMatchupCard';
 import { buildTeamStatusMatchup, buildTeamStatusOdds, buildTeamStatusStanding } from '../lib/teamStatus';
 import { bestTradeIdea, todayMatchupMove, todayTradeIdea } from '../lib/todayView';
@@ -491,7 +491,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       openSlots: matchup?.open_slots?.length ?? 0,
       roster: matchup?.my_team?.starters ?? null,
     },
-    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
+    waiver: { decision: waiverDecision, bid: waiverBidLine(waiversQuery.data, waiverDecision?.players[0]?.id), verdict: waiverVerdictFor(waiversQuery.data, waiverDecision?.players[0]?.id), steal: waiverStealFor(waiversQuery.data), board: boardTile(waiversQuery.data?.waiver_board), readState: waiversQuery.data ? 'ready' : waiversQuery.isError ? 'unavailable' : 'pending' },
     trade: { idea: deadlinePassed ? null : idea, ideasLoading: false, tradeWindow: dashboardData?.trade_window },
     news: { items: rosterAlerts.items, unavailableReason: rosterAlerts.loading ? 'Reading your news' : rosterAlerts.unavailable, nowMs: Date.now() },
     nextWeek: { currentWeek: dashboardData?.this_week?.week ?? dashboardData?.trade_window?.current_week ?? null, byes: byeEntries(watchItems) },
