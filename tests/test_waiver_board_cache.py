@@ -6,13 +6,14 @@ from __future__ import annotations
 
 import contextlib
 import json
+from datetime import date
 from pathlib import Path
 from unittest.mock import patch
 
 import pandas as pd
 import pytest
 
-from modules import league_prewarm, prewarm_governor, redis_cache, waiver_board_cache
+from modules import league_prewarm, prewarm_governor, redis_cache, season_clock, waiver_board_cache
 from services import mobile_api_service as svc
 from tests import test_waiver_board as tw
 from tests.test_mobile_api_service import (
@@ -42,6 +43,10 @@ def test_board_output_is_identical_to_the_pre_cache_golden(name):
 
 @pytest.mark.parametrize("name,kwargs", [("endpoint", {}), ("endpoint_full_roster", {"full_roster": True})])
 def test_endpoint_board_is_identical_to_the_pre_cache_golden_cold_and_cached(monkeypatch, name, kwargs):
+    # The board's lineup points are summed over the weeks left in the season, so the golden is only valid for the
+    # calendar day it was generated on (NFL week 14). Pin the offline season clock; it otherwise rolls to week 15
+    # on Tuesday 2026-12-15 and every value changes by the one-week-shorter horizon.
+    monkeypatch.setattr(season_clock, "_clock_today", lambda now=None: date(2026, 12, 14))
     first = _get_waivers_for_drop_tests(monkeypatch, **kwargs).json()["waiver_board"]
     again = _get_waivers_for_drop_tests(monkeypatch, **kwargs).json()["waiver_board"]  # served from the cache
     assert _roundtrip(first) == GOLDEN[name]
