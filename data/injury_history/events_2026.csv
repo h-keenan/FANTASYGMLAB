@@ -1319,3 +1319,17 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-14T14:46:50Z,2026,14,12483,LV,WR,Active,Questionable,Concussion,,,sleeper_live
 2026-12-14T14:46:50Z,2026,14,7090,NYG,WR,Active,Questionable,Knee,,,sleeper_live
 2026-12-14T14:46:50Z,2026,14,9484,GB,TE,Active,Out,Knee,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,10219,JAX,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,12490,JAX,RB,Active,,,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,13289,PIT,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,13423,PIT,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,13491,PIT,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,13554,JAX,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,2216,SF,WR,Active,Questionable,Achilles,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,4033,LAC,TE,Active,Questionable,Shoulder,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,5872,SF,WR,Active,Questionable,Shoulder,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,6012,PIT,RB,Active,Out,Ankle,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,6451,CHI,TE,Active,Out,Knee,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,7021,PIT,RB,Active,,,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,7523,JAX,QB,Active,Questionable,Concussion,,,sleeper_live
+2026-12-15T11:55:28Z,2026,15,7527,SF,QB,Active,Questionable,Ankle,,,sleeper_live
