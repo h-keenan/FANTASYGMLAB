@@ -70,9 +70,9 @@ export default function LoginScreen() {
     void hasPassedAgeGate().then(setAgeVerified);
   }, []);
 
-  useEffect(() => {
-    if (google.error) setError(google.error);
-  }, [google.error]);
+  // Google's error clears itself on retry; show it without a stale copy lingering.
+  const shownError = error ?? google.error;
+  const [appleBusy, setAppleBusy] = useState(false);
 
   const submit = async () => {
     setError(null);
@@ -111,11 +111,20 @@ export default function LoginScreen() {
   };
 
   const onApplePress = async () => {
+    if (appleBusy) return;
     setError(null);
     setNotice(null);
-    const result = await signInWithApple();
-    trackUse('auth', 'sign_in_apple', { props: { result: result.error ? 'error' : 'ok' } });
-    if (result.error) setError(result.error);
+    setAppleBusy(true);
+    try {
+      const result = await signInWithApple();
+      trackUse('auth', 'sign_in_apple', { props: { result: result.error ? 'error' : 'ok' } });
+      if (result.error) setError(result.error);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Apple sign-in failed. Try again, or use email.');
+    } finally {
+      // Cancel returns no error and no session: the button is usable again.
+      setAppleBusy(false);
+    }
   };
 
   if (ageVerified === null) {
@@ -151,7 +160,7 @@ export default function LoginScreen() {
                 : 'Choose a password to create your account'}
         </AppText>
 
-        {error ? <AppText style={styles.error}>{error}</AppText> : null}
+        {shownError ? <AppText style={styles.error}>{shownError}</AppText> : null}
         {notice || sessionEnded ? <AppText style={styles.notice}>{notice ?? SESSION_ENDED_NOTICE}</AppText> : null}
 
         {resetMode ? (
@@ -191,7 +200,10 @@ export default function LoginScreen() {
             {google.available ? (
               <Button
                 label="Continue with Google"
-                onPress={() => void google.signIn()}
+                onPress={() => {
+                  setError(null);
+                  void google.signIn();
+                }}
                 disabled={!google.ready}
                 loading={google.submitting}
                 style={styles.socialButton}

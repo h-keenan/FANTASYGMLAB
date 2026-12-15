@@ -8,29 +8,38 @@ import { discovery as googleDiscovery } from 'expo-auth-session/providers/google
 import { supabase } from './supabase';
 import { env } from './env';
 import { exchangeIdToken, type GuestLinkFailure } from './guestConversion';
+import {
+  googleAndroidRedirect,
+  googleConfigured,
+  googleIosRedirect,
+  pickGoogleClientId,
+  type GooglePlatform,
+} from './googleAuthConfig';
 
 WebBrowser.maybeCompleteAuthSession();
 
-function resolveClientId(): string {
-  return (
-    Platform.select({
-      ios: env.googleIosClientId,
-      android: env.googleAndroidClientId,
-      default: env.googleWebClientId,
-    }) || env.googleWebClientId
-  );
+const ANDROID_PACKAGE = 'com.fantasygmlab.app';
+const platform: GooglePlatform = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+const clientIds = { ios: env.googleIosClientId, android: env.googleAndroidClientId, web: env.googleWebClientId };
+
+function resolveRedirectUri(clientId: string): string {
+  if (platform === 'ios') return googleIosRedirect(clientId) ?? AuthSession.makeRedirectUri({ scheme: 'fantasygmlab' });
+  if (platform === 'android') return googleAndroidRedirect(ANDROID_PACKAGE);
+  return AuthSession.makeRedirectUri({ scheme: 'fantasygmlab' });
 }
 
 /**
- * Google sign-in -> Supabase native token exchange (signInWithIdToken),
- * requesting an id_token directly from Google's own OAuth endpoint via
- * expo-auth-session (no separate native Google SDK/prebuild dependency).
- * `available` is false — and the button should stay hidden — until a real
- * Google Cloud OAuth client id exists; see mobile/.env.example.
+ * Google sign-in -> Supabase native token exchange (signInWithIdToken).
+ * Authorization-code flow with PKCE against Google's own OAuth endpoint via
+ * expo-auth-session (what Google requires for iOS/Android clients), then the
+ * returned id_token goes to Supabase. `available` is false, and the button
+ * stays hidden, until a real client id exists; see mobile/.env.example.
+ * Cancel (closing the sheet) is not an error: no message, no stuck spinner,
+ * and the button is immediately usable again.
  */
 export function useGoogleSignIn(opts: { linkGuest?: boolean } = {}) {
-  const clientId = resolveClientId();
-  const available = Boolean(clientId);
+  const clientId = pickGoogleClientId(platform, clientIds);
+  const available = googleConfigured(platform, clientIds);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [failure, setFailure] = useState<GuestLinkFailure | null>(null);
@@ -39,49 +48,73 @@ export function useGoogleSignIn(opts: { linkGuest?: boolean } = {}) {
   useEffect(() => {
     let cancelled = false;
     const rawNonce = Crypto.randomUUID();
-    Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce).then((hashedNonce) => {
-      if (!cancelled) setNonce({ raw: rawNonce, hashed: hashedNonce });
-    });
+    Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, rawNonce)
+      .then((hashedNonce) => {
+        if (!cancelled) setNonce({ raw: rawNonce, hashed: hashedNonce });
+      })
+      .catch(() => {
+        if (!cancelled) setError('Google sign-in is unavailable right now. Use email instead.');
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const redirectUri = AuthSession.makeRedirectUri({ scheme: 'fantasygmlab' });
+  const redirectUri = resolveRedirectUri(clientId);
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: clientId || 'unset',
       scopes: ['openid', 'profile', 'email'],
       redirectUri,
-      responseType: AuthSession.ResponseType.IdToken,
-      usePKCE: false,
+      responseType: AuthSession.ResponseType.Code,
+      usePKCE: true,
       extraParams: nonce ? { nonce: nonce.hashed } : {},
     },
     googleDiscovery,
   );
 
   useEffect(() => {
-    if (response?.type !== 'success') {
-      if (response?.type === 'error') {
-        setError(response.error?.message ?? 'Google sign-in failed.');
-      }
+    if (!response) return;
+    if (response.type === 'cancel' || response.type === 'dismiss') {
+      // The person backed out: not an error, just let them try again.
+      setSubmitting(false);
       return;
     }
-    const idToken = response.params.id_token;
-    if (!idToken) {
-      setError("Google didn't return an identity token.");
+    if (response.type === 'error') {
+      setSubmitting(false);
+      setError(response.error?.message ?? 'Google sign-in failed. Try again, or use email.');
+      return;
+    }
+    if (response.type !== 'success') {
+      setSubmitting(false);
+      return;
+    }
+    const code = response.params.code;
+    if (!code || !request?.codeVerifier) {
+      setSubmitting(false);
+      setError("Google didn't complete sign-in. Try again, or use email.");
       return;
     }
     setSubmitting(true);
-    exchangeIdToken(supabase.auth, {
-      provider: 'google',
-      token: idToken,
-      nonce: nonce?.raw,
-      linkGuest: Boolean(opts.linkGuest),
-    })
+    AuthSession.exchangeCodeAsync(
+      { clientId, code, redirectUri, extraParams: { code_verifier: request.codeVerifier } },
+      googleDiscovery,
+    )
+      .then((tokens) => {
+        if (!tokens.idToken) throw new Error("Google didn't return an identity token.");
+        return exchangeIdToken(supabase.auth, {
+          provider: 'google',
+          token: tokens.idToken,
+          nonce: nonce?.raw,
+          linkGuest: Boolean(opts.linkGuest),
+        });
+      })
       .then((result) => {
         setError(result.error);
         setFailure(result.failure ?? null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Google sign-in failed. Try again, or use email.');
       })
       .finally(() => setSubmitting(false));
     // Only the response identity should re-trigger this exchange.
@@ -89,9 +122,15 @@ export function useGoogleSignIn(opts: { linkGuest?: boolean } = {}) {
   }, [response]);
 
   const signIn = async () => {
+    if (submitting) return;
     setError(null);
     setFailure(null);
-    await promptAsync();
+    try {
+      await promptAsync();
+    } catch (err) {
+      setSubmitting(false);
+      setError(err instanceof Error ? err.message : 'Could not open Google sign-in. Try again, or use email.');
+    }
   };
 
   return { available, ready: Boolean(request) && Boolean(nonce), submitting, error, failure, signIn };

@@ -46,6 +46,7 @@ import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion';
+import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
@@ -138,14 +139,14 @@ export default function PaywallScreen({ navigation, route }: Props) {
     refreshAfterPlanChange(); // the webhook has usually landed by the time they tap Done
 
     if (fromOnboarding === 'getStarted') {
-      completeOnboardingViaGetStarted();
+      leaveOnboarding(navigation, { isReplay: false, complete: completeOnboardingViaGetStarted });
       return;
     }
     if (fromOnboarding === 'skip') {
-      completeOnboarding();
+      leaveOnboarding(navigation, { isReplay: false, complete: completeOnboarding });
       return;
     }
-    navigation.goBack();
+    leaveOnboarding(navigation, { isReplay: true });
   }, [fromOnboarding, completeOnboarding, completeOnboardingViaGetStarted, navigation, refreshAfterPlanChange]);
   // Guests (Supabase anonymous users) may not buy: they must create an
   // account first (owner decision 2026-10-25, mirrors web TrialAccountGate).

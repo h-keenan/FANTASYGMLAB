@@ -9,6 +9,7 @@
     "scheme": "fantasygmlab",
     "ios": {
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "bundleIdentifier": "com.fantasygmlab.app",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
