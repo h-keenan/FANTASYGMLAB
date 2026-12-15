@@ -4134,7 +4134,7 @@ claims and are never eligible.
       "identity": null,
       "identity_unavailable_reason": "synthetic_fictional_players_have_no_real_player_ids",
       "try_topic": "trade",
-      "try_url": "https://fantasygmlab.com/try/trade?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios&utm_content=demo-trade-1",
+      "try_url": "https://fantasydesk.app/try/trade?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios&utm_content=demo-trade-1",
       "links": {
         "sample_league": "https://fantasygmlab.com/sample-league?utm_source=desktop_ad_app&utm_medium=demo&utm_campaign=demo_scenarios&utm_content=demo-trade-1",
         "quickstart_game": "https://fantasygmlab.com/gm-game?quickstart=1&utm_source=desktop_ad_app&utm_medium=demo&utm_campaign=demo_scenarios&utm_content=demo-trade-1"
@@ -4148,31 +4148,31 @@ claims and are never eligible.
       "topic": "start-sit",
       "path": "/try/start-sit",
       "shows": "Start/sit suggested move with weekly range, on the sample league",
-      "url": "https://fantasygmlab.com/try/start-sit?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
+      "url": "https://fantasydesk.app/try/start-sit?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
     },
     {
       "topic": "trade",
       "path": "/try/trade",
       "shows": "Trade analyzer with a preset realistic dynasty trade",
-      "url": "https://fantasygmlab.com/try/trade?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
+      "url": "https://fantasydesk.app/try/trade?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
     },
     {
       "topic": "waivers",
       "path": "/try/waivers",
       "shows": "Waiver board with priority adds, on the sample league",
-      "url": "https://fantasygmlab.com/try/waivers?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
+      "url": "https://fantasydesk.app/try/waivers?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
     },
     {
       "topic": "playoffs",
       "path": "/try/playoffs",
       "shows": "Fantasy playoff strength of schedule by position",
-      "url": "https://fantasygmlab.com/try/playoffs?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
+      "url": "https://fantasydesk.app/try/playoffs?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
     },
     {
       "topic": "dynasty-values",
       "path": "/try/dynasty-values",
       "shows": "Dynasty trade value chart, 1QB and Superflex",
-      "url": "https://fantasygmlab.com/try/dynasty-values?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
+      "url": "https://fantasydesk.app/try/dynasty-values?utm_source=ad_app&utm_medium=demo&utm_campaign=demo_scenarios"
     }
   ]
 }

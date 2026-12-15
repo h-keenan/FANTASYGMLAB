@@ -270,6 +270,10 @@ def test_demo_scenarios_carry_matching_try_urls_with_utm_convention():
         assert "utm_source=ad_app" in item["try_url"] and f"utm_content={item['id']}" in item["try_url"]
         # additive: the original links are untouched
         assert "utm_source=desktop_ad_app" in item["links"]["sample_league"]
+    for item in out["items"]:
+        assert item["try_url"].startswith("https://fantasydesk.app/try/")
+    assert all(t["url"].startswith("https://fantasydesk.app/try/") for t in out["try_links"])
+    assert A.LEGACY_TRY_BASE_URL == "https://fantasygmlab.com"  # already-published links keep their host
     assert {t["topic"] for t in out["try_links"]} == {"start-sit", "trade", "waivers", "playoffs", "dynasty-values"}
     custom = A.endpoint_demo_scenarios(
         scenario_type="trade", now=F.NOW,
