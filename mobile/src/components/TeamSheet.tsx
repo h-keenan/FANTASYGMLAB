@@ -76,7 +76,7 @@ export function TeamSheetFrame({
   return (
     <View style={styles.stack}>
       <View style={styles.row}>
-        {logo}
+        <View style={styles.logo}>{logo}</View>
         <View style={styles.grow}>
           <AppText style={styles.title} testID={nameTestId}>
             {name}
@@ -173,7 +173,8 @@ export function TeamSheetOverview({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.md },
-    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+    logo: { flexShrink: 0 },
     grow: { flex: 1, minWidth: 0, gap: 4 },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
