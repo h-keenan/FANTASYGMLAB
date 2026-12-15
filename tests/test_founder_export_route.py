@@ -102,3 +102,30 @@ def test_the_export_key_is_not_a_user_credential_anywhere_else(client, monkeypat
     with patch("modules.auth_supabase.fetch_auth_user_cached", return_value=(None, "Invalid or expired session.")):
         assert _get(client, path="/v1/founder/analytics").status_code == 401
         assert _get(client, path="/v1/me").status_code == 401
+
+
+def test_export_carries_fix_release_marker_and_build(client, monkeypatch):
+    from modules import founder_analytics as fa
+
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    monkeypatch.setenv("DYNASTYGM_BUILD", "abc123def456")
+    report = {**REPORT, "fix_release": dict(fa.FIX_RELEASE), "current_build": "abc123def456", "events_by_build": {"abc123def456": 3}}
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=report):
+        body = _get(client, params={"window": "7d"}).json()["report"]
+    assert body["fix_release"]["date"] == "2026-12-15"
+    assert body["fix_release"]["first_commit"].startswith("53388dc8")
+    assert body["events_by_build"] == {"abc123def456": 3}
+
+
+def test_report_and_event_stamp_share_the_health_build(tmp_path, monkeypatch):
+    from modules import build_identity, founder_analytics as fa, launch_analytics as la
+
+    monkeypatch.setenv("DYNASTYGM_BUILD", "e91354677260")
+    monkeypatch.setenv("LAUNCH_ANALYTICS_PATH", str(tmp_path / "a.jsonl"))
+    rows = [{"event": "landing_viewed", "build": "old1"}, {"event": "x", "build": "e91354677260"}, {"event": "y"}]
+    assert fa._events_by_build(rows) == {"e91354677260": 1, "old1": 1, "unknown": 1}
+    assert build_identity.resolve_build_identity().revision == "e91354677260"
+    report = fa.build_report(path=tmp_path / "a.jsonl", window_key="7d")
+    assert report["current_build"] == "e91354677260"
+    assert report["fix_release"]["id"] == "onboarding-fixes-2026-12-15"
+    assert report["events_by_build"] == {}

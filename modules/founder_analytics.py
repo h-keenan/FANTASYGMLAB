@@ -15,6 +15,7 @@ import requests
 
 from modules import account_acquisition
 from modules import analytics_metrics
+from modules import build_identity
 from modules import launch_analytics as la
 from modules import onboarding_funnel
 
@@ -648,6 +649,26 @@ def _storage_honesty(*, writes_enabled: bool, path: Path, source: str = "local_j
     }
 
 
+# Deploy marker for pre/post-fix conversion splits. Every analytics row is already stamped server-side with
+# build_identity.resolve_build_identity().revision (the same value /health reports as "build"). Past rows are never
+# rewritten; rows before `date` (or from a build that predates `first_commit`) are the pre-fix cohort.
+FIX_RELEASE: dict[str, Any] = {
+    "id": "onboarding-fixes-2026-12-15",
+    "date": "2026-12-15",
+    "description": "Onboarding measurement fix (#2327) and skip-done sign-in fix (#2342).",
+    "first_commit": "53388dc8a26f7a8eac3fae438ceeb136f5b7b5cc",
+    "first_commit_merged_at": "2026-12-15T02:01:14Z",
+}
+
+
+def _events_by_build(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        build = str(row.get("build") or "").strip() or "unknown"
+        counts[build] = counts.get(build, 0) + 1
+    return dict(sorted(counts.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
 def build_report(
     *,
     window_key: str = "7d",
@@ -738,6 +759,9 @@ def build_report(
         "window_label": window_label(window_key),
         "measured": True,
         "event_count": len(rows),
+        "fix_release": dict(FIX_RELEASE),
+        "current_build": build_identity.resolve_build_identity().revision,
+        "events_by_build": _events_by_build(rows),
         "audience": audience,
         "sample_league_funnel": sample_funnel,
         "try_link_funnel": try_funnel,

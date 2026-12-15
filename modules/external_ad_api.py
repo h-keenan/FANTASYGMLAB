@@ -1247,6 +1247,10 @@ _DEMO_UTM = "utm_source=desktop_ad_app&utm_medium=demo&utm_campaign=demo_scenari
 # utm_medium / utm_campaign / utm_content / utm_term are the caller's values passed through (sanitized like
 # web-next/src/lib/attribution.ts cleanToken), defaulting to demo / demo_scenarios / <scenario id>.
 TRY_UTM_SOURCE = "ad_app"
+# Canonical host for try links. fantasydesk.app serves /try/<topic> (301 to the web app host with the full query
+# string intact). fantasygmlab.com/try/* is the LEGACY host baked into already-published links; keep it accepted.
+TRY_BASE_URL = "https://fantasydesk.app"
+LEGACY_TRY_BASE_URL = "https://fantasygmlab.com"
 TRY_UTM_PASSTHROUGH = ("utm_medium", "utm_campaign", "utm_content", "utm_term")
 TRY_TOPICS: tuple[dict[str, str], ...] = (
     {"topic": "start-sit", "path": "/try/start-sit", "shows": "Start/sit suggested move with weekly range, on the sample league"},
@@ -1275,7 +1279,7 @@ def try_url(topic: str, *, utm: Mapping[str, Any] | None = None, default_content
         value = _clean_utm((utm or {}).get(key))
         if value:
             params[key] = value
-    return f"{brand_identity.PRODUCT_URL}{path}?{urlencode(params)}"
+    return f"{TRY_BASE_URL}{path}?{urlencode(params)}"
 
 _SCENARIOS: tuple[dict[str, Any], ...] = (
     {
