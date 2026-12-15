@@ -4,26 +4,15 @@
     "month": "2026-12"
   },
   "classes": {
-    "extended_columns": true,
-    "fetched": 901,
-    "status": "ok",
-    "upserted": 901
+    "status": "skipped_not_monday"
   },
   "ok": true,
-  "ran_at": "2026-12-07T22:33:47+00:00",
+  "ran_at": "2026-12-15T06:13:29+00:00",
   "retire": {
     "picks_seen": 514,
     "retired": 0,
     "status": "ok"
   },
   "season": 2026,
-  "stats": {
-    "calls": 14,
-    "errors": [
-      "game_log:HTTPError"
-    ],
-    "rows": 901,
-    "slow": true,
-    "status": "ok"
-  }
+  "stats": {}
 }
