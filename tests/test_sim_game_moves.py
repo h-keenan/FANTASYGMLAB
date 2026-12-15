@@ -104,7 +104,8 @@ def test_rival_order_most_played_then_playoff_loss_then_trade_partner():
     assert game_moves.rival_of(snap, state)["team_id"] == b  # tie on meetings: the closest game
     game = {"opponent_id": b, "result": "loss", "your_pts": 100.0, "opp_pts": 101.25}
     assert game_moves.rival_line(r, {**game, "opponent_id": a}) is None
-    assert game_moves.rival_line(r, game)["text"].endswith("They beat you 100.0 to 101.2.") or "to 101.3" in game_moves.rival_line(r, game)["text"]
+    text = game_moves.rival_line(r, game)["text"]
+    assert text.startswith("Rival game: ") and "They beat you 101.2 to 100.0." in text
 
 
 def test_the_archive_remembers_who_knocked_the_user_out(played):
@@ -114,3 +115,11 @@ def test_the_archive_remembers_who_knocked_the_user_out(played):
     if expected:
         pytest.importorskip("modules.sim.game_dynasty")
     assert expected is None or expected != user
+
+
+def test_the_archive_lost_to_is_out_of_the_digest(played):
+    snap, state, _, _ = played
+    state.seasons = [{"season_no": 1, "you": {"rank": 1, "lost_to": "3"}}]
+    with_it = state.digest()
+    state.seasons = [{"season_no": 1, "you": {"rank": 1}}]
+    assert with_it == state.digest()
