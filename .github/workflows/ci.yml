@@ -94,6 +94,10 @@ jobs:
           node-version: "22"
       - name: Check web/mobile lib twins
         run: node scripts/check_lib_twins.mjs
+      - name: Check web/mobile api.ts types have not drifted
+        run: |
+          node --test scripts/check_api_type_drift.test.mjs
+          node scripts/check_api_type_drift.mjs
       - name: Check client storage goes through the user-scoped helper
         run: node scripts/check_storage_keys.mjs
       - name: Check every player and pick is tappable

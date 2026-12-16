@@ -2006,8 +2006,20 @@ export interface GmPlanInjuryItem {
    * injury_need_positions) — the exact gap the connectivity audit flagged
    * GM Plan as missing. */
   injury_need_positions: string[];
+  injured_players: GmPlanInjuredPlayer[];
   summary: string;
   source: string;
+}
+
+/** One injured player driving injury_need_positions (modules.rankings.summarize_team_injuries' top_injury_impact_players). */
+export interface GmPlanInjuredPlayer {
+  asset_type: 'player';
+  player_id: string;
+  name: string;
+  position: string;
+  team: string;
+  injury_status: string;
+  player_tier: string;
 }
 
 /** One Team Outlook fact (modules.gm_plan_outlook, handshake item 7): a headline,
@@ -2849,6 +2861,8 @@ export interface UsageMetric {
   delta_last4_vs_prior?: number | null;
   direction?: 'up' | 'down' | 'flat' | 'unknown';
   games_with_data: number;
+  season_total?: number;
+  last4_total?: number | null;
   /** Percentile explorer stat key; present on the five pool metrics. */
   explorer_key?: string;
   /** Season-average percentile vs the position pool (omitted when the pool is too thin). */
@@ -4412,6 +4426,7 @@ export interface FounderAnalyticsReport {
   event_count: number;
   sessions: number;
   anonymous_users: number;
+  bot_filtered_sessions?: number;
   hashed_accounts: number;
   product_modules: FounderAnalyticsProductModule[];
   decision_engagement: FounderAnalyticsNamedCount[];
