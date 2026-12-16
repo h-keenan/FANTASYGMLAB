@@ -64,6 +64,22 @@ jobs:
       - name: Billing Edge Function tests
         run: deno test --no-lock supabase/functions/_shared/
 
+  platform-parity:
+    # Non-blocking: warns in the job summary when shared UI/lib changed on one
+    # platform only. Silence with the `platform-only` label or a
+    # `Platform-only: <reason>` line in the PR body.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Check web/app parity
+        env:
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: python scripts/check_platform_parity.py --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.sha }}"
+
   lib-twins:
     # Web and mobile each keep hand-maintained copies of the same pure-TS
     # libs; this fails when one side drifts. Runs for a change to either tree
