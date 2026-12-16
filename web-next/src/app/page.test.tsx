@@ -230,7 +230,7 @@ describe("LandingPage welcome-page analytics", () => {
 
     // The marketing content is server-rendered and present regardless; only
     // the auth island's slot is held back until auth resolves.
-    expect(screen.getByRole("heading", { name: /Get the trade your leaguemate would actually accept/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Dynasty fantasy football advice from your real roster/ })).toBeInTheDocument();
     expect(screen.queryByText("SignInForm")).toBeNull();
     expect(trackFeatureUse).not.toHaveBeenCalled();
   });
@@ -342,66 +342,96 @@ describe("LandingPage existing-user protected-route return path", () => {
   });
 });
 
-describe("LandingPage app store modules", () => {
-  it("shows App Store coming soon and a live Google Play link to a signed-out visitor", async () => {
+describe("LandingPage simplified content", () => {
+  it("leads with the one headline and the short brief", () => {
     mockAuth(null);
     render(<LandingPage />);
-
-    expect(await screen.findByText("SignInForm")).toBeInTheDocument();
-    expect(screen.getByRole("group", { name: /App Store app for iPhone: coming soon/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Get it on Google Play" })).toHaveAttribute(
-      "href",
-      "https://play.google.com/store/apps/details?id=com.fantasygmlab.app&referrer=utm_source%3Dweb_landing%26utm_medium%3Dsite_cta%26utm_campaign%3Dapp_modules",
-    );
-  });
-
-  it("shows the season-aware strip with a Fantasy Sim quickstart link", async () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    const strip = await screen.findByTestId("landing-seasonal");
-    expect(strip.querySelectorAll("a")).toHaveLength(2);
-    expect(strip.innerHTML).toContain("/gm-game?quickstart=1");
-  });
-});
-
-// Audit 2026-10 item 10: the one-line subtitle was `hidden md:block`, so phones
-// (the main audience) never saw what the product does under the H1.
-describe("LandingPage hero subtitle", () => {
-  it("is not hidden on phone widths", () => {
-    mockAuth(null, false);
-    render(<LandingPage />);
-    const sub = screen.getByText(/Roster-aware dynasty trades, waivers and a weekly game plan/);
-    expect(sub.className).not.toMatch(/\bhidden\b/);
-  });
-});
-
-describe("LandingPage hero CTA", () => {
-  it("leads with the sample league as the primary CTA (value before the account wall)", () => {
-    vi.mocked(useAuth).mockReturnValue({ session: null, loading: false } as unknown as ReturnType<typeof useAuth>);
-    render(<LandingPage />);
-    const cta = screen.getByTestId("sample-league-button");
-    expect(cta).toHaveAttribute("href", "/sample-league");
-    expect(cta).toHaveTextContent("Try a sample league");
-  });
-});
-
-// P0 UX audit, 2026-10-27: the headline used to say "Paste your Sleeper
-// username," which is not the real signup flow (create account -> onboarding
-// carousel -> paywall -> only then connect a league). The "Free, no card"
-// note also sat right above the real trial CTA's "Start free for N days"
-// further down the page, reading as a contradiction.
-describe("LandingPage hero copy accuracy", () => {
-  it("never claims connecting a Sleeper league is the first step", () => {
-    mockAuth(null);
-    render(<LandingPage />);
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Dynasty fantasy football advice from your real roster\./ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/FantasyDesk reads your Sleeper league and gives you trade, waiver and weekly lineup advice/)).toBeInTheDocument();
     expect(screen.queryByText(/Paste your Sleeper username/)).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: /Get the trade your leaguemate would actually accept\./ })).toBeInTheDocument();
   });
 
-  it("scopes the free/no-card note to the sample league, not the real signup trial", () => {
+  it("shows three platform buttons: App Store disabled until configured, Google Play with its UTM referrer, web via connect", async () => {
     mockAuth(null);
     render(<LandingPage />);
-    expect(screen.getByText(/Look around a full sample league free: no account or card needed\./)).toBeInTheDocument();
+    expect(await screen.findByText("SignInForm")).toBeInTheDocument();
+
+    const ios = screen.getByTestId("platform-ios");
+    expect(ios).toHaveAttribute("aria-disabled", "true");
+    expect(ios).toHaveTextContent("iPhone & iPad");
+    expect(ios).toHaveTextContent("App Store: coming soon");
+    expect(ios.tagName).not.toBe("A");
+
+    const android = screen.getByTestId("platform-android");
+    expect(android).toHaveAttribute("href", "https://play.google.com/store/apps/details?id=com.fantasygmlab.app&referrer=utm_source%3Dweb_landing%26utm_medium%3Dsite_cta%26utm_campaign%3Dapp_modules");
+    expect(android).toHaveTextContent("Android");
+    expect(android).toHaveTextContent("Get it on Google Play");
+
+    const web = screen.getByTestId("platform-web");
+    expect(web).toHaveTextContent("Mac & Windows");
+    expect(web).toHaveTextContent("Open in your browser");
+    expect(web).toHaveAttribute("href", "#get-started");
+    expect(document.getElementById("get-started")).not.toBeNull();
+  });
+
+  it("offers a practice season (Fantasy Sim quickstart), a coming-soon Sleeper guide, and the sample league", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    expect(screen.getByText("New to fantasy? Start here")).toBeInTheDocument();
+    const practice = screen.getByTestId("practice-season-link");
+    expect(practice).toHaveAttribute("href", "/gm-game?quickstart=1");
+    expect(practice).toHaveTextContent("Your first simulated season is free");
+    const guide = screen.getByTestId("sleeper-guide-soon");
+    expect(guide).toHaveAttribute("aria-disabled", "true");
+    expect(guide).toHaveTextContent("Short guide, coming soon");
+    expect(guide.closest("a")).toBeNull();
+    expect(screen.getByTestId("sample-league-link")).toHaveAttribute("href", "/sample-league");
+    expect(screen.getByTestId("landing-connect-link")).toHaveAttribute("href", "#get-started");
+  });
+
+  it("links Privacy, Terms, Refunds, Support and Methodology in the footer", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    const footer = screen.getByRole("contentinfo");
+    const links = Array.from(footer.querySelectorAll("a")).map((a) => [a.textContent, a.getAttribute("href")]);
+    for (const pair of [
+      ["Privacy", "/privacy"],
+      ["Terms", "/terms"],
+      ["Refunds", "/refund"],
+      ["Support", "/support"],
+      ["Methodology", "/methodology"],
+    ]) {
+      expect(links).toContainEqual(pair);
+    }
+  });
+
+  it("no longer renders the trade card, steps, feature cards, seasonal strip, phone screens or trial headline", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    expect(screen.queryByTestId("landing-trade-card")).toBeNull();
+    expect(screen.queryByTestId("landing-seasonal")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "How it works" })).toBeNull();
+    expect(screen.queryByText("Trade verdicts that know your roster")).toBeNull();
+    expect(screen.queryByTestId("landing-free-vs-pro")).toBeNull();
+    expect(screen.queryByText(/The Pro trial needs a card/)).toBeNull();
+    expect(screen.queryAllByRole("img", { name: /shown with sample league data/ })).toHaveLength(0);
+    expect(screen.queryByText(/Dynasty = fantasy leagues where you keep/)).toBeNull();
+  });
+
+  it("uses no em-dashes in the visible copy", () => {
+    mockAuth(null);
+    const { container } = render(<LandingPage />);
+    expect(container.textContent).not.toMatch(/\u2014/);
+  });
+
+  it("carries the shared-analysis hero line in the HTML for share_card visits (CSS picks the variant)", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    expect(
+      screen.getByText("Someone shared a FantasyDesk trade verdict. Get yours for your own league."),
+    ).toHaveClass("lp-share-only");
   });
 });
 
@@ -470,48 +500,6 @@ describe("LandingPage SEO metadata", () => {
     expect(String(metadata.description)).not.toMatch(/Paste your Sleeper username/);
   });
 
-  it("states the card rule truthfully next to the trial line", () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    expect(screen.getByText(/The Pro trial needs a card/)).toBeInTheDocument();
-    expect(screen.getByText(/The free plan needs no card/)).toBeInTheDocument();
-  });
-});
-
-describe("LandingPage share-card redesign", () => {
-  it("ships one primary sample-league CTA and a secondary import CTA that jumps to the account form", () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    expect(screen.getByTestId("sample-league-button")).toHaveAttribute("href", "/sample-league");
-    expect(screen.getByRole("link", { name: "Connect my Sleeper league" })).toHaveAttribute("href", "#get-started");
-    expect(screen.getByText(/Dynasty = fantasy leagues where you keep your players year to year/)).toBeInTheDocument();
-    expect(document.getElementById("get-started")).not.toBeNull();
-  });
-
-  it("carries the shared-analysis hero line in the HTML for share_card visits (CSS picks the variant)", () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    expect(
-      screen.getByText("Someone shared a FantasyDesk trade verdict. Get yours for your own league."),
-    ).toHaveClass("lp-share-only");
-  });
-
-  it("renders the 3 steps, 4 feature cards, real screenshots and a footer", () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    expect(screen.getAllByRole("listitem").length).toBeGreaterThan(10);
-    expect(screen.getByRole("heading", { name: "How it works" })).toBeInTheDocument();
-    for (const t of [
-      "Trade verdicts that know your roster",
-      "Waivers that fit your team",
-      "Start/sit with weather and matchup",
-      "League intelligence",
-    ]) {
-      expect(screen.getByRole("heading", { name: t })).toBeInTheDocument();
-    }
-    expect(screen.getAllByRole("img", { name: /shown with sample league data/ }).length).toBe(4);
-    expect(screen.getByRole("contentinfo")).toBeInTheDocument();
-  });
 });
 
 describe("LandingPage signed-in view", () => {
@@ -520,7 +508,7 @@ describe("LandingPage signed-in view", () => {
     mockSavedLeagues({ data: [] });
     const { unmount } = render(<LandingPage />);
     await waitFor(() => expect(document.getElementById(LANDING_ROOT_ID)).toHaveAttribute("data-landing-signed-in"));
-    expect(document.querySelectorAll(".lp-marketing").length).toBeGreaterThan(3);
+    expect(document.querySelectorAll(".lp-marketing").length).toBeGreaterThan(0);
     unmount();
     mockAuth(null);
     render(<LandingPage />);
@@ -528,19 +516,10 @@ describe("LandingPage signed-in view", () => {
     expect(document.getElementById(LANDING_ROOT_ID)).not.toHaveAttribute("data-landing-signed-in");
   });
 
-  it("marks Pro-only features as Pro instead of presenting them as free", async () => {
-    mockAuth(null);
-    render(<LandingPage />);
-    await screen.findByText("SignInForm");
-    expect(screen.getByText(/Pro adds the full waiver board and FAAB bid ranges/)).toBeInTheDocument();
-    expect(screen.getByText(/Pro adds simulated playoff odds for every team/)).toBeInTheDocument();
-    expect(screen.getByTestId("landing-free-vs-pro")).toHaveTextContent(/Free includes/);
-  });
 });
 
 
-// Product-first landing (step 3 of the design plan): the real trade card sits directly under the headline, and the
-// onboarding quiz no longer gates the page: it opens AFTER the visitor picks sample or connect.
+// The onboarding quiz does not gate the page: it opens AFTER the visitor picks a connect entry (Mac & Windows or "Connect it").
 describe("LandingPage product-first hero", () => {
   beforeEach(() => {
     localStorage.clear();
@@ -548,24 +527,6 @@ describe("LandingPage product-first hero", () => {
     vi.mocked(trackUse).mockClear();
     mockPush.mockClear();
     mockAuth(null);
-  });
-
-  it("puts the real trade card, labelled Sample, between the headline and the two CTAs, above the seasonal strip", () => {
-    render(<LandingPage />);
-    const h1 = screen.getByRole("heading", { level: 1 });
-    const card = screen.getByTestId("landing-trade-card");
-    const sample = screen.getByTestId("sample-league-button");
-    const connect = screen.getByTestId("landing-connect-button");
-    const seasonal = screen.getByTestId("landing-seasonal");
-    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(before(h1, card)).toBe(true);
-    expect(before(card, sample)).toBe(true);
-    expect(before(sample, connect)).toBe(true);
-    expect(before(connect, seasonal)).toBe(true);
-    expect(screen.getByTestId("landing-trade-sample-label")).toHaveTextContent("Sample");
-    expect(screen.getByTestId("fairness-meter")).toBeInTheDocument();
-    expect(connect).toHaveTextContent("Connect my Sleeper league");
-    expect(screen.getByText("Free to start · about a minute")).toBeInTheDocument();
   });
 
   it("shows the brand mark once: no lockup image in the page body (the site header carries it)", () => {
@@ -580,40 +541,37 @@ describe("LandingPage product-first hero", () => {
     expect(screen.queryByText("OnboardingCarousel")).toBeNull();
   });
 
-  it("the quiz appears after the sample CTA, then the visitor continues to the sample league", () => {
-    render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("sample-league-button"));
-    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
-    expect(mockPush).not.toHaveBeenCalled();
-    expect(trackFeatureUse).toHaveBeenCalledWith("sample_league_cta_clicked", expect.objectContaining({ props: { source_surface: "landing_hero" } }));
-    fireEvent.click(screen.getByText("finish-quiz"));
-    expect(mockPush).toHaveBeenCalledWith("/sample-league");
-    expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
-  });
-
   it("the quiz appears after the connect CTA and the visitor lands on the connect form; a repeat visit skips the quiz", () => {
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
     render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-connect-button"));
+    fireEvent.click(screen.getByTestId("platform-web"));
     expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
     fireEvent.click(screen.getByText("finish-quiz"));
     expect(mockPush).not.toHaveBeenCalled();
     // A second tap (quiz already done on this device) goes straight to the form, no quiz.
-    fireEvent.click(screen.getByTestId("landing-connect-button"));
+    fireEvent.click(screen.getByTestId("platform-web"));
     expect(screen.queryByText("OnboardingCarousel")).toBeNull();
     expect(scroll).toHaveBeenCalled();
   });
 
-  it("a device that already did the quiz goes straight to the sample league", () => {
-    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
+  it("the quiz also opens from the Connect it link, then scrolls to the form", () => {
+    Element.prototype.scrollIntoView = vi.fn();
     render(<LandingPage />);
-    const link = screen.getByTestId("sample-league-button");
-    let prevented: boolean | null = null;
-    document.addEventListener("click", (e) => { prevented = e.defaultPrevented; e.preventDefault(); }, { once: true });
-    fireEvent.click(link);
-    expect(prevented).toBe(false); // our handler lets the link navigate
+    fireEvent.click(screen.getByTestId("landing-connect-link"));
+    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("finish-quiz"));
     expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
+  });
+
+  it("a device that already did the quiz goes straight to the form from Mac & Windows", () => {
+    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
+    render(<LandingPage />);
+    fireEvent.click(screen.getByTestId("platform-web"));
+    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(scroll).toHaveBeenCalled();
   });
 });
