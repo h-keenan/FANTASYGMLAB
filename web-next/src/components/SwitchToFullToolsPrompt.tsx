@@ -8,6 +8,11 @@ import { trackSwitchAccepted, trackSwitchDismissed, trackSwitchOffered } from "@
 import { SWITCH_PROMPT, showsSwitchPrompt } from "@/lib/beginnerBridge";
 import { readSwitchOffer, settleSwitchOffer } from "@/lib/bridgeOfferWeb";
 
+const subscribeNothing = () => () => undefined;
+// A string, so React sees the same value until the stored offer actually changes.
+const offerSnapshot = (): string => JSON.stringify(readSwitchOffer());
+const serverSnapshot = (): string => "";
+
 /**
  * "Switch to the full tools?": ONE short prompt on Today, shown once after a beginner connects a real league
  * (lib/importAnalytics.ts leaves the offer). "Switch" sets experience_level to advanced through the existing setter; nothing
@@ -20,14 +25,7 @@ export function SwitchToFullToolsPrompt() {
   const [answered, setAnswered] = useState(false);
   const [now] = useState(() => Date.now());
   // Storage does not exist on the server, so it is read through a store: the server snapshot is "nothing to offer".
-  const raw = useSyncExternalStore(
-    () => () => undefined,
-    () => {
-      const offer = readSwitchOffer();
-      return JSON.stringify(offer);
-    },
-    () => "",
-  );
+  const raw = useSyncExternalStore(subscribeNothing, offerSnapshot, serverSnapshot);
   const offer = raw ? (JSON.parse(raw) as { stamp: string | null; dismissed: boolean }) : null;
   const visible = !answered && offer !== null && showsSwitchPrompt(level, offer.stamp, offer.dismissed, now);
   useEffect(() => {
