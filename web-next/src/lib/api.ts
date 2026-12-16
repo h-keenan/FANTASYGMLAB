@@ -1379,6 +1379,9 @@ export interface TradeHubEntitlement {
   visible_count: number;
   hidden_count: number;
   free_limit: number;
+  ad_bonus_per_unlock: number;
+  max_ad_unlocks: number;
+  ad_unlocks_applied: number;
 }
 
 export interface TradeHubHold {
