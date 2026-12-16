@@ -22,6 +22,7 @@ import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
 import ToneBadge from '../components/ToneBadge';
 import { useFocusEffect } from '@react-navigation/native';
+import { useIsRestoring } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
@@ -48,6 +49,8 @@ import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { getLastLeague } from '../lib/lastLeague';
+import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
+import { queryClient } from '../lib/queryClient';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
 import {
@@ -460,6 +463,15 @@ export default function HomeScreen({ navigation, route }: Props) {
       void load();
     }, [load]),
   );
+
+  // Cold launch into a returning user's league: Today's own request used to wait for this screen's /v1/me + saved-leagues
+  // round trips and the navigation below. The last-opened league is known from device storage, so start Today's read now
+  // (once the persisted cache has been restored, so it cannot race it); Today then joins the in-flight request.
+  const isRestoring = useIsRestoring();
+  useEffect(() => {
+    if (isRestoring) return;
+    void getLastLeague().then((last) => prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId));
+  }, [isRestoring]);
 
   // Skip the "pick a league" step on repeat visits, once on first load. Home
   // stays reachable afterward via the GM Orb, so this never traps anyone.

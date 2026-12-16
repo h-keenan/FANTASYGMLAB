@@ -12,7 +12,9 @@ import { queryKeys } from './queryKeys';
  * headlines are not Today's business. `items` is null until the feed has loaded, or when it failed / has a reason
  * (`unavailable` then says why, in words). Web twin: lib/useTodayAlerts.ts.
  */
-export function useRosterAlerts(leagueId: string) {
+export function useRosterAlerts(leagueId: string, options: { enabled?: boolean } = {}) {
+  // `enabled: false` holds both reads (news feed, recap-ready flag) back, e.g. until Today's first paint.
+  const enabled = options.enabled ?? true;
   const [items, setItems] = useState<AlertItem[]>([]);
   const [roundupNotice, setRoundupNotice] = useState<RoundupNotice | null>(null);
   const [notReadyReason, setNotReadyReason] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function useRosterAlerts(leagueId: string) {
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: !isRestoring,
+    enabled: !isRestoring && enabled,
   });
   const recapReadyWeek = recapQuery.data?.recap && !recapQuery.data.recap.incomplete ? recapQuery.data.recap.week : null;
 
@@ -49,8 +51,8 @@ export function useRosterAlerts(leagueId: string) {
   }, [leagueId]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (enabled) void load();
+  }, [load, enabled]);
 
   const rostered = useMemo(() => items.filter((item) => item.matched_player_id && item.roster_relationship), [items]);
   const unread = useMemo(() => rostered.filter((item) => !item.read).length, [rostered]);
