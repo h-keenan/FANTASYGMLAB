@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SimGamePlayer, SimWeekRecap } from "./simGame";
-import { STORY_ITEMS, simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapOutcome, simRecapPageKeys, simRecapProj, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions, simTopStarters } from "./simRecapStory";
+import { STORY_ITEMS, simLeagueHighlights, simNextWeekModel, simPositionTotals, simRecapInjuryModel, simRecapMoveLines, simRecapOutcome, simRecapPageKeys, simRecapProj, simRecapResultModel, simRecapSeasonModel, simRecapStoryActions, simTopStarters } from "./simRecapStory";
 
 const p = (id: string, name: string, pos: string, projection = 10) => ({ id, name, pos, projection }) as unknown as SimGamePlayer;
 const starter = (slot: string, player: SimGamePlayer | null, pts: number, flag: "bye" | "out" | null = null) => ({ slot, player, pts, flag }) as never;
@@ -161,5 +161,14 @@ describe("simRecapStoryActions: advance vs dismiss", () => {
   it("the finish button advances while recaps are queued and closes on the last one", () => {
     expect(simRecapStoryActions(false, { onNext, onClose }).finish).toBe("next");
     expect(simRecapStoryActions(true, { onNext, onClose }).finish).toBe("close");
+  });
+});
+
+describe("simRecapMoveLines", () => {
+  const base = { week: 4, kind: "regular", round: null, your_game: null, scores: [], season_complete: false, champion: null, next_week: 5 } as unknown as SimWeekRecap;
+  it("puts the rival first, skips blanks and is empty without either", () => {
+    expect(simRecapMoveLines(base)).toEqual([]);
+    const lines = simRecapMoveLines({ ...base, rival: { team_id: "7", name: "Rats", reason: "most_played", text: "Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7." }, moves: [{ kind: "pickup", text: "Your Week 3 pickup Q. Moore scored 25.0 in your lineup." }, { kind: "trade", text: "  " }] });
+    expect(lines).toEqual(["Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.", "Your Week 3 pickup Q. Moore scored 25.0 in your lineup."]);
   });
 });

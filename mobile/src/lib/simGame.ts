@@ -1121,6 +1121,10 @@ export interface SimWeekRecap {
   season_complete: boolean;
   champion: string | null;
   next_week: number | null;
+  /** "Your moves": 1-3 short factual lines about the user's own earlier pickups, trades and lineup (derived by the server; absent when there is nothing real to say). */
+  moves?: { kind: "pickup" | "trade" | "lineup"; text: string }[];
+  /** The user's rival, only in a week the rival is the opponent. */
+  rival?: { team_id: string; name: string; reason: "most_played" | "playoff_loss" | "trade_partner"; text: string };
   /** Client-attached (simAttachAchievements): the badges this week unlocked and its milestone banners. Never sent by the server inside a recap. */
   achievements?: SimRecapAchievements;
 }

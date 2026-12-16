@@ -34,6 +34,15 @@ const ctx = {
 } as unknown as SimCtx;
 
 describe("SimWeekRecapStory", () => {
+  it("shows the rival and Your moves lines on the result page, and nothing when the server sent none", () => {
+    const withLines = { ...recap, rival: { team_id: "7", name: "Rats", reason: "most_played", text: "Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7." }, moves: [{ kind: "pickup", text: "Your Week 3 pickup Q. Moore scored 25.0 in your lineup." }] } as unknown as SimWeekRecap;
+    const { unmount } = render(<SimWeekRecapStory recap={withLines} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
+    expect(screen.getAllByTestId("recap-move-line").map((n) => n.textContent)).toEqual(["Rival game: Rats (you have met 2 times). You beat them 128.4 to 109.7.", "Your Week 3 pickup Q. Moore scored 25.0 in your lineup."]);
+    unmount();
+    render(<SimWeekRecapStory recap={recap} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
+    expect(screen.queryByTestId("recap-move-line")).toBeNull();
+  });
+
   it("shows Result, Matchup, Injuries, League, Next as story pages with a Fix lineup action and a final CTA", () => {
     const onClose = vi.fn();
     const onFix = vi.fn();

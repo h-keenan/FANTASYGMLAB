@@ -37,6 +37,7 @@ import {
   type SimStandingsRow,
   simRecapProj,
   simRecapHeroModel,
+  simRecapMoveLines,
   simRecapResultModel,
   simRecapSeasonModel,
   simTopStarters,
@@ -269,6 +270,7 @@ export function SimWeekRecapStory({
                   {heroModel.move ? <span className="ui-recap-result-chip" data-tone={heroModel.move.tone} data-testid="recap-move-chip">{heroModel.move.text}</span> : null}
                 </div>
                 {heroModel.context ? <p className="ui-recap-sub" data-testid="recap-context">{heroModel.context}</p> : null}
+                {simRecapMoveLines(recap).map((line) => <p key={line} className="ui-recap-sub" data-testid="recap-move-line">{line}</p>)}
               </>
             ) : null}
           </HeroZone>

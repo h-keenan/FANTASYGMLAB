@@ -18,6 +18,7 @@ import math
 from dataclasses import replace
 from typing import Any, Mapping, Sequence
 
+from modules.sim.game_moves import last_playoff_loss
 from modules.sim import aging, scouting
 from modules.sim import depth_incumbency
 from modules.sim import season_outcomes as outcomes_mod
@@ -565,6 +566,7 @@ def season_archive(snap: GameSnapshot, state: GameState, champion: str = "") -> 
     if champ:
         results[champ] = "champion"
     me = next(r for r in rows if r["team_id"] == user)
+    lost_to = last_playoff_loss(state, user)
     roster = state.rosters[user]
     scorers = sorted(((sum(state.games_played(p)), p) for p in roster if p in snap.players), reverse=True)[:3]
     ages = [snap.players[p].age for p in roster if p in snap.players]
@@ -576,6 +578,7 @@ def season_archive(snap: GameSnapshot, state: GameState, champion: str = "") -> 
             "seed": me["seed"], "playoff_result": results.get(user, "missed"),
             "made_playoffs": bool(state.playoff and user in state.playoff["seeds"]),
             "avg_age": round(sum(ages) / len(ages), 1) if ages else None,
+            **({"lost_to": lost_to} if lost_to else {}),  # who knocked the user out (the rival rule reads it next season)
             "top_scorers": [{"id": p, "name": snap.players[p].name, "pos": snap.players[p].pos, "pts": round(pts, 1)} for pts, p in scorers],
         },
         "standings": [

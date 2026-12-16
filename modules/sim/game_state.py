@@ -201,6 +201,8 @@ class GameState:
         # Display-only recap fields are not part of the fingerprint, so every older game keeps its digest: ``proj`` on a
         # recap row (the projection shown going into the week), the letter grade on a recap player brief
         # (``grade`` / ``grade_range`` / ``grade_uncertain``) and ``rank_prev`` / ``rank_delta`` on a standings row.
+        if raw.get("seasons"):  # ``you.lost_to`` on a season archive (who knocked the user out) is display history too
+            raw["seasons"] = [{**a, "you": {k: v for k, v in a["you"].items() if k != "lost_to"}} if isinstance(a.get("you"), dict) and "lost_to" in a["you"] else a for a in raw["seasons"]]
         recaps = raw.get("recaps")
         if recaps:
             raw["recaps"] = {wk: _digest_recap(rc) if isinstance(rc, dict) else rc for wk, rc in recaps.items()}
@@ -220,6 +222,8 @@ def _plain_player(p: Any) -> Any:
 def _digest_recap(rc: dict[str, Any]) -> dict[str, Any]:
     """A recap without its display-only fields (see ``GameState.digest``)."""
     out = dict(rc)
+    out.pop("moves", None)  # the user's moves and rival lines: derived display text
+    out.pop("rival", None)
     out.pop("awards", None)  # phase 2: the week's awards (kept in ``state.awards``) and the pre-week win chance below
     g = rc.get("your_game")
     if isinstance(g, dict):

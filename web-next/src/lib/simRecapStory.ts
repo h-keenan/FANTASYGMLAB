@@ -45,6 +45,12 @@ export function simRecapPageKeys(recap: SimWeekRecap, facts: SimRecapFacts): Sim
   return keys;
 }
 
+/** The rival line (when the rival is this week's opponent) then "Your moves" lines, as plain text for the existing result page. Empty when the server sent neither. */
+export function simRecapMoveLines(recap: SimWeekRecap): string[] {
+  const lines = [recap.rival?.text, ...(recap.moves ?? []).map((m) => m.text)];
+  return lines.filter((t): t is string => typeof t === "string" && t.trim().length > 0).slice(0, 4);
+}
+
 export interface SimRecapResultModel {
   kind: "game" | "bye";
   result: string;
