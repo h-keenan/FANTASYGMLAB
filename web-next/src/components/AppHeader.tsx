@@ -9,7 +9,9 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { Suspense, useState } from "react";
 
 import { AlertsBell } from "@/components/AlertsDropdown";
+import { Button } from "@/components/Button";
 import { useAuth } from "@/context/AuthContext";
+import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
@@ -166,7 +168,7 @@ export function HeaderIconActions() {
  * invented fresh here.
  */
 export function AppHeader() {
-  const { session, signOut } = useAuth();
+  const { session, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -212,6 +214,20 @@ export function AppHeader() {
             <HeaderIconActions />
           </Suspense>
         )}
+
+        {/* Signed-out landing only: a labeled Sign in (the person icon alone was easy to miss). It opens the landing's connect
+            section with the sign-in form expanded. The signed-in header is unchanged. */}
+        {!session && !loading && pathname === "/" ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mr-1"
+            data-testid="header-sign-in"
+            onClick={() => window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT))}
+          >
+            Sign in
+          </Button>
+        ) : null}
 
         <div className="relative">
           <button

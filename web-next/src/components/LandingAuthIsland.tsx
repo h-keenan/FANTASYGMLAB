@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { OnboardingCards } from "@/components/OnboardingCards";
@@ -23,7 +23,7 @@ import { armTrialOffer, firstRunStage, funnelStepIndex } from "@/lib/firstRunFlo
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
-import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
+import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 
 /**
  * Reserves the sign-in card's slot while auth is still resolving (and as
@@ -41,6 +41,12 @@ import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
 export function isBillingReturn(value: string | null | undefined): boolean {
   return value === "success" || value === "complete";
 }
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+const readGetStartedHash = () => window.location.hash === "#get-started";
 
 export function LandingAuthSlotPlaceholder() {
   // 8.25rem = the measured height of the signed-out sign-in card at phone
@@ -283,26 +289,50 @@ export function LandingAuthIsland() {
   // The signed-out connect form sits below the fold now, so "connect step viewed" means it was seen: it scrolled into
   // view, or the visitor chose Connect (LANDING_CONNECT_EVENT). Signed-in accounts keep the original rule.
   const [connectSeen, setConnectSeen] = useState(false);
+  // The connect flow is collapsed under the hero (one screen: headline, platform buttons, New to fantasy, one connect
+  // line) and opens only when asked: "Connect it", "Mac & Windows", the header's Sign in, or a #get-started deep link.
+  const [connectAsked, setConnectOpen] = useState(false);
+  const hashAsked = useSyncExternalStore(subscribeHash, readGetStartedHash, () => false);
+  const connectOpen = connectAsked || hashAsked;
+  const [signInRequested, setSignInRequested] = useState(false);
+  const scrollOnOpen = useRef(false);
   const heroRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (!showHero) return;
-    const seen = () => setConnectSeen(true);
-    window.addEventListener(LANDING_CONNECT_EVENT, seen);
+    const open = () => {
+      scrollOnOpen.current = true;
+      setConnectOpen(true);
+      setConnectSeen(true);
+    };
+    const openSignIn = () => {
+      setSignInRequested(true);
+      open();
+    };
+    window.addEventListener(LANDING_CONNECT_EVENT, open);
+    window.addEventListener(LANDING_SIGNIN_EVENT, openSignIn);
+    return () => {
+      window.removeEventListener(LANDING_CONNECT_EVENT, open);
+      window.removeEventListener(LANDING_SIGNIN_EVENT, openSignIn);
+    };
+  }, [showHero, loading, checkingSavedLeagues]);
+  useEffect(() => {
+    if (!showHero || !connectOpen) return;
     const node = heroRef.current;
+    if (node && scrollOnOpen.current) {
+      scrollOnOpen.current = false;
+      node.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
     let observer: IntersectionObserver | null = null;
     if (node && typeof IntersectionObserver !== "undefined") {
       observer = new IntersectionObserver((entries) => {
-        if (entries.some((e) => e.isIntersecting)) seen();
+        if (entries.some((e) => e.isIntersecting)) setConnectSeen(true);
       });
       observer.observe(node);
     } else if (node) {
-      seen();
+      setConnectSeen(true);
     }
-    return () => {
-      window.removeEventListener(LANDING_CONNECT_EVENT, seen);
-      observer?.disconnect();
-    };
-  }, [showHero, loading, checkingSavedLeagues]);
+    return () => observer?.disconnect();
+  }, [showHero, connectOpen, loading, checkingSavedLeagues]);
   useEffect(() => {
     if (showHero ? connectSeen : connectViewed) trackOnboardingStepViewed("connect", funnelStepIndex("connect"));
   }, [showHero, connectSeen, connectViewed]);
@@ -310,6 +340,8 @@ export function LandingAuthIsland() {
   if (loading || checkingSavedLeagues) {
     return <LandingAuthSlotPlaceholder />;
   }
+
+  if (showHero && !connectOpen) return null;
 
   if (showHero) {
     return (
@@ -325,6 +357,7 @@ export function LandingAuthIsland() {
           onStartSession={() => {
             setGuestFlow(true);
           }}
+          openAccount={signInRequested}
           accountSlot={
             <SignInForm
               onSignedIn={() => {

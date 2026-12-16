@@ -575,3 +575,25 @@ describe("LandingPage product-first hero", () => {
     expect(scroll).toHaveBeenCalled();
   });
 });
+
+// Owner iPhone screenshots 2026-12: the page stacked a second "Connect your league" block (provider grid, sample button,
+// sign-in link) under the hero. Default front door: the hero is the only starting point until the visitor asks to connect.
+describe("LandingPage one-screen landing (connect front door)", () => {
+  it("does not render the stacked connect block under the hero until Connect it / Mac & Windows is chosen", async () => {
+    vi.resetModules();
+    vi.doMock("@/lib/landingFrontDoor", () => ({ LANDING_FRONT_DOOR: "connect" }));
+    const { default: Page } = await import("./page");
+    mockAuth(null);
+    localStorage.setItem(`fgl:onboarding:carousel:${DEVICE_PROGRESS_ID}`, "1");
+    render(<Page />);
+    expect(screen.queryByText("Connect your league", { selector: "h2" })).toBeNull();
+    expect(screen.queryByText("Sign in or create an account")).toBeNull();
+    // Exactly one sample-league entry in the hero.
+    expect(screen.getAllByTestId("sample-league-link")).toHaveLength(1);
+    expect(screen.getByTestId("landing-connect-link")).toBeInTheDocument();
+    Element.prototype.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByTestId("platform-web"));
+    expect(await screen.findByTestId("connect-hero")).toBeInTheDocument();
+    vi.doMock("@/lib/landingFrontDoor", () => ({ LANDING_FRONT_DOOR: "email" }));
+  });
+});

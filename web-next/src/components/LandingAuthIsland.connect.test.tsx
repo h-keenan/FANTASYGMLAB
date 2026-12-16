@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LandingAuthIsland } from "@/components/LandingAuthIsland";
 import { useAuth } from "@/context/AuthContext";
 import { trackUse } from "@/lib/analytics";
-import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
+import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { resetOnboardingAnalytics } from "@/lib/onboardingAnalytics";
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: vi.fn() }));
@@ -33,8 +33,30 @@ describe("LandingAuthIsland signed-out connect door", () => {
     vi.stubGlobal("IntersectionObserver", undefined);
   });
 
-  it("shows the connect form (not the quiz) to a first-time signed-out visitor, under an h2 so the page keeps one h1", () => {
+  // One screen: the connect flow (and its sample-league button, tabs and sign-in link) is not stacked under the hero.
+  it("keeps the connect flow collapsed until asked, so the hero is the only starting point", () => {
     render(<LandingAuthIsland />);
+    expect(screen.queryByTestId("connect-hero")).toBeNull();
+    expect(screen.queryByText("SleeperImportForm")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Connect your league" })).toBeNull();
+  });
+
+  it("opens the connect flow from the header's Sign in with the account form expanded", () => {
+    render(<LandingAuthIsland />);
+    act(() => { window.dispatchEvent(new Event(LANDING_SIGNIN_EVENT)); });
+    expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
+  });
+
+  it("opens on a #get-started deep link", () => {
+    window.location.hash = "#get-started";
+    render(<LandingAuthIsland />);
+    window.location.hash = "";
+    expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
+  });
+
+  it("shows the connect form (not the quiz) once asked, under an h2 so the page keeps one h1", () => {
+    render(<LandingAuthIsland />);
+    act(() => { window.dispatchEvent(new Event(LANDING_CONNECT_EVENT)); });
     expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
     expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Connect your league" })).toBeInTheDocument();
@@ -60,7 +82,9 @@ describe("LandingAuthIsland signed-out connect door", () => {
         disconnect() {}
       },
     );
+    window.location.hash = "#get-started"; // opened by deep link, not by a Connect tap
     render(<LandingAuthIsland />);
+    window.location.hash = "";
     expect(connectViews()).toHaveLength(0);
     act(() => { seen?.([{ isIntersecting: true }]); });
     expect(connectViews()).toHaveLength(1);

@@ -27,3 +27,6 @@ export function landingSampleAsset(side: keyof typeof LANDING_SAMPLE, value: num
 
 /** Event the landing CTAs send once the visitor picked "connect" (after the quiz), so the connect step is counted as viewed. */
 export const LANDING_CONNECT_EVENT = "fd:landing-connect";
+
+/** Event the landing header's "Sign in" button sends: opens the (collapsed) connect section with its sign-in form expanded. */
+export const LANDING_SIGNIN_EVENT = "fd:landing-signin";

@@ -7,6 +7,8 @@ import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
 
 function scrollToConnect() {
+  // The island opens the collapsed connect section (and scrolls to it again once rendered); the email front door has no
+  // collapsed section, so this scroll is what lands there.
   window.dispatchEvent(new Event(LANDING_CONNECT_EVENT));
   document.getElementById("get-started")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
