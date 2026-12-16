@@ -1,0 +1,12 @@
+# Alerts (OPS_ALERT_WEBHOOK_URL, same webhook as the ops health check) when the
+# last successful live injury sync is older than 5 minutes. Exits 1 when stale.
+
+[Unit]
+Description=DynastyGM live injury sync watchdog
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fantasygmlab
+EnvironmentFile=/etc/fantasygmlab/live_injury.env
+ExecStart=/opt/fantasygmlab/.venv/bin/python scripts/live_injury_watchdog.py
+TimeoutStartSec=30

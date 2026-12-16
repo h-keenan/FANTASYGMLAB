@@ -1,0 +1,13 @@
+[Unit]
+Description=Check the live injury sync heartbeat every minute
+
+[Timer]
+OnBootSec=6min
+OnUnitActiveSec=1min
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=dynastygm-live-injury-watchdog.service
+
+[Install]
+WantedBy=timers.target

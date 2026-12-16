@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the DynastyGM push trigger sweep every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=dynastygm-push-sweep.service
+
+[Install]
+WantedBy=timers.target
