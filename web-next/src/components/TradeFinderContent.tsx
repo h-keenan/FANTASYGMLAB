@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from "@/lib/pageCopy";
 import { EmptyState } from "@/components/EmptyState";
 import { PlayerAccordionRow } from "@/components/ui/PlayerAccordionRow";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -367,7 +368,7 @@ export function TradeFinderContent({
       </header>
 
       {roster.length === 0 ? (
-        <EmptyState title="No eligible roster players are available for Trade Finder right now." />
+        <EmptyState title={EMPTY_COPY.tradeFinderNoRoster} />
       ) : (
         <>
           <CompactModule

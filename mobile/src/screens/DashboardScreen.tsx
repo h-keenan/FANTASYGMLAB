@@ -351,7 +351,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     };
   }, [dashboardData, leagueId]);
 
-  useScreenHeaderTitle(navigation, 'Dashboard', leagueName);
+  useScreenHeaderTitle(navigation, TERMS.today, leagueName);
 
   useEffect(() => {
     navigation.setOptions({

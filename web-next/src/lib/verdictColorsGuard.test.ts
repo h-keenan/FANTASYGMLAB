@@ -88,6 +88,22 @@ describe("verdict colour guard", () => {
     expect(scanAs("lib/usageTrendPresentation.ts", "  if (highConfidence) return 'warning';")).toHaveLength(0);
   });
 
+  it("flags a negative age factor / falling usage trend drawn red in the player profile files", () => {
+    const scanAs = (file: string, text: string) =>
+      JSON.parse(
+        execFileSync(
+          "node",
+          ["-e", `import(${JSON.stringify(script)}).then((m) => console.log(JSON.stringify(m.scanText(${JSON.stringify(file)}, ${JSON.stringify(text)}))))`],
+          { encoding: "utf8" },
+        ),
+      ) as string[];
+    const f = "screens/PlayerDetailScreen.tsx";
+    expect(scanAs(f, "const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.danger : colors.textSecondary;")).toHaveLength(1);
+    expect(scanAs(f, "const tintMuted = rising ? colors.successMuted : colors.dangerMuted;")).toHaveLength(1);
+    expect(scanAs(f, "const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.deltaDown : colors.textSecondary;")).toHaveLength(0);
+    expect(scanAs(f, "const tintMuted = rising ? colors.successMuted : colors.warningMuted;")).toHaveLength(0);
+  });
+
   it("flags a red tier / grade / team / delta-down token and a tier or grade mapped to danger (colour with meaning)", () => {
     const tokens = (file: string, text: string) =>
       JSON.parse(

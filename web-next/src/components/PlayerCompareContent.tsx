@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_TITLES } from "@/lib/pageCopy";
 import { useEffect, useMemo, useState } from "react";
 
 import { TradePickerSheet } from "@/components/TradePickerSheet";
@@ -507,7 +508,7 @@ export function PlayerCompareContent({
   return (
     <main className="page-shell">
       <header className="flex flex-col gap-1">
-        <PageTitle page="Player Compare" leagueName={leagueName} />
+        <PageTitle page={PAGE_TITLES.playerCompare} leagueName={leagueName} />
       </header>
 
       <div className="mx-auto flex w-full flex-col gap-4" style={{ maxWidth: "52rem" }}>

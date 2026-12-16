@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from "@/lib/pageCopy";
 import { verdictColorVar } from "@/lib/verdictToneCss";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
@@ -859,7 +860,7 @@ export function WaiversContent({
               <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
                 {data.waiver_board && data.waiver_board.total > 0
                   ? "No Priority Add is a need right now. The board above has the moves that still help."
-                  : "No waiver option clearly helps right now. See Position Snapshot below."}
+                  : EMPTY_COPY.waiversNone}
               </p>
             ) : (
               <HighlightTarget active={topPriority.player_id === highlightPlayerId}>
