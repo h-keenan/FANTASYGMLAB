@@ -84,6 +84,7 @@ export default function Tile({
   quiet = false,
   summary,
   category,
+  info,
 }: {
   kicker: string;
   state?: OverviewState;
@@ -103,6 +104,8 @@ export default function Tile({
   summary?: string;
   /** The module's category tint (icon tile + header dot only). */
   category?: CategoryKey;
+  /** The tile's beginner-only "?" (InfoMark), inline right after the kicker. */
+  info?: ReactNode;
 }) {
   const mode: BentoMode = loading ? 'loading' : quiet ? 'quiet' : 'full';
   const wideQuiet = mode === 'quiet' && span === 2;
@@ -114,6 +117,7 @@ export default function Tile({
       <AppText style={[styles.kicker, { flexShrink: 0 }]} numberOfLines={1}>
         {kicker.toUpperCase()}
       </AppText>
+      {info}
       <AppText style={styles.quietLine} numberOfLines={1} testID="overview-status">
         {summary}
       </AppText>
@@ -130,6 +134,7 @@ export default function Tile({
           <AppText style={styles.kicker} numberOfLines={1}>
             {kicker.toUpperCase()}
           </AppText>
+          {info}
         </View>
         <View style={styles.headEnd}>
           {trailing}
