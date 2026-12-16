@@ -49,10 +49,10 @@ vi.mock("@/lib/landingFrontDoor", () => ({ LANDING_FRONT_DOOR: "email" })); // t
 vi.mock("@/components/SignInForm", () => ({
   SignInForm: () => <div>SignInForm</div>,
 }));
-vi.mock("@/components/OnboardingCarousel", () => ({
-  OnboardingCarousel: ({ onDone }: { onDone: () => void }) => (
+vi.mock("@/components/OnboardingCards", () => ({
+  OnboardingCards: ({ onDone }: { onDone: () => void }) => (
     <div>
-      OnboardingCarousel
+      OnboardingCards
       <button type="button" onClick={onDone}>
         finish-quiz
       </button>
@@ -156,7 +156,7 @@ describe("LandingPage welcome-page analytics", () => {
       mockSavedLeagues({ data: [] });
       render(<LandingPage />);
 
-      expect(await screen.findByText("OnboardingCarousel")).toBeInTheDocument();
+      expect(await screen.findByText("OnboardingCards")).toBeInTheDocument();
       expect(root()).not.toHaveAttribute(LANDING_PENDING_ATTR);
     });
 
@@ -240,7 +240,7 @@ describe("LandingPage welcome-page analytics", () => {
     mockSavedLeagues({ data: [] });
     render(<LandingPage />);
 
-    expect(await screen.findByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(await screen.findByText("OnboardingCards")).toBeInTheDocument();
     // The landing_viewed effect runs after the commit that shows the carousel,
     // so findByText can resolve one tick before it fires; wait for it (still
     // asserting exactly one call).
@@ -277,7 +277,7 @@ describe("LandingPage welcome-page analytics", () => {
     mockSavedLeagues({ reject: true });
     render(<LandingPage />);
 
-    expect(await screen.findByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(await screen.findByText("OnboardingCards")).toBeInTheDocument();
     // The carousel is shown as soon as the session is known (accountReady); `landing_viewed` fires later, when the
     // saved-leagues check settles. The old assertion ran right after findByText and raced that async check: it passed
     // on a fast machine and failed in CI. Wait for the event, then assert it fired exactly once.
@@ -329,7 +329,7 @@ describe("LandingPage existing-user protected-route return path", () => {
     mockSavedLeagues({ data: [] });
     render(<LandingPage />);
 
-    expect(await screen.findByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(await screen.findByText("OnboardingCards")).toBeInTheDocument();
     expect(mockReplace).not.toHaveBeenCalled();
   });
 
@@ -446,7 +446,7 @@ describe("LandingPage onboarding progress persistence", () => {
     mockSavedLeagues({ data: [] });
     render(<LandingPage />);
     expect(await screen.findByText(/SleeperImportForm/)).toBeInTheDocument();
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
   });
 
   it("sends a chosen league straight to its view (no paywall wall) and arms the dismissible offer once", async () => {
@@ -487,7 +487,7 @@ describe("LandingPage onboarding progress persistence", () => {
     mockAuth({ user: { id: "user-2" } });
     mockSavedLeagues({ data: [] });
     render(<LandingPage />);
-    expect(await screen.findByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(await screen.findByText("OnboardingCards")).toBeInTheDocument();
   });
 });
 
@@ -538,7 +538,7 @@ describe("LandingPage product-first hero", () => {
   it("does not show the quiz before the visitor chooses a path", async () => {
     render(<LandingPage />);
     expect(await screen.findByText("SignInForm")).toBeInTheDocument();
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
   });
 
   it("the quiz appears after the connect CTA and the visitor lands on the connect form; a repeat visit skips the quiz", () => {
@@ -546,12 +546,12 @@ describe("LandingPage product-first hero", () => {
     Element.prototype.scrollIntoView = scroll;
     render(<LandingPage />);
     fireEvent.click(screen.getByTestId("platform-web"));
-    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(screen.getByText("OnboardingCards")).toBeInTheDocument();
     fireEvent.click(screen.getByText("finish-quiz"));
     expect(mockPush).not.toHaveBeenCalled();
     // A second tap (quiz already done on this device) goes straight to the form, no quiz.
     fireEvent.click(screen.getByTestId("platform-web"));
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(scroll).toHaveBeenCalled();
   });
 
@@ -559,9 +559,9 @@ describe("LandingPage product-first hero", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<LandingPage />);
     fireEvent.click(screen.getByTestId("landing-connect-link"));
-    expect(screen.getByText("OnboardingCarousel")).toBeInTheDocument();
+    expect(screen.getByText("OnboardingCards")).toBeInTheDocument();
     fireEvent.click(screen.getByText("finish-quiz"));
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(hasCompletedOnboardingStep(DEVICE_PROGRESS_ID, "carousel")).toBe(true);
   });
 
@@ -571,7 +571,7 @@ describe("LandingPage product-first hero", () => {
     Element.prototype.scrollIntoView = scroll;
     render(<LandingPage />);
     fireEvent.click(screen.getByTestId("platform-web"));
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(scroll).toHaveBeenCalled();
   });
 });

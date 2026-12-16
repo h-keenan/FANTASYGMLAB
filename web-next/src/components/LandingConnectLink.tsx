@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { OnboardingCarousel } from "@/components/OnboardingCarousel";
+import { OnboardingCards } from "@/components/OnboardingCards";
 import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
 
@@ -13,7 +13,7 @@ function scrollToConnect() {
 
 /**
  * A link into the existing connect / sign-in flow (the LandingAuthIsland form in #get-started). Same behavior the
- * old "Connect my Sleeper league" CTA had: a visitor who has not seen the 2-step onboarding quiz on this device sees it
+ * old "Connect my Sleeper league" CTA had: a visitor who has not seen the onboarding cards on this device sees it
  * first, then lands on the form; otherwise it scrolls straight there. It stays a real `#get-started` anchor, so
  * no-JS and crawlers still work. No new auth path.
  */
@@ -45,7 +45,16 @@ export function LandingConnectLink({
       <a href="#get-started" className={className} data-testid={testId} onClick={onClick}>
         {children}
       </a>
-      {quiz ? <OnboardingCarousel onDone={finish} /> : null}
+      {quiz ? (
+        <OnboardingCards
+          onDone={finish}
+          // Sign in is pinned on every card: it closes the cards and goes straight to the sign-in form.
+          onSignIn={() => {
+            setQuiz(false);
+            window.setTimeout(scrollToConnect, 0);
+          }}
+        />
+      ) : null}
     </>
   );
 }

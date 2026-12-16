@@ -1,0 +1,350 @@
+"use client";
+
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+
+import { Button, ButtonLink } from "@/components/Button";
+import { ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { usePortalRoot } from "@/components/OnboardingShell";
+import { useExperienceLevel } from "@/context/ExperienceLevelContext";
+import { teamLogoUrl } from "@/lib/avatarFallback";
+import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
+import { trackFeatureUse } from "@/lib/analytics";
+import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
+import { DEVICE_PROGRESS_ID, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
+import {
+  BACK_LABEL,
+  CONNECT_CTA,
+  FINISH_LABEL,
+  HOW_STEP_KEYS,
+  LEVEL_CHOICES,
+  NEXT_LABEL,
+  NFL_TEAMS,
+  ONBOARDING_CARDS,
+  PRACTICE_CTA,
+  PRACTICE_POINTS,
+  PRACTICE_WEB_PATH,
+  REAL_POINTS,
+  REAL_SOON_LABEL,
+  ROLES,
+  SIGN_IN_LABEL,
+  SKIP_LABEL,
+  SPORT_ACTIVE,
+  SPORT_SOON,
+  bucketForPath,
+  continueWithTeamLabel,
+  eyebrowFor,
+  levelForPath,
+  rolesBody,
+  stepIndexFor,
+  stepsForPath,
+  type OnboardingPath,
+  type OnboardingStepKey,
+} from "@/lib/onboardingFlow";
+
+const SWIPE_THRESHOLD_PX = 50;
+
+function TeamLogo({ code }: { code: string }) {
+  const [failed, setFailed] = useState(false);
+  const url = teamLogoUrl(code);
+  if (!url || failed) {
+    return (
+      <span className="onboarding-team-fallback" aria-hidden="true">
+        {code}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={url} alt="" width={34} height={34} loading="lazy" onError={() => setFailed(true)} />
+  );
+}
+
+function PointRow({ title, body, mark }: { title: string; body: string; mark: string }) {
+  return (
+    <div className="onboarding-glass onboarding-point">
+      <span className="onboarding-tag" aria-hidden="true">
+        {mark}
+      </span>
+      <div>
+        <div className="onboarding-row-title">{title}</div>
+        <div className="onboarding-row-body">{body}</div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Swipeable-card signup onboarding. One question, then either the teaching cards (new to fantasy: pick a team, roles,
+ * how it works, practice season, real league) or the connect card (plays in a league). Steps and copy come from
+ * lib/onboardingFlow.ts, byte-identical on mobile. Sign in (when `onSignIn` is given) and Skip are pinned in the top
+ * bar of EVERY card, so neither is ever below the fold. Portaled to <body> like the old carousel.
+ *
+ * `connectSlot` is the real connect form (the landing island owns its league-chosen handler); without it the connect
+ * card shows the same tabs and a button that finishes the intro and scrolls to the form.
+ */
+export function OnboardingCards({
+  onDone,
+  onSignIn,
+  connectSlot,
+}: {
+  onDone: () => void;
+  onSignIn?: () => void;
+  connectSlot?: ReactNode;
+}) {
+  const portalRoot = usePortalRoot();
+  const { setLevel: saveExperienceLevel } = useExperienceLevel();
+  const [path, setPath] = useState<OnboardingPath | null>(null);
+  const [step, setStep] = useState(0);
+  const [direction, setDirection] = useState<"next" | "back">("next");
+  // Rendered only after the page is interactive (never in the static HTML), so reading storage up front is safe.
+  const [team, setTeam] = useState<string | null>(() => readFavoriteTeam());
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+
+  const steps = stepsForPath(path);
+  const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
+  const isLast = step >= steps.length - 1;
+
+  useEffect(() => {
+    trackOnboardingStepViewed(key, stepIndexFor(path, key));
+  }, [key, path]);
+
+  const go = (to: number) => {
+    const clamped = Math.max(0, Math.min(steps.length - 1, to));
+    if (clamped === step) return;
+    if (clamped < step) trackOnboarding("back", { step: key, step_index: step });
+    setDirection(clamped > step ? "next" : "back");
+    setStep(clamped);
+  };
+
+  const pickPath = (value: OnboardingPath) => {
+    setPath(value);
+    trackOnboarding("experience_selected", { experience: bucketForPath(value) });
+    trackOnboarding("path_selected", { step: "level", step_index: 0, experience: bucketForPath(value) });
+  };
+
+  const next = () => {
+    if (key === "level") {
+      if (!path) return;
+      trackOnboarding("completed", { step: "level", step_index: 0, experience: bucketForPath(path) });
+      // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
+      void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
+    }
+    if (isLast) {
+      finish();
+      return;
+    }
+    go(step + 1);
+  };
+
+  const finish = () => {
+    trackFeatureUse("onboarding_completed", { props: path ? { experience: bucketForPath(path) } : undefined });
+    onDone();
+  };
+
+  const skip = () => {
+    trackOnboarding("skipped", { step: key, step_index: stepIndexFor(path, key) });
+    // One tap out. The level stays unanswered (beginner-lite help), never "veteran".
+    onDone();
+  };
+
+  const pickTeam = (code: string) => {
+    setTeam(code);
+    writeFavoriteTeam(code);
+    trackOnboarding("team_selected", { step: "team", step_index: stepIndexFor(path, "team") });
+  };
+
+  const startPractice = () => {
+    trackOnboarding("practice_started", { step: "practice", step_index: stepIndexFor(path, "practice") });
+    // The link leaves the page, so mark the intro seen here; it must not replay on return.
+    markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
+  };
+
+  const onTouchEnd = (clientX: number, clientY: number) => {
+    const start = touchStartX.current;
+    const startY = touchStartY.current;
+    touchStartX.current = null;
+    touchStartY.current = null;
+    if (start === null) return;
+    const dx = clientX - start;
+    if (startY !== null && Math.abs(clientY - startY) > Math.abs(dx)) return;
+    if (dx <= -SWIPE_THRESHOLD_PX && !isLast && path) go(step + 1);
+    else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
+  };
+
+  if (!portalRoot) return null;
+
+  const card = ONBOARDING_CARDS[key];
+  const howIndex = HOW_STEP_KEYS.indexOf(key);
+  const primaryLabel = key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
+  const connectCard = key === "connect";
+
+  return createPortal(
+    <div className="onboarding-shell" role="region" aria-label="Welcome tour">
+      <div className="onboarding-aurora" aria-hidden="true" />
+      <div className="onboarding-field" aria-hidden="true" />
+      <div className="onboarding-sweep" aria-hidden="true" />
+      <div
+        className="onboarding-content"
+        onTouchStart={(e) => {
+          touchStartX.current = e.touches[0]?.clientX ?? null;
+          touchStartY.current = e.touches[0]?.clientY ?? null;
+        }}
+        onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
+      >
+        <div className="onboarding-topbar">
+          <div className="onboarding-dots" role="img" aria-label={`Step ${step + 1} of ${steps.length}`}>
+            {steps.map((s, i) => (
+              <span key={s} aria-hidden="true" className={`onboarding-dot${i === step ? " onboarding-dot--active" : ""}`} />
+            ))}
+          </div>
+          <div className="onboarding-top-actions">
+            {onSignIn ? (
+              <button type="button" onClick={onSignIn} className="onboarding-signin">
+                {SIGN_IN_LABEL}
+              </button>
+            ) : null}
+            <button type="button" onClick={skip} className="onboarding-skip">
+              {SKIP_LABEL}
+            </button>
+          </div>
+        </div>
+
+        <div className="onboarding-scroll">
+          <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
+            <span className="onboarding-eyebrow">{eyebrowFor(key)}</span>
+            <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
+            <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
+
+            {key === "level" ? (
+              <div className="onboarding-cards" role="radiogroup" aria-label={card.title}>
+                {LEVEL_CHOICES.map((choice) => (
+                  <button
+                    key={choice.path}
+                    type="button"
+                    role="radio"
+                    aria-checked={path === choice.path}
+                    onClick={() => pickPath(choice.path)}
+                    className={`onboarding-glass onboarding-pick onboarding-pick--big${path === choice.path ? " onboarding-pick--selected" : ""}`}
+                  >
+                    <span className="onboarding-row-title">{choice.title}</span>
+                    <span className="onboarding-row-body">{choice.body}</span>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+
+            {key === "team" ? (
+              <>
+                <div className="onboarding-chips">
+                  <span className="onboarding-chip onboarding-chip--on" aria-current="true">
+                    {SPORT_ACTIVE}
+                  </span>
+                  <span className="onboarding-chip" aria-disabled="true">
+                    {SPORT_SOON}
+                  </span>
+                </div>
+                <div className="onboarding-team-grid" role="group" aria-label="NFL teams">
+                  {NFL_TEAMS.map((t) => (
+                    <button
+                      key={t.code}
+                      type="button"
+                      aria-label={t.name}
+                      aria-pressed={team === t.code}
+                      onClick={() => pickTeam(t.code)}
+                      className={`onboarding-team${team === t.code ? " onboarding-team--selected" : ""}`}
+                    >
+                      <TeamLogo code={t.code} />
+                      <span>{t.code}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : null}
+
+            {key === "roles" ? (
+              <div className="onboarding-cards">
+                {ROLES.map((r) => (
+                  <PointRow key={r.tag} mark={r.tag} title={r.title} body={r.body} />
+                ))}
+              </div>
+            ) : null}
+
+            {howIndex >= 0 ? (
+              <div className="onboarding-cards">
+                {HOW_STEP_KEYS.map((k, i) => (
+                  <div
+                    key={k}
+                    className="onboarding-glass onboarding-point"
+                    style={{ opacity: i === howIndex ? 1 : 0.6 }}
+                    aria-current={i === howIndex ? "step" : undefined}
+                  >
+                    <span className="onboarding-tag" aria-hidden="true">
+                      {i + 1}
+                    </span>
+                    <div>
+                      <div className="onboarding-row-title">{ONBOARDING_CARDS[k].title}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {key === "practice" ? (
+              <>
+                <div className="onboarding-cards">
+                  {PRACTICE_POINTS.map((p, i) => (
+                    <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
+                  ))}
+                </div>
+                <ButtonLink href={PRACTICE_WEB_PATH} variant="primary" fullWidth onClick={startPractice} data-testid="onboarding-practice-cta">
+                  {PRACTICE_CTA}
+                </ButtonLink>
+              </>
+            ) : null}
+
+            {key === "real" ? (
+              <>
+                <div className="onboarding-cards">
+                  {REAL_POINTS.map((p, i) => (
+                    <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
+                  ))}
+                </div>
+                <Button variant="secondary" fullWidth disabled data-testid="onboarding-guide-soon">
+                  {REAL_SOON_LABEL}
+                </Button>
+              </>
+            ) : null}
+
+            {connectCard ? (
+              <div className="onboarding-connect">
+                <ConnectModeTabs>
+                  {connectSlot ?? (
+                    <Button variant="primary" fullWidth onClick={finish}>
+                      {CONNECT_CTA}
+                    </Button>
+                  )}
+                </ConnectModeTabs>
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="onboarding-footer">
+          {step > 0 ? (
+            <button type="button" onClick={() => go(step - 1)} className="onboarding-back">
+              {BACK_LABEL}
+            </button>
+          ) : null}
+          {connectCard ? null : (
+            <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
+              {primaryLabel}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>,
+    portalRoot,
+  );
+}

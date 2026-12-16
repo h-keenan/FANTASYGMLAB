@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("@/components/OnboardingCarousel", () => ({ OnboardingCarousel: () => <div>OnboardingCarousel</div> }));
+vi.mock("@/components/OnboardingCards", () => ({ OnboardingCards: () => <div>OnboardingCards</div> }));
 vi.mock("@/components/ConnectModeTabs", () => ({ ConnectModeTabs: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
 vi.mock("@/components/SleeperImportForm", () => ({ SleeperImportForm: () => <div>SleeperImportForm</div> }));
 vi.mock("@/components/SignInForm", () => ({ SignInForm: () => <div>SignInForm</div> }));
@@ -36,7 +36,7 @@ describe("LandingAuthIsland signed-out connect door", () => {
   it("shows the connect form (not the quiz) to a first-time signed-out visitor, under an h2 so the page keeps one h1", () => {
     render(<LandingAuthIsland />);
     expect(screen.getByTestId("connect-hero")).toBeInTheDocument();
-    expect(screen.queryByText("OnboardingCarousel")).toBeNull();
+    expect(screen.queryByText("OnboardingCards")).toBeNull();
     expect(screen.getByRole("heading", { level: 2, name: "Connect your league" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });

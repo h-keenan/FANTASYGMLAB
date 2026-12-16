@@ -53,6 +53,7 @@ export const IDENTICAL = [
   "recapCard.ts",
   "recapPage.ts",
   "simTeamIdentity.ts",
+  "onboardingFlow.ts",
   "teamSheet.ts",
   "teamTap.ts",
   "tradeHubGate.ts",
@@ -218,6 +219,7 @@ export const MIRRORED = [
 export const DIVERGED = [
   // Platform glue that is meant to differ (storage, SDKs, env, gestures).
   "analytics.ts",
+  "favoriteTeam.ts", // platform binding of the same local-only helper (web: localStorage; app: AsyncStorage, async)
   "userStorage.ts", // platform binding of accountScope.ts (web: sync localStorage + sessionStorage; app: AsyncStorage)
   "useOverlay.ts", // platform hook over the shared overlayStack (web: useId + runtime; mobile: Modal registration)
   "api.ts", // types are hand-duplicated; see docs/web-mobile-lib-twins.md
