@@ -695,6 +695,7 @@ function LineupComparison({
   ageSeconds?: number | null;
 }) {
   const { colors } = useThemeMode();
+  const copy = useExperienceCopy();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const mine = matchup.my_team!;
   const opponent = matchup.opponent!;
@@ -738,7 +739,7 @@ function LineupComparison({
       tone="accent"
       value={lineupValue(rows.length ? totals.mine : null, rows.length ? totals.opponent : null)?.text}
       valueTone={lineupValue(rows.length ? totals.mine : null, rows.length ? totals.opponent : null)?.tone}
-      info={<InfoMark label="Lineup Comparison" lines={[caption]} />}
+      info={<InfoMark label="Lineup Comparison" lines={[caption]} glossary={copy.showsHelp ? ['starter', 'flex', 'rosterSpots', 'injuryDesignations', 'byeWeek'] : undefined} />}
       testID="matchup-lineup"
       defaultOpen
       parts={lineupParts({

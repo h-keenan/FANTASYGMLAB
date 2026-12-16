@@ -98,3 +98,11 @@ Legal copy today (`modules/legal_pages.py`, `mobile/src/data/legalContent.json`,
 ## Fantasy Sim funnel and first-league guide (2026-12)
 
 `feature_use` with `feature=sim_game` (web `lib/simAnalytics.ts`, mobile `lib/simAnalytics.ts`, same names and props): `started` (`source_surface` = `quickstart_link` | `onboarding_tab` | `onboarding_practice` | `hub`), `week_advanced` (`week` = last week played; a multi-week sim-to sends the final week), `season_finished` (`week`, once per game per session, fired when an advance or sim-to ends the season). New allowlisted prop: `week`. Guide events are allowlisted for when the page ships: `feature_use first_league_guide` with `viewed` and `platform_clicked`; the clicked league platform (`sleeper` | `espn` | `yahoo`) may be sent as `platform` and the server stores it as `provider` (device `platform` stays web/ios/android). The guide now ships (web `/start-your-first-league`, app `FirstLeagueGuide`, shared copy in `lib/firstLeagueGuide.ts`): `viewed` on open, `platform_clicked` per picker tap, via `trackUse`. Not yet on `/founder-analytics`.
+
+## Beginner on-ramp (2026-12)
+
+`feature_use` events from the beginner "Your 3 things this week" card and the beginner glossary "?" (web `lib/beginnerAnalytics.ts`, mobile same file, pure factory in `lib/beginnerWeeklyAnalytics.ts`). They ride the existing `feature_use` event and the already-allowlisted `item_kind` prop, so no `TRACKED_EVENTS` or `ALLOWED_PROP_KEYS` change was needed. Fixed ids only, no names, roster or league data:
+- `feature=beginner_weekly action=viewed`: `item_kind` is the comma-joined item keys shown (`lineup`, `waivers`, `matchup`); once per distinct set per session.
+- `feature=beginner_weekly action=item_tapped`: `item_kind` is the tapped item key.
+- `feature=term_help action=opened`: `item_kind` is the glossary term key(s) in the opened sheet (`flex`, `byeWeek`, `faab`, ...). Sent by the shared `InfoMark` for any glossary sheet, alongside the existing `info_mark opened`.
+The card shows only for `experience_level` new_to_fantasy and beginner (null and advanced never see it). Not yet on `/founder-analytics`.

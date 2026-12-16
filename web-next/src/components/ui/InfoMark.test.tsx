@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { InfoMark } from "./InfoMark";
 import { experienceCopy } from "@/lib/experienceCopy";
 
+const termHelp = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/beginnerAnalytics", () => ({ trackTermHelpOpened: termHelp }));
+
 let level: "beginner" | "advanced" = "beginner";
 vi.mock("@/context/ExperienceLevelContext", () => ({
   useExperienceCopy: () => experienceCopy(level),
@@ -44,6 +47,19 @@ describe("InfoMark", () => {
     level = "advanced";
     render(<InfoMark label="the plan" lines={["Help."]} beginnerOnly />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("sends term_help with the glossary keys when a glossary sheet opens, and not for plain lines", () => {
+    termHelp.mockClear();
+    const { unmount } = render(<InfoMark label="Next week" glossary={["byeWeek"]} beginnerOnly />);
+    fireEvent.click(screen.getByRole("button", { name: "About Next week" }));
+    expect(termHelp).toHaveBeenCalledWith(["byeWeek"]);
+    expect(screen.getByText("Bye week")).toBeInTheDocument();
+    unmount();
+    termHelp.mockClear();
+    render(<InfoMark label="this page" lines={["Help."]} />);
+    fireEvent.click(screen.getByRole("button", { name: "About this page" }));
+    expect(termHelp).not.toHaveBeenCalled();
   });
 
   it("returns null without content", () => {

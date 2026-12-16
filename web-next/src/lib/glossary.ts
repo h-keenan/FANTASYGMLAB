@@ -1,6 +1,7 @@
 import { BEGINNER_HELP } from "./experienceCopy";
 import { EST_SF_NOTE } from "./adpPresentation";
 import { TERMS } from "./terms";
+import { FANTASY_TERMS } from "./fantasyTerms";
 
 /**
  * The one glossary of fantasy/analytics jargon, with one-sentence
@@ -85,6 +86,26 @@ export const GLOSSARY = {
   },
   estSf: { label: "Est. SF", definition: EST_SF_NOTE },
   faab: { label: "FAAB", definition: BEGINNER_HELP.faab },
+  ...FANTASY_TERMS,
 } as const;
+
+/**
+ * The beginner-facing core terms, in the order they are taught (lib/fantasyTerms.ts plus FAAB). Surfaced only for
+ * beginner accounts through InfoMark `beginnerOnly`.
+ */
+export const BEGINNER_TERM_KEYS = [
+  "rosterSpots",
+  "starter",
+  "bench",
+  "flex",
+  "waivers",
+  "faab",
+  "byeWeek",
+  "pointsPerReception",
+  "playoffs",
+  "trade",
+  "draftPick",
+  "injuryDesignations",
+] as const satisfies readonly (keyof typeof GLOSSARY)[];
 
 export type GlossaryKey = keyof typeof GLOSSARY;

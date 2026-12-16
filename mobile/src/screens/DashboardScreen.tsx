@@ -67,6 +67,8 @@ import { listSummaryParts } from '../lib/moduleTemplates';
 import BriefingItemPlayers from '../components/BriefingItemPlayers';
 import TodayHero from '../components/TodayHero';
 import StartHereCard from '../components/StartHereCard';
+import BeginnerWeeklyCard from '../components/BeginnerWeeklyCard';
+import { buildBeginnerWeekly } from '../lib/beginnerWeekly';
 import { useAuth } from '../context/AuthContext';
 import DashboardStatRow from '../components/DashboardStatRow';
 import ToneBadge from '../components/ToneBadge';
@@ -484,6 +486,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
     playoffs: { standing, teamRank: teamSnapshot && teamSnapshot.power_rank != null ? { value: formatRank(teamSnapshot.power_rank, teamSnapshot.power_rank_tied), of: teamRankings && teamRankings.length > 1 ? teamRankings.length : null } : null },
     decisions: queue.all,
   });
+  // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
+  const beginnerItems = matchupQuery.isPending ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   return (
     <View style={styles.root}>
@@ -514,6 +518,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
       ) : matchupLine ? (
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
       ) : null}
+
+      {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} /> : null}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). Same slot on web. */}

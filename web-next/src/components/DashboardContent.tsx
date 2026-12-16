@@ -9,11 +9,13 @@ import { useTeamStatusData, type TeamStatusInitial, type TeamStatusPrefetch } fr
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
+import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
 import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
 import { buildTopMovesRail } from "@/lib/todayRail";
 import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
+import { buildBeginnerWeekly } from "@/lib/beginnerWeekly";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
 import { useWaiverCut } from "@/lib/useWaiverCut";
 import { notReadyReasonMessage } from "@/lib/notReadyMessages";
@@ -174,6 +176,9 @@ export function DashboardContent({
     decisions: queue.all,
   });
 
+  // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
+  const beginnerItems = sample || !settled ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
+
   return (
     // coridian_, 2026-10-17 (screenshot): too much empty space above the
     // first real card on Dashboard — the one page most people land on
@@ -221,6 +226,8 @@ export function DashboardContent({
       ) : matchupLine ? (
         <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
       ) : null}
+
+      {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} /> : null}
 
       {/* Desktop (1024+): the Top-moves rail beside the hero; phones and tablets get the same decisions in the tiles below (CSS .today-rail). */}
       {queuePending || !settled ? (

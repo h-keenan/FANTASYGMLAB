@@ -24,6 +24,7 @@ import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { DecisionSwap } from "@/lib/decisionQueue";
+import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 
@@ -391,7 +392,7 @@ export function TodayOverview({
     <section className="today-overview flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
       <SectionHeading
         id="today-overview-heading"
-        help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} beginnerOnly />}
+        help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
       >
         This week
       </SectionHeading>
@@ -425,6 +426,7 @@ export function TodayOverview({
                 expanded={hasPanel ? open : undefined}
                 controls={hasPanel ? panelId : undefined}
                 category={slot.key}
+                info={overviewTermKeys(r).length > 0 ? <InfoMark label={r.label} glossary={overviewTermKeys(r)} beginnerOnly /> : undefined}
                 trailing={r.chip && r.state === "act" ? <OverviewChip r={r} /> : undefined}
               >
                 <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />

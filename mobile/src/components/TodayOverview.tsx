@@ -20,6 +20,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import type { DecisionSwap } from '../lib/decisionQueue';
+import { overviewTermKeys } from '../lib/beginnerWeekly';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
@@ -375,6 +376,7 @@ export default function TodayOverview({
         onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
         expanded={hasPanel ? open : undefined}
         category={slot.key}
+        info={overviewTermKeys(r).length > 0 ? <InfoMark label={r.label} glossary={overviewTermKeys(r)} beginnerOnly /> : undefined}
         trailing={r.chip && r.state === 'act' ? headChip(r) : undefined}
       >
         {renderBody(r)}
@@ -409,6 +411,7 @@ export default function TodayOverview({
           <InfoMark
             label="Your week at a glance"
             beginnerOnly
+            glossary={['playoffs']}
             lines={[copy.help('dashboardGamePlan'), anyAct ? null : copy.help('dashboardNothingUrgent')]}
           />
         }

@@ -8,6 +8,7 @@ import ShowExplanationsLink from './ShowExplanationsLink';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { trackUse } from '../lib/analytics';
+import { trackTermHelpOpened } from '../lib/beginnerAnalytics';
 import { GLOSSARY, type GlossaryKey } from '../lib/glossary';
 import { whyEntry, type WhyMetricId } from '../lib/tapForWhyContent';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -61,6 +62,7 @@ export default function InfoMark({ label, title, lines, metrics, glossary, legen
         onPress={() => {
           setOpen(true);
           trackUse('info_mark', 'opened');
+          if (glossary?.length) trackTermHelpOpened(glossary);
         }}
         style={styles.mark}
         testID={testID ?? 'info-mark'}

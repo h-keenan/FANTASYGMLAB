@@ -1,5 +1,6 @@
 "use client";
 
+import { InfoMark } from "@/components/ui/InfoMark";
 import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
@@ -556,6 +557,7 @@ function LineupComparison({
     >
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-end gap-2">
+        <InfoMark label="the lineup" glossary={["starter", "flex", "rosterSpots", "injuryDesignations", "byeWeek"]} beginnerOnly />
         <button
           type="button"
           aria-label={helpOpen ? "Hide explanation" : "How this works"}

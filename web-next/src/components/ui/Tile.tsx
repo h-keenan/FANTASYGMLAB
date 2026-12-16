@@ -97,6 +97,7 @@ export function Tile({
   quiet = false,
   summary,
   category,
+  info,
 }: {
   kicker: string;
   state?: OverviewState;
@@ -118,6 +119,8 @@ export function Tile({
   summary?: string;
   /** The module's category tint (icon tile + header dot only). */
   category?: CategoryKey;
+  /** The tile's beginner-only "?" (InfoMark), inline right after the kicker. */
+  info?: ReactNode;
 }) {
   const mode: BentoMode = loading ? "loading" : quiet ? "quiet" : "full";
   const wideQuiet = mode === "quiet" && span === 2;
@@ -131,6 +134,7 @@ export function Tile({
       <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {kicker}
       </span>
+      {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}
     </span>
   );
   const shell = { id, "data-testid": testId, "data-tile-span": span, "data-tile-mode": mode, "aria-hidden": loading ? true : undefined } as const;

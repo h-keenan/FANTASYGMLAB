@@ -6,6 +6,7 @@ import { ShowExplanationsLink } from "@/components/ShowExplanationsLink";
 import { Sheet } from "@/components/ui/Sheet";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { trackUse } from "@/lib/analytics";
+import { trackTermHelpOpened } from "@/lib/beginnerAnalytics";
 import { GLOSSARY, type GlossaryKey } from "@/lib/glossary";
 import { whyEntry, type WhyMetricId } from "@/lib/tapForWhyContent";
 
@@ -67,6 +68,7 @@ export function InfoMark({ label, title, lines, metrics, glossary, legend, child
         onClick={() => {
           setOpen(true);
           trackUse("info_mark", "opened");
+          if (glossary?.length) trackTermHelpOpened(glossary);
         }}
       >
         <span aria-hidden="true">?</span>
