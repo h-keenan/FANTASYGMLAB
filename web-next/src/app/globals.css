@@ -4041,6 +4041,10 @@ select optgroup {
 .lp-start {
   scroll-margin-top: var(--space-lg);
 }
+/* Auth island renders nothing when closed: do not let the empty slot add a second section gap. */
+.lp-start:empty {
+  display: none;
+}
 .lp-footer {
   display: flex;
   flex-direction: column;
@@ -5790,6 +5794,10 @@ main > header:has(> h1.sr-only:only-child) {
    .onboarding-glass panels, the landing field lines, cyan accent, green = good, gold only for Pro. Weights 600 and 700,
    soft shadows, 14px control radius. Phones fade and rise once on scroll-in (reduced motion: none). */
 .lp.lv2 {
+  --lv2-gap: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lv2-gap);
   max-width: 70rem;
   min-width: 0;
   width: 100%;
@@ -5800,11 +5808,12 @@ main > header:has(> h1.sr-only:only-child) {
 .lv2-flow {
   display: flex;
   flex-direction: column;
+  gap: var(--lv2-gap);
 }
 .lv2-hero {
   display: grid;
   gap: 34px;
-  padding: var(--space-lg) 0 56px;
+  padding: var(--space-lg) 0 0;
 }
 .lv2-hero-copy {
   text-align: left;
@@ -5929,7 +5938,7 @@ main > header:has(> h1.sr-only:only-child) {
   background: #05070a;
 }
 .lv2-sec {
-  padding: 44px 0;
+  padding: 0;
   min-width: 0;
 }
 .lv2-pgrid,
@@ -6141,9 +6150,6 @@ main > header:has(> h1.sr-only:only-child) {
 .lv2-cmp td:last-child {
   color: var(--color-text-primary);
 }
-.lv2-final {
-  padding-bottom: 20px;
-}
 .lv2-final .lpx-platforms {
   margin-top: 22px;
 }
@@ -6172,7 +6178,10 @@ main > header:has(> h1.sr-only:only-child) {
 }
 @media (min-width: 900px) {
   .lv2-hero {
-    padding: 56px 0 90px;
+    padding: 56px 0 0;
+  }
+  .lp.lv2 {
+    --lv2-gap: 72px;
   }
   .lv2-cta-row {
     flex-direction: row;
