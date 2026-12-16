@@ -98,3 +98,24 @@ export function platformLine(r: FounderAnalyticsReport): string | null {
   const parts = Object.entries(r.platforms).map(([p, c]) => `${p} ${n(c)}`);
   return parts.length ? `Events by platform: ${parts.join(' · ')}` : null;
 }
+
+/** Authoritative Supabase Auth account counts (not event-based). Empty when the census is unavailable. */
+export function accountCensusRows(r: FounderAnalyticsReport): FounderRow[] {
+  const c = r.account_census;
+  if (!c || !c.available || !c.windows) return [];
+  const rows: FounderRow[] = [
+    { key: 'total', label: 'Permanent accounts', value: n(c.total_permanent ?? 0) },
+    { key: 'anon', label: 'Guest accounts', value: n(c.total_anonymous ?? 0) },
+    { key: 'conv', label: 'Guest to permanent', value: n(c.total_guest_conversions ?? 0) },
+  ];
+  for (const key of ['1h', '24h', '7d', '30d']) {
+    const w = c.windows[key];
+    if (!w) continue;
+    rows.push({
+      key: `w${key}`,
+      label: `New permanent, ${key}`,
+      value: `${n(w.new_permanent)} (prev ${n(w.new_permanent_previous)}) · guests ${n(w.new_anonymous)}`,
+    });
+  }
+  return rows;
+}

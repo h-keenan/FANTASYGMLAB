@@ -4419,7 +4419,40 @@ export interface FounderEspnImportOutcomes {
   private_pct: number;
 }
 
+export interface FounderAccountCensusWindow {
+  new_permanent: number;
+  new_permanent_previous: number;
+  new_anonymous: number;
+  new_anonymous_previous: number;
+  guest_conversions: number;
+  guest_conversions_previous: number;
+  new_permanent_by_provider: Record<string, number>;
+}
+
+/** Authoritative Supabase Auth account census (aggregate counts only). Separate from event-based signup numbers. */
+export interface FounderAccountCensus {
+  available: boolean;
+  reason?: string;
+  stale?: boolean;
+  generated_at?: string;
+  total_permanent?: number;
+  total_anonymous?: number;
+  total_guest_conversions?: number;
+  permanent_by_provider?: Record<string, number>;
+  windows?: Record<string, FounderAccountCensusWindow>;
+  daily_history?: Array<{
+    date: string;
+    new_permanent: number;
+    new_anonymous: number;
+    guest_conversions: number;
+    new_permanent_by_provider: Record<string, number>;
+  }>;
+  excluded?: { internal_test_permanent: number; internal_test_anonymous: number; deleted: number };
+}
+
 export interface FounderAnalyticsReport {
+  /** Supabase Auth account census; absent on older servers. */
+  account_census?: FounderAccountCensus;
   window_key: string;
   window_label: string;
   measured: boolean;
