@@ -145,7 +145,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]', '[data-testid="practice-season-link"]', '[data-testid="sample-league-link"]'], expectText: ["Dynasty fantasy football advice from your real roster"] });
+  await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]', '[data-testid="practice-season-link"]', '[data-testid="sample-league-link"]'], expectText: ["Fantasy football advice for your exact roster"] });
   const fails = [];
   const web = await env.page.locator('[data-testid="platform-web"]').boundingBox();
   const h1 = await env.page.locator("h1").first().boundingBox();
