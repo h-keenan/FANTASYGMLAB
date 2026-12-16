@@ -3,10 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LANDING_VISUAL_ALT, type LandingVisualKey } from "@/lib/onboardingFlow";
-import { LANDING_SIM_SLIDES } from "@/lib/landingContent";
+import { LANDING_SIM_SLIDES, type LandingSlide } from "@/lib/landingContent";
 
-/** Fantasy Sim slides. CSS scroll-snap (swipe on touch), dots follow the visible slide, arrows and arrow keys on desktop. */
-export function LandingSimCarousel() {
+/** Screen carousel (feature screens or Fantasy Sim). CSS scroll-snap (swipe on touch), dots follow the visible slide, arrows and arrow keys on desktop. */
+export function LandingSimCarousel({
+  slides = LANDING_SIM_SLIDES,
+  label = "Fantasy Sim screens",
+  eagerFirst = false,
+}: {
+  slides?: readonly LandingSlide[];
+  label?: string;
+  eagerFirst?: boolean;
+} = {}) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [active, setActive] = useState(0);
 
@@ -31,7 +39,7 @@ export function LandingSimCarousel() {
     if (!track || !slide) return;
     track.scrollTo({ left: slide.offsetLeft - (track.clientWidth - slide.clientWidth) / 2, behavior: "smooth" });
   };
-  const step = (d: number) => goTo(Math.max(0, Math.min(LANDING_SIM_SLIDES.length - 1, active + d)));
+  const step = (d: number) => goTo(Math.max(0, Math.min(slides.length - 1, active + d)));
 
   return (
     <div className="lv2-car-wrap">
@@ -39,18 +47,18 @@ export function LandingSimCarousel() {
         ref={trackRef}
         className="lv2-car"
         role="region"
-        aria-label="Fantasy Sim screens"
+        aria-label={label}
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === "ArrowRight") step(1);
           if (e.key === "ArrowLeft") step(-1);
         }}
       >
-        {LANDING_SIM_SLIDES.map((s, i) => (
+        {slides.map((s, i) => (
           <figure key={s.key} className="lv2-slide" data-index={i}>
-            <div className="lv2-phone">
+            <div className="lv2-phone" style={{ "--lv2-crop": `780 / ${s.crop}` } as React.CSSProperties}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={`/landing/${s.key}.webp`} alt={LANDING_VISUAL_ALT[s.key as LandingVisualKey]} width={390} height={800} loading="lazy" />
+              <img src={`/landing/${s.key}.webp`} alt={LANDING_VISUAL_ALT[s.key as LandingVisualKey]} width={390} height={800} loading={eagerFirst && i === 0 ? "eager" : "lazy"} />
             </div>
             <figcaption>
               <b>{s.title}</b>
@@ -64,11 +72,11 @@ export function LandingSimCarousel() {
           &#8249;
         </button>
         <div className="lv2-dots" aria-hidden="true">
-          {LANDING_SIM_SLIDES.map((s, i) => (
-            <i key={s.key} className={i === active ? "on" : ""} />
+          {slides.map((s, i) => (
+            <i key={s.key} className={i === active ? "on" : ""} data-testid="carousel-dot" />
           ))}
         </div>
-        <button type="button" className="lv2-arrow" aria-label="Next screen" onClick={() => step(1)} disabled={active === LANDING_SIM_SLIDES.length - 1}>
+        <button type="button" className="lv2-arrow" aria-label="Next screen" onClick={() => step(1)} disabled={active === slides.length - 1}>
           &#8250;
         </button>
       </div>

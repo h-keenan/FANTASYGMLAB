@@ -1,3 +1,5 @@
+import type { LandingVisualKey } from "@/lib/onboardingFlow";
+
 /**
  * Copy and facts for the logged-out landing page. Pure data, no invented numbers or people.
  *
@@ -24,24 +26,25 @@ export const LANDING_PLATFORM_LEGEND = {
   partial: "Core pages today. Waivers and trade ideas are not available for this platform yet.",
 } as const;
 
-export interface LandingBeat {
-  key: "today" | "trade" | "waivers" | "matchup" | "odds";
+/** One carousel slide. `crop` is the pixel row (of the 1600px tall illustration) where the content ends, so the empty tail is trimmed. */
+export interface LandingSlide {
+  key: LandingVisualKey;
   title: string;
   body: string;
-  tag?: string;
+  crop: number;
 }
 
-export const LANDING_BEATS: readonly LandingBeat[] = [
-  { key: "today", title: "See your week before it starts", body: "One top priority and the next moves for your roster, in plain words." },
-  { key: "trade", title: "See if a trade is fair before you send it", body: "Every trade shows what you give, what you get and who comes out ahead. Grade your own idea or browse ideas made for your roster." },
+/** The four strongest screens, in swipe order. Each screen key appears once on the whole page. */
+export const LANDING_SCREEN_SLIDES: readonly LandingSlide[] = [
+  { key: "today", title: "See your week before it starts", body: "One top priority and the next moves for your roster, in plain words.", crop: 1450 },
+  { key: "matchup", title: "Set your lineup with the matchup in view", body: "Compare both lineups, see your win chance and swap in the player with the better week.", crop: 1440 },
   {
     key: "waivers",
     title: "Find the free agent worth a pickup",
-    body: "The waiver board ranks available players by fit for your team and suggests how much to bid.",
-    tag: "Full waiver board and trade ideas work for Sleeper leagues today",
+    body: "The waiver board ranks available players by fit for your team. The full board works for Sleeper leagues today.",
+    crop: 1360,
   },
-  { key: "matchup", title: "Set your lineup with the matchup in view", body: "Compare both lineups, see your win chance and swap in the player with the better week." },
-  { key: "odds", title: "Know your playoff chances", body: "Simulated seasons show where your team is likely to finish and what moves the odds." },
+  { key: "trade", title: "See if a trade is fair before you send it", body: "Every trade shows what you give, what you get and who comes out ahead.", crop: 1400 },
 ];
 
 export const LANDING_STEPS: readonly { title: string; body: string }[] = [
@@ -50,12 +53,12 @@ export const LANDING_STEPS: readonly { title: string; body: string }[] = [
   { title: "Join a real league", body: "Start a league with friends on Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague. Then connect it here." },
 ];
 
-export const LANDING_SIM_SLIDES: readonly { key: string; title: string; body: string }[] = [
-  { key: "simdraft", title: "Draft with help", body: "A clock, the best player left, and why." },
-  { key: "simhome", title: "Your week at a glance", body: "Win chance, injuries and what needs attention." },
-  { key: "simtrades", title: "Trade offers", body: "Accept, decline or make your own." },
-  { key: "simscores", title: "Weekly results", body: "Every game in your league, final scores." },
-  { key: "simcomplete", title: "Season in review", body: "A final grade and a card to share." },
+export const LANDING_SIM_SLIDES: readonly LandingSlide[] = [
+  { key: "simdraft", title: "Draft with help", body: "A clock, the best player left, and why.", crop: 1200 },
+  { key: "simhome", title: "Your week at a glance", body: "Win chance, injuries and what needs attention.", crop: 1020 },
+  { key: "simtrades", title: "Trade offers", body: "Accept, decline or make your own.", crop: 960 },
+  { key: "simscores", title: "Weekly results", body: "Every game in your league, final scores.", crop: 1040 },
+  { key: "simcomplete", title: "Season in review", body: "A final grade and a card to share.", crop: 860 },
 ];
 
 export const LANDING_TERMS: readonly { title: string; body: string }[] = [
