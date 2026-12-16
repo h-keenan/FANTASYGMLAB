@@ -4411,6 +4411,13 @@ export interface FounderOnboardingFunnel {
   experience: Record<string, { users: number; pct: number }>;
 }
 
+export interface FounderBeginnerPath {
+  has_data: boolean;
+  window_users: number;
+  steps: { step: string; label: string; users: number; ever_reached: number; from_previous_pct: number | null }[];
+  note: string | null;
+}
+
 export interface FounderEspnImportOutcomes {
   espn_private: number;
   espn_not_found: number;
@@ -4473,6 +4480,8 @@ export interface FounderAnalyticsReport {
   onboarding_funnel?: FounderOnboardingFunnel | null;
   /** Failed ESPN import attempts by result; null/absent when none stored. */
   espn_import_outcomes?: FounderEspnImportOutcomes | null;
+  /** Beginner practice-season funnel; has_data false (no steps) until the new events are stored. */
+  beginner_path?: FounderBeginnerPath | null;
   errors: Record<string, number>;
   error_sessions: number;
   performance: Record<string, FounderAnalyticsLatencyStat>;

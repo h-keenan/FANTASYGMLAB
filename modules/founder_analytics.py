@@ -348,6 +348,95 @@ def _onboarding_funnel(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
     }
 
 
+BEGINNER_PATH_STEPS: tuple[tuple[str, str], ...] = (
+    ("onboarded_new", "New to fantasy, onboarded"),
+    ("practice_started", "Practice season started"),
+    ("week_played", "Played a week"),
+    ("week_3_reached", "Reached week 3"),
+    ("season_finished", "Finished the season"),
+    ("guide_viewed", "Viewed the first-league guide"),
+    ("league_connected", "Connected a real league"),
+    ("switched_full_tools", "Switched to full tools"),
+)
+BEGINNER_PATH_EMPTY_NOTE = (
+    "No beginner-path events in this window yet. These events only exist after the release that adds them "
+    "is deployed and users update the app."
+)
+
+
+def _beginner_path(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Beginner practice-season funnel from stored ``feature_use`` events (and league import events).
+
+    Each step is a set of distinct stitched people (``_row_user_id``). ``users`` is cumulative: a person counts at
+    step k only if they also reached every earlier step (order in time is not checked, because mobile and web
+    events arrive from different devices); ``ever_reached`` ignores earlier steps so people who skipped ahead
+    (for example a practice season started from the hub with no onboarding) stay visible. ``from_previous_pct``
+    is ``users`` over the previous step's ``users``. ``has_data`` is False, and no step is listed, when no
+    beginner-path event is stored: never zeros that look measured."""
+
+    identity = _identity_map(rows)
+    reached: dict[str, set[str]] = {key: set() for key, _ in BEGINNER_PATH_STEPS}
+    for row in rows:
+        event = la.normalize_event_name(str(row.get("event") or ""))
+        props = row.get("props") if isinstance(row.get("props"), Mapping) else {}
+        feature = str(props.get("feature") or "").strip()
+        action = str(props.get("action") or "").strip()
+        keys: list[str] = []
+        if event == "feature_use":
+            if feature == "onboarding" and action == "experience_selected":
+                if str(props.get("experience") or "").strip().casefold() == "new":
+                    keys.append("onboarded_new")
+            elif feature == "sim_game":
+                if action == "started":
+                    keys.append("practice_started")
+                elif action == "week_advanced":
+                    keys.append("week_played")
+                    try:
+                        if int(props.get("week")) >= 3:
+                            keys.append("week_3_reached")
+                    except (TypeError, ValueError):
+                        pass
+                elif action == "season_finished":
+                    keys.append("season_finished")
+            elif feature == "first_league_guide" and action == "viewed":
+                keys.append("guide_viewed")
+            elif feature == "experience_switch" and action == "accepted":
+                keys.append("switched_full_tools")
+        # Real-league join: web ``league_import_completed`` and mobile ``feature_use league_connect completed``.
+        if onboarding_funnel._import_kind(row) == "completed":
+            keys.append("league_connected")
+        if not keys:
+            continue
+        user = _row_user_id(row, identity)
+        if not user:
+            continue
+        for key in keys:
+            reached[key].add(user)
+    sim_keys = ("practice_started", "week_played", "week_3_reached", "season_finished")
+    sim_seen = any(reached[k] for k in sim_keys)
+    other_seen = any(reached[k] for k in ("onboarded_new", "guide_viewed", "switched_full_tools"))
+    if not (sim_seen or other_seen):
+        return {"has_data": False, "window_users": 0, "steps": [], "note": BEGINNER_PATH_EMPTY_NOTE}
+    steps: list[dict[str, Any]] = []
+    chain: set[str] | None = None
+    prev_users: int | None = None
+    for key, label in BEGINNER_PATH_STEPS:
+        chain = set(reached[key]) if chain is None else chain & reached[key]
+        users = len(chain)
+        steps.append(
+            {
+                "step": key,
+                "label": label,
+                "users": users,
+                "ever_reached": len(reached[key]),
+                "from_previous_pct": _pct(users, prev_users) if prev_users else None,
+            }
+        )
+        prev_users = users
+    everyone: set[str] = set().union(*reached.values())
+    return {"has_data": True, "window_users": len(everyone), "steps": steps, "note": None}
+
+
 ESPN_IMPORT_FAIL_RESULTS = ("espn_private", "espn_not_found", "espn_error")
 
 
@@ -793,6 +882,7 @@ def build_report(
         "feature_use": _feature_use_table(rows + lifecycle_rows),
         "onboarding_funnel": _onboarding_funnel(rows),
         "espn_import_outcomes": _espn_import_outcomes(rows),
+        "beginner_path": _beginner_path(rows),
         "errors": health.get("errors_by_class") or {},
         "error_sessions": health.get("error_sessions") or 0,
         "performance": health.get("performance") or {},

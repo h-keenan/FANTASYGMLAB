@@ -1584,6 +1584,7 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "onboarding_conversion",
     "onboarding_funnel",
     "espn_import_outcomes",
+    "beginner_path",
     "platforms",
     "errors",
     "bot_filtered_sessions",

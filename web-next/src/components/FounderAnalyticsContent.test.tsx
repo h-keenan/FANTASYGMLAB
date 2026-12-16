@@ -134,4 +134,34 @@ describe("FounderAnalyticsContent", () => {
     );
     expect(screen.getByTestId("espn-import-outcomes")).toHaveTextContent("private 3 (75%)");
   });
+  it("shows an honest no-data state, then real beginner-path steps", () => {
+    const { rerender } = render(
+      <FounderAnalyticsContent
+        data={report({ beginner_path: { has_data: false, window_users: 0, steps: [], note: "Nothing stored yet." } })}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("beginner-path")).toHaveTextContent("No data yet. Nothing stored yet.");
+    expect(screen.getByTestId("beginner-path")).not.toHaveTextContent("users ·");
+    rerender(
+      <FounderAnalyticsContent
+        data={report({
+          beginner_path: {
+            has_data: true,
+            window_users: 9,
+            note: null,
+            steps: [
+              { step: "onboarded_new", label: "New to fantasy, onboarded", users: 6, ever_reached: 6, from_previous_pct: null },
+              { step: "practice_started", label: "Practice season started", users: 3, ever_reached: 5, from_previous_pct: 50 },
+            ],
+          },
+        })}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("beginner-path")).toHaveTextContent("Practice season started");
+    expect(screen.getByTestId("beginner-path")).toHaveTextContent("3 users · 50% of previous · reached 5");
+  });
 });

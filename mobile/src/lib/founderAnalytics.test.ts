@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  beginnerPathRows,
+  beginnerPathSummary,
   errorRows,
   featureUseRows,
   funnelRows,
@@ -77,4 +79,26 @@ test('storageBadge flags host-local storage as non-durable', () => {
   assert.equal(b.title, 'Host-local only');
   assert.match(b.detail, /Writes disabled/);
   assert.equal(storageBadge({ ...report.storage, kind: 'supabase' }).durable, true);
+});
+
+test('beginner path shows an honest no-data state and real steps', () => {
+  assert.equal(beginnerPathSummary(report), null);
+  const empty = { ...report, beginner_path: { has_data: false, window_users: 0, steps: [], note: 'Nothing yet.' } } as FounderAnalyticsReport;
+  assert.equal(beginnerPathSummary(empty), 'No data yet. Nothing yet.');
+  assert.deepEqual(beginnerPathRows(empty), []);
+  const full = {
+    ...report,
+    beginner_path: {
+      has_data: true,
+      window_users: 1200,
+      note: null,
+      steps: [
+        { step: 'onboarded_new', label: 'New to fantasy, onboarded', users: 10, ever_reached: 10, from_previous_pct: null },
+        { step: 'practice_started', label: 'Practice season started', users: 5, ever_reached: 8, from_previous_pct: 50 },
+      ],
+    },
+  } as FounderAnalyticsReport;
+  assert.match(beginnerPathSummary(full) ?? '', /^1,200 users in this window/);
+  assert.equal(beginnerPathRows(full)[0].value, '10 users · reached 10');
+  assert.equal(beginnerPathRows(full)[1].value, '5 users · 50% of previous · reached 8');
 });

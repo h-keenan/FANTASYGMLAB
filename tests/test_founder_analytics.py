@@ -378,3 +378,71 @@ def test_build_report_drops_test_environment_rows(tmp_path):
     path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     report = founder_analytics.build_report(window_key="all", path=path, now=20.0)
     assert report["event_count"] == 2
+
+
+def _bp(user, feature, action, event="feature_use", **props):
+    return {"event": event, "anon_id": user, "props": {"feature": feature, "action": action, **props}}
+
+
+def test_beginner_path_empty_is_honest_no_data():
+    for rows in ([], [_bp("a", "paywall", "viewed")], [_bp("a", "onboarding", "experience_selected", experience="expert")]):
+        out = founder_analytics._beginner_path(rows)
+        assert out["has_data"] is False and out["steps"] == [] and out["note"]
+
+
+def test_beginner_path_counts_dedupes_and_handles_skipped_steps():
+    rows = [
+        # a: full path including web league_import_completed event and switch
+        _bp("a", "onboarding", "experience_selected", experience="new"),
+        _bp("a", "sim_game", "started", source_surface="hub"),
+        _bp("a", "sim_game", "started", source_surface="hub"),
+        _bp("a", "sim_game", "week_advanced", week=1),
+        _bp("a", "sim_game", "week_advanced", week=3),
+        _bp("a", "sim_game", "season_finished", week=17),
+        _bp("a", "first_league_guide", "viewed"),
+        {"event": "league_import_completed", "anon_id": "a", "props": {}},
+        _bp("a", "experience_switch", "accepted"),
+        # b: onboarded, started, one week, then stopped; mobile league_connect completed (no guide)
+        _bp("b", "onboarding", "experience_selected", experience="new"),
+        _bp("b", "sim_game", "started"),
+        _bp("b", "sim_game", "week_advanced", week=1),
+        _bp("b", "league_connect", "completed", source_surface="sleeper"),
+        # c: skipped onboarding entirely, started from hub and reached week 3
+        _bp("c", "sim_game", "started"),
+        _bp("c", "sim_game", "week_advanced", week=4),
+        # d: failed connect must not count
+        _bp("d", "league_connect", "failed", source_surface="espn"),
+        _bp("d", "first_league_guide", "platform_clicked", provider="espn"),
+    ]
+    out = founder_analytics._beginner_path(rows)
+    assert out["has_data"] is True and out["note"] is None
+    by = {s["step"]: s for s in out["steps"]}
+    assert [s["step"] for s in out["steps"]] == [k for k, _ in founder_analytics.BEGINNER_PATH_STEPS]
+    assert by["onboarded_new"]["users"] == 2 and by["onboarded_new"]["from_previous_pct"] is None
+    assert by["practice_started"]["users"] == 2 and by["practice_started"]["ever_reached"] == 3
+    assert by["practice_started"]["from_previous_pct"] == 100.0
+    assert by["week_played"]["users"] == 2
+    assert by["week_3_reached"]["users"] == 1 and by["week_3_reached"]["ever_reached"] == 2
+    assert by["week_3_reached"]["from_previous_pct"] == 50.0
+    assert by["season_finished"]["users"] == 1
+    assert by["guide_viewed"]["users"] == 1 and by["guide_viewed"]["ever_reached"] == 1
+    assert by["league_connected"]["users"] == 1 and by["league_connected"]["ever_reached"] == 2
+    assert by["switched_full_tools"]["users"] == 1
+    assert out["window_users"] == 3
+
+
+def test_beginner_path_stitches_anon_to_account_and_zero_prev_has_no_pct():
+    rows = [
+        {"event": "feature_use", "anon_id": "x", "props": {"feature": "onboarding", "action": "experience_selected", "experience": "new"}},
+        {"event": "feature_use", "anon_id": "x", "user_key": "acct", "props": {"feature": "sim_game", "action": "started"}},
+        {"event": "feature_use", "user_key": "acct", "props": {"feature": "experience_switch", "action": "accepted"}},
+    ]
+    by = {s["step"]: s for s in founder_analytics._beginner_path(rows)["steps"]}
+    assert by["practice_started"]["users"] == 1 and by["week_played"]["users"] == 0
+    assert by["week_3_reached"]["from_previous_pct"] is None
+    assert by["switched_full_tools"]["users"] == 0 and by["switched_full_tools"]["ever_reached"] == 1
+
+
+def test_build_report_includes_beginner_path(tmp_path):
+    report = founder_analytics.build_report(path=tmp_path / "none.jsonl")
+    assert report["beginner_path"]["has_data"] is False
