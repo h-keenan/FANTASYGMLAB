@@ -406,10 +406,13 @@ describe("LandingPage simplified content", () => {
     expect(strip).toHaveTextContent("Private leagues need your ESPN login cookies");
   });
 
-  it("shows the five feature screens as labeled illustrations and a sticky account button", () => {
+  it("shows each screen once as a labeled illustration (4 feature slides + 5 sim slides), one disclosure, and a sticky account button", () => {
     mockAuth(null);
     render(<LandingPage />);
-    expect(screen.getAllByRole("img", { name: /^Illustration of/ }).length).toBeGreaterThanOrEqual(10);
+    const alts = screen.getAllByRole("img", { name: /^Illustration of/ }).map((i) => i.getAttribute("alt"));
+    expect(alts).toHaveLength(9);
+    expect(new Set(alts).size).toBe(alts.length);
+    expect(screen.getAllByText(/drawn illustrations, not live data/)).toHaveLength(1);
     expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Create free account");
   });
 

@@ -4,7 +4,7 @@ import { LandingCreateLink } from "@/components/LandingCreateLink";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
 import {
-  LANDING_BEATS,
+  LANDING_SCREEN_SLIDES,
   LANDING_COMPARE,
   LANDING_PLATFORMS,
   LANDING_PLATFORM_LEGEND,
@@ -12,19 +12,9 @@ import {
   LANDING_TERMS,
 } from "@/lib/landingContent";
 import { SIM_QUICKSTART_PATH } from "@/lib/connectFlow";
-import { LANDING_VISUAL_ALT, type LandingVisualKey } from "@/lib/onboardingFlow";
 import { SAMPLE_ROUTE } from "@/lib/sampleLeague";
 
 export const LANDING_HERO_CTA_ID = "lv2-hero-cta";
-
-function Phone({ visual, eager = false }: { visual: LandingVisualKey; eager?: boolean }) {
-  return (
-    <div className="lv2-phone">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`/landing/${visual}.webp`} alt={LANDING_VISUAL_ALT[visual]} width={390} height={800} loading={eager ? "eager" : "lazy"} />
-    </div>
-  );
-}
 
 export function LandingHero() {
   return (
@@ -46,10 +36,6 @@ export function LandingHero() {
           </Link>
         </div>
         <p className="lv2-fine">Read-only. We never ask for your Sleeper or Yahoo password and never change your lineup.</p>
-      </div>
-      <div className="lv2-hero-visual">
-        <Phone visual="today" eager />
-        <p className="lv2-cap">Today: your top priority, in plain words. Illustration.</p>
       </div>
     </header>
   );
@@ -87,17 +73,8 @@ export function LandingBeats() {
       <h2 id="lv2-beats-h" className="lv2-h2">
         One place that knows your team.
       </h2>
-      {LANDING_BEATS.map((b, i) => (
-        <div key={b.key} className={`lv2-beat${i % 2 ? " lv2-beat--rev" : ""}`}>
-          <div>
-            <h3 className="lv2-h3">{b.title}</h3>
-            <p className="lv2-body">{b.body}</p>
-            {b.tag ? <span className="lv2-tag">{b.tag}</span> : null}
-          </div>
-          <Phone visual={b.key} />
-        </div>
-      ))}
-      <p className="lv2-fine">Screens are drawn illustrations, not live data.</p>
+      <LandingSimCarousel slides={LANDING_SCREEN_SLIDES} label="FantasyDesk screens" eagerFirst />
+      <p className="lv2-fine lv2-fine--center">These screens are drawn illustrations, not live data.</p>
     </section>
   );
 }

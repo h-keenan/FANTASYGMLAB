@@ -5922,6 +5922,9 @@ main > header:has(> h1.sr-only:only-child) {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: var(--lv2-crop, auto);
+  object-fit: cover;
+  object-position: top;
   border-radius: 32px;
   background: #05070a;
 }
@@ -5967,16 +5970,6 @@ main > header:has(> h1.sr-only:only-child) {
 .lv2-dot-part {
   background: var(--color-accent);
 }
-.lv2-beat {
-  display: grid;
-  gap: 26px;
-  align-items: center;
-  padding: 30px 0;
-}
-.lv2-beat .lv2-body {
-  margin-top: 12px;
-  max-width: 30rem;
-}
 .lv2-tag {
   display: inline-block;
   margin-top: 14px;
@@ -6006,6 +5999,9 @@ main > header:has(> h1.sr-only:only-child) {
   background: var(--color-accent-soft);
   color: var(--color-accent);
   font-weight: 700;
+}
+.lv2-fine--center {
+  text-align: center;
 }
 .lv2-car-wrap {
   margin-top: 8px;
@@ -6174,27 +6170,8 @@ main > header:has(> h1.sr-only:only-child) {
 [data-landing-pending] .lv2-sticky {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .lv2-beat .lv2-phone,
-  .lv2-hero-visual .lv2-phone {
-    animation: lv2-rise 600ms cubic-bezier(0.3, 1.2, 0.5, 1) both;
-  }
-}
-@keyframes lv2-rise {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
 @media (min-width: 900px) {
   .lv2-hero {
-    grid-template-columns: 1.1fr 0.9fr;
-    align-items: center;
-    gap: 60px;
     padding: 56px 0 90px;
   }
   .lv2-cta-row {
@@ -6210,14 +6187,6 @@ main > header:has(> h1.sr-only:only-child) {
   }
   .lv2-pl {
     align-content: start;
-  }
-  .lv2-beat {
-    grid-template-columns: 1fr 1fr;
-    gap: 80px;
-    padding: 50px 0;
-  }
-  .lv2-beat--rev .lv2-phone {
-    order: -1;
   }
   .lv2-steps,
   .lv2-trust {
