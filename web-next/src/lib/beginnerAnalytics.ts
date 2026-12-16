@@ -1,7 +1,7 @@
 import { trackUse } from './analytics';
 import { createBeginnerAnalytics } from './beginnerWeeklyAnalytics';
 
-const beginner = createBeginnerAnalytics(trackUse);
+const beginner = createBeginnerAnalytics((feature, action, options) => trackUse(feature, action, options));
 
 export const trackWeeklyViewed = beginner.trackWeeklyViewed;
 export const trackWeeklyItemTapped = beginner.trackWeeklyItemTapped;
