@@ -122,4 +122,20 @@ describe("scroll position survives every close path", () => {
     await settle();
     expect(scrollY).toBe(START);
   });
+
+  it("the browser is told not to restore scroll for the entries it pushed (root cause of the jump to the top), and gets its setting back", async () => {
+    let value: ScrollRestoration = "auto";
+    Object.defineProperty(window.history, "scrollRestoration", { configurable: true, get: () => value, set: (v: ScrollRestoration) => { value = v; } });
+    try {
+      await openSheet();
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });
+      expect(value).toBe("manual");
+      act(() => { window.dispatchEvent(new PopStateEvent("popstate")); });
+      await settle();
+      expect(value).toBe("auto");
+      expect(scrollY).toBe(START);
+    } finally {
+      delete (window.history as unknown as { scrollRestoration?: unknown }).scrollRestoration;
+    }
+  });
 });

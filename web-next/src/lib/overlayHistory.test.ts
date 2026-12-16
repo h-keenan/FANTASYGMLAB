@@ -119,4 +119,79 @@ describe("overlay history integration", () => {
     await flush();
     expect(go).not.toHaveBeenCalled();
   });
+
+  describe("scroll restoration (the page must not jump to the top when a pop-up closes)", () => {
+    // jsdom has no scrollRestoration of its own; give history one so we can observe the setting.
+    function fakeRestoration(initial: ScrollRestoration) {
+      let value: ScrollRestoration = initial;
+      Object.defineProperty(window.history, "scrollRestoration", { configurable: true, get: () => value, set: (v: ScrollRestoration) => { value = v; } });
+      return () => value;
+    }
+    afterEach(() => {
+      delete (window.history as unknown as { scrollRestoration?: unknown }).scrollRestoration;
+    });
+
+    it("is manual while a pop-up is open, so the entry recorded under the pinned body cannot restore scroll 0", async () => {
+      const read = fakeRestoration("auto");
+      vi.spyOn(window.history, "go").mockImplementation(() => {});
+      const { stack } = setup();
+      stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
+      await flush();
+      expect(read()).toBe("manual");
+      stack.close("a");
+      await flush();
+      expect(read()).toBe("manual"); // still manual until the traversal we caused has happened
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      expect(read()).toBe("auto");
+    });
+
+    it("stays manual until the LAST of several nested pop-ups is gone", async () => {
+      const read = fakeRestoration("auto");
+      vi.spyOn(window.history, "go").mockImplementation(() => {});
+      const { stack } = setup();
+      stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
+      stack.open({ id: "b", kind: "sheet", title: "B", dismiss: () => {} });
+      await flush();
+      window.dispatchEvent(new PopStateEvent("popstate")); // phone Back closes B only
+      expect(read()).toBe("manual");
+      window.dispatchEvent(new PopStateEvent("popstate")); // then A
+      expect(read()).toBe("auto");
+    });
+
+    it("gives back the page's own setting (not always auto)", async () => {
+      const read = fakeRestoration("manual");
+      const { stack } = setup();
+      stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
+      await flush();
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      expect(read()).toBe("manual");
+    });
+
+    it("is released on a route change (reset) and on dispose", async () => {
+      const read = fakeRestoration("auto");
+      const { stack, handle } = setup();
+      stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
+      await flush();
+      expect(read()).toBe("manual");
+      handle.reset();
+      expect(read()).toBe("auto");
+      stack.open({ id: "b", kind: "sheet", title: "B", dismiss: () => {} });
+      await flush();
+      expect(read()).toBe("manual");
+      handle.dispose();
+      dispose = null;
+      expect(read()).toBe("auto");
+    });
+
+    it("is released when the pop-up closes for a navigation (no history walk back)", async () => {
+      const read = fakeRestoration("auto");
+      const { stack, handle } = setup();
+      stack.open({ id: "a", kind: "sheet", title: "A", dismiss: () => {} });
+      await flush();
+      handle.markNavigating();
+      stack.close("a");
+      await flush();
+      expect(read()).toBe("auto");
+    });
+  });
 });
