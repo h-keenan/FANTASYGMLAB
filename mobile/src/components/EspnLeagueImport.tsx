@@ -7,6 +7,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import SegmentedTabBar from './SegmentedTabBar';
+import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import TeamAvatar from './TeamAvatar';
 import Button from './Button';
 import { IMPORT_STEP_ORDER, importStepProgress, importStepTitle, connectPlatformNotice, type ImportStepKey } from '../lib/connectFlow';
@@ -186,6 +187,7 @@ export default function EspnLeagueImport({
       trackUse('league_connect', result.ok ? 'completed' : 'failed', { props: { source_surface: platform } });
       trackImport(result.ok ? 'completed' : 'failed', platform, { reason: result.ok ? '' : result.reason, leagueId: key });
       if (result.ok) {
+        void noteRealLeagueConnected();
         onSaved(key, name);
         return;
       }

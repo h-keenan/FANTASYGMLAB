@@ -15,6 +15,7 @@ import { SimSeasonArcBody } from './SimArcParts';
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
 import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
 import CompactModule from './CompactModule';
+import BridgeCard from './BridgeCard';
 import { simLeagueParts } from '../lib/simSummaries';
 import { SkeletonCard } from './Skeleton';
 import {
@@ -169,6 +170,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
         </SimSheet>
       ) : null}
       {milestone ? <SimMilestoneCard model={milestone} /> : null}
+      <BridgeCard game={{ phase: ctx.game.phase, week: home.week ?? ctx.game.week }} />
       <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />
       <SimReservesStrip home={home} onTab={onTab} />
       <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
