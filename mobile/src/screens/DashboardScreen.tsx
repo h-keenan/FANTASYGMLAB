@@ -54,6 +54,7 @@ import {
   type TeamRanking,
   type TeamSnapshot,
 } from '../lib/api';
+import { loadDashboard } from '../lib/dashboardLoad';
 import type { SignalPlayer } from '../lib/portfolioSignals';
 import { categoryMeta } from '../lib/dashboardItemPresentation';
 import MetricCard from '../components/MetricCard';
@@ -209,34 +210,20 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // for all three fetches below, not just this one.
   const dashboardQuery = useQuery({
     queryKey: queryKeys.dashboard(leagueId),
-    queryFn: async () => {
-      // Progressive load (mirrors web-next's Dashboard page): a first call
-      // without the trade-idea search paints sooner; the full call then
-      // replaces it. A cached full response is never overwritten by the
-      // lighter first pass, and an empty/quiet first pass is not painted
-      // (it would flash the "all quiet" state).
-      const firstPass = await api.getLeagueDashboard(leagueId, { deferTradeIdeas: true });
-      if (!firstPass.trade_ideas_deferred) return firstPass;
-      const key = queryKeys.dashboard(leagueId);
-      if (!firstPass.quiet && firstPass.items.length > 0 && !queryClient.getQueryData(key)) {
-        queryClient.setQueryData(key, firstPass);
-      }
-      try {
-        return await api.getLeagueDashboard(leagueId);
-      } catch (err) {
-        if (queryClient.getQueryData(key)) return queryClient.getQueryData(key) as DashboardResponse;
-        throw err;
-      }
-    },
+    // Progressive first pass + full call: lib/dashboardLoad.ts (shared with the launch-time prefetch from Home).
+    queryFn: () => loadDashboard(queryClient, api.getLeagueDashboard, leagueId),
     enabled: !isRestoring,
   });
+  // Everything else Today reads waits for the first paint (cached or first pass) so the one request that gates the screen
+  // never shares the server with the rest; each fills in below as it lands. Web twin: app/dashboard/[leagueId]/page.tsx.
+  const firstPaintDone = dashboardQuery.data !== undefined || dashboardQuery.isError;
   // League Pulse's source data — previously fetched fresh on every focus
   // with no cache at all, so this section always showed blank/absent until
   // the request resolved. Now benefits from the same cache-first treatment.
   const teamRankingsQuery = useQuery({
     queryKey: queryKeys.teamRankings(leagueId),
     queryFn: () => api.getLeagueTeamRankings(leagueId),
-    enabled: !isRestoring,
+    enabled: !isRestoring && firstPaintDone,
   });
   // Weekly Matchup card — same gap as team rankings; also reused verbatim by
   // MatchupScreen (see that screen's own useQuery), so the two screens now
@@ -245,18 +232,18 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const matchupQuery = useQuery({
     queryKey: queryKeys.matchup(leagueId),
     queryFn: () => api.getLeagueMatchup(leagueId),
-    enabled: !isRestoring,
+    enabled: !isRestoring && firstPaintDone,
   });
   // The season simulation (playoff odds) feeds the snapshot strip.
   const simQuery = useQuery({
     queryKey: queryKeys.seasonSim(leagueId),
     queryFn: () => api.getGamesSeasonSim(leagueId),
-    enabled: !isRestoring,
+    enabled: !isRestoring && firstPaintDone,
   });
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId),
     queryFn: () => api.getLeagueGuillotine(leagueId),
-    enabled: !isRestoring,
+    enabled: !isRestoring && firstPaintDone,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   // Backs the "new recap ready" module below — same ready/incomplete gate
@@ -264,7 +251,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
   // Below-the-fold reads (recap, waivers) wait for the Dashboard's first
   // paint (cached or first pass) so they never compete with it for the
   // server; web-next does the same with its season-simulation read.
-  const firstPaintDone = dashboardQuery.data !== undefined || dashboardQuery.isError;
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
@@ -282,7 +268,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   });
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
-  const rosterAlerts = useRosterAlerts(leagueId);
+  const rosterAlerts = useRosterAlerts(leagueId, { enabled: firstPaintDone });
 
   const dashboardData = dashboardQuery.data;
   const items: DashboardItem[] | null = dashboardData?.items ?? null;
