@@ -1,4 +1,5 @@
 import { errorClassOf, trackFeatureUse } from "./analytics";
+import { noteRealLeagueConnected } from "./bridgeOfferWeb";
 
 /**
  * League-import funnel events (league_import_started / _completed / _failed), one place for every provider.
@@ -42,4 +43,6 @@ export function trackImportFailed(provider: ImportProvider, reason: unknown, err
 
 export function trackImportCompleted(provider: ImportProvider, leagueId: string): void {
   trackFeatureUse("league_import_completed", { leagueId, props: { provider } });
+  // A real league is now connected: a beginner is offered the full tools once (components/SwitchToFullToolsPrompt.tsx).
+  noteRealLeagueConnected();
 }

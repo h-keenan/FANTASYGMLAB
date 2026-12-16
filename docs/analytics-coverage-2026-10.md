@@ -106,3 +106,12 @@ Legal copy today (`modules/legal_pages.py`, `mobile/src/data/legalContent.json`,
 - `feature=beginner_weekly action=item_tapped`: `item_kind` is the tapped item key.
 - `feature=term_help action=opened`: `item_kind` is the glossary term key(s) in the opened sheet (`flex`, `byeWeek`, `faab`, ...). Sent by the shared `InfoMark` for any glossary sheet, alongside the existing `info_mark opened`.
 The card shows only for `experience_level` new_to_fantasy and beginner (null and advanced never see it). Not yet on `/founder-analytics`.
+
+## Beginner bridge (2026-12)
+
+`feature_use` events from the two bridge prompts (web `lib/beginnerAnalytics.ts`, mobile same file, pure factory in `lib/beginnerBridgeAnalytics.ts`, via `trackUse`). They ride the existing `feature_use` event and the already-allowlisted `item_kind` prop, so no `TRACKED_EVENTS` or `ALLOWED_PROP_KEYS` change was needed (verified in `modules/launch_analytics.py`). Fixed ids only:
+- `feature=bridge_card action=viewed`: `item_kind` is `week3` or `season_done`; once per milestone per session. The "Ready for a real league?" card on the practice-season home.
+- `feature=bridge_card action=tapped`: same `item_kind`; the tap that opens the Start your first league guide.
+- `feature=experience_switch action=offered`: `item_kind` is the level the account had (`new_to_fantasy` | `beginner`); once per session. The "Switch to the full tools?" prompt on Today after a real league connect.
+- `feature=experience_switch action=accepted | dismissed`: same `item_kind`.
+Both prompts show only for new_to_fantasy and beginner accounts. Not yet on `/founder-analytics`.

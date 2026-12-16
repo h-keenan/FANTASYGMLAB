@@ -68,6 +68,7 @@ import BriefingItemPlayers from '../components/BriefingItemPlayers';
 import TodayHero from '../components/TodayHero';
 import StartHereCard from '../components/StartHereCard';
 import BeginnerWeeklyCard from '../components/BeginnerWeeklyCard';
+import SwitchToFullToolsPrompt from '../components/SwitchToFullToolsPrompt';
 import { buildBeginnerWeekly } from '../lib/beginnerWeekly';
 import { useAuth } from '../context/AuthContext';
 import DashboardStatRow from '../components/DashboardStatRow';
@@ -518,6 +519,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
       ) : matchupLine ? (
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
       ) : null}
+
+      <SwitchToFullToolsPrompt />
 
       {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} /> : null}
 

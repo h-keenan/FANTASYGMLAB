@@ -10,6 +10,7 @@ import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
+import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
 import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
 import { buildTopMovesRail } from "@/lib/todayRail";
@@ -226,6 +227,8 @@ export function DashboardContent({
       ) : matchupLine ? (
         <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
       ) : null}
+
+      <SwitchToFullToolsPrompt />
 
       {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} /> : null}
 

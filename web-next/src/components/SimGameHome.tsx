@@ -20,6 +20,7 @@ import {
 } from "@/components/SimGameHomeCards";
 import { SimMiniPlayer, SimSectionTitle, SimTeamLink, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { SimSeasonArcBody } from "@/components/SimArcParts";
+import { BridgeCard } from "@/components/BridgeCard";
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from "@/components/SimHomeParts";
 import { Sheet } from "@/components/ui/Sheet";
 import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from "@/lib/simHomeView";
@@ -181,6 +182,7 @@ export function SimHomeTab({
     </Sheet>
   ) : null;
   const milestoneNode = milestone ? <SimMilestoneCard model={milestone} /> : null;
+  const bridgeNode = <BridgeCard game={{ phase: ctx.game.phase, week: home.week ?? ctx.game.week }} />;
   const todoNode = <SimChecklistCard home={home} onTab={onTab} onAuto={home.matchup && !home.matchup.bye ? auto.run : undefined} autoBusy={auto.busy} optimal={auto.optimal} />;
 
   // Phones: one scrolling column. The identity hero and this week's game first, then the league story, the arc and the
@@ -195,6 +197,7 @@ export function SimHomeTab({
         {feedNode}
         {arcNode}
         {milestoneNode}
+        {bridgeNode}
         {todoNode}
         <SimReservesStrip home={home} onTab={onTab} />
         <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
@@ -221,6 +224,7 @@ export function SimHomeTab({
         {heroNode}
         {weekNode}
         {milestoneNode}
+        {bridgeNode}
         {todoNode}
         <SimReservesStrip home={home} onTab={onTab} />
         <SimInjuriesCard ctx={ctx} injuries={home.injuries ?? []} />

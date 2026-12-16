@@ -48,6 +48,7 @@ import { ApiError, api, type MeResponse, type SleeperLeagueOption } from '../lib
 import { trackImport, trackUse } from '../lib/analytics';
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { getLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
@@ -315,6 +316,7 @@ export default function HomeScreen({ navigation, route }: Props) {
       });
       trackImport(result.ok ? 'completed' : 'failed', 'sleeper', { reason: String(result.reason ?? 'unavailable'), leagueId: input.leagueId });
       if (result.ok) {
+        void noteRealLeagueConnected();
         // Fix 1 (welcome/signup audit): a genuine-first-run onboarding
         // "Get Started" arms this signal (OnboardingContext), and this is
         // the user's very first league ever (none existed before this
