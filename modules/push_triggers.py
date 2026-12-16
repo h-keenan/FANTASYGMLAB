@@ -36,6 +36,7 @@ import time
 from contextlib import contextmanager
 
 from modules import injury_status as injury_table
+from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
 from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
@@ -915,6 +916,8 @@ def load_valued_players(lens: str, league_settings: Mapping[str, Any] | None) ->
     players_df = player_eligibility.filter_current_fantasy_players(players_df, surface="push_trigger_sweep")
     if players_df.empty:
         return players_df, ""
+    # Default OFF (LIVE_INJURY_TABLE unset) returns the same frame. When on, status/injury_status come from the minutes-fresh Supabase table; an unreachable table falls back to players.db.
+    players_df = live_injury.apply_live_overlay(players_df)
     valued = league_value_settings.apply_valuation_lens(players_df, lens, league_settings)
     score_field = league_value_settings.valuation_score_field(lens)
     return valued, score_field

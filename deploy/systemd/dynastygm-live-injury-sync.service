@@ -1,0 +1,25 @@
+# Live injury sync: Sleeper -> Supabase live_injury_status -> push sweep.
+# Fired every minute by dynastygm-live-injury-sync.timer. See docs/live_injury_alerts.md.
+#
+# Install:
+#   sudo cp deploy/systemd/dynastygm-live-injury-*.{service,timer} deploy/systemd/dynastygm-push-sweep.* /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now dynastygm-live-injury-sync.timer
+#
+# /etc/fantasygmlab/live_injury.env (chmod 600) must define at least:
+#   SUPABASE_URL=...  SUPABASE_SERVICE_ROLE_KEY=...  (and LIVE_INJURY_TABLE=1 to switch the sweep over)
+# Adjust WorkingDirectory/ExecStart if the repo or venv lives elsewhere.
+
+[Unit]
+Description=DynastyGM live injury sync (Sleeper -> Supabase -> push sweep)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fantasygmlab
+EnvironmentFile=/etc/fantasygmlab/live_injury.env
+ExecStart=/opt/fantasygmlab/.venv/bin/python scripts/live_injury_sync.py
+# Bounded runtime: a hung Sleeper/Supabase call must never pile runs up.
+TimeoutStartSec=120
+Nice=5

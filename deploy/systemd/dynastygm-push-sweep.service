@@ -1,0 +1,17 @@
+# Push trigger sweep on the box (replaces the 30-minute GitHub Actions cron).
+# --locked takes the shared flock so this never overlaps the sweep the live
+# injury sync triggers (or a manual run); if one is running this exits 0.
+# See docs/live_injury_alerts.md.
+
+[Unit]
+Description=DynastyGM push trigger sweep
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fantasygmlab
+EnvironmentFile=/etc/fantasygmlab/live_injury.env
+ExecStart=/opt/fantasygmlab/.venv/bin/python scripts/run_push_trigger_sweep.py --locked
+TimeoutStartSec=600
+Nice=5

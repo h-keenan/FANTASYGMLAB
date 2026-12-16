@@ -1,0 +1,13 @@
+[Unit]
+Description=Run the DynastyGM live injury sync every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+AccuracySec=1s
+RandomizedDelaySec=0
+Persistent=false
+Unit=dynastygm-live-injury-sync.service
+
+[Install]
+WantedBy=timers.target
