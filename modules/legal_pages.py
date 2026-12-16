@@ -283,6 +283,45 @@ LEGAL_PAGES: dict[str, LegalPage] = {
             ),
         ),
     ),
+    "refund": LegalPage(
+        key="refund",
+        title="Refunds and Cancellation",
+        kicker=f"{brand_identity.PREMIUM_LABEL} Subscription",
+        note=f"How cancellation and refunds work for {brand_identity.PRODUCT_NAME} Premium.",
+        sections=(
+            LegalSection(
+                "Canceling",
+                (
+                    "You can cancel at any time. Canceling stops future renewals. You keep Premium until the end of the billing period you already paid for.",
+                    "Where you cancel depends on where you subscribed:",
+                ),
+                bullets=(
+                    "Mobile app (Apple ID or Google Play billing): manage or cancel in your device's own account settings. On iOS, open Settings, tap your name, then Subscriptions. On Android, open the Subscriptions page in the Google Play Store. Auto-renew must be turned off at least 24 hours before renewal.",
+                    f"Web (Stripe billing): manage or cancel from your {brand_identity.PRODUCT_NAME} account settings on the web app. Canceling takes effect at the end of the current billing period.",
+                ),
+            ),
+            LegalSection(
+                "Refunds",
+                (
+                    "Canceling does not refund the current billing period, whether you subscribed through the mobile app or the web.",
+                    "Mobile app purchases are charged and refunded by Apple or Google, so a refund request for one of those purchases goes through Apple's or Google's own refund process and policy.",
+                    f"For a web purchase billed through Stripe, {brand_identity.PRODUCT_NAME} has not published a separate refund window or guarantee. If you were charged in error, charged twice, or have another billing problem, contact {SUPPORT_EMAIL} and we will look into it.",
+                ),
+            ),
+            LegalSection(
+                "Free trials and pricing",
+                (
+                    f"Current plans, prices and any free trial are shown on the {brand_identity.PRODUCT_NAME} pricing page and before you subscribe, since pricing can vary by plan, region, and promotion.",
+                ),
+            ),
+            LegalSection(
+                "Related terms",
+                (
+                    "See Subscription Terms for how billing and renewal work, and Terms of Use for the general conditions of using the app.",
+                ),
+            ),
+        ),
+    ),
     "no_affiliation": LegalPage(
         key="no_affiliation",
         title="No-Affiliation Disclaimer",

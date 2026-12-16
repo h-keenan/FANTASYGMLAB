@@ -323,6 +323,25 @@ def test_cors_allows_local_nextjs_dev_origin(monkeypatch):
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
 
 
+def test_cors_allows_fantasydesk_and_legacy_origins_without_env(monkeypatch):
+    # fantasydesk.app is the new primary domain; the old domains must keep working. All are built in, no env needed.
+    monkeypatch.delenv("WEB_APP_ORIGINS", raising=False)
+    client = _client(monkeypatch)
+
+    for origin in (
+        "https://fantasydesk.app",
+        "https://www.fantasydesk.app",
+        "https://app.fantasygmlab.com",
+        "https://fantasygmlab.com",
+    ):
+        preflight = client.options(
+            "/v1/me",
+            headers={"Origin": origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"},
+        )
+        assert preflight.status_code == 200
+        assert preflight.headers["access-control-allow-origin"] == origin
+
+
 def test_cors_rejects_unconfigured_origin(monkeypatch):
     client = _client(monkeypatch)
 

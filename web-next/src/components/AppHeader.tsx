@@ -25,6 +25,7 @@ const LEGAL_LINKS: { pageKey: string; label: string }[] = [
   { pageKey: "terms", label: "Terms of Use" },
   { pageKey: "privacy", label: "Privacy Policy" },
   { pageKey: "subscription_terms", label: "Subscription Terms" },
+  { pageKey: "refund", label: "Refunds and Cancellation" },
   { pageKey: "no_affiliation", label: "No-Affiliation Disclaimer" },
 ];
 

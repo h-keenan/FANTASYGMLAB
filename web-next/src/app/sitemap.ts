@@ -19,7 +19,7 @@ const BASE_URL = SITE_URL;
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticRoutes = ["", "/premium", "/news", "/college-scouting", "/trade-history", "/methodology"];
+  const staticRoutes = ["", "/premium", "/pricing", "/support", "/contact", "/terms", "/privacy", "/refund", "/news", "/college-scouting", "/trade-history", "/methodology"];
   const legalRoutes = Object.keys(legalContent.pages).map((pageKey) => `/legal/${pageKey}`);
 
   // lastModified is only set when we actually know it: legal pages carry a real "last updated" date, and data

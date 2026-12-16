@@ -32,6 +32,7 @@ LIVE_DRAFT_DISCOVERY_SKIP_ROUTES = frozenset(
         "terms",
         "privacy",
         "subscription_terms",
+        "refund",
         "no_affiliation",
         "founder_ops",
         "founder_labs",

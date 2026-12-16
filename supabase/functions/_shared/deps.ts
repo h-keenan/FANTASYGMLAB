@@ -1,5 +1,6 @@
 import { Env, errorResponse } from "./util.ts";
 import { FetchFn } from "./supabase_rest.ts";
+import { PUBLIC_WEB_ORIGINS } from "./config.ts";
 
 /** Everything a handler touches from the outside, injectable for tests. */
 export interface Deps {
@@ -10,7 +11,7 @@ export interface Deps {
 
 /** Browser callers (web-next) hit checkout/portal cross-origin. Origin allowlist = APP_BASE_URL (+ CORS_ALLOWED_ORIGINS). */
 export function corsHeaders(env: Env, origin: string | null): Record<string, string> {
-  const allowed = new Set<string>();
+  const allowed = new Set<string>(PUBLIC_WEB_ORIGINS);
   const base = (env("APP_BASE_URL") ?? "").trim().replace(/\/+$/, "");
   if (base) allowed.add(base);
   for (const o of (env("CORS_ALLOWED_ORIGINS") ?? "").split(",")) {

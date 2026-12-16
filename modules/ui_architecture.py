@@ -56,6 +56,7 @@ LEGAL_CONSOLIDATED_SUBKEYS: Tuple[str, ...] = (
     "terms",
     "privacy",
     "subscription_terms",
+    "refund",
     "no_affiliation",
 )
 
@@ -251,6 +252,7 @@ PLATFORM_DESTINATIONS: Tuple[PageDefinition, ...] = (
     # skip a separate button for each — "legal" (below) is the one nav entry.
     PageDefinition("terms", "Terms of Use", "SUPPORT", "Plain-language terms for using FantasyDesk.", category="SUPPORT", beta_visible=True, domain="GENERAL"),
     PageDefinition("privacy", "Privacy Policy", "SUPPORT", "How FantasyDesk may handle usernames, league context, preferences, and feedback.", category="SUPPORT", beta_visible=True, domain="GENERAL"),
+    PageDefinition("refund", "Refunds and Cancellation", "SUPPORT", "How cancellation and refunds work for FantasyDesk Premium.", category="SUPPORT", beta_visible=True, domain="GENERAL"),
     PageDefinition("subscription_terms", "Subscription Terms", "SUPPORT", "Auto-renewal, billing, and cancellation terms for FantasyDesk Premium.", category="SUPPORT", beta_visible=True, domain="GENERAL"),
     PageDefinition("no_affiliation", "No-Affiliation Disclaimer", "SUPPORT", "Independent-product and third-party ownership notice.", category="SUPPORT", beta_visible=True, domain="GENERAL"),
     PageDefinition(

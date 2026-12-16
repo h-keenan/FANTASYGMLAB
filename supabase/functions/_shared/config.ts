@@ -19,6 +19,15 @@ export const SUPPORTED_ENTITLEMENT_VALUES = new Set(["free", "premium", "front_o
 
 export const DEFAULT_APP_BASE_URL = "https://app.fantasygmlab.com";
 
+/** Browser origins always allowed to call the billing functions cross-origin (in addition to APP_BASE_URL and CORS_ALLOWED_ORIGINS). */
+export const PUBLIC_WEB_ORIGINS = [
+  "https://fantasydesk.app",
+  "https://www.fantasydesk.app",
+  "https://app.fantasygmlab.com",
+  "https://fantasygmlab.com",
+  "https://www.fantasygmlab.com",
+];
+
 export function parseTrialDays(raw: unknown): number {
   const text = st(raw);
   if (!text) return TRIAL_DAYS;
