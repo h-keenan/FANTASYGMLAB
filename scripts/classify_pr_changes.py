@@ -26,6 +26,25 @@ def is_web_next_path(path: str) -> bool:
     return any(rule.search(normalized) for rule in WEB_NEXT_PATH_RULES)
 
 
+# Paths that cannot change Python behavior. A change made ONLY of these does not need the full
+# Python suite: the web/mobile jobs and a small cross-platform contract subset cover it.
+UI_OR_DOC_ONLY_RULES = (
+    re.compile(r"^web-next/"),
+    re.compile(r"^mobile/"),
+    re.compile(r"^scripts/sim_layout_playwright/"),
+    re.compile(r"^docs/"),
+    re.compile(r"^[^/]+\.md$"),
+)
+
+
+def is_backend_path(path: str) -> bool:
+    """True unless the path is web/mobile UI code or docs. Unknown paths count as backend (fail safe)."""
+    normalized = path.replace("\\", "/")
+    if normalized.startswith("./"):
+        normalized = normalized[2:]
+    return not any(rule.search(normalized) for rule in UI_OR_DOC_ONLY_RULES)
+
+
 def changed_paths(base: str, head: str) -> tuple[str, ...]:
     result = subprocess.run(
         ["git", "diff", "--name-only", f"{base}...{head}"],
@@ -47,8 +66,12 @@ def main() -> int:
     web_next_paths = tuple(path for path in paths if is_web_next_path(path))
     mobile_app_value = "true" if mobile_app_paths else "false"
     web_next_value = "true" if web_next_paths else "false"
+    backend_paths = tuple(path for path in paths if is_backend_path(path))
+    # No paths at all (diff failed or empty) must run everything.
+    backend_value = "true" if backend_paths or not paths else "false"
     print(f"mobile_app_changed={mobile_app_value}")
     print(f"web_next_changed={web_next_value}")
+    print(f"backend_changed={backend_value}")
     print("changed_paths=" + ",".join(paths))
     print("mobile_app_paths=" + ",".join(mobile_app_paths))
     print("web_next_paths=" + ",".join(web_next_paths))
@@ -56,6 +79,7 @@ def main() -> int:
         with Path(args.github_output).open("a", encoding="utf-8") as output:
             output.write(f"mobile_app_changed={mobile_app_value}\n")
             output.write(f"web_next_changed={web_next_value}\n")
+            output.write(f"backend_changed={backend_value}\n")
     return 0
 
 
