@@ -12,7 +12,7 @@ for time-sensitive injury alerts. Safe to run every minute:
   sweep's own, unchanged).
 
 Exit codes: 0 ok (incl. no changes, sweep busy); 2 Sleeper fetch failed;
-3 Supabase unreachable/write failed; 4 not configured. 
+3 Supabase unreachable/write failed; 4 not configured.
 
     python scripts/live_injury_sync.py              # real run
     python scripts/live_injury_sync.py --dry-run    # fetch + diff + print, write nothing, no sweep
