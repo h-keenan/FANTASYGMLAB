@@ -140,7 +140,7 @@ export interface GuideSetting {
 export const RECOMMENDED_SETTINGS: readonly GuideSetting[] = [
   { label: "Format", value: "Redraft", why: "A fresh draft every season. Dynasty, where you keep players year to year, is easier to learn later." },
   { label: "Teams", value: "10 to 12", why: "Enough people for a lively league, and good players stay available." },
-  { label: "Scoring", value: "Standard or PPR", why: "Pick whichever your friends already know. Standard is the simplest." },
+  { label: "Scoring", value: "Standard", why: "The simplest scoring, and the one most leagues start with." },
   { label: "Lineup", value: "One quarterback", why: "The usual setup, and the easiest to understand." },
 ];
 

@@ -39,6 +39,9 @@ test('analytics ids match the allowlisted event', () => {
 test('settings are labelled a suggestion, invite is short, no em-dashes', () => {
   assert.match(GUIDE_COPY.settingsNote, /suggestion/i);
   assert.ok(RECOMMENDED_SETTINGS.length >= 3);
+  const scoring = RECOMMENDED_SETTINGS.find((s) => s.label === 'Scoring');
+  assert.equal(scoring?.value, 'Standard');
+  assert.ok(!/ppr/i.test(scoring?.why ?? ''));
   assert.ok(INVITE_MESSAGE.length < 300);
   const all = JSON.stringify([GUIDE_COPY, GUIDE_CONTENT, RECOMMENDED_SETTINGS, INVITE_MESSAGE]);
   assert.ok(!all.includes('—'));
