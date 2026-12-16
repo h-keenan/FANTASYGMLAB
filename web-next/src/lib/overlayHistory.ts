@@ -12,6 +12,10 @@ import { planHistorySync, type OverlayStack } from "@/lib/overlayStack";
  *   popstate is swallowed.
  * - `reset()` forgets our entries without touching history: used on a route change, where going back would leave
  *   the new page.
+ * - While any of our entries exist, `history.scrollRestoration` is "manual". The page below a pop-up is pinned
+ *   (lib/scrollLock.ts) when the entry is pushed, so the entry we return to is recorded at scrollY 0; with automatic
+ *   restoration the Back traversal then jumps the page to the top ("closing a pop-up takes me to the top of the page").
+ *   Restoring the position is scrollLock's job, not the browser's; the previous setting returns once our entries are gone.
  * - A tap on an in-app link (or `markNavigating()`, for router.push) means the page is about to change. Closing the
  *   pop-up for that tap must NOT go back in history, or the Back undoes the navigation the tap just started (the
  *   "tapping a More-menu row does nothing" bug). The entries are forgotten instead; the route change closes the rest.
@@ -56,16 +60,33 @@ export function installOverlayHistory(stack: OverlayStack, win: Window = window)
   win.document.addEventListener("click", onClickCapture, true);
   activeMarkNavigating = markNavigating;
 
+  // Our own entries must never be scroll-restored by the browser (see the doc above); put the page's setting back after.
+  let savedRestoration: ScrollRestoration | null = null;
+  const holdRestoration = () => {
+    if (savedRestoration !== null || !("scrollRestoration" in win.history)) return;
+    savedRestoration = win.history.scrollRestoration;
+    win.history.scrollRestoration = "manual";
+  };
+  const releaseRestoration = () => {
+    if (savedRestoration === null) return;
+    win.history.scrollRestoration = savedRestoration;
+    savedRestoration = null;
+  };
+
   const sync = () => {
     scheduled = false;
     const plan = planHistorySync(pushed, stack.size());
+    if (plan.push > 0) holdRestoration();
     for (let i = 0; i < plan.push; i += 1) {
       pushed += 1;
       win.history.pushState({ ...(win.history.state ?? {}), fgOverlay: pushed }, "", win.location.href);
     }
     if (plan.pop > 0) {
       pushed -= plan.pop;
-      if (Date.now() < navigatingUntil) return; // leaving the page: do not walk history back over the navigation
+      if (Date.now() < navigatingUntil) { // leaving the page: do not walk history back over the navigation
+        if (pushed === 0) releaseRestoration();
+        return;
+      }
       ignorePops += 1;
       win.history.go(-plan.pop);
     }
@@ -81,11 +102,13 @@ export function installOverlayHistory(stack: OverlayStack, win: Window = window)
   const onPopState = () => {
     if (ignorePops > 0) {
       ignorePops -= 1;
+      if (ignorePops === 0 && pushed === 0) releaseRestoration();
       return;
     }
     if (pushed > 0) {
       pushed -= 1;
       stack.back();
+      if (pushed === 0) releaseRestoration();
     }
   };
   win.addEventListener("popstate", onPopState);
@@ -96,10 +119,12 @@ export function installOverlayHistory(stack: OverlayStack, win: Window = window)
       win.removeEventListener("popstate", onPopState);
       win.document.removeEventListener("click", onClickCapture, true);
       if (activeMarkNavigating === markNavigating) activeMarkNavigating = null;
+      releaseRestoration();
     },
     reset() {
       pushed = 0;
       ignorePops = 0;
+      releaseRestoration();
       navigatingUntil = 0;
     },
     markNavigating,
