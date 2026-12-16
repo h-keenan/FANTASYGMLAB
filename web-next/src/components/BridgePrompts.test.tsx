@@ -23,11 +23,13 @@ import { BridgeCard } from "./BridgeCard";
 import { SwitchToFullToolsPrompt } from "./SwitchToFullToolsPrompt";
 import { SWITCH_DISMISSED_KEY, SWITCH_OFFER_KEY } from "@/lib/beginnerBridge";
 import { noteRealLeagueConnected } from "@/lib/bridgeOfferWeb";
+import { applySessionUser, userGet } from "@/lib/userStorage";
 
 describe("BridgeCard", () => {
   beforeEach(() => {
     Object.values(track).forEach((m) => m.mockClear());
     window.localStorage.clear();
+    applySessionUser("u1");
   });
 
   it("links to the existing first-league guide after week 3 and reports view and tap", () => {
@@ -66,6 +68,7 @@ describe("SwitchToFullToolsPrompt", () => {
     setLevel.mockReset();
     setLevel.mockResolvedValue(undefined);
     window.localStorage.clear();
+    applySessionUser("u1");
     level = "beginner";
   });
 
@@ -85,7 +88,7 @@ describe("SwitchToFullToolsPrompt", () => {
     await waitFor(() => expect(setLevel).toHaveBeenCalledWith("advanced"));
     await waitFor(() => expect(screen.queryByTestId("switch-prompt")).toBeNull());
     expect(track.accepted).toHaveBeenCalledWith("beginner");
-    expect(window.localStorage.getItem(SWITCH_OFFER_KEY)).toBeNull();
+    expect(userGet(SWITCH_OFFER_KEY)).toBeNull();
   });
 
   it("keeps the prompt when the save fails", async () => {
@@ -103,9 +106,9 @@ describe("SwitchToFullToolsPrompt", () => {
     fireEvent.click(await screen.findByTestId("switch-dismiss"));
     expect(setLevel).not.toHaveBeenCalled();
     expect(track.dismissed).toHaveBeenCalledWith("beginner");
-    expect(window.localStorage.getItem(SWITCH_DISMISSED_KEY)).toBe("1");
+    expect(userGet(SWITCH_DISMISSED_KEY)).toBe("1");
     noteRealLeagueConnected();
-    expect(window.localStorage.getItem(SWITCH_OFFER_KEY)).toBeNull();
+    expect(userGet(SWITCH_OFFER_KEY)).toBeNull();
   });
 
   it("never shows to an advanced or unanswered account", () => {
