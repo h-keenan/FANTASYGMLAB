@@ -18,6 +18,7 @@ import {
   setDismissedGuessThePlayerPickId,
 } from '../lib/guessThePlayerDismissed';
 import { guessThePlayerStreakCaption, shouldShowGuessThePlayerPrompt } from '../lib/guessThePlayerPrompt';
+import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
@@ -104,7 +105,10 @@ export default function GuessThePlayerPrompt() {
   // is ever set (both awaited in sequence in the mount effect above), so
   // gating on `response` having real data is already enough to guarantee
   // the dismissed-check below never runs against a not-yet-loaded `null`.
-  const visible = shouldShowGuessThePlayerPrompt(response, dismissedPickId);
+  // A tapped push owns the screen: never cover (or race) the screen it routes to.
+  const [, forceRender] = useState(0);
+  useEffect(() => pushTapQueue.subscribe(() => forceRender((n) => n + 1)), []);
+  const visible = !pushTapQueue.isHoldingScreen() && shouldShowGuessThePlayerPrompt(response, dismissedPickId);
   if (!visible || !response?.prompt) return null;
   const prompt = response.prompt;
 

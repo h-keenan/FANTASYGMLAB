@@ -14,6 +14,7 @@ import HeaderBackdrop from '../components/HeaderBackdrop';
 import BrandMark from '../components/BrandMark';
 import GmOrb from '../components/GmOrb';
 import TradeOutcomePrompt from '../components/TradeOutcomePrompt';
+import { pushTapQueue } from '../lib/pushNotifications';
 import GuessThePlayerPrompt from '../components/GuessThePlayerPrompt';
 import GuessThePlayerNameMatchPrompt from '../components/GuessThePlayerNameMatchPrompt';
 import { navigationRef } from './navigationRef';
@@ -330,6 +331,11 @@ export default function RootNavigator() {
   };
 
   const signedIn = Boolean(session);
+  // A tapped push is routed only once signed in with onboarding finished (and the navigator is ready).
+  const pushGateOpen = signedIn && onboardingComplete === true;
+  useEffect(() => {
+    pushTapQueue.setGateOpen(pushGateOpen);
+  }, [pushGateOpen]);
   useEffect(() => {
     if (!signedIn) return;
     const task = InteractionManager.runAfterInteractions(() => {
@@ -378,7 +384,10 @@ export default function RootNavigator() {
     <NavigationContainer
       ref={navigationRef}
       theme={navigationTheme}
-      onReady={updateCurrentRoute}
+      onReady={() => {
+        updateCurrentRoute();
+        pushTapQueue.flush();
+      }}
       onStateChange={updateCurrentRoute}
     >
       {session ? (

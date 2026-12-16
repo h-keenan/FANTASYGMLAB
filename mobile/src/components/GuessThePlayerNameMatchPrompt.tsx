@@ -19,6 +19,7 @@ import {
   guessThePlayerStreakCaption,
   shouldShowGuessThePlayerNameMatchPrompt,
 } from '../lib/guessThePlayerNameMatchPrompt';
+import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
@@ -91,7 +92,10 @@ export default function GuessThePlayerNameMatchPrompt() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const visible = shouldShowGuessThePlayerNameMatchPrompt(response, dismissedPickId);
+  // A tapped push owns the screen: never cover (or race) the screen it routes to.
+  const [, forceRender] = useState(0);
+  useEffect(() => pushTapQueue.subscribe(() => forceRender((n) => n + 1)), []);
+  const visible = !pushTapQueue.isHoldingScreen() && shouldShowGuessThePlayerNameMatchPrompt(response, dismissedPickId);
   if (!visible || !response?.prompt) return null;
   const prompt = response.prompt;
   const slotEntries = Object.entries(prompt.slots).sort(([a], [b]) => a.localeCompare(b));

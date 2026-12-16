@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -7,6 +7,7 @@ import { StackActions } from '@react-navigation/routers';
 import { api, type RankedPlayer } from './api';
 import { navigationRef } from '../navigation/navigationRef';
 import { resolvePushTapTarget } from './pushRouting';
+import { createPushTapQueue } from './pushTapQueue';
 import { PUSH_TOKEN_HANDOFF_ENABLED } from './pushHandoffCore';
 import type { PushPermissionState } from './pushPermissionPrompt';
 
@@ -140,7 +141,6 @@ export async function unregisterCurrentPushToken(): Promise<void> {
 }
 
 function routeNotificationTap(data: unknown): void {
-  if (!navigationRef.isReady()) return;
   const target = resolvePushTapTarget(data);
   if (!target) return;
 
@@ -202,11 +202,6 @@ function routeNotificationTap(data: unknown): void {
   );
 }
 
-/**
- * Registers the tap handler once at app startup (App.tsx) — best-effort,
- * a routing failure should never crash the app, just leave the user on
- * whatever screen they were already on.
- */
 /** Open metric: fire-and-forget, never blocks or breaks routing. */
 function reportOpened(data: unknown): void {
   const id = data && typeof data === 'object' ? (data as { notification_id?: unknown }).notification_id : undefined;
@@ -215,21 +210,39 @@ function reportOpened(data: unknown): void {
   }
 }
 
+/** Taps are remembered here until the navigator is ready AND the auth/onboarding gate is open (see pushTapQueue.ts). */
+export const pushTapQueue = createPushTapQueue({
+  isNavigatorReady: () => navigationRef.isReady(),
+  route: routeNotificationTap,
+});
+
+function notificationId(response: Notifications.NotificationResponse): string {
+  return `${response.notification.request.identifier}:${response.actionIdentifier}`;
+}
+
+/**
+ * Registers the tap handlers once at app startup (App.tsx) - best-effort, a routing failure should never crash
+ * the app. Both entry points only ENQUEUE; RootNavigator opens the gate and flushes when it can navigate.
+ */
 export function registerNotificationTapHandler(): () => void {
   const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
     reportOpened(response.notification.request.content.data);
-    try {
-      routeNotificationTap(response.notification.request.content.data);
-    } catch (err) {
-      console.warn('[push] routeNotificationTap failed', err);
-    }
+    pushTapQueue.enqueue(response.notification.request.content.data, notificationId(response));
   });
   // Cold start: the app was launched BY tapping a notification, so no
-  // "response received" event fires for it — this covers that case.
+  // "response received" event may fire for it - this covers that case. Deduped by notification id.
   Notifications.getLastNotificationResponseAsync()
     .then((response) => {
-      if (response) routeNotificationTap(response.notification.request.content.data);
+      if (!response) return;
+      const id = notificationId(response);
+      pushTapQueue.enqueue(response.notification.request.content.data, id);
     })
     .catch(() => {});
-  return () => subscription.remove();
+  const appState = AppState.addEventListener('change', (state) => {
+    if (state === 'background') pushTapQueue.releaseScreen();
+  });
+  return () => {
+    subscription.remove();
+    appState.remove();
+  };
 }
