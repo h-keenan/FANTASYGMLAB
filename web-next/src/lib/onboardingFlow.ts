@@ -109,7 +109,7 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
 
 export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body: string }[] = [
   { path: "new", title: "I am new to this", body: "Start with a team you like. We teach as we go." },
-  { path: "league", title: "I play in a league", body: "Connect your Sleeper league or look at a sample." },
+  { path: "league", title: "I play in a league", body: "Connect your league from any platform, or look at a sample." },
 ];
 
 export const HOW_STEP_KEYS: readonly OnboardingStepKey[] = ["how_picks", "how_points", "how_friends"];
@@ -126,9 +126,46 @@ export const PRACTICE_POINTS: readonly { title: string; body: string }[] = [
 ];
 
 export const REAL_POINTS: readonly { title: string; body: string }[] = [
-  { title: "Join friends or a public league", body: "Works on Sleeper, ESPN and Yahoo." },
+  { title: "Join friends or a public league", body: "Works on Sleeper, ESPN, Yahoo, Fleaflicker and MyFantasyLeague." },
   { title: "Then connect it here", body: "Get lineup and trade help for your real team." },
 ];
+
+/**
+ * Card visuals. Same drawn illustrations on web (public/landing/<key>.webp) and the app (assets/landing/<key>.webp), so
+ * cards cannot drift. They are honest drawings of each screen (no real names or numbers), labeled as illustrations.
+ */
+export type LandingVisualKey =
+  | "today"
+  | "matchup"
+  | "trade"
+  | "waivers"
+  | "odds"
+  | "simdraft"
+  | "simhome"
+  | "simtrades"
+  | "simscores"
+  | "simcomplete";
+
+export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
+  today: "Illustration of the Today screen: a top priority and the next moves",
+  matchup: "Illustration of the matchup screen: both lineups and win chance",
+  trade: "Illustration of the trade grader: what you give, what you get and a verdict",
+  waivers: "Illustration of the waiver board: free agents ranked by fit",
+  odds: "Illustration of playoff odds from simulated seasons",
+  simdraft: "Illustration of a practice season draft with the best player left",
+  simhome: "Illustration of a practice season week at a glance",
+  simtrades: "Illustration of trade offers in a practice season",
+  simscores: "Illustration of weekly results in a practice season",
+  simcomplete: "Illustration of a season in review with a final grade",
+};
+
+/** Which illustration each card shows (cards not listed have none). */
+export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {
+  level: "today",
+  practice: "simdraft",
+  real: "simhome",
+  connect: "matchup",
+};
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */
 export const SKIP_LABEL = "Skip";

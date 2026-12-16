@@ -4,13 +4,20 @@ import { Suspense } from "react";
 
 import { InlineScript } from "@/components/InlineScript";
 import { LandingAuthIsland, LandingAuthSlotPlaceholder } from "@/components/LandingAuthIsland";
-import { LandingConnectLink } from "@/components/LandingConnectLink";
-import { LandingPlatforms } from "@/components/LandingPlatforms";
+import { LandingStickyCta } from "@/components/LandingStickyCta";
+import {
+  LANDING_HERO_CTA_ID,
+  LandingBeats,
+  LandingConnectStrip,
+  LandingFinal,
+  LandingHero,
+  LandingNewToFantasy,
+  LandingPlainTerms,
+  LandingSim,
+} from "@/components/LandingSections";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { ValuesCredit } from "@/components/ValuesCredit";
-import { SIM_QUICKSTART_PATH } from "@/lib/connectFlow";
 import { LANDING_SHARE_SCRIPT } from "@/lib/landingShare";
-import { SAMPLE_ROUTE } from "@/lib/sampleLeague";
 import { absoluteUrl, OG_IMAGE } from "@/lib/seo/site";
 import { LANDING_PENDING_SCRIPT, LANDING_ROOT_ID } from "@/lib/landingPending";
 
@@ -36,7 +43,7 @@ import { LANDING_PENDING_SCRIPT, LANDING_ROOT_ID } from "@/lib/landingPending";
  */
 const TITLE = "FantasyDesk: roster-aware dynasty trades, waivers and rankings";
 const DESCRIPTION =
-  "Roster-aware dynasty trades, waivers and a weekly game plan built from your real league. Try a full sample league with no account or card.";
+  "Fantasy football advice for your exact roster. Connect Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague, or try a sample league with no account.";
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -46,8 +53,6 @@ export const metadata: Metadata = {
   openGraph: { title: TITLE, description: DESCRIPTION, url: absoluteUrl("/"), type: "website", siteName: "FantasyDesk", images: [OG_IMAGE] },
   twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE.url] },
 };
-
-const SHARE_HEADLINE = "Someone shared a FantasyDesk trade verdict. Get yours for your own league.";
 
 const FOOTER_LINKS = [
   { href: "/privacy", label: "Privacy" },
@@ -65,43 +70,16 @@ export default function LandingPage() {
       <main className="fd-landing-content fd-landing-dark flex-1 flex flex-col items-center px-4 py-4 md:py-8">
         <div className="onboarding-field" aria-hidden="true" />
         <div className="onboarding-sweep" aria-hidden="true" />
-        <div className="lp lpx">
-          {/* For utm_campaign=share_card the h1 swaps to the shared-analysis line via a pre-paint flag
-              (lib/landingShare.ts); no data is carried in the URL. */}
-          <header className="lpx-hero lp-marketing">
-            <h1 className="lpx-h1">
-              <span className="lp-default-only">Dynasty fantasy football advice from your real roster.</span>
-              <span className="lp-share-only">{SHARE_HEADLINE}</span>
-            </h1>
-            <p className="lpx-brief">
-              FantasyDesk reads your Sleeper league and gives you trade, waiver and weekly lineup advice. You can also play a
-              simulated league.
-            </p>
-            <LandingPlatforms />
-            <section aria-labelledby="lpx-new-heading" className="lpx-new onboarding-glass">
-              <h2 id="lpx-new-heading" className="lpx-new-h">
-                New to fantasy? Start here
-              </h2>
-              <div className="lpx-two">
-                <Link href={SIM_QUICKSTART_PATH} className="lpx-opt" data-testid="practice-season-link">
-                  <b>Play a practice season</b>
-                  <span>Your first simulated season is free</span>
-                </Link>
-                <div className="lpx-opt lpx-opt-off" aria-disabled="true" role="group" aria-label="Start a real league on Sleeper: short guide coming soon" data-testid="sleeper-guide-soon">
-                  <b>Start a real league on Sleeper</b>
-                  <span>Short guide, coming soon</span>
-                </div>
-              </div>
-            </section>
-            <p className="lpx-sec">
-              Already have a Sleeper league?{" "}
-              <LandingConnectLink data-testid="landing-connect-link">Connect it</LandingConnectLink>. Or{" "}
-              <Link href={SAMPLE_ROUTE} data-testid="sample-league-link">
-                look around a sample league
-              </Link>
-              , no account needed.
-            </p>
-          </header>
+        <div className="lp lv2">
+          <LandingHero />
+          <div className="lp-marketing lv2-flow">
+            <LandingConnectStrip />
+            <LandingBeats />
+            <LandingNewToFantasy />
+            <LandingSim />
+            <LandingPlainTerms />
+            <LandingFinal />
+          </div>
 
           <section id="get-started" aria-label="Connect your league" className="lp-section lp-start">
             {/* useSearchParams() (for ?billing=success) needs a Suspense
@@ -126,6 +104,7 @@ export default function LandingPage() {
           </footer>
         </div>
       </main>
+      <LandingStickyCta targetId={LANDING_HERO_CTA_ID} />
       {/* Hidden unless the root is flagged pending (returning user about to
           be redirected). After the marketing content in DOM order so a
           no-JS reader meets the real copy first. */}

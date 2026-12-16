@@ -230,7 +230,7 @@ describe("LandingPage welcome-page analytics", () => {
 
     // The marketing content is server-rendered and present regardless; only
     // the auth island's slot is held back until auth resolves.
-    expect(screen.getByRole("heading", { name: /Dynasty fantasy football advice from your real roster/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Fantasy football advice for your exact roster/ })).toBeInTheDocument();
     expect(screen.queryByText("SignInForm")).toBeNull();
     expect(trackFeatureUse).not.toHaveBeenCalled();
   });
@@ -347,9 +347,11 @@ describe("LandingPage simplified content", () => {
     mockAuth(null);
     render(<LandingPage />);
     expect(
-      screen.getByRole("heading", { level: 1, name: /Dynasty fantasy football advice from your real roster\./ }),
+      screen.getByRole("heading", { level: 1, name: /Fantasy football advice for your exact roster\./ }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/FantasyDesk reads your Sleeper league and gives you trade, waiver and weekly lineup advice/)).toBeInTheDocument();
+    expect(screen.getByText(/Connect your league from Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague/)).toBeInTheDocument();
+    expect(screen.getByTestId("landing-create")).toHaveTextContent("Create free account");
+    expect(screen.getByTestId("landing-create")).toHaveAttribute("href", "#get-started");
     expect(screen.queryByText(/Paste your Sleeper username/)).not.toBeInTheDocument();
   });
 
@@ -376,19 +378,39 @@ describe("LandingPage simplified content", () => {
     expect(document.getElementById("get-started")).not.toBeNull();
   });
 
-  it("offers a practice season (Fantasy Sim quickstart), a coming-soon Sleeper guide, and the sample league", () => {
+  it("offers a practice season (Fantasy Sim quickstart), three new-to-fantasy steps and the sample league", () => {
     mockAuth(null);
     render(<LandingPage />);
-    expect(screen.getByText("New to fantasy? Start here")).toBeInTheDocument();
+    const steps = screen.getByTestId("landing-new-to-fantasy");
+    expect(steps).toHaveTextContent("Pick a team you like");
+    expect(steps).toHaveTextContent("Play a practice season");
+    expect(steps).toHaveTextContent("Join a real league");
     const practice = screen.getByTestId("practice-season-link");
     expect(practice).toHaveAttribute("href", "/gm-game?quickstart=1");
-    expect(practice).toHaveTextContent("Your first simulated season is free");
-    const guide = screen.getByTestId("sleeper-guide-soon");
-    expect(guide).toHaveAttribute("aria-disabled", "true");
-    expect(guide).toHaveTextContent("Short guide, coming soon");
-    expect(guide.closest("a")).toBeNull();
     expect(screen.getByTestId("sample-league-link")).toHaveAttribute("href", "/sample-league");
-    expect(screen.getByTestId("landing-connect-link")).toHaveAttribute("href", "#get-started");
+  });
+
+  it("states an honest status for each platform: only Sleeper is full", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    const strip = screen.getByTestId("landing-platform-status");
+    const items = Array.from(strip.querySelectorAll("li")).map((li) => [li.querySelector("b")?.textContent, li.getAttribute("data-full")]);
+    expect(items).toEqual([
+      ["Sleeper", "true"],
+      ["ESPN", "false"],
+      ["Yahoo", "false"],
+      ["Fleaflicker", "false"],
+      ["MyFantasyLeague", "false"],
+    ]);
+    expect(strip).toHaveTextContent("Beta");
+    expect(strip).toHaveTextContent("Private leagues need your ESPN login cookies");
+  });
+
+  it("shows the five feature screens as labeled illustrations and a sticky account button", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    expect(screen.getAllByRole("img", { name: /^Illustration of/ }).length).toBeGreaterThanOrEqual(10);
+    expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Create free account");
   });
 
   it("links Privacy, Terms, Refunds, Support and Methodology in the footer", () => {
@@ -555,10 +577,10 @@ describe("LandingPage product-first hero", () => {
     expect(scroll).toHaveBeenCalled();
   });
 
-  it("the quiz also opens from the Connect it link, then scrolls to the form", () => {
+  it("the quiz also opens from the Create free account button, then scrolls to the form", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<LandingPage />);
-    fireEvent.click(screen.getByTestId("landing-connect-link"));
+    fireEvent.click(screen.getByTestId("landing-create"));
     expect(screen.getByText("OnboardingCards")).toBeInTheDocument();
     fireEvent.click(screen.getByText("finish-quiz"));
     expect(screen.queryByText("OnboardingCards")).toBeNull();
@@ -590,7 +612,7 @@ describe("LandingPage one-screen landing (connect front door)", () => {
     expect(screen.queryByText("Sign in or create an account")).toBeNull();
     // Exactly one sample-league entry in the hero.
     expect(screen.getAllByTestId("sample-league-link")).toHaveLength(1);
-    expect(screen.getByTestId("landing-connect-link")).toBeInTheDocument();
+    expect(screen.getByTestId("landing-create")).toBeInTheDocument();
     Element.prototype.scrollIntoView = vi.fn();
     fireEvent.click(screen.getByTestId("platform-web"));
     expect(await screen.findByTestId("connect-hero")).toBeInTheDocument();
