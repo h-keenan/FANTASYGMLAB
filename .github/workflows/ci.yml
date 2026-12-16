@@ -14,6 +14,7 @@ jobs:
     outputs:
       mobile_app_changed: ${{ steps.classify.outputs.mobile_app_changed }}
       web_next_changed: ${{ steps.classify.outputs.web_next_changed }}
+      backend_changed: ${{ steps.classify.outputs.backend_changed }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -26,6 +27,7 @@ jobs:
         run: python scripts/classify_pr_changes.py --base "$BASE_SHA" --head "$HEAD_SHA" --github-output "$GITHUB_OUTPUT"
 
   test:
+    needs: classify
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -47,8 +49,14 @@ jobs:
         run: git diff --check "$BASE_SHA"...HEAD
       - name: Data files sanity (sleeper_players.json is a real player map)
         run: python scripts/check_data_integrity.py
+      # Pushes to main always run the whole suite. A pull request that changes ONLY web/mobile UI or docs
+      # cannot change Python behavior, so it runs just the tests that read web-next/ or mobile/ files.
       - name: Full test suite
+        if: github.event_name != 'pull_request' || needs.classify.outputs.backend_changed != 'false'
         run: python -m pytest -q -n auto --dist worksteal
+      - name: Cross-platform contract tests (web/mobile-only change)
+        if: github.event_name == 'pull_request' && needs.classify.outputs.backend_changed == 'false'
+        run: python -m pytest -q -n auto --dist worksteal $(grep -rlE "web-next|mobile/" tests --include='test_*.py')
       - name: Tests must not dirty tracked data files
         run: python scripts/check_data_integrity.py --check-clean
       - name: Benchmark public player cache
