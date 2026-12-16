@@ -14,8 +14,11 @@ import {
   simNoteMessages,
   simOddsTone,
   simOrdinal,
+  simReasonIsProblem,
   simReasonMessage,
+  simReasonNeedsTeamPick,
   simScopeLine,
+  simTeamChoiceKey,
   type SimForecast,
 } from './simPresentation.ts';
 
@@ -111,4 +114,25 @@ test('swing factors: labels, impact and the empty-state intro', () => {
   assert.equal(simFactorImpact({ ...game, playoff_delta: null, title_delta: null, small: true }), 'Small effect');
   assert.match(simFactorsIntro([]), /Nothing stands out/);
   assert.match(simFactorsIntro([game]), /move your odds most/);
+});
+
+test('a lookup failure is retryable copy and a real no-match asks the player to pick', () => {
+  assert.equal(simReasonMessage('team_lookup_failed'), 'We could not reach Sleeper to find your team. Try again.');
+  assert.equal(simReasonNeedsTeamPick('team_not_found'), true);
+  assert.equal(simReasonNeedsTeamPick('team_lookup_failed'), false);
+  assert.equal(simReasonNeedsTeamPick(''), false);
+});
+
+test('the Play Fantasy Sim promo is only for honest not-yet states, never failures', () => {
+  for (const reason of ['team_not_found', 'team_lookup_failed', 'league_unavailable', 'players_unavailable', 'surprise']) {
+    assert.equal(simReasonIsProblem(reason), true, reason);
+  }
+  for (const reason of ['season_complete', 'odds_unavailable', '', undefined]) {
+    assert.equal(simReasonIsProblem(reason), false, String(reason));
+  }
+});
+
+test('the picked team is stored per league', () => {
+  assert.equal(simTeamChoiceKey('123'), 'sim:team:123');
+  assert.notEqual(simTeamChoiceKey('123'), simTeamChoiceKey('124'));
 });

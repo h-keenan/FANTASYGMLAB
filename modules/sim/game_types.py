@@ -632,6 +632,8 @@ class LeagueTeamChoice:
     points_for: float
     rank: int  # 1 = best record (points for breaks ties)
     is_you: bool
+    avatar_id: str = ""
+    avatar_url: str = ""
 
 
 @dataclass(frozen=True)

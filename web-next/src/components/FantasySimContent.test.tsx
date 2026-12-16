@@ -9,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
-  return { ...actual, api: { ...actual.api, getSimForecast: vi.fn() } };
+  return { ...actual, api: { ...actual.api, getSimForecast: vi.fn(), getSimLeagueTeams: vi.fn() } };
 });
 
 const forecast: SimForecast = {
@@ -85,5 +85,60 @@ describe("FantasySimContent (Season Outlook forecast)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Refresh forecast" }));
     await screen.findByLabelText("Playoff odds 62%");
     expect(api.getSimForecast).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("FantasySimContent (team not resolved)", () => {
+  const teams = {
+    ok: true,
+    reason: "",
+    league_id: "9",
+    you_roster_id: null,
+    teams: [
+      { roster_id: "1", team_name: "King Titus", owner_name: "lukamagic", avatar_url: "", wins: 3, losses: 2, ties: 0, points_for: 500, rank: 1, is_you: false },
+      { roster_id: "2", team_name: "The Very Long Team Name That Must Not Be Cut Off", owner_name: "thekid", avatar_url: "", wins: 2, losses: 3, ties: 0, points_for: 480, rank: 2, is_you: false },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(api.getSimLeagueTeams).mockResolvedValue(teams);
+  });
+
+  it("shows a team picker and no promo or dead-end retry when the team is not found", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "team_not_found" });
+    render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    expect(await screen.findByText("Which team is yours?")).toBeInTheDocument();
+    expect(screen.getByText("The Very Long Team Name That Must Not Be Cut Off (thekid)")).toBeInTheDocument();
+    expect(screen.queryByText(/Play Fantasy Sim/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /try again/i })).toBeNull();
+  });
+
+  it("asks again with the tapped team and remembers it", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValueOnce({ ok: true, reason: "team_not_found" }).mockResolvedValue(ok);
+    render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    fireEvent.click(await screen.findByTestId("sim-team-1"));
+    await screen.findByLabelText("Playoff odds 62%");
+    expect(api.getSimForecast).toHaveBeenLastCalledWith("9", "1");
+  });
+
+  it("says Sleeper could not be reached for a lookup failure, with retry and no promo", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "team_lookup_failed" });
+    render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("We could not reach Sleeper to find your team. Try again.");
+    expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Play Fantasy Sim/)).toBeNull();
+    expect(api.getSimLeagueTeams).not.toHaveBeenCalled();
+  });
+
+  it("keeps the promo off other failures and on for honest not-yet states", async () => {
+    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "league_unavailable" });
+    const first = render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    await screen.findByRole("alert");
+    expect(screen.queryByText(/Play Fantasy Sim/)).toBeNull();
+    first.unmount();
+    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "season_complete" });
+    render(<FantasySimContent leagueId="9" leagueName="Test League" />);
+    expect(await screen.findByRole("link", { name: "Play Fantasy Sim" })).toBeInTheDocument();
   });
 });

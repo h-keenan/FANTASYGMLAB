@@ -119,6 +119,13 @@ class FakeInputs:
 
     def league_snapshot(self, league_id, *, mode="remaining", username="", roster_id=""):
         self.calls += 1
+        self.roster_ids = getattr(self, "roster_ids", []) + [roster_id]
+        if league_id == "nomatch" and not roster_id:
+            raise SimInputsError("team_not_found")
+        if league_id == "hiccup" and not roster_id:
+            raise SimInputsError("team_lookup_failed")
+        if league_id == "stale" and roster_id == "9":
+            raise SimInputsError("team_not_found")
         if league_id == "missing":
             raise SimInputsError("league_unavailable")
         if league_id == "over":
@@ -258,3 +265,57 @@ def test_route_without_shared_odds_says_so(client):
     c, _ = client
     body = c.get("/v1/sim/forecast?league_id=noodds", headers={"Authorization": "u1"}).json()
     assert body["reason"] == "odds_unavailable" and "forecast" not in body
+
+
+def _client_with_resolver(resolver):
+    sim_api._FORECAST_CACHE.clear()
+    inputs = FakeInputs()
+
+    def require_user():
+        return {"id": "u1", "_access_token": "tok"}
+
+    app = FastAPI()
+    sim_api.mount(
+        app,
+        sim_api.SimApiDeps(
+            require_user=require_user, is_pro=lambda u: True, sleeper_username=lambda u: "wrong-global-name",
+            backend_for=lambda u: InMemoryBackend(), inputs=inputs, shared_odds=lambda l, r, lens: SHARED,
+            resolve_roster_id=resolver,
+        ),
+        environ={"SIM_ENABLED": "1"},
+    )
+    return TestClient(app), inputs
+
+
+def test_route_prefers_the_roster_the_rest_of_the_app_resolved(monkeypatch):
+    monkeypatch.setattr(sim_api, "build_forecast", lambda snap, shared: build_forecast(snap, shared, **SMALL))
+    c, inputs = _client_with_resolver(lambda user, league_id: "3")
+    body = c.get("/v1/sim/forecast?league_id=nomatch").json()
+    assert body["reason"] == "" and inputs.roster_ids == ["3"]
+
+
+def test_route_explicit_roster_id_beats_the_resolver(monkeypatch):
+    monkeypatch.setattr(sim_api, "build_forecast", lambda snap, shared: build_forecast(snap, shared, **SMALL))
+    c, inputs = _client_with_resolver(lambda user, league_id: "3")
+    c.get("/v1/sim/forecast?league_id=L1&roster_id=5")
+    assert inputs.roster_ids == ["5"]
+
+
+def test_route_falls_back_to_its_own_matching_when_the_resolver_fails_or_is_stale(monkeypatch):
+    monkeypatch.setattr(sim_api, "build_forecast", lambda snap, shared: build_forecast(snap, shared, **SMALL))
+
+    def boom(user, league_id):
+        raise RuntimeError("supabase down")
+
+    c, inputs = _client_with_resolver(boom)
+    assert c.get("/v1/sim/forecast?league_id=L1").json()["reason"] == ""
+    assert inputs.roster_ids == [""]
+    c, inputs = _client_with_resolver(lambda user, league_id: "9")
+    assert c.get("/v1/sim/forecast?league_id=stale").json()["reason"] == ""
+    assert inputs.roster_ids == ["9", ""]
+
+
+@pytest.mark.parametrize("league,reason", [("nomatch", "team_not_found"), ("hiccup", "team_lookup_failed")])
+def test_route_unresolved_team_reasons_pass_through(league, reason):
+    c, _ = _client_with_resolver(lambda user, league_id: "")
+    assert c.get(f"/v1/sim/forecast?league_id={league}").json()["reason"] == reason

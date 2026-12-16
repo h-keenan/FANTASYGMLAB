@@ -11,11 +11,13 @@ import ErrorState from '../components/ErrorState';
 import GridBackground from '../components/GridBackground';
 import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
+import LeagueTeamPicker from '../components/LeagueTeamPicker';
 import { SkeletonCard } from '../components/Skeleton';
 import ToneBadge from '../components/ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import { useOrbClearance } from '../lib/orbLayout';
+import { userStorage } from '../lib/userStorage';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import {
   SIM_DISCLAIMER,
@@ -33,8 +35,12 @@ import {
   simNoteMessages,
   simOddsTone,
   simOrdinal,
+  simReasonIsProblem,
   simReasonMessage,
+  simReasonNeedsTeamPick,
   simScopeLine,
+  simTeamChoiceKey,
+  SIM_TEAM_PICK,
   simUnavailableCopy,
   type SimForecastResponse,
   type SimTone,
@@ -51,6 +57,8 @@ type Phase =
   | { kind: 'unavailable'; cause: SimUnavailableCause }
   | { kind: 'premium'; upsell: SimUpsell | null }
   | { kind: 'notice'; message: string }
+  | { kind: 'problem'; message: string }
+  | { kind: 'pick' }
   | { kind: 'ready'; data: SimForecastResponse }
   | { kind: 'error'; message: string };
 
@@ -78,18 +86,32 @@ export default function FantasySimScreen({ route, navigation }: Props) {
 
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const [picked, setPicked] = useState('');
+  const [hasSavedPick, setHasSavedPick] = useState(false);
+  const choiceKey = simTeamChoiceKey(leagueId);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .getSimForecast(leagueId)
-      .then((data) => {
-        if (cancelled) return;
+    (async () => {
+      const rosterId = picked || (await userStorage.get(choiceKey)) || '';
+      if (cancelled) return;
+      setHasSavedPick(Boolean(rosterId));
+      return { rosterId, data: await (rosterId ? api.getSimForecast(leagueId, rosterId) : api.getSimForecast(leagueId)) };
+    })()
+      .then((result) => {
+        if (cancelled || !result) return;
+        const { rosterId, data } = result;
         const gate = simGate(data);
         if (gate.kind === 'premium') return setPhase({ kind: 'premium', upsell: gate.upsell });
         if (gate.kind === 'unavailable') return setPhase({ kind: 'unavailable', cause: gate.cause });
+        if (simReasonNeedsTeamPick(data.reason)) {
+          if (rosterId) userStorage.remove(choiceKey).catch(() => {}); // a saved pick that no longer fits this league
+          setPicked('');
+          return setPhase({ kind: 'pick' });
+        }
         if (data.reason || !data.forecast) {
-          return setPhase({ kind: 'notice', message: simReasonMessage(data.reason) || 'We could not build your forecast. Try again.' });
+          const message = simReasonMessage(data.reason) || 'We could not build your forecast. Try again.';
+          return setPhase(simReasonIsProblem(data.reason) || !data.reason ? { kind: 'problem', message } : { kind: 'notice', message });
         }
         setPhase({ kind: 'ready', data });
       })
@@ -101,7 +123,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [leagueId, attempt]);
+  }, [leagueId, attempt, picked, choiceKey]);
 
   const refresh = () => {
     setPhase({ kind: 'loading' });
@@ -162,6 +184,29 @@ export default function FantasySimScreen({ route, navigation }: Props) {
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState icon="flask-outline" title={copy.title} subtitle={copy.subtitle} />
       </View>
+    );
+  }
+  if (phase.kind === 'pick') {
+    return shell(
+      <LeagueTeamPicker
+        leagueId={leagueId}
+        onPick={(rosterId) => {
+          userStorage.set(choiceKey, rosterId).catch(() => {});
+          setPhase({ kind: 'loading' });
+          setPicked(rosterId);
+        }}
+      />,
+    );
+  }
+  if (phase.kind === 'problem') {
+    // A failure or an unresolved team: retry only, no promo under it.
+    return shell(
+      <View style={styles.stack}>
+        <AppText style={[styles.help, { color: colors.warning }]} accessibilityRole="alert">
+          {phase.message}
+        </AppText>
+        <Button label="Try again" variant="secondary" onPress={refresh} />
+      </View>,
     );
   }
   if (phase.kind === 'notice') {
@@ -239,6 +284,18 @@ export default function FantasySimScreen({ route, navigation }: Props) {
       {gameCard}
 
       <Button label="Refresh forecast" variant="ghost" onPress={refresh} />
+      {hasSavedPick ? (
+        <Button
+          label={SIM_TEAM_PICK.change}
+          variant="ghost"
+          onPress={() => {
+            userStorage.remove(choiceKey).catch(() => {});
+            setPicked('');
+            setHasSavedPick(false);
+            setPhase({ kind: 'pick' });
+          }}
+        />
+      ) : null}
       {noteLines.map((line) => (
         <AppText key={line} style={styles.help}>
           {line}

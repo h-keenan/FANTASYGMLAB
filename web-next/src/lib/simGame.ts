@@ -530,6 +530,9 @@ export interface SimImportTeam {
   roster_id: string;
   team_name: string;
   owner_name: string;
+  /** Sleeper avatar (CDN url and id); empty when the team has none. */
+  avatar_url?: string;
+  avatar_id?: string;
   wins: number;
   losses: number;
   ties: number;
@@ -1429,6 +1432,7 @@ const REASON_COPY: Record<string, string> = {
   conflict: "The game changed somewhere else. We reloaded it. Try again.",
   sim_busy: "The simulator is busy right now. Try again in a few seconds.",
   team_not_found: "We could not tell which team is yours in that league. Pick it from the list.",
+  team_lookup_failed: "We could not reach Sleeper to find your team. Try again.",
   league_unavailable: "That league could not be read right now. Try again in a moment.",
   league_platform_unsupported: "Only Sleeper leagues can start a game for now.",
   league_size_unsupported: "That league has a size the game cannot play (it needs an even number of teams, 4 to 16).",
