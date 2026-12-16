@@ -5,7 +5,7 @@ const trackOnboarding = vi.fn();
 vi.mock("@/lib/onboardingAnalytics", () => ({ trackOnboarding: (...a: unknown[]) => trackOnboarding(...a) }));
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
 
-import { ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { CONNECT_TAB_LABELS, ConnectModeTabs } from "@/components/ConnectModeTabs";
 
 describe("ConnectModeTabs", () => {
   beforeEach(() => trackOnboarding.mockClear());
@@ -17,17 +17,27 @@ describe("ConnectModeTabs", () => {
 
   it("sample tab links to the sample league", () => {
     render(<ConnectModeTabs><div>connect form</div></ConnectModeTabs>);
-    fireEvent.click(screen.getByText("Try a sample league"));
+    fireEvent.click(screen.getByRole("tab", { name: "Sample" }));
     expect(screen.getByTestId("sample-league-button").getAttribute("href")).toBe("/sample-league");
     expect(screen.queryByText("connect form")).toBeNull();
   });
 
   it("sim tab deep links to the quick start and tracks sim_selected", () => {
     render(<ConnectModeTabs><div>connect form</div></ConnectModeTabs>);
-    fireEvent.click(screen.getByText("Play Fantasy Sim"));
+    fireEvent.click(screen.getByRole("tab", { name: "Fantasy Sim" }));
     const link = screen.getByTestId("sim-quickstart-button");
     expect(link.getAttribute("href")).toBe("/gm-game?quickstart=1");
     fireEvent.click(link);
     expect(trackOnboarding).toHaveBeenCalledWith("sim_selected", expect.objectContaining({ step: "connect" }));
+  });
+
+  // Regression: the third tab was clipped ("PLAY F...") on a 390px iPhone because the labels were too long for one row.
+  it("renders all three tabs with short labels that fit one row at 320px", () => {
+    render(<ConnectModeTabs><div>connect form</div></ConnectModeTabs>);
+    const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(tabs).toEqual(["Connect", "Sample", "Fantasy Sim"]);
+    // Uppercase bold ~8px per character: the row (320 - 32 page padding - track padding) holds about 34 characters.
+    expect(Object.values(CONNECT_TAB_LABELS).join("").length).toBeLessThanOrEqual(24);
+    for (const label of Object.values(CONNECT_TAB_LABELS)) expect(label.length).toBeLessThanOrEqual(12);
   });
 });

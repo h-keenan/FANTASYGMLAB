@@ -8,6 +8,13 @@ import { CONNECT_MODES, SIM_QUICKSTART_PATH, type ConnectMode } from "@/lib/conn
 import { trackOnboarding } from "@/lib/onboardingAnalytics";
 
 /**
+ * Tab labels are short on purpose: at 320 to 390px the three tabs share one row, and the long labels ("Try a sample
+ * league", "Play Fantasy Sim") pushed the third tab off the right edge of a real iPhone. The panel under the tabs
+ * keeps the full wording (CONNECT_MODES.action / blurb). Web only: mobile's segmented bar already splits the row.
+ */
+export const CONNECT_TAB_LABELS: Record<ConnectMode, string> = { connect: "Connect", sample: "Sample", sim: "Fantasy Sim" };
+
+/**
  * The onboarding connect step's three ways in: connect a league (default), look around a sample league, or play
  * Fantasy Sim, which needs no league. Sample and Sim reuse the existing routes. Mobile twin: ConnectModeTabs in
  * mobile/src/components/ConnectModeTabs.tsx.
@@ -20,7 +27,7 @@ export function ConnectModeTabs({ children }: { children: ReactNode }) {
       <PillRow
         ariaLabel="How to start"
         variant="fill"
-        options={CONNECT_MODES.map((m) => ({ label: m.label, value: m.key }))}
+        options={CONNECT_MODES.map((m) => ({ label: CONNECT_TAB_LABELS[m.key], value: m.key }))}
         active={mode}
         onSelect={(value) => setMode(value as ConnectMode)}
       />

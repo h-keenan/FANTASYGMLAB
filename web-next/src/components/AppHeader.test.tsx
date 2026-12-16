@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AppHeader } from "./AppHeader";
 import { useAuth } from "@/context/AuthContext";
 import { supabase } from "@/lib/supabase";
+import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 
 /**
  * Covers two real, confirmed bugs from a coridian_ screenshot: the header
@@ -111,5 +112,32 @@ describe("AppHeader (wide / signed-out bar)", () => {
     expect(screen.queryByTestId("league-identity")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Search players/ })).not.toBeInTheDocument();
     nav.pathname = "/dashboard/league-7";
+  });
+});
+
+describe("AppHeader signed-out landing Sign in", () => {
+  it("shows a labeled Sign in button on the signed-out landing that opens the connect flow", async () => {
+    nav.pathname = "/";
+    const heard = vi.fn();
+    window.addEventListener(LANDING_SIGNIN_EVENT, heard);
+    render(<AppHeader />);
+    const button = await screen.findByRole("button", { name: "Sign in" });
+    expect(button).toHaveTextContent("Sign in");
+    fireEvent.click(button);
+    expect(heard).toHaveBeenCalledTimes(1);
+    window.removeEventListener(LANDING_SIGNIN_EVENT, heard);
+  });
+
+  it("does not show it away from the landing", () => {
+    nav.pathname = "/news";
+    render(<AppHeader />);
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+  });
+
+  it("does not show it when signed in", () => {
+    nav.pathname = "/";
+    vi.mocked(useAuth).mockReturnValue({ ...vi.mocked(useAuth)(), session: { user: { id: "u" } } } as never);
+    render(<AppHeader />);
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 });

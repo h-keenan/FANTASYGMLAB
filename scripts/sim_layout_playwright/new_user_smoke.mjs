@@ -167,7 +167,12 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world());
   await goto(env, "/");
-  await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="connect-hero"] [data-testid="connect-tiles"]'] });
+  // One-screen landing: the connect flow stays collapsed until the visitor asks (Mac & Windows -> quiz -> connect form).
+  await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]'] });
+  if (await env.page.locator('[data-testid="connect-hero"]').count()) { console.log("FAIL 2 connect block stacked under the hero before it was asked for"); results.push({ name: "2 collapsed", fails: ["connect-hero visible before asked"] }); }
+  await env.page.getByTestId("platform-web").click();
+  await env.page.locator(".onboarding-skip").first().click();
+  await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"]').waitFor({ timeout: T });
   await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"] button').first().click(); // the Sleeper tile
   await env.page.locator('[data-testid="connect-hero"] input').first().fill(SLEEPER_USERNAME);
   await env.page.locator('[data-testid="connect-hero"] button[type="submit"], [data-testid="connect-hero"] form button').first().click();
@@ -204,7 +209,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   const env = await newPage(browser, world());
   await goto(env, "/dashboard");
   await env.page.waitForURL(`${BASE}/`, { timeout: T });
-  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="connect-hero"]', '[data-testid="platform-web"]'] });
+  await check(env, "4a /dashboard signed out -> /", { expectSel: ['[data-testid="platform-web"]'] });
   await env.ctx.close();
 }
 {
