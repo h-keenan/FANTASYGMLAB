@@ -147,13 +147,14 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   await goto(env, "/");
   await check(env, "1a landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]', '[data-testid="practice-season-link"]', '[data-testid="sample-league-link"]'], expectText: ["Fantasy football advice for your exact roster"] });
   const fails = [];
-  const web = await env.page.locator('[data-testid="platform-web"]').boundingBox();
+  // Landing v2: the one primary action (Create free account) is the above-the-fold control; the device tiles moved to the closing section.
+  const web = await env.page.locator('[data-testid="landing-create"]').boundingBox();
   const h1 = await env.page.locator("h1").first().boundingBox();
-  if (!web || web.y + web.height > 844) fails.push(`platform buttons not fully above the fold (bottom ${web ? Math.round(web.y + web.height) : "missing"} > 844)`);
-  if (web && h1 && web.y < h1.y + h1.height - 1) fails.push("platform buttons are above the headline");
+  if (!web || web.y + web.height > 844) fails.push(`Create free account not fully above the fold (bottom ${web ? Math.round(web.y + web.height) : "missing"} > 844)`);
+  if (web && h1 && web.y < h1.y + h1.height - 1) fails.push("Create free account is above the headline");
   if (await env.page.locator(".onboarding-skip").count()) fails.push("the quiz showed BEFORE the visitor chose a path");
   if (await env.page.locator('img[alt="FantasyDesk"]').count() > 1) fails.push("brand lockup rendered more than once");
-  console.log(`${fails.length ? "FAIL" : "ok  "} 1a platform buttons above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
+  console.log(`${fails.length ? "FAIL" : "ok  "} 1a Create free account above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
   results.push({ name: "1a above the fold", fails });
   await env.page.getByTestId("sample-league-link").first().click();
   await env.page.waitForURL("**/sample-league", { timeout: T });
