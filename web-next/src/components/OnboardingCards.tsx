@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button, ButtonLink } from "@/components/Button";
+import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { usePortalRoot } from "@/components/OnboardingShell";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
@@ -28,7 +29,6 @@ import {
   PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
   REAL_POINTS,
-  REAL_SOON_LABEL,
   ROLES,
   SIGN_IN_LABEL,
   SKIP_LABEL,
@@ -321,9 +321,9 @@ export function OnboardingCards({
                     <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
                   ))}
                 </div>
-                <Button variant="secondary" fullWidth disabled data-testid="onboarding-guide-soon">
-                  {REAL_SOON_LABEL}
-                </Button>
+                <ButtonLink href={GUIDE_WEB_PATH} variant="secondary" fullWidth data-testid="onboarding-guide-link">
+                  {GUIDE_CARD_CTA}
+                </ButtonLink>
               </>
             ) : null}
 

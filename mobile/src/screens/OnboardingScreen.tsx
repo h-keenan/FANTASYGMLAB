@@ -47,7 +47,6 @@ import {
   PRACTICE_CTA,
   PRACTICE_POINTS,
   REAL_POINTS,
-  REAL_SOON_LABEL,
   ROLES,
   SKIP_LABEL,
   SPORT_ACTIVE,
@@ -63,6 +62,7 @@ import {
   type LandingVisualKey,
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
+import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -480,7 +480,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <>
             {header}
             <View style={styles.cards}>{REAL_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
-            <Button label={REAL_SOON_LABEL} variant="secondary" disabled onPress={() => {}} style={styles.fullWidth} />
+            <Button label={GUIDE_CARD_CTA} variant="secondary" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} style={styles.fullWidth} />
           </>
         );
       case 'connect':

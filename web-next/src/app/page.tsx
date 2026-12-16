@@ -55,6 +55,7 @@ export const metadata: Metadata = {
 };
 
 const FOOTER_LINKS = [
+  { href: "/start-your-first-league", label: "Start your first league" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
   { href: "/refund", label: "Refunds" },
