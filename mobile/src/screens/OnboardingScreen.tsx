@@ -36,10 +36,12 @@ import {
   CONNECT_CTA,
   FINISH_LABEL,
   HOW_STEP_KEYS,
+  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
+  ONBOARDING_VISUALS,
   PRACTICE_APP_URL,
   PRACTICE_CTA,
   PRACTICE_POINTS,
@@ -57,6 +59,7 @@ import {
   stepIndexFor,
   stepsForPath,
   type OnboardingPath,
+  type LandingVisualKey,
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
 import { leaveOnboarding } from '../lib/onboardingExit';
@@ -65,6 +68,20 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+
+// Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
+const LANDING_VISUALS: Record<LandingVisualKey, number> = {
+  today: require('../../assets/landing/today.webp'),
+  matchup: require('../../assets/landing/matchup.webp'),
+  trade: require('../../assets/landing/trade.webp'),
+  waivers: require('../../assets/landing/waivers.webp'),
+  odds: require('../../assets/landing/odds.webp'),
+  simdraft: require('../../assets/landing/simdraft.webp'),
+  simhome: require('../../assets/landing/simhome.webp'),
+  simtrades: require('../../assets/landing/simtrades.webp'),
+  simscores: require('../../assets/landing/simscores.webp'),
+  simcomplete: require('../../assets/landing/simcomplete.webp'),
+};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
@@ -340,6 +357,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           {card.title}
         </AppText>
         <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
+        {ONBOARDING_VISUALS[k] ? (
+          <View style={styles.visualFrame}>
+            <Image
+              source={LANDING_VISUALS[ONBOARDING_VISUALS[k] as LandingVisualKey]}
+              style={styles.phoneImage}
+              resizeMode="cover"
+              accessibilityLabel={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[k] as LandingVisualKey]}
+            />
+          </View>
+        ) : null}
       </>
     );
     switch (k) {
@@ -623,6 +650,16 @@ function createStyles(colors: ThemeColors) {
     phoneFrame: {
       marginTop: spacing.sm,
       borderWidth: 5,
+      borderColor: colors.borderStrong,
+      borderRadius: radii.lg,
+      backgroundColor: colors.background,
+      overflow: 'hidden',
+    },
+    visualFrame: {
+      marginTop: spacing.md,
+      width: 150,
+      aspectRatio: 390 / 800,
+      borderWidth: 3,
       borderColor: colors.borderStrong,
       borderRadius: radii.lg,
       backgroundColor: colors.background,

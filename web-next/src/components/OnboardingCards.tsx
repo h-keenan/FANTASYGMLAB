@@ -17,10 +17,12 @@ import {
   CONNECT_CTA,
   FINISH_LABEL,
   HOW_STEP_KEYS,
+  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
+  ONBOARDING_VISUALS,
   PRACTICE_CTA,
   PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
@@ -216,6 +218,12 @@ export function OnboardingCards({
             <span className="onboarding-eyebrow">{eyebrowFor(key)}</span>
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
             <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
+            {ONBOARDING_VISUALS[key] ? (
+              <div className="onboarding-visual">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/landing/${ONBOARDING_VISUALS[key]}.webp`} alt={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[key]!]} width={150} height={308} loading="lazy" />
+              </div>
+            ) : null}
 
             {key === "level" ? (
               <div className="onboarding-cards" role="radiogroup" aria-label={card.title}>
