@@ -98,9 +98,9 @@ describe("OnboardingCards", () => {
       seen.push(heading());
     }
     expect(seen).toEqual(NEW_PATH_STEPS.slice(1).map((k) => ONBOARDING_CARDS[k].title));
-    // Last card: the real-league guide is a disabled Coming soon.
-    expect(screen.getByTestId("onboarding-guide-soon")).toBeDisabled();
-    expect(screen.getByTestId("onboarding-guide-soon")).toHaveTextContent("Coming soon");
+    // Last card: the real-league guide is a live link to the guide page.
+    expect(screen.getByTestId("onboarding-guide-link")).toHaveAttribute("href", "/start-your-first-league");
+    expect(screen.getByTestId("onboarding-guide-link")).toHaveTextContent("Open the guide");
   });
 
   it("league path maps to advanced and shows the connect card with the slot", async () => {

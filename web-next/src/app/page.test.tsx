@@ -424,6 +424,7 @@ describe("LandingPage simplified content", () => {
       ["Refunds", "/refund"],
       ["Support", "/support"],
       ["Methodology", "/methodology"],
+      ["Start your first league", "/start-your-first-league"],
     ]) {
       expect(links).toContainEqual(pair);
     }
