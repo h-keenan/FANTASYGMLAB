@@ -31,6 +31,7 @@ def test_legal_pages_include_terms_privacy_and_disclaimer_content():
         "terms",
         "privacy",
         "subscription_terms",
+        "refund",
         "no_affiliation",
     }
 

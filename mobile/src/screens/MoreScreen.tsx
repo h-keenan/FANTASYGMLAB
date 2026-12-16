@@ -54,6 +54,7 @@ import NotificationControls from '../components/NotificationControls';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import Input from '../components/Input';
 import HelpLink from '../components/HelpLink';
+import { PUBLIC_PAGES } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
   APP_STORE_SUBSCRIPTIONS_URL,
@@ -71,6 +72,7 @@ const LEGAL_ITEMS: Array<{ pageKey: string; label: string; icon: IconName }> = [
   { pageKey: 'terms', label: 'Terms of Use', icon: 'document-text-outline' },
   { pageKey: 'privacy', label: 'Privacy Policy', icon: 'shield-checkmark-outline' },
   { pageKey: 'subscription_terms', label: 'Subscription Terms', icon: 'card-outline' },
+  { pageKey: 'refund', label: 'Refunds and Cancellation', icon: 'receipt-outline' },
   { pageKey: 'no_affiliation', label: 'No-Affiliation Disclaimer', icon: 'alert-circle-outline' },
 ];
 
@@ -828,6 +830,24 @@ export default function MoreScreen({ navigation, route }: Props) {
             showDivider
           />
           <HelpLink context={{ topic: 'more' }} />
+          <SettingsRow
+            icon="pricetag-outline"
+            iconColor={colors.textSecondary}
+            label="Pricing on the web"
+            onPress={() => {
+              void Linking.openURL(PUBLIC_PAGES.pricing).catch(() => {});
+            }}
+            showDivider
+          />
+          <SettingsRow
+            icon="help-buoy-outline"
+            iconColor={colors.textSecondary}
+            label="Support page"
+            onPress={() => {
+              void Linking.openURL(PUBLIC_PAGES.support).catch(() => {});
+            }}
+            showDivider
+          />
           <SettingsRow
             icon="document-text-outline"
             iconColor={colors.textSecondary}

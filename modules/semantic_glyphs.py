@@ -56,6 +56,7 @@ DESTINATION_CONCEPT = {
     "terms": "more",
     "privacy": "more",
     "subscription_terms": "more",
+    "refund": "more",
     "no_affiliation": "more",
     "founder_ops": "more",
     "founder_labs": "more",

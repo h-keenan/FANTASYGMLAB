@@ -780,7 +780,7 @@ _WEB_APP_ORIGINS = [
     origin.strip()
     for origin in os.environ.get("WEB_APP_ORIGINS", "").split(",")
     if origin.strip()
-] + ["http://localhost:3000"]
+] + list(app_config.PUBLIC_WEB_ORIGINS) + ["http://localhost:3000"]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_WEB_APP_ORIGINS,

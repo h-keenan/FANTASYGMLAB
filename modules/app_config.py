@@ -10,6 +10,15 @@ LOCAL_SECRETS_PATH = Path("local_secrets") / "secrets.toml"
 LOCAL_BASE_URL = "http://localhost:8501"
 PRODUCTION_BASE_URL = "https://app.fantasygmlab.com"
 PRODUCTION_MARKETING_URL = "https://fantasygmlab.com"
+# Public web origins that may call the API from a browser (CORS). fantasydesk.app is the new primary domain and
+# fantasygmlab.com / app.fantasygmlab.com stay allowed so both keep working. WEB_APP_ORIGINS adds to this list.
+PUBLIC_WEB_ORIGINS = (
+    "https://fantasydesk.app",
+    "https://www.fantasydesk.app",
+    "https://app.fantasygmlab.com",
+    "https://fantasygmlab.com",
+    "https://www.fantasygmlab.com",
+)
 TRUE_CONFIG_VALUES = frozenset({"1", "true", "yes", "on"})
 FALSE_CONFIG_VALUES = frozenset({"", "0", "false", "no", "off"})
 

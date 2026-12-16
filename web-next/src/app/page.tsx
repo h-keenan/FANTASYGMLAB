@@ -76,8 +76,12 @@ const FOOTER_LINKS = [
   { href: "/trade-analyzer", label: "Free trade analyzer" },
   { href: "/dynasty-trade-value-chart", label: "Trade value chart" },
   { href: "/methodology", label: "How we evaluate" },
-  { href: "/legal/terms", label: "Terms" },
-  { href: "/legal/privacy", label: "Privacy" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/terms", label: "Terms" },
+  { href: "/privacy", label: "Privacy" },
+  { href: "/refund", label: "Refunds" },
+  { href: "/support", label: "Support" },
+  { href: "/contact", label: "Contact" },
   { href: "/legal/no_affiliation", label: "No-affiliation disclaimer" },
 ] as const;
 
