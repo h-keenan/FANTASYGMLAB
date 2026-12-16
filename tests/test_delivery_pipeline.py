@@ -52,7 +52,7 @@ def test_backend_classifier_skips_only_ui_and_docs():
     # Anything else, including CI, scripts, tests and unknown paths, must run the full Python suite.
     for path in (
         "services/mobile_api_service.py",
-        "modules/sim/engine.py",
+        "modules/rankings.py",
         ".github/workflows/ci.yml",
         "scripts/classify_pr_changes.py",
         "tests/test_x.py",
