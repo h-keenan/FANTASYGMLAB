@@ -50,6 +50,11 @@ describe("first league guide content", () => {
   it("has a labelled suggestion block and a short invite message", () => {
     expect(GUIDE_COPY.settingsNote).toMatch(/suggestion/i);
     expect(RECOMMENDED_SETTINGS.map((s) => s.label)).toEqual(["Format", "Teams", "Scoring", "Lineup"]);
+    const byLabel = Object.fromEntries(RECOMMENDED_SETTINGS.map((s) => [s.label, s]));
+    expect(byLabel.Format.value).toBe("Redraft");
+    expect(byLabel.Teams.value).toBe("10 to 12");
+    expect(byLabel.Scoring.value).toBe("Standard");
+    expect(byLabel.Scoring.why).not.toMatch(/ppr/i);
     expect(INVITE_MESSAGE.length).toBeLessThan(300);
   });
 
