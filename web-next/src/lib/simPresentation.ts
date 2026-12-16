@@ -109,11 +109,37 @@ export function isSimOffError(error: unknown): boolean {
 
 const REASON_COPY: Record<string, string> = {
   league_unavailable: "We could not read this league from Sleeper right now. Try again in a moment.",
-  team_not_found: "We could not find your team in this league.",
+  team_not_found: "We could not tell which team is yours in this league.",
+  team_lookup_failed: "We could not reach Sleeper to find your team. Try again.",
   season_complete: "This league's regular season is over, so there is no rest-of-season forecast left to make.",
   players_unavailable: "Player values are not available right now. Try again soon.",
   odds_unavailable: "Playoff odds are not ready for this league yet (for example in the offseason, before games are played). Try again once the season is underway.",
 };
+
+/** Reasons that are an honest "nothing to forecast yet", not a failure. Only these may sit next to the Play Fantasy Sim promo. */
+const NOT_A_FAILURE = new Set(["season_complete", "odds_unavailable"]);
+
+/** True when `reason` is a failure or an unresolved state (the promo must not render under it). */
+export function simReasonIsProblem(reason: string | undefined): boolean {
+  return Boolean(reason) && !NOT_A_FAILURE.has(reason as string);
+}
+
+/** True when the account's team could not be matched and the player should pick it from the league's teams. */
+export function simReasonNeedsTeamPick(reason: string | undefined): boolean {
+  return reason === "team_not_found";
+}
+
+export const SIM_TEAM_PICK = {
+  title: "Which team is yours?",
+  body: "We could not match your Sleeper account to a team in this league. Tap yours and we will remember it.",
+  change: "Not your team? Pick again",
+  loadError: "We could not load this league's teams. Try again.",
+} as const;
+
+/** Per-account storage key (web userStorage / app userStorage) for the team picked in a league. */
+export function simTeamChoiceKey(leagueId: string): string {
+  return `sim:team:${leagueId}`;
+}
 
 /** Customer-safe copy for a `reason` code; empty for success. */
 export function simReasonMessage(reason: string | undefined): string {

@@ -157,6 +157,11 @@ class SimApiDeps:
     # function; Season Outlook shows exactly what GM Plan shows):
     # (league_id, roster_id, lens) -> row or None when odds are not ready.
     shared_odds: Callable[[str, str, str], dict[str, Any] | None] | None = None
+    # The roster the rest of the app already resolved for this account in this
+    # league ((user, league_id) -> roster_id or ""; never raises). Preferred over
+    # re-matching the profile's global Sleeper username, which a second linked
+    # username overwrites.
+    resolve_roster_id: Callable[[dict[str, Any], str], str] | None = None
     # Exception ``is_pro`` raises when the plan could not be read (not a Free verdict).
     plan_unverified_exc: type[Exception] | None = None
 
@@ -248,10 +253,24 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         with _compute_slot() as acquired:
             if not acquired:
                 return _busy()
+            known_id = ""
+            if not roster_id and deps.resolve_roster_id is not None:
+                try:
+                    known_id = str(deps.resolve_roster_id(user, league_id) or "")
+                except Exception:  # the shared resolver is a preference, never a new way to fail
+                    known_id = ""
             try:
-                snapshot = inputs.league_snapshot(
-                    league_id, mode="remaining", username=deps.sleeper_username(user), roster_id=roster_id
-                )
+                try:
+                    snapshot = inputs.league_snapshot(
+                        league_id, mode="remaining", username=deps.sleeper_username(user),
+                        roster_id=roster_id or known_id,
+                    )
+                except SimInputsError as exc:
+                    if not (known_id and exc.code == "team_not_found"):
+                        raise
+                    snapshot = inputs.league_snapshot(
+                        league_id, mode="remaining", username=deps.sleeper_username(user), roster_id=""
+                    )
             except SimInputsError as exc:
                 return _reason(exc.code)
             shared = deps.shared_odds(league_id, snapshot.user_team.tid, "Dynasty") if deps.shared_odds else None

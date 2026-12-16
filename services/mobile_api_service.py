@@ -8627,6 +8627,19 @@ def _sim_is_pro(user: dict[str, Any]) -> bool:
     return plan == "pro"
 
 
+def _sim_known_roster_id(user: dict[str, Any], league_id: str) -> str:
+    """The roster every other screen already uses for this account in this
+    league (_resolve_my_roster: per-league saved username first, then the
+    profile's), so Season Outlook never disagrees with them. "" when it cannot
+    be told for any reason; Sim then falls back to its own matching."""
+
+    try:
+        roster, _reason = _resolve_my_roster(user, league_id)
+    except Exception:
+        return ""
+    return str((roster or {}).get("roster_id") or "") if roster else ""
+
+
 # Fantasy Sim (docs/fantasy-sim-api.md): fully isolated under modules/sim, mounted
 # only when SIM_ENABLED is on (default off). The one place real code references it.
 if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
@@ -8643,6 +8656,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             ).get("sleeper_username", ""),
             supabase_config=auth_supabase.get_supabase_config,
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
+            resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
         ),
     )
 

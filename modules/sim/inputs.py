@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import csv
 import sqlite3
+import time
 from pathlib import Path
 from typing import Any, Mapping, Protocol
 
@@ -35,6 +36,8 @@ from modules.sim.types import (
     SimTeam,
 )
 
+USER_LOOKUP_ATTEMPTS = 3  # Sleeper user lookup: first try plus two retries
+USER_LOOKUP_BACKOFF_SECONDS = 0.25
 PLAYERS_DB_DEFAULT = "data/players.db"
 # nflverse schedule cache the real app maintains. Read-only here: the sim never
 # calls modules.nfl_schedule.load_games (it can fetch and rewrite this file).
@@ -282,38 +285,58 @@ class RealSimInputs:
         self, rosters: list[Mapping[str, Any]], profiles: Mapping[str, Mapping[str, Any]],
         username: str, roster_id: str,
     ) -> str:
-        """The account's roster. An explicit ``roster_id`` (the setup picker's
-        choice) always wins; otherwise the linked Sleeper username is matched
-        by username, then by Sleeper user id against each roster's owner and
-        co-owners, so a display-name/casing mismatch or a co-owned team still
-        resolves. Returns "" through ``team_not_found`` only when nothing fits."""
+        """The account's roster. An explicit ``roster_id`` (the team picker's
+        choice, or the roster the rest of the app already resolved) always wins;
+        otherwise the linked Sleeper username is matched by username, then by
+        Sleeper user id against each roster's owner and co-owners, so a
+        display-name/casing mismatch or a co-owned team still resolves.
+
+        Two different failures stay different: ``team_not_found`` means Sleeper
+        answered and no roster fits, ``team_lookup_failed`` means the Sleeper
+        user lookup could not be completed (retryable, never a verdict)."""
 
         if roster_id:
             for roster in rosters:
                 if str(roster.get("roster_id")) == str(roster_id):
                     return str(roster_id)
             raise SimInputsError("team_not_found")
-        found = self._match_user_roster(rosters, profiles, username)
+        found = self._match_user_roster(rosters, profiles, username, strict=True)
         if found:
             return found
         raise SimInputsError("team_not_found")
 
+    def _lookup_sleeper_user_id(self, username: str) -> tuple[str, bool]:
+        """(user id or "", lookup_failed). Retries a failing lookup a couple of
+        times with a short backoff before calling it failed."""
+
+        mod = self._mods()[0]
+        getter = getattr(mod, "get_user_id_checked", None) or getattr(mod, "get_user_id", None)
+        if not callable(getter):
+            return "", False
+        name = username.strip().lstrip("@")
+        for attempt in range(USER_LOOKUP_ATTEMPTS):
+            try:
+                return str(getter(name) or ""), False
+            except Exception:
+                if attempt + 1 < USER_LOOKUP_ATTEMPTS:
+                    time.sleep(USER_LOOKUP_BACKOFF_SECONDS * (attempt + 1))
+        return "", True
+
     def _match_user_roster(
         self, rosters: list[Mapping[str, Any]], profiles: Mapping[str, Mapping[str, Any]], username: str,
+        *, strict: bool = False,
     ) -> str:
+        """Roster id for a username, "" when nothing fits. With ``strict`` a
+        user lookup that kept failing (and no other rule matched) raises
+        ``team_lookup_failed`` instead of reading as "no team"."""
+
         wanted = (username or "").strip().casefold().lstrip("@")
         if not wanted:
             return ""
         for rid, profile in profiles.items():
             if str(profile.get("username") or "").strip().casefold() == wanted:
                 return str(rid)
-        user_id = ""
-        getter = getattr(self._mods()[0], "get_user_id", None)
-        if callable(getter):
-            try:
-                user_id = str(getter(username.strip().lstrip("@")) or "")
-            except Exception:  # a lookup hiccup must not turn into a wrong team
-                user_id = ""
+        user_id, lookup_failed = self._lookup_sleeper_user_id(username)
         if user_id:
             for roster in rosters:
                 owners = [str(roster.get("owner_id") or "")] + [str(c) for c in (roster.get("co_owners") or [])]
@@ -322,6 +345,8 @@ class RealSimInputs:
         for rid, profile in profiles.items():  # last resort: display name
             if str(profile.get("owner_name") or "").strip().casefold() == wanted:
                 return str(rid)
+        if lookup_failed and strict:
+            raise SimInputsError("team_lookup_failed")
         return ""
 
     @staticmethod
@@ -727,6 +752,7 @@ class RealSimInputs:
                 roster_id=rid, team_name=str(profile.get("team_name") or f"Team {rid}"),
                 owner_name=str(profile.get("owner_name") or ""), wins=w, losses=l, ties=t,
                 points_for=round(pf, 2), rank=rank[rid], is_you=rid == you,
+                avatar_id=str(profile.get("avatar_id") or ""), avatar_url=str(profile.get("avatar_url") or ""),
             ))
         return LeagueTeams(
             league_id=str(league_id), league_name=str(league.get("name") or ""), season=str(league.get("season") or ""),

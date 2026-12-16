@@ -599,7 +599,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
             "teams": [{
                 "roster_id": t.roster_id, "team_name": t.team_name, "owner_name": t.owner_name,
                 "wins": t.wins, "losses": t.losses, "ties": t.ties, "points_for": t.points_for,
-                "rank": t.rank, "is_you": t.is_you,
+                "rank": t.rank, "is_you": t.is_you, "avatar_id": t.avatar_id, "avatar_url": t.avatar_url,
             } for t in found.teams],
         }
 

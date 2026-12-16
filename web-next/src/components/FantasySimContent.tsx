@@ -11,7 +11,9 @@ import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonCard } from "@/components/Skeleton";
 import { ToneBadge } from "@/components/ToneBadge";
+import { LeagueTeamPicker } from "@/components/LeagueTeamPicker";
 import { api } from "@/lib/api";
+import { userGet, userRemove, userSet } from "@/lib/userStorage";
 import {
   SIM_DISCLAIMER,
   SIM_GAME_CARD,
@@ -28,8 +30,12 @@ import {
   simNoteMessages,
   simOddsTone,
   simOrdinal,
+  simReasonIsProblem,
   simReasonMessage,
+  simReasonNeedsTeamPick,
   simScopeLine,
+  simTeamChoiceKey,
+  SIM_TEAM_PICK,
   simUnavailableCopy,
   type SimForecastResponse,
   type SimTone,
@@ -42,6 +48,8 @@ type Phase =
   | { kind: "unavailable"; cause: SimUnavailableCause }
   | { kind: "premium"; upsell: SimUpsell | null }
   | { kind: "notice"; message: string }
+  | { kind: "problem"; message: string }
+  | { kind: "pick" }
   | { kind: "ready"; data: SimForecastResponse }
   | { kind: "error"; message: string };
 
@@ -95,18 +103,26 @@ function Shell({ children }: { children: React.ReactNode }) {
 export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; leagueName: string }) {
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [picked, setPicked] = useState("");
+  const choiceKey = simTeamChoiceKey(leagueId);
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .getSimForecast(leagueId)
+    const rosterId = picked || userGet(choiceKey) || "";
+    (rosterId ? api.getSimForecast(leagueId, rosterId) : api.getSimForecast(leagueId))
       .then((data) => {
         if (cancelled) return;
         const gate = simGate(data);
         if (gate.kind === "premium") return setPhase({ kind: "premium", upsell: gate.upsell });
         if (gate.kind === "unavailable") return setPhase({ kind: "unavailable", cause: gate.cause });
+        if (simReasonNeedsTeamPick(data.reason)) {
+          if (rosterId) userRemove(choiceKey); // a saved pick that no longer fits this league
+          setPicked("");
+          return setPhase({ kind: "pick" });
+        }
         if (data.reason || !data.forecast) {
-          return setPhase({ kind: "notice", message: simReasonMessage(data.reason) || "We could not build your forecast. Try again." });
+          const message = simReasonMessage(data.reason) || "We could not build your forecast. Try again.";
+          return setPhase(simReasonIsProblem(data.reason) || !data.reason ? { kind: "problem", message } : { kind: "notice", message });
         }
         setPhase({ kind: "ready", data });
       })
@@ -118,7 +134,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
     return () => {
       cancelled = true;
     };
-  }, [leagueId, attempt]);
+  }, [leagueId, attempt, picked, choiceKey]);
 
   const refresh = useCallback(() => {
     setPhase({ kind: "loading" });
@@ -155,7 +171,35 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
       </Shell>
     );
   }
+  if (phase.kind === "pick") {
+    return (
+      <Shell>
+        <LeagueTeamPicker
+          leagueId={leagueId}
+          onPick={(rosterId) => {
+            userSet(choiceKey, rosterId);
+            setPhase({ kind: "loading" });
+            setPicked(rosterId);
+          }}
+        />
+      </Shell>
+    );
+  }
+  if (phase.kind === "problem") {
+    // A failure or an unresolved team: retry only, no promo under it.
+    return (
+      <Shell>
+        <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
+          {phase.message}
+        </p>
+        <Button variant="secondary" onClick={refresh}>
+          Try again
+        </Button>
+      </Shell>
+    );
+  }
   if (phase.kind === "notice") {
+    // Honest "nothing to forecast yet" (season over, odds not ready): the promo belongs here.
     return (
       <Shell>
         <p role="alert" className="text-sm" style={{ color: "var(--color-warning)" }}>
@@ -248,6 +292,18 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
       <Button variant="ghost" onClick={refresh}>
         Refresh forecast
       </Button>
+      {picked || userGet(choiceKey) ? (
+        <Button
+          variant="ghost"
+          onClick={() => {
+            userRemove(choiceKey);
+            setPicked("");
+            setPhase({ kind: "pick" });
+          }}
+        >
+          {SIM_TEAM_PICK.change}
+        </Button>
+      ) : null}
       {noteLines.length > 0 ? (
         <ul className="text-xs flex flex-col gap-1" style={{ color: "var(--color-text-muted)" }}>
           {noteLines.map((line) => (

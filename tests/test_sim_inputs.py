@@ -196,3 +196,89 @@ def test_real_playoff_module_has_the_signature_we_call():
 
     fmt = playoff_simulator.playoff_bracket_format({"playoff_type": 0, "playoff_round_type": 0}, 6)
     assert fmt["available"] is True
+
+
+class LookupSleeper(FakeSleeper):
+    """FakeSleeper whose Sleeper user-id lookup can fail a set number of times."""
+
+    def __init__(self, *, fail_times=0, user_id="u3", co_owner=False, **kw):
+        super().__init__(**kw)
+        self.fail_times = fail_times
+        self.user_id = user_id
+        self.co_owner = co_owner
+        self.lookups = 0
+
+    def get_user_id(self, username):
+        self.lookups += 1
+        if self.lookups <= self.fail_times:
+            raise RuntimeError("sleeper unreachable")
+        return self.user_id
+
+    def get_rosters(self, league_id):
+        rosters = super().get_rosters(league_id)
+        if self.co_owner:
+            rosters[0]["co_owners"] = [self.user_id]
+        return rosters
+
+
+@pytest.fixture()
+def no_backoff(monkeypatch):
+    monkeypatch.setattr("modules.sim.inputs.USER_LOOKUP_BACKOFF_SECONDS", 0)
+
+
+@pytest.mark.parametrize("username", ["USER2", "@user2", "  User2 "])
+def test_username_casing_and_at_prefix_still_match(db, username):
+    assert _inputs(db).league_snapshot("L1", username=username).user_team.tid == "2"
+
+
+def test_changed_username_matches_by_sleeper_user_id(db, no_backoff):
+    sleeper = LookupSleeper(user_id="u3")
+    assert _inputs(db, sleeper=sleeper).league_snapshot("L1", username="renamed").user_team.tid == "3"
+
+
+def test_co_owner_matches_by_sleeper_user_id(db, no_backoff):
+    sleeper = LookupSleeper(user_id="shared", co_owner=True)
+    assert _inputs(db, sleeper=sleeper).league_snapshot("L1", username="someone").user_team.tid == "1"
+
+
+def test_display_name_is_the_last_resort(db, no_backoff):
+    sleeper = LookupSleeper(user_id="")
+    assert _inputs(db, sleeper=sleeper).league_snapshot("L1", username="owner 4").user_team.tid == "4"
+
+
+def test_a_lookup_hiccup_is_retried_and_then_succeeds(db, no_backoff):
+    sleeper = LookupSleeper(fail_times=2, user_id="u3")
+    assert _inputs(db, sleeper=sleeper).league_snapshot("L1", username="renamed").user_team.tid == "3"
+    assert sleeper.lookups == 3
+
+
+def test_a_lookup_that_keeps_failing_is_retryable_not_team_not_found(db, no_backoff):
+    sleeper = LookupSleeper(fail_times=99)
+    with pytest.raises(SimInputsError) as exc:
+        _inputs(db, sleeper=sleeper).league_snapshot("L1", username="renamed")
+    assert exc.value.code == "team_lookup_failed"
+    assert sleeper.lookups == 3
+
+
+def test_a_real_answer_with_no_match_is_still_team_not_found(db, no_backoff):
+    with pytest.raises(SimInputsError) as exc:
+        _inputs(db, sleeper=LookupSleeper(user_id="stranger")).league_snapshot("L1", username="renamed")
+    assert exc.value.code == "team_not_found"
+
+
+def test_the_team_picker_choice_wins_even_when_the_lookup_is_down(db, no_backoff):
+    sleeper = LookupSleeper(fail_times=99)
+    assert _inputs(db, sleeper=sleeper).league_snapshot("L1", username="renamed", roster_id="4").user_team.tid == "4"
+    assert sleeper.lookups == 0
+
+
+def test_league_teams_still_lists_teams_when_the_lookup_is_down_and_carries_avatars(db, no_backoff):
+    class Avatars(LookupSleeper):
+        def get_league_roster_profiles(self, league_id):
+            profiles = super().get_league_roster_profiles(league_id)
+            profiles["1"].update(avatar_id="abc", avatar_url="https://sleepercdn.com/avatars/abc")
+            return profiles
+
+    found = _inputs(db, sleeper=Avatars(fail_times=99)).league_teams("L1", username="renamed")
+    assert found.you_roster_id == "" and len(found.teams) == 4
+    assert any(t.avatar_id == "abc" and t.avatar_url.endswith("/abc") for t in found.teams)
