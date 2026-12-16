@@ -355,7 +355,7 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
                 <td className="px-2 text-right" style={{ color: r.tier === "weak" ? "var(--color-success)" : "var(--color-text-secondary)" }}>{r.tier ? r.tier[0].toUpperCase() + r.tier.slice(1) : "—"}</td>
                 <td className="px-2 text-right tabular-nums">{money(r.value)}</td>
                 <td className="px-2 text-right tabular-nums font-bold" style={{ color: r.delta != null && r.delta > 0 ? "var(--color-success)" : "var(--color-text-secondary)" }}>{formatDelta(r.delta)}</td>
-                <td className="px-2 text-right">{r.fits ? <ToneBadge label={r.fits} color="var(--color-accent)" /> : <span style={{ color: "var(--color-text-muted)" }}>—</span>}</td>
+                <td className="px-2 text-right min-w-[7rem]" data-testid="explore-fits">{r.fits ? <ToneBadge label={r.fits} color="var(--color-accent)" /> : <span style={{ color: "var(--color-text-muted)" }}>—</span>}</td>
               </tr>
             ))}
           </tbody>

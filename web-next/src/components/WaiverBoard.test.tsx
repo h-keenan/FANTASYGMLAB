@@ -89,4 +89,14 @@ describe("WaiverExploreTable", () => {
     expect(rows[0].textContent).toContain("+3,000");
     expect(rows[1].textContent).toContain("Stashes");
   });
+
+  it("reserves a minimum Fits column width so a wrapped two-word tag stays at two clean lines", () => {
+    const players = [item("a", "stashes", { score: 3000 })] as unknown as WaiverPlayer[];
+    const b = board();
+    b.fits = { a: "Next-year stashes" };
+    render(<WaiverExploreTable players={players} board={b} />);
+    const cell = screen.getByTestId("explore-fits");
+    expect(cell.className).toContain("min-w-[7rem]");
+    expect(cell.textContent).toBe("Next-year stashes");
+  });
 });
