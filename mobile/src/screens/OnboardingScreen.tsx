@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
+  Linking,
   ScrollView,
   StyleSheet,
   View,
@@ -10,7 +11,6 @@ import {
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -25,10 +25,40 @@ import AppText from '../components/AppText';
 import Button from '../components/Button';
 import GlassPanel from '../components/GlassPanel';
 import OnboardingAurora from '../components/OnboardingAurora';
-import type { ExperienceLevelValue } from '../lib/api';
-import { EXPERIENCE_LEVEL_OPTIONS, PLAIN_COPY } from '../lib/experienceCopy';
+import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
+import type { ConnectMode } from '../lib/connectFlow';
+import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
-import { experienceBucket, trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
+import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import {
+  BACK_LABEL,
+  CONNECT_CTA,
+  FINISH_LABEL,
+  HOW_STEP_KEYS,
+  LEVEL_CHOICES,
+  NEXT_LABEL,
+  NFL_TEAMS,
+  ONBOARDING_CARDS,
+  PRACTICE_APP_URL,
+  PRACTICE_CTA,
+  PRACTICE_POINTS,
+  REAL_POINTS,
+  REAL_SOON_LABEL,
+  ROLES,
+  SKIP_LABEL,
+  SPORT_ACTIVE,
+  SPORT_SOON,
+  bucketForPath,
+  continueWithTeamLabel,
+  eyebrowFor,
+  levelForPath,
+  rolesBody,
+  stepIndexFor,
+  stepsForPath,
+  type OnboardingPath,
+  type OnboardingStepKey,
+} from '../lib/onboardingFlow';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -37,19 +67,14 @@ import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
-type ColorKey = 'accent' | 'premium' | 'success';
 
-// One swipeable slide per feature, led by a real screenshot of that page in
-// a phone frame with a one-line benefit below (owner, 2026-10-22: the old
-// sample-card slide was "too basic"). Screenshots are captured from the real
-// web UI against a generic sample league (no real users' data) and shared
-// with web-next (public/onboarding/*.webp mirrors assets/onboarding/).
-// Keep this list, its order and its copy in lockstep with web-next's
-// onboardingFeatures.ts ONBOARDING_FEATURES. Signup flow is 3 steps
-// (coridian_, 2026-10-23: "10 is insane"): level -> value (2026-11-10: level first, Connect info slide removed). The
-// value step auto-advances through VALUE_SLIDE_KEYS inside one step; the full
-// 8-screen list is only used by the replay tour (More > Replay the tour).
+// The replay tour (More > "Replay the tour") is one swipeable slide per feature: a real screenshot in a phone frame
+// with a one-line benefit. Screenshots are captured from the real web UI against a generic sample league (no real
+// users' data), mirrored in web-next/public/onboarding. Keep this list and its copy in lockstep with web-next's
+// onboardingFeatures.ts ONBOARDING_FEATURES.
+//
+// The first-run flow is NOT this list: it is the swipeable cards defined in lib/onboardingFlow.ts, byte-identical on
+// web (scripts/check_lib_twins.mjs fails when they differ).
 const FEATURES = [
   { key: 'gameplan', title: 'Today', benefit: 'One clear top priority every time you open the app.', image: require('../../assets/onboarding/onboarding-gameplan.webp') },
   { key: 'tradehub', title: 'Trade Hub', benefit: 'Trade ideas your league partners would actually accept.', image: require('../../assets/onboarding/onboarding-tradehub.webp') },
@@ -61,12 +86,9 @@ const FEATURES = [
   { key: 'waivers', title: 'Waivers', benefit: 'Priority Adds ranked for your roster. Pro adds FAAB bid ranges.', image: require('../../assets/onboarding/onboarding-waivers.webp') },
 ] as const;
 
-const STEP_KEYS = ['level', 'value'] as const;
-type StepKey = (typeof STEP_KEYS)[number] | (typeof FEATURES)[number]['key'];
-const VALUE_SLIDE_KEYS = ['gameplan', 'tradehub', 'matchup', 'waivers'] as const;
-const VALUE_HEADLINE = 'Know your best move every week.';
-const VALUE_SLIDE_MS = 3600;
-const VALUE_SLIDES = VALUE_SLIDE_KEYS.map((k) => FEATURES.find((f) => f.key === k)!);
+type StepKey = OnboardingStepKey | (typeof FEATURES)[number]['key'];
+// fantasygmlab://try/start-sit opens the no-account Sample league (lib/tryDeepLink.ts).
+const SAMPLE_APP_URL = 'fantasygmlab://try/start-sit';
 const PHONE_ASPECT = 600 / 1298;
 
 // Web parity (globals.css onboarding-slide-next/back): --motion-base (240ms) ease-out,
@@ -157,39 +179,14 @@ function ProgressDot({ active, color, activeColor }: { active: boolean; color: s
   );
 }
 
-// Titles/bodies come from the shared EXPERIENCE_LEVEL_OPTIONS (lib/
-// experienceCopy.ts) so this never drifts from web's onboarding picker or
-// either platform's Settings mirror — only icon/color stay mobile-only.
-const LEVEL_OPTIONS: { value: ExperienceLevelValue; icon: IconName; color: ColorKey; title: string; body: string }[] = [
-  {
-    value: 'new_to_fantasy',
-    icon: 'sparkles-outline',
-    color: 'accent',
-    ...EXPERIENCE_LEVEL_OPTIONS.new_to_fantasy,
-  },
-  {
-    value: 'beginner',
-    icon: 'leaf-outline',
-    color: 'success',
-    ...EXPERIENCE_LEVEL_OPTIONS.beginner,
-  },
-  {
-    value: 'advanced',
-    icon: 'trophy-outline',
-    color: 'premium',
-    ...EXPERIENCE_LEVEL_OPTIONS.advanced,
-  },
-];
-
-
 /**
- * First-run intro carousel, shown once after sign-in (gated by
- * OnboardingContext) and replayable from More > "Replay intro tutorial".
+ * First-run swipeable cards, shown once after sign-in (gated by OnboardingContext) and replayable from More > "Replay
+ * the tour" (the feature tour). Steps and copy live in lib/onboardingFlow.ts (shared byte-for-byte with web).
  *
- * On a genuine first run finishing or skipping it goes on to connect a
- * league; the trial offer is a dismissible card on the first league's Today
- * view (FirstValueOfferCard), never a screen here. A replay just returns to
- * wherever it was opened from.
+ * Skip is pinned in the top bar of every card. The app only shows this after sign-in (Apple / Google / email on
+ * LoginScreen), so there is no Sign in button here. Leaving always names a destination (lib/onboardingExit): the
+ * intro flag flips and the stack resets to Home, which holds the connect-a-league form. The trial offer is a
+ * dismissible card on the first league's Today view, never a screen here.
  */
 function isReplayRoute(route: Props['route'] | undefined): boolean {
   return route?.params?.replay === true;
@@ -200,12 +197,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  // Phone frame fills most of the slide but leaves room for the header,
-  // eyebrow, one-line benefit and footer buttons.
+  // Replay phone frame fills most of the slide but leaves room for the header, eyebrow, benefit and footer.
   const phoneHeight = Math.max(240, Math.min(height * 0.56, 460));
-  // The value step adds a headline and preview controls above/below.
-  const valuePhoneHeight = Math.max(200, Math.min(height * 0.44, 380));
-  const { onboardingComplete, completeOnboarding, completeOnboardingViaGetStarted } = useOnboarding();
+  const { completeOnboarding, completeOnboardingViaGetStarted } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
@@ -214,37 +208,34 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   useEffect(() => {
     prevIndex.current = index;
   }, [index]);
-  const [level, setLevel] = useState<ExperienceLevelValue | null>(null);
-  // Optional, skippable — never gates the primary button, unlike level.
-  const [valueSlide, setValueSlide] = useState(0);
-  const [valuePaused, setValuePaused] = useState(false);
-  const reduceMotion = useReducedMotion();
-  const valueAuto = !isReplayRoute(route) && index === 0 && !valuePaused && !reduceMotion;
-  useEffect(() => {
-    if (!valueAuto) return;
-    const id = setInterval(() => setValueSlide((s) => (s + 1) % VALUE_SLIDES.length), VALUE_SLIDE_MS);
-    return () => clearInterval(id);
-  }, [valueAuto]);
-  // Replay (More > "Replay the tour"): feature slides only. No connect or
-  // experience step, so no preference is written, no funnel events fire and
-  // the onboarding-completed flag is never touched.
   const isReplay = isReplayRoute(route);
-  const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : STEP_KEYS;
+  const [path, setPath] = useState<OnboardingPath | null>(null);
+  const [team, setTeam] = useState<string | null>(null);
+  const [failedLogos, setFailedLogos] = useState<readonly string[]>([]);
+  const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
+
+  useEffect(() => {
+    if (isReplay) return;
+    void readFavoriteTeam().then(setTeam);
+  }, [isReplay]);
+
+  // Replay: feature slides only. No path, no preference written, no funnel events, onboarding-complete untouched.
+  const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : stepsForPath(path);
   const isLast = index === stepKeys.length - 1;
-  // A replay from More starts with the flag already true; only a real
-  // first run gets the trial-offer step.
-  const isFirstRun = onboardingComplete === false;
-  const isLevelStep = !isReplay && index === 0;
+  const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
 
   // One step_viewed per step per session (deduped in the helper).
   useEffect(() => {
     if (isReplay) return;
-    trackOnboardingStepViewed(STEP_KEYS[index], index);
-  }, [index, isReplay]);
+    const key = currentKey as OnboardingStepKey;
+    trackOnboardingStepViewed(key, stepIndexFor(path, key));
+  }, [currentKey, path, isReplay]);
 
   const goTo = (next: number) => {
     const clamped = Math.max(0, Math.min(stepKeys.length - 1, next));
-    if (clamped < index && !isReplay) trackOnboarding('back', { step: STEP_KEYS[index], step_index: index });
+    if (clamped < index && !isReplay) {
+      trackOnboarding('back', { step: currentKey, step_index: index });
+    }
     setIndex(clamped);
     scrollRef.current?.scrollTo({ x: clamped * width, animated: true });
   };
@@ -254,32 +245,53 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
     }
-    trackOnboarding('skipped', { step: STEP_KEYS[index], step_index: index });
-    // First-run paywall-after-connect (2026-11): "Decide later" / "Skip" leaves
-    // the intro in ONE tap (level stays unanswered: beginner-lite help).
-    // The trial offer now comes AFTER the first league connects (HomeScreen).
-    // Always names a destination (Home) so the tap never looks dead; see lib/onboardingExit.
+    trackOnboarding('skipped', { step: currentKey, step_index: index });
+    // One tap out; the level stays unanswered (beginner-lite help), never "veteran". Always names a destination
+    // (Home) so the tap never looks dead; see lib/onboardingExit (App Review 2.1(a), build 62).
     leaveOnboarding(navigation, { isReplay: false, complete: completeOnboarding });
   };
 
-  // Saves the level as soon as the first step is answered,
-  // so beginner help is live for the rest of onboarding.
-  const onLevelContinue = () => {
-    if (!level) return;
-    trackOnboarding('completed', { step: 'level', step_index: index, experience: experienceBucket(level) });
-    // Applies the beginner/advanced copy immediately and saves it to
-    // /v1/preferences in the background. Best-effort, same as web.
-    saveExperienceLevel(level);
-    goTo(index + 1);
-  };
-
-  const onFinish = () => {
+  const finish = (complete: () => void = completeOnboardingViaGetStarted) => {
     if (isReplay) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
     }
-    // The trial offer now comes AFTER the first league connects (HomeScreen).
-    leaveOnboarding(navigation, { isReplay: false, complete: completeOnboardingViaGetStarted });
+    leaveOnboarding(navigation, { isReplay: false, complete });
+  };
+
+  // The stack remounts when the flag flips, so a screen pushed from here would be lost. The existing deep-link
+  // handlers in RootNavigator wait for the new stack and open the destination, so route through them.
+  const finishAndOpen = (url: string) => {
+    finish(completeOnboarding);
+    Linking.openURL(url).catch(() => {});
+  };
+
+  const pickPath = (value: OnboardingPath) => {
+    setPath(value);
+    trackOnboarding('experience_selected', { experience: bucketForPath(value) });
+    trackOnboarding('path_selected', { step: 'level', step_index: 0, experience: bucketForPath(value) });
+  };
+
+  const pickTeam = (code: string) => {
+    setTeam(code);
+    void writeFavoriteTeam(code);
+    trackOnboarding('team_selected', { step: 'team', step_index: stepIndexFor(path, 'team') });
+  };
+
+  const onPrimary = () => {
+    if (isReplay) {
+      if (isLast) finish();
+      else goTo(index + 1);
+      return;
+    }
+    if (currentKey === 'level') {
+      if (!path) return;
+      trackOnboarding('completed', { step: 'level', step_index: 0, experience: bucketForPath(path) });
+      // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
+      saveExperienceLevel(levelForPath(path));
+    }
+    if (isLast) finish();
+    else goTo(index + 1);
   };
 
   const onMomentumScrollEnd = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -287,58 +299,21 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     setIndex(Math.max(0, Math.min(stepKeys.length - 1, next)));
   };
 
+  const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
+
+  const pointRow = (mark: string, title: string, body: string, dim = false) => (
+    <GlassPanel key={title} style={dim ? [styles.pointRow, styles.dim] : styles.pointRow}>
+      <View style={styles.tag}>
+        <AppText style={styles.tagText}>{mark}</AppText>
+      </View>
+      <View style={styles.pointText}>
+        <AppText style={styles.rowTitle}>{title}</AppText>
+        {body ? <AppText style={styles.rowBody}>{body}</AppText> : null}
+      </View>
+    </GlassPanel>
+  );
+
   const renderStep = (key: StepKey) => {
-    if (key === 'value') {
-      const current = VALUE_SLIDES[valueSlide];
-      return (
-        <>
-          <AppText style={styles.eyebrow}>{current.title}</AppText>
-          <AppText style={styles.headlineSm} accessibilityRole="header">
-            {VALUE_HEADLINE.slice(0, VALUE_HEADLINE.lastIndexOf(' ') + 1)}
-            <AppText style={styles.headlineAccent}>{VALUE_HEADLINE.slice(VALUE_HEADLINE.lastIndexOf(' ') + 1)}</AppText>
-          </AppText>
-          <View style={[styles.phoneFrame, { height: valuePhoneHeight, width: valuePhoneHeight * PHONE_ASPECT }]}>
-            <Image
-              source={current.image}
-              style={styles.phoneImage}
-              resizeMode="cover"
-              accessibilityLabel={`${current.title} screen, shown with sample league data`}
-            />
-          </View>
-          <AppText style={styles.benefit}>{current.benefit}</AppText>
-          <View style={styles.valueControls}>
-            <View style={styles.dotsRow} accessibilityLabel="Preview screens">
-              {VALUE_SLIDES.map((s, i) => (
-                <PressableScale
-                  key={s.key}
-                  onPress={() => {
-                    setValueSlide(i);
-                    setValuePaused(true);
-                  }}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Show ${s.title}`}
-                  accessibilityState={{ selected: i === valueSlide }}
-                  style={styles.valueDotHit}
-                >
-                  <View style={[styles.dot, i === valueSlide && styles.dotActive]} />
-                </PressableScale>
-              ))}
-            </View>
-            {!reduceMotion ? (
-              <PressableScale
-                onPress={() => setValuePaused((p) => !p)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={valuePaused ? 'Play previews' : 'Pause previews'}
-              >
-                <AppText style={styles.backText}>{valuePaused ? 'Play previews' : 'Pause previews'}</AppText>
-              </PressableScale>
-            ) : null}
-          </View>
-        </>
-      );
-    }
     const feature = FEATURES.find((f) => f.key === key);
     if (feature) {
       return (
@@ -356,34 +331,36 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         </>
       );
     }
-    switch (key) {
+    const k = key as OnboardingStepKey;
+    const card = ONBOARDING_CARDS[k];
+    const header = (
+      <>
+        <AppText style={styles.eyebrow}>{eyebrowFor(k)}</AppText>
+        <AppText style={styles.headlineSm} accessibilityRole="header">
+          {card.title}
+        </AppText>
+        <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
+      </>
+    );
+    switch (k) {
       case 'level':
         return (
           <>
-            <AppText style={styles.eyebrow}>One quick question</AppText>
-            <AppText style={styles.headlineSm}>
-              Which sounds most like <AppText style={styles.headlineAccent}>you</AppText>?
-            </AppText>
-            <AppText style={styles.body}>{PLAIN_COPY.onboardingLevelBody}</AppText>
-            <View style={styles.cards}>
-              {LEVEL_OPTIONS.map((option) => {
-                const selected = level === option.value;
+            {header}
+            <View style={styles.cards} accessibilityRole="radiogroup">
+              {LEVEL_CHOICES.map((choice) => {
+                const selected = path === choice.path;
                 return (
                   <PressableScale
-                    key={option.value}
-                    onPress={() => {
-                      setLevel(option.value);
-                      trackOnboarding('experience_selected', { experience: experienceBucket(option.value) });
-                    }}
+                    key={choice.path}
+                    onPress={() => pickPath(choice.path)}
                     accessibilityRole="radio"
-                    accessibilityState={{ selected }}
+                    accessibilityState={{ selected, checked: selected }}
+                    accessibilityLabel={choice.title}
                   >
                     <GlassPanel style={selected ? [styles.pickCard, styles.pickCardSelected] : styles.pickCard}>
-                      <View style={styles.pickHeader}>
-                        <Ionicons name={option.icon} size={22} color={colors[option.color]} />
-                        <AppText style={styles.rowTitle}>{option.title}</AppText>
-                      </View>
-                      <AppText style={styles.rowBody}>{option.body}</AppText>
+                      <AppText style={styles.rowTitle}>{choice.title}</AppText>
+                      <AppText style={styles.rowBody}>{choice.body}</AppText>
                     </GlassPanel>
                   </PressableScale>
                 );
@@ -391,11 +368,130 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             </View>
           </>
         );
+      case 'team':
+        return (
+          <>
+            {header}
+            <View style={styles.chips}>
+              <View style={[styles.chip, styles.chipOn]}>
+                <AppText style={[styles.chipText, styles.chipTextOn]}>{SPORT_ACTIVE}</AppText>
+              </View>
+              <View style={styles.chip}>
+                <AppText style={styles.chipText}>{SPORT_SOON}</AppText>
+              </View>
+            </View>
+            <View style={styles.teamGrid}>
+              {NFL_TEAMS.map((t) => {
+                const selected = team === t.code;
+                const url = teamLogoUrl(t.code);
+                const showLogo = url !== null && !failedLogos.includes(t.code);
+                return (
+                  <PressableScale
+                    key={t.code}
+                    onPress={() => pickTeam(t.code)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t.name}
+                    accessibilityState={{ selected }}
+                    style={[styles.teamTile, { width: teamTile }, selected ? styles.teamTileSelected : null]}
+                  >
+                    {showLogo ? (
+                      <Image
+                        source={{ uri: url }}
+                        style={styles.teamLogo}
+                        resizeMode="contain"
+                        onError={() => setFailedLogos((prev) => [...prev, t.code])}
+                      />
+                    ) : (
+                      <View style={styles.teamFallback}>
+                        <AppText style={styles.teamFallbackText}>{t.code}</AppText>
+                      </View>
+                    )}
+                    <AppText style={styles.teamCode}>{t.code}</AppText>
+                  </PressableScale>
+                );
+              })}
+            </View>
+          </>
+        );
+      case 'roles':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>{ROLES.map((r) => pointRow(r.tag, r.title, r.body))}</View>
+          </>
+        );
+      case 'how_picks':
+      case 'how_points':
+      case 'how_friends':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>
+              {HOW_STEP_KEYS.map((hk, i) => pointRow(String(i + 1), ONBOARDING_CARDS[hk].title, '', hk !== k))}
+            </View>
+          </>
+        );
+      case 'practice':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>{PRACTICE_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
+            <Button
+              label={PRACTICE_CTA}
+              onPress={() => {
+                trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
+                finishAndOpen(PRACTICE_APP_URL);
+              }}
+              style={styles.fullWidth}
+            />
+          </>
+        );
+      case 'real':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>{REAL_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
+            <Button label={REAL_SOON_LABEL} variant="secondary" disabled onPress={() => {}} style={styles.fullWidth} />
+          </>
+        );
+      case 'connect':
+        return (
+          <>
+            {header}
+            <View style={styles.fullWidth}>
+              <ConnectModeTabs mode={connectMode} onChange={setConnectMode} />
+              {connectMode === 'connect' ? (
+                <Button label={CONNECT_CTA} onPress={() => finish()} />
+              ) : (
+                <ConnectModePanel
+                  mode={connectMode}
+                  onSample={() => finishAndOpen(SAMPLE_APP_URL)}
+                  onSim={() => {
+                    trackOnboarding('sim_selected', { step: 'connect', step_index: 1 });
+                    finishAndOpen(PRACTICE_APP_URL);
+                  }}
+                />
+              )}
+            </View>
+          </>
+        );
     }
   };
 
-  const primaryLabel = isReplay ? (isLast ? 'Done' : 'Next') : isLevelStep ? 'Continue' : isFirstRun ? 'Connect my league' : 'Done';
-  const primaryDisabled = isLevelStep && !level;
+  const primaryLabel = isReplay
+    ? isLast
+      ? 'Done'
+      : NEXT_LABEL
+    : currentKey === 'team'
+      ? continueWithTeamLabel(team)
+      : currentKey === 'level'
+        ? 'Continue'
+        : isLast
+          ? FINISH_LABEL
+          : NEXT_LABEL;
+  const primaryDisabled = !isReplay && currentKey === 'level' && !path;
+  // The connect card carries its own actions (Connect / Sample / Practice), so no footer primary there.
+  const showPrimary = isReplay || currentKey !== 'connect';
 
   return (
     <View style={styles.root}>
@@ -406,8 +502,14 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <ProgressDot key={key} active={i === index} color={colors.border} activeColor={colors.accent} />
           ))}
         </View>
-        <PressableScale onPress={onSkip} hitSlop={12} accessibilityRole="button" accessibilityLabel={isLevelStep ? 'Decide later' : 'Skip tutorial'}>
-          <AppText style={styles.skipText}>{isLevelStep ? 'Decide later' : 'Skip'}</AppText>
+        <PressableScale
+          onPress={onSkip}
+          hitSlop={12}
+          style={styles.skipHit}
+          accessibilityRole="button"
+          accessibilityLabel={isReplay ? 'Skip tutorial' : SKIP_LABEL}
+        >
+          <AppText style={styles.skipText}>{SKIP_LABEL}</AppText>
         </PressableScale>
       </View>
 
@@ -415,6 +517,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         ref={scrollRef}
         horizontal
         pagingEnabled
+        // Nothing to swipe to until card 0 is answered (isReplay has no question).
+        scrollEnabled={isReplay || path !== null}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumScrollEnd}
         style={styles.scroll}
@@ -442,16 +546,18 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               accessibilityRole="button"
               accessibilityLabel="Previous slide"
             >
-              <AppText style={styles.backText}>Back</AppText>
+              <AppText style={styles.backText}>{BACK_LABEL}</AppText>
             </PressableScale>
           ) : null}
-          <Button
-            label={primaryLabel}
-            onPress={() => (isLevelStep ? onLevelContinue() : isLast ? onFinish() : goTo(index + 1))}
-            disabled={primaryDisabled}
-            disabledReason={primaryDisabled ? PLAIN_COPY.onboardingPickOne : undefined}
-            style={styles.primaryButton}
-          />
+          {showPrimary ? (
+            <Button
+              label={primaryLabel}
+              onPress={onPrimary}
+              disabled={primaryDisabled}
+              disabledReason={primaryDisabled ? 'Pick one to continue' : undefined}
+              style={styles.primaryButton}
+            />
+          ) : null}
         </View>
       </View>
     </View>
@@ -470,6 +576,7 @@ function createStyles(colors: ThemeColors) {
       zIndex: 1,
     },
     skipText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
+    skipHit: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
@@ -537,8 +644,48 @@ function createStyles(colors: ThemeColors) {
     pickCard: { padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
     pickCardSelected: { borderColor: colors.accent },
     pickHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    valueControls: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, marginTop: spacing.sm },
-    valueDotHit: { paddingVertical: 8, paddingHorizontal: 3 },
+    fullWidth: { alignSelf: 'stretch', marginTop: spacing.md },
+    dim: { opacity: 0.6 },
+    pointRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 64 },
+    pointText: { flex: 1 },
+    tag: {
+      width: 44,
+      height: 44,
+      borderRadius: radii.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.border,
+    },
+    tagText: { fontWeight: '700', color: colors.accent },
+    chips: { flexDirection: 'row', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
+    chip: {
+      minHeight: 44,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.pill,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
+    chipText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    chipTextOn: { color: colors.background },
+    teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
+    teamTile: {
+      minHeight: 64,
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 2,
+      borderRadius: radii.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingVertical: spacing.xs,
+    },
+    teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
+    teamLogo: { width: 34, height: 34 },
+    teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
+    teamFallbackText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
+    teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
     dotsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     dot: { width: 7, height: 7, borderRadius: radii.pill, backgroundColor: colors.border },

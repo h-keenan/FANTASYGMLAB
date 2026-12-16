@@ -5,7 +5,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
-import { OnboardingCarousel } from "@/components/OnboardingCarousel";
+import { OnboardingCards } from "@/components/OnboardingCards";
 import { OnboardingShell } from "@/components/OnboardingShell";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { SleeperImportForm } from "@/components/SleeperImportForm";
@@ -51,7 +51,7 @@ export function LandingAuthSlotPlaceholder() {
 
 /**
  * The auth-dependent part of the landing page: the returning-user
- * redirect, sign-in form, onboarding carousel, paywall, ?billing=success
+ * redirect, sign-in form, onboarding cards, paywall, ?billing=success
  * handling, and `landing_viewed` analytics. Moved verbatim out of
  * app/page.tsx (which is now a server component rendering the static
  * marketing content around this island, so crawlers that don't run JS
@@ -342,7 +342,9 @@ export function LandingAuthIsland() {
   if (stage === "sign_in") return <SignInForm onSignedIn={() => setAccountReady(true)} />;
 
   return stage === "intro" ? (
-    <OnboardingCarousel
+    <OnboardingCards
+      // Signed in already (this stage needs an account), so no Sign in button; Skip is pinned on every card.
+      connectSlot={<SleeperImportForm onLeagueChosen={handleLeagueChosen} />}
       onDone={() => {
         markOnboardingStepCompleted(userId, "carousel");
         markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");

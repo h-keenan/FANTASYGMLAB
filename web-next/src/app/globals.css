@@ -3142,6 +3142,110 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   justify-content: safe center;
   padding-bottom: var(--space-lg);
 }
+/* Swipeable-card onboarding (components/OnboardingCards.tsx): pinned top actions, big choices, team grid. */
+.onboarding-top-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+.onboarding-signin {
+  min-height: 2.75rem;
+  padding: 0 var(--space-md);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.onboarding-pick--big {
+  min-height: 5rem;
+  justify-content: center;
+}
+.onboarding-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.onboarding-chip {
+  min-height: 2.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-md);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+}
+.onboarding-chip--on {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+.onboarding-team-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-xs);
+  padding: 2px;
+}
+.onboarding-team {
+  min-height: 4rem;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: var(--space-xs) 0;
+  border-radius: var(--radius-control);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  cursor: pointer;
+}
+.onboarding-team img {
+  width: 2.1rem;
+  height: 2.1rem;
+  max-width: none;
+  object-fit: contain;
+}
+.onboarding-team-fallback {
+  width: 2.1rem;
+  height: 2.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+}
+.onboarding-team--selected {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-soft);
+}
+.onboarding-point {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 4rem;
+}
+.onboarding-tag {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
+}
 .onboarding-feature {
   gap: var(--space-sm);
 }

@@ -55,6 +55,8 @@ export const ALLOWED = {
   "mobile/src/context/ExperienceLevelContext.tsx": "device: experience level copy",
   "mobile/src/context/ShowcaseModeContext.tsx": "device: screenshot mode",
   "mobile/src/context/OnboardingContext.tsx": "device: per-install first-run gate; device-level by product decision (the intro is about this install, a second account does not repeat it)",
+  "web-next/src/lib/favoriteTeam.ts": "device: favorite team picked in onboarding, local only, chosen before any account exists",
+  "mobile/src/lib/favoriteTeam.ts": "device: favorite team picked in onboarding, local only (AsyncStorage binding)",
   "web-next/src/components/SimToControl.tsx": "device: sim-to control layout",
   "mobile/src/components/SimToControl.tsx": "device: sim-to control layout",
   "web-next/src/lib/useSimCelebrations.ts": "device: animation toggle",

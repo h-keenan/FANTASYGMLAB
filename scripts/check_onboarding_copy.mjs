@@ -11,7 +11,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FILES = [
   "web-next/src/components/OnboardingCarousel.tsx",
-  "web-next/src/components/OnboardingValueSlides.tsx",
+  "web-next/src/components/OnboardingCards.tsx",
+  "web-next/src/lib/onboardingFlow.ts",
+  "mobile/src/lib/onboardingFlow.ts",
   "web-next/src/components/OnboardingShell.tsx",
   "web-next/src/lib/onboardingFeatures.ts",
   "web-next/src/lib/experienceCopy.ts",
