@@ -81,6 +81,26 @@ export function funnelRows(r: FounderAnalyticsReport): FounderRow[] {
   }));
 }
 
+export function beginnerPathSummary(r: FounderAnalyticsReport): string | null {
+  const b = r.beginner_path;
+  if (!b) return null;
+  if (!b.has_data) return `No data yet. ${b.note ?? ''}`.trim();
+  return `${n(b.window_users)} users in this window. Each step counts people who also reached every step above it; reached counts everyone who did that step.`;
+}
+
+export function beginnerPathRows(r: FounderAnalyticsReport): FounderRow[] {
+  const b = r.beginner_path;
+  if (!b || !b.has_data) return [];
+  return b.steps.map((s) => ({
+    key: s.step,
+    label: s.label,
+    value:
+      `${n(s.users)} users` +
+      (s.from_previous_pct !== null ? ` · ${s.from_previous_pct}% of previous` : '') +
+      ` · reached ${n(s.ever_reached)}`,
+  }));
+}
+
 export function errorRows(r: FounderAnalyticsReport): FounderRow[] {
   return Object.entries(r.errors).map(([k, c]) => ({ key: k, label: k, value: n(c) }));
 }

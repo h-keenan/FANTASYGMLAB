@@ -20,6 +20,8 @@ import {
   featureUseRows,
   accountCensusRows,
   funnelRows,
+  beginnerPathRows,
+  beginnerPathSummary,
   funnelSummary,
   isFounderSession,
   moduleRows,
@@ -91,6 +93,7 @@ export default function FounderAnalyticsScreen() {
     const storage = storageBadge(report.storage);
     const storageColor = storage.durable ? colors.success : colors.premium;
     const funnel = funnelSummary(report);
+    const beginnerSummary = beginnerPathSummary(report);
     const platforms = platformLine(report);
     const features = featureUseRows(report);
     body = (
@@ -139,6 +142,14 @@ export default function FounderAnalyticsScreen() {
             <SectionHeading title="Onboarding funnel" />
             <AppText style={styles.muted}>{funnel}</AppText>
             {rows(funnelRows(report), '')}
+          </>
+        ) : null}
+
+        {beginnerSummary ? (
+          <>
+            <SectionHeading title="Beginner path" />
+            <AppText style={styles.muted}>{beginnerSummary}</AppText>
+            {rows(beginnerPathRows(report), '')}
           </>
         ) : null}
 

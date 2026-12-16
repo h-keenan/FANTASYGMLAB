@@ -307,6 +307,44 @@ export function FounderAnalyticsContent({
         </section>
       ) : null}
 
+      {data.beginner_path ? (
+        <section className="flex flex-col gap-2" data-testid="beginner-path">
+          {sectionLabel("Beginner path")}
+          {data.beginner_path.has_data ? (
+            <>
+              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {data.beginner_path.window_users.toLocaleString()} users in this window. Each step counts people who also
+                reached every step above it; &quot;reached&quot; counts everyone who did that step.
+              </p>
+              <div className="glass-surface flex flex-col">
+                {data.beginner_path.steps.map((row, index) => (
+                  <div
+                    key={row.step}
+                    className="flex items-center justify-between gap-3 px-3 py-2"
+                    style={
+                      index > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined
+                    }
+                  >
+                    <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                      {row.label}
+                    </span>
+                    <span className="text-xs text-right" style={{ color: "var(--color-text-muted)" }}>
+                      {row.users.toLocaleString()} users
+                      {row.from_previous_pct !== null ? ` · ${row.from_previous_pct}% of previous` : ""}
+                      {` · reached ${row.ever_reached.toLocaleString()}`}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              No data yet. {data.beginner_path.note}
+            </p>
+          )}
+        </section>
+      ) : null}
+
       {data.espn_import_outcomes && data.espn_import_outcomes.total_failed > 0 ? (
         <section className="flex flex-col gap-2" data-testid="espn-import-outcomes">
           {sectionLabel("ESPN import outcomes")}
