@@ -1579,6 +1579,8 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "sample_league_funnel",
     "try_link_funnel",
     "signup_reconciliation",
+    "account_census",
+    "auth_vs_events_reconciliation",
     "onboarding_conversion",
     "onboarding_funnel",
     "espn_import_outcomes",

@@ -18,6 +18,7 @@ import { toUserErrorMessage } from '../lib/errorMessages';
 import {
   errorRows,
   featureUseRows,
+  accountCensusRows,
   funnelRows,
   funnelSummary,
   isFounderSession,
@@ -114,6 +115,13 @@ export default function FounderAnalyticsScreen() {
             </AnimatedCard>
           ))}
         </View>
+
+        {accountCensusRows(report).length > 0 ? (
+          <>
+            <SectionHeading title="Accounts (Supabase Auth)" />
+            {rows(accountCensusRows(report), '')}
+          </>
+        ) : null}
 
         <SectionHeading title="Feature adoption" />
         {rows(moduleRows(report), 'No feature-adoption events in this window.')}

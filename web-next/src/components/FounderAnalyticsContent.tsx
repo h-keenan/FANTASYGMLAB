@@ -155,6 +155,45 @@ export function FounderAnalyticsContent({
         <SnapshotTile label="Accounts" value={data.hashed_accounts.toLocaleString()} />
       </div>
 
+      {data.account_census?.available && data.account_census.windows ? (
+        <section className="flex flex-col gap-2" data-testid="account-census">
+          {sectionLabel("Accounts (Supabase Auth)")}
+          <div className="flex flex-wrap gap-3">
+            <SnapshotTile label="Permanent accounts" value={(data.account_census.total_permanent ?? 0).toLocaleString()} />
+            <SnapshotTile label="Guest accounts" value={(data.account_census.total_anonymous ?? 0).toLocaleString()} />
+            <SnapshotTile
+              label="Guest to permanent"
+              value={(data.account_census.total_guest_conversions ?? 0).toLocaleString()}
+            />
+          </div>
+          <div className="glass-surface flex flex-col">
+            {(["1h", "24h", "7d", "30d"] as const).map((key, index) => {
+              const w = data.account_census?.windows?.[key];
+              if (!w) return null;
+              return (
+                <div
+                  key={key}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                  style={index > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}
+                >
+                  <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                    New permanent, {key}
+                  </span>
+                  <span className="text-xs text-right" style={{ color: "var(--color-text-muted)" }}>
+                    {w.new_permanent.toLocaleString()} (previous {w.new_permanent_previous.toLocaleString()}) · guests{" "}
+                    {w.new_anonymous.toLocaleString()} · conversions {w.guest_conversions.toLocaleString()}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+            Counted from Supabase Auth creation times; internal and test accounts excluded. Event-based signup numbers are
+            measured separately.
+          </p>
+        </section>
+      ) : null}
+
       <section className="flex flex-col gap-2">
         {sectionLabel("Feature adoption")}
         {data.product_modules.length === 0 ? (

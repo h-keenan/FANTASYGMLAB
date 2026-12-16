@@ -14,6 +14,7 @@ from typing import Any, Mapping
 import requests
 
 from modules import account_acquisition
+from modules import auth_account_census
 from modules import analytics_metrics
 from modules import build_identity
 from modules import launch_analytics as la
@@ -723,6 +724,13 @@ def build_report(
     if path is None and source == "supabase":
         accounts = account_acquisition.fetch_accounts(since)
     reconciliation = analytics_metrics.signup_reconciliation(rows, accounts)
+    account_census = auth_account_census.get_census(now=audience_now) if path is None else {
+        "available": False,
+        "reason": "Local JSONL report; Supabase Auth is not read.",
+    }
+    auth_reconciliation = auth_account_census.reconcile_with_events(
+        account_census, reconciliation, window_key=window_key
+    )
     conversion = onboarding_funnel.build_onboarding_conversion(
         rows,
         now=audience_now,
@@ -766,6 +774,9 @@ def build_report(
         "sample_league_funnel": sample_funnel,
         "try_link_funnel": try_funnel,
         "signup_reconciliation": reconciliation,
+        # AUTHORITATIVE (Supabase Auth) account counts; keep separate from the event-based numbers above.
+        "account_census": account_census,
+        "auth_vs_events_reconciliation": auth_reconciliation,
         "onboarding_conversion": conversion,
         "read_truncated": bool(read_meta.get("truncated")),
         "sessions": _unique_ids(rows, field="session_key") or _unique_ids(rows, field="anon_id"),

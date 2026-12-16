@@ -129,3 +129,11 @@ def test_report_and_event_stamp_share_the_health_build(tmp_path, monkeypatch):
     assert report["current_build"] == "e91354677260"
     assert report["fix_release"]["id"] == "onboarding-fixes-2026-12-15"
     assert report["events_by_build"] == {}
+
+
+def test_export_includes_account_census_aggregates(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    rep = {**REPORT, "account_census": {"available": True, "total_permanent": 4, "windows": {"24h": {"new_permanent": 1}}}}
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=rep):
+        body = _get(client, params={"window": "30d"}).json()
+    assert body["report"]["account_census"]["total_permanent"] == 4
