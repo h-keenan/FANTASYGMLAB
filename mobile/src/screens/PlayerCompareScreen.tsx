@@ -1,3 +1,4 @@
+import { PAGE_TITLES } from '../lib/pageCopy';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -313,7 +314,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   const [loadingCompare, setLoadingCompare] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
 
-  useScreenHeaderTitle(navigation, 'Compare', leagueName);
+  useScreenHeaderTitle(navigation, PAGE_TITLES.playerCompare, leagueName);
 
   useEffect(() => {
     navigation.setOptions({

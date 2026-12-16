@@ -1,5 +1,6 @@
 "use client";
 
+import { PAGE_TITLES } from "@/lib/pageCopy";
 import { PageTitle } from "@/components/PageTitle";
 import { useEffect, useState } from "react";
 
@@ -113,7 +114,7 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
   return (
     <main className="page-shell">
       <header className="flex flex-col gap-2">
-        <PageTitle page="League Leaderboard" />
+        <PageTitle page={PAGE_TITLES.leagueLeaderboard} />
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           Guess the Player streaks in this league
         </p>

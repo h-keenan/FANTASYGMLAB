@@ -1,3 +1,4 @@
+import { PAGE_TITLES } from '../lib/pageCopy';
 import React, { useCallback, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -47,7 +48,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
   const [mode, setMode] = useState<Mode>('stat_line');
   const [tick, setTick] = useState(0);
 
-  useScreenHeaderTitle(navigation, 'Leaderboard', leagueName);
+  useScreenHeaderTitle(navigation, PAGE_TITLES.leagueLeaderboard, leagueName);
 
   useFocusEffect(
     useCallback(() => {
@@ -92,7 +93,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
         <SegmentedTabBar options={MODE_OPTIONS} active={mode} onChange={setMode} />
         <SectionHeading
-          title="League Leaderboard"
+          title={PAGE_TITLES.leagueLeaderboard}
           icon="trophy-outline"
           info={
             <InfoMark

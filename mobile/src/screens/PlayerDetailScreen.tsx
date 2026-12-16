@@ -776,7 +776,7 @@ function UsageTrendChip({ trend }: { trend: UsageTrend }) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const rising = trend.direction === 'up';
   const tint = rising ? colors.success : toneColor(colors, 'negative');
-  const tintMuted = rising ? colors.successMuted : colors.dangerMuted;
+  const tintMuted = rising ? colors.successMuted : colors.warningMuted;
   return (
     <View style={[styles.usageTrendChip, { backgroundColor: tintMuted, borderColor: tint }]}>
       <Ionicons name={rising ? 'arrow-up' : 'arrow-down'} size={12} color={tint} />
@@ -860,7 +860,7 @@ function InsightChipsRow({ model }: { model: QuickViewModel }) {
  * services.mobile_api_service._project_player_model), not a higher-is-
  * better percentile: positive means the age curve is adding value versus
  * pure market, negative means it's discounting it. Colored by sign
- * (success/danger/neutral) rather than the percentile ramp, and always
+ * (success/amber/neutral) rather than the percentile ramp, and always
  * shows its own explicit +/- so it can't be misread as a plain rating.
  */
 function AgeFactorChip({ label, value }: { label: string; value: number | null }) {
@@ -868,7 +868,7 @@ function AgeFactorChip({ label, value }: { label: string; value: number | null }
   const styles = useMemo(() => createStyles(colors), [colors]);
   if (value === null || value === undefined || !Number.isFinite(value)) return null;
   const rounded = Math.round(value);
-  const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.danger : colors.textSecondary;
+  const tint = rounded > 0 ? colors.successBright : rounded < 0 ? colors.deltaDown : colors.textSecondary;
   const signed = rounded > 0 ? `+${rounded}` : String(rounded);
   return (
     <View style={[styles.ageChip, { backgroundColor: `${tint}26`, borderColor: `${tint}70` }]}>

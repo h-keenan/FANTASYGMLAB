@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from '../lib/pageCopy';
 import { TERMS } from '../lib/terms';
 import type { TabIconName } from '../lib/tabIcons';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -581,7 +582,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                   <AppText style={styles.secondaryCaption}>
                     {waiverBoard && waiverBoard.total > 0
                       ? 'No Priority Add is a need right now. The board above has the moves that still help.'
-                      : 'No waiver option clearly helps right now.'}
+                      : EMPTY_COPY.waiversNone}
                   </AppText>
                 )}
                 {secondaryPriority.length > 0 ? (

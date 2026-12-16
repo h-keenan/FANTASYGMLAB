@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from '../lib/pageCopy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -422,7 +423,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           ) : (
             <EmptyState
               icon="shuffle-outline"
-              title="No trades yet"
+              title={isForYou ? EMPTY_COPY.tradeIdeasNone : 'No trades yet'}
               subtitle={
                 isForYou
                   ? 'No trade idea clears the bar for this strategy right now. Check back after rosters move.'

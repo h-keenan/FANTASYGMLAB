@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from '../lib/pageCopy';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -702,7 +703,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
           </>
         }
         ListEmptyComponent={
-          <EmptyState icon="people-outline" title="No roster found" subtitle="Nothing to shop yet in this league." />
+          <EmptyState icon="people-outline" title="No roster found" subtitle={EMPTY_COPY.tradeFinderNoRoster} />
         }
         renderItem={({ item, index }) => (
           <RosterRow

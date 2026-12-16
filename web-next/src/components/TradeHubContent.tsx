@@ -1,3 +1,4 @@
+import { EMPTY_COPY } from "@/lib/pageCopy";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { useHeaderContext } from "@/lib/headerContext";
@@ -171,7 +172,7 @@ export function TradeHubContent({
         </Link>
       ) : data.ideas.length === 0 ? (
         <EmptyState
-          title="No trade ideas right now"
+          title={EMPTY_COPY.tradeIdeasNone}
           subtitle="Ideas appear when rosters move. Build your own in Trade Finder."
         >
           <Link href={`/trade-finder/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`} className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
