@@ -6,6 +6,7 @@ vi.mock("@/lib/onboardingAnalytics", () => ({ trackOnboarding: (...a: unknown[])
 vi.mock("@/lib/analytics", () => ({ trackFeatureUse: vi.fn(), trackUse: vi.fn() }));
 
 import { CONNECT_TAB_LABELS, ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { resetSimAnalytics, takeSimStartSource } from "@/lib/simAnalytics";
 
 describe("ConnectModeTabs", () => {
   beforeEach(() => trackOnboarding.mockClear());
@@ -29,6 +30,14 @@ describe("ConnectModeTabs", () => {
     expect(link.getAttribute("href")).toBe("/gm-game?quickstart=1");
     fireEvent.click(link);
     expect(trackOnboarding).toHaveBeenCalledWith("sim_selected", expect.objectContaining({ step: "connect" }));
+  });
+
+  it("tags the next Fantasy Sim start as coming from the onboarding tab", () => {
+    resetSimAnalytics();
+    render(<ConnectModeTabs><div>connect form</div></ConnectModeTabs>);
+    fireEvent.click(screen.getByRole("tab", { name: /fantasy sim/i }));
+    fireEvent.click(screen.getByTestId("sim-quickstart-button"));
+    expect(takeSimStartSource(true)).toBe("onboarding_tab");
   });
 
   // Regression: the third tab was clipped ("PLAY F...") on a 390px iPhone because the labels were too long for one row.

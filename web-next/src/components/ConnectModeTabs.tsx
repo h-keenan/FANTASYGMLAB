@@ -6,6 +6,7 @@ import { PillRow } from "@/components/PillRow";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
 import { CONNECT_MODES, SIM_QUICKSTART_PATH, type ConnectMode } from "@/lib/connectFlow";
 import { trackOnboarding } from "@/lib/onboardingAnalytics";
+import { noteSimStartSource } from "@/lib/simAnalytics";
 
 /**
  * Tab labels are short on purpose: at 320 to 390px the three tabs share one row, and the long labels ("Try a sample
@@ -44,7 +45,10 @@ export function ConnectModeTabs({ children }: { children: ReactNode }) {
               variant="primary"
               fullWidth
               data-testid="sim-quickstart-button"
-              onClick={() => trackOnboarding("sim_selected", { step: "connect", step_index: 2 })}
+              onClick={() => {
+                noteSimStartSource("onboarding_tab");
+                trackOnboarding("sim_selected", { step: "connect", step_index: 2 });
+              }}
             >
               {current.action}
             </ButtonLink>

@@ -11,6 +11,7 @@ import { teamLogoUrl } from "@/lib/avatarFallback";
 import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
 import { trackFeatureUse } from "@/lib/analytics";
 import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnalytics";
+import { noteSimStartSource } from "@/lib/simAnalytics";
 import { DEVICE_PROGRESS_ID, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
 import {
   BACK_LABEL,
@@ -159,6 +160,7 @@ export function OnboardingCards({
 
   const startPractice = () => {
     trackOnboarding("practice_started", { step: "practice", step_index: stepIndexFor(path, "practice") });
+    noteSimStartSource("onboarding_practice");
     // The link leaves the page, so mark the intro seen here; it must not replay on return.
     markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
   };

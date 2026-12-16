@@ -4,6 +4,7 @@ import { funnelStepIndex } from '../lib/firstRunFlow';
 import { createSingleFlight } from '../lib/latestRequest';
 import { isProOrNull, planOf } from '../lib/plan';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import { noteSimStartSource } from '../lib/simAnalytics';
 import FreeLimitNote from '../components/FreeLimitNote';
 import { clearPendingReferralCode, getPendingReferralCode } from '../lib/referralCapture';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -714,6 +715,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               onSample={() => navigation.navigate('SampleLeague')}
               onSim={() => {
                 trackOnboarding('sim_selected', { step: 'connect', step_index: funnelStepIndex('connect') });
+                noteSimStartSource('onboarding_tab');
                 navigation.navigate('GmGame', { quickStart: true });
               }}
             />

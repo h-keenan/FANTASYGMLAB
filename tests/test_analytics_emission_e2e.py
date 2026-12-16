@@ -157,3 +157,24 @@ def test_mobile_import_events_carry_provider_and_ios_platform(api):
     props = api.rows()[0]["props"]
     assert props["platform"] == "ios" and props["provider"] == "espn"
     assert "league_id" not in props and props.get("league_key")
+
+
+def test_sim_game_funnel_events_keep_feature_action_and_week_but_drop_personal_props(api):
+    for action, extra in (("started", {"source_surface": "quickstart_link"}), ("week_advanced", {"week": 3}), ("season_finished", {"week": 17})):
+        body = {"event": "feature_use", "props": {"feature": "sim_game", "action": action, "platform": "ios", "email": "a@b.c", **extra}, "anon_id": "anon_sim"}
+        assert _post(api, body, ua="FantasyDesk/1.0 CFNetwork/1494.0.7 Darwin/23.4.0", user=GUEST_USER).json() == {"ok": True}
+    rows = [r["props"] for r in api.rows()]
+    assert [p["action"] for p in rows] == ["started", "week_advanced", "season_finished"]
+    assert all(p["feature"] == "sim_game" and p["platform"] == "ios" and "email" not in p for p in rows)
+    assert rows[0]["source_surface"] == "quickstart_link" and rows[1]["week"] == 3 and rows[2]["week"] == 17
+
+
+@pytest.mark.parametrize("provider", ["sleeper", "espn", "yahoo"])
+def test_first_league_guide_events_are_allowlisted_and_keep_the_league_platform_as_provider(api, provider):
+    viewed = {"event": "feature_use", "props": {"feature": "first_league_guide", "action": "viewed"}, "anon_id": "anon_g"}
+    click = {"event": "feature_use", "props": {"feature": "first_league_guide", "action": "platform_clicked", "platform": provider}, "anon_id": "anon_g"}
+    assert _post(api, viewed, user=GUEST_USER).json() == {"ok": True}
+    assert _post(api, click, user=GUEST_USER).json() == {"ok": True}
+    first, second = (r["props"] for r in api.rows())
+    assert first["action"] == "viewed" and first["platform"] == "web"
+    assert second["action"] == "platform_clicked" and second["provider"] == provider and second["platform"] == "web"
