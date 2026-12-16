@@ -170,6 +170,9 @@ LEAGUE_IMPORT_EVENTS: frozenset[str] = frozenset(
     {"league_import_started", "league_import_completed", "league_import_failed"}
 )
 IMPORT_PROVIDERS: frozenset[str] = frozenset({"sleeper", "espn", "yahoo", "mfl", "fleaflicker"})
+# feature_use features whose `platform` prop names a LEAGUE provider (the first-league guide's per-platform click), not
+# the device; the server moves it to `provider` like the older league-import clients (see record_analytics_event).
+LEAGUE_PROVIDER_PLATFORM_FEATURES: frozenset[str] = frozenset({"first_league_guide"})
 
 LEGACY_EVENT_ALIASES: dict[str, str] = {
     "landing_visit": "landing_viewed",
@@ -241,6 +244,9 @@ ALLOWED_PROP_KEYS: frozenset[str] = frozenset(
         "step",
         "step_index",
         "experience",
+        # Fantasy Sim funnel (feature_use feature=sim_game started/week_advanced/
+        # season_finished): the week number just played / reached (small int).
+        "week",
         # Push pre-prompt outcome (feature_use push_permission prompt_accepted):
         # granted | denied | undetermined only.
         "os_result",

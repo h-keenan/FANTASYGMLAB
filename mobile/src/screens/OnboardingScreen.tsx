@@ -31,6 +31,7 @@ import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import { noteSimStartSource } from '../lib/simAnalytics';
 import {
   BACK_LABEL,
   CONNECT_CTA,
@@ -467,6 +468,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               label={PRACTICE_CTA}
               onPress={() => {
                 trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
+                noteSimStartSource('onboarding_practice');
                 finishAndOpen(PRACTICE_APP_URL);
               }}
               style={styles.fullWidth}
@@ -495,6 +497,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   onSample={() => finishAndOpen(SAMPLE_APP_URL)}
                   onSim={() => {
                     trackOnboarding('sim_selected', { step: 'connect', step_index: 1 });
+                    noteSimStartSource('onboarding_tab');
                     finishAndOpen(PRACTICE_APP_URL);
                   }}
                 />

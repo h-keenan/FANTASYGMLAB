@@ -1753,7 +1753,10 @@ def record_analytics_event(
         # sent none, so a missing/unknown value means "web".
         platform = str(raw_props.get("platform") or "").strip().casefold()
         if (
-            event_name in launch_analytics.LEAGUE_IMPORT_EVENTS
+            (
+                event_name in launch_analytics.LEAGUE_IMPORT_EVENTS
+                or str(raw_props.get("feature") or "").strip().casefold() in launch_analytics.LEAGUE_PROVIDER_PLATFORM_FEATURES
+            )
             and platform in launch_analytics.IMPORT_PROVIDERS
             and not str(raw_props.get("provider") or "").strip()
         ):

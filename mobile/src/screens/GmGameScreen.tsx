@@ -124,6 +124,7 @@ import { simToProgressLabel, simToRemaining } from '../lib/simTo';
 import { simScrollKey, simShouldScrollTop } from '../lib/simScroll';
 import { simAttachAchievements } from '../lib/simAchievements';
 import { SIM_FLOW_INITIAL, simFlowReducer, simRecapsFromAdvance, type SimTab } from '../lib/simGameFlow';
+import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackSimWeekAdvanced } from '../lib/simAnalytics';
 import { useSimGameRequest } from '../lib/useSimGameRequest';
 import { useSimLeagueTeams } from '../lib/useSimLeagueTeamPicker';
 import { useSimSavedLeagues } from '../lib/useSimSavedLeagues';
@@ -351,6 +352,14 @@ export default function GmGameScreen({ navigation, route }: Props) {
     [call],
   );
 
+  /** Funnel: `firstWeek` is the first week played, `weeks` how many were played; season_finished once per game. */
+  function trackSimProgress(firstWeek: number, weeks: number, finished: boolean) {
+    if (!game) return;
+    const lastPlayed = firstWeek + Math.max(weeks, 1) - 1;
+    trackSimWeekAdvanced(lastPlayed);
+    if (finished) trackSimSeasonFinishedOnce(game.id, lastPlayed);
+  }
+
   async function createGame(body: SimGameCreateBody) {
     setCreating(true);
     const res = await call(() => api.createSimGame(body));
@@ -360,6 +369,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       setPreview(res.preview ?? null);
       setClaims([]);
       dispatch({ type: 'open', game: res.game });
+      trackSimStarted(takeSimStartSource(quickStart));
       void refreshList();
       const heads = simStartNotice(res.game, body);
       if (heads) notify(heads, 'warning');
@@ -393,6 +403,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       if (res.preview !== undefined) setPreview(res.preview ?? null);
       setClaims([]);
       dispatch({ type: 'advanced', recaps: simAttachAchievements(simRecapsFromAdvance(res.recap, res.also_played), res.achievements), game: res.game });
+      trackSimProgress(game.week, 1, res.game.status === 'complete');
       setTick((n) => n + 1);
       void refreshList();
     }
@@ -418,6 +429,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       if (res.preview !== undefined) setPreview(res.preview ?? null);
       if ((res.weeks_played ?? 0) > 0) {
         setClaims([]);
+        trackSimProgress(game.week, res.weeks_played ?? 0, res.game.status === 'complete');
         dispatch({ type: 'advanced', recaps: [], game: res.game });
         setTick((n) => n + 1);
         void refreshList();
