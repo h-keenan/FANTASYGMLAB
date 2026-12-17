@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { InteractionManager, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,6 +11,8 @@ import PremiumLock from './PremiumLock';
 import SkeletonBlock from './Skeleton';
 import { api } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { glanceSkeletonCount, isCacheableGlance } from '../lib/glanceCache';
+import { glanceCache } from '../lib/glanceStore';
 import { setLastLeague } from '../lib/lastLeague';
 import {
   glanceDestination,
@@ -52,18 +54,23 @@ type Navigation = NativeStackNavigationProp<RootStackParamList>;
 export default function LeaguesGlanceSection({
   state,
   reloadToken,
+  savedLeagueCount = 0,
   upsellFallback,
 }: {
   state: GlanceSectionState;
   /** Bumped by the parent on focus/pull-to-refresh to re-read the (server
    * cached) cards. */
   reloadToken: number;
+  /** Saved leagues on this screen: one skeleton card is drawn per league until real cards exist. */
+  savedLeagueCount?: number;
   upsellFallback?: { title: string; body: string };
 }) {
   const navigation = useNavigation<Navigation>();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [data, setData] = useState<LeaguesGlanceResponse | null>(null);
+  // Last good response (memory, then device storage) paints at once; the fetch below only refreshes it in the
+  // background, so after the first success the cards are never blank.
+  const [data, setData] = useState<LeaguesGlanceResponse | null>(() => glanceCache.peek()?.data ?? null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryToken, setRetryToken] = useState(0);
@@ -73,19 +80,28 @@ export default function LeaguesGlanceSection({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    api
-      .getLeaguesGlance()
-      .then((result) => {
-        if (!cancelled) setData(result);
-      })
-      .catch((err) => {
-        if (!cancelled) setError(toUserErrorMessage(err, "Couldn't load your league overview."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    void glanceCache.restore().then((cached) => {
+      if (!cancelled && cached) setData((current) => current ?? cached.data);
+    });
+    // After first paint and animations settle (the launch warm-up in HomeScreen shares this request), so the
+    // slow read never competes with Today's own first requests.
+    const task = InteractionManager.runAfterInteractions(() => {
+      if (cancelled) return;
+      glanceCache
+        .refresh()
+        .then((result) => {
+          if (!cancelled) setData((current) => (isCacheableGlance(result) || !current ? result : current));
+        })
+        .catch((err) => {
+          if (!cancelled) setError(toUserErrorMessage(err, "Couldn't load your league overview."));
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false);
+        });
+    });
     return () => {
       cancelled = true;
+      task.cancel();
     };
   }, [state, reloadToken, retryToken]);
 
@@ -136,6 +152,7 @@ export default function LeaguesGlanceSection({
     );
   }
 
+  const skeletonCount = glanceSkeletonCount(savedLeagueCount);
   const cards = data?.leagues ?? [];
   const layout = glanceLayout(cards.length);
   const failedNote = glanceFailedNote(data?.failed_leagues ?? []);
@@ -144,11 +161,12 @@ export default function LeaguesGlanceSection({
 
   return (
     <View style={styles.section}>
-      <SectionTitle styles={styles} />
+      <SectionTitle styles={styles} updating={loading && !!data} />
       {loading && !data ? (
-        <View style={styles.grid}>
-          <SkeletonCard styles={styles} />
-          <SkeletonCard styles={styles} />
+        <View style={skeletonCount === 2 ? styles.grid : styles.stack} testID="leagues-glance-skeleton">
+          {Array.from({ length: skeletonCount }, (_, i) => (
+            <SkeletonCard key={i} styles={styles} />
+          ))}
         </View>
       ) : error && !data ? (
         <ErrorState compact title="Couldn't load your league overview" message={error} onRetry={() => setRetryToken((n) => n + 1)} />
@@ -190,8 +208,13 @@ export default function LeaguesGlanceSection({
   );
 }
 
-function SectionTitle({ styles }: { styles: ReturnType<typeof createStyles> }) {
-  return <AppText style={styles.sectionTitle}>All leagues at a glance</AppText>;
+function SectionTitle({ styles, updating }: { styles: ReturnType<typeof createStyles>; updating?: boolean }) {
+  return (
+    <View style={styles.titleRow}>
+      <AppText style={styles.sectionTitle}>All leagues at a glance</AppText>
+      {updating ? <AppText style={styles.updating}>Updating</AppText> : null}
+    </View>
+  );
 }
 
 function GlanceCard({
@@ -321,13 +344,14 @@ function TeaserCard({ styles }: { styles: ReturnType<typeof createStyles> }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { marginBottom: spacing.xl, gap: spacing.sm },
+    titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.sm },
+    updating: { fontSize: FS.caption, color: colors.textTertiary },
     sectionTitle: {
       fontSize: FS.bodySm,
       fontWeight: '700',
       color: colors.textSecondary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
-      paddingHorizontal: spacing.sm,
     },
     grid: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     stack: { gap: spacing.sm },

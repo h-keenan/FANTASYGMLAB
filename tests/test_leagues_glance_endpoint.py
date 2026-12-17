@@ -379,3 +379,25 @@ def test_adds_a_new_route_alongside_dashboard_and_portfolio():
     assert "/v1/leagues-glance" in paths
     assert "/v1/leagues/{league_id}/dashboard" in paths
     assert "/v1/portfolio" in paths
+
+
+def test_logs_per_league_timing_miss_then_hit_without_secrets(monkeypatch, caplog):
+    import logging
+
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": "L1", "league_name": "One"}])
+    monkeypatch.setattr(
+        mobile_api_service.league_glance, "build_league_glance", lambda *, league_id, **_k: _glance_ok(league_id)
+    )
+    client = _client(monkeypatch)
+    with caplog.at_level(logging.INFO, logger="fantasygm.mobile_api"):
+        _glance_request(client)
+        _glance_request(client)
+    rows = [r.getMessage() for r in caplog.records if r.getMessage().startswith("leagues_glance league=")]
+    assert len(rows) == 2
+    assert "league=L1" in rows[0] and "cache=miss" in rows[0]
+    assert "team_stance" in rows[0] and "gm_targets" in rows[0] and "build_glance" in rows[0]
+    assert "cache=hit" in rows[1]
+    assert not any("good-token" in m for m in rows)
+    assert any(r.getMessage().startswith("leagues_glance_request leagues=1") for r in caplog.records)
