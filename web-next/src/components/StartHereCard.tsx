@@ -1,5 +1,6 @@
 "use client";
 
+import { StatusMark } from "@/components/ui/StatusMark";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
@@ -129,10 +130,10 @@ export function StartHereCard({
                 >
                   <span
                     aria-hidden="true"
-                    className="shrink-0 font-bold"
+                    className="inline-flex shrink-0 items-center font-bold"
                     style={{ width: 20, color: done ? "var(--color-success)" : "var(--color-text-muted)" }}
                   >
-                    {done ? "✓" : "○"}
+                    <StatusMark kind={done ? "check" : "open"} size={18} />
                   </span>
                   <span className="min-w-0 flex-1 flex flex-col">
                     <span className="text-sm font-bold">
@@ -144,7 +145,7 @@ export function StartHereCard({
                     </span>
                   </span>
                   <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-                    →
+                    <StatusMark kind="arrow" />
                   </span>
                 </Link>
               </li>

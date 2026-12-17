@@ -9,6 +9,9 @@ import { useTeamStatusData, type TeamStatusInitial, type TeamStatusPrefetch } fr
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
+import { TodayPriorityCard } from "@/components/TodayPriorityCard";
+import { LargeTitle } from "@/components/ui/TitleKit";
+import { TODAY_COPY, todayPriorityFromSwap } from "@/lib/todayHeroView";
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
@@ -152,6 +155,8 @@ export function DashboardContent({
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === "lineup")?.swaps);
   const shownMove = sampleToday ? sampleToday.move : bestMove;
   const move = shownMove ? { text: shownMove.text, href: swapHref(shownMove.swap, leagueId, leagueName) } : null;
+  // The best swap is Today's hero (photos, one big number, Set lineup); the matchup card below then drops its own move line.
+  const priority = settled ? todayPriorityFromSwap(shownMove?.swap) : null;
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
   const alerts = useTodayAlerts(leagueId, userId ?? "", !sample);
@@ -206,10 +211,14 @@ export function DashboardContent({
       {/* The page title lives in the persistent Header (level with search and
           alerts); the league name stays here as the page's <h1> for screen
           readers and is already in the header's league switcher. */}
-      {sample ? null : <h1 className="sr-only">{leagueName}</h1>}
+      {sample ? null : <h2 className="sr-only">{leagueName}</h2>}
 
-      {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
-      {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
+      {/* One compact header row (route-overflow budget): the large title, with the served-from-last-known age beside it. */}
+      <div className="flex items-end justify-between gap-3">
+        <LargeTitle>{TODAY_COPY.title}</LargeTitle>
+        {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
+        {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block pb-1 text-right text-xs" /> : null}
+      </div>
 
       {userId ? <StartHereCard userId={userId} accountCreatedAt={accountCreatedAt} leagueId={leagueId} leagueName={leagueName} /> : null}
 
@@ -220,12 +229,14 @@ export function DashboardContent({
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
+      {priority && move ? <TodayPriorityCard view={priority} href={move.href} /> : null}
+
       {!settled ? (
         <div aria-busy="true" data-testid="team-status-hero-loading">
           <SkeletonTodayHero />
         </div>
       ) : matchupLine ? (
-        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={move} />
+        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={priority ? undefined : move} />
       ) : null}
 
       <SwitchToFullToolsPrompt />

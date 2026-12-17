@@ -35,6 +35,9 @@ import TeamHealthContextBlock, { hasHealthContext } from '../components/TeamHeal
 import GuillotineCard from '../components/GuillotineCard';
 import DirectionCheckinCard from '../components/DirectionCheckinCard';
 import TodayMatchupCard from '../components/TodayMatchupCard';
+import TodayPriorityCard from '../components/TodayPriorityCard';
+import { LargeTitle } from '../components/TitleKit';
+import { TODAY_COPY, todayPriorityFromSwap } from '../lib/todayHeroView';
 import TodayOverview from '../components/TodayOverview';
 import { useRosterAlerts } from '../lib/useRosterAlerts';
 import { boardTile } from '../lib/waiverBoard';
@@ -467,6 +470,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const ideas = tradeItems.map(todayTradeIdea);
   const idea = bestTradeIdea(ideas);
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === 'lineup')?.swaps);
+  const priority = matchupQuery.isPending ? null : todayPriorityFromSwap(bestMove?.swap);
   const watchItems = [...grouped.watch, ...grouped.opportunity];
   // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
   const lineupDecision = queue.all.find((d) => d.kind === 'lineup');
@@ -495,6 +499,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <GridBackground />
       <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
+      <View style={styles.titleRow}>
+        <LargeTitle>{TODAY_COPY.title}</LargeTitle>
+      </View>
       {session?.user?.id ? (
         <StartHereCard
           userId={session.user.id}
@@ -513,11 +520,21 @@ export default function DashboardScreen({ route, navigation }: Props) {
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
       ) : null}
 
+      {/* The best lineup swap is Today's hero (photos, one big number, Set lineup); the matchup card below drops its own move line. */}
+      {priority && bestMove ? (
+        <View style={styles.heroGap}>
+          <TodayPriorityCard
+            view={priority}
+            onPress={() => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
+          />
+        </View>
+      ) : null}
+
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
       {matchupQuery.isPending ? (
         <SkeletonTodayHero />
       ) : matchupLine ? (
-        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
+        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={priority ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
       ) : null}
 
       <SwitchToFullToolsPrompt />
@@ -1236,6 +1253,8 @@ function createStyles(colors: ThemeColors) {
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  titleRow: { marginBottom: spacing.sm },
+  heroGap: { marginBottom: spacing.md },
   center: {
     flex: 1,
     alignItems: 'center',

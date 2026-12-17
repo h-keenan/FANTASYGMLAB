@@ -197,7 +197,7 @@ describe("DashboardContent", () => {
     expect(screen.queryByText(/Deadline (Wk|this week|passed)|Trade deadline/i)).not.toBeInTheDocument();
   });
 
-  it("counts each lineup problem in the Lineup row (Fix opens the planner) and puts the best move on the matchup card", async () => {
+  it("counts each lineup problem in the Lineup row (Fix opens the planner) and puts the best move in the Today hero", async () => {
     const spy = matchupMock([
       { slot: "RB", start: player("s1", "Sam Ortiz", "RB"), over: player("o1", "Jordan Reyes", "RB", "Out"), over_reason: "ruled_out", gain: 11.2, locked: false },
       { slot: "WR", start: player("s2", "Dre Kline", "WR"), over: player("o2", "Marcus Bell", "WR", "Questionable"), over_reason: null, gain: 9.8, locked: false },
@@ -218,10 +218,13 @@ describe("DashboardContent", () => {
       expect(swaps).toHaveLength(2);
       expect(screen.getByTestId("overview-lineup-panel")).toHaveTextContent("start Ortiz (+11.2)");
       expect(swaps[0]).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
-      // The matchup card's one best-move line opens the planner on the same swap.
-      const move = screen.getByTestId("today-matchup-move");
-      expect(move).toHaveTextContent("Start Ortiz over Reyes (+11.2)");
-      expect(move).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
+      // The best move is Today's hero (it moved off the matchup card): names as "J. Surname", the gain as the one big number, and its
+      // button opens the planner on the same swap.
+      const hero = screen.getByTestId("today-priority");
+      expect(hero).toHaveTextContent(/Start \w\. Ortiz over \w\. Reyes/);
+      expect(within(hero).getByTestId("today-priority-gain")).toHaveTextContent("+11.2");
+      expect(within(hero).getByTestId("hero-card-action")).toHaveAttribute("href", expect.stringContaining("plan=swap&out=o1&in=s1"));
+      expect(screen.queryByTestId("today-matchup-move")).not.toBeInTheDocument();
       expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
       const card = screen.getByTestId("today-matchup");
       expect(card).toHaveTextContent("WK 10");
@@ -357,7 +360,7 @@ describe("DashboardContent", () => {
     const hero = screen.getByTestId("today-matchup");
     expect(hero).toHaveTextContent("Example Eagles");
     expect(hero).toHaveTextContent("62% to win");
-    expect(screen.getByTestId("today-matchup-move")).toHaveTextContent("Start Taylor Exampleton over Morgan Testwell");
+    expect(screen.getByTestId("today-priority")).toHaveTextContent("Start T. Exampleton over M. Testwell");
     expect(within(screen.getByTestId("overview-lineup")).getByTestId("overview-faces").children.length).toBeGreaterThan(1);
     expect(screen.getByTestId("overview-lineup")).toHaveTextContent("starters active");
     expect(screen.getByTestId("overview-playoffs")).toHaveTextContent("3rd");

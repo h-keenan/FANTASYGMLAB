@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -7,15 +8,15 @@ import PositionBadge from './PositionBadge';
 import { Collapse } from './Presence';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { todayRoomTone } from '../lib/todayHeroView';
 import type { TodayRoomChip } from '../lib/todayView';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 
 type Tone = 'success' | 'danger' | 'warning' | 'accent' | 'muted' | 'neutral';
 
 function toneColor(tone: Tone, colors: ThemeColors): string {
-  switch (tone) {
+  switch (todayRoomTone(tone)) {
     case 'success': return colors.success;
-    case 'danger': return colors.danger;
     case 'warning': return colors.warning;
     case 'accent': return colors.accent;
     case 'muted': return colors.textTertiary;
@@ -48,8 +49,9 @@ export function TodayRooms({ chips, onOpenTrades }: { chips: TodayRoomChip[]; on
                 <View key={c.position} style={[styles.chip, { borderColor: color(c), backgroundColor: `${color(c)}1A` }]} testID={`today-room-chip-${c.position}`}>
                   <AppText style={[styles.chipText, { color: color(c) }]}>
                     {c.position}
-                    {c.mark === '!' ? ' !' : c.mark === 'check' ? ' ✓' : ''}
+                    {c.mark === '!' ? ' !' : ''}
                   </AppText>
+                  {c.mark === 'check' ? <Ionicons name="checkmark" size={12} color={color(c)} /> : null}
                 </View>
               ))}
             </View>
@@ -87,7 +89,7 @@ function createStyles(colors: ThemeColors) {
     roomsHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     roomsText: { flex: 1, minWidth: 0, gap: 4 },
     chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    chip: { minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, borderWidth: 1, justifyContent: 'center' },
+    chip: { minHeight: 24, paddingHorizontal: 8, borderRadius: radii.pill, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
     chipText: { fontSize: FS.caption, fontWeight: '800' },
     expand: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bars: { gap: spacing.sm, paddingTop: spacing.xs },
