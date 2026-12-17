@@ -69,6 +69,7 @@ import {
   toggleLeague,
 } from '../lib/connectFlow';
 import { glanceSectionState } from '../lib/leaguesGlance';
+import { glanceCache } from '../lib/glanceStore';
 import { useOrbClearance } from '../lib/orbLayout';
 import type { PortfolioStandingHandle } from '../components/PortfolioStanding';
 // Lazy: the standing section (31 KB) sits below the fold, so its module is evaluated after the first interactions.
@@ -476,6 +477,17 @@ export default function HomeScreen({ navigation, route }: Props) {
     void getLastLeague().then((last) => prefetchLastLeagueDashboard(queryClient, api.getLeagueDashboard, last?.leagueId));
   }, [isRestoring]);
 
+  // Premium launch warm-up for "All leagues at a glance": restore the saved copy and start the (slow) server read, but only
+  // after first paint and animations have settled so it never competes with Today's own requests. The section joins it.
+  useEffect(() => {
+    if (isRestoring || glanceState !== 'active') return;
+    const task = InteractionManager.runAfterInteractions(() => {
+      void glanceCache.restore();
+      glanceCache.refresh().catch(() => undefined);
+    });
+    return () => task.cancel();
+  }, [isRestoring, glanceState]);
+
   // Skip the "pick a league" step on repeat visits, once on first load. Home
   // stays reachable afterward via the GM Orb, so this never traps anyone.
   // Exactly one saved league: jump straight into that league's Dashboard
@@ -640,7 +652,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             </View>
 
             {glanceState === 'active' ? (
-              <LeaguesGlanceSection state="active" reloadToken={glanceReloadToken} />
+              <LeaguesGlanceSection state="active" reloadToken={glanceReloadToken} savedLeagueCount={leagues?.length ?? 0} />
             ) : null}
 
             <View style={styles.sectionHeader}>

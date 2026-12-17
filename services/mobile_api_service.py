@@ -15042,20 +15042,43 @@ def _build_league_glance_row(
     # whichever Sleeper account was linked most recently.
     row_sleeper_username = str(row.get("sleeper_username") or "") or sleeper_username
 
+    # Per-league timing for the box logs (league id and milliseconds only, no tokens or user data). A cache hit never
+    # runs _compute, so an empty `sub_ms` means the row came from the SWR cache.
+    sub_ms: dict[str, int] = {}
+    started = time.monotonic()
+
     def _compute() -> dict[str, Any]:
+        t0 = time.monotonic()
         team_stance_value = _fetch_team_stance(config, user_id, access_token, league_id)
+        sub_ms["team_stance"] = int((time.monotonic() - t0) * 1000)
+        t0 = time.monotonic()
         gm_target_ids, gm_untouchable_ids = _fetch_gm_target_player_ids(
             config, user_id, access_token, league_id
         )
-        return league_glance.build_league_glance(
-            league_id=league_id,
-            lens=lens,
-            sleeper_username=row_sleeper_username,
-            players_db_path=PLAYERS_DB_PATH,
-            news_pool=news_pool_loader(),
-            team_stance_value=team_stance_value,
-            gm_target_player_ids=gm_target_ids,
-            gm_untouchable_player_ids=gm_untouchable_ids,
+        sub_ms["gm_targets"] = int((time.monotonic() - t0) * 1000)
+        t0 = time.monotonic()
+        try:
+            return league_glance.build_league_glance(
+                league_id=league_id,
+                lens=lens,
+                sleeper_username=row_sleeper_username,
+                players_db_path=PLAYERS_DB_PATH,
+                news_pool=news_pool_loader(),
+                team_stance_value=team_stance_value,
+                gm_target_player_ids=gm_target_ids,
+                gm_untouchable_player_ids=gm_untouchable_ids,
+            )
+        finally:
+            sub_ms["build_glance"] = int((time.monotonic() - t0) * 1000)
+
+    def _log_timing(outcome: str) -> None:
+        logger.info(
+            "leagues_glance league=%s outcome=%s cache=%s total_ms=%d sub_ms=%s",
+            league_id,
+            outcome,
+            "miss" if sub_ms else "hit",
+            int((time.monotonic() - started) * 1000),
+            sub_ms or "-",
         )
 
     try:
@@ -15072,7 +15095,9 @@ def _build_league_glance_row(
             compute=_compute,
         )
     except Exception:
+        _log_timing("error")
         return {"status": "failed", "league_id": league_id, "league_name": league_name, "reason": "unavailable"}
+    _log_timing("ok")
 
     if not glance.get("ok"):
         reason = glance.get("reason") or "unavailable"
@@ -15171,6 +15196,7 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
 
     sleeper_username = str(profile.get("sleeper_username") or "")
     results: list[dict[str, Any]] = []
+    fanout_started = time.monotonic()
     if saved_rows:
         worker = functools.partial(
             _build_league_glance_row, config, user_id, access_token, lens, sleeper_username, _news_pool_loader
@@ -15213,6 +15239,12 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
                     )
         finally:
             executor.shutdown(wait=False)
+    logger.info(
+        "leagues_glance_request leagues=%d fanout_ms=%d timed_out=%d",
+        len(saved_rows or []),
+        int((time.monotonic() - fanout_started) * 1000),
+        sum(1 for r in results if r.get("reason") == "timed_out"),
+    )
 
     leagues: list[dict[str, Any]] = []
     failed_leagues: list[dict[str, Any]] = []
