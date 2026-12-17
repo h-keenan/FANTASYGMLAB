@@ -30,7 +30,7 @@ describe("shared trade value bands (generated from modules/trade_value_bands.py)
     expect(fairnessBandColor("Favorable")).toBe("var(--color-success)");
     expect(fairnessBandColor("Fair")).toBe("var(--color-text-secondary)");
     expect(fairnessBandColor("Slight Overpay")).toBe("var(--color-warning)");
-    expect(fairnessBandColor("Major Overpay")).toBe("var(--color-danger)");
+    expect(fairnessBandColor("Major Overpay")).toBe("var(--color-warning)");
     expect(fairnessBandColor("nonsense")).toBe("var(--color-text-secondary)");
     for (const band of TRADE_VALUE_BANDS) expect(badgeTone(band.badge)).toBe(band.color_token);
   });

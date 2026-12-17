@@ -37,6 +37,8 @@ const TEMPLATE_FILES = [
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
 export const RAW_ALLOWLIST = {
+  "web-next/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
+  "mobile/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
   "web-next/src/components/ui/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "mobile/src/components/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",
   "web-next/src/components/player/PlayerHeroPanel.tsx": "the hero of the player's own page (public SEO page and in-app profile): the photo and name ARE the page, there is no other player sheet to open",

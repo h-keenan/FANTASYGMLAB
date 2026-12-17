@@ -14,9 +14,11 @@ import ErrorState from '../components/ErrorState';
 import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
-import SegmentedTabBar from '../components/SegmentedTabBar';
+import SegmentedControl from '../components/SegmentedControl';
+import TradeHeroCard from '../components/TradeHeroCard';
+import { LargeTitle, SectionTitle } from '../components/TitleKit';
+import { TRADE_HUB_COPY } from '../lib/tradeHeroView';
 import TeamAvatar from '../components/TeamAvatar';
-import SectionHeading from '../components/SectionHeading';
 import InfoMark, { type InfoMarkLegendItem } from '../components/InfoMark';
 import FreeLimitNote from '../components/FreeLimitNote';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
@@ -33,7 +35,6 @@ import TradeSharePreviewModal from '../components/TradeSharePreviewModal';
 import TradeValueBar from '../components/TradeValueBar';
 import TradeValueHero from '../components/TradeValueHero';
 import ValueSignalsCard from '../components/ValueSignalsCard';
-import { Hero } from '../components/ModuleTemplates';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type AllTradesEntitlement,
@@ -49,7 +50,6 @@ import {
   type ValuationLens,
 } from '../lib/api';
 import { api } from '../lib/api';
-import { formatTradeGain } from '../lib/liveDraft';
 import { trackUse } from '../lib/analytics';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { adsAvailable, showRewardedAd } from '../lib/ads';
@@ -290,10 +290,12 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
         (!positionFilter || ideaPositions(idea).includes(positionFilter)),
     );
   }, [ideas, impactFilter, positionFilter]);
+  // The top visible idea is the hero; the list holds the rest under "More ideas".
+  const heroIdea = isForYou && !activeLoading && !activeError && !notReadyReason ? filteredIdeas?.[0] ?? null : null;
   const activeData = isForYou
     ? activeLoading || activeError || notReadyReason
       ? []
-      : filteredIdeas ?? []
+      : (filteredIdeas ?? []).slice(heroIdea ? 1 : 0)
     : allTradesIdeas;
   const impactFilterActiveWithNoResults = Boolean(
     isForYou && (impactFilter || positionFilter) && ideas && ideas.length > 0 && filteredIdeas && filteredIdeas.length === 0,
@@ -310,19 +312,22 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       ListHeaderComponent={
         <View>
           <View style={styles.viewModeRow}>
-            <SegmentedTabBar<'for_you' | 'all_trades'>
+            <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+            <View style={styles.viewModeSwitch}>
+            <SegmentedControl<'for_you' | 'all_trades'>
               options={[
-                { key: 'for_you', label: 'For You', glyph: 'suggested' as const },
-                { key: 'all_trades', label: 'All Trades', glyph: 'feed' as const },
+                { key: 'for_you', label: TRADE_HUB_COPY.forYou },
+                { key: 'all_trades', label: TRADE_HUB_COPY.allTrades },
               ]}
               active={viewMode}
               onChange={(key) => (key === 'for_you' ? setViewMode('for_you') : onSelectAllTrades())}
             />
+            </View>
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
-          <SectionHeading
-            title={isForYou ? 'Your trade ideas' : 'All trades'}
-            info={
+          {heroIdea && activeData.length === 0 ? null : (
+          <SectionTitle
+            right={
               <InfoMark
                 label={isForYou ? 'your trade ideas' : 'all trades'}
                 lines={[
@@ -334,7 +339,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
                 legend={isForYou ? impactLegend(colors) : undefined}
               />
             }
-          />
+          >
+            {isForYou ? (heroIdea ? TRADE_HUB_COPY.moreIdeas : 'Your trade ideas') : TRADE_HUB_COPY.allTrades}
+          </SectionTitle>
+          )}
           {isForYou && !activeLoading && !activeError && !notReadyReason && entitlement ? (
             <FreeLimitNote
               kind="window"
@@ -345,14 +353,8 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               isPremium={entitlement.is_premium}
             />
           ) : null}
-          {isForYou && !activeLoading && !activeError && !notReadyReason && ideas && ideas.length > 0 ? (
-            <Hero
-              label="Trade ideas"
-              value={String(ideas.length)}
-              context={`Top: ${ideas[0].partner_team_name} · ${formatTradeGain(ideas[0].trade_gain)}`}
-              tone="action"
-              testID="trade-hub-hero"
-            />
+          {heroIdea ? (
+            <TradeHeroCard key={heroIdea.partner_team_name} idea={heroIdea} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
           ) : null}
           {isForYou && !activeLoading && !activeError && !notReadyReason && ideas ? (
             <IdeaSummaryRow
@@ -413,7 +415,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
         <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
       )}
       ListEmptyComponent={
-        !activeLoading && !activeError && !showNotReady && !(isForYou && hold && (ideas?.length ?? 0) === 0) ? (
+        !activeLoading && !activeError && !showNotReady && !heroIdea && !(isForYou && hold && (ideas?.length ?? 0) === 0) ? (
           impactFilterActiveWithNoResults ? (
             <EmptyState
               icon="filter-outline"
@@ -738,7 +740,8 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
-  viewModeRow: { marginBottom: spacing.md },
+  viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
+  viewModeSwitch: { width: 216 },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },
   loading: { marginVertical: spacing.xl },
   skeletonWrap: { marginTop: spacing.sm },

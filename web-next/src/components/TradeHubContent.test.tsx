@@ -86,6 +86,11 @@ function openIdeaCards() {
   }
 }
 
+/** The top idea is the hero; "Details" opens its full card in place. */
+function openHeroDetails() {
+  fireEvent.click(screen.getByRole("button", { name: "Details" }));
+}
+
 describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)", () => {
   it("labels the page with its age when the API served last-known provider data", () => {
     const stale = new Date(Date.now() - 20 * 60_000).toISOString();
@@ -104,9 +109,9 @@ describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)"
     });
     vi.mocked(api.getAllTrades).mockResolvedValueOnce(page(1, true, 2)).mockResolvedValueOnce(page(2, true, 0));
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} lens="Dynasty" />);
-    expect(screen.getByRole("tab", { name: /For You/ })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tab", { name: /For you/ })).toHaveAttribute("aria-selected", "true");
     expect(api.getAllTrades).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("tab", { name: /All Trades/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /All trades/ }));
     await waitFor(() => expect(screen.getByTestId("all-trades")).toBeInTheDocument());
     expect(screen.getByText("Team 1")).toBeInTheDocument();
     expect(screen.queryByTestId("trade-hub-hero")).toBeNull();
@@ -116,7 +121,7 @@ describe("TradeHubContent For You / All Trades tabs (the app's Trade Hub views)"
     expect(vi.mocked(api.getAllTrades).mock.calls[1][1]).toMatchObject({ cursor: 1, shownCount: 1 });
     expect(screen.getByTestId("all-trades-gate")).toHaveTextContent("Free shows 3 ideas across All Trades");
     expect(screen.queryByRole("button", { name: "Load more teams" })).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: /For You/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /For you/ }));
     expect(screen.getByTestId("trade-hub-hero")).toBeInTheDocument();
   });
 });
@@ -133,16 +138,22 @@ describe("TradeHubContent", () => {
   it("renders a trade idea card with partner, fairness pill, value edge, and give/get assets", () => {
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
 
-    expect(screen.getByRole("heading", { name: "Trade Hub" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Trade hub" })).toBeInTheDocument();
+    expect(screen.getByTestId("trade-hero-give")).toBeInTheDocument();
+    expect(screen.getByTestId("trade-hero-get")).toBeInTheDocument();
+    expect(screen.getByTestId("trade-hero-edge")).toHaveTextContent("+800");
     expect(screen.getByText("Rival GM")).toBeInTheDocument();
+    openHeroDetails();
     // Always-visible card: balance in the title, compact player cards for both sides, fairness meter, confidence.
     expect(screen.getByTestId("trade-idea-card")).toHaveTextContent("+800");
     expect(screen.getAllByTestId("compact-player-card").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByTestId("fairness-meter")).toHaveTextContent("You win by ~");
     openIdeaCards();
-    expect(screen.getAllByText("Favorable").length).toBe(1);
-    expect(screen.getByText("My Running Back")).toBeInTheDocument();
-    expect(screen.getByText("Opp Wide Receiver")).toBeInTheDocument();
+    // The hero tag and the opened card's fairness badge.
+    expect(screen.getAllByText("Favorable").length).toBe(2);
+    // Each name appears on the hero and on the opened card.
+    expect(screen.getAllByText("My Running Back")).toHaveLength(2);
+    expect(screen.getAllByText("Opp Wide Receiver")).toHaveLength(2);
     // Circular OVR gauge renders the real rating.
     expect(screen.getAllByText("88").length).toBeGreaterThan(0);
   });
@@ -150,7 +161,7 @@ describe("TradeHubContent", () => {
   it("shows low confidence in the collapsed summary and the full note once opened", () => {
     const lowConfidence: TradeHubResponse = { ...RESPONSE, ideas: [idea({ confidence_label: "Low" })] };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={lowConfidence} />);
-
+    openHeroDetails();
     expect(screen.getByText("Low confidence")).toBeInTheDocument();
     openIdeaCards();
     expect(screen.getByText("More dependent on partner preference and market fit.")).toBeInTheDocument();
@@ -160,6 +171,7 @@ describe("TradeHubContent", () => {
   it("reveals the full rationale and confidence/realism meters only after the idea is opened", () => {
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
 
+    openHeroDetails();
     expect(screen.queryByRole("img", { name: "Confidence: High" })).not.toBeInTheDocument();
     openIdeaCards();
     expect(screen.getByRole("img", { name: "Confidence: High" })).toBeInTheDocument();
@@ -316,5 +328,36 @@ describe("TradeHubContent trade deadline", () => {
     const passed: TradeHubResponse = { ...RESPONSE, ideas: [], reason: "trade_deadline_passed" };
     render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={passed} />);
     expect(screen.getByText("Trade deadline has passed; trades reopen after the season.")).toBeInTheDocument();
+  });
+});
+
+describe("TradeHubContent hero", () => {
+  const LONG =
+    "Their team is rebuilding and needs a young RB. You have WR depth and need a starter at RB, which makes this a fit for both sides and keeps your window open for the next two seasons without giving up a pick.";
+
+  it("shows the whole rationale, never clipped or ellipsized", () => {
+    const data: TradeHubResponse = { ...RESPONSE, ideas: [idea({ rationale: LONG })] };
+    render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={data} />);
+    const why = screen.getByTestId("trade-hero-why");
+    expect(why).toHaveTextContent(LONG);
+    expect(why.className).not.toMatch(/clamp|truncate/);
+    expect(why.textContent).not.toMatch(/\.\.\.|…/);
+  });
+
+  it("draws a favourable edge green and an unfavourable one amber, never red", () => {
+    const { unmount } = render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={RESPONSE} />);
+    expect(screen.getByTestId("trade-hero-edge")).toHaveStyle({ color: "var(--color-success)" });
+    unmount();
+    const bad: TradeHubResponse = { ...RESPONSE, ideas: [idea({ trade_gain: -400, value_edge_band: "Major Overpay" })] };
+    render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={bad} />);
+    expect(screen.getByTestId("trade-hero-edge")).toHaveStyle({ color: "var(--color-warning)" });
+    expect(screen.getByTestId("trade-hero-edge")).toHaveTextContent("-400");
+  });
+
+  it("puts the rest of the ideas under a More ideas heading", () => {
+    const two: TradeHubResponse = { ...RESPONSE, ideas: [idea({}), idea({ partner_team_name: "Other GM" })] };
+    render(<TradeHubContent leagueId="123" leagueName="Dynasty Overlords" data={two} />);
+    expect(screen.getByRole("heading", { name: "More ideas" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("trade-idea-card")).toHaveLength(1);
   });
 });

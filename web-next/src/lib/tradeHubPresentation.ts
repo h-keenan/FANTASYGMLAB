@@ -36,7 +36,7 @@ export const LEVEL_SEGMENTS = { high: 3, medium: 2, low: 1 } as const;
 /** Semantic meter color for a confidence/realism level. */
 export function levelColor(level: "high" | "medium" | "low"): string {
   if (level === "high") return "var(--color-success)";
-  if (level === "low") return "var(--color-danger)";
+  // Amber is the floor of every status colour: a low level is amber, never red.
   return "var(--color-warning)";
 }
 
@@ -50,7 +50,8 @@ const TONE_CSS_VAR: Record<ValueTone, string> = {
   success: "var(--color-success)",
   neutral: "var(--color-text-secondary)",
   warning: "var(--color-warning)",
-  danger: "var(--color-danger)",
+  // Never red: an unfavourable band (Major Overpay) is amber, the floor.
+  danger: "var(--color-warning)",
 };
 
 /** Badge word -> color via the shared band table (tradeValueBands.generated.ts),

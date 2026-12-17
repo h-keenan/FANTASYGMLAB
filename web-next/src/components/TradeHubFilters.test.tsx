@@ -87,18 +87,22 @@ describe("TradeHubContent filtering and states", () => {
   it("tags cards from engine category and impact tag, and filters by chip and position", () => {
     render(<TradeHubContent leagueId="1" leagueName="L" data={DATA} />);
     // Idea cards are CompactModules: partner + summary collapsed, tags / package / share inside once opened.
+    // The top idea is the hero; Details opens its full card in place.
+    fireEvent.click(screen.getByRole("button", { name: "Details" }));
     for (const card of screen.getAllByTestId("trade-idea-card")) fireEvent.click(card.querySelector("button[aria-expanded=false]")!);
     expect(screen.getByText("Headline Recommendation")).toBeInTheDocument();
     expect(screen.getByText("Age Optimization")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Share Trade" })).toHaveLength(3);
+    // The hero's share button plus the three opened cards.
+    expect(screen.getAllByRole("button", { name: "Share Trade" })).toHaveLength(4);
 
     fireEvent.click(screen.getByRole("button", { name: "Buy Low (1)" }));
-    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    // Alpha is the hero and, with Details open, also a card.
+    expect(screen.getAllByText("Alpha").length).toBeGreaterThan(0);
     expect(screen.queryByText("Bravo")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "All (3)" }));
     fireEvent.click(screen.getByRole("button", { name: "Position QB" }));
-    expect(screen.getByText("Charlie")).toBeInTheDocument();
+    expect(screen.getAllByText("Charlie").length).toBeGreaterThan(0);
     expect(screen.queryByText("Alpha")).not.toBeInTheDocument();
   });
 

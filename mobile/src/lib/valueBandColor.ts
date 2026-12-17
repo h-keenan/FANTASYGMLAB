@@ -10,7 +10,8 @@ export function valueEdgeBandColor(colors: ThemeColors, band: string | null | un
     case 'warning':
       return colors.warning;
     case 'danger':
-      return colors.danger;
+      // Never red: an unfavourable band is amber, the floor.
+      return colors.warning;
     default:
       return colors.textSecondary;
   }
