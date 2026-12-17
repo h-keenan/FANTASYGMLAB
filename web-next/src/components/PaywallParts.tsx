@@ -4,10 +4,13 @@ import Link from "next/link";
 
 import { PremiumComparison } from "@/components/PremiumComparison";
 import { ToneBadge } from "@/components/ToneBadge";
+import { PhotoRow } from "@/components/ui/PhotoRow";
 import type { BillingPlan } from "@/lib/api";
 import {
   PAYWALL_BEST_VALUE,
   PAYWALL_COMPARISON_TITLE,
+  PAYWALL_PREVIEW_NOTE,
+  PAYWALL_PREVIEW_SAMPLES,
   PAYWALL_PREVIEW_TITLE,
   annualSavingsPercent,
   perMonthEquivalent,
@@ -16,55 +19,65 @@ import {
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
 
 /**
- * Hero product preview: a glass "what Pro unlocks" card built from the server's
- * own Today / Trade Hub / Waiver rows (Free limit on the left, Pro on the right),
- * so it shows the real product gap and never an invented number.
+ * Hero product preview: photo-led rows built from the server's own Today / Trade Hub / Waiver rows (Free limit under
+ * the line, Pro on the right), so it shows the real product gap and never an invented number. The players are sample
+ * placeholders (PAYWALL_PREVIEW_SAMPLES), labeled as such.
  */
 export function ProPreview({ rows }: { rows: PremiumComparisonRow[] }) {
   const items = proPreviewRows(rows);
   if (items.length === 0) return null;
   return (
-    <div
-      className="glass-surface p-4 flex flex-col gap-2"
-      data-testid="pro-preview"
-      style={{ borderColor: "color-mix(in srgb, var(--color-premium) 45%, transparent)" }}
-    >
-      <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>
-        {PAYWALL_PREVIEW_TITLE}
-      </span>
-      <ul className="flex flex-col gap-2 m-0 p-0" style={{ listStyle: "none" }}>
-        {items.map((row) => (
-          <li
-            key={row.key}
-            className="flex items-center justify-between gap-3 px-3 py-2"
-            style={{
-              background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)",
-              border: "1px solid var(--color-border)",
-              borderRadius: "var(--radius-md, 14px)",
-            }}
-          >
-            <span className="flex flex-col min-w-0">
-              <span className="text-sm font-bold">{row.label}</span>
-              <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                Free: {row.free}
-              </span>
-            </span>
-            <span className="text-sm font-extrabold text-right" style={{ color: "var(--color-premium)" }}>
-              {row.pro}
-            </span>
-          </li>
-        ))}
+    <div className="flex flex-col gap-2" data-testid="pro-preview">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-title-sm font-bold m-0" style={{ color: "var(--color-text-primary)" }}>
+          {PAYWALL_PREVIEW_TITLE}
+        </h2>
+        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+          Free, then Pro
+        </span>
+      </div>
+      <ul className="glass-surface flex flex-col m-0 px-4 py-0" style={{ listStyle: "none" }}>
+        {items.map((row, i) => {
+          const sample = PAYWALL_PREVIEW_SAMPLES[row.key];
+          const [first, second] = sample?.photos ?? [];
+          return (
+            <li key={row.key}>
+              <PhotoRow
+                title={row.label}
+                sub={sample?.sub}
+                subSecondary={`Free: ${row.free}`}
+                photo={first ? { playerId: null, name: first.name, position: first.position } : undefined}
+                extraPhoto={second ? { playerId: null, name: second.name, position: second.position } : undefined}
+                trailingTag={{ label: row.pro, tone: "accent" }}
+                last={i === items.length - 1}
+              />
+            </li>
+          );
+        })}
       </ul>
+      <p className="text-caption m-0" style={{ color: "var(--color-text-secondary)" }}>
+        {PAYWALL_PREVIEW_NOTE}
+      </p>
     </div>
   );
 }
 
-/** The full Free-vs-Pro table, always visible (a glass card, Pro column in gold). */
+/** The full Free-vs-Pro table, folded behind one "Compare plans" tap row (still in the DOM; a native details element). */
 export function ComparisonCard({ rows }: { rows: PremiumComparisonRow[] }) {
   return (
-    <section className="glass-surface p-4 flex flex-col gap-2 max-lg:order-last" aria-label={PAYWALL_COMPARISON_TITLE} data-testid="pro-comparison">
-      <h2 className="text-base font-bold m-0">Free vs Pro</h2>
-      <PremiumComparison rows={rows} />
+    <section className="max-lg:order-last" aria-label={PAYWALL_COMPARISON_TITLE} data-testid="pro-comparison">
+      <details className="glass-surface compare-details">
+        <summary className="compare-summary flex items-center justify-between gap-3 p-4 text-title-sm font-bold" style={{ minHeight: "var(--touch-target-min)", cursor: "pointer" }}>
+          {PAYWALL_COMPARISON_TITLE}
+          <svg className="compare-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </summary>
+        <div className="flex flex-col gap-2 px-4 pb-4">
+          <h2 className="text-base font-bold m-0">Free vs Pro</h2>
+          <PremiumComparison rows={rows} />
+        </div>
+      </details>
     </section>
   );
 }
@@ -129,7 +142,7 @@ export function PlanOption({
         )}
       </span>
       <span className="flex flex-col items-end shrink-0">
-        <span className="text-base font-extrabold" style={{ color: "var(--color-premium)" }}>
+        <span className="text-base font-extrabold" style={{ color: "var(--color-success)" }}>
           {plan.price}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>

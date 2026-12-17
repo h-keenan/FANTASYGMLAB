@@ -23,7 +23,6 @@ export const LAYOUT_TRANSITION_ALLOW = [
   { file: "web-next/src/app/globals.css", needle: ".pqv-avatar-glow", why: "PQV header collapses on sheet snap (layout is the point)" },
   { file: "web-next/src/app/globals.css", needle: ".pqv-peek-fold", why: "PQV peek fold collapse" },
   { file: "web-next/src/app/globals.css", needle: ".pqv-modal {", why: "PQV sheet height snap" },
-  { file: "web-next/src/app/globals.css", needle: "transition: width 0.2s, background 0.2s", why: "6px to 20px active dot; tiny, one element" },
   { file: "web-next/src/app/globals.css", needle: "transition: left 200ms ease, bottom 200ms ease", why: "percentile explorer markers reposition on data change" },
   { file: "web-next/src/app/globals.css", needle: "transition: transform 180ms ease, width 180ms ease", why: "PillRow underline (legacy copy; owned by the PillRow work)" },
   { file: "web-next/src/components/ui/ui.css", needle: "width 180ms var(--ease-out, ease-out)", why: "PillRow active underline (owned by the PillRow work; migrate to transform there)" },

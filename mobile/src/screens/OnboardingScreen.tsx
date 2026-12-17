@@ -24,9 +24,12 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import AppText from '../components/AppText';
 import Button from '../components/Button';
 import GlassPanel from '../components/GlassPanel';
+import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
+import PhotoRow from '../components/PhotoRow';
 import OnboardingAurora from '../components/OnboardingAurora';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
+import { Ionicons } from '@expo/vector-icons';
 import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -53,11 +56,15 @@ import {
   SPORT_SOON,
   bucketForPath,
   continueWithTeamLabel,
-  eyebrowFor,
+  featureAnchor,
+  findTeam,
   levelForPath,
   rolesBody,
+  stepAnchor,
   stepIndexFor,
   stepsForPath,
+  type FeatureKey,
+  type LevelChoiceIcon,
   type OnboardingPath,
   type LandingVisualKey,
   type OnboardingStepKey,
@@ -86,28 +93,27 @@ const LANDING_VISUALS: Record<LandingVisualKey, number> = {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
-// The replay tour (More > "Replay the tour") is one swipeable slide per feature: a real screenshot in a phone frame
-// with a one-line benefit. Screenshots are captured from the real web UI against a generic sample league (no real
-// users' data), mirrored in web-next/public/onboarding. Keep this list and its copy in lockstep with web-next's
-// onboardingFeatures.ts ONBOARDING_FEATURES.
+// The replay tour (More > "Replay the tour") is one swipeable slide per feature: a one-line benefit over a live
+// example card (shared HeroCard and PhotoRow filled from FEATURE_SAMPLES in lib/onboardingFlow.ts, labeled as sample
+// data). Keep this list and its copy in lockstep with web-next's onboardingFeatures.ts ONBOARDING_FEATURES.
 //
 // The first-run flow is NOT this list: it is the swipeable cards defined in lib/onboardingFlow.ts, byte-identical on
 // web (scripts/check_lib_twins.mjs fails when they differ).
 const FEATURES = [
-  { key: 'gameplan', title: 'Today', benefit: 'One clear top priority every time you open the app.', image: require('../../assets/onboarding/onboarding-gameplan.webp') },
-  { key: 'tradehub', title: 'Trade Hub', benefit: 'Trade ideas your league partners would actually accept.', image: require('../../assets/onboarding/onboarding-tradehub.webp') },
-  { key: 'matchup', title: 'Matchup', benefit: 'Win odds for your week, before kickoff.', image: require('../../assets/onboarding/onboarding-matchup.webp') },
-  { key: 'planner', title: 'Lineup Planner', benefit: 'See what a swap does to your win odds.', image: require('../../assets/onboarding/onboarding-planner.webp') },
-  { key: 'pqv', title: 'Player Quick View', benefit: 'Value, usage, and fit for any player in one tap.', image: require('../../assets/onboarding/onboarding-pqv.webp') },
-  { key: 'playoff', title: 'Playoff Odds', benefit: 'Simulated playoff odds for every team in your league.', image: require('../../assets/onboarding/onboarding-playoff.webp') },
-  { key: 'tendencies', title: 'Manager Tendencies', benefit: 'Know how each manager trades before you pitch.', image: require('../../assets/onboarding/onboarding-tendencies.webp') },
-  { key: 'waivers', title: 'Waivers', benefit: 'Priority Adds ranked for your roster. Pro adds FAAB bid ranges.', image: require('../../assets/onboarding/onboarding-waivers.webp') },
+  { key: 'gameplan', title: 'Today', benefit: 'One clear top priority every time you open the app.' },
+  { key: 'tradehub', title: 'Trade Hub', benefit: 'Trade ideas your league partners would actually accept.' },
+  { key: 'matchup', title: 'Matchup', benefit: 'Win odds for your week, before kickoff.' },
+  { key: 'planner', title: 'Lineup Planner', benefit: 'See what a swap does to your win odds.' },
+  { key: 'pqv', title: 'Player Quick View', benefit: 'Value, usage, and fit for any player in one tap.' },
+  { key: 'playoff', title: 'Playoff Odds', benefit: 'Simulated playoff odds for every team in your league.' },
+  { key: 'tendencies', title: 'Manager Tendencies', benefit: 'Know how each manager trades before you pitch.' },
+  { key: 'waivers', title: 'Waivers', benefit: 'Priority Adds ranked for your roster. Pro adds FAAB bid ranges.' },
 ] as const;
 
-type StepKey = OnboardingStepKey | (typeof FEATURES)[number]['key'];
+type StepKey = OnboardingStepKey | FeatureKey;
+const CHOICE_ICONS: Record<LevelChoiceIcon, React.ComponentProps<typeof Ionicons>['name']> = { sprout: 'leaf-outline', people: 'people-outline' };
 // fantasygmlab://try/start-sit opens the no-account Sample league (lib/tryDeepLink.ts).
 const SAMPLE_APP_URL = 'fantasygmlab://try/start-sit';
-const PHONE_ASPECT = 600 / 1298;
 
 // Web parity (globals.css onboarding-slide-next/back): --motion-base (240ms) ease-out,
 // opacity 0 -> 1 and a 24px horizontal nudge toward the final position.
@@ -135,7 +141,7 @@ function SlideIn({ active, direction, children }: { active: boolean; direction: 
   }));
   return <Animated.View style={[styles_slideFill, style]}>{children}</Animated.View>;
 }
-const styles_slideFill = { alignItems: 'center' as const, alignSelf: 'stretch' as const };
+const styles_slideFill = { alignItems: 'stretch' as const, alignSelf: 'stretch' as const };
 
 // "Signal" stagger (web parity: .onboarding-slide > * rise, 70ms apart):
 // each child of the active step fades up 14px, one after another. Opacity and
@@ -178,25 +184,6 @@ function staggered(node: React.ReactNode, active: boolean): React.ReactNode {
   ));
 }
 
-// web: .onboarding-dot transition width/background 0.2s; active = 20px accent.
-function ProgressDot({ active, color, activeColor }: { active: boolean; color: string; activeColor: string }) {
-  const reduceMotion = useReducedMotion();
-  const w = useSharedValue(active ? 20 : 7);
-  useEffect(() => {
-    w.value = reduceMotion ? (active ? 20 : 7) : withTiming(active ? 20 : 7, { duration: 200 });
-  }, [active, reduceMotion, w]);
-  const style = useAnimatedStyle(() => ({ width: w.value }));
-  return (
-    <Animated.View
-      style={[
-        { height: 7, borderRadius: 999, backgroundColor: active ? activeColor : color },
-        active ? { shadowColor: activeColor, shadowOpacity: 0.9, shadowRadius: 6, shadowOffset: { width: 0, height: 0 } } : null,
-        style,
-      ]}
-    />
-  );
-}
-
 /**
  * First-run swipeable cards, shown once after sign-in (gated by OnboardingContext) and replayable from More > "Replay
  * the tour" (the feature tour). Steps and copy live in lib/onboardingFlow.ts (shared byte-for-byte with web).
@@ -214,9 +201,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
-  // Replay phone frame fills most of the slide but leaves room for the header, eyebrow, benefit and footer.
-  const phoneHeight = Math.max(240, Math.min(height * 0.56, 460));
+  const { width } = useWindowDimensions();
   const { completeOnboarding, completeOnboardingViaGetStarted } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   const scrollRef = useRef<ScrollView>(null);
@@ -318,6 +303,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   const teamTile = (width - spacing.xl * 2 - spacing.xs * 3) / 4;
+  const chosenTeam = findTeam(team);
+  const chosenLogo = chosenTeam && !failedLogos.includes(chosenTeam.code) ? teamLogoUrl(chosenTeam.code) : null;
 
   const pointRow = (mark: string, title: string, body: string, dim = false) => (
     <GlassPanel key={title} style={dim ? [styles.pointRow, styles.dim] : styles.pointRow}>
@@ -336,16 +323,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     if (feature) {
       return (
         <>
-          <AppText style={styles.eyebrow}>{feature.title}</AppText>
-          <View style={[styles.phoneFrame, { height: phoneHeight, width: phoneHeight * PHONE_ASPECT }]}>
-            <Image
-              source={feature.image}
-              style={styles.phoneImage}
-              resizeMode="cover"
-              accessibilityLabel={`${feature.title} screen, shown with sample league data`}
-            />
-          </View>
-          <AppText style={styles.benefit}>{feature.benefit}</AppText>
+          <AppText style={styles.headline} accessibilityRole="header">
+            {feature.benefit}
+          </AppText>
+          <OnboardingFeatureCard featureKey={feature.key} />
         </>
       );
     }
@@ -353,8 +334,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     const card = ONBOARDING_CARDS[k];
     const header = (
       <>
-        <AppText style={styles.eyebrow}>{eyebrowFor(k)}</AppText>
-        <AppText style={styles.headlineSm} accessibilityRole="header">
+        <AppText style={styles.headline} accessibilityRole="header">
           {card.title}
         </AppText>
         <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
@@ -387,8 +367,20 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                     accessibilityLabel={choice.title}
                   >
                     <GlassPanel style={selected ? [styles.pickCard, styles.pickCardSelected] : styles.pickCard}>
-                      <AppText style={styles.rowTitle}>{choice.title}</AppText>
-                      <AppText style={styles.rowBody}>{choice.body}</AppText>
+                      <View style={styles.pickRow}>
+                        <View style={styles.pickIcon}>
+                          <Ionicons name={CHOICE_ICONS[choice.icon]} size={22} color={colors.accent} />
+                        </View>
+                        <View style={styles.pointText}>
+                          <AppText style={styles.rowTitle}>{choice.title}</AppText>
+                          <AppText style={styles.rowBody}>{choice.body}</AppText>
+                        </View>
+                        <Ionicons
+                          name={selected ? 'radio-button-on' : 'radio-button-off'}
+                          size={22}
+                          color={selected ? colors.accent : colors.textTertiary}
+                        />
+                      </View>
                     </GlassPanel>
                   </PressableScale>
                 );
@@ -435,10 +427,33 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                       </View>
                     )}
                     <AppText style={styles.teamCode}>{t.code}</AppText>
+                    {selected ? (
+                      <View style={styles.teamCheck}>
+                        <Ionicons name="checkmark" size={12} color={colors.onAccent} />
+                      </View>
+                    ) : null}
                   </PressableScale>
                 );
               })}
             </View>
+            {chosenTeam ? (
+              <View style={styles.teamConfirm} testID="onboarding-team-confirm">
+                <PhotoRow
+                  last
+                  leading={
+                    chosenLogo ? (
+                      <Image source={{ uri: chosenLogo }} style={styles.teamLogo} resizeMode="contain" />
+                    ) : (
+                      <View style={styles.teamFallback}>
+                        <AppText style={styles.teamFallbackText}>{chosenTeam.code}</AppText>
+                      </View>
+                    )
+                  }
+                  title={chosenTeam.name}
+                  sub="Your starting team"
+                />
+              </View>
+            ) : null}
           </>
         );
       case 'roles':
@@ -527,11 +542,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     <View style={styles.root}>
       <OnboardingAurora cyan={colors.accent} violet={colors.violet} />
       <View style={[styles.topRow, { paddingTop: insets.top + spacing.sm }]}>
-        <View style={styles.dotsRow} accessible accessibilityLabel={`Step ${index + 1} of ${stepKeys.length}`}>
-          {stepKeys.map((key, i) => (
-            <ProgressDot key={key} active={i === index} color={colors.border} activeColor={colors.accent} />
-          ))}
-        </View>
+        <AppText style={styles.anchor} accessibilityRole="header">
+          {isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, stepKeys.length)}
+        </AppText>
         <PressableScale
           onPress={onSkip}
           hitSlop={12}
@@ -541,6 +554,11 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         >
           <AppText style={styles.skipText}>{SKIP_LABEL}</AppText>
         </PressableScale>
+      </View>
+      <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        {stepKeys.map((key, i) => (
+          <View key={key} style={[styles.segment, i <= index ? styles.segmentOn : null]} />
+        ))}
       </View>
 
       <ScrollView
@@ -605,59 +623,48 @@ function createStyles(colors: ThemeColors) {
       paddingBottom: spacing.xs,
       zIndex: 1,
     },
-    skipText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
-    skipHit: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
+    anchor: { fontSize: FS.body, color: colors.textSecondary },
+    skipText: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    skipHit: {
+      minHeight: 44,
+      minWidth: 44,
+      paddingHorizontal: spacing.lg,
+      borderRadius: radii.pill,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.glass,
+      borderWidth: StyleSheet.hairlineWidth * 1.5,
+      borderColor: colors.glassBorder,
+    },
+    segments: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
+    segment: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.border },
+    segmentOn: { backgroundColor: colors.accent },
     scroll: { flex: 1 },
     slide: {
       flexGrow: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
+      alignItems: 'stretch',
+      justifyContent: 'flex-start',
       paddingHorizontal: spacing.xl,
-      paddingVertical: spacing.lg,
+      paddingTop: spacing.xl,
+      paddingBottom: spacing.lg,
     },
     mark: { marginBottom: spacing.xl },
-    eyebrow: {
-      fontSize: FS.bodySm,
-      fontWeight: '700',
-      letterSpacing: 1,
-      textTransform: 'uppercase',
-      color: colors.accent,
-      marginBottom: spacing.sm,
-      textAlign: 'center',
-    },
     headline: {
-      ...typography.title,
+      fontSize: FS.display,
+      lineHeight: 40,
+      fontWeight: '800',
+      letterSpacing: -0.5,
       color: colors.textPrimary,
-      textAlign: 'center',
       marginBottom: spacing.md,
     },
     headlineAccent: { color: colors.accent, fontWeight: '800' },
-    headlineSm: {
-      ...typography.title,
-      fontWeight: '800',
-      letterSpacing: -0.3,
-      fontSize: FS.headline,
-      lineHeight: 29,
-      color: colors.textPrimary,
-      textAlign: 'center',
-      marginBottom: spacing.md,
-    },
     body: {
       ...typography.body,
+      fontSize: FS.bodyLg,
       color: colors.textSecondary,
-      textAlign: 'center',
-      lineHeight: 22,
-      maxWidth: 340,
+      lineHeight: 24,
     },
     cards: { alignSelf: 'stretch', gap: spacing.sm, marginTop: spacing.md },
-    phoneFrame: {
-      marginTop: spacing.sm,
-      borderWidth: 5,
-      borderColor: colors.borderStrong,
-      borderRadius: radii.lg,
-      backgroundColor: colors.background,
-      overflow: 'hidden',
-    },
     visualFrame: {
       marginTop: spacing.md,
       width: 150,
@@ -669,20 +676,12 @@ function createStyles(colors: ThemeColors) {
       overflow: 'hidden',
     },
     phoneImage: { width: '100%', height: '100%' },
-    benefit: {
-      ...typography.body,
-      fontSize: FS.titleSm,
-      fontWeight: '600',
-      color: colors.textPrimary,
-      textAlign: 'center',
-      lineHeight: 25,
-      maxWidth: 320,
-      marginTop: spacing.md,
-    },
     rowTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     rowBody: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs },
     pickCard: { padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
-    pickCardSelected: { borderColor: colors.accent },
+    pickCardSelected: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
+    pickRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    pickIcon: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
     pickHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     fullWidth: { alignSelf: 'stretch', marginTop: spacing.md },
     dim: { opacity: 0.6 },
@@ -699,6 +698,7 @@ function createStyles(colors: ThemeColors) {
     tagText: { fontWeight: '700', color: colors.accent },
     chips: { flexDirection: 'row', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
     chip: {
+      flex: 1,
       minHeight: 44,
       paddingHorizontal: spacing.md,
       borderRadius: radii.pill,
@@ -722,14 +722,21 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs,
     },
     teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
+    teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    teamConfirm: {
+      alignSelf: 'stretch',
+      marginTop: spacing.sm,
+      paddingHorizontal: spacing.md,
+      borderRadius: radii.lg,
+      borderWidth: StyleSheet.hairlineWidth * 1.5,
+      borderColor: colors.glassBorder,
+      backgroundColor: colors.glass,
+    },
     teamLogo: { width: 34, height: 34 },
     teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
     teamFallbackText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
-    dotsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-    dot: { width: 7, height: 7, borderRadius: radii.pill, backgroundColor: colors.border },
-    dotActive: { width: 20, backgroundColor: colors.accent },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     backButton: {
       paddingVertical: spacing.md,

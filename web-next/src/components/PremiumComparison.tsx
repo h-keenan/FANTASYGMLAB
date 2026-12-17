@@ -9,7 +9,7 @@ export function PremiumComparison({ rows = FALLBACK_PREMIUM_COMPARISON }: { rows
     <table className="w-full text-sm" style={{ borderCollapse: "collapse" }}>
       <caption className="sr-only">Free compared with Pro</caption>
       <thead>
-        <tr className="text-xs uppercase" style={{ color: "var(--color-text-muted)" }}>
+        <tr className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           <th scope="col" className="text-left font-bold py-1 pr-2">
             What you get
           </th>

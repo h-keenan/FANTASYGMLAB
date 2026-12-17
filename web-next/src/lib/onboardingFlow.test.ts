@@ -5,17 +5,22 @@ import { describe, expect, it } from "vitest";
 import { normalizeExperienceLevel } from "./experienceCopy";
 import { SIM_QUICKSTART_PATH } from "./connectFlow";
 import {
+  FEATURE_SAMPLES,
   LEAGUE_PATH_STEPS,
+  LEVEL_CHOICES,
   NEW_PATH_STEPS,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   PRACTICE_WEB_PATH,
+  SAMPLE_DATA_LABEL,
   SKIP_LABEL,
   bucketForPath,
   continueWithTeamLabel,
   eyebrowFor,
+  featureAnchor,
   findTeam,
   levelForPath,
+  stepAnchor,
   stepsForPath,
 } from "./onboardingFlow";
 
@@ -61,5 +66,25 @@ describe("onboardingFlow (shared by web and mobile)", () => {
 
   it("practice goes to the existing quick-start path", () => {
     expect(PRACTICE_WEB_PATH).toBe(SIM_QUICKSTART_PATH);
+  });
+});
+
+describe("anchor line and replay samples", () => {
+  it("anchors read in sentence case, never caps", () => {
+    expect(stepAnchor(0, 8)).toBe("Step 1 of 8");
+    expect(featureAnchor("Matchup", 2, 8)).toBe("Matchup, 3 of 8");
+  });
+
+  it("every feature has sample data without an em-dash, and sample rows say who they are", () => {
+    for (const key of Object.keys(FEATURE_SAMPLES) as (keyof typeof FEATURE_SAMPLES)[]) {
+      const sample = FEATURE_SAMPLES[key];
+      expect(JSON.stringify(sample)).not.toContain("—");
+      expect(sample.hero || sample.rows.length > 0).toBeTruthy();
+    }
+    expect(SAMPLE_DATA_LABEL).not.toContain("—");
+  });
+
+  it("every level choice carries an icon key", () => {
+    for (const choice of LEVEL_CHOICES) expect(["sprout", "people"]).toContain(choice.icon);
   });
 });

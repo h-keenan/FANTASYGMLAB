@@ -107,9 +107,12 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
 };
 
-export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body: string }[] = [
-  { path: "new", title: "I am new to this", body: "Start with a team you like. We teach as we go." },
-  { path: "league", title: "I play in a league", body: "Connect your league from any platform, or look at a sample." },
+/** `icon` is a semantic key; each platform draws its own glyph for it (app: Ionicons, web: inline SVG). */
+export type LevelChoiceIcon = "sprout" | "people";
+
+export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body: string; icon: LevelChoiceIcon }[] = [
+  { path: "new", title: "I am new to this", body: "Start with a team you like. We teach as we go.", icon: "sprout" },
+  { path: "league", title: "I play in a league", body: "Connect your league from any platform, or look at a sample.", icon: "people" },
 ];
 
 export const HOW_STEP_KEYS: readonly OnboardingStepKey[] = ["how_picks", "how_points", "how_friends"];
@@ -161,7 +164,6 @@ export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
 
 /** Which illustration each card shows (cards not listed have none). */
 export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {
-  level: "today",
   practice: "simdraft",
   real: "simhome",
   connect: "matchup",
@@ -250,6 +252,108 @@ export function eyebrowFor(key: OnboardingStepKey): string {
   const base = ONBOARDING_CARDS[key].eyebrow;
   return at < 0 ? base : `${base} · ${at + 1} of ${HOW_STEP_KEYS.length}`;
 }
+
+/** The one sentence-case anchor line beside Skip: "Step 2 of 8" (replaces the caps eyebrow). */
+export function stepAnchor(index: number, total: number): string {
+  return `Step ${index + 1} of ${total}`;
+}
+
+/** Replay-tour anchor: the feature name, then its place: "Matchup, 3 of 8". */
+export function featureAnchor(title: string, index: number, total: number): string {
+  return `${title}, ${index + 1} of ${total}`;
+}
+
+/** Label under the live example cards on feature slides: they are never a real league. */
+export const SAMPLE_DATA_LABEL = "Sample data, not your league";
+
+export type FeatureKey = "gameplan" | "tradehub" | "matchup" | "planner" | "pqv" | "playoff" | "tendencies" | "waivers";
+
+export interface SampleRow {
+  title: string;
+  sub: string;
+  /** Player rows show a headshot slot (initials until a real player id exists); crest rows show a letter badge. */
+  position?: string;
+  crest?: string;
+  value?: string;
+  valueLabel?: string;
+  money?: boolean;
+}
+
+export interface FeatureSample {
+  hero?: {
+    kicker?: string;
+    title: string;
+    subtitle?: string;
+    stats?: { value: string; label: string; money?: boolean }[];
+  };
+  rows: readonly SampleRow[];
+}
+
+/**
+ * Replay-tour example cards, drawn live from the shared HeroCard and PhotoRow on both platforms (they replace the old
+ * static screenshots, which went stale as screens changed). Names and numbers are placeholders, labeled as sample data.
+ */
+export const FEATURE_SAMPLES: Record<FeatureKey, FeatureSample> = {
+  gameplan: {
+    hero: { kicker: "Top priority", title: "Start A. Receiver", subtitle: "Over T. Runner this week", stats: [{ value: "+2.4", label: "Projected gain" }] },
+    rows: [
+      { title: "A. Receiver", position: "WR", sub: "WR, on your bench", value: "14.2", valueLabel: "Projected" },
+      { title: "T. Runner", position: "RB", sub: "RB, in your lineup", value: "11.8", valueLabel: "Projected" },
+    ],
+  },
+  tradehub: {
+    hero: { kicker: "Trade idea", title: "T. Runner for P. Tightend", stats: [{ value: "72%", label: "Accept chance" }] },
+    rows: [
+      { title: "T. Runner", position: "RB", sub: "You send" },
+      { title: "P. Tightend", position: "TE", sub: "You get" },
+    ],
+  },
+  matchup: {
+    hero: { kicker: "This week", title: "Your team vs Opponent", stats: [{ value: "62%", label: "Win odds" }] },
+    rows: [
+      { title: "A. Receiver", position: "WR", sub: "WR, your lineup", value: "14.2", valueLabel: "Projected" },
+      { title: "T. Runner", position: "RB", sub: "RB, your lineup", value: "11.8", valueLabel: "Projected" },
+    ],
+  },
+  planner: {
+    hero: { kicker: "If you swap", title: "A. Receiver for T. Runner", stats: [{ value: "+3%", label: "Win odds" }] },
+    rows: [
+      { title: "A. Receiver", position: "WR", sub: "Moves in", value: "14.2", valueLabel: "Projected" },
+      { title: "T. Runner", position: "RB", sub: "Moves out", value: "11.8", valueLabel: "Projected" },
+    ],
+  },
+  pqv: {
+    hero: {
+      kicker: "One tap",
+      title: "Value, usage and fit",
+      stats: [
+        { value: "84", label: "Value" },
+        { value: "78%", label: "Snap share" },
+      ],
+    },
+    rows: [{ title: "A. Receiver", position: "WR", sub: "WR, sample team" }],
+  },
+  playoff: {
+    hero: { kicker: "Your team", title: "Playoff odds", stats: [{ value: "71%", label: "Make the playoffs" }] },
+    rows: [
+      { title: "Your team", crest: "YT", sub: "7-3", value: "71%", valueLabel: "Playoffs" },
+      { title: "Team B", crest: "B", sub: "6-4", value: "48%", valueLabel: "Playoffs" },
+      { title: "Team C", crest: "C", sub: "4-6", value: "22%", valueLabel: "Playoffs" },
+    ],
+  },
+  tendencies: {
+    rows: [
+      { title: "Manager A", crest: "A", sub: "Trades often and likes draft picks" },
+      { title: "Manager B", crest: "B", sub: "Rarely trades and holds stars" },
+    ],
+  },
+  waivers: {
+    rows: [
+      { title: "A. Receiver", position: "WR", sub: "Priority Add for your roster", value: "8-12", valueLabel: "FAAB range", money: true },
+      { title: "T. Runner", position: "RB", sub: "Priority Add for your roster", value: "4-6", valueLabel: "FAAB range", money: true },
+    ],
+  },
+};
 
 /** Funnel `step_index` for a card: its position in the path (card 0 is always 0). */
 export function stepIndexFor(path: OnboardingPath | null, key: OnboardingStepKey): number {

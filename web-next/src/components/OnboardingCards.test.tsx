@@ -151,6 +151,27 @@ describe("OnboardingCards", () => {
     expect(screen.getByText(/shown for the Kansas City Chiefs/)).toBeInTheDocument();
   });
 
+  it("shows one sentence-case anchor line and a segmented bar, with no caps eyebrow", () => {
+    render(<OnboardingCards onDone={vi.fn()} />);
+    expect(screen.getByText("Step 1 of 1")).toBeInTheDocument();
+    expect(document.querySelector(".onboarding-eyebrow")).toBeNull();
+    chooseNew();
+    expect(screen.getByText(`Step 2 of ${NEW_PATH_STEPS.length}`)).toBeInTheDocument();
+    // Segments up to and including the current step are filled.
+    expect(document.querySelectorAll(".onboarding-dot--active")).toHaveLength(2);
+  });
+
+  it("marks the chosen team with a check badge and a confirm row", () => {
+    render(<OnboardingCards onDone={vi.fn()} />);
+    chooseNew();
+    expect(screen.queryByTestId("onboarding-team-confirm")).toBeNull();
+    const chiefs = screen.getByRole("button", { name: "Kansas City Chiefs" });
+    fireEvent.click(chiefs);
+    expect(chiefs.querySelector(".onboarding-team-check")).not.toBeNull();
+    expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Kansas City Chiefs");
+    expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Your starting team");
+  });
+
   it("practice card links to the existing quick-start and fires practice_started", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
