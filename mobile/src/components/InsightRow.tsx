@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { sentenceCase } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -38,6 +39,7 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
  */
 export default function InsightRow({
   icon,
+  leading,
   color,
   label,
   headline,
@@ -50,6 +52,8 @@ export default function InsightRow({
   children,
 }: {
   icon: IconName;
+  /** A photo (PlayerAvatar) or crest shown in place of the icon, for rows that name a player. */
+  leading?: React.ReactNode;
   /** Semantic accent for the icon/label — never a one-off hue per screen. */
   color: string;
   /** Eyebrow category, e.g. "WATCH" / "WAIVER OPPORTUNITY". Omit when the
@@ -82,29 +86,26 @@ export default function InsightRow({
       style={[styles.row, !last && styles.rowDivider]}
       {...(onPress ? { onPress, activeOpacity: 0.7 } : null)}
     >
-      <Ionicons name={icon} size={16} color={color} style={styles.icon} />
+      {leading ?? <Ionicons name={icon} size={16} color={color} style={styles.icon} />}
       <View style={styles.textGroup}>
         {label ? (
           <View style={styles.labelRow}>
-            <AppText style={[styles.label, { color }]} numberOfLines={1}>
-              {label.toUpperCase()}
+            <AppText style={[styles.label, { color }]}>
+              {sentenceCase(label)}
             </AppText>
             {isNew ? <ToneBadge solid size="xs" label="NEW" color={colors.accent} textColor={colors.onAccent} style={{ marginLeft: 4 }} /> : null}
           </View>
         ) : null}
-        <AppText style={styles.headline} numberOfLines={2}>
-          {headline}
-        </AppText>
+        {/* Shown in full: it wraps, it is never clamped (a clamp cut "only #99 WR on the wire, ..." mid-sentence). */}
+        <AppText style={styles.headline}>{headline}</AppText>
         {detail ? (
-          <AppText style={styles.detail} numberOfLines={2}>
-            {detail}
-          </AppText>
+          <AppText style={styles.detail}>{detail}</AppText>
         ) : null}
         {children}
       </View>
       {actionLabel && onActionPress ? (
         <PressableScale style={styles.actionChip} onPress={onActionPress} hitSlop={6}>
-          <AppText style={styles.actionChipText}>{actionLabel.toUpperCase()}</AppText>
+          <AppText style={styles.actionChipText}>{sentenceCase(actionLabel)}</AppText>
         </PressableScale>
       ) : onPress ? (
         <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
@@ -128,7 +129,7 @@ function createStyles(colors: ThemeColors) {
     icon: { marginTop: 2 },
     textGroup: { flex: 1, gap: 2 },
     labelRow: { flexDirection: 'row', alignItems: 'center' },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    label: { fontSize: FS.label, fontWeight: '600' },
     headline: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     detail: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     actionChip: {
@@ -139,6 +140,6 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.xs,
       alignSelf: 'center',
     },
-    actionChipText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
+    actionChipText: { fontSize: FS.label, fontWeight: '600', color: colors.accent },
   });
 }

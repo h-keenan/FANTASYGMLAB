@@ -68,7 +68,15 @@ import {
   planSaves,
   toggleLeague,
 } from '../lib/connectFlow';
-import { glanceSectionState } from '../lib/leaguesGlance';
+import { glanceRecordParts, glanceSectionState, type LeagueGlance } from '../lib/leaguesGlance';
+import { isCacheableGlance } from '../lib/glanceCache';
+import { continueInStats, LEAGUE_ROW_COPY, leagueStatusTone } from '../lib/leagueRowView';
+import { shortPlayerName } from '../lib/playerNameDisplay';
+import { joinSubParts } from '../lib/uiPrimitives';
+import HeroCard from '../components/HeroCard';
+import LeagueCrest from '../components/LeagueCrest';
+import PhotoRow from '../components/PhotoRow';
+import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { glanceCache } from '../lib/glanceStore';
 import { useOrbClearance } from '../lib/orbLayout';
 import type { PortfolioStandingHandle } from '../components/PortfolioStanding';
@@ -182,6 +190,9 @@ export default function HomeScreen({ navigation, route }: Props) {
     profileStatus: me?.profile_status,
     savedLeagueCount: leagues?.length ?? 0,
   });
+
+  // The Continue in hero's record, rank and top add come from the same cached glance data (PR #2374); no extra request.
+  const [heroGlance, setHeroGlance] = useState<LeagueGlance[] | null>(() => glanceCache.peek()?.data.leagues ?? null);
 
   const closeAddLeague = () => {
     setAddOpen(false);
@@ -482,8 +493,15 @@ export default function HomeScreen({ navigation, route }: Props) {
   useEffect(() => {
     if (isRestoring || glanceState !== 'active') return;
     const task = InteractionManager.runAfterInteractions(() => {
-      void glanceCache.restore();
-      glanceCache.refresh().catch(() => undefined);
+      void glanceCache.restore().then((cached) => {
+        if (cached) setHeroGlance((current) => current ?? cached.data.leagues);
+      });
+      glanceCache
+        .refresh()
+        .then((result) => {
+          if (isCacheableGlance(result)) setHeroGlance(result.leagues);
+        })
+        .catch(() => undefined);
     });
     return () => task.cancel();
   }, [isRestoring, glanceState]);
@@ -630,24 +648,23 @@ export default function HomeScreen({ navigation, route }: Props) {
               <ErrorState compact title="Couldn't load your leagues" message={leaguesError} onRetry={() => void load()} />
             ) : null}
 
+            <View style={styles.titleWrap}>
+              <LargeTitle>{LEAGUE_ROW_COPY.myLeagues}</LargeTitle>
+            </View>
+
             <View style={styles.quickActions}>
               {defaultLeague ? (
-                <AnimatedCard
-                  style={styles.quickActionPrimary}
-                  onPress={() => openLeague(defaultLeague.league_id, defaultLeague.league_name || 'League')}
-                >
-                  <View style={styles.quickActionPrimaryRow}>
-                    <Ionicons name="grid-outline" size={16} color={colors.accentSoft} />
-                    <AppText style={styles.quickActionPrimaryLabel}>Continue in</AppText>
-                  </View>
-                  <AppText style={styles.quickActionPrimaryValue} numberOfLines={1}>
-                    {defaultLeague.league_name || defaultLeague.league_id}
-                  </AppText>
-                </AnimatedCard>
+                <ContinueInHero
+                  league={defaultLeague}
+                  glance={heroGlance?.find((entry) => entry.league_id === defaultLeague.league_id) ?? null}
+                  onOpen={() => openLeague(defaultLeague.league_id, defaultLeague.league_name || 'League')}
+                  onOpenWaivers={() => navigation.navigate('Waivers', { leagueId: defaultLeague.league_id, leagueName: defaultLeague.league_name || 'League' })}
+                />
               ) : null}
-              <AnimatedCard style={styles.quickActionSecondary} onPress={() => navigation.navigate('News')}>
-                <IconCircle name="globe-outline" color={colors.violet} iconSize={18} style={styles.quickActionIconCircle} />
+              <AnimatedCard style={styles.newsRow} onPress={() => navigation.navigate('News')}>
+                <IconCircle name="globe-outline" color={colors.violet} size={36} iconSize={18} />
                 <AppText style={styles.quickActionSecondaryLabel}>News</AppText>
+                <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
               </AnimatedCard>
             </View>
 
@@ -656,7 +673,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             ) : null}
 
             <View style={styles.sectionHeader}>
-              <View style={styles.sectionTitleWrap}><SectionHeading title="Your leagues" /></View>
+              <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
               {atLeagueCap ? null : (
                 <PressableScale accessibilityRole="button"
                   style={styles.addLeagueButton}
@@ -785,10 +802,10 @@ export default function HomeScreen({ navigation, route }: Props) {
               ]}
               onPress={() => openLeague(item.league_id, item.league_name || 'League')}
             >
-              <IconCircle name="shield-outline" color={colors.accent} size={36} iconSize={17} style={styles.leagueIcon} />
+              <LeagueCrest leagueId={item.league_id} name={item.league_name} size={36} />
               <View style={styles.leagueTextGroup}>
                 <View style={styles.leagueNameRow}>
-                  <AppText style={styles.leagueName} numberOfLines={1}>
+                  <AppText style={styles.leagueName}>
                     {item.league_name || item.league_id}
                   </AppText>
                   {item.is_default ? (
@@ -1019,6 +1036,56 @@ export default function HomeScreen({ navigation, route }: Props) {
   );
 }
 
+/**
+ * "Continue in": the one focal card of My leagues. League crest, record, rank, top add (when the cached glance
+ * has them) and a clear Open league button. Without glance data (Free plan, first load) it still shows the crest,
+ * name and the button; nothing is invented.
+ */
+function ContinueInHero({
+  league,
+  glance,
+  onOpen,
+  onOpenWaivers,
+}: {
+  league: { league_id: string; league_name?: string | null };
+  glance: LeagueGlance | null;
+  onOpen: () => void;
+  onOpenWaivers: () => void;
+}) {
+  const { record, rank } = glanceRecordParts(glance?.record ?? null);
+  const stats = continueInStats({
+    record,
+    rank,
+    teamCount: glance?.record?.team_count,
+    newsCount: glance?.news?.news_count,
+    injuryCount: glance?.news?.injury_count,
+  });
+  const status = glance?.record?.playoff_status;
+  const waiver = glance?.waiver;
+  return (
+    <HeroCard
+      kicker={LEAGUE_ROW_COPY.continueIn}
+      title={league.league_name || league.league_id}
+      leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={52} />}
+      tag={status ? { label: status, tone: leagueStatusTone(status) } : undefined}
+      stats={stats}
+      primaryLabel={LEAGUE_ROW_COPY.openLeague}
+      onPrimary={onOpen}
+    >
+      {waiver ? (
+        <PhotoRow
+          last
+          title={shortPlayerName(waiver.name)}
+          sub={joinSubParts([waiver.position, waiver.team, waiver.reason])}
+          photo={{ playerId: waiver.player_id, name: waiver.name, position: waiver.position, team: waiver.team }}
+          trailingTag={{ label: LEAGUE_ROW_COPY.addAction, tone: 'positive' }}
+          onPress={onOpenWaivers}
+        />
+      ) : null}
+    </HeroCard>
+  );
+}
+
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   container: { flex: 1, backgroundColor: 'transparent' },
@@ -1047,34 +1114,14 @@ function createStyles(colors: ThemeColors) {
   entitlementText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   entitlementTextPremium: { color: colors.premium },
   signOut: { color: colors.danger, fontSize: FS.body, fontWeight: '500' },
+  titleWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   quickActions: {
-    flexDirection: 'row',
     gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
-  // Left accent rail (not a full glow rim — that variant wraps itself in an
-  // outer gradient that ignores the flex ratio a fixed 2:1 row here needs)
-  // marks this as the strongest action on the screen, matching TeamsScreen's
-  // rowMine treatment: cyan reserved for "this one matters" (§14).
-  quickActionPrimary: {
-    flex: 2,
-    padding: spacing.md,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
-  },
-  quickActionPrimaryRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
-  quickActionPrimaryLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.accentSoft, textTransform: 'uppercase' },
-  quickActionPrimaryValue: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, marginTop: 2 },
-  quickActionSecondary: {
-    flex: 1,
-    padding: spacing.md,
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 2,
-  },
-  quickActionSecondaryLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-  quickActionIconCircle: { marginBottom: 2 },
+  newsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+  quickActionSecondaryLabel: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1177,7 +1224,6 @@ function createStyles(colors: ThemeColors) {
     borderBottomRightRadius: radii.md,
   },
   leagueRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-  leagueIcon: { marginRight: spacing.sm },
   leagueTextGroup: { flex: 1, marginRight: spacing.sm },
   leagueNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   leagueName: { flexShrink: 1, fontSize: FS.titleSm, fontWeight: '500', color: colors.textPrimary },
