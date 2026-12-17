@@ -431,7 +431,7 @@ function CapitalCell({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const percentile = leagueSize ? percentileFromRank(rank, leagueSize) : null;
   const first = rank === 1;
-  const ringColor = percentile === null ? colors.accent : percentile < 34 ? colors.danger : percentile < 67 ? colors.warning : colors.success;
+  const ringColor = percentile === null ? colors.accent : percentile < 67 ? colors.warning : colors.success;
   return (
     <TileShell style={[styles.tile, first && styles.tileFirst]} onPress={onPress} accessibilityLabel={`${label}, ${formatRank(rank, tied)}${note ? `, ${note}` : ''}`}>
       <View style={styles.tileLabelRow}>

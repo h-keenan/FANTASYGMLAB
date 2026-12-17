@@ -89,7 +89,7 @@ describe("PortfolioContent", () => {
   it("renders a league card with its record, rank, and every quick-glance signal", () => {
     render(<PortfolioContent data={BASE_RESPONSE} />);
 
-    expect(screen.getByText(/The Contenders — Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
     // Top-3 shows the rank in the gold/silver/bronze pill badge, not
     // repeated in the record metadata line (mirrors modules/portfolio_page.py).
     expect(screen.getByText("7-3")).toBeInTheDocument();
@@ -282,7 +282,7 @@ describe("PortfolioContent", () => {
 
     expect(screen.getByText(/Couldn't load 1 league right now/)).toBeInTheDocument();
     expect(screen.getByText("Broken League")).toBeInTheDocument();
-    expect(screen.getByText(/The Contenders — Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
   });
 
   // coridian_, 2026-10-19: a league stuck mid-draft landed in the same
@@ -404,7 +404,7 @@ describe("PortfolioContent", () => {
     expect(articles).toHaveLength(2);
     // The pending (first-saved) league stays first even though the second one loaded first.
     expect(articles[0].getAttribute("aria-busy")).toBe("true");
-    expect(within(articles[1]).getByText(/The Contenders — Second League/)).toBeInTheDocument();
+    expect(within(articles[1]).getByText(/The Contenders in Second League/)).toBeInTheDocument();
   });
 
   it("does not show the empty state while leagues are still loading", () => {
@@ -489,7 +489,7 @@ describe("PortfolioContent", () => {
     const { container, rerender } = render(
       <PortfolioContent data={{ ...BASE_RESPONSE, leagues: [headlineOnly] }} signalsPending={["league-1"]} />,
     );
-    expect(screen.getByText(/The Contenders — Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
     expect(container.querySelector("[data-portfolio-signals-pending]")).not.toBeNull();
     expect(screen.queryByText("Open this league to see your Next Move.")).toBeNull();
 

@@ -5,7 +5,7 @@ import { overallRatingBlend } from './overallRatingBands.ts';
  * Shared percentile presentation helpers — extracted out of
  * PlayerDetailScreen so the new MetricCard/PercentileBar components (and the
  * screen's own remaining StatCell usage for Model/Bio/Career) read the exact
- * same red -> gold -> green ramp instead of two copies drifting apart.
+ * same amber -> gold -> green ramp instead of two copies drifting apart.
  * Pure presentation only: every value here comes from a percentile the
  * backend already computed (player_quick_view.py) — nothing is recomputed
  * or re-thresholded client-side.
@@ -48,9 +48,9 @@ function mixHex(from: string, to: string, t: number): string {
   return `#${channel(r1, r2)}${channel(g1, g2)}${channel(b1, b2)}`;
 }
 
-/** Reads the percentile's color off a red -> gold -> green ramp so "9th" and
+/** Reads the percentile's color off an amber -> gold -> green ramp so "9th" and
  * "91st" don't arrive in the same flat blue. Anchored on the existing palette
- * (danger at 0, premium at 50, successBright at 100) and interpolated
+ * (warning/amber at 0, premium at 50, successBright at 100; never red) and interpolated
  * channel-wise rather than bucketed into three flat bands, so neighbouring
  * stats stay distinguishable instead of snapping at a cutoff. Anything
  * unrankable keeps the old accentSoft. */
@@ -59,7 +59,7 @@ export function percentileColor(percentile: number | null | undefined, colors: T
     return colors.accentSoft;
   }
   const clamped = Math.max(0, Math.min(100, percentile));
-  if (clamped <= 50) return mixHex(colors.danger, colors.premium, clamped / 50);
+  if (clamped <= 50) return mixHex(colors.warning, colors.premium, clamped / 50);
   return mixHex(colors.premium, colors.successBright, (clamped - 50) / 50);
 }
 
