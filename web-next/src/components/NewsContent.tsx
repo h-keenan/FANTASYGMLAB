@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { PageControlsRow } from "@/components/ui/PageControls";
 import { LargeTitle } from "@/components/ui/TitleKit";
 import { FilterSheet } from "@/components/ui/FilterSheet";
 import { NEWS_FILTERS, type NewsFilterKey } from "@/lib/newsDigest";
@@ -280,6 +281,18 @@ export function NewsContent({
   leagueTab?: ReactNode;
 }) {
   const [filter, setFilter] = useState<NewsFilterKey>("all");
+  const section = (
+    <SegmentedControl<NewsTab>
+      active={tab}
+      options={[
+        { key: "nfl", label: NEWS_COPY.sectionNfl },
+        { key: "league", label: NEWS_COPY.sectionLeague },
+      ]}
+      onChange={(value) => onTabChange?.(parseNewsTab(value))}
+      ariaLabel="News section"
+      testId="news-section-select"
+    />
+  );
   const sections = groupNewsByDate(data.items);
   const emptyCopy = (
     <EmptyState
@@ -290,7 +303,7 @@ export function NewsContent({
 
   return (
     <main className="page-shell">
-      <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName} />
+      <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName && tab === "nfl"} />
       {playerName ? (
         <header className="flex flex-col gap-1">
           <p className="text-sm font-bold">News: {playerName}</p>
@@ -298,32 +311,19 @@ export function NewsContent({
             All news
           </a>
         </header>
+      ) : tab === "league" ? (
+        // My league: the page's one control row (the switch plus the recap's own view and week selects) so the first module stays within the 110px budget.
+        <PageControlsRow testId="news-controls">
+          <div className="w-[10.5rem] shrink-0">{section}</div>
+        </PageControlsRow>
       ) : (
-        // One title row: the title and the News type select (NFL tab only); the NFL / My league switch sits right under it.
-        <header className="flex flex-col gap-3" data-testid="news-controls">
-          <div className="flex items-center justify-between gap-3">
+        // NFL: ONE header row (title and the NFL / My league switch) so the first module starts within the 110px budget at 390px.
+        // The News type select sits with the feed (components/NewsDigest.tsx), under the roster strip.
+        <header className="flex items-center gap-3" data-testid="news-controls">
+          <div className="min-w-0 flex-1">
             <LargeTitle>{NEWS_COPY.title}</LargeTitle>
-            {tab === "nfl" ? (
-              <FilterSheet
-                title="Show"
-                groups={[{ id: "filter", label: "News type", anyValue: "all", options: NEWS_FILTERS.map((f) => ({ value: f.key, label: f.label })) }]}
-                values={{ filter: filter === "all" ? [] : [filter] }}
-                onApply={(next) => setFilter((next.filter?.[0] ?? "all") as NewsFilterKey)}
-                showChips={false}
-                testId="news-filter"
-              />
-            ) : null}
           </div>
-          <SegmentedControl<NewsTab>
-            active={tab}
-            options={[
-              { key: "nfl", label: NEWS_COPY.sectionNfl },
-              { key: "league", label: NEWS_COPY.sectionLeague },
-            ]}
-            onChange={(value) => onTabChange?.(parseNewsTab(value))}
-            ariaLabel="News section"
-            testId="news-section-select"
-          />
+          <div className="w-[10.5rem] shrink-0">{section}</div>
         </header>
       )}
 
@@ -337,6 +337,16 @@ export function NewsContent({
           general={data.items}
           reasonNote={alerts && alerts.items.length === 0 ? alertsReasonMessage(alerts.reason) : null}
           filter={filter}
+          filterControl={
+            <FilterSheet
+              title="Show"
+              groups={[{ id: "filter", label: "News type", anyValue: "all", options: NEWS_FILTERS.map((f) => ({ value: f.key, label: f.label })) }]}
+              values={{ filter: filter === "all" ? [] : [filter] }}
+              onApply={(next) => setFilter((next.filter?.[0] ?? "all") as NewsFilterKey)}
+              showChips={false}
+              testId="news-filter"
+            />
+          }
         />
       )}
       {playerName || tab === "league" || sections.length > 0 || (alerts?.items.length ?? 0) > 0 ? null : emptyCopy}

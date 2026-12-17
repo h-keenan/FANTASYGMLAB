@@ -369,18 +369,6 @@ export default function MatchupScreen({ route, navigation }: Props) {
             {matchupWeekTag(matchup.week) ? <Tag label={matchupWeekTag(matchup.week)!} tone="accent" /> : null}
           </View>
         </View>
-        <SegmentedControl<MatchupTab>
-          testID="matchup-tabs"
-          options={[
-            { key: 'compare', label: MATCHUP_COPY.compare },
-            { key: 'moves', label: MATCHUP_COPY.moves },
-            { key: 'teams', label: MATCHUP_COPY.teams },
-          ]}
-          active={tab}
-          onChange={setTab}
-        />
-        {tab === 'compare' ? (
-          <>
         {hasKickedOff(matchup) ? (
         <MatchupHero
           matchup={shown}
@@ -409,6 +397,18 @@ export default function MatchupScreen({ route, navigation }: Props) {
             ) : null}
           </>
         )}
+        <SegmentedControl<MatchupTab>
+          testID="matchup-tabs"
+          options={[
+            { key: 'compare', label: MATCHUP_COPY.compare },
+            { key: 'moves', label: MATCHUP_COPY.moves },
+            { key: 'teams', label: MATCHUP_COPY.teams },
+          ]}
+          active={tab}
+          onChange={setTab}
+        />
+        {tab === 'compare' ? (
+          <>
         {matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
           <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>
             {`Not matched to a FantasyDesk player, so left out of the lineups and win odds: ${matchup.unmapped_players

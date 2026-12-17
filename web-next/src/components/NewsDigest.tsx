@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { NewsFeed } from "@/components/NewsFeed";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
@@ -67,6 +67,7 @@ export function NewsDigest({
   general,
   reasonNote,
   filter,
+  filterControl,
 }: {
   /** Roster-matched alerts of the account's league; empty when there is none. */
   alerts: readonly DigestItem[];
@@ -75,6 +76,8 @@ export function NewsDigest({
   reasonNote?: string | null;
   /** The News type filter, picked in the page's title row. */
   filter: NewsFilterKey;
+  /** The News type select, drawn right of the headline chip under the roster strip. */
+  filterControl?: ReactNode;
 }) {
   const [playerKey, setPlayerKey] = useState<string | null>(null);
   const digest = useMemo(() => buildNewsDigest({ alerts, general, filter, playerKey }), [alerts, general, filter, playerKey]);
@@ -87,7 +90,12 @@ export function NewsDigest({
   return (
     <div className="flex flex-col gap-3" data-testid="news-digest">
       {digest.strip.length > 0 ? <RosterStrip players={digest.strip} active={playerKey} onPick={setPlayerKey} /> : null}
-      {chip ? <p className="text-body-sm" style={{ color: "var(--color-text-muted)" }} data-testid="news-headline-chip">{chip}</p> : null}
+      {chip || filterControl ? (
+        <div className="flex items-center justify-between gap-2">
+          {chip ? <p className="min-w-0 text-body-sm" style={{ color: "var(--color-text-muted)" }} data-testid="news-headline-chip">{chip}</p> : <span />}
+          {filterControl}
+        </div>
+      ) : null}
       {digest.rows.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="news-roster-empty">
           {reasonNote ?? (hasRoster ? "No news on your players for this filter." : "No news on your players right now.")}

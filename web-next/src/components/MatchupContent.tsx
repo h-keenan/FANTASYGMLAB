@@ -101,17 +101,10 @@ function signedTone(value: number | null | undefined): "positive" | "risk" | "ne
 }
 
 
-function MatchupHeader({
-  week,
-  live,
-  leagueName,
-}: {
-  week: number | null;
-  live: boolean;
-  leagueName: string;
-}) {
+function MatchupHeader({ week, live, leagueName }: { week: number | null; live: boolean; leagueName: string }) {
   const pageHelp = usePageHelp([BEGINNER_HELP.matchupIntro, BEGINNER_HELP.matchupWinProbability]);
-  // ONE title row: the large title on the left, the Live and Week tags on the right (the hero card does not repeat the week).
+  // ONE header row: the large title left, the Live and Week tags right. The hero card is the first module under it and the
+  // Compare / Moves / Teams switch sits under the hero (route-overflow: first module within 110px of the nav at 390px).
   return (
     <>
       <PageTitle page="Matchup" leagueName={leagueName} info={pageHelp} hideHeading />
@@ -1027,6 +1020,7 @@ export function MatchupContent({
         </div>
       ) : (
         <>
+          {hero}
           <SegmentedControl<MatchupTab>
             active={tab}
             options={[
@@ -1041,7 +1035,6 @@ export function MatchupContent({
           <div className="flex flex-col gap-[var(--page-gap)]" data-testid="matchup-grid">
             {tab === "compare" ? (
               <>
-                {hero}
                 {unmapped}
                 {bestSwap}
                 <div className="flex flex-col gap-[var(--page-gap)] min-w-0">{lineup}</div>

@@ -519,11 +519,12 @@ describe("MatchupContent compact header, hero and best swap", () => {
     suggested_moves: [{ ...MOVES[0], over_reason: "ruled_out", over: { ...MOVES[0].over!, injury_label: "Out" } }],
   };
 
-  it("title and Week tag share one row, with Compare / Moves / Teams as a segmented control", () => {
+  it("title and Week tag share one row, the hero is the first module, and Compare / Moves / Teams sit under it", () => {
     render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
     const row = screen.getByTestId("matchup-title-row");
     expect(within(row).getByRole("heading", { name: "Matchup" })).toBeInTheDocument();
     expect(within(row).getByText("Week 7")).toBeInTheDocument();
+    expect(screen.getByTestId("matchup-hero").compareDocumentPosition(screen.getByTestId("matchup-tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(screen.getByTestId("matchup-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Compare", "Moves", "Teams"]);
   });
 
