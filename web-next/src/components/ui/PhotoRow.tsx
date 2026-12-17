@@ -32,6 +32,7 @@ export function PhotoRow({
   tags,
   extraPhoto,
   href,
+  onPress,
   external,
   last,
   testId = PRIMITIVE_TEST_IDS.photoRow,
@@ -51,6 +52,8 @@ export function PhotoRow({
   /** A second photo drawn overlapped on the first (a two-player story). */
   extraPhoto?: PhotoRowPlayer;
   href?: string;
+  /** The row opens something in place (the player quick view) instead of navigating. */
+  onPress?: () => void;
   /** `href` is an outside article: a plain anchor that opens in a new tab. */
   external?: boolean;
   /** Suppresses the hairline under the row. */
@@ -105,6 +108,13 @@ export function PhotoRow({
       <a href={href} target="_blank" rel="noopener noreferrer" data-testid={testId} className={className} style={style}>
         {body}
       </a>
+    );
+  }
+  if (onPress && !href) {
+    return (
+      <button type="button" onClick={onPress} data-testid={testId} className={`${className} w-full text-left`} style={{ ...style, background: "none", color: "inherit", cursor: "pointer", borderLeft: 0, borderRight: 0, borderTop: 0 }}>
+        {body}
+      </button>
     );
   }
   return href ? (

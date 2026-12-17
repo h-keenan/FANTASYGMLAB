@@ -1,5 +1,5 @@
 import { TERMS } from '../lib/terms';
-import React, { useCallback, useEffect, useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
@@ -16,28 +16,29 @@ import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GridBackground from '../components/GridBackground';
-import { buildTeamStatusHeader, ordinalRank } from '../lib/statusHeader';
 import { isActionableLineupIssue } from '../lib/lineupLock';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
-import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
-import { badgeFromInjury } from '../lib/playerBadges';
 import { SkeletonCard, SkeletonRows } from '../components/Skeleton';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import { TeamArchetypeRead, hasArchetypeRead } from '../components/TeamAnalysisPanel';
 import ToneBadge from '../components/ToneBadge';
 import ValuesCredit from '../components/ValuesCredit';
 import { buildRosterBasis } from '../lib/rosterBasis';
-import { lineupRole } from '../lib/computedSurface';
-import { api, type KeeperPlayerInfo, type KeepersResponse, type LineupPlayer, type TeamRanking } from '../lib/api';
+import { api, type KeepersResponse, type LineupPlayer, type TeamRanking } from '../lib/api';
 import { buildRosterComposition, buildTeamAnalysisRows } from '../lib/myTeamAnalysis';
-import { buildLineupFaces, buildStrengthTiles, lineupHealth, needActionLabel, summarizeGroup, valueSplitLine } from '../lib/myTeamCompact';
-import { FaceStack, LineupFaces, PositionStrength, RankBarsModule, TeamHeroCompact, ValueSplit, type HeroChip } from '../components/MyTeamCompact';
+import { buildStrengthTiles, needActionLabel, valueSplitLine } from '../lib/myTeamCompact';
+import { PositionStrength, RankBarsModule, ValueSplit } from '../components/MyTeamCompact';
+import { RosterSection, TeamHero } from '../components/MyTeamRoster';
+import SegmentedControl from '../components/SegmentedControl';
+import { HeroEnter } from '../components/Enter';
+import { LargeTitle } from '../components/TitleKit';
+import { MY_TEAM_COPY, strengthChips, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { lineupStatusLabel, openSlotsMessage } from '../lib/lineupAvailability';
+import { openSlotsMessage } from '../lib/lineupAvailability';
 import { useOrbClearance } from '../lib/orbLayout';
-import { formatRank, percentileFromRank, rankFill } from '../lib/percentile';
+import { formatRank, rankFill } from '../lib/percentile';
 import { queryKeys } from '../lib/queryKeys';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -93,7 +94,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
-  const accordion = usePlayerAccordion();
+  const [tab, setTab] = useState<MyTeamTab>('roster');
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { leagueId, leagueName } = route.params;
   const queryClient = useQueryClient();
@@ -259,57 +260,35 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   if (idpRoster.length > 0) rosterTabs.push({ key: 'idp', label: 'IDP', players: idpRoster });
 
   const open = (key: InsightKey) => () => openInsight(navigation.navigate as never, key, leagueId, leagueName);
-  const rank = (value: number | null | undefined, tied: boolean | undefined) => (value != null ? formatRank(value, Boolean(tied)) : '—');
-  const record = myTeam ? `${myTeam.wins ?? 0}-${myTeam.losses ?? 0}${myTeam.ties ? `-${myTeam.ties}` : ''}` : '—';
-  const showFranchise = needsQuery.data?.ok ? needsQuery.data.show_franchise_construction !== false : true;
-  const heroChips: HeroChip[] = [
-    { key: 'record', label: 'Record', value: record, onPress: open('record') },
-    ...(showFranchise && myTeam
-      ? [
-          ...(myTeam.draft_capital_rank != null ? [{ key: 'draft', label: 'Draft capital', value: rank(myTeam.draft_capital_rank, myTeam.draft_capital_rank_tied), onPress: open('draft_capital') }] : []),
-          { key: 'long-term', label: TERMS.longTerm, value: rank(myTeam.franchise_rank, myTeam.franchise_rank_tied), onPress: open('franchise') },
-        ]
-      : [{ key: 'season', label: TERMS.thisSeason, value: rank(myTeam?.power_rank, myTeam?.power_rank_tied), onPress: open('power') }]),
-  ].slice(0, 3);
+  const rank = (value: number | null | undefined, tied: boolean | undefined) => (value != null ? formatRank(value, Boolean(tied)) : '\u2014');
   const rankBars = [
     { key: 'power', label: TERMS.thisSeason, value: rank(myTeam?.power_rank, myTeam?.power_rank_tied), fill: rankFill(myTeam?.power_rank, leagueSize), onPress: open('power') },
     { key: 'starter', label: 'Starters', value: rank(myTeam?.starter_rank, myTeam?.starter_rank_tied), fill: rankFill(myTeam?.starter_rank, leagueSize), onPress: open('starter') },
     { key: 'bench', label: 'Bench', value: rank(myTeam?.bench_rank, myTeam?.bench_rank_tied), fill: rankFill(myTeam?.bench_rank, leagueSize), onPress: open('bench') },
   ];
 
-  const valuePercentile = myTeam && leagueSize >= 4 ? percentileFromRank(myTeam.power_rank, leagueSize) : null;
-  // Only the ring is taken from the shared status model; the hero is drawn compact (lineup health lives in the lineup section).
-  const heroRing = buildTeamStatusHeader({
-    teamValue: '',
-    valuePercentile,
-    valueRank: myTeam?.power_rank ?? null,
-    leagueSize: leagueSize > 0 ? leagueSize : null,
-    context: null,
-    openSlots: 0,
-    flaggedStarters: 0,
-    injuredStarters: 0,
-    attention: [],
-    hrefs: { lineup: 'Matchup' },
-  }).ring;
-  const heroContext = [
-    valuePercentile != null && myTeam ? `${ordinalRank(myTeam.power_rank ?? 0)} of ${leagueSize}` : null,
-    !bestBall && startersValue > 0 ? `Starters ${Math.round(startersValue).toLocaleString()}` : null,
-  ]
-    .filter(Boolean)
-    .join(' \u00b7 ');
-  const outlook = myTeam ? myTeam.archetype_label || myTeam.strategy_label : null;
-
   const needs = needsQuery.data?.ok ? needsQuery.data : null;
   const tiles = buildStrengthTiles(analysisRows, [...rawStarters, ...rawBench]);
   const bigNeed = needs?.biggest_need?.value ?? '';
   const needPosition = /^[A-Za-z]{1,3}$/.test(bigNeed) ? bigNeed.toUpperCase() : (needs?.weaknesses[0] ?? null);
-  const needLabel = needs && needs.weaknesses.length > 0 ? needActionLabel(needPosition) ?? 'Find a waiver add' : null;
+  const hasNeed = Boolean(needs && needs.weaknesses.length > 0);
+  const needLabel = hasNeed ? needActionLabel(needPosition) ?? 'Find a waiver add' : null;
 
   const flaggedStarters = bestBall ? 0 : starters.filter((p) => isActionableLineupIssue(p)).length;
-  const health = lineupHealth(bestBall ? 0 : (myTeamData?.open_slots ?? []).length, flaggedStarters);
   const openSlotsText = !bestBall ? openSlotsMessage(myTeamData?.open_slots) : null;
-  const groups = rosterTabs.filter((t) => t.key !== 'starters' || bestBall).map((t) => ({ tab: t, summary: summarizeGroup(t.key, t.label, t.players) }));
+  const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));
   const colorFor = (key: string) => (key === 'bench' ? colors.textSecondary : key === 'ir' ? colors.warning : key === 'taxi' ? colors.success : colors.accent);
+  const openRow = (p: { player_id: string }) => {
+    const full = [...rawStarters, ...rawBench, ...idpRoster].find((x) => x.player_id === p.player_id);
+    if (full) goToPlayer(full);
+  };
+  const lineupNotes = (
+    <>
+      {bestBall && myTeamData?.lineup_advice_message ? <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText> : null}
+      {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
+      {flaggedStarters > 0 ? <Button label="Fix lineup" size="sm" variant="accentOutline" onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null}
+    </>
+  );
 
   return (
     <View style={styles.root}>
@@ -318,180 +297,87 @@ export default function MyTeamScreen({ route, navigation }: Props) {
         <PageFamilyTabs family="team" active="roster" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {myTeamData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeamData.sleeper_data_as_of} /> : null}
 
-        <TeamHeroCompact ring={heroRing} archetype={outlook} value={teamValue > 0 ? Math.round(teamValue).toLocaleString() : '\u2014'} context={heroContext || null} chips={heroChips} />
+        {/* ONE header row: the large title left, the Roster / Needs switch right. */}
+        <View style={styles.titleRow} testID="myteam-title-row">
+          <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
+          <View style={styles.titleSwitch}>
+            <SegmentedControl<MyTeamTab>
+              testID="myteam-tabs"
+              options={[
+                { key: 'roster', label: MY_TEAM_COPY.roster },
+                { key: 'needs', label: MY_TEAM_COPY.needs },
+              ]}
+              active={tab}
+              onChange={setTab}
+            />
+          </View>
+        </View>
 
-        {tiles.length > 0 ? (
-          <PositionStrength
-            tiles={tiles}
-            need={needPosition}
-            primary={needLabel ? { label: needLabel, onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) } : null}
+        <HeroEnter scope="my-team-hero">
+          <TeamHero
+            leagueId={leagueId}
+            leagueName={leagueName}
+            ranking={myTeam}
+            leagueSize={leagueSize}
+            roster={[...rawStarters, ...rawBench]}
+            need={hasNeed ? needs?.biggest_need : null}
+            needPosition={needPosition}
+            chips={strengthChips(tiles)}
             onTrade={() => navigation.navigate('Trades', { leagueId, leagueName })}
-            needsModel={needs?.needs_model ?? null}
-            onOpenPlayer={(p) => {
-              const full = [...rawStarters, ...rawBench].find((x) => x.player_id === p.player_id);
-              if (full) goToPlayer(full);
-            }}
           />
-        ) : null}
+        </HeroEnter>
 
-        {bestBall && myTeamData?.lineup_advice_message ? (
-          <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText>
-        ) : null}
-
-        {!bestBall ? (
-          <LineupFaces
-            faces={buildLineupFaces(starters)}
-            title={myTeamData?.week ? `Week ${myTeamData.week} lineup` : 'Lineup'}
-            health={health}
-            onOpen={(p) => {
-              const full = starters.find((x) => x.player_id === p.player_id);
-              if (full) goToPlayer(full);
-            }}
-            notes={
-              <>
-                {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
-                {flaggedStarters > 0 ? <Button label="Fix lineup" size="sm" variant="accentOutline" onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null}
-              </>
-            }
-          />
-        ) : null}
-
-        {/* Bench / IR / Taxi / IDP and Keepers as one grouped list: face stack + value chip, opening into the full rows. */}
-        <ExpandRowGroup accent={colors.accent} testID="roster-groups">
-          {[
-            ...groups.map(({ tab, summary }) => {
-              const emptyText = tab.key === 'starters' ? 'No suggested starters yet.' : 'Nobody here yet.';
-              return (
-                <ExpandRow
-                  key={tab.key}
-                  testID={`roster-group-${tab.key}`}
-                  label={`${tab.label}, ${summary.count} players`}
-                  leading={summary.faces.length > 0 ? <FaceStack players={summary.faces} extra={summary.extra} /> : undefined}
-                  icon={summary.faces.length === 0 ? 'roster' : undefined}
-                  title={`${tab.label} \u00b7 ${summary.count}`}
-                  value={summary.value > 0 ? Math.round(summary.value).toLocaleString() : undefined}
-                >
-                  {tab.players.length === 0 ? (
-                    <AppText style={styles.rosterEmpty}>{emptyText}</AppText>
-                  ) : (
-                    <View>
-                      {tab.players.map((player, i) => (
-                        <LineupRow
-                          key={player.player_id}
-                          player={player}
-                          keeper={keepers?.players?.[player.player_id]}
-                          showDivider={i < tab.players.length - 1}
-                          onPress={() => goToPlayer(player)}
-                          muted={tab.key !== 'starters'}
-                          open={accordion.isOpen(player.player_id)}
-                          onToggle={() => accordion.toggle(player.player_id)}
-                        />
-                      ))}
-                    </View>
-                  )}
-                </ExpandRow>
-              );
-            }),
-            ...(keepers && (keepers.candidates ?? []).length > 0 ? [<KeeperCandidatesRow key="keepers" keepers={keepers} leagueId={leagueId} />] : []),
-            ...(guillotineQuery.data?.ok && guillotineQuery.data.league_type_override !== undefined
-              ? [
-                  <PressableScale key="league-settings" style={styles.settingsRow} onPress={() => navigation.navigate('More', { leagueId, leagueName })} accessibilityRole="link" accessibilityLabel="League settings, open in Account" testID="league-settings">
-                    <AppText style={styles.linkRowText}>League settings</AppText>
-                    <AppText style={styles.linkRowText}>{'Account \u2192'}</AppText>
-                  </PressableScale>,
-                ]
-              : []),
-          ]}
-        </ExpandRowGroup>
-        {composition.length > 1 ? <ValueSplit segments={composition} line={valueSplitLine(composition)} colorFor={colorFor} /> : null}
-
-        <RankBarsModule bars={rankBars} footer={myTeam && hasArchetypeRead(myTeam) ? <TeamArchetypeRead team={myTeam} onOpenAge={open('age')} /> : undefined} />
+        {tab === 'roster' ? (
+          <>
+            {rosterTabs.map((t) => (
+              <RosterSection
+                key={t.key}
+                testID={`roster-group-${t.key}`}
+                title={t.key === 'starters' && !bestBall ? MY_TEAM_COPY.starters : t.label}
+                players={t.players}
+                collapsible={t.key === 'starters' && !bestBall}
+                showValue={t.key === 'idp'}
+                keeperIds={keeperIds}
+                onOpen={openRow}
+                notes={t.key === 'starters' ? lineupNotes : undefined}
+              />
+            ))}
+            {keepers && (keepers.candidates ?? []).length > 0 ? (
+              <ExpandRowGroup accent={colors.accent} testID="roster-groups">
+                <KeeperCandidatesRow keepers={keepers} leagueId={leagueId} />
+              </ExpandRowGroup>
+            ) : null}
+            {guillotineQuery.data?.ok && guillotineQuery.data.league_type_override !== undefined ? (
+              <PressableScale style={styles.settingsRow} onPress={() => navigation.navigate('More', { leagueId, leagueName })} accessibilityRole="link" accessibilityLabel="League settings, open in Account" testID="league-settings">
+                <AppText style={styles.linkRowText}>League settings</AppText>
+                <AppText style={styles.linkRowText}>{'Account \u2192'}</AppText>
+              </PressableScale>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {tiles.length > 0 ? (
+              <PositionStrength
+                tiles={tiles}
+                need={needPosition}
+                primary={needLabel ? { label: needLabel, onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) } : null}
+                needsModel={needs?.needs_model ?? null}
+                onOpenPlayer={(p) => {
+                  const full = [...rawStarters, ...rawBench].find((x) => x.player_id === p.player_id);
+                  if (full) goToPlayer(full);
+                }}
+              />
+            ) : null}
+            <RankBarsModule bars={rankBars} footer={myTeam && hasArchetypeRead(myTeam) ? <TeamArchetypeRead team={myTeam} onOpenAge={open('age')} /> : undefined} />
+            <AppText style={styles.teamValueLine} testID="team-value-line">
+              {`Team value ${Math.round(teamValue).toLocaleString()}${!bestBall && starters.length > 0 ? ` \u00B7 Starters ${Math.round(startersValue).toLocaleString()}` : ''}`}
+            </AppText>
+            {composition.length > 1 ? <ValueSplit segments={composition} line={valueSplitLine(composition)} colorFor={colorFor} /> : null}
+          </>
+        )}
         <ValuesCredit freshness={['values', 'injuries']} />
       </ScrollView>
     </View>
-  );
-}
-
-/**
- * One roster row — canonical PlayerIdentityRow for identity plus a trailing
- * Value/OVR column, matching TeamRosterScreen's RosterPlayerRow exactly
- * (Magna Carta §19, §47) rather than a third bespoke player-row layout.
- *
- * Injury severity: `injury_label`/`ruled_out` stay server-resolved (IR/PUP
- * arrives on `status` with `injury_status` blank — see LineupPlayer's own
- * doc comment — and `ruled_out` already encodes the roster-context nuance
- * of "kept as a starter because nothing else was available"), but the
- * risk-vs-watch *tone* is derived the same way Waivers/Players/GmTargets/
- * TeamRoster already derive it (`waiverInjuryDisplay`) instead of always
- * defaulting to the harsher 'risk' red. Brief §12 asks specifically whether
- * an injury pill and a red-toned tier badge (IMPACT STARTER) could read as
- * the same thing: PlayerIdentityRow's TierBadge is a bordered, translucent
- * chip in the meta row and the injury pill is a borderless solid chip in
- * the name row (different shape, different row — and, since the
- * color-system audit's 2026-10-03 playerTier follow-up re-hued
- * `impact_starter` off the danger-red lane entirely, now a different hue
- * too: F06233/AE3013 copper vs FF4D4D/D92D2D red dark/light, see
- * playerTier.ts) so they were already visually distinct even before that
- * fix; the real gap here was "Questionable" always rendering in the same
- * red family as a genuine Out/IR status instead of the calmer amber
- * `watch` tone the semantic color system calls for. MatchupScreen's
- * lineup rows share this exact LineupPlayer shape and have the identical
- * gap — worth the same fix there in a follow-up pass.
- */
-function LineupRow({
-  player,
-  onPress,
-  showDivider,
-  muted = false,
-  keeper,
-  open,
-  onToggle,
-}: {
-  open: boolean;
-  onToggle: () => void;
-  keeper?: KeeperPlayerInfo;
-  player: LineupPlayer;
-  onPress: () => void;
-  showDivider: boolean;
-  muted?: boolean;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  // A bye-week player (benched by the server's weekly lineup) shows a
-  // "Bye" pill in the calmer watch tone; a real injury label always wins.
-  // A team defense has no player record behind it: not tappable.
-  const isTeamDefense = (player.position ?? '').toUpperCase() === 'DEF';
-  const statusLabel = lineupStatusLabel(player);
-  const kind = badgeFromInjury(statusLabel) ?? (statusLabel === 'Bye' ? 'bye' : null);
-  const slotLabel = !player.slot || player.slot === 'BENCH' ? player.position : player.slot;
-  const surplus =
-    keeper?.surplus != null && keeper.cost_round != null
-      ? `${keeper.kept_round ? 'R' : '~R'}${keeper.cost_round} ${keeper.surplus > 0 ? '+' : ''}${keeper.surplus}`
-      : null;
-  // The shared inline-accordion player row (compact two-line row; swells into a tile; one open at a time).
-  return (
-    <PlayerAccordionRow
-      player={{ id: isTeamDefense ? null : player.player_id, name: player.name ?? 'Player', position: player.position, team: player.team, age: player.age, tier: player.tier }}
-      mode="desk"
-      value={player.score ?? null}
-      ovr={isTeamDefense ? null : player.overall_rating}
-      positionRank={isTeamDefense ? null : player.position_rank}
-      ppg={isTeamDefense ? null : player.ppg}
-      role={lineupRole(player)}
-      positionLabel={slotLabel}
-      badges={kind ? [{ kind, detail: statusLabel }] : []}
-      open={open}
-      onToggle={onToggle}
-      onOpenProfile={isTeamDefense ? undefined : onPress}
-      testID={muted ? 'roster-row-muted' : 'roster-row'}
-    >
-      {keeper?.is_keeper || surplus ? (
-        <View style={styles.keeperLine}>
-          {keeper?.is_keeper ? <ToneBadge label="Keeper" color={colors.accent} /> : null}
-          {surplus ? <AppText style={styles.valueLabel}>{surplus}</AppText> : null}
-        </View>
-      ) : null}
-    </PlayerAccordionRow>
   );
 }
 
@@ -562,6 +448,9 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   tabBar: { marginBottom: spacing.md },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  titleSwitch: { width: 176 },
+  teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },
   skeletonList: { padding: spacing.md, marginTop: spacing.sm, marginBottom: spacing.sm },
   analysisRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   analysisStatus: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 6 },
