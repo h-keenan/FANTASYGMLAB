@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import PressableScale from './PressableScale';
 
 import AccentCard from './AccentCard';
@@ -103,12 +104,14 @@ export default function StartHereCard({
               }}
               style={[styles.row, index > 0 ? styles.rowDivider : null]}
             >
-              <AppText style={[styles.mark, { color: done ? colors.success : colors.textTertiary }]}>{done ? '✓' : '○'}</AppText>
+              <View style={styles.mark}>
+                <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={20} color={done ? colors.success : colors.textTertiary} />
+              </View>
               <View style={styles.rowText}>
                 <AppText style={styles.headline}>{step.label}</AppText>
                 <AppText style={styles.why}>{step.why}</AppText>
               </View>
-              <AppText style={styles.arrow}>→</AppText>
+              <Ionicons name="chevron-forward" size={16} color={colors.accent} />
             </Pressable>
           );
         })}
@@ -133,7 +136,6 @@ function createStyles(colors: ThemeColors) {
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingVertical: spacing.sm },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowText: { flex: 1, minWidth: 0 },
-    mark: { width: 20, fontSize: FS.titleSm, fontWeight: '700' },
-    arrow: { fontSize: FS.titleSm, color: colors.accent },
+    mark: { width: 20, alignItems: 'center' },
   });
 }

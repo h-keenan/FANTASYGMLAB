@@ -6,6 +6,8 @@ import { useId, useState } from "react";
 import { AccentCard } from "@/components/AccentCard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { Collapse } from "@/components/ui/Presence";
+import { StatusMark } from "@/components/ui/StatusMark";
+import { todayRoomTone } from "@/lib/todayHeroView";
 import type { TodayRoomChip } from "@/lib/todayView";
 
 const TONE = {
@@ -15,6 +17,9 @@ const TONE = {
   accent: "var(--color-accent)",
   muted: "var(--color-text-primary)",
 } as const;
+
+/** Red is never drawn: a weak room reads amber (lib/todayHeroView.ts todayRoomTone). */
+const tone = (c: TodayRoomChip): keyof typeof TONE => (c.tone === "muted" ? "muted" : todayRoomTone(c.tone));
 
 const KICKER_STYLE = { color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" } as const;
 
@@ -47,11 +52,11 @@ export function TodayRooms({ chips, tradeHref }: { chips: TodayRoomChip[]; trade
               <span
                 key={c.position}
                 className="inline-flex items-center gap-1 px-2 text-xs font-extrabold"
-                style={{ borderRadius: "var(--radius-pill)", minHeight: 24, border: `1px solid ${TONE[c.tone === "muted" ? "muted" : c.tone]}`, color: c.tone === "muted" ? "var(--color-text-secondary)" : TONE[c.tone], background: `color-mix(in srgb, ${c.tone === "muted" ? "var(--color-text-muted)" : TONE[c.tone]} 10%, transparent)` }}
+                style={{ borderRadius: "var(--radius-pill)", minHeight: 24, border: `1px solid ${TONE[tone(c)]}`, color: c.tone === "muted" ? "var(--color-text-secondary)" : TONE[tone(c)], background: `color-mix(in srgb, ${c.tone === "muted" ? "var(--color-text-muted)" : TONE[tone(c)]} 10%, transparent)` }}
                 data-testid={`today-room-chip-${c.position}`}
               >
                 {c.position}
-                {c.mark === "!" ? <span aria-hidden="true">!</span> : c.mark === "check" ? <span aria-hidden="true">✓</span> : null}
+                {c.mark === "!" ? <span aria-hidden="true">!</span> : c.mark === "check" ? <StatusMark kind="check" size={12} /> : null}
               </span>
             ))}
           </span>
@@ -66,9 +71,9 @@ export function TodayRooms({ chips, tradeHref }: { chips: TodayRoomChip[]; trade
             <li key={c.position} className="grid items-center gap-2" style={{ gridTemplateColumns: "2rem minmax(0,1fr) auto" }}>
               <PositionBadge position={c.position} />
               <span className="h-2 overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`${c.position} room: ${c.label}`}>
-                <span className="block h-full" style={{ width: `${Math.round(c.fill * 100)}%`, background: c.tone === "muted" ? "var(--color-text-muted)" : TONE[c.tone] }} />
+                <span className="block h-full" style={{ width: `${Math.round(c.fill * 100)}%`, background: c.tone === "muted" ? "var(--color-text-muted)" : TONE[tone(c)] }} />
               </span>
-              <span className="text-xs font-bold" style={{ color: c.tone === "muted" ? "var(--color-text-secondary)" : TONE[c.tone] }}>
+              <span className="text-xs font-bold" style={{ color: c.tone === "muted" ? "var(--color-text-secondary)" : TONE[tone(c)] }}>
                 {c.label}
               </span>
             </li>

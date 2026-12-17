@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -69,14 +70,14 @@ export default function TodayHero({
             <ToneBadge label={row.status} color={color} />
           </View>
           <View style={styles.rowText}>
-            <AppText style={styles.headline} numberOfLines={1}>
+            <AppText style={styles.headline}>
               {row.headline}
             </AppText>
-            <AppText style={styles.why} numberOfLines={2}>
+            <AppText style={styles.why}>
               {row.why}
             </AppText>
           </View>
-          {actionable ? <AppText style={styles.arrow}>→</AppText> : null}
+          {actionable ? <Ionicons name="chevron-forward" size={16} color={colors.accent} /> : null}
         </>
       );
       return actionable ? (
@@ -155,7 +156,6 @@ function createStyles(colors: ThemeColors) {
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowBadge: { width: 88, alignItems: 'flex-start' },
     rowText: { flex: 1, minWidth: 0 },
-    arrow: { fontSize: FS.titleSm, color: colors.accent },
     laterLabel: {
       fontSize: FS.caption,
       fontWeight: '700',
