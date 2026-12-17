@@ -6,7 +6,9 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerBadge } from "@/components/ui/PlayerBadge";
 import { ToneBadge } from "@/components/ToneBadge";
 import { PositionBadge } from "@/components/PositionBadge";
-import { formatRank, formatScore } from "@/lib/leagueRankingsPresentation";
+import { formatScore } from "@/lib/leagueRankingsPresentation";
+import { HERO_PHOTO_SIZE, HERO_TILE_CAPTIONS, heroRankLine } from "@/lib/playerHeroView";
+import { PlayerName } from "@/components/PlayerName";
 import { byePillText } from "@/lib/playerAvailabilityPresentation";
 import { resolvePlayerTier } from "@/lib/playerTier";
 import { heroInitials, sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from "@/lib/playerQuickViewPresentation";
@@ -121,10 +123,7 @@ export function PlayerHeroHeader({
   // Each figure stays whole ("▲ 8% last 4 gm" never splits); the line wraps between figures.
   const compactSummary = summaryBits.length > 0 ? summaryBits.map((bit, i) => <Fragment key={bit}>{i > 0 ? " · " : ""}<span className="whitespace-nowrap">{bit}</span></Fragment>) : null;
   const tierIdentity = tier ? resolvePlayerTier(tier) : null;
-  const rankBits = [
-    overallRank ? `Overall ${formatRank(overallRank)}` : null,
-    positionRank ? `${position || "Position"} ${formatRank(positionRank)}` : null,
-  ].filter(Boolean);
+  const rankLine = heroRankLine({ position, overallRank, positionRank });
 
   return (
     <div className="pqv-hero-shell">
@@ -134,7 +133,7 @@ export function PlayerHeroHeader({
       <header className="pqv-hero">
         <div className="pqv-hero-avatar-col">
           <span className="pqv-avatar-glow">
-            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={88} fallbackLabel={heroInitials(name)} eager />
+            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={HERO_PHOTO_SIZE} fallbackLabel={heroInitials(name)} eager />
           </span>
           {tier ? (
             <span
@@ -149,7 +148,7 @@ export function PlayerHeroHeader({
 
         <div className="pqv-hero-copy">
           <Heading id={nameId} className="pqv-name" title={name}>
-            {name}
+            <PlayerName name={name} short />
           </Heading>
           <div className="pqv-meta">
             <PositionBadge position={position} />
@@ -187,12 +186,12 @@ export function PlayerHeroHeader({
           ) : overallRating != null ? (
             <TapForWhy metric="ovr" variant="tile" className="pqv-stat-tile" spoken={`Player score ${overallRating}`} chart={ovrChart}>
               <OvrGauge rating={overallRating} size="lg" />
-              <span className="pqv-stat-tile-caption">Player score</span>
+              <span className="pqv-stat-tile-caption">{HERO_TILE_CAPTIONS.score}</span>
             </TapForWhy>
           ) : (
             <div className="pqv-stat-tile">
               <span className="pqv-stat-tile-value pqv-stat-tile-value--empty">—</span>
-              <span className="pqv-stat-tile-caption">Player score</span>
+              <span className="pqv-stat-tile-caption">{HERO_TILE_CAPTIONS.score}</span>
             </div>
           )}
           {simTiles && simTiles.length > 0 ? (
@@ -237,9 +236,9 @@ export function PlayerHeroHeader({
           )}
         </div></div>
 
-        {rankBits.length > 0 || depthChartNote ? (
+        {rankLine || depthChartNote ? (
           <div className="pqv-hero-footnote pqv-peek-fold">
-            {rankBits.length > 0 ? <p className="pqv-rank-line">{rankBits.join(" · ")}</p> : null}
+            {rankLine ? <p className="pqv-rank-line">{rankLine}</p> : null}
             {/* coridian_, 2026-10-19: a depth-chart move is a leading
                 indicator games-played/injury signals can't catch. */}
             {depthChartNote ? <p className="pqv-tier-mismatch-note">{depthChartNote}</p> : null}
@@ -259,7 +258,7 @@ function UsageTile({ trend, loading, locked }: { trend: UsageTrend | null; loadi
         ) : (
           <span className="pqv-stat-tile-value pqv-stat-tile-value--empty">—</span>
         )}
-        <span className="pqv-stat-tile-caption">Usage trend</span>
+        <span className="pqv-stat-tile-caption">{HERO_TILE_CAPTIONS.usage}</span>
         {loading ? null : <span className="pqv-stat-tile-note">{locked ? "Pro" : "No clear trend"}</span>}
       </div>
     );
@@ -284,7 +283,7 @@ function UsageTile({ trend, loading, locked }: { trend: UsageTrend | null; loadi
         {trend.arrow} {magnitude}%
       </span>
       <span className="pqv-stat-tile-caption" aria-hidden="true">
-        Usage trend
+        {HERO_TILE_CAPTIONS.usage}
       </span>
       <span className="pqv-stat-tile-divider" aria-hidden="true" />
       <span className="pqv-stat-tile-confidence" aria-hidden="true">

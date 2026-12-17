@@ -15,6 +15,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageTrend } from '../lib/api';
 import { byePills } from '../lib/playerByePresentation';
 import { heroInitials } from '../lib/playerQuickViewPresentation';
+import { HERO_PHOTO_SIZE, HERO_TILE_CAPTIONS, heroRankLine } from '../lib/playerHeroView';
 import { hasTeamColor, teamColor } from '../lib/teamColors';
 import TierGems from './TierGems';
 import { byePillText } from '../lib/playerAvailability';
@@ -138,6 +139,7 @@ export default function PlayerHero({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const bye = byePills(byeWeek, onByeThisWeek);
+  const rankLine = heroRankLine({ position, overallRank, positionRank });
   // Team colour is decoration only: a faint edge + corner glow, never text or status (lib/teamColors.ts).
   const teamTint = hasTeamColor(team) ? teamColor(team) : null;
   // One-line stand-in for the tiles at peek: "Score 64 · Value 60 · ▼ 22%" (the sim shows its own tiles' values only).
@@ -158,7 +160,7 @@ export default function PlayerHero({
         <AppText style={[styles.tileValue, styles.tileValueEmpty]}>—</AppText>
       )}
       <View style={styles.captionRow}>
-        <AppText style={styles.tileCaption}>PLAYER SCORE</AppText>
+        <AppText style={styles.tileCaption}>{HERO_TILE_CAPTIONS.score}</AppText>
         {onToggleExpand && overallRating !== null ? (
           <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={10} color={colors.textTertiary} />
         ) : null}
@@ -171,7 +173,7 @@ export default function PlayerHero({
       <View style={styles.identityRow}>
         <View style={styles.avatarCol}>
           <View style={[styles.avatarGlow, { shadowColor: colors.accent, backgroundColor: colors.surfaceSolid }]}>
-            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : 84} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
+            <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} size={compact ? 56 : HERO_PHOTO_SIZE} tier={tier} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
           </View>
           {tierLabel && !compact ? (
             <View style={[styles.archetypePill, { borderColor: tierColor }]}>
@@ -184,7 +186,7 @@ export default function PlayerHero({
         </View>
         <View style={styles.infoCol}>
           <View style={styles.nameRow}>
-            <PlayerName name={name} style={styles.name} />
+            <PlayerName name={name} short style={styles.name} />
             {info}
           </View>
           <View style={styles.metaRow}>
@@ -205,12 +207,6 @@ export default function PlayerHero({
             {rookie ? <PlayerBadge kind="rookie" detail={rookie.detail} /> : null}
             {bye.thisWeek && !unavailable ? <ToneBadge label="On bye this week" color={colors.premium} /> : null}
           </View>
-          {!compact && positionRank ? (
-            <AppText style={styles.rankLine} testID="player-hero-rank">
-              {`${(position ?? '').toUpperCase() || 'Pos'}${positionRank}`}
-              {overallRank ? <AppText style={styles.rankSub}>{`  #${overallRank} overall`}</AppText> : null}
-            </AppText>
-          ) : null}
           {compact && summary ? <AppText style={styles.peekSummary} numberOfLines={2} testID="pqv-peek-summary">{summary}</AppText> : null}
           {rookie?.detail && !compact ? <AppText style={styles.rookieLine}>Rookie · {rookie.detail}</AppText> : null}
         </View>
@@ -238,8 +234,8 @@ export default function PlayerHero({
         {simTiles && simTiles.length > 0 ? (
           simTiles.map((t) => (
             <View key={t.label} style={styles.tile} testID="pqv-sim-tile">
-              <AppText style={styles.tileCaption}>{t.label.toUpperCase()}</AppText>
               <AppText style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>{t.value}</AppText>
+              <AppText style={styles.tileCaption}>{t.label}</AppText>
               <AppText style={styles.tileNote}>{t.note}</AppText>
             </View>
           ))
@@ -247,16 +243,16 @@ export default function PlayerHero({
           <>
         {score != null ? (
           <TapForWhy metric={valueLabel ? 'trade_value' : 'value'} variant="tile" style={styles.tile} spoken={`${valueLabel ?? 'Value'} ${Math.round(score).toLocaleString()}`} chart={valueChart} testID="pqv-value-why">
-            <AppText style={styles.tileCaption}>{(valueLabel ?? 'Value').toUpperCase()}</AppText>
             <AppText style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
               {Math.round(score).toLocaleString()}
             </AppText>
+            <AppText style={styles.tileCaption}>{valueLabel ?? HERO_TILE_CAPTIONS.value}</AppText>
           </TapForWhy>
         ) : (
           usageLoading ? (
             <View style={styles.tile}>
-              <AppText style={styles.tileCaption}>{(valueLabel ?? 'Value').toUpperCase()}</AppText>
               <AppText style={[styles.tileValue, styles.tileValueEmpty]}>—</AppText>
+              <AppText style={styles.tileCaption}>{valueLabel ?? HERO_TILE_CAPTIONS.value}</AppText>
             </View>
           ) : (
             <TapForWhy
@@ -268,8 +264,8 @@ export default function PlayerHero({
               extra={[valueNote || 'No market value yet', 'A player gets a value once the market prices him. Until then the tile stays empty rather than showing a made-up number.']}
               testID="pqv-value-empty"
             >
-              <AppText style={styles.tileCaption}>{(valueLabel ?? 'Value').toUpperCase()}</AppText>
               <AppText style={[styles.tileValue, styles.tileValueEmpty]}>—</AppText>
+              <AppText style={styles.tileCaption}>{valueLabel ?? HERO_TILE_CAPTIONS.value}</AppText>
               <AppText style={styles.tileNote}>{valueNote || 'No market value yet'}</AppText>
             </TapForWhy>
           )
@@ -278,6 +274,7 @@ export default function PlayerHero({
           </>
         )}
       </View>}
+      {!compact && rankLine ? <AppText style={styles.rankLine} testID="player-hero-rank">{rankLine}</AppText> : null}
       {children}
     </View>
   );
@@ -290,7 +287,7 @@ function UsageTile({ trend, loading, locked }: { trend: UsageTrend | null; loadi
     return (
       <View style={styles.tile}>
         <AppText style={[styles.tileValue, styles.tileValueEmpty]}>{loading ? '…' : '—'}</AppText>
-        <AppText style={styles.tileCaption}>USAGE</AppText>
+        <AppText style={styles.tileCaption}>{HERO_TILE_CAPTIONS.usage}</AppText>
         {loading ? null : <AppText style={styles.tileNote}>{locked ? 'Pro' : 'No clear trend'}</AppText>}
       </View>
     );
@@ -313,7 +310,7 @@ function UsageTile({ trend, loading, locked }: { trend: UsageTrend | null; loadi
       <AppText style={[styles.tileValue, { color: tint }]} numberOfLines={1} adjustsFontSizeToFit>
         {trend.arrow} {magnitude}%
       </AppText>
-      <AppText style={styles.tileCaption}>USAGE</AppText>
+      <AppText style={styles.tileCaption}>{HERO_TILE_CAPTIONS.usage}</AppText>
       <View style={[styles.tileDivider, { backgroundColor: tone === 'neutral' ? colors.border : tint }]} />
       <View style={styles.confidenceRow}>
         <View style={styles.signalBars}>
@@ -339,8 +336,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { marginBottom: spacing.lg, gap: spacing.md },
     identityRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.lg },
-    rankLine: { fontSize: FS.display, fontWeight: '800', color: colors.accent },
-    rankSub: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    rankLine: { fontSize: FS.caption, color: colors.textTertiary },
     avatarCol: { alignItems: 'center', gap: spacing.sm },
     // Soft accent glow around the headshot (concept); the tier prestige
     // ring itself stays PlayerAvatar's.
@@ -401,7 +397,7 @@ function createStyles(colors: ThemeColors) {
     tileValue: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     tileValueEmpty: { color: colors.textTertiary },
     captionRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-    tileCaption: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
+    tileCaption: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     tileNote: { fontSize: FS.caption, color: colors.textTertiary },
     tileDivider: { alignSelf: 'stretch', height: StyleSheet.hairlineWidth, marginHorizontal: spacing.sm, opacity: 0.6 },
     confidenceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, paddingHorizontal: 2 },
