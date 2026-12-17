@@ -30,7 +30,7 @@ function visibleInfoSlot(): HTMLElement | null {
  * instead of as its own row of page content. Without the header slot (tests,
  * signed-out pages) it falls back to inline.
  */
-export function PageTitle({ page, info }: { page: string; leagueName?: string; info?: ReactNode }) {
+export function PageTitle({ page, info, hideHeading = false }: { page: string; leagueName?: string; info?: ReactNode; /** The page renders its own visible h1 (LargeTitle): skip the hidden one so there is only one. */ hideHeading?: boolean }) {
   // The header slot only exists in the browser, after the shell mounts: read it
   // as an external value (null on the server) instead of syncing it via an effect.
   const slot = useSyncExternalStore(
@@ -41,7 +41,7 @@ export function PageTitle({ page, info }: { page: string; leagueName?: string; i
   const button = info ? <InfoMark label={page}>{info}</InfoMark> : null;
   return (
     <>
-      <h1 className="sr-only">{page}</h1>
+      {hideHeading ? null : <h1 className="sr-only">{page}</h1>}
       {button ? (slot ? createPortal(button, slot) : <div className="relative">{button}</div>) : null}
     </>
   );

@@ -492,7 +492,7 @@ describe("WaiversContent", () => {
       );
       const highlighted = container.querySelector('[data-highlighted="true"]');
       expect(highlighted).not.toBeNull();
-      expect(highlighted?.textContent).toContain("Test Free Agent");
+      expect(highlighted?.textContent).toContain("T. Free Agent");
     });
 
     it("surfaces a named free agent even when it would otherwise be cut from the visible preview list", () => {

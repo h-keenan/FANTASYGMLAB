@@ -1,5 +1,5 @@
 import { EMPTY_COPY } from "@/lib/pageCopy";
-import { verdictColorVar } from "@/lib/verdictToneCss";
+import { toneColorVar, verdictColorVar } from "@/lib/verdictToneCss";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
@@ -14,9 +14,12 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import type { WaiverTab } from "@/lib/pageTabs";
 
 import { api, type WaiverPlayer, type WaiverPriorityAdd, type WaiversResponse } from "@/lib/api";
-import { PageTitle } from "@/components/PageTitle";
 import { WaiverBoardSection, WaiverExploreTable } from "@/components/WaiverBoard";
-import { AccentCard } from "@/components/AccentCard";
+import { PageTitle } from "@/components/PageTitle";
+import { HeroCard } from "@/components/ui/HeroCard";
+import { SectionTitle, LargeTitle } from "@/components/ui/TitleKit";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { WAIVER_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverWhyText } from "@/lib/waiverHeroView";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import type { CompactPart } from "@/lib/compactModule";
 import { ConfidenceMeter } from "@/components/ConfidenceMeter";
@@ -89,7 +92,7 @@ const DISCLOSURE_TEXT =
 
 
 const TAB_OPTIONS: { label: string; value: WaiverTab; glyph: TabIconName }[] = [
-  { label: "Recommended", value: "recommended", glyph: "recommended" },
+  { label: WAIVER_TAB_LABELS.recommended, value: "recommended", glyph: "recommended" },
   { label: "Explore", value: "explore", glyph: "explore" },
   { label: "Watchlist", value: "watchlist", glyph: "watchlist" },
 ];
@@ -180,7 +183,7 @@ function UsageFlagChip({ player }: { player: WaiverPriorityAdd }) {
   if (!flag) return null;
   return (
     <div className="flex flex-wrap gap-1.5" data-testid="waiver-usage-flag">
-      <ToneBadge label={flag.label} color={verdictColorVar(flag.tone)} />
+      <ToneBadge label={flag.label} color={toneColorVar(flag.tone)} />
     </div>
   );
 }
@@ -244,34 +247,42 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
   const moveParts: CompactPart[] = [
     { key: "move", text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : "Roster move and reasoning", strong: true },
   ];
+  const bid = waiverBidPillText(player);
+  const why = waiverWhyText(player);
+  const needTag = waiverNeedTag(player);
+  const ref = { id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier };
+  const review = () => openPlayer({ ...player, sourceLabel: "Waivers" });
   return (
     <div className="flex flex-col gap-3" data-testid="top-waiver-target">
-      <AccentCard accent="var(--color-accent)" as="article">
-        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
-          {player.steal_available ? "Steal available now" : `Top waiver target · ${player.recommendation_label} #1`}
-        </span>
-        <WaiverIdentity player={player} avatarSize={48} />
+      <HeroCard
+        kicker={waiverHeroKicker(player.steal_available)}
+        title={abbreviatePlayerName(player.name) || "Unknown player"}
+        subtitle={waiverHeroSub(player)}
+        leading={<PlayerAvatarSlot player={{ ...ref, team: player.team }} tier="sheet" eager />}
+        tag={needTag ?? undefined}
+        stats={[{ value: bid.primary, label: bid.isBid ? WAIVER_COPY.suggestedBid : bid.secondary, money: bid.isBid }]}
+        primaryLabel={acquisition.addNow && addNowHref ? undefined : WAIVER_COPY.reviewAdd}
+        onPrimary={review}
+      >
+        {why ? (
+          <p className="text-body" style={{ color: "var(--color-text-secondary)" }} data-testid={why === player.recommendation_reason ? "waiver-fit-reason" : "waiver-hero-why"}>
+            <Money>{why}</Money>
+          </p>
+        ) : null}
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
         <ReasonChips chips={waiverReasonChips(player)} />
         <SurfaceChipRow chips={contextChips} testId="waiver-context-chips" />
         <UsageFlagChip player={player} />
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <ValueWithRing player={player} big />
-          <FaabRange player={player} prominent />
-        </div>
+        <ValueWithRing player={player} big />
         {acquisition.addNow && addNowHref ? (
-          <AddNowLink href={addNowHref} steal={player.steal_available === true} />
+          <>
+            <AddNowLink href={addNowHref} steal={player.steal_available === true} />
+            <Button fullWidth variant="accentOutline" onClick={review}>
+              {WAIVER_COPY.reviewAdd}
+            </Button>
+          </>
         ) : null}
-        {acquisition.addNow && addNowHref ? (
-          <Button fullWidth variant="accentOutline" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
-            Review add
-          </Button>
-        ) : (
-          <Button fullWidth onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
-            Review add
-          </Button>
-        )}
-      </AccentCard>
+      </HeroCard>
       <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
         <SurfaceChipRow chips={contextChips} only="hidden" testId="waiver-context-more" />
         {confidenceHint ? (
@@ -279,16 +290,11 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
             {confidenceHint}
           </p>
         ) : null}
-        {player.recommendation_reason ? (
+        {/* The hero already shows the bid's why (or the fit reason when there is no bid why) in full. */}
+        {player.recommendation_reason && why !== player.recommendation_reason ? (
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-fit-reason">
             <span className="font-bold">Fit: </span>
             {player.recommendation_reason}
-          </p>
-        ) : null}
-        {player.faab?.why ? (
-          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-            <span className="font-bold">Why: </span>
-            <Money>{player.faab.why}</Money>
           </p>
         ) : null}
         {player.usage_flag ? (
@@ -729,7 +735,8 @@ export function WaiversContent({
       {leagueId ? <PageTabBar family="team" active="waivers" leagueId={leagueId} leagueName={leagueName} /> : null}
       <header className="flex flex-col gap-2">
         <div className="flex flex-col gap-1">
-          <PageTitle page="Waivers" leagueName={leagueName} info={helpInfo} />
+          <PageTitle page="Waivers" leagueName={leagueName} info={helpInfo} hideHeading />
+          <LargeTitle>{WAIVER_COPY.title}</LargeTitle>
           {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
         </div>
         {/* ONE compact header module: summary "394 available · $81 FAAB · Need QB"; the stat strip, needs sentence,
@@ -815,11 +822,15 @@ export function WaiversContent({
       </header>
 
       <div className="flex flex-wrap items-center gap-2" data-testid="waiver-controls">
-        <ViewTabs
-          value={tab}
-          options={TAB_OPTIONS.map((option) => ({ value: option.value, label: option.label }))}
-          onChange={(value) => setTab(value as WaiverTab)}
-        />
+        <div className="w-full">
+          <SegmentedControl<WaiverTab>
+            active={tab}
+            options={TAB_OPTIONS.map((option) => ({ key: option.value, label: option.label }))}
+            onChange={setTab}
+            ariaLabel="View"
+            testId="waivers-view-select"
+          />
+        </div>
         {tab === "recommended" && secondaryPriority.length > 0 ? (
           <ViewTabs
             label="Recommendation filter"
@@ -872,9 +883,7 @@ export function WaiversContent({
           {secondaryPriority.length > 0 ? (
             <section className="flex flex-col gap-3" aria-labelledby="more-adds-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SectionHeading>
-                  <span id="more-adds-heading">More recommended adds</span>
-                </SectionHeading>
+                <SectionTitle id="more-adds-heading">{WAIVER_COPY.moreOnTheWire}</SectionTitle>
               </div>
               {visibleSecondary.length === 0 ? (
                 <EmptyState title="None in this group." />
@@ -913,9 +922,7 @@ export function WaiversContent({
 
           {bestAvailable.length > 0 ? (
             <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
-              <SectionHeading>
-                <span id="snapshot-heading">Position Snapshot</span>
-              </SectionHeading>
+              <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
               <div className="flex gap-3 overflow-x-auto pb-1">
                 {bestAvailable.map(({ position: pos, player, count }) => (
                   <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
@@ -976,7 +983,7 @@ export function WaiversContent({
               />
             }
           >
-            <span id="all-free-agents-heading">All Free Agents</span>
+            <span id="all-free-agents-heading">{WAIVER_COPY.allFreeAgents}</span>
           </SectionHeading>
           {visibleFreeAgents.length === 0 ? (
             <EmptyState title="No free agents match." />
@@ -1002,9 +1009,7 @@ export function WaiversContent({
 
       {tab === "watchlist" ? (
         <section className="flex flex-col gap-3" aria-labelledby="watchlist-heading">
-          <SectionHeading>
-            <span id="watchlist-heading">Your Watchlist on the wire</span>
-          </SectionHeading>
+          <SectionTitle id="watchlist-heading">{WAIVER_COPY.watchlist}</SectionTitle>
           {targetsFailed || !leagueId ? (
             <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
               Couldn&apos;t load your Watchlist.

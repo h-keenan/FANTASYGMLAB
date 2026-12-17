@@ -21,6 +21,9 @@ import GlassCard from '../components/GlassCard';
 import Input from '../components/Input';
 import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
 import SectionHeading from '../components/SectionHeading';
+import SegmentedControl from '../components/SegmentedControl';
+import { LargeTitle, SectionTitle } from '../components/TitleKit';
+import { WAIVER_COPY, WAIVER_TAB_LABELS } from '../lib/waiverHeroView';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -95,7 +98,7 @@ const BEST_AVAILABLE_POSITIONS = ['QB', 'RB', 'WR', 'TE', 'K'];
 
 type WaiverTab = 'recommended' | 'explore' | 'watchlist';
 const TAB_OPTIONS: Array<{ key: WaiverTab; label: string; glyph: TabIconName }> = [
-  { key: 'recommended', label: 'Recommended', glyph: 'recommended' },
+  { key: 'recommended', label: WAIVER_TAB_LABELS.recommended, glyph: 'recommended' },
   { key: 'explore', label: 'Explore', glyph: 'explore' },
   { key: 'watchlist', label: 'Watchlist', glyph: 'watchlist' },
 ];
@@ -420,6 +423,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
           tap away; the Sleeper link is also the module's action. Nothing was removed (coridian_: "look how much space is
           wasted"). Web twin: WaiversContent's waivers-header module. */}
       <View style={styles.headerModule}>
+        <LargeTitle style={styles.largeTitleGap}>{WAIVER_COPY.title}</LargeTitle>
         <CompactModule
           id="waivers.header"
           testID="waivers-header-module"
@@ -500,10 +504,10 @@ export default function WaiversScreen({ route, navigation }: Props) {
       <PageFamilyTabs family="team" active="waivers" leagueId={leagueId} leagueName={leagueName} />
       {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
       <View style={styles.controlRow} testID="waiver-controls">
-        <ViewTabs<string>
-          options={TAB_OPTIONS.map((o) => o.label)}
-          value={TAB_OPTIONS.find((o) => o.key === tab)?.label ?? 'Recommended'}
-          onChange={(label) => setTab(TAB_OPTIONS.find((o) => o.label === label)?.key ?? 'recommended')}
+        <SegmentedControl<WaiverTab>
+          options={TAB_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+          active={tab}
+          onChange={setTab}
           testID="waivers-view-select"
         />
         {tab === 'recommended' && secondaryPriority.length > 0 ? (
@@ -568,7 +572,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {waiverBoard ? <WaiverBoardSection board={waiverBoard} onOpen={openPlayer} /> : null}
                 {topPriority ? (
                   <View style={styles.sectionBlock}>
-                    <SectionHeading title="Top Waiver Target" caption={priorityCaption} />
+                    <AppText style={styles.secondaryCaption}>{priorityCaption}</AppText>
                     <HighlightFrame active={topPriority.player_id === highlightId} onReveal={revealFrame}>
                       <WaiverRecommendationCard
                         player={topPriority}
@@ -587,7 +591,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 )}
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionHeading title="More recommended adds" />
+                    <SectionTitle>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
                     {visibleSecondary.length === 0 ? (
                       <AppText style={styles.secondaryCaption}>None in this group.</AppText>
                     ) : (
@@ -623,13 +627,13 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 ) : null}
                 {droppable ? (
                   <View style={styles.sectionBlock}>
-                    <SectionHeading title="Players you could drop" info={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />} />
+                    <SectionTitle right={<InfoMark label="drop suggestions" lines={[DROP_RULES_NOTE]} />}>Players you could drop</SectionTitle>
                     <DroppablePlayersSection data={droppable} />
                   </View>
                 ) : null}
                 {bestAvailable.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionHeading title="Position Snapshot" />
+                    <SectionTitle>{WAIVER_COPY.positionSnapshot}</SectionTitle>
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.bestAvailableRow} {...swipeLockProps}>
                       {bestAvailable.map(({ position: pos, player, count }) => (
                         <BestAvailableCard
@@ -667,12 +671,12 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 {waiverBoard ? (
                   <ExploreAllHeader board={waiverBoard} count={filtered.length} sort={exploreSort} onSort={setExploreSort} />
                 ) : (
-                  <SectionHeading title="All Free Agents" />
+                  <SectionTitle>{WAIVER_COPY.allFreeAgents}</SectionTitle>
                 )}
               </View>
             ) : (
               <View>
-                <SectionHeading title="Your Watchlist on the wire" />
+                <SectionTitle>{WAIVER_COPY.watchlist}</SectionTitle>
                 {targetsFailed ? <AppText style={styles.secondaryCaption}>Couldn't load your Watchlist.</AppText> : null}
                 {!targetsFailed && targetIds === null ? <SkeletonList label={TERMS.watchlist} count={3} /> : null}
               </View>
@@ -1118,6 +1122,7 @@ function createStyles(colors: ThemeColors) {
   freeAgentTrailing: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingLeft: spacing.xs, paddingBottom: spacing.xs },
   freeAgentValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
   beginnerIntro: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
+  largeTitleGap: { marginBottom: spacing.sm },
   headerModule: { paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   headerBody: { gap: spacing.sm },
   headerRow: {
