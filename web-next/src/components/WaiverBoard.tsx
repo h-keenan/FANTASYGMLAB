@@ -334,7 +334,7 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
               <th className={th}>Fits</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="enter-list">
             {rows.map((r) => (
               <tr key={r.player.player_id} style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="explore-row">
                 <td className="px-2 py-1.5 min-w-[10rem]">

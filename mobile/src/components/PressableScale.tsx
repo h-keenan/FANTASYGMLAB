@@ -1,9 +1,10 @@
 import React, { forwardRef } from 'react';
-import { AccessibilityInfo, Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import Animated, { interpolate, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
 import { haptic } from '../lib/haptic';
 import type { HapticIntent } from '../lib/hapticCore';
-import { pressFeedback } from '../lib/motion';
+import { PRESS, REDUCED_FADE_MS, SPRING, pressFeedback } from '../lib/motion';
 import { pressHaptic } from '../lib/pressHaptics';
 
 /**
@@ -12,6 +13,8 @@ import { pressHaptic } from '../lib/pressHaptics';
  * the shrink. Every Button, row, pill, tab and chip in the app presses through this, so they all feel the same.
  * `pressFeedback={false}` opts out only for a control that already animates itself (GM orb, AnimatedCard).
  */
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 let reducedNow = false;
 let subscribed = false;
 function ensureReducedMotionWatch() {
@@ -35,11 +38,28 @@ export interface PressableScaleProps extends Omit<PressableProps, 'style'> {
   haptic?: HapticIntent | false;
 }
 
-const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, ...rest }, ref) {
+const PressableScale = forwardRef<View, PressableScaleProps>(function PressableScale({ style, pressFeedback: feedback = true, haptic: hapticProp, disabled, onPress, onPressIn, onPressOut, ...rest }, ref) {
   ensureReducedMotionWatch();
   const intent = pressHaptic({ explicit: hapticProp, role: rest.accessibilityRole ?? rest.role });
+  // The press animates (it used to snap): a `snappy` spring to scale .97 / opacity .88 on touch down, back on release.
+  // Reduce Motion: no scale and a 120ms opacity fade only (pressFeedback decides the target values).
+  const progress = useSharedValue(0);
+  const targetScale = useSharedValue<number>(PRESS.scale);
+  const flat = StyleSheet.flatten(style) as ViewStyle | undefined;
+  const baseOpacity = typeof flat?.opacity === 'number' ? flat.opacity : 1;
+  const baseTransform = Array.isArray(flat?.transform) ? flat.transform : [];
+  const animatedStyle = useAnimatedStyle(() => ({
+    opacity: baseOpacity * interpolate(progress.value, [0, 1], [1, PRESS.opacity]),
+    transform: [...baseTransform, { scale: interpolate(progress.value, [0, 1], [1, targetScale.value]) }],
+  }));
+  const press = (down: boolean) => {
+    const f = pressFeedback(down, reducedNow, Boolean(disabled));
+    targetScale.value = f.scale === 1 ? 1 : PRESS.scale;
+    if (reducedNow) progress.value = withTiming(down && !disabled ? 1 : 0, { duration: REDUCED_FADE_MS });
+    else progress.value = withSpring(down && !disabled ? 1 : 0, SPRING.snappy);
+  };
   return (
-    <Pressable
+    <AnimatedPressable
       ref={ref}
       disabled={disabled}
       onPress={
@@ -50,11 +70,15 @@ const PressableScale = forwardRef<View, PressableScaleProps>(function PressableS
             }
           : undefined
       }
-      style={({ pressed }) => {
-        if (!feedback) return style;
-        const f = pressFeedback(pressed, reducedNow, Boolean(disabled));
-        return pressed && !disabled ? [style, { opacity: f.opacity, transform: [{ scale: f.scale }] }] : style;
+      onPressIn={(event) => {
+        if (feedback) press(true);
+        onPressIn?.(event);
       }}
+      onPressOut={(event) => {
+        if (feedback) press(false);
+        onPressOut?.(event);
+      }}
+      style={feedback ? [style, animatedStyle] : style}
       {...rest}
     />
   );

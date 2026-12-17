@@ -267,6 +267,7 @@ export default function WaiverRecommendationCard({
     return (
       <View style={styles.primaryStack}>
       <HeroCard
+        enterScope="waivers"
         kicker={waiverHeroKicker(player.steal_available)}
         title={abbreviatePlayerName(player.name) || 'Unknown player'}
         subtitle={waiverHeroSub(player)}

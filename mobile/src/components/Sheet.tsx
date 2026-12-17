@@ -1,11 +1,14 @@
-import React, { useMemo, type ReactNode } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { useOverlay } from '../lib/useOverlay';
+import { useReducedMotion } from '../lib/useMotion';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { SheetHeader } from './SheetChrome';
 
@@ -43,44 +46,91 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
+  const reduced = useReducedMotion();
 
   const overlay = useOverlay({ title, onClose, enabled: open });
   const hidden = overlay.hidden;
   const backTitle = overlay.backTitle;
-  if (!open) return null;
+
+  // Motion: the Modal itself does not animate (animationType "none"). The card springs up from the bottom (gentle), the scrim fades
+  // 180ms, and on close the card slides back down while the sheet stays mounted with the last content it showed.
+  // A swipe-dismiss already slid the card off screen, so it skips the exit.
+  const [mounted, setMounted] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  const swiped = useRef(false);
+  const kept = useRef({ title, description, children, footer, hideTitle, backTitle });
+  if (open) kept.current = { title, description, children, footer, hideTitle, backTitle };
+  const scrimOpacity = useSharedValue(open ? 0 : 1);
+  useEffect(() => {
+    if (open) {
+      swiped.current = false;
+      setMounted(true);
+      setLeaving(false);
+      scrimOpacity.value = withTiming(1, { duration: reduced ? REDUCED_FADE_MS : BACKDROP_FADE_MS });
+      return;
+    }
+    if (!mounted) return;
+    if (swiped.current || reduced) {
+      setMounted(false);
+      return;
+    }
+    setLeaving(true);
+    scrimOpacity.value = withTiming(0, { duration: BACKDROP_FADE_MS });
+    const timer = setTimeout(() => {
+      setMounted(false);
+      setLeaving(false);
+    }, MOTION_MS.fast);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, reduced]);
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: scrimOpacity.value }));
+  if (!open && !mounted) return null;
+  const shown = open ? { title, description, children, footer, hideTitle, backTitle } : kept.current;
 
   return (
-    <SheetModal unmanaged visible={!hidden} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel={`Close ${title}`} accessibilityRole="button">
+    <SheetModal unmanaged visible={!hidden} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
+      <View style={styles.backdrop}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.scrim, scrimStyle]} />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={`Close ${shown.title}`} accessibilityRole="button" />
         {/* iOS: lift the card above the keyboard (a sheet with a search field used to be covered by it); Android's window resizes itself. */}
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.avoid} pointerEvents="box-none">
-        <SwipeDismissCard style={styles.sheet} onDismiss={onClose} testID={testID}>
-          {backTitle ? (
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`Back to ${backTitle}`} style={styles.back} hitSlop={8} testID="overlay-back">
-              <AppText style={styles.backText}>‹ Back to {backTitle}</AppText>
+        <SwipeDismissCard
+          style={styles.sheet}
+          onDismiss={() => {
+            swiped.current = true;
+            onClose();
+          }}
+          testID={testID}
+          enterFromBottom
+          exiting={leaving}
+        >
+          {shown.backTitle ? (
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`Back to ${shown.backTitle}`} style={styles.back} hitSlop={8} testID="overlay-back">
+              <AppText style={styles.backText}>‹ Back to {shown.backTitle}</AppText>
             </Pressable>
           ) : null}
           <View style={styles.header} accessibilityViewIsModal>
-            <SheetHeader title={title} subtitle={description} hideTitle={hideTitle} onClose={overlay.closeAll} />
+            <SheetHeader title={shown.title} subtitle={shown.description} hideTitle={shown.hideTitle} onClose={overlay.closeAll} />
           </View>
           <SheetScrollView
-            contentContainerStyle={[styles.content, !footer && { paddingBottom: spacing.xl + insets.bottom }]}
+            contentContainerStyle={[styles.content, !shown.footer && { paddingBottom: spacing.xl + insets.bottom }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            {children}
+            {shown.children}
           </SheetScrollView>
-          {footer ? <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>{footer}</View> : null}
+          {shown.footer ? <View style={[styles.footer, { paddingBottom: spacing.md + insets.bottom }]}>{shown.footer}</View> : null}
         </SwipeDismissCard>
         </KeyboardAvoidingView>
-      </Pressable>
+      </View>
     </SheetModal>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
+    backdrop: { flex: 1, justifyContent: 'flex-end' },
+    scrim: { backgroundColor: scrim },
     avoid: { flex: 1, justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.surface,

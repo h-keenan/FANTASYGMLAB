@@ -106,3 +106,29 @@ describe("motion kit 2", () => {
     expect(SPRING.press.stiffness).toBeGreaterThan(SPRING.sheet.stiffness);
   });
 });
+
+import { ENTER, REDUCED_FADE_MS, claimFirstView, enterRowAnimates, enterRowDelay, resetFirstViews } from "./motion";
+
+describe("batch 8 motion (visuals plan 4c)", () => {
+  it("screen entrance: 300ms, rises 8px, rows stagger 40ms and only the first 6 take part", () => {
+    expect({ ...ENTER }).toEqual({ ms: 300, rise: 8, staggerMs: 40, maxRows: 6 });
+    expect(enterRowDelay(0)).toBe(0);
+    expect(enterRowDelay(3)).toBe(120);
+    expect(enterRowDelay(50)).toBe(240);
+    expect(enterRowDelay(3, true)).toBe(0);
+    expect(enterRowAnimates(5)).toBe(true);
+    expect(enterRowAnimates(6)).toBe(false);
+    expect(REDUCED_FADE_MS).toBe(120);
+  });
+  it("first view is claimed once per key", () => {
+    resetFirstViews();
+    expect(claimFirstView("a")).toBe(true);
+    expect(claimFirstView("a")).toBe(false);
+    expect(claimFirstView("b")).toBe(true);
+  });
+  it("the three named springs", () => {
+    expect({ ...SPRING.snappy }).toEqual({ damping: 40, stiffness: 400, mass: 1 });
+    expect({ ...SPRING.smooth }).toEqual({ damping: 28, stiffness: 220, mass: 1 });
+    expect({ ...SPRING.gentle }).toEqual({ damping: 24, stiffness: 160, mass: 1 });
+  });
+});

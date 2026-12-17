@@ -42,7 +42,8 @@
   border-bottom: 0;
   border-radius: var(--radius-panel) var(--radius-panel) 0 0;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), var(--shadow-overlay);
-  animation: ui-sheet-rise var(--motion-base) var(--ease-out) both;
+  /* Spring from the bottom (the gentle preset, 300ms); the scrim fades 180ms below; the finger-follow and release velocity are useSheetDragDismiss. */
+  animation: ui-sheet-rise var(--motion-slow) var(--spring-gentle) both;
 }
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) .ui-sheet {
@@ -173,9 +174,13 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-sheet-backdrop::before,
-  .ui-sheet-backdrop .ui-sheet,
   .ui-confirm-panel {
     animation: none !important;
+    transition: none !important;
+  }
+  /* Reduce motion: no travel, a 120ms opacity fade only (enter-fade, globals.css). */
+  .ui-sheet-backdrop .ui-sheet {
+    animation: enter-fade var(--reduced-fade-ms) var(--ease-standard) both !important;
     transition: none !important;
   }
   .ui-confirm-timer {

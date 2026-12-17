@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { Modal, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Modal, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -13,7 +13,7 @@ import Animated, {
 } from 'react-native-reanimated';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { MOTION_MS } from '../lib/motion';
+import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
 import { useOverlay } from '../lib/useOverlay';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
@@ -47,7 +47,8 @@ import { radii, spacing } from '../theme';
  * here always drags, even when the content below is scrolled. */
 const HANDLE_ZONE = 28;
 const CLOSE_MS = MOTION_MS.fast;
-const SNAP_BACK_SPRING = { damping: 18, stiffness: 220, mass: 0.8 };
+/** Snap back (and the entrance) use the gentle spring; a release hands its finger velocity to it. */
+const SNAP_BACK_SPRING = SPRING.gentle;
 
 interface SheetScrollContextValue {
   scrollY: SharedValue<number>;
@@ -150,7 +151,7 @@ export function useSheetDismissGesture({
             profile,
           });
           if (release.type !== 'dismiss') {
-            translateY.value = reduceMotion ? withTiming(0, { duration: 0 }) : withSpring(0, SNAP_BACK_SPRING);
+            translateY.value = reduceMotion ? withTiming(0, { duration: 0 }) : withSpring(0, { ...SNAP_BACK_SPRING, velocity: event.velocityY });
             return;
           }
           if (!slideOut || reduceMotion) {
@@ -212,6 +213,8 @@ export function SwipeDismissCard({
   enabled = true,
   showHandle = true,
   handleOnly = false,
+  enterFromBottom = false,
+  exiting = false,
   style,
   testID,
   children,
@@ -220,14 +223,34 @@ export function SwipeDismissCard({
   enabled?: boolean;
   showHandle?: boolean;
   handleOnly?: boolean;
+  /** Spring up from the bottom edge when it mounts (the gentle preset; a 120ms fade under Reduce Motion). */
+  enterFromBottom?: boolean;
+  /** Slides back down (180ms) while true: the caller unmounts it afterwards. */
+  exiting?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const translateY = useSharedValue(0);
+  const reduceMotion = useReducedMotion();
+  const translateY = useSharedValue(enterFromBottom && !reduceMotion ? Dimensions.get('window').height : 0);
   const sheetHeight = useSharedValue(0);
   const { gesture, scrollContext } = useSheetDismissGesture({ translateY, sheetHeight, onDismiss, enabled, handleOnly });
-  const animatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: translateY.value }] }));
+  const fade = useSharedValue(enterFromBottom && reduceMotion ? 0 : 1);
+  useEffect(() => {
+    if (!enterFromBottom) return;
+    if (reduceMotion) {
+      fade.value = withTiming(1, { duration: REDUCED_FADE_MS });
+      return;
+    }
+    // It started fully below the screen (see translateY's initial value); spring up. Opacity stays 1: the surface travels in from the edge.
+    translateY.value = withSpring(0, SPRING.gentle);
+  }, [enterFromBottom, reduceMotion, translateY, fade]);
+  useEffect(() => {
+    if (!exiting) return;
+    if (reduceMotion) fade.value = withTiming(0, { duration: REDUCED_FADE_MS });
+    else translateY.value = withTiming(sheetHeight.value + 48, { duration: CLOSE_MS });
+  }, [exiting, reduceMotion, translateY, sheetHeight, fade]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ translateY: translateY.value }] }));
 
   return (
     <SheetScrollContext.Provider value={scrollContext}>

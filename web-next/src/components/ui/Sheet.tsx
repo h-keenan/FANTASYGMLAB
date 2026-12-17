@@ -97,9 +97,9 @@ export function Sheet({
     },
     enabled: open,
   });
-  // Enter 240ms, exit 180ms (lib/motion tokens); under reduced motion both are 0 so it appears and goes instantly.
+  // Enter 300ms (gentle spring), exit 180ms (lib/motion tokens); under reduced motion both are 0 so it appears and goes instantly.
   // The sheet stays mounted while it leaves, with the last content it showed (the caller has already stopped rendering it).
-  const presence = usePresence(open, { enterMs: MOTION_MS.base, exitMs: swiped ? 0 : MOTION_MS.fast, appear: true });
+  const presence = usePresence(open, { enterMs: MOTION_MS.slow, exitMs: swiped ? 0 : MOTION_MS.fast, appear: true });
   const [kept, setKept] = useState<{ title: string; description?: string; eyebrow?: string; children: ReactNode; footer?: ReactNode }>({ title, description, eyebrow, children, footer });
   if (open && (kept.title !== title || kept.description !== description || kept.eyebrow !== eyebrow || kept.children !== children || kept.footer !== footer)) {
     setKept({ title, description, eyebrow, children, footer });

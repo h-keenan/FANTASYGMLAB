@@ -84,6 +84,7 @@ export default function TradeHeroCard({
   return (
     <View style={styles.wrap} testID="trade-hub-hero">
       <HeroCard
+        enterScope="trade-hub"
         kicker={TRADE_HUB_COPY.heroKicker}
         title={idea.partner_team_name}
         tag={tradeBandTag(idea.value_edge_band) ?? undefined}

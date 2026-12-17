@@ -5,6 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import AppText from './AppText';
 import Button from './Button';
 import Tag from './Tag';
+import { HeroEnter } from './Enter';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { PRIMITIVE_TEST_IDS, type TagTone } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -33,6 +34,7 @@ export default function HeroCard({
   primaryLabel,
   onPrimary,
   testID = PRIMITIVE_TEST_IDS.heroCard,
+  enterScope,
 }: {
   kicker?: string;
   title: string;
@@ -45,10 +47,13 @@ export default function HeroCard({
   primaryLabel?: string;
   onPrimary?: () => void;
   testID?: string;
+  /** Plays the screen entrance once per session for this screen (see Enter.tsx). Defaults to the testID. */
+  enterScope?: string;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
+    <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
       <LinearGradient
         pointerEvents="none"
@@ -83,6 +88,7 @@ export default function HeroCard({
         </View>
       ) : null}
     </View>
+    </HeroEnter>
   );
 }
 

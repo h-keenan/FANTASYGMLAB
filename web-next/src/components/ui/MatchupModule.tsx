@@ -18,6 +18,7 @@ import { StatusRingMark } from "@/components/ui/StatusHeader";
 import { statusRing } from "@/lib/statusHeader";
 import { Collapse } from "@/components/ui/Presence";
 import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel } from "@/components/ui/ExpandHeader";
+import { HeroNumber } from "@/components/Motion";
 import type { CompactTone } from "@/lib/compactModule";
 import type { TabIconName } from "@/lib/tabIcons";
 
@@ -335,7 +336,7 @@ export function MatchupHeroCard({
         {inner}
       </div>
     ) : (
-      <AccentCard accent="var(--color-accent-strong)" as="section" data-testid={testId}>
+      <AccentCard accent="var(--color-accent-strong)" as="section" data-testid={testId} className="enter-hero">
         {inner}
       </AccentCard>
     );
@@ -350,7 +351,7 @@ export function MatchupHeroCard({
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2" role="group" aria-label={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
         <span className="flex min-w-0 flex-col">
           <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" data-testid="matchup-my-score">
-            {model.mine.score}
+            <HeroNumber text={String(model.mine.score)} countKey={`${testId}-mine`} />
           </span>
           <span className="break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
             {model.mine.name}
@@ -361,7 +362,7 @@ export function MatchupHeroCard({
         </span>
         <span className="flex min-w-0 flex-col items-end text-right">
           <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-opp-score">
-            {model.opponent.score}
+            <HeroNumber text={String(model.opponent.score)} countKey={`${testId}-opp`} />
           </span>
           <span className="max-w-full break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
             {model.opponent.name}

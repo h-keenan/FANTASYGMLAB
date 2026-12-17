@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
-import { confettiAllowed, confettiPieces, countUpValue, progressScale, rankChange, shouldAnimateList, staggerDelay, COUNT_MS, RANK_CHIP_MS } from "@/lib/motion";
+import { claimFirstView, confettiAllowed, confettiPieces, countUpValue, progressScale, rankChange, shouldAnimateList, staggerDelay, COUNT_MS, HERO_COUNT_MS, RANK_CHIP_MS } from "@/lib/motion";
 import { useInView, useReducedMotion } from "@/lib/useMotion";
 
 /**
@@ -72,6 +72,30 @@ export function CountUp({ value, decimals = 1, className, style }: { value: numb
       {shown.toFixed(decimals)}
     </span>
   );
+}
+
+/**
+ * A hero number given as text ("112.4"): it renders as-is (server, tests, reduced motion), and the first time this `countKey` + text is
+ * seen in a session it counts up from 0 over 600ms (HERO_COUNT_MS). Non-numeric text is shown untouched. Twin of the app's TickNumber `countKey`.
+ */
+export function HeroNumber({ text, countKey }: { text: string; countKey: string }) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState<string | null>(null);
+  useEffect(() => {
+    if (reduced || !/^\d+(\.\d+)?$/.test(text) || !claimFirstView(`count:${countKey}:${text}`)) return;
+    const decimals = text.includes(".") ? text.length - text.indexOf(".") - 1 : 0;
+    const to = Number(text);
+    const start = performance.now();
+    let raf = 0;
+    const step = (now: number) => {
+      const t = (now - start) / HERO_COUNT_MS;
+      setShown(t < 1 ? countUpValue(0, to, t).toFixed(decimals) : null);
+      if (t < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [text, countKey, reduced]);
+  return <>{shown ?? text}</>;
 }
 
 /** Confetti burst (transform/opacity pieces, ~1.2s) for a title only; renders nothing otherwise or under reduced motion. */

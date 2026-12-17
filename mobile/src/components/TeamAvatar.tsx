@@ -4,6 +4,8 @@ import { Image } from 'expo-image';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { IMAGE_FADE_MS, REDUCED_FADE_MS } from '../lib/motion';
+import { useMotion } from '../lib/useMotion';
 import { teamInitials } from '../lib/teamInitials';
 import type { ThemeColors } from '../theme';
 
@@ -28,6 +30,7 @@ interface TeamAvatarProps {
  */
 export default function TeamAvatar({ avatarId, name, size = 36, style }: TeamAvatarProps) {
   const { colors } = useThemeMode();
+  const { reduced } = useMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [failed, setFailed] = useState(false);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
@@ -49,6 +52,7 @@ export default function TeamAvatar({ avatarId, name, size = 36, style }: TeamAva
       source={{ uri }}
       style={[dimension, style] as StyleProp<ImageStyle>}
       cachePolicy="disk"
+      transition={reduced ? REDUCED_FADE_MS : IMAGE_FADE_MS}
       onError={() => setFailed(true)}
     />
   );

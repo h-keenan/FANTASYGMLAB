@@ -165,6 +165,11 @@ export function activeTweenCount(): number {
 /** App spring presets (react-native Animated.spring, native driver). Press and settle are quick and tight; sheet is the softer landing. Web never springs. */
 export const SPRING = {
   press: { damping: 18, stiffness: 320, mass: 0.6 },
+  // The three named presets of the visuals plan (4c): snappy = press and toggles, smooth = tab/segment pill and list changes,
+  // gentle = sheets, hero landings. Starting values, untuned on device. Web mirrors them as `linear()` curves (springLinear).
+  snappy: { damping: 40, stiffness: 400, mass: 1 },
+  smooth: { damping: 28, stiffness: 220, mass: 1 },
+  gentle: { damping: 24, stiffness: 160, mass: 1 },
   settle: { damping: 20, stiffness: 220, mass: 0.8 },
   sheet: { damping: 26, stiffness: 180, mass: 1 },
   // app-only: pop = overshoot for celebration/reveal, rubber = over-scroll snap-back, fling = velocity handoff after release.
@@ -182,4 +187,64 @@ export const AMBIENT_MS = { background: 14000, shimmer: 1600, orbBreath: 4000 } 
 /** Duration of a role/number, zero when reduced. The ticker roll uses `hero`. */
 export function heroMs(speed: keyof typeof HERO_MS, reduced: boolean): number {
   return reduced ? 0 : HERO_MS[speed];
+}
+
+// ---------------------------------------------------------------------------
+// Batch 8 motion (visuals plan 4c): enter, first-view gating, photo fade, spring curves for the web.
+// ---------------------------------------------------------------------------
+
+/** First paint of a screen: the hero fades in and rises `rise` px over `ms` (gentle), then up to `maxRows` list rows follow, `staggerMs` apart. */
+export const ENTER = { ms: 300, rise: 8, staggerMs: 40, maxRows: 6 } as const;
+/** Under reduced motion every entrance is an opacity fade of this length: no rise, no scale, no stagger. */
+export const REDUCED_FADE_MS = 120;
+/** A photo fades in over this once it has loaded, so lists do not pop. */
+export const IMAGE_FADE_MS = MOTION_MS.fast;
+/** A sheet's backdrop fades over this. */
+export const BACKDROP_FADE_MS = MOTION_MS.fast;
+/** The hero number counts up once over this (the `hero` duration). */
+export const HERO_COUNT_MS = HERO_MS.hero;
+
+/** Delay of the i-th list row of a screen entrance: 40ms apart, no later than the 6th row; none under reduced motion. */
+export function enterRowDelay(index: number, reduced = false): number {
+  if (reduced || index <= 0) return 0;
+  return Math.min(index, ENTER.maxRows) * ENTER.staggerMs;
+}
+
+/** True for the rows that take part in the entrance (the first `maxRows`); later rows just appear. */
+export function enterRowAnimates(index: number): boolean {
+  return index >= 0 && index < ENTER.maxRows;
+}
+
+const seenViews = new Set<string>();
+/** True the first time `key` is claimed in this session, false after. Gates one-shot entrances and count-ups ("only on first view of that data"). */
+export function claimFirstView(key: string): boolean {
+  if (seenViews.has(key)) return false;
+  seenViews.add(key);
+  return true;
+}
+/** Test hook: forget every claimed view. */
+export function resetFirstViews(): void {
+  seenViews.clear();
+}
+
+/**
+ * A critically-or-under-damped spring as a CSS `linear()` easing (position 0 to 1 sampled over its settle time), so the web gets the
+ * same spring the app runs. Returns the settle time and the easing string. Pure; globals.css holds the generated values and a test keeps them in step.
+ */
+export function springLinear(spring: { damping: number; stiffness: number; mass: number }, samples = 24): { ms: number; easing: string } {
+  const { damping: c, stiffness: k, mass: m } = spring;
+  const w0 = Math.sqrt(k / m);
+  const zeta = c / (2 * Math.sqrt(k * m));
+  const at = (t: number): number => {
+    if (zeta < 1) {
+      const wd = w0 * Math.sqrt(1 - zeta * zeta);
+      return 1 - Math.exp(-zeta * w0 * t) * (Math.cos(wd * t) + ((zeta * w0) / wd) * Math.sin(wd * t));
+    }
+    return 1 - Math.exp(-w0 * t) * (1 + w0 * t);
+  };
+  let settle = 0.05;
+  while (settle < 3 && Math.abs(1 - at(settle)) > 0.002) settle += 0.01;
+  const points = Array.from({ length: samples + 1 }, (_, i) => (i === samples ? 1 : Math.round(at((i / samples) * settle) * 1000) / 1000));
+  points[0] = 0;
+  return { ms: Math.round(settle * 1000), easing: `linear(${points.join(", ")})` };
 }
