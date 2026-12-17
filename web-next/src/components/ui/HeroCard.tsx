@@ -19,6 +19,7 @@ export interface HeroStat {
 export function HeroCard({
   kicker,
   title,
+  subtitle,
   leading,
   tag,
   stats,
@@ -30,6 +31,8 @@ export function HeroCard({
 }: {
   kicker?: string;
   title: string;
+  /** Quiet line under the title (position, team, age). */
+  subtitle?: string;
   leading?: ReactNode;
   tag?: { label: string; tone?: TagTone };
   stats?: HeroStat[];
@@ -57,6 +60,7 @@ export function HeroCard({
         <div className="min-w-0 flex-1">
           {kicker ? <p className="text-body-sm font-semibold" style={{ color: "var(--color-accent)" }}>{kicker}</p> : null}
           <h2 className="text-title font-bold" style={{ color: "var(--color-text-primary)" }}>{title}</h2>
+          {subtitle ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{subtitle}</p> : null}
         </div>
         {tag ? <Tag label={tag.label} tone={tag.tone} /> : null}
       </div>

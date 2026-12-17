@@ -25,6 +25,7 @@ export interface HeroStat {
 export default function HeroCard({
   kicker,
   title,
+  subtitle,
   leading,
   tag,
   stats,
@@ -35,6 +36,8 @@ export default function HeroCard({
 }: {
   kicker?: string;
   title: string;
+  /** Quiet line under the title (position, team, age). */
+  subtitle?: string;
   leading?: React.ReactNode;
   tag?: { label: string; tone?: TagTone };
   stats?: HeroStat[];
@@ -59,6 +62,7 @@ export default function HeroCard({
         <View style={styles.headerText}>
           {kicker ? <AppText style={styles.kicker}>{kicker}</AppText> : null}
           <AppText style={styles.title}>{title}</AppText>
+          {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
         </View>
         {tag ? <Tag label={tag.label} tone={tag.tone} /> : null}
       </View>
@@ -97,6 +101,7 @@ function createStyles(colors: ThemeColors) {
     headerText: { flex: 1, minWidth: 0 },
     kicker: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accentSoft },
     title: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
+    subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
     statRow: { flexDirection: 'row', gap: spacing.sm },
     stat: { flex: 1, minWidth: 0, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.backgroundElevated },
     statValue: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
