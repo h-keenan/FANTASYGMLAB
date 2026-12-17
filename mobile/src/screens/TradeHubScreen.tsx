@@ -311,8 +311,9 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}
       ListHeaderComponent={
         <View>
-          <LargeTitle style={styles.largeTitleGap}>{TRADE_HUB_COPY.title}</LargeTitle>
           <View style={styles.viewModeRow}>
+            <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+            <View style={styles.viewModeSwitch}>
             <SegmentedControl<'for_you' | 'all_trades'>
               options={[
                 { key: 'for_you', label: TRADE_HUB_COPY.forYou },
@@ -321,6 +322,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               active={viewMode}
               onChange={(key) => (key === 'for_you' ? setViewMode('for_you') : onSelectAllTrades())}
             />
+            </View>
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
           {heroIdea && activeData.length === 0 ? null : (
@@ -738,8 +740,8 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
-  largeTitleGap: { marginBottom: spacing.sm },
-  viewModeRow: { marginBottom: spacing.md },
+  viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
+  viewModeSwitch: { width: 216 },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },
   loading: { marginVertical: spacing.xl },
   skeletonWrap: { marginTop: spacing.sm },

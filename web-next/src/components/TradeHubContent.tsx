@@ -132,16 +132,21 @@ export function TradeHubContent({
         info={<TradeHubInfo sentence={data.posture_sentence} />}
         hideHeading
       />
-      <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
-      <SegmentedControl<"for_you" | "all_trades">
-        ariaLabel="Trade hub view"
-        options={[
-          { key: "for_you", label: TRADE_HUB_COPY.forYou },
-          { key: "all_trades", label: TRADE_HUB_COPY.allTrades },
-        ]}
-        active={viewMode}
-        onChange={setViewMode}
-      />
+      {/* One compact header row: the title and the view switch share a line (route-overflow budget). */}
+      <div className="flex items-center justify-between gap-3">
+        <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+        <div className="w-[13.5rem] shrink-0">
+          <SegmentedControl<"for_you" | "all_trades">
+            ariaLabel="Trade hub view"
+            options={[
+              { key: "for_you", label: TRADE_HUB_COPY.forYou },
+              { key: "all_trades", label: TRADE_HUB_COPY.allTrades },
+            ]}
+            active={viewMode}
+            onChange={setViewMode}
+          />
+        </div>
+      </div>
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />
