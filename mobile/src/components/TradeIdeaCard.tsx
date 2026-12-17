@@ -98,7 +98,7 @@ function assetToDraftPick(asset: PresentationAsset): DraftPickAsset {
  * are adapted here from the idea's own fields so the same share PNG
  * (built for Trade Analyzer's single-trade evaluation) can render a Trade
  * Hub idea too, without reshaping either shared component's contract. */
-function shareAssetsToPlayers(assets: PresentationAsset[]): RankedPlayer[] {
+export function shareAssetsToPlayers(assets: PresentationAsset[]): RankedPlayer[] {
   return assets
     .filter((asset) => asset.asset_type !== 'pick')
     .map((asset) => ({
@@ -125,7 +125,7 @@ function shareAssetsToPlayers(assets: PresentationAsset[]): RankedPlayer[] {
     }));
 }
 
-function ideaToShareVerdict(idea: TradeIdea): TradeVerdict {
+export function ideaToShareVerdict(idea: TradeIdea): TradeVerdict {
   const gain = idea.trade_gain;
   return {
     band: idea.market_realism_label || 'Trade Hub idea',
@@ -202,11 +202,8 @@ export function impactTagConfig(
 
 
 /**
- * The card's own rationale is clipped to 3 lines to keep the feed scannable
- * (see `styles.rationale`'s `numberOfLines={3}`) — this is the tap target
- * that surfaces the untruncated text, following the same backdrop-Pressable
- * shell RecapTradeDetailModal.tsx uses for "truncated on the card, full text
- * in a modal."
+ * The card shows the rationale in full (no line clamp); this sheet adds the odds effect next to the same text,
+ * following the backdrop-Pressable shell RecapTradeDetailModal.tsx uses.
  */
 function RationaleDetailModal({
   visible,
@@ -463,7 +460,7 @@ export default function TradeIdeaCard({
       {showExplanations && idea.rationale ? (
         <PressableScale onPress={() => setRationaleOpen(true)}>
           <AppText style={styles.rationaleLabel}>Why this works</AppText>
-          <AppText style={styles.rationale} numberOfLines={3}>
+          <AppText style={styles.rationale}>
             {idea.rationale}
           </AppText>
           <AppText style={styles.rationaleExpandHint}>View details</AppText>

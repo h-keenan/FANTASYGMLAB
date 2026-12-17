@@ -19,13 +19,14 @@ import { MultiTeamIdeasSection } from "@/components/MultiTeamIdeasSection";
 import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from "@/lib/tradeHubGate";
 import { TradesTabBar } from "@/components/TradesTabBar";
-import { Hero } from "@/components/ui/ModuleTemplates";
-import { formatTradeGain } from "@/lib/tradeHubPresentation";
+import { TradeHeroCard } from "@/components/TradeHeroCard";
+import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { TRADE_HUB_COPY } from "@/lib/tradeHeroView";
 import { tradeHubReasonMessage } from "@/lib/tradeHubPresentation";
 import { ValueSignalsCard } from "@/components/ValueSignalsCard";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
-import { PillRow } from "@/components/PillRow";
 import { AllTradesSection } from "@/components/AllTradesSection";
 
 /**
@@ -92,6 +93,12 @@ export function TradeHubContent({
   const visibleIdeas = useMemo(() => filterTradeIdeas(data.ideas, filter), [data.ideas, filter]);
   // The header ribbon (UI pass 7): the glanceable fact of this page.
   useHeaderContext(data.ideas.length > 0 ? [{ key: "ideas", text: `${data.ideas.length} trade ${data.ideas.length === 1 ? "idea" : "ideas"}` }] : []);
+  // The hero is the top visible idea; the list below holds the rest ("More ideas").
+  const heroIdea = visibleIdeas[0] ?? null;
+  const ideaHighlighted = (idea: (typeof data.ideas)[number]) =>
+    Boolean(highlightPlayerId && [...idea.package.send, ...idea.package.receive].some((asset) => asset.player_id === highlightPlayerId));
+  const heroHighlighted = heroIdea ? ideaHighlighted(heroIdea) : false;
+  const moreIdeas = visibleIdeas.slice(1);
   const notice = data.reason ? tradeHubReasonMessage(data.reason) : null;
   if (notice) {
     return (
@@ -119,34 +126,29 @@ export function TradeHubContent({
   return (
     <main className="page-shell">
       <TradesTabBar leagueId={leagueId} leagueName={leagueName} active="trade_hub" />
-      <PillRow
-        variant="fill"
-        ariaLabel="Trade Hub view"
-        options={[
-          { value: "for_you", label: "For You", glyph: "suggested" },
-          { value: "all_trades", label: "All Trades", glyph: "feed" },
-        ]}
-        active={viewMode}
-        onSelect={(value) => setViewMode(value === "all_trades" ? "all_trades" : "for_you")}
-      />
       <PageTitle
-        page="Trade Hub"
+        page={TRADE_HUB_COPY.title}
         leagueName={leagueName}
         info={<TradeHubInfo sentence={data.posture_sentence} />}
+        hideHeading
+      />
+      <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+      <SegmentedControl<"for_you" | "all_trades">
+        ariaLabel="Trade hub view"
+        options={[
+          { key: "for_you", label: TRADE_HUB_COPY.forYou },
+          { key: "all_trades", label: TRADE_HUB_COPY.allTrades },
+        ]}
+        active={viewMode}
+        onChange={setViewMode}
       />
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />
       ) : (
       <>
-      {data.ideas.length > 0 ? (
-        <Hero
-          label="Trade ideas"
-          value={String(data.ideas.length)}
-          context={`Top: ${data.ideas[0].partner_team_name} · ${formatTradeGain(data.ideas[0].trade_gain)}${data.team_strategy ? ` · ${data.team_strategy} posture` : ""}`}
-          tone="action"
-          testId="trade-hub-hero"
-        />
+      {heroIdea ? (
+        <TradeHeroCard key={`${heroIdea.partner_team_name}-${heroIdea.recommendation_id ?? 0}`} idea={heroIdea} leagueId={leagueId} strategy={data.team_strategy} lens={lens} highlighted={heroHighlighted} />
       ) : null}
       {data.ideas.length > 0 ? <TradeHubFilters ideas={data.ideas} filter={filter} onChange={setFilter} /> : null}
 
@@ -187,12 +189,12 @@ export function TradeHubContent({
           onAction={() => setFilter({ impact: null, position: null })}
         />
       ) : (
+        moreIdeas.length > 0 ? (
+        <section className="flex flex-col gap-3" aria-labelledby="more-ideas-heading">
+        <SectionTitle id="more-ideas-heading">{TRADE_HUB_COPY.moreIdeas}</SectionTitle>
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          {visibleIdeas.map((idea, index) => {
-            const highlighted = Boolean(
-              highlightPlayerId &&
-                [...idea.package.send, ...idea.package.receive].some((asset) => asset.player_id === highlightPlayerId),
-            );
+          {moreIdeas.map((idea, index) => {
+            const highlighted = ideaHighlighted(idea);
             return (
               <TradeIdeaCardView
                 key={`${idea.partner_team_name}-${idea.recommendation_id ?? index}`}
@@ -205,6 +207,8 @@ export function TradeHubContent({
             );
           })}
         </div>
+        </section>
+        ) : null
       )}
 
       {isEspnLeagueId(leagueId) ? null : <MultiTeamIdeasSection leagueId={leagueId} leagueName={leagueName} lens={lens} />}
