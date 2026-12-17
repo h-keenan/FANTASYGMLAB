@@ -2,7 +2,9 @@
 
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+
+const noopSubscribe = () => () => {};
 
 import { useAuth } from "@/context/AuthContext";
 import { trackFeatureUse } from "@/lib/analytics";
@@ -47,9 +49,11 @@ export default function NewsPage() {
   // News has two tabs (2026-11-16 nav consolidation): NFL, and My League (the weekly recap, formerly League Recaps).
   // `?tab=league&league=<id>&name=<n>[&recaps=roundup&week=N]` is what the retired /league-recaps route, push deep
   // links and the orb open. Read once from the URL, like the player filter above.
-  const [initialUrl] = useState(() => {
-    if (typeof window === "undefined") return null;
-    const params = new URLSearchParams(window.location.search);
+  // Read from the live address on every render (not once): arriving by a soft redirect (the retired /league-recaps route) the
+  // first render can still see the OLD address, and My League would otherwise open on the NFL tab.
+  const search = useSyncExternalStore(noopSubscribe, () => window.location.search, () => "");
+  const initialUrl = useMemo(() => {
+    const params = new URLSearchParams(search);
     const leagueId = params.get("league");
     return {
       tab: parseNewsTab(params.get("tab")),
@@ -57,8 +61,9 @@ export default function NewsPage() {
       recapsTab: parseRecapsTab(params.get("recaps")),
       week: parseRoundupWeek(params.get("week")),
     };
-  });
-  const [tab, setTab] = useState<NewsTab>(initialUrl?.tab ?? "nfl");
+  }, [search]);
+  const [pickedTab, setTab] = useState<NewsTab | null>(null);
+  const tab: NewsTab = pickedTab ?? initialUrl.tab;
   const leagueFromUrl = initialUrl?.league ?? null;
   const rosterLeagueId = leagueFromUrl?.leagueId ?? defaultLeague?.only?.leagueId ?? null;
   const recapLeague = leagueFromUrl ?? defaultLeague?.only ?? null;
