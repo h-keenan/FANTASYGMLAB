@@ -1069,7 +1069,7 @@ a {
   line-height: 1;
 }
 .value-ring--low {
-  --value-ring-tone: var(--color-danger);
+  --value-ring-tone: var(--color-warning);
 }
 .value-ring--mid {
   --value-ring-tone: var(--color-action);
@@ -2213,7 +2213,7 @@ a {
   background: var(--color-text-muted);
 }
 .pqv-percentile--low .pqv-percentile-dot {
-  background: var(--color-danger);
+  background: var(--color-warning);
 }
 .pqv-percentile--mid .pqv-percentile-dot {
   background: var(--color-action);
@@ -2244,8 +2244,8 @@ a {
   color: var(--color-text-muted);
 }
 .pqv-sub-rating-chip--low {
-  color: var(--color-danger);
-  border-color: var(--color-danger);
+  color: var(--color-warning);
+  border-color: var(--color-warning);
 }
 .pqv-sub-rating-chip--mid {
   color: var(--color-action);
@@ -3730,7 +3730,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   color: var(--color-text-secondary);
 }
 .pe-badge--low {
-  border-color: var(--color-danger);
+  border-color: var(--color-warning);
 }
 .pe-badge--mid {
   border-color: var(--color-action);
@@ -4451,7 +4451,7 @@ button.sr {
   border-radius: 999px;
 }
 .sr-fill--low {
-  background: var(--color-danger);
+  background: var(--color-warning);
 }
 .sr-fill--mid {
   background: var(--color-action);
@@ -4460,7 +4460,7 @@ button.sr {
   background: var(--color-success);
 }
 .sr-pct--low {
-  color: var(--color-danger);
+  color: var(--color-warning);
 }
 .sr-pct--mid {
   color: var(--color-action);
@@ -5146,7 +5146,7 @@ main > header:has(> h1.sr-only:only-child) {
   background: var(--color-text-muted);
 }
 .sim-pct-fill--low {
-  background: var(--color-danger);
+  background: var(--color-warning);
 }
 .sim-pct-fill--mid {
   background: var(--color-action);

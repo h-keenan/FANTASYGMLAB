@@ -44,3 +44,15 @@ test('overall rating bands match the shared constants', () => {
   assert.deepEqual(overallRatingBlend(51), { rating: 51, from: 'premium', to: 'success', toPct: 2 });
   assert.deepEqual(overallRatingBlend(100), { rating: 100, from: 'premium', to: 'success', toPct: 100 });
 });
+
+test('percentileColor floors at warning (amber), never danger', async () => {
+  const { percentileColor } = await import('./percentile.ts');
+  for (const c of [dark, light]) {
+    assert.equal(percentileColor(0, c as never).toLowerCase(), c.warning.toLowerCase());
+    assert.equal(percentileColor(-20, c as never).toLowerCase(), c.warning.toLowerCase());
+    assert.equal(percentileColor(50, c as never).toLowerCase(), c.premium.toLowerCase());
+  }
+  for (let p = -10; p <= 110; p += 1) {
+    assert.notEqual(percentileColor(p, { ...dark, successBright: '#4ade80' } as never).toLowerCase(), dark.danger.toLowerCase());
+  }
+});

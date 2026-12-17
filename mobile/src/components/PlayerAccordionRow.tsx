@@ -82,7 +82,7 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   onOpenPlayer?: () => void;
   /** Opt out of the avatar + name tap (the whole row then only expands), with the reason. */
   nonInteractive?: string;
-  /** A short sentence under the meta line (News: the headline), wrapping to two lines. Names never take this slot. */
+  /** The ONE short reason line under the meta line (News headline, waiver or trade reason). Shown in full: it wraps, it is never clamped. Names never take this slot. */
   headline?: string | null;
 };
 
@@ -130,7 +130,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
             {metaLine.length > 0 || gradeTile ? (
               <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testID="row-grade" /> : null} />
             ) : null}
-            {headline ? <AppText style={styles.headline} numberOfLines={2} testID="row-headline">{headline}</AppText> : null}
+            {headline ? <AppText style={styles.headline} testID="row-headline">{headline}</AppText> : null}
           </View>
           {model.trailing && input.mode !== 'sim' ? (
             <View style={styles.trailing}>

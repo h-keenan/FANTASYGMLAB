@@ -99,7 +99,7 @@ export default function PlayerInsightRow({
           </View>
         ) : null}
         {headline ? (
-          <AppText style={styles.headline} numberOfLines={2}>
+          <AppText style={styles.headline}>
             {headline}
           </AppText>
         ) : null}

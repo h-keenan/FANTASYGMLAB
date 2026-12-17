@@ -337,7 +337,7 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
           <TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />
           <div className="flex flex-col min-w-0">
             <h3 style={{ font: "var(--font-card-title)" }}>
-              {league.team_name || "Unclaimed team"} — {league.league_name}
+              {league.team_name || "Unclaimed team"} in {league.league_name}
             </h3>
             {metadata ? (
               <span className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>

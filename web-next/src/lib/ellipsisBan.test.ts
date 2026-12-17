@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  * priority ladder in lib/playerMetaFit.ts) or wrap. Person names have their own scan (playerNameTruncation.test.ts).
  * Two checks:
  *   - STRICT files (the shared row / card / sub-line primitives, both platforms) hold no truncation at all, except the
- *     reasoned ALLOW entries (a news headline clamp);
+ *     reasoned ALLOW entries;
  *   - app: no `numberOfLines` Text whose style is a sub-line / team / stat style (team, context, subline, meta ...), anywhere.
  * The page-level twin is scripts/sim_layout_playwright/guard_checks.mjs (asserts no ellipsis is actually cutting text).
  */
@@ -31,9 +31,7 @@ const STRICT_WEB = [
 const STRICT_APP = ["components/PlayerAccordionRow.tsx", "components/PlayerMetaLine.tsx", "components/MatchupLineup.tsx", "components/CompactPlayerModule.tsx", "components/DraftPickAssetRow.tsx"];
 /** file -> substrings of the allowed lines (each with its reason). */
 const ALLOW: Record<string, string[]> = {
-  "components/PlayerAccordionRow.tsx": ["numberOfLines={2} testID=\"row-headline\""],
-  // News headline: a sentence, not a name or stat; two lines then the row opens.
-  "components/ui/PlayerAccordionRow.tsx": ["WebkitLineClamp: 2", "numberOfLines={2} testID=\"row-headline\""],
+  // The row's reason line (headline) is shown in full (batch 2): no clamp is allowed there any more.
   // Trailing figure (one value, always short): shrinks the text, never cuts it.
   "components/CompactPlayerModule.tsx": ["styles.trailingValue", "styles.trailingCaption"],
   "components/DraftPickAssetRow.tsx": ["styles.label", "styles.trailingValue", "styles.trailingCaption"],

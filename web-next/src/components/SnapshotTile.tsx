@@ -8,11 +8,11 @@ function formatRank(rank: number | null, tied: boolean): string {
   return tied ? `T-${rank}` : `#${rank}`;
 }
 
-function fillColor(fill: number): string {
-  return fill >= 0.67 ? "var(--color-success)" : fill >= 0.34 ? "var(--color-warning)" : "var(--color-danger)";
+export function fillColor(fill: number): string {
+  return fill >= 0.67 ? "var(--color-success)" : "var(--color-warning)";
 }
 
-/** Thin standing meter (0..1), green / amber / red by third. */
+/** Thin standing meter (0..1), green at the top third, amber below it. Never red: amber is the floor. */
 export function FillBar({ fill, label }: { fill: number; label: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, fill)) * 100);
   return (

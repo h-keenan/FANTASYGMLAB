@@ -111,7 +111,7 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
    * is never combined with an expanded body.
    */
   selected?: boolean;
-  /** A short sentence under the meta line (News: the headline), wrapping to two lines. Names never take this slot. */
+  /** The ONE short reason line under the meta line (News headline, waiver or trade reason). Shown in full: it wraps, it is never clamped. Names never take this slot. */
   headline?: string | null;
 };
 
@@ -173,7 +173,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
               <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testId="row-grade" /> : null} />
             ) : null}
             {headline ? (
-              <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} data-testid="row-headline">{headline}</span>
+              <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="row-headline">{headline}</span>
             ) : null}
           </span>
           {model.trailing && input.mode !== "sim" ? (
@@ -223,7 +223,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
                 <PlayerMetaLine parts={metaLine} trailing={gradeTile ? <LetterGrade grade={gradeTile} size="xs" testId="row-grade" /> : null} />
               ) : null}
               {headline ? (
-              <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }} data-testid="row-headline">{headline}</span>
+              <span className="text-label leading-snug" style={{ color: "var(--color-text-secondary)" }} data-testid="row-headline">{headline}</span>
               ) : null}
             </span>
             {model.trailing && input.mode !== "sim" ? (
