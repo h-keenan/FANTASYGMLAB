@@ -1,0 +1,102 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import AppText from './AppText';
+import PlayerAvatar from './PlayerAvatar';
+import PressableScale from './PressableScale';
+import Tag from './Tag';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { PRIMITIVE_TEST_IDS, type TagTone } from '../lib/uiPrimitives';
+import { spacing, type ThemeColors, FS } from '../theme';
+
+export interface PhotoRowPlayer {
+  playerId: string | null | undefined;
+  name: string;
+  position?: string | null;
+  team?: string | null;
+  tier?: string | null;
+}
+
+/**
+ * Photo + title + one or two lines of sub text + optional trailing value or tag (batch-1 primitive; twin of
+ * web-next components/ui/PhotoRow.tsx, same props and test ids). The sub text is shown IN FULL: it wraps, it is never
+ * clamped with numberOfLines, and the title (a player name such as "J. Surname") is never ellipsized.
+ * `photo` uses the shared PlayerAvatar; `leading` takes any node (league crest, icon tile).
+ */
+export default function PhotoRow({
+  title,
+  sub,
+  subSecondary,
+  photo,
+  leading,
+  trailingValue,
+  trailingLabel,
+  trailingMoney,
+  trailingTag,
+  onPress,
+  last,
+  testID = PRIMITIVE_TEST_IDS.photoRow,
+}: {
+  title: string;
+  sub?: string | null;
+  subSecondary?: string | null;
+  photo?: PhotoRowPlayer;
+  leading?: React.ReactNode;
+  /** Right-aligned value, e.g. "+150" (tabular). */
+  trailingValue?: string | null;
+  trailingLabel?: string | null;
+  /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
+  trailingMoney?: boolean;
+  trailingTag?: { label: string; tone?: TagTone };
+  onPress?: () => void;
+  /** Suppresses the hairline under the row. */
+  last?: boolean;
+  testID?: string;
+}) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const Wrapper = onPress ? PressableScale : View;
+  return (
+    <Wrapper
+      testID={testID}
+      style={[styles.row, !last && styles.divider]}
+      {...(onPress ? { onPress, accessibilityRole: 'button' as const, activeOpacity: 0.7 } : null)}
+    >
+      {photo ? (
+        <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={44} />
+      ) : (
+        leading
+      )}
+      <View style={styles.text}>
+        <AppText style={styles.title}>{title}</AppText>
+        {sub ? <AppText style={styles.sub}>{sub}</AppText> : null}
+        {subSecondary ? <AppText style={styles.sub}>{subSecondary}</AppText> : null}
+      </View>
+      {trailingValue ? (
+        <View style={styles.trailing}>
+          <AppText style={[styles.value, trailingMoney && styles.money]}>{trailingValue}</AppText>
+          {trailingLabel ? <AppText style={styles.valueLabel}>{trailingLabel}</AppText> : null}
+        </View>
+      ) : trailingTag ? (
+        <Tag label={trailingTag.label} tone={trailingTag.tone} />
+      ) : onPress ? (
+        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+      ) : null}
+    </Wrapper>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.md },
+    divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+    text: { flex: 1, minWidth: 0, gap: 2 },
+    title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    sub: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
+    trailing: { alignItems: 'flex-end', flexShrink: 0 },
+    value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    money: { color: colors.success },
+    valueLabel: { fontSize: FS.label, color: colors.textSecondary },
+  });
+}

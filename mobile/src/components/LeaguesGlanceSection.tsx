@@ -6,7 +6,11 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
-import InsightRow from './InsightRow';
+import IconCircle from './IconCircle';
+import LeagueCrest from './LeagueCrest';
+import PhotoRow from './PhotoRow';
+import Tag from './Tag';
+import { SectionTitle } from './TitleKit';
 import PremiumLock from './PremiumLock';
 import SkeletonBlock from './Skeleton';
 import { api } from '../lib/api';
@@ -22,13 +26,15 @@ import {
   glanceLayout,
   glanceNewsBadge,
   glanceRecordParts,
-  glanceWaiverHeadline,
   type GlanceLayout,
   type GlanceModule,
   type GlanceSectionState,
   type LeagueGlance,
   type LeaguesGlanceResponse,
 } from '../lib/leaguesGlance';
+import { LEAGUE_ROW_COPY, leagueStatusTone } from '../lib/leagueRowView';
+import { shortPlayerName } from '../lib/playerNameDisplay';
+import { joinSubParts } from '../lib/uiPrimitives';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -47,7 +53,7 @@ type Navigation = NativeStackNavigationProp<RootStackParamList>;
  * are all my leagues doing", which is inherently a side-by-side comparison.
  * The exception lives here only; do not generalize it to other screens.
  *
- * Built from shared primitives: InsightRow (§28) for the waiver/trade/need
+ * Built from shared primitives: PhotoRow (batch 1) for the waiver/trade/need
  * modules, PremiumLock for the Free teaser, SkeletonBlock for loading, and
  * the same surface/cardBorder/pill tokens HomeScreen's league rows use.
  */
@@ -138,7 +144,7 @@ export default function LeaguesGlanceSection({
     };
     return (
       <View style={styles.section}>
-        <SectionTitle styles={styles} />
+        <GlanceTitle styles={styles} />
         {/* Greyed structural preview only (no invented data): the real
             card layout with placeholder bars, under the shared lock. */}
         <View style={styles.teaser} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
@@ -161,7 +167,7 @@ export default function LeaguesGlanceSection({
 
   return (
     <View style={styles.section}>
-      <SectionTitle styles={styles} updating={loading && !!data} />
+      <GlanceTitle styles={styles} updating={loading && !!data} />
       {loading && !data ? (
         <View style={skeletonCount === 2 ? styles.grid : styles.stack} testID="leagues-glance-skeleton">
           {Array.from({ length: skeletonCount }, (_, i) => (
@@ -208,11 +214,10 @@ export default function LeaguesGlanceSection({
   );
 }
 
-function SectionTitle({ styles, updating }: { styles: ReturnType<typeof createStyles>; updating?: boolean }) {
+function GlanceTitle({ styles, updating }: { styles: ReturnType<typeof createStyles>; updating?: boolean }) {
   return (
     <View style={styles.titleRow}>
-      <AppText style={styles.sectionTitle}>All leagues at a glance</AppText>
-      {updating ? <AppText style={styles.updating}>Updating</AppText> : null}
+      <SectionTitle right={updating ? <AppText style={styles.updating}>Updating</AppText> : null}>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
     </View>
   );
 }
@@ -234,36 +239,35 @@ function GlanceCard({
   const { record, rank } = glanceRecordParts(league.record);
   const badge = glanceNewsBadge(league.news);
   const badgeColor = badge.tone === 'risk' ? colors.warning : colors.textSecondary;
-  const rows: Array<React.ComponentProps<typeof InsightRow> & { key: string }> = [];
+  const rows: Array<React.ComponentProps<typeof PhotoRow> & { key: string }> = [];
   if (league.waiver) {
+    // Photo first, then "J. Surname" in full, then position, team and the whole reason (never clamped).
     rows.push({
       key: 'waiver',
-      icon: 'person-add-outline',
-      color: colors.success,
-      label: 'Top add',
-      headline: compact ? league.waiver.name : glanceWaiverHeadline(league.waiver),
-      detail: compact ? null : league.waiver.reason,
+      title: shortPlayerName(league.waiver.name),
+      sub: compact ? joinSubParts([league.waiver.position, league.waiver.team]) : joinSubParts([league.waiver.position, league.waiver.team, league.waiver.reason]),
+      photo: { playerId: league.waiver.player_id, name: league.waiver.name, position: league.waiver.position, team: league.waiver.team },
+      trailingTag: { label: LEAGUE_ROW_COPY.topAdd, tone: 'positive' },
       onPress: () => onOpen(league, 'waiver'),
     });
   }
   if (league.trade) {
     rows.push({
       key: 'trade',
-      icon: 'swap-horizontal-outline',
-      color: colors.accent,
-      label: 'Trade idea',
-      headline: league.trade.headline,
-      detail: compact || !league.trade.partner_team_name ? null : `With ${league.trade.partner_team_name}`,
+      title: LEAGUE_ROW_COPY.tradeIdea,
+      sub: compact ? null : league.trade.headline,
+      subSecondary: compact || !league.trade.partner_team_name ? null : `With ${league.trade.partner_team_name}`,
+      leading: <IconCircle name="swap-horizontal-outline" color={colors.accent} size={44} iconSize={20} />,
       onPress: () => onOpen(league, 'trade'),
     });
   }
   if (league.need) {
     rows.push({
       key: 'need',
-      icon: 'construct-outline',
-      color: league.need.category === 'injury_pressure' ? colors.danger : colors.premium,
-      label: league.need.label || 'Team need',
-      headline: league.need.value,
+      title: league.need.label || LEAGUE_ROW_COPY.teamNeed,
+      sub: league.need.value,
+      // Amber, never red: an injury-pressure need is a caution, not a verdict.
+      leading: <IconCircle name="construct-outline" color={colors.premium} size={44} iconSize={20} />,
       onPress: () => onOpen(league, 'need'),
     });
   }
@@ -277,14 +281,13 @@ function GlanceCard({
           accessibilityRole="button"
           accessibilityLabel={`Open ${league.league_name} dashboard`}
         >
-          <AppText style={styles.leagueName} numberOfLines={1}>
-            {league.league_name}
-          </AppText>
-          {league.team_name ? (
-            <AppText style={styles.teamName}>
-              {league.team_name}
-            </AppText>
-          ) : null}
+          <View style={styles.identityRow}>
+            <LeagueCrest leagueId={league.league_id} name={league.league_name} size={44} />
+            <View style={styles.identityText}>
+              <AppText style={styles.leagueName}>{league.league_name}</AppText>
+              {league.team_name ? <AppText style={styles.teamName}>{league.team_name}</AppText> : null}
+            </View>
+          </View>
           {record ? (
             <View style={styles.recordRow}>
               <AppText style={styles.recordValue}>{record}</AppText>
@@ -292,9 +295,7 @@ function GlanceCard({
             </View>
           ) : null}
           {league.record?.playoff_status ? (
-            <AppText style={styles.playoffStatus} numberOfLines={1}>
-              {league.record.playoff_status}
-            </AppText>
+            <Tag label={league.record.playoff_status} tone={leagueStatusTone(league.record.playoff_status)} style={styles.statusTag} />
           ) : null}
         </PressableScale>
         <PressableScale
@@ -309,7 +310,7 @@ function GlanceCard({
         </PressableScale>
       </View>
       {rows.length > 0 ? (
-        rows.map(({ key, ...row }, index) => <InsightRow key={key} {...row} last={index === rows.length - 1} />)
+        rows.map(({ key, ...row }, index) => <PhotoRow key={key} {...row} last={index === rows.length - 1} />)
       ) : (
         <AppText style={styles.emptyModules}>Nothing urgent in this league right now.</AppText>
       )}
@@ -333,7 +334,7 @@ function TeaserCard({ styles }: { styles: ReturnType<typeof createStyles> }) {
     <View style={[styles.card, styles.cardCompact]}>
       {['Record', 'Top add', 'Trade idea', 'Team need'].map((label) => (
         <View key={label} style={styles.teaserRow}>
-          <AppText style={styles.teaserLabel}>{label.toUpperCase()}</AppText>
+          <AppText style={styles.teaserLabel}>{label}</AppText>
           <View style={styles.teaserBar} />
         </View>
       ))}
@@ -344,15 +345,11 @@ function TeaserCard({ styles }: { styles: ReturnType<typeof createStyles> }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     section: { marginBottom: spacing.xl, gap: spacing.sm },
-    titleRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', paddingHorizontal: spacing.sm },
+    titleRow: { paddingHorizontal: spacing.sm },
+    identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    identityText: { flex: 1, minWidth: 0 },
+    statusTag: { marginTop: spacing.xs },
     updating: { fontSize: FS.caption, color: colors.textTertiary },
-    sectionTitle: {
-      fontSize: FS.bodySm,
-      fontWeight: '700',
-      color: colors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.5,
-    },
     grid: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     stack: { gap: spacing.sm },
     // Each league is a genuinely independent unit (Magna Carta §12), so it
@@ -374,8 +371,7 @@ function createStyles(colors: ThemeColors) {
     recordRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.xs, marginTop: spacing.xs },
     recordValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
     recordMeta: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-    playoffStatus: { fontSize: FS.caption, fontWeight: '600', color: colors.accentSoft, marginTop: 2 },
-    newsBadge: {
+        newsBadge: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 3,
@@ -398,7 +394,7 @@ function createStyles(colors: ThemeColors) {
     skeletonGap: { marginTop: spacing.sm, marginBottom: spacing.xs },
     teaser: { opacity: 0.45 },
     teaserRow: { paddingVertical: spacing.sm, gap: spacing.xs },
-    teaserLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4, color: colors.textTertiary },
+    teaserLabel: { fontSize: FS.label, fontWeight: '600', color: colors.textTertiary },
     teaserBar: { height: 10, width: '80%', borderRadius: radii.sm, backgroundColor: colors.backgroundElevated },
   });
 }

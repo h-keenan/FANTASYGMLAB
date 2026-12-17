@@ -1,0 +1,106 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+
+import AppText from './AppText';
+import Button from './Button';
+import Tag from './Tag';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { PRIMITIVE_TEST_IDS, type TagTone } from '../lib/uiPrimitives';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
+
+export interface HeroStat {
+  value: string;
+  label: string;
+  /** `money` draws the value green; everything else is white. */
+  money?: boolean;
+}
+
+/**
+ * The one focal card of a screen (batch-1 primitive; twin of web-next components/ui/HeroCard.tsx, same props and
+ * test ids): a glass layer with an accent rim and a soft accent wash, a leading photo or crest, a sentence-case
+ * kicker and title, an optional tag, a row of big-number stat tiles, free content (photo rows) and one primary
+ * button. Use at most one per screen.
+ */
+export default function HeroCard({
+  kicker,
+  title,
+  leading,
+  tag,
+  stats,
+  children,
+  primaryLabel,
+  onPrimary,
+  testID = PRIMITIVE_TEST_IDS.heroCard,
+}: {
+  kicker?: string;
+  title: string;
+  leading?: React.ReactNode;
+  tag?: { label: string; tone?: TagTone };
+  stats?: HeroStat[];
+  children?: React.ReactNode;
+  primaryLabel?: string;
+  onPrimary?: () => void;
+  testID?: string;
+}) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <View testID={testID} style={styles.card}>
+      <LinearGradient
+        pointerEvents="none"
+        colors={[colors.accentMuted, 'rgba(0,0,0,0)']}
+        start={{ x: 0.5, y: 0 }}
+        end={{ x: 0.5, y: 0.6 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <View style={styles.header}>
+        {leading}
+        <View style={styles.headerText}>
+          {kicker ? <AppText style={styles.kicker}>{kicker}</AppText> : null}
+          <AppText style={styles.title}>{title}</AppText>
+        </View>
+        {tag ? <Tag label={tag.label} tone={tag.tone} /> : null}
+      </View>
+      {stats && stats.length > 0 ? (
+        <View style={styles.statRow}>
+          {stats.map((stat) => (
+            <View key={stat.label} style={styles.stat}>
+              <AppText style={[styles.statValue, stat.money && styles.statMoney]}>{stat.value}</AppText>
+              <AppText style={styles.statLabel}>{stat.label}</AppText>
+            </View>
+          ))}
+        </View>
+      ) : null}
+      {children}
+      {primaryLabel && onPrimary ? (
+        <View testID={PRIMITIVE_TEST_IDS.heroAction}>
+          <Button label={primaryLabel} onPress={onPrimary} variant="primary" />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      overflow: 'hidden',
+      gap: spacing.md,
+      padding: spacing.lg,
+      borderRadius: radii.lg + 4,
+      backgroundColor: colors.glass,
+      borderWidth: 1,
+      borderColor: colors.accent,
+    },
+    header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    headerText: { flex: 1, minWidth: 0 },
+    kicker: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accentSoft },
+    title: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
+    statRow: { flexDirection: 'row', gap: spacing.sm },
+    stat: { flex: 1, minWidth: 0, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.backgroundElevated },
+    statValue: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    statMoney: { color: colors.success },
+    statLabel: { fontSize: FS.label, color: colors.textSecondary },
+  });
+}

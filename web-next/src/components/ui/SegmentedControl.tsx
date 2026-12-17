@@ -1,0 +1,89 @@
+"use client";
+
+import { useRef, type KeyboardEvent } from "react";
+
+import { PRIMITIVE_TEST_IDS, segmentedPill } from "@/lib/uiPrimitives";
+
+export interface SegmentedControlOption<T extends string> {
+  key: T;
+  label: string;
+}
+
+/**
+ * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of
+ * mobile/src/components/SegmentedControl.tsx, same props and test id). Sentence-case labels. The pill slides over
+ * ~180ms and does not animate under prefers-reduced-motion. For long or scrolling tab strips keep using PillRow;
+ * this is the short two-to-four option switch from the approved sheets. Arrow/Home/End move the selection.
+ */
+export function SegmentedControl<T extends string>({
+  options,
+  active,
+  onChange,
+  ariaLabel,
+  testId = PRIMITIVE_TEST_IDS.segmented,
+}: {
+  options: Array<SegmentedControlOption<T>>;
+  active: T;
+  onChange: (key: T) => void;
+  ariaLabel?: string;
+  testId?: string;
+}) {
+  const index = Math.max(0, options.findIndex((option) => option.key === active));
+  const pill = segmentedPill(options.length, index);
+  const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const move = (next: number) => {
+    const bounded = (next + options.length) % options.length;
+    onChange(options[bounded].key);
+    refs.current[bounded]?.focus();
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "ArrowRight") move(index + 1);
+    else if (event.key === "ArrowLeft") move(index - 1);
+    else if (event.key === "Home") move(0);
+    else if (event.key === "End") move(options.length - 1);
+    else return;
+    event.preventDefault();
+  };
+  return (
+    <div
+      data-testid={testId}
+      role="tablist"
+      aria-label={ariaLabel}
+      onKeyDown={onKeyDown}
+      className="glass-surface relative flex p-[3px]"
+      style={{ borderRadius: "var(--radius-pill)" }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] transition-transform duration-[180ms] ease-out motion-reduce:transition-none"
+        style={{
+          width: `calc((100% - 6px) * ${pill.widthPct / 100})`,
+          transform: `translateX(${(pill.offsetPct / pill.widthPct) * 100}%)`,
+          borderRadius: "var(--radius-pill)",
+          background: "color-mix(in srgb, var(--color-accent) 16%, transparent)",
+          boxShadow: "inset 0 0 0 1px var(--color-accent)",
+        }}
+      />
+      {options.map((option, i) => {
+        const selected = option.key === active;
+        return (
+          <button
+            key={option.key}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onChange(option.key)}
+            className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm"
+            style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

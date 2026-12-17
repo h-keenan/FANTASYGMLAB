@@ -1,7 +1,5 @@
 "use client";
 
-import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
-import { PositionBadge } from "@/components/PositionBadge";
 import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
@@ -20,7 +18,14 @@ import { categoryColorVar, categoryLabel } from "@/lib/portfolioPresentation";
 import { BriefingItemPlayers, briefingItemIsSinglePlayer } from "@/components/BriefingItemPlayers";
 import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { PillRow } from "@/components/PillRow";
+import { HeroCard } from "@/components/ui/HeroCard";
+import { LeagueCrest } from "@/components/LeagueCrest";
+import { PhotoRow } from "@/components/ui/PhotoRow";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Tag } from "@/components/ui/Tag";
+import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
+import { continueInStats, LEAGUE_ROW_COPY, leagueRowSub } from "@/lib/leagueRowView";
+import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { PortfolioExposureView } from "@/components/PortfolioExposureView";
 import { PortfolioFreeStanding } from "@/components/PortfolioFreeStanding";
@@ -271,6 +276,33 @@ function FailedLeaguesNote({
   );
 }
 
+function ContinueInHero({ league }: { league: PortfolioLeague }) {
+  const stats = continueInStats({
+    record: recordLabel(league),
+    rank: league.power_rank != null ? formatRank(league.power_rank, league.power_rank_tied) : null,
+  });
+  const topAsset = league.top_asset?.name ? league.top_asset : null;
+  return (
+    <HeroCard
+      kicker={LEAGUE_ROW_COPY.continueIn}
+      title={league.league_name}
+      leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={52} />}
+      stats={stats}
+      primaryLabel={LEAGUE_ROW_COPY.openLeague}
+      primaryHref={`/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
+    >
+      {topAsset ? (
+        <PhotoRow
+          last
+          title={shortPlayerName(topAsset.name)}
+          sub={leagueRowSub([LEAGUE_ROW_COPY.topAsset, topAsset.position, topAsset.team])}
+          photo={{ playerId: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}
+        />
+      ) : null}
+    </HeroCard>
+  );
+}
+
 function PortfolioLeagueCard({ league, signalsPending = false }: { league: PortfolioLeague; signalsPending?: boolean }) {
   // Same fallback as modules/portfolio_page.py / mobile's PortfolioScreen:
   // `top_items` is the already-ranked/deduped signal list, falling back to
@@ -323,15 +355,13 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
       </div>
 
       {topAsset ? (
-        <div className="flex items-center gap-2 mt-2 min-w-0" data-testid="portfolio-top-asset">
-          <PlayerAvatarSlot player={{ id: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }} tier="row" />
-          <span className="text-caption font-extrabold uppercase shrink-0" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Top asset
-          </span>
-          <span className="text-sm font-bold min-w-0 break-words" style={{ color: "var(--color-text-primary)" }}>
-            {topAsset.name}
-          </span>
-          {topAsset.position ? <PositionBadge position={topAsset.position} /> : null}
+        <div className="mt-2" data-testid="portfolio-top-asset">
+          <PhotoRow
+            last
+            title={shortPlayerName(topAsset.name)}
+            sub={leagueRowSub([LEAGUE_ROW_COPY.topAsset, topAsset.position, topAsset.team])}
+            photo={{ playerId: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}
+          />
         </div>
       ) : null}
 
@@ -343,7 +373,7 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
 
       {showHealthFlag ? (
         <div className="mt-2">
-          <ToneBadge label={league.health_flag} color="var(--color-warning)" />
+          <Tag label={league.health_flag} tone="caution" />
         </div>
       ) : null}
 
@@ -468,7 +498,7 @@ function AddLeagueLink() {
 function PortfolioHeader({ title }: { title: string }) {
   return (
     <header className="flex flex-col gap-1">
-      <PageTitle page={title} />
+      <LargeTitle>{title}</LargeTitle>
       <AddLeagueLink />
     </header>
   );
@@ -560,7 +590,7 @@ export function PortfolioContent({
     return (
       <main className="page-shell">
         <header className="flex flex-col gap-1">
-          <PageTitle page="Your leagues" />
+          <LargeTitle>Your leagues</LargeTitle>
         </header>
         <EmptyState
           title="No saved leagues yet"
@@ -583,21 +613,18 @@ export function PortfolioContent({
 
       {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
           across every league. The heading is the target of /portfolio's redirect (#standing). */}
-      <h2
-        id="standing"
-        className="text-caption font-extrabold uppercase"
-        style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)", scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}
-      >
+      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
         Your standing across every league
-      </h2>
+      </SectionTitle>
 
-      <PillRow
+      <SegmentedControl
+        ariaLabel="League view"
         options={[
-          { label: "Leagues", value: "leagues", glyph: "leagues" },
-          { label: "Exposure", value: "exposure", glyph: "exposure" },
+          { key: "leagues", label: "Leagues" },
+          { key: "exposure", label: "Exposure" },
         ]}
         active={view}
-        onSelect={(value) => setView(value as "leagues" | "exposure")}
+        onChange={setView}
       />
 
       {view === "exposure" ? (
@@ -618,6 +645,8 @@ export function PortfolioContent({
         </p>
       ) : data.leagues.length > 0 || pending.length > 0 ? (
         <div className="flex flex-col gap-4">
+          {data.leagues.length >= 2 ? <ContinueInHero league={firstLoadedLeague(data.leagues, order)} /> : null}
+          <SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
           <div className="flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
               Roster Power
@@ -672,6 +701,12 @@ type CardSlot = { kind: "league"; league: PortfolioLeague } | { kind: "pending";
 
 /** Loaded cards and still-loading skeletons, in saved-league order (so a
  * card never jumps position when an earlier league finishes later). */
+/** The league the Continue in hero points at: the first loaded league in saved order. */
+function firstLoadedLeague(leagues: PortfolioLeague[], order?: string[]): PortfolioLeague {
+  const byId = new Map(leagues.map((league) => [league.league_id, league]));
+  return (order ?? []).map((id) => byId.get(id)).find(Boolean) ?? leagues[0];
+}
+
 function cardSlots(leagues: PortfolioLeague[], pending: PortfolioSavedLeague[], order?: string[]): CardSlot[] {
   if (!order) {
     return [
