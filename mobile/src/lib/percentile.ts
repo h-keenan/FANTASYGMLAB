@@ -1,4 +1,5 @@
 import type { ThemeColors } from '../theme';
+import { overallRatingBlend } from './overallRatingBands.ts';
 
 /**
  * Shared percentile presentation helpers — extracted out of
@@ -63,16 +64,16 @@ export function percentileColor(percentile: number | null | undefined, colors: T
 }
 
 /** The OVR ring/badge tint: the web's `overallRatingTint`
- * (web-next/src/lib/playerPresentation.ts): danger at 0 -> premium at 50 ->
- * success at 100, all three read from the active theme so dark AND light
- * values apply. Differs from `percentileColor` only at the top end (web uses
- * `success`, percentile bars use `successBright`), so OVR looks the same on
- * both surfaces. */
+ * (web-next/src/lib/playerPresentation.ts). Bands come from the shared
+ * overallRatingBands.ts: warning (amber) at 0 -> premium at 50 -> success at
+ * 100, read from the active theme so dark AND light values apply. No red
+ * verdicts, so the floor is never `danger`. Differs from `percentileColor`
+ * only at the top end (web uses `success`, percentile bars use
+ * `successBright`), so OVR looks the same on both surfaces. */
 export function overallRatingColor(rating: number | null | undefined, colors: ThemeColors): string {
   if (rating === null || rating === undefined || !Number.isFinite(rating)) return colors.accent;
-  const clamped = Math.max(0, Math.min(100, Math.round(rating)));
-  if (clamped <= 50) return mixHex(colors.danger, colors.premium, clamped / 50);
-  return mixHex(colors.premium, colors.success, (clamped - 50) / 50);
+  const { from, to, toPct } = overallRatingBlend(rating);
+  return mixHex(colors[from], colors[to], toPct / 100);
 }
 
 /** Best team in a group -> 100, worst -> 0. Several backend rank fields

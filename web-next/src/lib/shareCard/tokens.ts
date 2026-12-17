@@ -8,6 +8,7 @@
  * drifts from it.
  */
 
+import { overallRatingBlend, type OverallRatingTone } from "@/lib/overallRatingBands";
 import { positionColorVar } from "@/lib/playerPresentation";
 import { resolvePlayerTier } from "@/lib/playerTier";
 
@@ -99,15 +100,17 @@ export function mixHex(a: string, b: string, aPercent: number): string {
   return rgbToHex([0, 1, 2].map((i) => ra[i] * weight + rb[i] * (1 - weight)) as [number, number, number]);
 }
 
+const TONE_TOKEN: Record<OverallRatingTone, ShareTokenName> = {
+  warning: "--color-warning",
+  premium: "--color-action",
+  success: "--color-success",
+};
+
 /** Literal-hex twin of playerPresentation.overallRatingTint (same
- * red -> gold -> green math over the same tokens). */
+ * amber -> gold -> green math over the same tokens). */
 export function overallRatingTintHex(rating: number): string {
-  const clamped = Math.max(0, Math.min(100, Math.round(rating)));
-  const premium = SHARE_TOKEN_HEX["--color-action"];
-  if (clamped <= 50) {
-    return mixHex(premium, SHARE_TOKEN_HEX["--color-danger"], Math.round((clamped / 50) * 100));
-  }
-  return mixHex(SHARE_TOKEN_HEX["--color-success"], premium, Math.round(((clamped - 50) / 50) * 100));
+  const { from, to, toPct } = overallRatingBlend(rating);
+  return mixHex(SHARE_TOKEN_HEX[TONE_TOKEN[to]], SHARE_TOKEN_HEX[TONE_TOKEN[from]], toPct);
 }
 
 export function positionHex(position: string | null | undefined): string | undefined {

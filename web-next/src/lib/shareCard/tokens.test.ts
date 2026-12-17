@@ -40,8 +40,8 @@ describe("share card tokens", () => {
     expect(resolveTokenColor("#123456")).toBe("#123456");
   });
 
-  it("mirrors overallRatingTint's red -> gold -> green ramp", () => {
-    expect(overallRatingTintHex(0)).toBe("#ff9090");
+  it("mirrors overallRatingTint's amber -> gold -> green ramp (never red)", () => {
+    expect(overallRatingTintHex(0)).toBe("#f59e0b");
     expect(overallRatingTintHex(50)).toBe("#facc15");
     expect(overallRatingTintHex(100)).toBe("#25cc61");
   });
