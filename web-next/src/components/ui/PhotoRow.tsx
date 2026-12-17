@@ -29,7 +29,10 @@ export function PhotoRow({
   trailingLabel,
   trailingMoney,
   trailingTag,
+  tags,
+  extraPhoto,
   href,
+  external,
   last,
   testId = PRIMITIVE_TEST_IDS.photoRow,
 }: {
@@ -43,7 +46,13 @@ export function PhotoRow({
   /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
   trailingMoney?: boolean;
   trailingTag?: { label: string; tone?: TagTone };
+  /** Small tags above the title (event type, Unconfirmed). Two at most. */
+  tags?: Array<{ label: string; tone?: TagTone }>;
+  /** A second photo drawn overlapped on the first (a two-player story). */
+  extraPhoto?: PhotoRowPlayer;
   href?: string;
+  /** `href` is an outside article: a plain anchor that opens in a new tab. */
+  external?: boolean;
   /** Suppresses the hairline under the row. */
   last?: boolean;
   testId?: string;
@@ -51,11 +60,25 @@ export function PhotoRow({
   const body = (
     <>
       {photo ? (
-        <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={44} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
+        <span className="flex shrink-0 items-center">
+          <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={44} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
+          {extraPhoto ? (
+            <span className="-ml-3 flex">
+              <PlayerAvatar playerId={extraPhoto.playerId} tier={extraPhoto.tier ?? undefined} size={44} fallbackLabel={extraPhoto.name} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} />
+            </span>
+          ) : null}
+        </span>
       ) : (
         leading
       )}
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        {tags && tags.length > 0 ? (
+          <span className="flex flex-wrap gap-1">
+            {tags.map((tag) => (
+              <Tag key={tag.label} label={tag.label} tone={tag.tone} />
+            ))}
+          </span>
+        ) : null}
         <span className="text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }}>{title}</span>
         {sub ? <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{sub}</span> : null}
         {subSecondary ? <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{subSecondary}</span> : null}
@@ -77,6 +100,13 @@ export function PhotoRow({
     minHeight: 60,
     borderBottom: last ? undefined : "var(--border-width-default) solid var(--color-border)",
   };
+  if (href && external) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" data-testid={testId} className={className} style={style}>
+        {body}
+      </a>
+    );
+  }
   return href ? (
     <Link href={href} data-testid={testId} className={className} style={style}>
       {body}

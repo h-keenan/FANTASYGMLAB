@@ -34,6 +34,8 @@ export default function PhotoRow({
   trailingLabel,
   trailingMoney,
   trailingTag,
+  tags,
+  extraPhoto,
   onPress,
   last,
   testID = PRIMITIVE_TEST_IDS.photoRow,
@@ -49,6 +51,10 @@ export default function PhotoRow({
   /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
   trailingMoney?: boolean;
   trailingTag?: { label: string; tone?: TagTone };
+  /** Small tags above the title (event type, Unconfirmed). Two at most. */
+  tags?: { label: string; tone?: TagTone }[];
+  /** A second photo drawn overlapped on the first (a two-player story). */
+  extraPhoto?: PhotoRowPlayer;
   onPress?: () => void;
   /** Suppresses the hairline under the row. */
   last?: boolean;
@@ -64,11 +70,25 @@ export default function PhotoRow({
       {...(onPress ? { onPress, accessibilityRole: 'button' as const, activeOpacity: 0.7 } : null)}
     >
       {photo ? (
-        <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={44} />
+        <View style={extraPhoto ? styles.faces : undefined}>
+          <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={44} />
+          {extraPhoto ? (
+            <View style={styles.overlap}>
+              <PlayerAvatar playerId={extraPhoto.playerId} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} tier={extraPhoto.tier} size={44} />
+            </View>
+          ) : null}
+        </View>
       ) : (
         leading
       )}
       <View style={styles.text}>
+        {tags && tags.length > 0 ? (
+          <View style={styles.tags}>
+            {tags.map((tag) => (
+              <Tag key={tag.label} label={tag.label} tone={tag.tone} />
+            ))}
+          </View>
+        ) : null}
         <AppText style={styles.title}>{title}</AppText>
         {sub ? <AppText style={styles.sub}>{sub}</AppText> : null}
         {subSecondary ? <AppText style={styles.sub}>{subSecondary}</AppText> : null}
@@ -91,6 +111,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 60, paddingVertical: spacing.md },
     divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.hairline },
+    faces: { flexDirection: 'row', alignItems: 'center' },
+    overlap: { marginLeft: -spacing.md },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginBottom: 2 },
     text: { flex: 1, minWidth: 0, gap: 2 },
     title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     sub: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },

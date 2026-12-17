@@ -1,6 +1,11 @@
 "use client";
 
 import { InfoMark } from "@/components/ui/InfoMark";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Tag } from "@/components/ui/Tag";
+import { LargeTitle } from "@/components/ui/TitleKit";
+import { BestSwapCard, MatchupSummaryHero } from "@/components/MatchupSummary";
+import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, type MatchupTab } from "@/lib/matchupView";
 import { CaveatChip, WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { edgeCountsLine, imputedCaveat, lineupBasisLine, weatherNote } from "@/lib/computedSurface";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
@@ -96,43 +101,38 @@ function signedTone(value: number | null | undefined): "positive" | "risk" | "ne
 }
 
 
-function MatchupHeader({
-  week,
-  live,
-  leagueName,
-  ageSeconds,
-  onRefresh,
-  refreshing,
-}: {
-  week: number | null;
-  live: boolean;
-  leagueName: string;
-  ageSeconds?: number | null;
-  onRefresh?: () => void;
-  refreshing?: boolean;
-}) {
+function MatchupHeader({ week, live, leagueName }: { week: number | null; live: boolean; leagueName: string }) {
   const pageHelp = usePageHelp([BEGINNER_HELP.matchupIntro, BEGINNER_HELP.matchupWinProbability]);
-  // ONE compact line (PageStatusLine): "Week 10 . Live" left, "Updated 3m ago" + refresh icon right. The hero card does not repeat the week.
+  // ONE header row: the large title left, the Live and Week tags right. The hero card is the first module under it and the
+  // Compare / Moves / Teams switch sits under the hero (route-overflow: first module within 110px of the nav at 390px).
   return (
     <>
-      <PageTitle page="Matchup" leagueName={leagueName} info={pageHelp} />
-      <PageStatusLine
-        context={
-          <>
-            {week != null ? <span>Week {week}</span> : null}
-            {live ? (
-              <span aria-label="Games in progress">
-                <ToneBadge label="● Live" color="var(--color-success)" />
-              </span>
-            ) : null}
-          </>
-        }
-        freshness={onRefresh ? (ageSeconds != null ? freshnessLabel(ageSeconds) : "Live scores") : null}
-        onRefresh={onRefresh}
-        refreshing={refreshing}
-        testId="matchup-freshness"
-      />
+      <PageTitle page="Matchup" leagueName={leagueName} info={pageHelp} hideHeading />
+      <div className="flex items-center justify-between gap-3" data-testid="matchup-title-row">
+        <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
+        <div className="flex items-center gap-1">
+          {live ? (
+            <span aria-label="Games in progress">
+              <Tag label={MATCHUP_COPY.live} tone="positive" />
+            </span>
+          ) : null}
+          {matchupWeekTag(week) ? <Tag label={matchupWeekTag(week)!} tone="accent" /> : null}
+        </div>
+      </div>
     </>
+  );
+}
+
+/** The quiet freshness line ("Updated 3m ago" and the refresh icon), at the foot of the page. */
+function MatchupStatus({ ageSeconds, onRefresh, refreshing }: { ageSeconds?: number | null; onRefresh?: () => void; refreshing?: boolean }) {
+  if (!onRefresh) return null;
+  return (
+    <PageStatusLine
+      freshness={ageSeconds != null ? freshnessLabel(ageSeconds) : "Live scores"}
+      onRefresh={onRefresh}
+      refreshing={refreshing}
+      testId="matchup-freshness"
+    />
   );
 }
 
@@ -322,6 +322,7 @@ function TeamsValues({ matchup, leagueId, leagueName = "" }: { matchup: MatchupR
     <CompactModule
       id="matchup.teams"
       title="Teams & values"
+      defaultOpen
       icon="compare"
       tone="muted"
       value={teamsValuesValue({ valueMargin, edge: comparison.edge }).text}
@@ -373,7 +374,7 @@ function TeamsValues({ matchup, leagueId, leagueName = "" }: { matchup: MatchupR
             {
               glyph: "power",
               label: "Proj margin",
-              value: projectedMargin != null ? formatSigned(projectedMargin) : "—",
+              value: projectedMargin != null ? formatSigned(projectedMargin) : "n/a",
               tone: deltaTone(projectedMargin),
             },
             { glyph: "starter", label: "Their value", value: formatSeasonValue(comparison.opponent_season_value) },
@@ -665,8 +666,8 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
       <div className="flex-1 flex flex-col gap-1.5 min-w-0">
         <span className="flex items-center gap-2">
           <PositionBadge position={move.slot} label={slotLabel} />
-          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-success)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Start
+          <span className="text-label font-bold" style={{ color: "var(--color-success)" }}>
+            {MATCHUP_COPY.start}
           </span>
         </span>
         <PlayerCard
@@ -693,10 +694,10 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
             tier: move.start.tier,
             sourceLabel: "Matchup",
           }}
-          stats={[{ label: "Proj", value: move.start.points != null ? move.start.points.toFixed(1) : "—" }]}
+          stats={[{ label: "Proj", value: move.start.points != null ? move.start.points.toFixed(1) : "n/a" }]}
         />
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-          {move.start.points == null ? `${move.start_note || "No projection yet"}. ` : ""}
+          {move.start.points == null ? `${move.start_note || MATCHUP_COPY.noProjection}. ` : ""}
           {moveOverLine(move)}
         </span>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
@@ -712,7 +713,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
           }}
         >
           <span className="text-base font-extrabold tabular-nums" style={{ color: gainColor }}>
-            {move.gain != null ? formatSigned(move.gain) : "—"}
+            {move.gain != null ? formatSigned(move.gain) : "n/a"}
           </span>
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
             Proj pts
@@ -723,7 +724,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
       </div>
       {move.range?.lean ? (
         <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="range-lean">
-          <span className="font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="font-bold" style={{ color: "var(--color-accent)" }}>
             {leanLabel(move.range.lean.kind)}
           </span>
           {" · "}
@@ -764,6 +765,7 @@ export function SuggestedMoves({ matchup }: { matchup: MatchupResponse }) {
     <CompactModule
       id="matchup.moves"
       title="Suggested moves"
+      defaultOpen
       icon="moves"
       tone="success"
       value={movesValue(moves)}
@@ -842,6 +844,7 @@ export function MatchupContent({
   const [view, setView] = useState<LineupView>(() =>
     typeof window !== "undefined" && new URLSearchParams(window.location.search).get("plan") === "all" ? "suggested" : defaultView,
   );
+  const [tab, setTab] = useState<MatchupTab>("compare");
   const planner = useLineupPlanner(leagueId ?? "", lens, matchup);
   const edited = planner.plan?.result;
   // Today's "Swap" / "Fix all" open this page with the planner already on that move (?plan=swap&out=&in= / ?plan=all).
@@ -873,6 +876,8 @@ export function MatchupContent({
     [matchup, edited],
   );
 
+  const bestMove = matchup.best_ball ? null : bestSwapOf(matchup.suggested_moves);
+
   if (guillotine) {
     // No head-to-head in guillotine leagues: survival replaces win probability.
     return (
@@ -903,6 +908,57 @@ export function MatchupContent({
     );
   }
 
+  const mine = matchup.my_team!;
+  const opponent = matchup.opponent!;
+  const facts = scoreboardFacts(shown);
+  const heroView = matchupHeroView({
+    myProjected: facts.myProjected,
+    opponentProjected: facts.opponentProjected,
+    winProbability: facts.myPct != null ? facts.myPct / 100 : null,
+    gameState: matchup.game_state,
+    bestGain: bestMove?.gain ?? null,
+  });
+  // "Plan this swap": the same planner Today's Swap opens (a single swap on the real lineup, else the suggested one).
+  const planBestSwap = () => {
+    if (!bestMove) return;
+    const source: LineupView = mine.has_live_data ? "actual" : "suggested";
+    if (matchup.best_ball || plannerBase(matchup, source) == null) {
+      setTab("moves");
+      return;
+    }
+    setView(source);
+    planner.start(source, source === "actual" && bestMove.over?.player_id && bestMove.start.player_id ? { out: bestMove.over.player_id, in: bestMove.start.player_id } : undefined);
+    requestAnimationFrame(() => document.querySelector('[data-testid="matchup-lineup"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+  };
+  const hero = hasKickedOff(matchup) ? (
+    <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk={desktop} />
+  ) : (
+    <>
+      <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
+      <WinProbabilityNote matchup={shown} myPct={facts.myPct} />
+    </>
+  );
+  const bestSwap = bestMove ? (
+    <BestSwapCard
+      swap={matchupSwapView(bestMove, moveSlotLabel(bestMove, mine.real_starters ?? []))}
+      moveCount={matchup.suggested_moves?.length ?? 0}
+      onPlan={planBestSwap}
+      onAllMoves={() => setTab("moves")}
+      range={
+        <RangeCompare
+          rows={rangeDisplayRows(
+            [
+              { key: "start", label: "Start", range: bestMove.range?.start ?? null },
+              { key: "over", label: "Over", range: bestMove.range?.over ?? null },
+            ],
+            bestMove.range?.lean?.favors ?? null,
+          )}
+          lean={bestMove.range?.lean ?? null}
+          hideCaption
+        />
+      }
+    />
+  ) : null;
   const lineup = (
     <>
       <LineupComparison
@@ -943,15 +999,16 @@ export function MatchupContent({
   return (
     <main className="page-shell page-shell-app">
       {leagueId ? <PageTabBar family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} ageSeconds={ageSeconds} onRefresh={onRefresh} refreshing={refreshing} />
+      <MatchupHeader week={matchup.week} live={matchup.game_state === "live"} leagueName={leagueName} />
       {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} className="block text-xs" /> : null}
       {desktop ? (
         // From 1024: hero + lineup comparison on the left, the live reads (players left, win odds, swing, plays) and the
         // insight modules on the right. Phone keeps the single stack below.
         <div className="matchup-desk" data-testid="matchup-desk">
           <div className="matchup-desk-main">
-            <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} desk />
+            {hero}
             {unmapped}
+            {bestSwap}
             {lineup}
             <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
             {moves}
@@ -963,20 +1020,33 @@ export function MatchupContent({
         </div>
       ) : (
         <>
-          <MatchupHero matchup={shown} leagueId={leagueId} ageSeconds={ageSeconds} />
-          {unmapped}
-          <div className="matchup-grid" data-testid="matchup-grid">
-            <div className="matchup-col-main">
-              <MatchupInsights matchup={shown} />
-            </div>
-            <div className="matchup-col-lineup flex flex-col gap-[var(--page-gap)] min-w-0">{lineup}</div>
-            <div>
-              <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} />
-            </div>
-            <div>{moves}</div>
+          {hero}
+          <SegmentedControl<MatchupTab>
+            active={tab}
+            options={[
+              { key: "compare", label: MATCHUP_COPY.compare },
+              { key: "moves", label: MATCHUP_COPY.moves },
+              { key: "teams", label: MATCHUP_COPY.teams },
+            ]}
+            onChange={setTab}
+            ariaLabel="Matchup view"
+            testId="matchup-tabs"
+          />
+          <div className="flex flex-col gap-[var(--page-gap)]" data-testid="matchup-grid">
+            {tab === "compare" ? (
+              <>
+                {unmapped}
+                {bestSwap}
+                <div className="flex flex-col gap-[var(--page-gap)] min-w-0">{lineup}</div>
+                <MatchupInsights matchup={shown} />
+              </>
+            ) : null}
+            {tab === "moves" ? moves : null}
+            {tab === "teams" ? <TeamsValues matchup={shown} leagueId={leagueId} leagueName={leagueName} /> : null}
           </div>
         </>
       )}
+      <MatchupStatus ageSeconds={ageSeconds} onRefresh={onRefresh} refreshing={refreshing} />
       {leagueId ? (
         <NextSteps
           title="Fix a weak spot"

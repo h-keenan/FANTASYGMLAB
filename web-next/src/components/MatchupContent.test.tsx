@@ -199,9 +199,9 @@ function liveResponse(overrides: Partial<MatchupResponse> = {}): MatchupResponse
   };
 }
 
-/** Open a collapsed CompactModule by its title (its button name is "Title: summary. Expand"). */
-function openModule(title: string) {
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${title}: .*Expand$`) }));
+/** Switch the phone page to one of its Compare / Moves / Teams views (the Teams and Moves modules are open inside their view). */
+function openTab(name: "Compare" | "Moves" | "Teams") {
+  fireEvent.click(screen.getByRole("tab", { name }));
 }
 
 describe("MatchupContent", () => {
@@ -219,7 +219,7 @@ describe("MatchupContent", () => {
     expect(screen.getByRole("heading", { name: "Matchup", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("Week 7")).toBeInTheDocument();
     expect(screen.queryByLabelText("Games in progress")).not.toBeInTheDocument();
-    openModule("Teams & values");
+    openTab("Teams");
     expect(screen.getAllByText("Dynasty Overlords").length).toBeGreaterThan(0);
     expect(screen.getAllByText("Rival Squad").length).toBeGreaterThan(0);
   });
@@ -229,19 +229,19 @@ describe("MatchupContent", () => {
 
     expect(screen.getByRole("tab", { name: "Suggested" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Win probability appears once Sleeper posts both lineups.")).toBeInTheDocument();
-    openModule("Suggested moves");
-    expect(screen.getByText("Suggested moves appear once Sleeper has your lineup for this week.")).toBeInTheDocument();
     expect(screen.getByText(/projections for each team's suggested lineup/)).toBeInTheDocument();
     // Suggested starters show their projection in the table.
     expect(screen.getAllByText("13.1").length).toBeGreaterThan(0);
 
     fireEvent.click(screen.getByRole("tab", { name: "Actual" }));
     expect(screen.getByText("Sleeper hasn't posted lineups for this week yet.")).toBeInTheDocument();
+    openTab("Moves");
+    expect(screen.getByText("Suggested moves appear once Sleeper has your lineup for this week.")).toBeInTheDocument();
   });
 
   it("shows the symmetric stat tiles from real season value and projections", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse()} />);
-    openModule("Teams & values");
+    openTab("Teams");
 
     expect(screen.getByText("Your value")).toBeInTheDocument();
     expect(screen.getByText("8,200")).toBeInTheDocument();
@@ -257,11 +257,9 @@ describe("MatchupContent", () => {
     // The Hero carries the win chance and score; the teams module holds the split bar.
     expect(screen.getByTestId("matchup-hero")).toHaveTextContent("64%");
     expect(screen.getByTestId("matchup-hero")).toHaveTextContent("42.3");
-    openModule("Teams & values");
 
     expect(screen.getByLabelText("Games in progress")).toBeInTheDocument();
     expect(screen.getAllByText("42.3").length).toBeGreaterThan(0);
-    expect(screen.getByText("Proj 124.8")).toBeInTheDocument();
     // The win figure lives once: on the Win odds row's chip (the hero no longer repeats it, nor the projected-final line).
     expect(screen.queryByTestId("matchup-win-chip")).toBeNull();
     expect(screen.getByTestId("matchup-section-odds-toggle")).toHaveTextContent("Favored");
@@ -269,6 +267,8 @@ describe("MatchupContent", () => {
     expect(screen.queryByTestId("matchup-detail")).toBeNull();
     expect(container.querySelector("[aria-label='Win chance 64%'] > div")).toHaveStyle({ width: "64%" });
     expect(screen.getByText("You're on track to win")).toBeInTheDocument();
+    openTab("Teams");
+    expect(screen.getByText("Proj 124.8")).toBeInTheDocument();
   });
 
   it("phone: the live hero holds a Players left row (both rosters only) and no NFL Games scoreboard", () => {
@@ -405,10 +405,11 @@ describe("MatchupContent", () => {
       gain: 5 - index,
     }));
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [MOVES[0], ...many] })} />);
-    // Collapsed by default.
-    expect(screen.queryByText("Aaron Jones Sr.")).not.toBeInTheDocument();
-    openModule("Suggested moves");
-    expect(screen.getByText("Aaron Jones Sr.")).toBeInTheDocument();
+    // The Compare view shows the best swap only, as "J. Surname"; the full move list lives in the Moves view.
+    expect(screen.getByTestId("matchup-swap-start")).toHaveTextContent("A. Jones Sr.");
+    expect(screen.queryByText("Bench Back 4")).not.toBeInTheDocument();
+    openTab("Moves");
+    expect(screen.getByTestId("matchup-moves")).toHaveTextContent("Aaron Jones Sr.");
     expect(screen.getAllByText("Over Tyrone Tracy Jr. (Proj 7.4)").length).toBeGreaterThan(0);
     expect(screen.getByText("+8.3")).toBeInTheDocument();
     // Tyrone Tracy is the second RB in the actual lineup.
@@ -421,7 +422,7 @@ describe("MatchupContent", () => {
 
   it("suggested moves: says so when the Sleeper lineup already matches", () => {
     render(<MatchupContent leagueName="My League" matchup={liveResponse({ suggested_moves: [] })} />);
-    openModule("Suggested moves");
+    openTab("Moves");
     expect(screen.getByText("Your Sleeper lineup already matches our suggested lineup.")).toBeInTheDocument();
   });
 
@@ -493,7 +494,7 @@ describe("MatchupContent", () => {
     expect(screen.getByText("No position projections yet to compare.")).toBeInTheDocument();
   });
 
-  it("best ball: no tabs, no suggested moves, the league message instead", () => {
+  it("best ball: no suggested lineup, no best swap, the league message in the Moves view instead", () => {
     const bestBall: MatchupResponse = {
       ...PREGAME,
       best_ball: true,
@@ -501,9 +502,70 @@ describe("MatchupContent", () => {
       suggested_moves: null,
     };
     render(<MatchupContent leagueName="My League" matchup={bestBall} />);
+    expect(screen.queryByTestId("matchup-best-swap")).not.toBeInTheDocument();
+    openTab("Moves");
     expect(screen.queryByText("Suggested Lineup")).not.toBeInTheDocument();
     expect(screen.queryByText("Suggested moves")).not.toBeInTheDocument();
     expect(screen.getByText("Best ball sets your lineup for you.")).toBeInTheDocument();
+  });
+});
+
+describe("MatchupContent compact header, hero and best swap", () => {
+  beforeEach(() => window.localStorage.clear());
+  const pregameWithMoves: MatchupResponse = {
+    ...PREGAME,
+    win_probability: ODDS,
+    game_state: "pregame",
+    suggested_moves: [{ ...MOVES[0], over_reason: "ruled_out", over: { ...MOVES[0].over!, injury_label: "Out" } }],
+  };
+
+  it("title and Week tag share one row, the hero is the first module, and Compare / Moves / Teams sit under it", () => {
+    render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
+    const row = screen.getByTestId("matchup-title-row");
+    expect(within(row).getByRole("heading", { name: "Matchup" })).toBeInTheDocument();
+    expect(within(row).getByText("Week 7")).toBeInTheDocument();
+    expect(screen.getByTestId("matchup-hero").compareDocumentPosition(screen.getByTestId("matchup-tabs")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(screen.getByTestId("matchup-tabs")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Compare", "Moves", "Teams"]);
+  });
+
+  it("hero: win chance, both teams with projections, a plain win bar, and one summary line", () => {
+    render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
+    const hero = screen.getByTestId("matchup-hero");
+    expect(hero).toHaveTextContent("Win chance 64%");
+    expect(hero).toHaveTextContent("Before kickoff");
+    expect(hero).toHaveTextContent("124.8");
+    expect(hero).toHaveTextContent("116.2");
+    expect(hero).toHaveTextContent("You lead by 8.6 projected points. One swap adds 8.3.");
+    expect(screen.getByTestId("matchup-win-bar").firstElementChild).toHaveStyle({ width: "64%" });
+    expect(hero.innerHTML).not.toContain("--color-danger");
+  });
+
+  it("best swap: Start and Sit rows, the gain, and the whole reason sentence", () => {
+    render(<MatchupContent leagueName="My League" matchup={pregameWithMoves} />);
+    expect(screen.getByTestId("matchup-swap-start")).toHaveTextContent("A. Jones Sr.");
+    expect(screen.getByTestId("matchup-swap-start")).toHaveTextContent("Start");
+    expect(screen.getByTestId("matchup-swap-sit")).toHaveTextContent("T. Tracy Jr.");
+    expect(screen.getByTestId("matchup-swap-sit")).toHaveTextContent("Sit");
+    expect(screen.getByTestId("matchup-swap-gain")).toHaveTextContent("+8.3");
+    expect(screen.getByTestId("matchup-swap-reason")).toHaveTextContent("T. Tracy Jr. is ruled out (Out), so this slot scores nothing this week.");
+    expect(screen.getByRole("button", { name: "Plan this swap" })).toBeInTheDocument();
+  });
+
+  it("Range toggles the weekly range and All moves opens the Moves view", () => {
+    const many = { ...pregameWithMoves, suggested_moves: [...pregameWithMoves.suggested_moves!, { ...MOVES[0], gain: 2, start: { ...MOVES[0].start, player_id: "b2", name: "Bench Back 2" } }] };
+    render(<MatchupContent leagueName="My League" matchup={many} />);
+    const range = screen.getByTestId("matchup-swap-range");
+    expect(range).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(range);
+    expect(range).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(screen.getByTestId("matchup-all-moves"));
+    expect(screen.getByTestId("matchup-moves")).toBeInTheDocument();
+    expect(screen.queryByTestId("matchup-best-swap")).toBeNull();
+  });
+
+  it("no best swap card when no move gains points", () => {
+    render(<MatchupContent leagueName="My League" matchup={{ ...pregameWithMoves, suggested_moves: [] }} />);
+    expect(screen.queryByTestId("matchup-best-swap")).toBeNull();
   });
 });
 

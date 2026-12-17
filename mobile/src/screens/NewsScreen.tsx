@@ -17,7 +17,6 @@ import NewsDigest from '../components/NewsDigest';
 import { NOT_READY_MESSAGES } from '../components/AlertsSection';
 import LeagueRecapPanel from '../components/LeagueRecapPanel';
 import FilterDropdownButton from '../components/FilterDropdownButton';
-import PageControlRow, { ViewTabs } from '../components/PageControlRow';
 import { getLastLeague, type LastLeague } from '../lib/lastLeague';
 import { useNavigation } from '@react-navigation/native';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -34,38 +33,27 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { PAGE_TOP_GAP, spacing, type ThemeColors, FS } from '../theme';
 import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
+import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
+import SegmentedControl from '../components/SegmentedControl';
+import { LargeTitle } from '../components/TitleKit';
 import ErrorState from '../components/ErrorState';
 
-// Semantic mapping matches AlertsScreen's (adjacent, roster-tied feed) exactly:
-// red = injury/risk, cyan = transaction/GM intelligence, green = role upside,
-// gray = everything else. Per Magna Carta §3 an event-type badge must mean the
-// same class of thing everywhere in the app, so this stays in lockstep with
+// Semantic mapping matches the Today alerts section exactly: amber = injury/risk (never red), cyan =
+// transaction/GM intelligence, green = role upside, gray = everything else. Per Magna Carta §3 an
+// event-type badge must mean the same class of thing everywhere in the app, so this stays in lockstep with
 // Alerts rather than inventing a News-specific palette.
 export function eventBadgeColors(colors: ThemeColors): Record<string, string> {
   return {
-    'injury/status': colors.danger,
+    'injury/status': colors.warning,
     transaction: colors.accent,
     'role/depth chart': colors.success,
     'off-field/drama': colors.textSecondary,
   };
 }
 
-const EVENT_TYPE_LABELS: Record<string, string> = {
-  'injury/status': 'Injury / Status',
-  transaction: 'Transaction',
-  'role/depth chart': 'Role / Depth Chart',
-  'off-field/drama': 'Off-Field',
-};
-
+/** Sentence-case event label ("Injury", "Roster move"); shared with the web feed through lib/newsFeedView.ts. */
 export function eventTypeLabel(eventType: string | null): string {
-  if (!eventType) return 'Update';
-  return (
-    EVENT_TYPE_LABELS[eventType] ??
-    eventType
-      .split('/')
-      .map((part) => part.replace(/\b\w/g, (c) => c.toUpperCase()))
-      .join(' / ')
-  );
+  return newsEventLabel(eventType);
 }
 
 function relativeTime(publishedTs: number | null): string {
@@ -134,8 +122,6 @@ function groupByDate(items: NewsItem[]): Array<{ title: string; data: NewsGroup[
 }
 
 type NewsTab = 'nfl' | 'league';
-type NewsSection = 'NFL' | 'My League';
-const NEWS_SECTIONS: readonly NewsSection[] = ['NFL', 'My League'];
 type NewsParams = RootStackParamList['News'];
 
 /**
@@ -162,15 +148,17 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
   return <NflNews route={route} tab={tab} onTab={setTab} />;
 }
 
-/** The News section select (NFL / My League): first control in the page's one control row. */
+/** The News section switch (NFL / My league): a shared SegmentedControl under the title row. */
 function SectionSelect({ tab, onTab }: { tab: NewsTab; onTab: (tab: NewsTab) => void }) {
   return (
-    <ViewTabs<NewsSection>
-      label="Section"
-      options={NEWS_SECTIONS}
-      value={tab === 'league' ? 'My League' : 'NFL'}
-      onChange={(label) => onTab(label === 'My League' ? 'league' : 'nfl')}
+    <SegmentedControl<NewsTab>
       testID="news-section-select"
+      options={[
+        { key: 'nfl', label: NEWS_COPY.sectionNfl },
+        { key: 'league', label: NEWS_COPY.sectionLeague },
+      ]}
+      active={tab}
+      onChange={onTab}
     />
   );
 }
@@ -190,6 +178,7 @@ function createShellStyles() {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
     controls: { paddingHorizontal: spacing.lg },
+    header: { gap: spacing.sm, marginBottom: spacing.md },
     body: { flex: 1, paddingHorizontal: spacing.lg },
     prompt: { paddingHorizontal: spacing.lg },
   });
@@ -211,7 +200,12 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
     };
   }, [params?.leagueId]);
   const league = params?.leagueId ? { leagueId: params.leagueId, leagueName: params.leagueName ?? 'League' } : last;
-  const sectionRow = <PageControlRow>{section}</PageControlRow>;
+  const sectionRow = (
+    <View style={styles.header}>
+      <LargeTitle>{NEWS_COPY.title}</LargeTitle>
+      {section}
+    </View>
+  );
   if (league === undefined) {
     return (
       <View style={styles.body}>
@@ -236,12 +230,12 @@ function MyLeagueNews({ params, section }: { params: NewsParams; section: React.
   }
   return (
     <View style={styles.body}>
+      {sectionRow}
       <LeagueRecapPanel
         leagueId={league.leagueId}
         leagueName={league.leagueName}
         initialTab={params?.recapsTab}
         week={params?.week}
-        leading={section}
       />
     </View>
   );
@@ -303,32 +297,6 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
   }, [playerId, rosterLeagueId]);
   const hasRosterNews = (alerts?.items.length ?? 0) > 0;
 
-  const renderGroup = (group: NewsGroup, index: number) => {
-    const accentColor = eventBadgeColors(colors)[group.eventType ?? ''] ?? colors.textSecondary;
-    // First story of the first cluster in each date bucket is the hero.
-    const heroItem = index === 0 ? group.items[0] : null;
-    const rest = heroItem ? group.items.slice(1) : group.items;
-    return (
-      <View style={styles.group}>
-        <View style={styles.groupHeaderRow}>
-          <EventTypePill eventType={group.eventType} label={eventTypeLabel(group.eventType)} color={accentColor} />
-        </View>
-        {heroItem ? (
-          <AccentCard accent={accentColor} compact style={rest.length > 0 ? styles.heroGap : undefined}>
-            <NewsRow item={heroItem} showDivider={false} hero />
-          </AccentCard>
-        ) : null}
-        {rest.length > 0 ? (
-          <AnimatedCard style={styles.groupCard}>
-            {rest.map((item, itemIndex) => (
-              <NewsRow key={item.link ?? `${item.title ?? 'item'}-${item.published_ts ?? 0}-${itemIndex}`} item={item} showDivider={itemIndex < rest.length - 1} />
-            ))}
-          </AnimatedCard>
-        ) : null}
-      </View>
-    );
-  };
-
   return (
     <NewsShell>
       {playerId ? (
@@ -337,9 +305,9 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           info={<InfoMark label="player news" lines={[`Recent injury, role, transaction, and off-field items that mention ${playerName || 'this player'}.`]} />}
         />
       ) : (
-        <View style={styles.controls}>
-          <PageControlRow testID="news-controls">
-            <SectionSelect tab={tab} onTab={onTab} />
+        <View style={styles.controls} testID="news-controls">
+          <View style={styles.titleRow}>
+            <LargeTitle>{NEWS_COPY.title}</LargeTitle>
             <FilterDropdownButton<string>
               select
               label="News type"
@@ -348,7 +316,8 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
               onChange={(label) => setNewsFilter(NEWS_FILTERS.find((f) => f.label === label)?.key ?? 'all')}
               testID="news-type-select"
             />
-          </PageControlRow>
+          </View>
+          <SectionSelect tab={tab} onTab={onTab} />
         </View>
       )}
 
@@ -429,20 +398,6 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             alerts={alerts?.items ?? []}
             general={items}
             reasonNote={alerts && alerts.items.length === 0 && alerts.reason ? NOT_READY_MESSAGES[alerts.reason] ?? null : null}
-            feed={(feedItems) => (
-              <View>
-                {groupByDate(feedItems as NewsItem[]).map((section) => (
-                  <View key={section.title}>
-                    <View style={styles.sectionHeader}>
-                      <AppText style={styles.sectionHeaderText}>{section.title}</AppText>
-                    </View>
-                    {section.data.map((group, index) => (
-                      <View key={`${group.eventType ?? 'other'}-${group.items[0]?.link ?? group.items[0]?.title ?? index}`}>{renderGroup(group, index)}</View>
-                    ))}
-                  </View>
-                ))}
-              </View>
-            )}
           />
           {!loading && items.length === 0 && !hasRosterNews ? (
             <EmptyState
@@ -477,8 +432,8 @@ export function NewsRow({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createRowStyles(colors), [colors]);
   const footerBits = [
-    item.speculative ? 'Unconfirmed / speculative' : null,
-    item.source ? `Source: ${item.source}` : null,
+    item.speculative ? 'Unconfirmed' : null,
+    item.source ? item.source : null,
   ].filter((bit): bit is string => Boolean(bit));
   // Backend-resolved identities only. Tapping opens the shared quick view
   // with no league (league-independent fields only).
@@ -527,11 +482,11 @@ export function NewsRow({
           }
         />
       ))}
-      <AppText style={[styles.title, hero && styles.titleHero]} numberOfLines={2}>
+      <AppText style={[styles.title, hero && styles.titleHero]}>
         {item.title}
       </AppText>
       {item.summary ? (
-        <AppText style={styles.summary} numberOfLines={3}>
+        <AppText style={styles.summary}>
           {item.summary}
         </AppText>
       ) : null}
@@ -559,7 +514,8 @@ function createRowStyles(colors: ThemeColors) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     container: { flex: 1, backgroundColor: 'transparent' },
-    controls: { paddingHorizontal: spacing.lg },
+    controls: { paddingHorizontal: spacing.lg, gap: spacing.sm, marginBottom: spacing.md },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     listContent: { padding: spacing.lg, paddingTop: 0, paddingBottom: spacing.xl * 3 },
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
     sectionHeaderText: {

@@ -44,6 +44,11 @@ import RangeCompare from '../components/RangeCompare';
 import WeatherReasonChip from '../components/WeatherReasonChip';
 import { RANGE_CAPTION, leanLabel, rangeDisplayRows } from '../lib/startSitRange';
 import NextSteps from '../components/NextSteps';
+import SegmentedControl from '../components/SegmentedControl';
+import Tag from '../components/Tag';
+import { LargeTitle } from '../components/TitleKit';
+import { BestSwapCard, MatchupSummaryHero } from '../components/MatchupSummary';
+import { MATCHUP_COPY, bestSwapOf, matchupHeroView, matchupSwapView, matchupWeekTag, type MatchupTab } from '../lib/matchupView';
 import ValuesCredit from '../components/ValuesCredit';
 import {
   type MatchupStarter,
@@ -211,6 +216,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
       ? toUserErrorMessage(matchupQuery.error, 'Failed to load this week’s matchup.')
       : null;
   const [view, setView] = useState<LineupView | null>(null);
+  const [tab, setTab] = useState<MatchupTab>('compare');
   const planner = useLineupPlanner(leagueId, matchupQuery.data ?? ({ best_ball: true } as MatchupResponse));
   const edited = planner.plan?.result;
   // Today's "Swap" / "Fix all" open this screen with the planner already on that move (route params plan/out/in).
@@ -220,6 +226,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
     if (autoPlanned.current || !planRequest || !matchup || !matchup.ok || !matchup.my_team) return;
     autoPlanned.current = true;
     const source = planRequest.kind === 'swap' && matchup.my_team.has_live_data ? 'actual' : 'suggested';
+    setTab('compare');
     setView(source);
     planner.start(source, planRequest.kind === 'swap' && source === 'actual' ? { out: planRequest.out, in: planRequest.in } : undefined);
   }, [planRequest, matchup, planner]);
@@ -309,6 +316,34 @@ export default function MatchupScreen({ route, navigation }: Props) {
     : matchup;
   const openPlayer = (player: LineupPlayer) =>
     openQuickView(toRankedPlayer(player), { leagueId, leagueName });
+  const bestMove = bestBall ? null : bestSwapOf(matchup.suggested_moves);
+  const facts = scoreboardFacts(shown);
+  const heroView = matchupHeroView({
+    myProjected: facts.myProjected,
+    opponentProjected: facts.opponentProjected,
+    winProbability: facts.myPct != null ? facts.myPct / 100 : null,
+    gameState: matchup.game_state,
+    bestGain: bestMove?.gain ?? null,
+  });
+  const openMovePlayer = (p: { player_id: string | null; name: string | null; position: string | null; team: string | null; tier: string | null }) => {
+    if (!p.player_id) return;
+    openQuickView(
+      { player_id: p.player_id, name: p.name ?? 'Player', position: p.position, team: p.team, age: null, status: null, injury_status: null, tier: p.tier, score: null, overall_rank: null, position_rank: null, rank_unavailable_reason: null, opportunity_label: null },
+      { leagueId, leagueName },
+    );
+  };
+  // "Plan this swap": the same planner Today's Swap opens (a single swap on the real lineup, else the suggested one).
+  const planBestSwap = () => {
+    if (!bestMove) return;
+    const source: LineupView = mine.has_live_data ? 'actual' : 'suggested';
+    if (bestBall || plannerBase(matchup, source) == null) {
+      setTab('moves');
+      return;
+    }
+    setView(source);
+    planner.start(source, source === 'actual' && bestMove.over?.player_id && bestMove.start.player_id ? { out: bestMove.over.player_id, in: bestMove.start.player_id } : undefined);
+    scrollRef.current?.scrollTo({ y: Math.max(0, lineupY.current - headerHeight), animated: true });
+  };
 
   return (
     <View style={styles.root}>
@@ -323,29 +358,18 @@ export default function MatchupScreen({ route, navigation }: Props) {
       >
         <PageFamilyTabs family="team" active="matchup" leagueId={leagueId} leagueName={leagueName} padded={false} />
         {matchup.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={matchup.sleeper_data_as_of} /> : null}
-        <PageStatusLine
-          context={
-            <>
-              {matchup.week != null ? <AppText style={styles.weekLabel}>Week {matchup.week}</AppText> : null}
-              {matchup.game_state === 'live' ? (
-                <View style={styles.liveBadge} accessibilityLabel="Games in progress">
-                  <View style={styles.liveDot} />
-                  <AppText style={styles.liveBadgeText}>LIVE</AppText>
-                </View>
-              ) : null}
-            </>
-          }
-          freshness={
-            matchup.as_of_age_seconds != null
-              ? freshnessLabel(dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs))
-              : null
-          }
-          onRefresh={() => void matchupQuery.refetch()}
-          refreshing={matchupQuery.isFetching}
-          refreshLabel="Refresh live scores"
-          testID="matchup-status-line"
-        />
-
+        <View style={styles.titleRow} testID="matchup-title-row">
+          <LargeTitle>{MATCHUP_COPY.title}</LargeTitle>
+          <View style={styles.titleTags}>
+            {matchup.game_state === 'live' ? (
+              <View accessibilityLabel="Games in progress">
+                <Tag label={MATCHUP_COPY.live} tone="positive" />
+              </View>
+            ) : null}
+            {matchupWeekTag(matchup.week) ? <Tag label={matchupWeekTag(matchup.week)!} tone="accent" /> : null}
+          </View>
+        </View>
+        {hasKickedOff(matchup) ? (
         <MatchupHero
           matchup={shown}
           leagueId={leagueId}
@@ -361,6 +385,30 @@ export default function MatchupScreen({ route, navigation }: Props) {
           }}
           onOpenLineup={() => scrollRef.current?.scrollTo({ y: Math.max(0, lineupY.current - headerHeight), animated: true })}
         />
+        ) : (
+          <>
+            <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
+            {heroView.barPercent == null ? (
+              <AppText style={styles.oddsUnavailable}>{winProbabilityUnavailableMessage(shown)}</AppText>
+            ) : imputedCaveat(shown.win_probability) ? (
+              <CaveatChip label={imputedCaveat(shown.win_probability)!.label} note={imputedCaveat(shown.win_probability)!.note} testID="imputed-caveat" />
+            ) : winProbabilityNote(shown) ? (
+              <AppText style={styles.oddsUnavailable}>{winProbabilityNote(shown)}</AppText>
+            ) : null}
+          </>
+        )}
+        <SegmentedControl<MatchupTab>
+          testID="matchup-tabs"
+          options={[
+            { key: 'compare', label: MATCHUP_COPY.compare },
+            { key: 'moves', label: MATCHUP_COPY.moves },
+            { key: 'teams', label: MATCHUP_COPY.teams },
+          ]}
+          active={tab}
+          onChange={setTab}
+        />
+        {tab === 'compare' ? (
+          <>
         {matchup.unmapped_players && matchup.unmapped_players.length > 0 ? (
           <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>
             {`Not matched to a FantasyDesk player, so left out of the lineups and win odds: ${matchup.unmapped_players
@@ -368,7 +416,28 @@ export default function MatchupScreen({ route, navigation }: Props) {
               .join(', ')}.`}
           </AppText>
         ) : null}
-        <Insights matchup={shown} />
+        {bestMove ? (
+          <BestSwapCard
+            swap={matchupSwapView(bestMove, moveSlotLabel(bestMove, mine.real_starters ?? []))}
+            moveCount={matchup.suggested_moves?.length ?? 0}
+            onPlan={planBestSwap}
+            onAllMoves={() => setTab('moves')}
+            onOpenPlayer={openMovePlayer}
+            range={
+              <RangeCompare
+                rows={rangeDisplayRows(
+                  [
+                    { key: 'start', label: 'Start', range: bestMove.range?.start ?? null },
+                    { key: 'over', label: 'Over', range: bestMove.range?.over ?? null },
+                  ],
+                  bestMove.range?.lean?.favors ?? null,
+                )}
+                lean={bestMove.range?.lean ?? null}
+                hideCaption
+              />
+            }
+          />
+        ) : null}
         <View onLayout={(e) => { lineupY.current = e.nativeEvent.layout.y; }}>
         <LineupComparison
           matchup={matchup}
@@ -380,6 +449,9 @@ export default function MatchupScreen({ route, navigation }: Props) {
           ageSeconds={matchup.as_of_age_seconds != null ? dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs) : null}
         />
         </View>
+        <Insights matchup={shown} />
+          </>
+        ) : null}
         {planner.sheet && planner.plan ? (
           <SwapSheet
             sheet={planner.sheet}
@@ -389,14 +461,28 @@ export default function MatchupScreen({ route, navigation }: Props) {
             onRetry={() => void planner.openSlot(planner.sheet!.index)}
           />
         ) : null}
-        <TeamsValues matchup={shown} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
-        {bestBall ? (
+        {tab === 'teams' ? <TeamsValues matchup={shown} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} /> : null}
+        {tab !== 'moves' ? null : bestBall ? (
           // Best ball: Sleeper sets both lineups from the highest weekly
           // scorers, so there is no suggested lineup or start/sit call.
           <AppText style={styles.bestBallNote}>{matchup.lineup_advice_message}</AppText>
         ) : (
           <SuggestedMoves matchup={matchup} leagueId={leagueId} leagueName={leagueName} />
         )}
+        <PageStatusLine
+          context={
+            null
+          }
+          freshness={
+            matchup.as_of_age_seconds != null
+              ? freshnessLabel(dataAgeSeconds(matchup.as_of_age_seconds, matchupQuery.dataUpdatedAt, nowMs))
+              : null
+          }
+          onRefresh={() => void matchupQuery.refetch()}
+          refreshing={matchupQuery.isFetching}
+          refreshLabel="Refresh live scores"
+          testID="matchup-status-line"
+        />
         <NextSteps title="Fix a weak spot" steps={['waivers', 'trade-hub', 'my-team']} leagueId={leagueId} leagueName={leagueName} />
         <ValuesCredit />
       </ScrollView>
@@ -562,6 +648,7 @@ function TeamsValues({
     <CompactModule
       id="matchup.teams"
       title="Teams & values"
+      defaultOpen
       icon="compare"
       tone="muted"
       value={teamsValuesValue({ valueMargin, edge: comparison.edge }).text}
@@ -604,7 +691,7 @@ function TeamsValues({
           { label: 'Your value', value: formatSeasonValue(comparison.my_season_value) },
           {
             label: 'Proj margin',
-            value: margin != null ? formatSigned(margin) : '—',
+            value: margin != null ? formatSigned(margin) : 'n/a',
             tone: margin != null && signedTone(margin) === 'positive' ? 'positive' : undefined,
           },
           { label: 'Their value', value: formatSeasonValue(comparison.opponent_season_value) },
@@ -830,7 +917,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
       <View style={styles.moveBody}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.xs }}>
           <PositionBadge position={move.slot} label={slotLabel} />
-          <AppText style={{ color: colors.successBright, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }}>START</AppText>
+          <AppText style={{ color: colors.successBright, fontSize: FS.label, fontWeight: '700' }}>{MATCHUP_COPY.start}</AppText>
         </View>
         <PlayerCard
           variant="compact"
@@ -848,7 +935,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
                   ? { status: move.start.projection_status, point_estimate: null }
                   : null,
           })}
-          stats={[{ label: 'Proj', value: move.start.points != null ? move.start.points.toFixed(1) : '—' }]}
+          stats={[{ label: 'Proj', value: move.start.points != null ? move.start.points.toFixed(1) : 'n/a' }]}
           onPress={() => {
             if (!move.start.player_id) return;
             openQuickView(
@@ -871,8 +958,8 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
             );
           }}
         />
-        <AppText style={styles.moveSub} numberOfLines={2}>
-          {move.start.points == null ? `${move.start_note || 'No projection yet'}. ` : ''}
+        <AppText style={styles.moveSub}>
+          {move.start.points == null ? `${move.start_note || MATCHUP_COPY.noProjection}. ` : ''}
           {moveOverLine(move)}
         </AppText>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
@@ -881,14 +968,14 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
       </View>
       <View style={[styles.gainBox, { borderColor: gainColor }]}>
         <AppText style={[styles.gainValue, { color: gainColor }]}>
-          {move.gain != null ? formatSigned(move.gain) : '—'}
+          {move.gain != null ? formatSigned(move.gain) : 'n/a'}
         </AppText>
         <AppText style={styles.gainCaption}>{move.locked ? 'Locked' : 'Proj pts'}</AppText>
       </View>
       </View>
       {move.range?.lean ? (
         <AppText style={styles.moveSub} testID="range-lean">
-          <AppText style={{ color: colors.accent, fontWeight: '800' }}>{leanLabel(move.range.lean.kind).toUpperCase()}</AppText>
+          <AppText style={{ color: colors.accent, fontWeight: '800' }}>{leanLabel(move.range.lean.kind)}</AppText>
           {' · '}
           {move.range.lean.why}
         </AppText>
@@ -927,6 +1014,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
     <CompactModule
       id="matchup.moves"
       title="Suggested moves"
+      defaultOpen
       icon="moves"
       tone="success"
       value={movesValue(moves)}
@@ -1074,6 +1162,8 @@ function createStyles(colors: ThemeColors) {
     moveSlot: { minWidth: 40, alignItems: 'center' },
     moveBody: { flex: 1, gap: 1, minWidth: 0 },
     moveTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    titleTags: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     moveSub: { fontSize: FS.label, color: colors.textTertiary },
     gainBox: {
       alignItems: 'center',
