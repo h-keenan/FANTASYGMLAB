@@ -1,26 +1,26 @@
-import { useIsDesktop } from "@/components/useIsDesktop";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import Link from "next/link";
 import { ButtonLink } from "@/components/Button";
-import { HighlightTarget } from "@/components/HighlightTarget";
 import { EmptyState } from "@/components/EmptyState";
-import { ExpandRow } from "@/components/ui/ExpandRow";
-import { usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
+import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
-import { LineupFaces, PositionStrength, RankBarsModule, RosterGroups, TeamHeroCompact, type HeroChip } from "@/components/MyTeamCompact";
-import { buildLineupFaces, buildStrengthTiles, lineupHealth, needActionLabel, summarizeGroup, valueSplitLine, type FacePlayer, type GroupSummary, type RankBar } from "@/lib/myTeamCompact";
+import { PositionStrength, RankBarsModule, ValueSplit } from "@/components/MyTeamCompact";
+import { RosterSection, TeamHero } from "@/components/MyTeamRoster";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { LargeTitle } from "@/components/ui/TitleKit";
+import { MY_TEAM_COPY, strengthChips, type MyTeamTab } from "@/lib/myTeamView";
+import { buildStrengthTiles, needActionLabel, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
 import { nextStepHref } from "@/components/NextSteps";
 import { ToneBadge } from "@/components/ToneBadge";
 import { InfoMark } from "@/components/ui/InfoMark";
-import { RosterRow, COMPOSITION_COLOR, type RosterTab } from "@/components/MyTeamSections";
+import { COMPOSITION_COLOR, type RosterTab } from "@/components/MyTeamSections";
 import { useGuillotineState } from "@/components/GuillotineCard";
-import { buildTeamStatusHeader, ordinalRank } from "@/lib/statusHeader";
 import { isActionableLineupIssue } from "@/lib/lineupLock";
 import { buildRosterComposition, buildTeamAnalysisRows } from "@/lib/myTeamAnalysis";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { PillRow } from "@/components/PillRow";
 import type { KeepersResponse, MyTeamNeedsResponse, MyTeamResponse, TeamRanking } from "@/lib/api";
 import { usePageHelp } from "@/components/PageHelpLines";
@@ -33,7 +33,7 @@ import {
   openSlotsMessage,
   sumScore,
 } from "@/lib/myTeamPresentation";
-import { percentileFromRank, positionTextClass } from "@/lib/playerPresentation";
+import { positionTextClass } from "@/lib/playerPresentation";
 import { buildRosterBasis } from "@/lib/rosterBasis";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { TeamArchetypeRead, hasArchetypeRead } from "@/components/TeamArchetypeRead";
@@ -75,9 +75,6 @@ function joinRooms(rooms: string[]): ReactNode {
   ));
 }
 
-/** Fewest teams for which a league percentile is shown (mobile twin: MyTeamScreen). */
-const MIN_TEAMS_FOR_PERCENTILE = 4;
-
 const KEEPER_BASIS_LABEL: Record<string, string> = {
   league_setting: "from the league setting",
   previous_draft: "from last year's draft keepers",
@@ -112,10 +109,8 @@ export function MyTeamContent({
   onKeeperRoundPenalty?: (penalty: number) => void;
 }) {
   const guillotine = useGuillotineState(leagueId || undefined);
-  const accordion = usePlayerAccordion();
+  const [tab, setTab] = useState<MyTeamTab>("roster");
   const { openPlayer } = usePlayerQuickView();
-  // From 1024 the bench is a rail beside the lineup, so it starts open.
-  const desktop = useIsDesktop();
   const pageHelp = usePageHelp([BEGINNER_HELP.myTeamIntro, BEGINNER_HELP.myTeamValueTiers]);
   const notice = myTeam.reason ? myTeamReasonMessage(myTeam.reason) : null;
   if (notice) {
@@ -138,8 +133,6 @@ export function MyTeamContent({
   const teamTotalValue = sumScore(starters) + sumScore(bench);
 
   const showFranchiseConstruction = needs?.show_franchise_construction ?? false;
-  // A percentile against a tiny league ("0th percentile of 2 teams") says nothing: show it only with enough teams.
-  const valuePercentile = teamRanking && leagueSize >= MIN_TEAMS_FOR_PERCENTILE ? percentileFromRank(teamRanking.power_rank, leagueSize) : null;
 
   const observations = needs
     ? buildConstructionObservations({
@@ -198,18 +191,7 @@ export function MyTeamContent({
         ],
   );
 
-  const record = teamRanking
-    ? `${teamRanking.wins ?? 0}-${teamRanking.losses ?? 0}${teamRanking.ties ? `-${teamRanking.ties}` : ""}`
-    : "—";
   const rank = (value: number | null | undefined, tied: boolean | undefined) => formatRank(value ?? null, tied ?? false);
-  const franchiseChips: HeroChip[] =
-    showFranchiseConstruction && teamRanking
-      ? [
-          ...(teamRanking.draft_capital_rank != null ? [{ key: "draft", label: "Draft capital", value: rank(teamRanking.draft_capital_rank, teamRanking.draft_capital_rank_tied), insight: "draft_capital" as const }] : []),
-          { key: "long-term", label: TERMS.longTerm, value: rank(teamRanking.franchise_rank, teamRanking.franchise_rank_tied), insight: "franchise" as const },
-        ]
-      : [{ key: "season", label: TERMS.thisSeason, value: rank(teamRanking?.power_rank, teamRanking?.power_rank_tied), insight: "power" as const }];
-  const heroChips: HeroChip[] = [{ key: "record", label: "Record", value: record, insight: "record" as const }, ...franchiseChips].slice(0, 3);
   const rankBars: RankBar[] = [
     { key: "power", label: TERMS.thisSeason, value: rank(teamRanking?.power_rank, teamRanking?.power_rank_tied), fill: rankFill(teamRanking?.power_rank, leagueSize), insight: "power" },
     { key: "starter", label: "Starters", value: rank(teamRanking?.starter_rank, teamRanking?.starter_rank_tied), fill: rankFill(teamRanking?.starter_rank, leagueSize), insight: "starter" },
@@ -219,26 +201,6 @@ export function MyTeamContent({
   const openSlots = openSlotsMessage(myTeam.open_slots);
   const lineupHref = `/matchup/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   const flaggedStarters = bestBall ? 0 : starters.filter((p) => isActionableLineupIssue(p)).length;
-  // Only the ring is taken from the shared status model; the hero is drawn compact (lineup health lives in the lineup section).
-  const heroModel = buildTeamStatusHeader({
-    teamValue: formatScore(teamTotalValue),
-    valuePercentile,
-    valueRank: teamRanking?.power_rank ?? null,
-    leagueSize: leagueSize > 0 ? leagueSize : null,
-    context: null,
-    openSlots: 0,
-    flaggedStarters: 0,
-    injuredStarters: 0,
-    attention: [],
-    hrefs: { lineup: lineupHref },
-  });
-  const heroContext =
-    valuePercentile !== null
-      ? `${ordinalRank(teamRanking?.power_rank ?? 0)} of ${leagueSize}${!bestBall && starters.length > 0 ? ` · Starters ${formatScore(startersTotalValue)}` : ""}`
-      : !bestBall && starters.length > 0
-        ? `Starters ${formatScore(startersTotalValue)}`
-        : null;
-
   const roster: FacePlayer[] = [...starters, ...bench];
   const tiles = buildStrengthTiles(analysisRows, roster);
   const bigNeed = needs?.biggest_need?.value ?? "";
@@ -248,24 +210,10 @@ export function MyTeamContent({
   const tradeHref = leagueId ? nextStepHref("trade-hub", leagueId, leagueName) : null;
   const primaryAction = leagueId && needLabel ? { label: needLabel, href: nextStepHref("waivers", leagueId, leagueName) } : null;
 
-  const faces = buildLineupFaces(starters);
-  const health = lineupHealth(bestBall ? 0 : (myTeam.open_slots ?? []).length, flaggedStarters);
-
-  const summaries: GroupSummary[] = tabs.filter((t) => t.value !== "starters" || bestBall).map((t) => summarizeGroup(t.value, t.label, t.players));
-  const highlightGroup = tabs.find((tab) => tab.value !== "starters" && highlightPlayerId && tab.players.some((p) => p.player_id === highlightPlayerId))?.value;
-  const rowsFor = (key: string): ReactNode => {
-    const tab = tabs.find((t) => t.value === key);
-    if (!tab) return null;
-    if (tab.players.length === 0) return <EmptyState title={bestBall ? "No players on this roster." : "Nobody here yet."} />;
-    return (
-      <div className="flex flex-col px-1">
-        {tab.players.map((player) => (
-          <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
-            <RosterRow player={player} keeper={keepers?.players?.[player.player_id]} muted={tab.muted ?? false} showSlot={tab.showSlot ?? false} open={accordion.isOpen(player.player_id)} onToggle={() => accordion.toggle(player.player_id)} />
-          </HighlightTarget>
-        ))}
-      </div>
-    );
+  const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));
+  const openRow = (p: { player_id: string }) => {
+    const full = roster.find((r) => r.player_id === p.player_id) ?? p;
+    openPlayer({ ...full, sourceLabel: "My Team" } as unknown as Parameters<typeof openPlayer>[0]);
   };
   const keeperList = keepers?.is_keeper_league ? (keepers.candidates ?? []) : [];
 
@@ -299,119 +247,148 @@ export function MyTeamContent({
       </InfoMark>
     ) : null;
 
-  return (
-    <main className="page-shell page-shell-app">
-      {/* The page's one tab row. Everything below is one hero plus small modules that read while collapsed. */}
-      {leagueId ? <PageTabBar family="team" active="roster" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <header className="flex flex-col gap-1">
-        <PageTitle page="My Team" leagueName={leagueName} info={pageHelp} />
-        {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
-      </header>
-
-      {/* Phone: one column. From 1024: hero beside position strength, a 3-wide lineup beside the bench rail (globals.css .myteam-grid). */}
-      <div className="myteam-grid" data-testid="myteam-grid">
-      <TeamHeroCompact ring={heroModel.ring} archetype={teamRanking?.archetype_label} value={formatScore(teamTotalValue)} context={heroContext} chips={heroChips} league={leagueId ? { id: leagueId, name: leagueName } : undefined} />
-
-      {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} tradeHref={tradeHref} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : null}
-
+  const lineupNotes = (
+    <>
       {bestBall && myTeam.lineup_advice_message ? (
-        <p className="glass-surface text-sm p-3" style={{ color: "var(--color-text-secondary)" }}>
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
           {myTeam.lineup_advice_message}
         </p>
       ) : null}
-
-      {!bestBall ? (
-        <LineupFaces
-          faces={faces}
-          title={myTeam.week ? `Week ${myTeam.week} lineup` : "Lineup"}
-          health={health}
-          highlightPlayerId={highlightPlayerId}
-          onOpen={(p) => openPlayer({ ...(starters.find((s) => s.player_id === p.player_id) ?? p), sourceLabel: "My Team" } as Parameters<typeof openPlayer>[0])}
-          notes={
-            <>
-              {myTeam.lineup_basis_label && myTeam.lineup_basis && myTeam.lineup_basis !== "season_value" ? (
-                <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  {myTeam.lineup_basis_label}
-                </p>
-              ) : null}
-              {openSlots ? (
-                <p className="text-sm font-bold" role="status" style={{ color: "var(--color-warning)" }}>
-                  {openSlots}
-                </p>
-              ) : null}
-              {flaggedStarters > 0 && leagueId ? (
-                <ButtonLink variant="secondary" size="sm" href={lineupHref}>
-                  Fix lineup
-                </ButtonLink>
-              ) : null}
-            </>
-          }
-        />
+      {!bestBall && myTeam.lineup_basis_label && myTeam.lineup_basis && myTeam.lineup_basis !== "season_value" ? (
+        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+          {myTeam.lineup_basis_label}
+        </p>
       ) : null}
+      {!bestBall && openSlots ? (
+        <p className="text-sm font-bold" role="status" style={{ color: "var(--color-warning)" }}>
+          {openSlots}
+        </p>
+      ) : null}
+      {flaggedStarters > 0 && leagueId ? (
+        <ButtonLink variant="secondary" size="sm" href={lineupHref}>
+          Fix lineup
+        </ButtonLink>
+      ) : null}
+    </>
+  );
 
-      <RosterGroups
-        groups={summaries}
-        renderRows={rowsFor}
-        highlightGroup={highlightGroup ?? (desktop ? "bench" : undefined)}
-        split={composition.length > 1 ? { segments: composition, color: (key) => COMPOSITION_COLOR[key] ?? "var(--color-text-muted)", line: valueSplitLine(composition) } : null}
-        extraRows={
-          <>
+  const highlightedRow = highlightPlayerId ? tabs.find((t) => t.players.some((p) => p.player_id === highlightPlayerId))?.value : undefined;
+
+  return (
+    <main className="page-shell page-shell-app">
+      {/* The page's one tab row. Everything below is one hero plus small sections that read while collapsed. */}
+      {leagueId ? <PageTabBar family="team" active="roster" leagueId={leagueId} leagueName={leagueName} /> : null}
+      <PageTitle page="My Team" leagueName={leagueName} info={pageHelp} hideHeading />
+      {/* ONE header row: the large title left, the Roster / Needs switch right (route-overflow: the hero is the first module). */}
+      <div className="flex items-center justify-between gap-3" data-testid="myteam-title-row">
+        <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
+        <div className="w-44 shrink-0">
+          <SegmentedControl<MyTeamTab>
+            ariaLabel="My team view"
+            options={[
+              { key: "roster", label: MY_TEAM_COPY.roster },
+              { key: "needs", label: MY_TEAM_COPY.needs },
+            ]}
+            active={tab}
+            onChange={setTab}
+          />
+        </div>
+      </div>
+      {myTeam.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={myTeam.sleeper_data_as_of} className="block text-xs" /> : null}
+
+      <div className="myteam-grid" data-testid="myteam-grid">
+        <TeamHero
+          leagueId={leagueId}
+          leagueName={leagueName}
+          ranking={teamRanking}
+          leagueSize={leagueSize}
+          roster={[...starters, ...bench]}
+          need={hasNeed ? needs?.biggest_need : null}
+          needPosition={needPosition}
+          chips={strengthChips(tiles)}
+          tradeHref={tradeHref}
+        />
+
+        {tab === "roster" ? (
+          <div className="roster-rail flex flex-col gap-[var(--page-gap)]" data-testid="roster-tab">
+            {tabs.map((t) => (
+              <RosterSection
+                key={t.value}
+                testId={`roster-group-${t.value}`}
+                title={t.value === "starters" && !bestBall ? MY_TEAM_COPY.starters : t.label}
+                players={t.players}
+                collapsible={t.value === "starters" && !bestBall}
+                showValue={t.value === "idp"}
+                keeperIds={keeperIds}
+                highlightPlayerId={highlightedRow === t.value ? highlightPlayerId : undefined}
+                onOpen={openRow}
+                notes={t.value === "starters" ? lineupNotes : undefined}
+              />
+            ))}
             {keeperList.length > 0 && keepers ? (
-              <ExpandRow
-                testId="roster-group-keepers"
-                label={`Keepers, ${keeperList.length} candidates`}
-                icon="awards"
-                tone="success"
-                title={`Keepers · ${keeperList.length}`}
-                value={keepers.keep_count != null ? `Keep ${keepers.keep_count}` : undefined}
-              >
-                <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                  Keep up to {keepers.keep_count} {KEEPER_BASIS_LABEL[keepers.keep_count_basis ?? ""] ?? ""}. Rounds and surplus are estimates.
-                </p>
-                {onKeeperRoundPenalty ? (
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                      Round penalty
-                    </span>
-                    <PillRow
-                      options={[0, 1, 2, 3].map((n) => ({ label: String(n), value: String(n) }))}
-                      active={String(keepers.round_penalty ?? 0)}
-                      onSelect={(value) => onKeeperRoundPenalty(Number(value))}
-                    />
-                  </div>
-                ) : null}
-                <div>
-                  {keeperList.map((c) => (
-                    <div key={c.player_id} className="flex items-center gap-3 py-2" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
-                      <PlayerIdentity
-                        identity={{ player_id: c.player_id, name: c.name, position: c.position, sourceLabel: "My Team" }}
-                        playerId={c.player_id}
-                        name={c.name}
-                        position={c.position}
-                        className="flex-1 min-w-0"
-                      >
-                        {c.reason}
-                      </PlayerIdentity>
-                      {keepers.recommended_ids?.includes(c.player_id) ? <ToneBadge label="Keep" color="var(--color-success)" /> : null}
+              <ExpandRowGroup accent="var(--color-accent)" testId="roster-groups">
+                <ExpandRow
+                  testId="roster-group-keepers"
+                  label={`Keepers, ${keeperList.length} candidates`}
+                  icon="awards"
+                  tone="success"
+                  title={`Keepers · ${keeperList.length}`}
+                  value={keepers.keep_count != null ? `Keep ${keepers.keep_count}` : undefined}
+                >
+                  <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                    Keep up to {keepers.keep_count} {KEEPER_BASIS_LABEL[keepers.keep_count_basis ?? ""] ?? ""}. Rounds and surplus are estimates.
+                  </p>
+                  {onKeeperRoundPenalty ? (
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                        Round penalty
+                      </span>
+                      <PillRow
+                        options={[0, 1, 2, 3].map((n) => ({ label: String(n), value: String(n) }))}
+                        active={String(keepers.round_penalty ?? 0)}
+                        onSelect={(value) => onKeeperRoundPenalty(Number(value))}
+                      />
                     </div>
-                  ))}
-                </div>
-              </ExpandRow>
+                  ) : null}
+                  <div>
+                    {keeperList.map((c) => (
+                      <div key={c.player_id} className="flex items-center gap-3 py-2" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
+                        <PlayerIdentity
+                          identity={{ player_id: c.player_id, name: c.name, position: c.position, sourceLabel: "My Team" }}
+                          playerId={c.player_id}
+                          name={c.name}
+                          position={c.position}
+                          className="flex-1 min-w-0"
+                        >
+                          {c.reason}
+                        </PlayerIdentity>
+                        {keepers.recommended_ids?.includes(c.player_id) ? <ToneBadge label="Keep" color="var(--color-success)" /> : null}
+                      </div>
+                    ))}
+                  </div>
+                </ExpandRow>
+              </ExpandRowGroup>
             ) : null}
             {leagueId && guillotine.data?.ok && guillotine.data.league_type_override !== undefined ? (
-              <li className="flex items-center" style={{ minHeight: 44 }} data-testid="league-settings">
-                <Link href={`/account?league=${encodeURIComponent(leagueId)}&name=${encodeURIComponent(leagueName)}#league-settings`} className="flex w-full items-center justify-between gap-2 text-sm font-semibold" style={{ color: "var(--color-accent)" }}>
-                  League settings
-                  <span aria-hidden="true">Account →</span>
-                </Link>
-              </li>
+              <Link href={`/account?league=${encodeURIComponent(leagueId)}&name=${encodeURIComponent(leagueName)}#league-settings`} data-testid="league-settings" className="flex w-full items-center justify-between gap-2 text-sm font-semibold" style={{ color: "var(--color-accent)", minHeight: 44 }}>
+                League settings
+                <span aria-hidden="true">Account →</span>
+              </Link>
             ) : null}
-          </>
-        }
-      />
-
-      <RankBarsModule bars={rankBars} league={leagueId ? { id: leagueId, name: leagueName } : undefined} footer={teamRanking && hasArchetypeRead(teamRanking) ? <TeamArchetypeRead team={teamRanking} league={leagueId ? { id: leagueId, name: leagueName } : undefined} /> : undefined} />
-
+          </div>
+        ) : (
+          <div className="flex flex-col gap-[var(--page-gap)]" data-testid="needs-tab">
+            {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : (
+              <EmptyState title="No position needs to show yet." />
+            )}
+            <RankBarsModule bars={rankBars} league={leagueId ? { id: leagueId, name: leagueName } : undefined} footer={teamRanking && hasArchetypeRead(teamRanking) ? <TeamArchetypeRead team={teamRanking} league={leagueId ? { id: leagueId, name: leagueName } : undefined} /> : undefined} />
+            <p className="px-1 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="team-value-line">
+              Team value <strong className="tabular-nums" style={{ color: "var(--color-text-primary)" }}>{formatScore(teamTotalValue)}</strong>
+              {!bestBall && starters.length > 0 ? ` \u00B7 Starters ${formatScore(startersTotalValue)}` : ""}
+            </p>
+            {composition.length > 1 ? <ValueSplit split={{ segments: composition, color: (key) => COMPOSITION_COLOR[key] ?? "var(--color-text-muted)", line: valueSplitLine(composition) }} /> : null}
+          </div>
+        )}
       </div>
 
       <ValuesCredit freshness={["values", "injuries"]} />

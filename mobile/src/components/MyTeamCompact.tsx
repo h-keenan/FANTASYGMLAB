@@ -11,10 +11,8 @@ import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PositionBadge from './PositionBadge';
 import PressableScale from './PressableScale';
 import ToneBadge from './ToneBadge';
-import { StatusRingMark } from './StatusHeader';
 import { useThemeMode } from '../context/ThemeModeContext';
-import type { FacePlayer, GroupSummary, LineupFace, RankBar, StrengthTile, TileTone } from '../lib/myTeamCompact';
-import type { StatusRing } from '../lib/statusHeader';
+import type { FacePlayer, GroupSummary, RankBar, StrengthTile, TileTone } from '../lib/myTeamCompact';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 const toneColor = (tone: TileTone, colors: ThemeColors): string => (tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.accent);
@@ -36,57 +34,6 @@ export function FaceStack({ players, extra = 0 }: { players: readonly FacePlayer
       {extra > 0 ? (
         <AppText style={{ marginLeft: 4, fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>{`+${extra}`}</AppText>
       ) : null}
-    </View>
-  );
-}
-
-export interface HeroChip {
-  key: string;
-  label: string;
-  value: string;
-  onPress?: () => void;
-}
-
-/** Rank ring + identity chip + the one team-value number, then three small stat chips. Twin of web TeamHeroCompact. */
-export function TeamHeroCompact({ ring, archetype, value, context, chips }: { ring: StatusRing | null; archetype?: string | null; value: string; context: string | null; chips: HeroChip[] }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.card} testID="team-hero">
-      <View style={styles.heroRow}>
-        {ring ? <StatusRingMark ring={ring} size={48} /> : null}
-        <View style={styles.heroText}>
-          {archetype ? <ToneBadge solid label={archetype} color={colors.accent} textColor={colors.onAccent} style={{ alignSelf: 'flex-start' }} /> : null}
-          <AppText style={styles.heroValue}>
-            {value}
-            <AppText style={styles.heroValueLabel}>{' team value'}</AppText>
-          </AppText>
-          {context ? (
-            <AppText style={styles.muted} numberOfLines={1}>
-              {context}
-            </AppText>
-          ) : null}
-        </View>
-      </View>
-      <View style={styles.chipRow}>
-        {chips.map((chip) => {
-          const body = (
-            <>
-              <AppText style={styles.chipValue}>{chip.value}</AppText>
-              <AppText style={styles.chipLabel}>{chip.label}</AppText>
-            </>
-          );
-          return chip.onPress ? (
-            <PressableScale key={chip.key} style={styles.chip} onPress={chip.onPress} accessibilityRole="link" accessibilityLabel={`${chip.label} ${chip.value}`} testID={`hero-chip-${chip.key}`}>
-              {body}
-            </PressableScale>
-          ) : (
-            <View key={chip.key} style={styles.chip} testID={`hero-chip-${chip.key}`}>
-              {body}
-            </View>
-          );
-        })}
-      </View>
     </View>
   );
 }
@@ -129,7 +76,6 @@ export function PositionStrength({
   tiles,
   need,
   primary,
-  onTrade,
   onOpenPlayer,
   notes,
   needsModel,
@@ -137,7 +83,6 @@ export function PositionStrength({
   tiles: StrengthTile[];
   need: string | null;
   primary: { label: string; onPress: () => void } | null;
-  onTrade: (() => void) | null;
   onOpenPlayer: (p: FacePlayer) => void;
   notes?: ReactNode;
   /** The numbers behind each room (slot ranks, depth, aging, future gap): opens under the tile, and can headline "No glaring needs". */
@@ -217,56 +162,7 @@ export function PositionStrength({
           </View>
         ) : null}
       </Collapse>
-      {primary || onTrade ? (
-        <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-          {primary ? <Button label={primary.label} size="sm" onPress={primary.onPress} style={{ flex: 1 }} /> : null}
-          {onTrade ? <Button label="Trade ideas" size="sm" variant={primary ? 'accentOutline' : 'primary'} onPress={onTrade} style={{ flex: 1 }} /> : null}
-        </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** The starters as a face grid: slot badge on the photo, surname, projection; amber ring + caption for locked/hurt. */
-export function LineupFaces({ faces, title, health, notes, onOpen }: { faces: LineupFace[]; title: string; health: { label: string; tone: 'success' | 'warning' }; notes?: ReactNode; onOpen: (p: FacePlayer) => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.card} testID="lineup-faces">
-      <View style={styles.headRow}>
-        <AppText style={styles.headTitle}>{title}</AppText>
-        <View style={{ flex: 1 }} />
-        <ToneBadge label={health.label} color={health.tone === 'success' ? colors.success : colors.warning} />
-      </View>
-      {notes}
-      <View style={styles.grid}>
-        {faces.map((face) => {
-          const flagged = face.flag != null;
-          return (
-            <PressableScale
-              key={face.player.player_id}
-              style={styles.face}
-              onPress={() => onOpen(face.player)}
-              accessibilityRole="button"
-              accessibilityLabel={`${face.player.name ?? 'Player'}, ${face.slot}${face.flag ? `, ${face.flag}` : ''}. Open player`}
-              testID="lineup-face"
-            >
-              <View style={[styles.faceRing, flagged && { borderColor: colors.warning }]}>
-                <PlayerAvatarSlot player={ref(face.player)} tier="card" nonInteractive="the whole tile opens the player" />
-                <View style={styles.slotBadge}>
-                  <AppText style={styles.slotText}>{face.slot}</AppText>
-                </View>
-              </View>
-              <AppText style={styles.faceName} numberOfLines={1}>
-                {face.surname}
-              </AppText>
-              <AppText style={[styles.faceFigure, { color: flagged ? colors.warning : colors.accent }]} numberOfLines={1}>
-                {face.flag ?? face.figure}
-              </AppText>
-            </PressableScale>
-          );
-        })}
-      </View>
+      {primary ? <Button label={primary.label} size="sm" onPress={primary.onPress} /> : null}
     </View>
   );
 }
@@ -293,15 +189,7 @@ export type { GroupSummary };
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, padding: spacing.md, gap: spacing.sm },
-    heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    heroText: { flex: 1, minWidth: 0, gap: 2 },
-    heroValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    heroValueLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     muted: { fontSize: FS.caption, color: colors.textTertiary },
-    chipRow: { flexDirection: 'row', gap: spacing.sm },
-    chip: { flex: 1, alignItems: 'center', paddingVertical: 4, borderRadius: radii.md, backgroundColor: colors.glassInset },
-    chipValue: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
-    chipLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     barLabel: { width: 108, fontSize: FS.caption, color: colors.textSecondary },
     barTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.border },
@@ -317,13 +205,6 @@ function createStyles(colors: ThemeColors) {
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, borderRadius: 999, backgroundColor: colors.glassInset },
     faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
-    grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm },
-    face: { width: '20%', alignItems: 'center', gap: 2 },
-    faceRing: { borderRadius: 999, borderWidth: 2, borderColor: 'transparent', padding: 1 },
-    slotBadge: { position: 'absolute', bottom: -4, alignSelf: 'center', paddingHorizontal: 4, borderRadius: 999, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
-    slotText: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary },
-    faceName: { marginTop: 4, fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
-    faceFigure: { fontSize: FS.caption, fontWeight: '700' },
     splitBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
   });
 }

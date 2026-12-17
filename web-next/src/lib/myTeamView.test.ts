@@ -1,0 +1,76 @@
+import { expect, it } from 'vitest';
+
+import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, startersCountLabel, strengthChips, tradeIdeasLabel } from './myTeamView';
+
+const ranking = { team_name: 'Dynasty Overlords', wins: 4, losses: 2, ties: 0, power_rank: 3, power_rank_tied: false, average_age: 26.4, archetype_label: 'Win-Now Contender', strategy_label: 'Contender' };
+
+it('hero shows record, rank of N teams and average age from the ranking', () => {
+  const hero = myTeamHeroView({ ranking, leagueSize: 12, roster: [] });
+  expect(hero.kicker).toBe('Your team');
+  expect(hero.title).toBe('Dynasty Overlords');
+  expect(hero.tag).toEqual({ label: 'Win-Now Contender', tone: 'accent' });
+  expect(hero.tiles.map((t) => [t.value, t.label])).toEqual([['4-2', 'Record'], ['3rd', 'of 12 teams'], ['26.4', 'Avg age']]);
+});
+
+it('hero derives age from the roster and leaves out tiles it has no data for', () => {
+  expect(rosterAverageAge([{ age: 24 }, { age: 26 }, { age: null }])).toBe(25);
+  expect(rosterAverageAge([{ age: null }])).toBe(null);
+  const hero = myTeamHeroView({ ranking: null, leagueSize: 0, roster: [{ age: null }] });
+  expect(hero.title).toBe('Your team');
+  expect(hero.kicker).toBe(null);
+  expect(hero.tag).toBe(null);
+  expect(hero.tiles).toEqual([]);
+});
+
+it('a tied rank says so and a missing league size falls back to Rank', () => {
+  const hero = myTeamHeroView({ ranking: { ...ranking, power_rank_tied: true }, leagueSize: 0, roster: [] });
+  expect(hero.tiles.find((t) => t.key === 'rank')).toEqual({ key: 'rank', value: 'T-3rd', label: 'Rank' });
+});
+
+it('strength chips are green when strong, amber when thin, neutral otherwise, never red', () => {
+  const chips = strengthChips([
+    { position: 'QB', status: 'Strength', tone: 'success' },
+    { position: 'WR', status: 'Covered', tone: 'information' },
+    { position: 'RB', status: 'Thin', tone: 'warning' },
+  ]);
+  expect(chips.map((c) => [c.label, c.tone])).toEqual([['QB strength', 'positive'], ['WR covered', 'neutral'], ['RB thin', 'caution']]);
+});
+
+it('biggest need and trade label use the position when there is one', () => {
+  expect(biggestNeedView({ value: 'Running Back', note: 'Two RBs carry the room.' }, 'RB')).toEqual({ title: 'Biggest need: RB', note: 'Two RBs carry the room.' });
+  expect(biggestNeedView(null, null)).toBe(null);
+  expect(tradeIdeasLabel('RB')).toBe('See trade ideas for RB');
+  expect(tradeIdeasLabel(null)).toBe('See trade ideas');
+});
+
+it('roster rows use J. Surname, a middle-dot subline, and a plain overall number', () => {
+  const row = rosterRowView({ player_id: '1', name: 'Jalen Hurts', position: 'QB', team: 'PHI', overall_rating: 94.2, opportunity_label: 'Role rising' });
+  expect(row.title).toBe('J. Hurts');
+  expect(row.sub).toBe('QB · PHI · Role rising');
+  expect(row.trailingValue).toBe('94');
+  expect(row.trailingLabel).toBe('overall');
+  expect(row.trailingTag).toBe(null);
+});
+
+it('an injury replaces the overall number with an amber check-status tag', () => {
+  const row = rosterRowView({ player_id: '2', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Q', overall_rating: 80 });
+  expect(row.sub).toBe('RB · SF · Questionable');
+  expect(row.trailingValue).toBe(null);
+  expect(row.trailingTag).toEqual({ label: 'Check status', tone: 'caution' });
+});
+
+it('no overall rating means no number; IDP may fall back to the model value', () => {
+  const p = { player_id: '3', name: 'Test Edge', position: 'DL', team: 'DAL', overall_rating: null, score: 1234 };
+  expect(rosterRowView(p).trailingValue).toBe(null);
+  const idp = rosterRowView(p, { valueFallback: true });
+  expect(idp.trailingValue).toBe('1,234');
+  expect(idp.trailingLabel).toBe('value');
+});
+
+it('count labels', () => {
+  expect(startersCountLabel(9, false)).toBe('5 of 9 shown');
+  expect(startersCountLabel(9, true)).toBe('All 9 shown');
+  expect(startersCountLabel(4, false)).toBe(null);
+  expect(playersCountLabel(1)).toBe('1 player');
+  expect(playersCountLabel(2)).toBe('2 players');
+});
