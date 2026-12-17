@@ -1,0 +1,990 @@
+{
+ "mobile/src/components/AlertsSection.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/AwardsStrip.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/CircularProgressRing.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/CompareShareCard.tsx": {
+  "max": 2,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/EspnLeagueImport.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/EspnLoginPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ExchangeSide.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/FilterSheet.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/GmOrb.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/GuessThePlayerNameMatchPrompt.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/GuessThePlayerPrompt.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/GuillotineCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LeagueHistoryPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LeaguePulseCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LeagueRecapPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LeagueStandingsModule.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LeagueStorylinesPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LineupCheck.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LiveDraftRoom.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/LiveDraftTradeEvaluator.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ManagerProfileModal.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ManagerTendenciesChips.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/MatchupModule.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/MatchupPlanner.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/MetricCard.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ModuleTemplates.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/MultiTeamIdeasSection.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/MultiTeamTradePanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/OpponentProfileCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PercentileExplorerSheet.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerCardKit.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerInsightRow.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerListRow.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerNewsSection.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerQuickViewSheet.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PlayerShareCard.tsx": {
+  "max": 1,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/PortfolioFreeStanding.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/PositionBadge.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/RangeCompare.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/RecapCard.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/RoundupPanel.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SeasonReviewSections.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SeasonWrapped.tsx": {
+  "max": 6,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/SectionHeading.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ShareCardChrome.tsx": {
+  "max": 2,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/SimAchievements.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimArcParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimDraftHero.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimDraftOverview.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameDay.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameDraft.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameDynasty.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameDynastyParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameRecap.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameTeam.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimGameTrades.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimHomeParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimHub.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimLeagueFeed.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimNotificationBell.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimOfferCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimRecapStory.tsx": {
+  "max": 5,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimReviewShareCard.tsx": {
+  "max": 1,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/SimRosterStrip.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimSetupParts.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimTeamProfileHero.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/SimTradeMarket.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/StatRows.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/StatusHeader.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/StoryCarousel.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/StorylineSummaryCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TeamAnalysisPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TeamHealthContextBlock.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TodayHero.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TodayMatchupCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ToneBadge.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TradeCompactCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TradeIdeaCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TradePickerSheet.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TradeScale.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TradeShareCard.tsx": {
+  "max": 2,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "mobile/src/components/TradeVerdictHero.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/TrendChart.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/UsageBlock.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/ValueStat.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/VetoCalculator.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/WaiverBoard.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/WaiverRecommendationCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/WeeklyMatchupCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/components/YahooConnectStep.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/lib/statusHeader.ts": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/lib/todayView.ts": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/CommissionerScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/DashboardScreen.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/DesignScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/DraftCenterScreen.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/FantasySimScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/FirstLeagueGuideScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/FounderAnalyticsScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/GmGameScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/GmPlanScreen.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/HowWeEvaluateScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/LegalPageScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/MatchupScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/MoreScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/NewsScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/PickDetailScreen.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/PlayerCompareScreen.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/PlayerDetailScreen.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/TeamRosterScreen.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/TeamsScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/TradeAnalyzerScreen.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "mobile/src/screens/TradeFinderScreen.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/app/design/DesignSystemContent.tsx": {
+  "max": 6,
+  "why": "Design-system showcase page that demonstrates the caps eyebrow token"
+ },
+ "web-next/src/app/globals.css": {
+  "max": 13,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/app/methodology/page.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/AccountContent.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/AppHeader.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/AppStoreModules.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/BriefingItemPlayers.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/CommissionerContent.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ConfidenceMeter.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/DesktopSidebar.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/EmbeddedCheckoutModal.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/EspnImportForm.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/EventTypeGlyph.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/FantasySimContent.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/FirstLeagueGuide.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/FounderAnalyticsContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GamePlanCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GamesContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GmOrb.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GmPlanContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GmPlanSections.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GmPlanSteps.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GuessThePlayerCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GuessThePlayerLeaderboardContent.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GuessThePlayerNameMatchCard.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/GuillotineCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LandingSeasonal.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeagueHistoryTab.tsx": {
+  "max": 8,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeaguePulseCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeagueRankingsContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeagueRoundupTab.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeagueStorylinesTab.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LeagueSwitcherSheet.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LegalPageView.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LineupCheck.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LiveDraftContent.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/LiveDraftTradeEvaluator.tsx": {
+  "max": 6,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ManagerProfileSheet.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ManagerTendenciesCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/MatchupLineup.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/MatchupPlanner.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/MultiTeamTradeContent.tsx": {
+  "max": 5,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/NavSheet.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/NewsContent.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/OpponentProfileCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PickAvatar.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PillRow.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayerCardKit.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayerCompareContent.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayerListRow.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayerNewsTab.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayerScheduleTab.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PlayersContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PortfolioFreeStanding.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/PremiumUpsellCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/RangeCompare.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/RecapWeekView.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ReferralCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SavedLeaguesSection.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SeasonReviewSections.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SeasonWrapped.tsx": {
+  "max": 9,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "web-next/src/components/SectionHeading.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ShellHeader.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimAchievements.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimArcParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimDraftHero.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimDraftOverview.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameDay.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameDraft.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameDynasty.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameDynastyParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameLeague.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameParts.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameRecap.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimGameTrades.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimHomeParts.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimHub.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimLeagueFeed.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimMoments.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimNotificationBell.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimOfferCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimRecapStory.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimRosterStrip.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimSetupParts.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimTeamProfileHero.tsx": {
+  "max": 7,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimTradeMarket.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SimWatch.tsx": {
+  "max": 5,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SinceLastVisitStrip.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SleeperImportForm.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SuggestedDrop.tsx": {
+  "max": 5,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/SupportPageView.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TeamArchetypeRead.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TodayMatchupCard.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TodayOverview.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TodayTopMovesRail.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ToneBadge.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeAnalyzerContent.tsx": {
+  "max": 7,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeAssetExchange.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeFinderNoResults.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeIdeaCard.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeOddsEffect.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeOutcomePrompt.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradePickerSheet.tsx": {
+  "max": 3,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/TradeVerdictHero.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ValueStat.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/VetoCalculator.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/WaiverBoard.tsx": {
+  "max": 6,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/WaiversContent.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/WeeklyPointsChart.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/YahooConnectStep.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/player/PlayerHeroPanel.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/player/PlayerTrendCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/seo/PublicTradeAnalyzer.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/seo/RankingsBoard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/seo/RankingsMoves.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/seo/SeoChrome.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/CaveatChip.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/GainSplit.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/MatchupModule.tsx": {
+  "max": 6,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/ModuleTemplates.tsx": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/PickValuationBreakdown.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/PlayerAccordionRow.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/RecapCard.tsx": {
+  "max": 2,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/StatusHeader.tsx": {
+  "max": 5,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/Tile.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/TradeCompactCard.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/TradeScale.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/TrendChart.tsx": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/components/ui/ui.css": {
+  "max": 4,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/lib/shareCard/frame.tsx": {
+  "max": 1,
+  "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
+ },
+ "web-next/src/lib/statusHeader.ts": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ },
+ "web-next/src/lib/todayView.ts": {
+  "max": 1,
+  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
+ }
+}

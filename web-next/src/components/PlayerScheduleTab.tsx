@@ -161,7 +161,7 @@ export function PlayerScheduleTab({ playerId }: { playerId: string }) {
   return (
     <div className="flex flex-col">
       <p className="text-xs mb-2" style={{ color: "var(--color-text-muted)" }}>
-        Real opponent, market lines, and opponent defense strength (from actual points allowed) — never used to
+        Real opponent, market lines, and opponent defense strength (from actual points allowed). They are never used to
         adjust this player&apos;s value or rankings.
       </p>
       {weeks.map((week) => (

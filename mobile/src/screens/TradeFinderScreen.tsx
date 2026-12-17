@@ -369,7 +369,7 @@ function ResultCard({
       {showExplanations && idea.rationale ? (
         <>
           <AppText style={styles.rationaleLabel}>Why this works</AppText>
-          <AppText style={styles.rationale} numberOfLines={4}>
+          <AppText style={styles.rationale}>
             {idea.rationale}
           </AppText>
         </>

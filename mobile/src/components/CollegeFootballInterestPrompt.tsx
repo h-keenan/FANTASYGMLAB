@@ -51,7 +51,7 @@ export default function CollegeFootballInterestPrompt() {
       <View style={styles.textCol}>
         <AppText style={styles.title}>Do you follow college football?</AppText>
         <AppText style={styles.subtitle}>
-          Say yes to grade incoming prospects — your scouting joins everyone else's to help shape
+          Say yes to grade incoming prospects. Your scouting joins everyone else's to help shape
           rookie draft-class strength.
         </AppText>
       </View>

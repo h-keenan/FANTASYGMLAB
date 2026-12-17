@@ -80,7 +80,7 @@ export function AgeGate({ onConfirmed }: { onConfirmed: () => void }) {
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        You must be at least {MINIMUM_AGE} to use {PRODUCT_NAME}. Enter your date of birth — it is not stored.
+        You must be at least {MINIMUM_AGE} to use {PRODUCT_NAME}. Enter your date of birth. It is not stored.
       </p>
       <div className="flex gap-2">
         <Input

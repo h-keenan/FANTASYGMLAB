@@ -50,7 +50,7 @@ export default function LeagueStandingsModule({
 
   return (
     <CompactModule id="league.standings" title={title} parts={standingsSummaryParts(ordered, myRosterId)} testID="league-standings">
-      <AppText style={styles.note}>{`${data.week_label ? `${data.week_label} — ` : ''}${STANDINGS_NOTE}`}</AppText>
+      <AppText style={styles.note}>{`${data.week_label ? `${data.week_label}: ` : ''}${STANDINGS_NOTE}`}</AppText>
       <View>
         {ordered.map((team) => {
           const mine = team.roster_id === myRosterId;

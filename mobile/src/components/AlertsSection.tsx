@@ -273,7 +273,7 @@ function AlertRow({
         {alert.title}
       </AppText>
       {alert.summary ? (
-        <AppText style={styles.summary} numberOfLines={3}>
+        <AppText style={styles.summary}>
           {alert.summary}
         </AppText>
       ) : null}

@@ -306,7 +306,7 @@ export default function PickDetailScreen({ route, navigation }: Props) {
           </>
         ) : (
           <AppText style={styles.notice}>
-            The valuation breakdown for this pick isn't available — update the app to see it.
+            The valuation breakdown for this pick isn't available. Update the app to see it.
           </AppText>
         )}
       </ScrollView>

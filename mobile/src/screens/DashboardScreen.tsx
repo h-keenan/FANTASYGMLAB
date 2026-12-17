@@ -82,7 +82,7 @@ import BrandMark from '../components/BrandMark';
 import { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
-import { formatRank, rankFill, winShare } from '../lib/percentile';
+import { formatRank, rankFill } from '../lib/percentile';
 import { getLastOpenedRecapId } from '../lib/recapSeen';
 import { diffAndRecordSeen } from '../lib/sinceLastCheckIn';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
@@ -90,15 +90,12 @@ import { toneColor } from '../lib/verdictToneTheme';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { isInSeason } from '../lib/seasonPhase';
 import { useDensity } from '../context/DensityContext';
-import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { DashboardMore } from '../components/DashboardBlocks';
 import { buildDecisionQueue, waiverCutFor, waiverLeadId } from '../lib/decisionQueue';
 import { isTradeItem } from '../lib/dashboardLayout';
 import InfoMark from '../components/InfoMark';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
-import { openInsight } from '../lib/insightNav';
-import type { InsightKey } from '../lib/insightLinks';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 
@@ -748,77 +745,6 @@ function DestinationButton({
         (navigation.navigate as (name: string, params?: object) => void)(routeName, { leagueId, leagueName });
       }}
     />
-  );
-}
-
-/**
- * League Snapshot, rebuilt on MetricCard (the same compact-tile primitive
- * PR #682 introduced for Player Detail's Stats tab) instead of a
- * Dashboard-only tile style — these five metrics are ranks/counts, not
- * percentiles, so MetricCard's percentile prop is simply omitted (it
- * already renders fine as plain label+value in that case). Roster Power/Franchise
- * are tappable through to the matching rank board (lib/insightLinks.ts); Injuries
- * and Roster Age are too (every stat opens its explanation), and Injuries gets `valueColor` emphasis when non-zero instead of a
- * one-off danger tile.
- */
-export function DashboardStatStrip({
-  snapshot,
-  leagueId,
-  leagueName,
-  navigation,
-  leagueSize = null,
-}: {
-  snapshot: TeamSnapshot;
-  leagueId: string;
-  leagueName: string;
-  navigation: DashboardNavigation;
-  /** Teams in the league (from the team-rankings query); rank meters stay off until known. */
-  leagueSize?: number | null;
-}) {
-  const record =
-    snapshot.wins != null && snapshot.losses != null
-      ? `${snapshot.wins}-${snapshot.losses}${snapshot.ties ? `-${snapshot.ties}` : ''}`
-      : '—';
-  const open = (key: InsightKey) => openInsight(navigation.navigate as never, key, leagueId, leagueName);
-  const copy = useExperienceCopy();
-  const averageAgeLabel = copy.label('averageAge', 'Avg Age');
-  return (
-    <View>
-      <DashboardStatRow
-        info={{ glossary: ['averageAge'] }}
-        items={[
-          {
-            label: 'Record',
-            icon: 'ribbon-outline',
-            value: record,
-            fill: winShare(snapshot.wins, snapshot.losses, snapshot.ties),
-            onPress: open('record'),
-          },
-          {
-            label: TERMS.thisSeason,
-            why: 'power_rank',
-            icon: 'trophy-outline',
-            value: formatRank(snapshot.power_rank, snapshot.power_rank_tied),
-            fill: rankFill(snapshot.power_rank, leagueSize),
-            onPress: open('power'),
-          },
-          {
-            label: TERMS.longTerm,
-            why: 'franchise_rank',
-            icon: 'shield-outline',
-            value: formatRank(snapshot.franchise_rank, snapshot.franchise_rank_tied),
-            fill: rankFill(snapshot.franchise_rank, leagueSize),
-            onPress: open('franchise'),
-          },
-          {
-            label: averageAgeLabel,
-            icon: 'hourglass-outline',
-            value: snapshot.average_age != null ? snapshot.average_age.toFixed(1) : '—',
-            onPress: open('age'),
-          },
-        ]}
-      />
-    </View>
   );
 }
 

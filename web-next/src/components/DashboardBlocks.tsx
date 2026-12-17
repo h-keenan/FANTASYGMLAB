@@ -56,13 +56,7 @@ export function DashboardNeedsAttention({
                   <span className="text-sm font-bold break-words">{entry.headline}</span>
                   <span
                     className="text-xs"
-                    style={{
-                      color: "var(--color-text-secondary)",
-                      display: "-webkit-box",
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: "vertical" as const,
-                      overflow: "hidden",
-                    }}
+                    style={{ color: "var(--color-text-secondary)" }}
                   >
                     {entry.why}
                   </span>

@@ -52,7 +52,7 @@ export default function StorylineSummaryCard({
               <AppText style={styles.storyTitle} numberOfLines={1}>
                 {story.title}
               </AppText>
-              <AppText style={styles.storySummary} numberOfLines={2}>
+              <AppText style={styles.storySummary}>
                 {story.summary}
               </AppText>
             </View>
