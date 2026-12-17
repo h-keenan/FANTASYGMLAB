@@ -83,6 +83,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import Money from '../components/Money';
 import { swipeLockProps } from '../components/swipeLock';
+import { RowEnter } from '../components/Enter';
 import { formatMoney } from '../lib/money';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Waivers'>;
@@ -393,14 +394,20 @@ export default function WaiversScreen({ route, navigation }: Props) {
       'player' in item ? (
         <ExploreAllRow row={item} onOpen={openPlayer} />
       ) : (
-      <FreeAgentListItem
-        player={item}
-        index={index}
-        isLast={index === lastFilteredIndex}
-        grid={viewMode === 'grid'}
-        highlighted={item.player_id === highlightId}
-        onOpenPlayer={openPlayer}
-      />
+      (() => {
+        const row = (
+          <FreeAgentListItem
+            player={item}
+            index={index}
+            isLast={index === lastFilteredIndex}
+            grid={viewMode === 'grid'}
+            highlighted={item.player_id === highlightId}
+            onOpenPlayer={openPlayer}
+          />
+        );
+        // The screen entrance staggers the first 6 rows (list view only; the grid keeps its own layout).
+        return viewMode === 'grid' ? row : <RowEnter index={index} scope="waivers">{row}</RowEnter>;
+      })()
     ),
     [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard],
   );

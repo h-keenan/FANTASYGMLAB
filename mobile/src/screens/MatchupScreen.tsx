@@ -7,6 +7,7 @@ import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
 import TickNumber from '../components/TickNumber';
+import { HeroEnter } from '../components/Enter';
 import PageStatusLine from '../components/PageStatusLine';
 import ErrorState from '../components/ErrorState';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
@@ -370,6 +371,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           </View>
         </View>
         {hasKickedOff(matchup) ? (
+        <HeroEnter scope="matchup-live">
         <MatchupHero
           matchup={shown}
           leagueId={leagueId}
@@ -385,6 +387,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
           }}
           onOpenLineup={() => scrollRef.current?.scrollTo({ y: Math.max(0, lineupY.current - headerHeight), animated: true })}
         />
+        </HeroEnter>
         ) : (
           <>
             <MatchupSummaryHero hero={heroView} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} />
@@ -530,7 +533,7 @@ function ScoreSide({
         textStyle={[styles.scoreTeam, { textDecorationLine: 'underline' }]}
       />
       <AppText style={styles.scoreRecord}>{recordLabel(side)}</AppText>
-      <TickNumber value={headline} variant="roll" style={styles.scoreValue} />
+      <TickNumber value={headline} variant="roll" countKey={`matchup-${side.roster_id}`} style={styles.scoreValue} />
       {caption ? <AppText style={styles.scoreCaption}>{caption}</AppText> : null}
     </View>
   );

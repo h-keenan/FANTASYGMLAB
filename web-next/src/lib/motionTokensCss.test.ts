@@ -3,7 +3,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { EASE, MOTION_MS, easeCss } from "./motion";
+import { EASE, ENTER, MOTION_MS, REDUCED_FADE_MS, SPRING, easeCss, springLinear } from "./motion";
 
 const root = path.resolve(__dirname, "..");
 const globals = readFileSync(path.join(root, "app/globals.css"), "utf8");
@@ -55,5 +55,24 @@ describe("motion tokens (globals.css mirrors lib/motion.ts)", () => {
       const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((m) => m[1]);
       expect(props.every((p) => p === "transform" || p === "opacity"), `${name}: ${props.join(",")}`).toBe(true);
     }
+  });
+});
+
+describe("batch 8 motion tokens (visuals plan 4c)", () => {
+  it("the CSS spring curves are the linear() samples of the SPRING presets", () => {
+    for (const name of ["snappy", "smooth", "gentle"] as const) expect(globals).toContain(`--spring-${name}: ${springLinear(SPRING[name]).easing};`);
+  });
+  it("enter, reduced fade and press values mirror lib/motion.ts", () => {
+    expect(globals).toContain(`--enter-ms: ${ENTER.ms}ms;`);
+    expect(globals).toContain(`--enter-rise: ${ENTER.rise}px;`);
+    expect(globals).toContain(`--enter-step: ${ENTER.staggerMs}ms;`);
+    expect(globals).toContain(`--reduced-fade-ms: ${REDUCED_FADE_MS}ms;`);
+  });
+  it("reduced motion: enters are an opacity fade only and the press does not scale", () => {
+    const block = globals.slice(globals.indexOf("--reduced-fade-ms: 120ms;"));
+    expect(block).toMatch(/prefers-reduced-motion: reduce\) \{\s*:root \{ --press-scale: 1; \}\s*\.enter-hero, \.enter-list > :nth-child\(-n \+ 6\) \{ animation: enter-fade/);
+  });
+  it("the sheet springs in with the gentle curve", () => {
+    expect(sheetCss).toContain("animation: ui-sheet-rise var(--motion-slow) var(--spring-gentle) both;");
   });
 });

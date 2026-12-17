@@ -52,7 +52,7 @@ export function HeroCard({
   return (
     <section
       data-testid={testId}
-      className="glass-surface glass-surface--primary flex flex-col gap-3 p-4"
+      className="enter-hero glass-surface glass-surface--primary flex flex-col gap-3 p-4"
       style={{ backgroundImage: "linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 60%)" }}
     >
       <div className="flex items-center gap-3">

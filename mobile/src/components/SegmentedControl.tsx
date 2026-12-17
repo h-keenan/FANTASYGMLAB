@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Animated, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import AppText from './AppText';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { EASE, TRANSITION_MS } from '../lib/motion';
+import { SPRING } from '../lib/motion';
 import { PRIMITIVE_TEST_IDS, segmentedPill } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -16,8 +16,8 @@ export interface SegmentedControlOption<T extends string> {
 
 /**
  * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of web-next
- * components/ui/SegmentedControl.tsx, same props and test ids). Sentence-case labels. The pill slides over
- * TRANSITION_MS.tab and snaps instantly under reduce motion. For long or scrolling tab strips keep using
+ * components/ui/SegmentedControl.tsx, same props and test ids). Sentence-case labels. The pill slides with the smooth
+ * spring and snaps instantly under reduce motion. For long or scrolling tab strips keep using
  * SegmentedTabBar; this is the short two-to-four option switch from the approved sheets.
  */
 export default function SegmentedControl<T extends string>({
@@ -49,7 +49,7 @@ export default function SegmentedControl<T extends string>({
       placed.current = true;
       return;
     }
-    Animated.timing(slide, { toValue: target, duration: TRANSITION_MS.tab, easing: Easing.bezier(...EASE.standard), useNativeDriver: true }).start();
+    Animated.spring(slide, { toValue: target, ...SPRING.smooth, useNativeDriver: true }).start();
   }, [inner, target, reduceMotion, slide]);
 
   return (

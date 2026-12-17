@@ -15,6 +15,7 @@ import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
 import SegmentedControl from '../components/SegmentedControl';
+import { RowEnter } from '../components/Enter';
 import TradeHeroCard from '../components/TradeHeroCard';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { TRADE_HUB_COPY } from '../lib/tradeHeroView';
@@ -411,8 +412,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
           ) : null}
         </View>
       }
-      renderItem={({ item }) => (
-        <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+      renderItem={({ item, index }) => (
+        <RowEnter index={index} scope="trade-hub">
+          <TradeIdeaCard idea={item} leagueId={leagueId} leagueName={leagueName} navigation={navigation} />
+        </RowEnter>
       )}
       ListEmptyComponent={
         !activeLoading && !activeError && !showNotReady && !heroIdea && !(isForYou && hold && (ideas?.length ?? 0) === 0) ? (

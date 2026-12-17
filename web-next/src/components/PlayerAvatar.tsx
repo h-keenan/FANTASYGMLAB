@@ -213,7 +213,7 @@ export function PlayerAvatar({
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === imgSrc ? 1 : 0 }}
-      className="shrink-0"
+      className="shrink-0 photo-fade"
       onLoad={() => setLoadedKey(imgSrc)}
       onError={() => setFailed({ id: playerId, keys: [...failedKeys, source.key] })}
     />,

@@ -52,7 +52,7 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <section key={section.label} className="flex flex-col gap-2" data-testid="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <div className="glass-surface px-3">
+          <div className="enter-list glass-surface px-3">
             {section.stories.map((story, index) => {
               const tags = [...story.tags, ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: "accent" as const }] : [])];
               return (

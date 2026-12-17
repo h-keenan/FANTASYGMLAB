@@ -74,6 +74,7 @@ import { continueInStats, LEAGUE_ROW_COPY, leagueStatusTone } from '../lib/leagu
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { joinSubParts } from '../lib/uiPrimitives';
 import HeroCard from '../components/HeroCard';
+import { RowEnter } from '../components/Enter';
 import LeagueCrest from '../components/LeagueCrest';
 import PhotoRow from '../components/PhotoRow';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
@@ -793,6 +794,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           const isFirst = index === 0;
           const isLast = index === (leagues?.length ?? 0) - 1;
           return (
+            <RowEnter index={index} scope="leagues">
             <PressableScale accessibilityRole="button"
               style={[
                 styles.leagueRow,
@@ -831,6 +833,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               )}
               <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
             </PressableScale>
+            </RowEnter>
           );
         }}
       />
@@ -1064,6 +1067,7 @@ function ContinueInHero({
   const waiver = glance?.waiver;
   return (
     <HeroCard
+        enterScope="leagues"
       kicker={LEAGUE_ROW_COPY.continueIn}
       title={league.league_name || league.league_id}
       leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={52} />}

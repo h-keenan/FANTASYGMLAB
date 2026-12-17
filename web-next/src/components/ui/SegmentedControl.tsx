@@ -11,8 +11,8 @@ export interface SegmentedControlOption<T extends string> {
 
 /**
  * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of
- * mobile/src/components/SegmentedControl.tsx, same props and test id). Sentence-case labels. The pill slides over
- * ~180ms and does not animate under prefers-reduced-motion. For long or scrolling tab strips keep using PillRow;
+ * mobile/src/components/SegmentedControl.tsx, same props and test id). Sentence-case labels. The pill slides with the smooth
+ * spring (--spring-smooth) and does not animate under prefers-reduced-motion. For long or scrolling tab strips keep using PillRow;
  * this is the short two-to-four option switch from the approved sheets. Arrow/Home/End move the selection.
  */
 export function SegmentedControl<T extends string>({
@@ -55,7 +55,7 @@ export function SegmentedControl<T extends string>({
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-[3px] bottom-[3px] left-[3px] transition-transform duration-[180ms] ease-out motion-reduce:transition-none"
+        className="segment-pill motion-reduce:transition-none pointer-events-none absolute top-[3px] bottom-[3px] left-[3px]"
         style={{
           width: `calc((100% - 6px) * ${pill.widthPct / 100})`,
           transform: `translateX(${(pill.offsetPct / pill.widthPct) * 100}%)`,

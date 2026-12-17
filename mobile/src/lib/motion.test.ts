@@ -61,3 +61,33 @@ test('flip offsets, rank change and the tween cap', () => {
   assert.equal(activeTweenCount(), 0);
   assert.ok(SPRING.press.stiffness > SPRING.sheet.stiffness);
 });
+
+// Batch 8 (visuals plan 4c): enter, first view, springs.
+import { ENTER, REDUCED_FADE_MS, claimFirstView, enterRowAnimates, enterRowDelay, resetFirstViews, springLinear } from './motion.ts';
+
+test('screen entrance: 300ms, rises 8px, rows stagger 40ms and only the first 6 take part', () => {
+  assert.deepEqual({ ...ENTER }, { ms: 300, rise: 8, staggerMs: 40, maxRows: 6 });
+  assert.equal(enterRowDelay(0), 0);
+  assert.equal(enterRowDelay(3), 120);
+  assert.equal(enterRowDelay(50), 240);
+  assert.equal(enterRowDelay(3, true), 0);
+  assert.equal(enterRowAnimates(5), true);
+  assert.equal(enterRowAnimates(6), false);
+  assert.equal(REDUCED_FADE_MS, 120);
+});
+
+test('first view is claimed once per key', () => {
+  resetFirstViews();
+  assert.equal(claimFirstView('a'), true);
+  assert.equal(claimFirstView('a'), false);
+  assert.equal(claimFirstView('b'), true);
+});
+
+test('the three named springs, and their web linear() curve starts at 0 and settles at 1', () => {
+  assert.deepEqual({ ...SPRING.snappy }, { damping: 40, stiffness: 400, mass: 1 });
+  assert.deepEqual({ ...SPRING.smooth }, { damping: 28, stiffness: 220, mass: 1 });
+  assert.deepEqual({ ...SPRING.gentle }, { damping: 24, stiffness: 160, mass: 1 });
+  const { easing, ms } = springLinear(SPRING.gentle);
+  assert.ok(easing.startsWith('linear(0,') && easing.endsWith(', 1)'));
+  assert.ok(ms > 200 && ms < 1000);
+});

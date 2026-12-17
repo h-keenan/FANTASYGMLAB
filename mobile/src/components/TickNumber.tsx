@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useReducedMotion as useReanimatedReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { COUNT_MS as TICK_MS, EASE, FLASH_MS, HERO_MS, MAX_CONCURRENT_TWEENS, acquireTween, activeTweenCount, flashDirection } from '../lib/motion';
+import { COUNT_MS as TICK_MS, EASE, FLASH_MS, HERO_COUNT_MS, HERO_MS, MAX_CONCURRENT_TWEENS, acquireTween, activeTweenCount, claimFirstView, flashDirection } from '../lib/motion';
 import { useReducedMotion } from '../lib/useMotion';
 
 const rollEase = Easing.bezier(...EASE.emphasized);
@@ -13,8 +13,9 @@ const rollEase = Easing.bezier(...EASE.emphasized);
  * One character of a rolling number. When the character changes, the old glyph slides out and the new one slides in
  * (translateY + opacity on the UI thread, clipped to one line). Sized by an invisible copy of the current glyph.
  */
-function RollChar({ char, dir, animate, lh, style }: { char: string; dir: 1 | -1; animate: boolean; lh: number; style: StyleProp<TextStyle> }) {
-  const previous = useRef(char);
+function RollChar({ char, dir, animate, lh, style, startChar }: { char: string; dir: 1 | -1; animate: boolean; lh: number; style: StyleProp<TextStyle>; startChar?: string }) {
+  // `startChar` ('0') makes the first view roll up to the value instead of just appearing.
+  const previous = useRef(startChar ?? char);
   const [old, setOld] = useState<string | null>(null);
   const progress = useSharedValue(1);
   useEffect(() => {
@@ -64,6 +65,7 @@ export default function TickNumber({
   style,
   testID,
   variant = 'count',
+  countKey,
 }: {
   value: number | null | undefined;
   decimals?: number;
@@ -75,17 +77,22 @@ export default function TickNumber({
   testID?: string;
   /** `count` (default) tweens through the in-between values; `roll` slides each changed digit like an odometer (UI thread). */
   variant?: 'count' | 'roll';
+  /** A hero number: counts up from 0 over 600ms the first time this key + value is seen (once per session), never under Reduce Motion. */
+  countKey?: string;
 }) {
   const { colors } = useThemeMode();
   const target = typeof value === 'number' && Number.isFinite(value) ? value : null;
   const [anim, setAnim] = useState<{ target: number; value: number } | null>(null);
   const [flashing, setFlashing] = useState<'up' | 'down' | null>(null);
-  const previous = useRef<number | null>(target);
-  const reduced = useRef(false);
   const osReduced = useReducedMotion();
+  const reduceSync = useReanimatedReducedMotion();
+  const [firstRun] = useState(() => Boolean(countKey) && target != null && !reduceSync && claimFirstView(`count:${countKey}:${target}`));
+  const firstPending = useRef(firstRun);
+  const previous = useRef<number | null>(firstRun && variant !== 'roll' ? 0 : target);
+  const reduced = useRef(false);
   const roll = variant === 'roll' && !adjustsFontSizeToFit && !numberOfLines;
   // Roll direction and whether to animate are decided during render (before the digits' own effects run).
-  const rollRef = useRef<{ seen: number | null; dir: 1 | -1; animate: boolean }>({ seen: target, dir: 1, animate: false });
+  const rollRef = useRef<{ seen: number | null; dir: 1 | -1; animate: boolean }>({ seen: target, dir: 1, animate: firstRun });
   if (roll && rollRef.current.seen !== target) {
     const prev = rollRef.current.seen;
     rollRef.current = {
@@ -106,6 +113,9 @@ export default function TickNumber({
     const from = previous.current;
     previous.current = target;
     if (target == null || from == null || from === target) return;
+    const first = firstPending.current;
+    firstPending.current = false;
+    const tickMs = first ? HERO_COUNT_MS : TICK_MS;
     let raf: ReturnType<typeof requestAnimationFrame> | null = null;
     let flashTimer: ReturnType<typeof setTimeout> | null = null;
     if (roll) {
@@ -129,13 +139,13 @@ export default function TickNumber({
     const instant = reduced.current || release === null;
     const start = Date.now();
     const step = () => {
-      const t = instant ? 1 : Math.min(1, (Date.now() - start) / TICK_MS);
+      const t = instant ? 1 : Math.min(1, (Date.now() - start) / tickMs);
       const eased = 1 - (1 - t) ** 3;
       setAnim({ target, value: from + (target - from) * eased });
       if (t < 1) raf = requestAnimationFrame(step);
       else release?.();
     };
-    const dir = flashDirection(from, target);
+    const dir = first ? null : flashDirection(from, target);
     if (dir) {
       setFlashing(dir);
       flashTimer = setTimeout(() => setFlashing(null), FLASH_MS);
@@ -166,7 +176,7 @@ export default function TickNumber({
           // Keyed from the right so the ones digit keeps its identity when a leading digit appears or goes.
           const key = chars.length - i;
           return /\d/.test(ch) ? (
-            <RollChar key={key} char={ch} dir={rollState.dir} animate={rollState.animate} lh={lh} style={glyphStyle} />
+            <RollChar key={key} char={ch} dir={rollState.dir} animate={rollState.animate} lh={lh} style={glyphStyle} startChar={firstRun ? '0' : undefined} />
           ) : (
             <AppText key={key} style={[glyphStyle, { lineHeight: lh }]}>
               {ch}

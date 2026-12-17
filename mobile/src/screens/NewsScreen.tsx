@@ -37,6 +37,7 @@ import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle } from '../components/TitleKit';
 import ErrorState from '../components/ErrorState';
+import { RowEnter } from '../components/Enter';
 
 // Semantic mapping matches the Today alerts section exactly: amber = injury/risk (never red), cyan =
 // transaction/GM intelligence, green = role upside, gray = everything else. Per Magna Carta §3 an
@@ -360,6 +361,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
             const heroItem = index === 0 ? group.items[0] : null;
             const rest = heroItem ? group.items.slice(1) : group.items;
             return (
+              <RowEnter index={index} scope="news">
               <View style={styles.group}>
                 <View style={styles.groupHeaderRow}>
                   <EventTypePill
@@ -385,6 +387,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                   </AnimatedCard>
                 ) : null}
               </View>
+              </RowEnter>
             );
           }}
         />

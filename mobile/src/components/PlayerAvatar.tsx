@@ -6,6 +6,8 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTim
 import { useThemeMode } from '../context/ThemeModeContext';
 import AppText from './AppText';
 import type { ThemeColors } from '../theme';
+import { useMotion } from '../lib/useMotion';
+import { IMAGE_FADE_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { glowLayers } from '../lib/avatarGlow';
 import { pickAvatarSource } from '../lib/avatarFallback';
 import { positionBadgeColors, positionColor } from '../theme';
@@ -28,10 +30,17 @@ const GLOW_STYLE_BY_INTENSITY: Record<Exclude<TierGlowIntensity, null>, { spread
 function PrestigeGlow({ size, color, intensity }: { size: number; color: string; intensity: Exclude<TierGlowIntensity, null> }) {
   const { spread, peakOpacity, durationMs } = GLOW_STYLE_BY_INTENSITY[intensity];
   const pulse = useSharedValue(0);
+  // Ambient loop: stops (a still, mid-strength halo) under Reduce Motion and Reduced effects.
+  const { ambient } = useMotion();
 
   useEffect(() => {
+    if (!ambient) {
+      pulse.value = 0.5;
+      return;
+    }
+    pulse.value = 0;
     pulse.value = withRepeat(withTiming(1, { duration: durationMs, easing: Easing.inOut(Easing.ease) }), -1, true);
-  }, [pulse, durationMs]);
+  }, [pulse, durationMs, ambient]);
 
   const animatedStyle = useAnimatedStyle(() => ({
     opacity: 0.4 + pulse.value * 0.6,
@@ -104,6 +113,7 @@ interface PlayerAvatarProps {
  */
 export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, onLoadSettle }: PlayerAvatarProps) {
   const { colors, isDark } = useThemeMode();
+  const { reduced } = useMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
   // Keyed by id so a recycled list row that now shows another player retries
   // its photo instead of inheriting the previous player's failure.
@@ -153,6 +163,8 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
         source={{ uri: source.url }}
         style={[dimension, ring] as StyleProp<ImageStyle>}
         cachePolicy="disk"
+        // Fades in once loaded so lists do not pop (180ms; a 120ms fade under Reduce Motion).
+        transition={reduced ? REDUCED_FADE_MS : IMAGE_FADE_MS}
         // Checked ~45 real Sleeper headshots across positions/eras: every
         // source photo is landscape (roughly 300x200-350x254), so `cover`
         // against this square avatar box always crops left/right only — the
