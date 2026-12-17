@@ -1,3 +1,4 @@
+import { overallRatingBlend } from "./overallRatingBands";
 /**
  * Canonical player/position presentation helpers shared by every card that
  * shows a position badge or an overall-rating gauge (GamePlanCard, My Team's
@@ -92,18 +93,13 @@ export function positionTextClass(label: string | null | undefined): string | un
 }
 
 /**
- * Continuous red -> gold -> green tint for the circular OVR gauge —
- * byte-for-byte port of modules/player_cards.py's
- * _overall_rating_tint_css. `rating` is the 0-99 overall rating.
+ * Continuous amber -> gold -> green tint for the circular OVR gauge. No red
+ * verdicts: the floor is warning (amber), never danger. Bands live in
+ * overallRatingBands.ts (shared with mobile). `rating` is the 0-99 overall.
  */
 export function overallRatingTint(rating: number): string {
-  const clamped = Math.max(0, Math.min(100, Math.round(rating)));
-  if (clamped <= 50) {
-    const toPct = Math.round((clamped / 50) * 100);
-    return `color-mix(in srgb, var(--color-premium) ${toPct}%, var(--color-danger) ${100 - toPct}%)`;
-  }
-  const toPct = Math.round(((clamped - 50) / 50) * 100);
-  return `color-mix(in srgb, var(--color-success) ${toPct}%, var(--color-premium) ${100 - toPct}%)`;
+  const { from, to, toPct } = overallRatingBlend(rating);
+  return `color-mix(in srgb, var(--color-${to}) ${toPct}%, var(--color-${from}) ${100 - toPct}%)`;
 }
 
 /**

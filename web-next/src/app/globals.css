@@ -1034,8 +1034,8 @@ a {
 /* docstring — "the overall ALWAYS needs to be a circular gauge           */
 /* throughout the site", coridian_, 2026-10-14), not the old rectangular  */
 /* pill. --ovr-tint/--ovr-pct are set inline per player (see              */
-/* lib/playerPresentation.ts's overallRatingTint, which mirrors           */
-/* player_cards._overall_rating_tint_css's red->gold->green color-mix).   */
+/* lib/playerPresentation.ts's overallRatingTint (amber->gold->green;     */
+/* no red verdicts).                                                      */
 /* ---------------------------------------------------------------------- */
 /* The one ring: conic-gradient + punched-out center. ValueRing renders it  */
 /* for a value percentile (tone low/mid/high) and OvrGauge renders it for   */
