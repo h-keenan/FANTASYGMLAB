@@ -18,13 +18,13 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-// Semantic mapping preserved from the pre-redesign screen: red = injury/risk,
+// Semantic mapping preserved from the pre-redesign screen: amber = injury/risk (never red),
 // cyan = transaction/GM intelligence, green = role upside, gray = everything
 // else. These already line up with the Magna Carta's §3 semantic system, so
 // the redesign reuses them rather than inventing a new palette per type.
 function eventBadgeColors(colors: ThemeColors): Record<string, string> {
   return {
-    'injury/status': colors.danger,
+    'injury/status': colors.warning,
     transaction: colors.accent,
     'role/depth chart': colors.success,
     'off-field/drama': colors.textSecondary,

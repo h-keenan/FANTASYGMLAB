@@ -32,14 +32,14 @@ export function eventTypeLabel(eventType: string | null): string {
   );
 }
 
-// Same red = injury/risk, cyan = transaction, green = role upside, slate =
+// Same amber = injury/risk (never red), cyan = transaction, green = role upside, slate =
 // everything else semantic mapping mobile's eventBadgeColors uses, and the
 // identical accent mobile/web Streamlit's own type-color accents
 // (modules/alerts_activity_styles.py's `.dg-alerts-row--injury/--
 // transaction/--role/--other`) already carry — reusing the same four
 // existing tokens here, not inventing a fifth.
 export function eventTypeColorVar(eventType: string | null): string {
-  if (eventType === "injury/status") return "var(--color-danger)";
+  if (eventType === "injury/status") return "var(--color-warning)";
   if (eventType === "transaction") return "var(--color-accent)";
   if (eventType === "role/depth chart") return "var(--color-success)";
   return "var(--color-text-secondary)";

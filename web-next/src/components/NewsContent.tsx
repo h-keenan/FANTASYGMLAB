@@ -1,8 +1,13 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
-import { ViewTabs } from "@/components/ui/ViewTabs";
-import { PageControlsRow } from "@/components/ui/PageControls";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { LargeTitle } from "@/components/ui/TitleKit";
+import { FilterSheet } from "@/components/ui/FilterSheet";
+import { NEWS_FILTERS, type NewsFilterKey } from "@/lib/newsDigest";
+import { NEWS_COPY, newsEventLabel } from "@/lib/newsFeedView";
 import { parseNewsTab, type NewsTab } from "@/lib/newsLinks";
 import { PageTitle } from "@/components/PageTitle";
 import type { AlertsResponse, NewsItem, NewsPlayerIdentity, NewsResponse } from "@/lib/api";
@@ -148,7 +153,7 @@ export function NewsCard({
         ) : null}
         {item.speculative ? (
           <span className="text-xs font-bold" style={{ color: "var(--color-warning)" }}>
-            Unconfirmed / speculative
+            Unconfirmed
           </span>
         ) : null}
         <span className="flex-1" />
@@ -233,7 +238,7 @@ function FeedSections({ items }: { items: NewsItem[] }) {
             return (
               <div key={`${group.eventType ?? "other"}-${index}`} className="flex flex-col gap-2">
                 <div className="flex items-center gap-2">
-                  <EventTypePill eventType={group.eventType} label={eventTypeLabel(group.eventType)} color={accent} />
+                  <EventTypePill eventType={group.eventType} label={newsEventLabel(group.eventType)} color={accent} />
                 </div>
                 {index === 0 ? <NewsCard item={group.items[0]} hero /> : null}
                 {group.items.length > (index === 0 ? 1 : 0) ? (
@@ -274,6 +279,7 @@ export function NewsContent({
   /** The My League body (components/NewsLeagueTab.tsx); the host page owns the league and its fetch. */
   leagueTab?: ReactNode;
 }) {
+  const [filter, setFilter] = useState<NewsFilterKey>("all");
   const sections = groupNewsByDate(data.items);
   const emptyCopy = (
     <EmptyState
@@ -284,7 +290,7 @@ export function NewsContent({
 
   return (
     <main className="page-shell">
-      <PageTitle page={playerName ? `News: ${playerName}` : "News"} />
+      <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName} />
       {playerName ? (
         <header className="flex flex-col gap-1">
           <p className="text-sm font-bold">News: {playerName}</p>
@@ -292,23 +298,33 @@ export function NewsContent({
             All news
           </a>
         </header>
-      ) : null}
-
-      {/* A player-filtered feed (the quick view's "See all news") is always the NFL feed: no switch. One control row (UI audit batch H):
-          the NFL / My League view select, plus the tab body's own controls (News type filter, recap view and week) in the same row. */}
-      {playerName ? null : (
-        <PageControlsRow testId="news-controls">
-          <ViewTabs
-            label="News section"
-            className="shrink-0"
-            value={tab}
+      ) : (
+        // One title row: the title and the News type select (NFL tab only); the NFL / My league switch sits right under it.
+        <header className="flex flex-col gap-3" data-testid="news-controls">
+          <div className="flex items-center justify-between gap-3">
+            <LargeTitle>{NEWS_COPY.title}</LargeTitle>
+            {tab === "nfl" ? (
+              <FilterSheet
+                title="Show"
+                groups={[{ id: "filter", label: "News type", anyValue: "all", options: NEWS_FILTERS.map((f) => ({ value: f.key, label: f.label })) }]}
+                values={{ filter: filter === "all" ? [] : [filter] }}
+                onApply={(next) => setFilter((next.filter?.[0] ?? "all") as NewsFilterKey)}
+                showChips={false}
+                testId="news-filter"
+              />
+            ) : null}
+          </div>
+          <SegmentedControl<NewsTab>
+            active={tab}
             options={[
-              { value: "nfl", label: "NFL" },
-              { value: "league", label: "My League" },
+              { key: "nfl", label: NEWS_COPY.sectionNfl },
+              { key: "league", label: NEWS_COPY.sectionLeague },
             ]}
             onChange={(value) => onTabChange?.(parseNewsTab(value))}
+            ariaLabel="News section"
+            testId="news-section-select"
           />
-        </PageControlsRow>
+        </header>
       )}
 
       {!playerName && tab === "league" ? (
@@ -320,7 +336,7 @@ export function NewsContent({
           alerts={alerts?.items ?? []}
           general={data.items}
           reasonNote={alerts && alerts.items.length === 0 ? alertsReasonMessage(alerts.reason) : null}
-          feed={(items) => (items.length === 0 ? emptyCopy : <FeedSections items={items as NewsItem[]} />)}
+          filter={filter}
         />
       )}
       {playerName || tab === "league" || sections.length > 0 || (alerts?.items.length ?? 0) > 0 ? null : emptyCopy}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NewsContent } from "./NewsContent";
@@ -40,12 +40,16 @@ describe("NewsContent", () => {
 
     expect(screen.getByRole("heading", { name: "News" })).toBeInTheDocument();
     expect(screen.getByText("Today")).toBeInTheDocument();
-    expect(screen.getByText("Injury / Status")).toBeInTheDocument();
+    // Sentence-case event label, an amber (never red) injury tag, and source + relative time as the anchor line.
+    const tag = screen.getByText("Injury");
+    expect(tag).toBeInTheDocument();
+    expect(tag.getAttribute("style")).toContain("--color-warning");
+    expect(tag.getAttribute("style")).not.toContain("--color-danger");
     expect(screen.getByText("Star RB (knee) questionable for Sunday")).toBeInTheDocument();
-    expect(screen.getByText("ESPN")).toBeInTheDocument();
+    expect(screen.getByText("ESPN · 1h ago")).toBeInTheDocument();
   });
 
-  it("shows a single-player identity chip when the item resolved to one player", () => {
+  it("shows the matched player's photo when the item resolved to one player", () => {
     const data: NewsResponse = {
       ok: true,
       items: [
@@ -59,15 +63,13 @@ describe("NewsContent", () => {
     };
     const { container } = render(<NewsContent data={data} />);
 
-    expect(screen.getByText("Justin Jefferson")).toBeInTheDocument();
-    expect(screen.getByText("WR")).toBeInTheDocument();
-    expect(screen.getByText("MIN")).toBeInTheDocument();
+    // The row is the photo plus the headline; the player's name is in the headline, not repeated as a chip.
     // coridian_, 2026-10-19 (screenshot, same gap on Alerts): "why is
     // there no player card on these?"
     expect(container.querySelector('img[src*="6794.jpg"]')).toBeInTheDocument();
   });
 
-  it("shows both stacked identity chips for a two-player item", () => {
+  it("shows both overlapped photos for a two-player item", () => {
     const data: NewsResponse = {
       ok: true,
       items: [
@@ -81,11 +83,11 @@ describe("NewsContent", () => {
         }),
       ],
     };
-    render(<NewsContent data={data} />);
+    const { container } = render(<NewsContent data={data} />);
 
-    expect(screen.getByText("Davante Adams")).toBeInTheDocument();
-    expect(screen.getByText("DeAndre Hopkins")).toBeInTheDocument();
-    expect(screen.getByText("LAR")).toBeInTheDocument();
+    expect(container.querySelector('img[src*="2133.jpg"]')).toBeInTheDocument();
+    expect(container.querySelector('img[src*="1426.jpg"]')).toBeInTheDocument();
+    expect(screen.getByText("Roster move")).toBeInTheDocument();
   });
 
   it("renders no identity row for a team-level story with no matched player", () => {
@@ -97,13 +99,33 @@ describe("NewsContent", () => {
 
     expect(screen.getByText("Team fires offensive coordinator after bye week")).toBeInTheDocument();
     expect(screen.queryByText("WR")).not.toBeInTheDocument();
+    expect(screen.getByTestId("news-story").querySelector("img")).toBeNull();
+  });
+
+  it("shows headline and summary in full, never clamped", () => {
+    const long = "A very long headline that would have been cut off after two lines in the old feed " + "and keeps going ".repeat(10).trim();
+    const longSummary = "A long summary that used to stop at three lines. " + "More detail follows here. ".repeat(12).trim();
+    const data: NewsResponse = { ok: true, items: [newsItem({ title: long, summary: longSummary })] };
+    const { container } = render(<NewsContent data={data} />);
+    expect(screen.getByText(long)).toBeInTheDocument();
+    expect(screen.getByText(longSummary)).toBeInTheDocument();
+    expect(container.querySelector("[class*='line-clamp'], [style*='-webkit-line-clamp']")).toBeNull();
+  });
+
+  it("lists also-reported-by sources in the anchor line", () => {
+    const data: NewsResponse = {
+      ok: true,
+      items: [newsItem({ also_reported_by: [{ source: "Rotoworld", link: null }, { source: "The Athletic", link: null }] })],
+    };
+    render(<NewsContent data={data} />);
+    expect(screen.getByText("ESPN · 1h ago · also reported by Rotoworld, The Athletic")).toBeInTheDocument();
   });
 
   it("shows the unconfirmed/speculative badge", () => {
     const data: NewsResponse = { ok: true, items: [newsItem({ speculative: true })] };
     render(<NewsContent data={data} />);
 
-    expect(screen.getByText("Unconfirmed / speculative")).toBeInTheDocument();
+    expect(screen.getByText("Unconfirmed")).toBeInTheDocument();
   });
 
   it("groups items by date bucket before event type", () => {
@@ -148,7 +170,7 @@ describe("NewsContent", () => {
     expect(screen.getByText(/loading for the first time/)).toBeInTheDocument();
   });
 
-  it("roster first: your players' rows with verdict chips come before a collapsed league module; tapping a row expands what it means", () => {
+  it("roster first: a hero for your player with what it means, the league feed below, and the strip", () => {
     const data: NewsResponse = { ok: true, items: [newsItem({ title: "Backup QB signs", link: "https://example.com/g" })] };
     const alerts: AlertsResponse = {
       ok: true,
@@ -158,13 +180,30 @@ describe("NewsContent", () => {
       ],
     };
     render(<NewsContent data={data} alerts={alerts} />);
-    expect(screen.getByText("Your players · 1")).toBeInTheDocument();
+    const hero = screen.getByTestId("news-hero");
+    expect(hero).toHaveTextContent("On your roster");
+    expect(hero).toHaveTextContent("J. Gibbs");
+    expect(hero).toHaveTextContent("RB · DET");
+    expect(hero).toHaveTextContent("Gibbs expects 22 touches");
+    expect(hero).toHaveTextContent("Good news for a starter. Keep him in your lineup.");
     expect(screen.getByText("1 affect your lineup")).toBeInTheDocument();
-    expect(screen.getByTestId("news-verdict")).toHaveTextContent("Start");
     expect(screen.getByTestId("news-strip")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Around the NFL/ })).toHaveAttribute("aria-expanded", "false");
-    expect(screen.queryByText("Backup QB signs")).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId("news-row").querySelector("button")!);
-    expect(screen.getByText("What it means")).toBeInTheDocument();
+    expect(screen.getByText("Backup QB signs")).toBeInTheDocument();
+  });
+
+  it("without roster news there is no hero and no On your roster label", () => {
+    const data: NewsResponse = { ok: true, items: [newsItem({})] };
+    render(<NewsContent data={data} />);
+    expect(screen.queryByTestId("news-hero")).toBeNull();
+    expect(screen.queryByText("On your roster")).toBeNull();
+  });
+
+  it("one title row with the News type select, and NFL / My league as a segmented control", () => {
+    const data: NewsResponse = { ok: true, items: [newsItem({})] };
+    render(<NewsContent data={data} />);
+    const row = screen.getByTestId("news-controls");
+    expect(within(row).getByRole("heading", { name: "News" })).toBeInTheDocument();
+    expect(screen.getByTestId("news-filter")).toBeInTheDocument();
+    expect(within(screen.getByTestId("news-section-select")).getAllByRole("tab").map((t) => t.textContent)).toEqual(["NFL", "My league"]);
   });
 });

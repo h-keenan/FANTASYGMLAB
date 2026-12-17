@@ -123,8 +123,8 @@ describe("Matchup lineup planner", () => {
       { slot: "QB", player_id: "qb" },
       { slot: "WR", player_id: "wr1" },
     ]);
-    // The hero's win chip carries the planned lineup's odds ("60% win").
-    await waitFor(() => expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("60% win"));
+    // The hero carries the planned lineup's odds ("Win chance 60%").
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 60%"));
 
     post.mockResolvedValueOnce(
       whatIf(60, {
@@ -170,7 +170,7 @@ describe("Matchup lineup planner", () => {
       { slot: "QB", player_id: "qb" },
       { slot: "WR", player_id: "bench" },
     ]);
-    await waitFor(() => expect(screen.getByTestId("matchup-win-chip")).toHaveTextContent("66% win"));
+    await waitFor(() => expect(screen.getByTestId("matchup-hero")).toHaveTextContent("Win chance 66%"));
 
     post.mockResolvedValueOnce(whatIf(60));
     const reset = screen.getByRole("button", { name: "Reset to suggested" });
