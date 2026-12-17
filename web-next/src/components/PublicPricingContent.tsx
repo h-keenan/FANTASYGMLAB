@@ -58,9 +58,6 @@ export function PublicPricingContent() {
     <main className="page-shell page-shell-app premium-page">
       <header className="premium-hero">
         <div className="flex flex-col gap-2">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Pro
-          </span>
           <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
           <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
             Create a free account to get started: connect your league, look around, and upgrade to Pro whenever you&apos;re ready.

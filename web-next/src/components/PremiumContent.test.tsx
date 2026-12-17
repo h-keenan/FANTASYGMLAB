@@ -85,6 +85,10 @@ describe("PremiumContent", () => {
     expect(within(preview).getByText("Free: Top 4")).toBeInTheDocument();
     expect(within(preview).getByText("Every idea")).toBeInTheDocument();
     expect(screen.getByText("Free vs Pro")).toBeInTheDocument();
+    // Photo-led rows with a sample-player note, and the long table folded behind one tap row.
+    expect(within(preview).getAllByTestId("photo-row")).toHaveLength(3);
+    expect(screen.getByText("Sample players shown.")).toBeInTheDocument();
+    expect(screen.getByText("Compare plans").closest("details")).not.toHaveAttribute("open");
     expect(screen.queryByText("Full League Pulse")).not.toBeInTheDocument();
     expect(screen.queryByText("Priority support")).not.toBeInTheDocument();
   });

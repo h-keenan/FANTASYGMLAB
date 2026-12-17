@@ -1,6 +1,9 @@
 import HelpLink from '../components/HelpLink';
 import {
   PAYWALL_BEST_VALUE,
+  PAYWALL_COMPARISON_TITLE,
+  PAYWALL_PREVIEW_NOTE,
+  PAYWALL_PREVIEW_SAMPLES,
   PAYWALL_PREVIEW_TITLE,
   PAYWALL_HERO_SUB,
   PAYWALL_HERO_TITLE,
@@ -21,6 +24,7 @@ import {
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
+import PhotoRow from '../components/PhotoRow';
 import SectionHeading from '../components/SectionHeading';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -123,6 +127,8 @@ function packagePriceSuffix(type: PurchasesPackage['packageType']): string {
 }
 
 export default function PaywallScreen({ navigation, route }: Props) {
+  // The long Free-vs-Pro table folds behind one "Compare plans" row; it is still rendered when opened.
+  const [compareOpen, setCompareOpen] = useState(false);
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
   // Close, or after a purchase, finishes onboarding; RootNavigator then
@@ -369,17 +375,30 @@ export default function PaywallScreen({ navigation, route }: Props) {
       <AppText style={styles.subtitle}>{PAYWALL_HERO_SUB}</AppText>
 
       {/* The product, not a feature wall: the server's own Today / Trade Hub / Waiver rows, Free limit against Pro. */}
-      <View style={styles.preview} testID="pro-preview">
-        <AppText style={styles.previewTitle}>{PAYWALL_PREVIEW_TITLE}</AppText>
-        {proPreviewRows(comparison).map((row) => (
-          <View key={row.key} style={styles.previewRow}>
-            <View style={styles.previewLeft}>
-              <AppText style={styles.previewLabel}>{row.label}</AppText>
-              <AppText style={styles.previewFree}>Free: {row.free}</AppText>
-            </View>
-            <AppText style={styles.previewPro}>{row.pro}</AppText>
-          </View>
-        ))}
+      <View testID="pro-preview">
+        <View style={styles.previewHeader}>
+          <AppText style={styles.previewTitle} accessibilityRole="header">{PAYWALL_PREVIEW_TITLE}</AppText>
+          <AppText style={styles.previewHint}>Free, then Pro</AppText>
+        </View>
+        <View style={styles.preview}>
+          {proPreviewRows(comparison).map((row, i, rows) => {
+            const sample = PAYWALL_PREVIEW_SAMPLES[row.key];
+            const [first, second] = sample?.photos ?? [];
+            return (
+              <PhotoRow
+                key={row.key}
+                title={row.label}
+                sub={sample?.sub}
+                subSecondary={`Free: ${row.free}`}
+                photo={first ? { playerId: null, name: first.name, position: first.position } : undefined}
+                extraPhoto={second ? { playerId: null, name: second.name, position: second.position } : undefined}
+                trailingTag={{ label: row.pro, tone: 'accent' }}
+                last={i === rows.length - 1}
+              />
+            );
+          })}
+        </View>
+        <AppText style={styles.previewNote}>{PAYWALL_PREVIEW_NOTE}</AppText>
       </View>
 
       {loading ? (
@@ -447,7 +466,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                           only when it adds information beyond the period
                           label already shown. */}
                       {pack.product.title && pack.product.title !== periodLabel ? (
-                        <AppText style={styles.packageSubtitle} numberOfLines={1}>
+                        <AppText style={styles.packageSubtitle}>
                           {pack.product.title}
                         </AppText>
                       ) : null}
@@ -477,7 +496,17 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </>
       )}
 
-      <View style={styles.featuresCard} accessibilityLabel="Free compared with Pro" testID="pro-comparison">
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityState={{ expanded: compareOpen }}
+        onPress={() => setCompareOpen((open) => !open)}
+        style={styles.compareToggle}
+      >
+        <AppText style={styles.compareToggleText}>{PAYWALL_COMPARISON_TITLE}</AppText>
+        <Ionicons name={compareOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
+      </PressableScale>
+      {compareOpen ? (
+        <View style={styles.featuresCard} accessibilityLabel="Free compared with Pro" testID="pro-comparison">
         <AppText style={styles.compareTitle}>Free vs Pro</AppText>
         <View style={[styles.compareRow, styles.compareHeaderRow]}>
           <AppText style={[styles.compareLabel, styles.compareHeaderText]}>What you get</AppText>
@@ -492,6 +521,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           </View>
         ))}
       </View>
+      ) : null}
 
       {/* Upgraded from a bare text link to a real bordered secondary button
           (same recipe LoginScreen's socialButton already uses: 1px border +
@@ -541,7 +571,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
       </AppText>
     </ScrollView>
     <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, spacing.md) }]} testID="paywall-sticky-bar">
-      {purchaseError ? <AppText style={styles.error}>{purchaseError}</AppText> : null}
+      {purchaseError ? (
+        <View style={styles.errorRow} accessibilityRole="alert">
+          <Ionicons name="alert-circle-outline" size={18} color={colors.warning} />
+          <AppText style={styles.errorText}>{purchaseError}</AppText>
+        </View>
+      ) : null}
 
       {isGuest ? (
         <View>
@@ -598,7 +633,18 @@ function createStyles(colors: ThemeColors) {
     justifyContent: 'center',
     paddingHorizontal: spacing.xl,
   },
-  closeButton: { alignSelf: 'flex-end', marginBottom: spacing.md },
+  closeButton: {
+    alignSelf: 'flex-end',
+    marginBottom: spacing.md,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.glass,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    borderColor: colors.glassBorder,
+  },
     title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
   subtitle: { fontSize: FS.body, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 22 },
   featuresCard: {
@@ -617,7 +663,7 @@ function createStyles(colors: ThemeColors) {
   },
   compareRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.sm + 2, gap: spacing.sm },
   compareHeaderRow: { paddingVertical: spacing.sm },
-  compareHeaderText: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textSecondary },
+  compareHeaderText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
   compareProHeader: { color: colors.premium },
   compareLabel: { flex: 1.1, color: colors.textPrimary, fontSize: FS.body, fontWeight: '700', lineHeight: 21 },
   compareCell: { flex: 1, fontSize: FS.bodySm, lineHeight: 20 },
@@ -642,30 +688,30 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.xs,
   },
   featureBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
+  previewHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
+  previewTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
+  previewHint: { fontSize: FS.bodySm, color: colors.textSecondary },
   preview: {
     backgroundColor: colors.glass,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.premium,
-    padding: spacing.md,
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    borderColor: colors.glassBorder,
+    paddingHorizontal: spacing.md,
   },
-  previewTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase', color: colors.premium },
-  previewRow: {
+  previewNote: { fontSize: FS.caption, color: colors.textSecondary, marginTop: spacing.xs, marginBottom: spacing.lg },
+  compareToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
+    minHeight: 48,
     paddingHorizontal: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.premiumMuted,
+    marginBottom: spacing.lg,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth * 1.5,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glass,
   },
-  previewLeft: { flex: 1 },
-  previewLabel: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-  previewFree: { fontSize: FS.caption, color: colors.textSecondary },
-  previewPro: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '800', color: colors.premium, textAlign: 'right' },
+  compareToggleText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   compareTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, paddingTop: spacing.md },
   stickyBar: {
     paddingHorizontal: spacing.xl,
@@ -676,7 +722,7 @@ function createStyles(colors: ThemeColors) {
   },
   stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-  stickyPrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.premium },
+  stickyPrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.success },
   loadingIndicator: { marginVertical: spacing.xl },
   packages: { gap: spacing.sm, marginBottom: spacing.lg },
   packageRow: { flexDirection: 'row', alignItems: 'center' },
@@ -688,7 +734,7 @@ function createStyles(colors: ThemeColors) {
   // rendered when it says something the period label doesn't already.
   packageSubtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
   packagePriceGroup: { alignItems: 'flex-end' },
-  packagePrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.premium },
+  packagePrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.success },
   packagePriceSuffix: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   // Real RevenueCat-provided per-month equivalent for the annual plan — never
   // a client-side computed approximation.
@@ -734,7 +780,10 @@ function createStyles(colors: ThemeColors) {
     marginTop: spacing.xl,
   },
   disclosureLink: { color: colors.accent, fontWeight: '600' },
-  error: { color: colors.danger, marginBottom: spacing.md },
+  // Amber, never red: the purchase error and the load errors share one tone (alert icon on the purchase error).
+  error: { color: colors.warning, marginBottom: spacing.md },
+  errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
+  errorText: { flex: 1, color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   loadErrorBlock: { marginBottom: spacing.md },
   retryButton: { alignSelf: 'flex-start' },
   successIcon: { marginBottom: spacing.md },

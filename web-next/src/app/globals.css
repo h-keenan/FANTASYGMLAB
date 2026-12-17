@@ -2933,6 +2933,12 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: var(--space-sm);
+}
+/* One sentence-case anchor line ("Step 2 of 8") replaces the caps eyebrow. */
+.onboarding-anchor {
+  font-size: var(--text-body);
+  color: var(--color-text-muted);
 }
 /* coridian_, 2026-10-18 (screenshot): "next buttons are screwed up, cant
    continue past this" — Lightning CSS (Next.js/Turbopack's minifier) was
@@ -2983,15 +2989,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 .onboarding-skip {
   min-height: 2.75rem;
   min-width: var(--touch-target-min);
-  padding: 0 var(--space-sm);
-}
-.onboarding-preload {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
+  padding: 0 var(--space-lg);
 }
 /* Slide-in: opacity + transform only (no layout), and only on slides with no
    backdrop-filter children so iOS Safari never flickers the blur. */
@@ -3025,27 +3023,31 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   font-weight: var(--font-weight-button);
   cursor: pointer;
 }
+/* Segmented progress bar: one segment per step, the current and earlier ones filled. */
 .onboarding-dots {
   display: flex;
-  gap: 5px;
+  gap: 4px;
+  padding: var(--space-xs) 0 var(--space-sm);
 }
 .onboarding-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.18);
-  transition: width 0.2s, background 0.2s;
+  flex: 1 1 0;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.2s;
 }
 .onboarding-dot--active {
-  width: 20px;
   background: var(--color-accent-strong);
 }
+/* 44px glass pill, present on every slide. */
 .onboarding-skip {
-  font-size: var(--font-size-caption);
+  font-size: var(--text-body);
   font-weight: 600;
-  color: var(--color-text-muted);
-  background: none;
-  border: 0;
+  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(160%);
   cursor: pointer;
 }
 .onboarding-hero {
@@ -3065,13 +3067,6 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   height: 3.5rem;
   object-fit: contain;
 }
-.onboarding-eyebrow {
-  font-size: var(--text-label);
-  font-weight: 700;
-  letter-spacing: var(--letter-spacing-eyebrow);
-  text-transform: uppercase;
-  color: var(--color-accent);
-}
 .onboarding-headline {
   margin: 0;
   font-size: var(--text-display);
@@ -3080,11 +3075,11 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   letter-spacing: var(--letter-spacing-tight);
 }
 .onboarding-headline--sm {
-  font-size: var(--text-headline);
+  font-size: var(--text-display);
 }
 .onboarding-body {
   margin: 0;
-  font-size: var(--text-title-sm);
+  font-size: var(--text-body-lg);
   line-height: 1.6;
   color: var(--color-text-muted);
 }
@@ -3094,7 +3089,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 .onboarding-section {
   flex: 1 1 auto;
   min-height: 0;
-  padding-top: var(--space-md);
+  padding-top: var(--space-lg);
   display: flex;
   flex-direction: column;
   gap: var(--space-xs);
@@ -3155,7 +3150,37 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 }
 .onboarding-pick--big {
   min-height: 5rem;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-md);
+}
+.onboarding-pick-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.onboarding-pick-icon {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.onboarding-radio {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-text-muted);
+}
+.onboarding-pick--selected .onboarding-radio {
+  border-color: var(--color-accent);
+  background: radial-gradient(var(--color-accent) 45%, transparent 50%);
 }
 .onboarding-chips {
   display: flex;
@@ -3164,6 +3189,8 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 }
 .onboarding-chip {
   min-height: 2.75rem;
+  flex: 1 1 0;
+  justify-content: center;
   display: inline-flex;
   align-items: center;
   padding: 0 var(--space-md);
@@ -3218,9 +3245,56 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   font-size: var(--font-size-caption);
   font-weight: 700;
 }
+.onboarding-team {
+  position: relative;
+}
 .onboarding-team--selected {
   border-color: var(--color-accent-strong);
   background: var(--color-accent-soft);
+}
+.onboarding-team-check {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 1.1rem;
+  height: 1.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+.onboarding-team-confirm {
+  margin-top: var(--space-sm);
+  padding: 0 var(--space-md);
+}
+/* Live example cards on replay slides (components/OnboardingFeatureCard.tsx). */
+.onboarding-sample {
+  margin-top: var(--space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  width: 100%;
+}
+.onboarding-sample-rows {
+  padding: 0 var(--space-md);
+}
+.compare-summary {
+  list-style: none;
+}
+.compare-summary::-webkit-details-marker {
+  display: none;
+}
+.compare-chevron {
+  transition: transform 0.2s;
+}
+.compare-details[open] .compare-chevron {
+  transform: rotate(180deg);
+}
+.onboarding-sample-note {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
 }
 .onboarding-point {
   display: flex;
@@ -3242,11 +3316,6 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 }
 .onboarding-feature {
   gap: var(--space-sm);
-}
-/* Value step adds a headline + preview controls, so the phone is shorter. */
-.onboarding-feature--value .onboarding-phone {
-  height: clamp(11rem, calc(100vh - 27rem), 32rem);
-  height: clamp(11rem, calc(100dvh - 27rem), 32rem);
 }
 .onboarding-value-controls {
   display: flex;
@@ -3277,35 +3346,6 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 }
 .onboarding-value-dot--active::after {
   background: var(--color-accent, #fff);
-}
-.onboarding-phone {
-  height: clamp(12rem, calc(100vh - 19rem), 36rem);
-  height: clamp(12rem, calc(100dvh - 19rem), 36rem);
-  aspect-ratio: 600 / 1298;
-  max-width: 100%;
-  margin-top: var(--space-sm);
-  border: 5px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-panel);
-  background: var(--color-bg);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-  overflow: hidden;
-}
-.onboarding-phone-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top;
-}
-.onboarding-benefit {
-  margin: var(--space-sm) 0 0;
-  max-width: 20rem;
-  font-size: var(--font-size-section-title);
-  font-weight: var(--font-weight-metadata);
-  line-height: var(--line-height-body);
-  /* Inherit the shell's fixed light-on-black text color (this screen is
-     always dark regardless of the theme toggle). */
-  color: inherit;
 }
 .onboarding-steps {
   margin-top: var(--space-lg);
@@ -3385,8 +3425,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 .onboarding-mark {
   filter: drop-shadow(0 0 14px color-mix(in srgb, var(--color-accent-strong) 70%, transparent));
 }
-.onboarding-shell .onboarding-headline,
-.onboarding-shell .onboarding-benefit {
+.onboarding-shell .onboarding-headline {
   font-weight: 800;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;

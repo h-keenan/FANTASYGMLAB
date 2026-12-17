@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { teamLogoUrl } from "@/lib/avatarFallback";
@@ -36,11 +37,13 @@ import {
   SPORT_SOON,
   bucketForPath,
   continueWithTeamLabel,
-  eyebrowFor,
+  findTeam,
   levelForPath,
   rolesBody,
+  stepAnchor,
   stepIndexFor,
   stepsForPath,
+  type LevelChoiceIcon,
   type OnboardingPath,
   type OnboardingStepKey,
 } from "@/lib/onboardingFlow";
@@ -60,6 +63,23 @@ function TeamLogo({ code }: { code: string }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={url} alt="" width={34} height={34} loading="lazy" onError={() => setFailed(true)} />
+  );
+}
+
+function ChoiceIcon({ icon }: { icon: LevelChoiceIcon }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
+  return icon === "sprout" ? (
+    <svg {...common}>
+      <path d="M12 21v-9" />
+      <path d="M12 12c0-4 2.5-6.5 7-6.5 0 4-2.5 6.5-7 6.5Z" />
+      <path d="M12 14.5c0-3-2-5-6-5 0 3 2 5 6 5Z" />
+    </svg>
+  ) : (
+    <svg {...common}>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+      <path d="M16 4.9a3.2 3.2 0 0 1 0 6.2M18 14.8c2 .7 3.5 2.4 3.5 5.2" />
+    </svg>
   );
 }
 
@@ -198,11 +218,7 @@ export function OnboardingCards({
         onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
       >
         <div className="onboarding-topbar">
-          <div className="onboarding-dots" role="img" aria-label={`Step ${step + 1} of ${steps.length}`}>
-            {steps.map((s, i) => (
-              <span key={s} aria-hidden="true" className={`onboarding-dot${i === step ? " onboarding-dot--active" : ""}`} />
-            ))}
-          </div>
+          <span className="onboarding-anchor">{stepAnchor(step, steps.length)}</span>
           <div className="onboarding-top-actions">
             {onSignIn ? (
               <button type="button" onClick={onSignIn} className="onboarding-signin">
@@ -215,9 +231,14 @@ export function OnboardingCards({
           </div>
         </div>
 
+        <div className="onboarding-dots" aria-hidden="true">
+          {steps.map((s, i) => (
+            <span key={s} className={`onboarding-dot${i <= step ? " onboarding-dot--active" : ""}`} />
+          ))}
+        </div>
+
         <div className="onboarding-scroll">
           <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
-            <span className="onboarding-eyebrow">{eyebrowFor(key)}</span>
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
             <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
             {ONBOARDING_VISUALS[key] ? (
@@ -238,8 +259,14 @@ export function OnboardingCards({
                     onClick={() => pickPath(choice.path)}
                     className={`onboarding-glass onboarding-pick onboarding-pick--big${path === choice.path ? " onboarding-pick--selected" : ""}`}
                   >
-                    <span className="onboarding-row-title">{choice.title}</span>
-                    <span className="onboarding-row-body">{choice.body}</span>
+                    <span className="onboarding-pick-icon">
+                      <ChoiceIcon icon={choice.icon} />
+                    </span>
+                    <span className="onboarding-pick-text">
+                      <span className="onboarding-row-title">{choice.title}</span>
+                      <span className="onboarding-row-body">{choice.body}</span>
+                    </span>
+                    <span className="onboarding-radio" aria-hidden="true" />
                   </button>
                 ))}
               </div>
@@ -267,9 +294,26 @@ export function OnboardingCards({
                     >
                       <TeamLogo code={t.code} />
                       <span>{t.code}</span>
+                      {team === t.code ? (
+                        <span className="onboarding-team-check" aria-hidden="true">
+                          <svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M3.5 8.5l3 3 6-7" />
+                          </svg>
+                        </span>
+                      ) : null}
                     </button>
                   ))}
                 </div>
+                {findTeam(team) ? (
+                  <div className="onboarding-glass onboarding-team-confirm" data-testid="onboarding-team-confirm">
+                    <PhotoRow
+                      last
+                      leading={<TeamLogo code={findTeam(team)!.code} />}
+                      title={findTeam(team)!.name}
+                      sub="Your starting team"
+                    />
+                  </div>
+                ) : null}
               </>
             ) : null}
 

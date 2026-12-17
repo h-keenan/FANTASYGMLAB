@@ -40,4 +40,13 @@ describe("OnboardingCarousel (replay tour)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
+
+  it("shows a live example card (shared HeroCard and PhotoRow, labeled sample data) instead of a screenshot", () => {
+    render(<OnboardingCarousel replay onDone={vi.fn()} />);
+    expect(screen.getByText("Today, 1 of 8")).toBeInTheDocument();
+    expect(screen.getByTestId("onboarding-sample")).toBeInTheDocument();
+    expect(screen.getByText("Sample data, not your league")).toBeInTheDocument();
+    expect(document.querySelector("img[src*='/onboarding/']")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(ONBOARDING_FEATURES[0].benefit);
+  });
 });

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { isSimQuickStartUrl } from './simDeepLink.ts';
 import { tryTabFromUrl } from './tryDeepLink.ts';
 import {
+  FEATURE_SAMPLES,
   LEAGUE_PATH_STEPS,
   NEW_PATH_STEPS,
   NFL_TEAMS,
@@ -13,8 +14,10 @@ import {
   PRACTICE_WEB_PATH,
   SKIP_LABEL,
   bucketForPath,
+  featureAnchor,
   findTeam,
   levelForPath,
+  stepAnchor,
   stepsForPath,
 } from './onboardingFlow.ts';
 
@@ -61,4 +64,16 @@ test('the screen reads its steps from the shared module and keeps the always-nav
   assert.match(screen, /from '\.\.\/lib\/onboardingFlow'/);
   assert.match(screen, /leaveOnboarding\(navigation/);
   assert.match(screen, /onPress=\{onSkip\}/);
+});
+
+test('the anchor line is sentence case and the replay samples are em-dash free', () => {
+  assert.equal(stepAnchor(1, 8), 'Step 2 of 8');
+  assert.equal(featureAnchor('Matchup', 2, 8), 'Matchup, 3 of 8');
+  assert.ok(!JSON.stringify(FEATURE_SAMPLES).includes('—'));
+});
+
+test('the screen shows live example cards, not the old static screenshots', () => {
+  const screen = readFileSync('src/screens/OnboardingScreen.tsx', { encoding: 'utf8' });
+  assert.match(screen, /OnboardingFeatureCard/);
+  assert.doesNotMatch(screen, /assets\/onboarding\//);
 });

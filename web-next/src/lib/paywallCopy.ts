@@ -89,3 +89,24 @@ export function perMonthEquivalent(annualPrice: string): string | null {
 
 export const PAYWALL_BEST_VALUE = "Best value";
 export const PAYWALL_PREVIEW_TITLE = "What Pro unlocks";
+
+export interface PreviewSamplePhoto {
+  name: string;
+  position: string;
+}
+
+export interface PreviewSample {
+  /** One line of what Pro does for this row, written around sample players (never real ones). */
+  sub: string;
+  /** One headshot slot, or two for a two-player story (a trade). */
+  photos: PreviewSamplePhoto[];
+}
+
+/** Sample players behind each product preview row, keyed like the server's premium_comparison rows. */
+export const PAYWALL_PREVIEW_SAMPLES: Record<string, PreviewSample> = {
+  next_moves: { sub: "A. Receiver and your other top moves", photos: [{ name: "A. Receiver", position: "WR" }] },
+  trade_hub: { sub: "T. Runner for P. Tightend", photos: [{ name: "T. Runner", position: "RB" }, { name: "P. Tightend", position: "TE" }] },
+  waivers: { sub: "Priority Adds and bid ranges", photos: [{ name: "W. Pickup", position: "WR" }] },
+};
+
+export const PAYWALL_PREVIEW_NOTE = "Sample players shown.";
