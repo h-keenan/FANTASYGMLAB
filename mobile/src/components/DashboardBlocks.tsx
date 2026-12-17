@@ -75,7 +75,7 @@ export function DashboardNeedsAttention({
               <AppText style={styles.holdHeadline} numberOfLines={2}>
                 {entry.headline}
               </AppText>
-              <AppText style={styles.holdWhy} numberOfLines={2}>
+              <AppText style={styles.holdWhy}>
                 {entry.why}
               </AppText>
             </View>

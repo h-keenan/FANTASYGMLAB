@@ -518,7 +518,7 @@ function VerdictCard({
       <NextSteps title="Want other options?" steps={["trade-finder", "trade-hub"]} leagueId={leagueId} leagueName={leagueName} />
 
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        Reply to your partner directly — no in-app accept.
+        Reply to your partner directly. There is no in-app accept.
       </p>
     </div>
   );

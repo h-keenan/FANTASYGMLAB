@@ -1,0 +1,198 @@
+{
+ "mobile/src/components/AlertsSection.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/ConfirmInPlace.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/DashboardBlocks.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/DashboardGuessCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/DraftPickAssetRow.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/LiveDraftRoom.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/LiveDraftTradeEvaluator.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/ManagerProfileModal.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/MetricCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/MultiTeamTradePanel.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/MultiTeamTradeShareCard.tsx": {
+  "max": 2,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "mobile/src/components/PlayerCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/PlayerHero.tsx": {
+  "max": 2,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/PlayerName.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/PlayerStatTiles.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/RangeCompare.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/ScreenHeaderTitle.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/SheetChrome.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/SimGameLeague.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/SimGameParts.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/SimReviewShareCard.tsx": {
+  "max": 3,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "mobile/src/components/SimSetupParts.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/StatRows.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/StorylineSummaryCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/TeamNameLink.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/Tile.tsx": {
+  "max": 1,
+  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
+ },
+ "mobile/src/components/TodayOverview.tsx": {
+  "max": 7,
+  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
+ },
+ "mobile/src/components/TradeIdeaCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/TradeShareCard.tsx": {
+  "max": 4,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "mobile/src/components/TradeVerdictHero.tsx": {
+  "max": 2,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/UndoToast.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/components/VerdictTrust.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/screens/PlayerCompareScreen.tsx": {
+  "max": 3,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/screens/PlayerDetailScreen.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/screens/TradeFinderScreen.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "mobile/src/screens/TradeOfferScreen.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/app/globals.css": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/GamePlanCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/SimDraftBar.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/TodayMatchupCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/TodayOverview.tsx": {
+  "max": 6,
+  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
+ },
+ "web-next/src/components/TodayTopMovesRail.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/WatchListCard.tsx": {
+  "max": 1,
+  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
+ },
+ "web-next/src/components/ui/Tile.tsx": {
+  "max": 1,
+  "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
+ },
+ "web-next/src/lib/shareCard/multiTradeCard.tsx": {
+  "max": 3,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "web-next/src/lib/shareCard/playerCard.tsx": {
+  "max": 2,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "web-next/src/lib/shareCard/seasonReviewCard.tsx": {
+  "max": 2,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "web-next/src/lib/shareCard/tradeCard.tsx": {
+  "max": 4,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ },
+ "web-next/src/lib/shareCard/wrappedCard.tsx": {
+  "max": 1,
+  "why": "Share-card image (fixed canvas, satori/RN render); names and titles clamp to fit the artwork"
+ }
+}

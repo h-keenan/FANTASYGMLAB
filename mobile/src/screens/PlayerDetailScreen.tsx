@@ -240,9 +240,9 @@ function rosterRecommendationDetail(rec: RosterRecommendation, tierId: string): 
     // straight into the slot/reason instead of the fuller "...on your
     // roster" phrasing used when the eyebrow is still there to carry that.
     if (isRosterRecStarterDuplicate(rec, tierId)) {
-      return `Suggested starter${slot}${why ? ` — ${why}` : ''}`;
+      return `Suggested starter${slot}${why ? `: ${why}` : ''}`;
     }
-    return `Suggested starter${slot} on your roster${why ? ` — ${why}` : ''}`;
+    return `Suggested starter${slot} on your roster${why ? `: ${why}` : ''}`;
   }
   return `Not in your suggested starting lineup this week${
     rec.player.injury_label ? `: ${rec.player.injury_label}` : ''
@@ -694,8 +694,8 @@ function ScheduleSection({ playerId }: { playerId: string }) {
   return (
     <GlassCard radius="md" padding="lg">
       <AppText style={styles.scheduleDisclaimer}>
-        Real opponent, market lines, and opponent defense strength (from actual points allowed) —
-        never used to adjust this player's value or rankings.
+        Real opponent, market lines, and opponent defense strength (from actual points allowed).
+        They are never used to adjust this player's value or rankings.
       </AppText>
       {weeks.map((week) => (
         <ScheduleRow key={week.week} week={week} />

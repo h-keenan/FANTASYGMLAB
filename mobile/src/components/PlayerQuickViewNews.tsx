@@ -113,7 +113,7 @@ export function LatestNewsSection({
             <View key={`${item.link ?? item.title}-${index}`} style={styles.newsRow}>
               <Headline item={item} />
               {item.summary ? (
-                <AppText style={styles.summary} numberOfLines={2}>
+                <AppText style={styles.summary}>
                   {item.summary}
                 </AppText>
               ) : null}

@@ -136,6 +136,12 @@ jobs:
         run: node scripts/check_nav_sheet.mjs
       - name: useSyncExternalStore snapshots are cached, never freshly allocated
         run: node scripts/check_sync_store_snapshots.mjs
+      - name: No em-dashes in user-visible copy
+        run: node scripts/check_emdash_copy.mjs
+      - name: No new all-caps copy (sentence case; reasoned allowlist only shrinks)
+        run: node scripts/check_caps_copy.mjs
+      - name: Explanatory copy is never line-clamped (reasoned allowlist only shrinks)
+        run: node scripts/check_copy_clamp.mjs
 
   mobile-app:
     needs: [classify]

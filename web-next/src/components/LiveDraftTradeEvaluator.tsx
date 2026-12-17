@@ -244,7 +244,7 @@ export function LiveDraftTradeEvaluator({
         <div className="flex flex-col gap-0.5">
           <SectionHeading>Trade Evaluator</SectionHeading>
           <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            Hypothetical only — nothing is sent to Sleeper.
+            Hypothetical only. Nothing is sent to Sleeper.
           </span>
         </div>
         <button

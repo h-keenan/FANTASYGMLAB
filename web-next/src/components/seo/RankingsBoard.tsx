@@ -105,7 +105,7 @@ function BoardRowItem({ row, top, tierColor, otherLabel, positionUpper }: { row:
         <div className="flex w-[4.5rem] shrink-0 flex-col items-end gap-0.5">
           <span className="text-base font-extrabold tabular-nums">{fmt(player.score)}</span>
           {weekDelta === null ? null : weekDelta === 0 ? (
-            <span className="text-xs font-semibold" style={{ color: "var(--color-delta-flat)" }}>— steady</span>
+            <span className="text-xs font-semibold" style={{ color: "var(--color-delta-flat)" }}>Steady</span>
           ) : (
             <span className="text-xs"><Delta value={weekDelta} /></span>
           )}

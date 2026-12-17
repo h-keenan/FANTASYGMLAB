@@ -468,9 +468,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
           <View style={styles.headerBody}>
             <AppText style={styles.headerSubtitle}>Ranked by fit for your team.</AppText>
             <AppText style={styles.headerSubtitle}>
-              {`Free agents ranked for your roster — ordered by fit for ${
+              {`Free agents ranked for your roster, ordered by fit for ${
                 neededPositions.length > 0 ? `your needs at ${neededPositions.join(', ')}` : 'your team'
-              }, not just raw value. Tap any recommendation for the full breakdown — that's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your Sleeper league once you've decided.`}
+              }, not just raw value. Tap any recommendation for the full breakdown. That's where you decide. FantasyDesk doesn't submit waiver claims for you; place the claim from your Sleeper league once you've decided.`}
             </AppText>
             <DashboardStatRow
               items={[

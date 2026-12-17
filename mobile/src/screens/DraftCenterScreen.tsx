@@ -381,7 +381,7 @@ function PostureTile({ label, value, note, onPress }: { label: string; value: st
         {value}
       </AppText>
       {note ? (
-        <AppText style={styles.tileNote} numberOfLines={3}>
+        <AppText style={styles.tileNote}>
           {note}
         </AppText>
       ) : null}
@@ -448,7 +448,7 @@ function CapitalCell({
         ) : null}
       </View>
       {note ? (
-        <AppText style={styles.tileNote} numberOfLines={2}>
+        <AppText style={styles.tileNote}>
           {note}
         </AppText>
       ) : null}

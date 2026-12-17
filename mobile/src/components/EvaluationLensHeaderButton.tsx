@@ -53,7 +53,7 @@ export default function EvaluationLensHeaderButton({ leagueId }: { leagueId: str
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
             <AppText style={styles.title}>Evaluation Lens</AppText>
             <AppText style={styles.subtitle}>
-              Which score field decides value in these trades — a second axis from Team Situation, not a replacement for it.
+              Which score field decides value in these trades. It is a second axis from Team Situation, not a replacement for it.
             </AppText>
             {LENS_OPTIONS.map((option) => {
               const active = option.value === lens;

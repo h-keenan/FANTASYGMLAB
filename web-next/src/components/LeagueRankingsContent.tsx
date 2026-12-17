@@ -282,7 +282,7 @@ function StandingsSection({ data, myRosterId, onOpenManager }: { data: LeagueTea
     <section>
       <CompactModule id="league.standings" title={title} parts={standingParts}>
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {`${data.week_label ? `${data.week_label} — ` : ""}${STANDINGS_NOTE}`}
+        {`${data.week_label ? `${data.week_label}: ` : ""}${STANDINGS_NOTE}`}
       </p>
       <div className="glass-surface flex flex-col">
         {ordered.map((team) => {

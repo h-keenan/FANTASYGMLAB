@@ -83,7 +83,7 @@ export function FounderAnalyticsContent({
         </span>
         <h1 style={{ font: "var(--font-page-title)" }}>Founder Analytics</h1>
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
-          Internal product usage for {data.window_label.toLowerCase()} — visible only to founder accounts.
+          Internal product usage for {data.window_label.toLowerCase()}. Visible only to founder accounts.
         </p>
       </header>
 
