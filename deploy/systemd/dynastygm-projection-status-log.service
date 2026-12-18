@@ -1,0 +1,19 @@
+# Projection audit snapshot (Sleeper status + served projection -> Supabase). Default OFF.
+# Fired by dynastygm-projection-status-log.timer. See docs/projection_status_log.md.
+#
+# /etc/fantasygmlab/projection_status_log.env (chmod 600) must define:
+#   SUPABASE_URL=...  SUPABASE_SERVICE_ROLE_KEY=...  PROJECTION_STATUS_LOG_ENABLED=1
+# Adjust WorkingDirectory/ExecStart if the repo or venv lives elsewhere.
+
+[Unit]
+Description=DynastyGM projection status snapshot (Sleeper status + served projection)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/fantasygmlab
+EnvironmentFile=/etc/fantasygmlab/projection_status_log.env
+ExecStart=/opt/fantasygmlab/.venv/bin/python scripts/projection_status_snapshot.py
+TimeoutStartSec=900
+Nice=10

@@ -1,0 +1,13 @@
+[Unit]
+Description=Projection status snapshot: Tuesday, Friday, Saturday, Sunday morning (UTC)
+
+[Timer]
+OnCalendar=Tue *-*-* 14:00:00 UTC
+OnCalendar=Fri *-*-* 14:00:00 UTC
+OnCalendar=Sat *-*-* 14:00:00 UTC
+OnCalendar=Sun *-*-* 14:00:00 UTC
+Persistent=false
+Unit=dynastygm-projection-status-log.service
+
+[Install]
+WantedBy=timers.target
