@@ -96,9 +96,9 @@ describe("LeagueRankingsContent", () => {
   it("renders the league name and every board's section heading", () => {
     render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
 
-    // The redesign: one large title, a Standings / Roster power switch and a "Top 3 and you" list replace the Standings and
+    // The redesign: one large title, a Standings / Power switch and a "Top 3 and you" list replace the Standings and
     // Roster Power Rankings modules; the other boards keep their modules.
-    expect(screen.getByRole("heading", { name: "League rankings" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Rankings" })).toBeInTheDocument();
     expect(screen.getByText("Top 3 and you")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Standings" })).toBeInTheDocument();
     expect(screen.getByText("Playoff Odds")).toBeInTheDocument();

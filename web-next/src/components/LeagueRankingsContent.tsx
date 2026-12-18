@@ -405,7 +405,7 @@ export function LeagueRankingsContent({
       <div className="flex items-center justify-between gap-3" data-testid="rankings-title-row">
         <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
         {notReady ? null : (
-          <div className="w-52 shrink-0">
+          <div className="w-48 shrink-0">
             <SegmentedControl<RankingsView>
               ariaLabel="Rankings view"
               options={[

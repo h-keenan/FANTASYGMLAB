@@ -8,9 +8,9 @@
  */
 
 export const RANKINGS_COPY = {
-  title: "League rankings",
+  title: "Rankings",
   standings: "Standings",
-  power: "Roster power",
+  power: "Power",
   yourStanding: "Your standing",
   topAndYou: "Top 3 and you",
   record: "record",
