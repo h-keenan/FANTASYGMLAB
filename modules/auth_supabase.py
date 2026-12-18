@@ -1195,13 +1195,13 @@ def pending_confirmation_copy(*, evidence: str = "ambiguous", email_masked: str 
             body = (
                 f"We sent a confirmation link to <strong>{masked}</strong>. "
                 "Click that link to finish creating your FantasyDesk account. "
-                "Your account is not active yet — you are not signed in."
+                "Your account is not active yet. You are not signed in."
             )
         else:
             body = (
                 "We sent a confirmation link to your email address. "
                 "Click that link to finish creating your FantasyDesk account. "
-                "Your account is not active yet — you are not signed in."
+                "Your account is not active yet. You are not signed in."
             )
         sent_claimed = "true"
     else:
@@ -1209,7 +1209,7 @@ def pending_confirmation_copy(*, evidence: str = "ambiguous", email_masked: str 
         body = (
             "If an account can be created with that email, we sent a confirmation link. "
             "If you already have an account, sign in instead. "
-            "Your account is not active yet — you are not signed in."
+            "Your account is not active yet. You are not signed in."
         )
         if masked:
             body = f"For <strong>{masked}</strong>: " + body

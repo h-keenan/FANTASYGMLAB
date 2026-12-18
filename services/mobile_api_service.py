@@ -1484,11 +1484,11 @@ def _fetch_profile_fields_uncached(config: dict, user_id: str, access_token: str
 # fails, so this is strictly a server-side belt-and-suspenders default.
 _FALLBACK_PREMIUM_BENEFIT_LINES = [
     "Your full Next Move briefing, not just the top 4",
-    "League Pulse leaders in the mobile app — the league’s top contender, rebuilder, draft capital, and most active manager",
-    "The complete waiver board — stash candidates, watchlist depth, and a FAAB shortlist",
+    "League Pulse leaders in the mobile app: the league’s top contender, rebuilder, draft capital, and most active manager",
+    "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
     "Every Trade Hub idea, not just the first 2",
     "GM Targets watchlist up to 50 players (Free is capped at 3)",
-    "Portfolio — your record, rank, and top need across every saved league, not just one",
+    "Portfolio: your record, rank, and top need across every saved league, not just one",
 ]
 
 
@@ -6111,7 +6111,7 @@ def get_players(
     if len(requested_ids) > MAX_PLAYER_IDS_PER_REQUEST:
         raise HTTPException(
             status_code=422,
-            detail=f"Too many ids — max {MAX_PLAYER_IDS_PER_REQUEST} per request.",
+            detail=f"Too many ids: max {MAX_PLAYER_IDS_PER_REQUEST} per request.",
         )
 
     all_players = sleeper.get_players()
@@ -11061,7 +11061,7 @@ def _external_lineup_popularity_unavailable() -> dict[str, Any]:
             "No licensed or otherwise available lineup-popularity/start-rate "
             "data source is integrated in this codebase. FantasyDesk's own "
             "roster-ownership data reflects ROSTERED percent, not STARTED "
-            "percent, and is deliberately never substituted here — see "
+            "percent, and is deliberately never substituted here. See "
             "docs/external-api-contract.md."
         ),
         "started_percent": None,
@@ -12962,7 +12962,7 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
     result = push_tokens.send_expo_push_notifications(
         tokens,
         title="FantasyDesk",
-        body="Push notifications are working — you'll hear from us when your roster needs attention.",
+        body="Push notifications are working: you'll hear from us when your roster needs attention.",
         data={"kind": "test"},
     )
     return {"ok": bool(result.get("ok")), "reason": "" if result.get("ok") else "delivery_failed", "sent": result.get("sent", 0)}
@@ -14235,7 +14235,7 @@ _PORTFOLIO_FANOUT_TIMEOUT_SECONDS = 25
 _PORTFOLIO_UPSELL = {
     "title": "See every league at a glance",
     "body": (
-        "Portfolio is a Pro feature — free accounts keep one saved league, "
+        "Portfolio is a Pro feature. Free accounts keep one saved league, "
         "so there's nothing to aggregate yet. Upgrade to Pro to save every "
         "league you're in and see your record, rank, and top need or "
         "opportunity across all of them in one place."
@@ -14250,14 +14250,14 @@ _GM_PLAN_UPSELL = {
     "title": "Your season-arc roadmap",
     "body": (
         "GM Plan is a Pro feature: where you stand, your best trade "
-        "paths, and your roster construction — framed by your declared "
+        "paths, and your roster construction, framed by your declared "
         "Team Situation. Upgrade to Pro to unlock it."
     ),
 }
 _TRADE_FINDER_UPSELL = {
     "title": "Build and search for a trade",
     "body": (
-        "Trade Finder is a Pro feature — build a custom package and "
+        "Trade Finder is a Pro feature: build a custom package and "
         "search every roster in your league for a real match. Upgrade to "
         "Pro to unlock it."
     ),
@@ -14270,7 +14270,7 @@ _TRADE_FINDER_UPSELL = {
 _LIVE_DRAFT_UPSELL = {
     "title": "Draft with real-time recommendations",
     "body": (
-        "Live Draft is a Pro feature — Best Available/Best Fit picks, "
+        "Live Draft is a Pro feature: Best Available/Best Fit picks, "
         "a live roster-strength board, and positional-run alerts while "
         "your draft is actually happening. Upgrade to Pro to unlock it."
     ),
@@ -16910,7 +16910,7 @@ def get_league_my_team_needs(
 # which isn't what this view answers. Do not relabel this as "projected
 # points" without deciding that tradeoff deliberately first.
 SEASON_VALUE_BASIS = "season_value"
-SEASON_VALUE_BASIS_LABEL = "Season-long value & opportunity signal — not a weekly points projection."
+SEASON_VALUE_BASIS_LABEL = "Season-long value & opportunity signal. Not a weekly points projection."
 
 # Product owner approved (2026-10-21 logic audit): during the season the
 # SUGGESTED lineup is a lineup for THIS week. Players on bye or ruled out
@@ -16969,7 +16969,7 @@ def _matchup_starter_why(player: dict[str, Any], best_score_by_position: dict[st
         opponent = str(projection.get("opponent") or "").strip()
         bits.append(f"Projected {points:.1f} pts" + (f" vs {opponent}" if opponent else ""))
     elif player.get("lineup_points_basis") == "value_estimate":
-        bits.append("No projection yet — ranked on season value")
+        bits.append("No projection yet: ranked on season value")
     tier = str(player.get("tier") or "").strip()
     if tier:
         bits.append(f"{tier} tier")
@@ -16988,9 +16988,9 @@ def _matchup_starter_why(player: dict[str, Any], best_score_by_position: dict[st
     if injury:
         if player.get("ruled_out"):
             slot = str(player.get("slot") or "").strip() or "this"
-            bits.append(f"{injury} — ruled out, and no available alternative for the {slot} slot")
+            bits.append(f"{injury}: ruled out, and no available alternative for the {slot} slot")
         else:
-            bits.append(f"{injury} — confirm status before kickoff")
+            bits.append(f"{injury}: confirm status before kickoff")
 
     if not bits:
         slot = str(player.get("slot") or "").strip() or "this"
@@ -17994,7 +17994,7 @@ def _suggested_lineup_moves(
             "locked": move_locked,
             # Honest uncertainty: set only when a no-projection player is
             # recommended because the slot has no modeled alternative.
-            "start_note": "No projection yet — role unclear" if start_points is None else None,
+            "start_note": "No projection yet: role unclear" if start_points is None else None,
             "weather_notes": _move_weather_notes(starter, over),
             "range": _move_range_block(
                 starter,

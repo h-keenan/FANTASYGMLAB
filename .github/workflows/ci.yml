@@ -138,6 +138,16 @@ jobs:
         run: node scripts/check_sync_store_snapshots.mjs
       - name: No em-dashes in user-visible copy
         run: node scripts/check_emdash_copy.mjs
+      - name: Copy slop check (em-dash and emoji-as-icon fail; hype words warn)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/check_copy_slop.test.mjs
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            export COPY_SLOP_BASE="$BASE_SHA"
+          fi
+          node scripts/check_copy_slop.mjs
       - name: No new all-caps copy (sentence case; reasoned allowlist only shrinks)
         run: node scripts/check_caps_copy.mjs
       - name: Explanatory copy is never line-clamped (reasoned allowlist only shrinks)

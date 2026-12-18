@@ -892,9 +892,9 @@ def _alert_copy(event: FootballEvent, severity: str, league_note: str) -> tuple[
     if event.roster_relationship == REL_MY_STARTER and event.event_direction == "down":
         action = "Check lineup / IR / handcuff waivers."
     elif event.roster_relationship == REL_FREE_AGENT and event.event_direction == "up":
-        action = "Open Waivers — possible priority add."
+        action = "Open Waivers: possible priority add."
     elif event.event_type == FT_POSITION_BATTLE:
-        action = "Monitor — not a confirmed starter change."
+        action = "Monitor: not a confirmed starter change."
     elif event.roster_relationship == REL_OPPONENT_ROSTER:
         action = "Useful matchup intel; lower urgency than your roster."
     else:

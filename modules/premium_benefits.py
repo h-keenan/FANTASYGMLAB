@@ -62,11 +62,11 @@ MOBILE_PREMIUM_BENEFIT_LINES: tuple[dict[str, str], ...] = (
     {"title": "More next moves", "line": "Your full Next Move briefing, not just the top 4"},
     {
         "title": "League Pulse leaders",
-        "line": "League Pulse leaders in the mobile app — the league’s top contender, rebuilder, draft capital, and most active manager",
+        "line": "League Pulse leaders in the mobile app: the league’s top contender, rebuilder, draft capital, and most active manager",
     },
     {
         "title": "Full waiver board",
-        "line": "The complete waiver board — stash candidates, watchlist depth, and a FAAB shortlist",
+        "line": "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
     },
     {
         "title": product_copy.PREMIUM_FULL_TRADE_HUB,
@@ -78,7 +78,7 @@ MOBILE_PREMIUM_BENEFIT_LINES: tuple[dict[str, str], ...] = (
     },
     {
         "title": "Portfolio",
-        "line": "Portfolio — your record, rank, and top need across every saved league, not just one",
+        "line": "Portfolio: your record, rank, and top need across every saved league, not just one",
     },
 )
 

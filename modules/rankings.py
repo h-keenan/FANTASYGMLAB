@@ -1929,7 +1929,7 @@ def opportunity_profile(
         if position == "RB":
             label = "Committee Back" if young_upside else "Backup With Upside"
             score = 5200 if young_upside else 4300
-            explanation = "Player sits second on the depth chart — rotation/committee access."
+            explanation = "Player sits second on the depth chart: rotation/committee access."
             confidence = 78
         else:
             label = "Backup With Upside" if young_upside else "Buried Depth"

@@ -850,7 +850,7 @@ def build_batched_message(
     lead = ordered[0]
     title = PUSH_TITLE_BY_CATEGORY.get(lead["category"], "Watch")
     if INCLUDE_LEAGUE_NAMES_IN_PUSH_TEXT and lead.get("league_name"):
-        title = f"{title} — {lead['league_name']}"
+        title = f"{title}: {lead['league_name']}"
     body = lead["headline"]
     if len(ordered) > 1:
         body = f"{body} (+{len(ordered) - 1} more update{'s' if len(ordered) > 2 else ''})"

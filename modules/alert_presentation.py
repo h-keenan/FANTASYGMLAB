@@ -644,7 +644,7 @@ def teammate_opportunity_from_structured(
             "code": IMPACT_INJURY_REPLACEMENT,
             "read": (
                 f"Opportunity may rise for {beneficiary_name}. Same-team {pos} "
-                "teammate shows structured unavailability. Monitor usage — the "
+                "teammate shows structured unavailability. Monitor usage: the "
                 "article does not confirm a role change."
             ),
             "supported": "1",
@@ -835,7 +835,7 @@ def structured_roster_impact(
     if etype in {ni.FT_INJURY, ni.FT_IR_PUP_NFI, ni.FT_INACTIVE} and event.roster_relationship in _MY_REL:
         return {
             "code": IMPACT_STARTER_AVAILABILITY if event.roster_relationship == "MY_STARTER" else IMPACT_MONITOR,
-            "read": "Availability may change. Structured status is the confirmation source — not the article.",
+            "read": "Availability may change. Structured status is the confirmation source, not the article.",
             "supported": "1",
         }
     if etype in {ni.FT_ROLE_INCREASE, ni.FT_STARTER_CHANGE}:

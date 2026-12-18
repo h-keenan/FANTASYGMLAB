@@ -760,7 +760,7 @@ def _trade_lenses(item: Mapping[str, Any]) -> tuple[list[dict[str, str]], str]:
             {
                 "lens": VALUE_LENS_NOW,
                 "label": "Current market",
-                "note": "Current values only — not reconstructed historical prices.",
+                "note": "Current values only: not reconstructed historical prices.",
             }
         )
     # Production / trajectory require player-week scoring we do not invent.
@@ -1098,7 +1098,7 @@ def build_weekly_recap(
             (
                 f"Week {week}: {lead['primary_team']} sets the tone",
                 f"Week {week} briefing",
-                f"League memory — Week {week}",
+                f"League memory: Week {week}",
             ),
         )
     return {

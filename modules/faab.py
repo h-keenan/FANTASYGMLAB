@@ -146,9 +146,9 @@ def league_uses_faab(league: Mapping | None) -> bool:
 
 def waiver_mode_label(mode: str) -> str:
     if mode == WAIVER_MODE_ROLLING:
-        return "Rolling waivers — no FAAB bid"
+        return "Rolling waivers: no FAAB bid"
     if mode == WAIVER_MODE_REVERSE_STANDINGS:
-        return "Reverse-standings waivers — no FAAB bid"
+        return "Reverse-standings waivers: no FAAB bid"
     return "No FAAB bid"
 
 
@@ -178,7 +178,7 @@ def priority_waiver_guidance(
 
     reasons: list[str] = []
     if not available or player_score <= 0:
-        rationale = "No claim — player is unavailable or has no usable value."
+        rationale = "No claim: player is unavailable or has no usable value."
     elif mode == WAIVER_MODE_ROLLING:
         if is_starter:
             rationale = "Worth your waiver priority: he would start for you."
@@ -190,15 +190,15 @@ def priority_waiver_guidance(
         else:
             rationale = (
                 "Rolling waivers: a claim costs your priority. Save it for a "
-                "starter — try to add him once he clears to free agency."
+                "starter: try to add him once he clears to free agency."
             )
     elif mode == WAIVER_MODE_REVERSE_STANDINGS:
         rationale = (
             "Reverse-standings waivers: priority resets weekly, so put in a "
-            "claim — no bid needed."
+            "claim: no bid needed."
         )
     else:
-        rationale = "This league doesn't use FAAB — claims follow waiver priority."
+        rationale = "This league doesn't use FAAB. Claims follow waiver priority."
     return FaabGuidance(
         point_bid=0,
         low_bid=0,
@@ -845,7 +845,7 @@ def recommend_faab_guidance(
         min_bid=min_bid_i,
         pct_low=0,
         pct_high=0,
-        rationale="No bid — player is unavailable or has no usable dynasty value.",
+        rationale="No bid: player is unavailable or has no usable dynasty value.",
         dollars_known=dollars_known,
     )
     if not available or player_score <= 0 or spend_pool <= 0:
@@ -1039,7 +1039,7 @@ def recommend_faab_guidance(
             reasons.insert(0, f"{competition.rivals_needing} {'team needs' if competition.rivals_needing == 1 else 'teams need'} a {pos}, but none can afford a bid this size")
         elif needing == 0:
             pct *= 0.5
-            reasons.insert(0, f"No other team would start him at {pos} — a low bid should win")
+            reasons.insert(0, f"No other team would start him at {pos}, a low bid should win")
         else:
             pct *= 1.0 + 0.12 * min(needing, 5)
             if competition.budgets_known:
@@ -1125,17 +1125,17 @@ def recommend_faab_guidance(
                 pct_low = _clamp(pct_low - 1, 0, 100)
 
     if minimum_bid_only and not is_starter:
-        rationale = "Replacement-level value — a minimum bid is enough; claim only if the roster spot is free."
+        rationale = "Replacement-level value: a minimum bid is enough; claim only if the roster spot is free."
     elif is_starter and (roster_need or injury_need_match):
         rationale = "Aggressive add because it fills a starting or injury-driven need."
     elif is_starter:
-        rationale = "Startable add — bid to win the claim, not to empty the budget."
+        rationale = "Startable add: bid to win the claim, not to empty the budget."
     elif roster_need:
-        rationale = "Roster-need depth — spend a meaningful slice, not a token bid."
+        rationale = "Roster-need depth: spend a meaningful slice, not a token bid."
     elif player_score >= 7000:
-        rationale = "High dynasty value on the wire — compete, but leave budget for later."
+        rationale = "High dynasty value on the wire: compete, but leave budget for later."
     else:
-        rationale = "Speculative / depth add — keep the bid proportional to remaining FAAB."
+        rationale = "Speculative / depth add: keep the bid proportional to remaining FAAB."
 
     return FaabGuidance(
         point_bid=faab,

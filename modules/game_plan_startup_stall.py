@@ -306,7 +306,7 @@ def fail_soft_copy(*, exception_type: str = "") -> tuple[str, str]:
         return (
             "Today is catching up",
             "Your dashboard shell stays available. Open My Team, Trade Hub, "
-            "Waivers, League, or PQV while Today finishes — we will not invent recommendations.",
+            "Waivers, League, or PQV while Today finishes. We will not invent recommendations.",
         )
     return (
         "Today is taking longer than expected",
