@@ -317,7 +317,7 @@ export function NewsContent({
           <div className="min-w-0 flex-1">
             <LargeTitle>{NEWS_COPY.title}</LargeTitle>
           </div>
-          <div className="w-[12rem] shrink-0">{section}</div>
+          <div className="w-[13rem] shrink-0">{section}</div>
         </header>
       )}
 

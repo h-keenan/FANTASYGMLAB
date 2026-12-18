@@ -478,16 +478,12 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
 
   return (
     <div className="flex flex-col gap-3" data-testid="recap-week-view">
-      {/* Which league this is, and the week: one line (the page's tab row above stays free for the four views). */}
-      <div className="flex min-w-0 items-center justify-between gap-3" data-testid="recap-league-line">
-        <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
-          {leagueName}
-        </span>
-        {chips.length > 1 ? (
-          // view-select-ok: weeks (5+ and growing)
+      {chips.length > 1 ? (
+        <div className="flex justify-end" data-testid="recap-week-line">
+          {/* view-select-ok: weeks (5+ and growing) */}
           <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(selectedWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
       {loading ? <RecapSkeleton /> : <PresenceSwap swapKey={`week-${recap.week}`}>{header}</PresenceSwap>}
       {profile ? <ManagerProfileSheet leagueId={leagueId} leagueName={leagueName} rosterId={profile.rosterId} teamName={profile.teamName} ownerName={identities[profile.rosterId]?.ownerName ?? null} avatarUrl={identities[profile.rosterId]?.avatarUrl ?? null} onClose={() => setProfile(null)} /> : null}
     </div>

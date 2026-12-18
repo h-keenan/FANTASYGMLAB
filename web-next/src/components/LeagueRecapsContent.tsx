@@ -146,10 +146,20 @@ export function LeagueRecapsContent({
         </header>
       )}
       <div className="flex flex-col gap-4">
-        {/* The recap view is a compact select in the page's one control row (docs/ui-patterns.md, "One tab row, one control row"). */}
-        <PageControl>
-          <ViewTabs variant="fill" label="League memory view" className="min-w-0 flex-1" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
-        </PageControl>
+        {embedded ? (
+          // News > My league: ONE compact header module (the league's name and the four views) so the first module starts within the 110px budget
+          // and the strip never scrolls sideways (equal-width tabs). The News switch above stays where it is on the NFL tab.
+          <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid="league-memory-controls">
+            <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
+              {leagueName}
+            </span>
+            <ViewTabs variant="fill" label="League memory view" className="min-w-0" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
+          </section>
+        ) : (
+          <PageControl>
+            <ViewTabs variant="fill" label="League memory view" className="min-w-0 flex-1" value={view} options={MEMORY_VIEWS.map((v) => ({ value: v, label: v }))} onChange={(value) => setView(value as MemoryView)} />
+          </PageControl>
+        )}
         {body}
         {view === "Recaps" ? (
           <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="accentOutline" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
