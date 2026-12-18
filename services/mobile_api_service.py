@@ -13621,12 +13621,15 @@ def _direction_checkin_response(
                 return {**quiet, "reason": "unavailable"}
             settings = dict(fetched.get("settings") or {})
         league_settings = (league or {}).get("settings") if isinstance((league or {}).get("settings"), dict) else {}
+        handled = direction_checkin.handled_for_league(settings, league_id)
+        calendar = direction_checkin.calendar_block(league, handled, datetime.now(timezone.utc).date())
+        quiet["calendar"] = calendar
         decision = direction_checkin.decide(
             league_status=(league or {}).get("status"),
             season=(league or {}).get("season"),
             week=league_calendar.current_league_week(league),
             stance=stance,
-            handled=direction_checkin.handled_for_league(settings, league_id),
+            handled=handled,
             now=datetime.now(timezone.utc),
             playoff_week_start=league_settings.get("playoff_week_start"),
             trade_deadline=league_settings.get("trade_deadline"),
@@ -13635,11 +13638,12 @@ def _direction_checkin_response(
         logger.warning("direction check-in unavailable (league=%s)", league_id, exc_info=True)
         return {**quiet, "reason": "unavailable"}
     if not decision.show:
-        return {"ok": True, "show": False, "reason": decision.reason}
+        return {"ok": True, "show": False, "reason": decision.reason, "calendar": calendar}
     label = team_stance.stance_label(stance)
     return {
         "ok": True,
         "show": True,
+        "calendar": calendar,
         "reason": "",
         "moment": decision.moment,
         "moment_key": decision.moment_key,

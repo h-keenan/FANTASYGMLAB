@@ -45,7 +45,7 @@ export interface GmPlanHeroView {
 const STANCE_LABEL: Record<string, string> = { rebuilding: "Rebuilding", competing: "Competing", balanced: "Balanced" };
 const STANCE_TONE: Record<string, GmPlanHeroTone> = { rebuilding: "caution", competing: "positive", balanced: "accent" };
 
-const OPEN_HEADLINE: Record<string, string> = {
+export const OPEN_HEADLINE: Record<string, string> = {
   rebuilding: "Build for next year. Sell aging vets for picks.",
   competing: "Win now. Buy upgrades for the stretch run.",
   balanced: "Stay flexible. Make value-positive trades.",

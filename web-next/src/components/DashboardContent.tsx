@@ -37,6 +37,7 @@ import { buildTodayOverview, byeEntries, waiverBidLine, waiverStealFor, waiverVe
 // part of Today's first-load JS. Each renders nothing until its chunk lands; none sits above the matchup card.
 const StartHereCard = dynamic(() => import("@/components/StartHereCard").then((m) => m.StartHereCard), { loading: () => null });
 const FirstValueOfferCard = dynamic(() => import("@/components/FirstValueOfferCard").then((m) => m.FirstValueOfferCard), { loading: () => null });
+const TradeDeadlineCard = dynamic(() => import("@/components/TradeDeadlineCard").then((m) => m.TradeDeadlineCard), { loading: () => null });
 const DirectionCheckinCard = dynamic(() => import("@/components/DirectionCheckinCard").then((m) => m.DirectionCheckinCard), { loading: () => null });
 const DashboardAlerts = dynamic(() => import("@/components/DashboardAlerts").then((m) => m.DashboardAlerts), { loading: () => null });
 
@@ -284,7 +285,10 @@ export function DashboardContent({
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). */}
-      {sample ? null : <DirectionCheckinCard leagueId={leagueId} />}
+      {/* One week before the real trade deadline: the Trade Hub ideas, week-based copy, once per season. */}
+      {sample ? null : <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} href={ideaHref} />}
+
+      {sample ? null : <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} />}
 
       <TodayOverview
         overview={overview}

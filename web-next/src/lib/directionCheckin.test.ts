@@ -31,6 +31,7 @@ describe("directionCheckinPrompt", () => {
   it("builds the card from a complete show answer", () => {
     expect(directionCheckinPrompt(SHOW)).toEqual({
       momentKey: "2026:midseason",
+      moment: "midseason",
       stance: "rebuilding",
       stanceLabel: "Rebuilding",
       headline: "Midseason: still Rebuilding?",
@@ -41,13 +42,17 @@ describe("directionCheckinPrompt", () => {
     });
   });
 
+  it("asks the midseason question even when no direction is set", () => {
+    expect(directionCheckinPrompt({ ...SHOW, stance: "", stance_label: "" })?.stance).toBe("");
+  });
+
   it("never shows on a quiet, partial or failed answer", () => {
     expect(directionCheckinPrompt(null)).toBeNull();
     expect(directionCheckinPrompt({ ok: true, show: false, reason: "no_moment" })).toBeNull();
     expect(directionCheckinPrompt({ ...SHOW, ok: false })).toBeNull();
     expect(directionCheckinPrompt({ ...SHOW, moment_key: "" })).toBeNull();
     expect(directionCheckinPrompt({ ...SHOW, headline: undefined })).toBeNull();
-    expect(directionCheckinPrompt({ ...SHOW, stance: "" })).toBeNull();
+    expect(directionCheckinPrompt({ ...SHOW, moment: "playoff_push", stance: "" })).toBeNull();
   });
 
   it("falls back to default button words and drops malformed options", () => {

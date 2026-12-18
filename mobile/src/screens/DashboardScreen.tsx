@@ -36,6 +36,7 @@ import TeamAvatar from '../components/TeamAvatar';
 import TeamHealthContextBlock, { hasHealthContext } from '../components/TeamHealthContextBlock';
 import GuillotineCard from '../components/GuillotineCard';
 import DirectionCheckinCard from '../components/DirectionCheckinCard';
+import TradeDeadlineCard from '../components/TradeDeadlineCard';
 import { DismissibleModule, TodayRestoreLine } from '../components/DismissibleModule';
 import TodayMatchupCard from '../components/TodayMatchupCard';
 import TodayPriorityCard from '../components/TodayPriorityCard';
@@ -619,7 +620,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). Same slot on web. */}
-      <DirectionCheckinCard leagueId={leagueId} />
+      <TradeDeadlineCard leagueId={leagueId} ideas={ideas} totalIdeas={tradeItems.length} onOpen={() => navigate('Trades', { leagueId, leagueName })} />
+
+      <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} />
 
       <View
         onLayout={(event) => {

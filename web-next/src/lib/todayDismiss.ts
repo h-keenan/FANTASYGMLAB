@@ -5,7 +5,7 @@
 import { SWIPE_COMMIT_DISTANCE, SWIPE_FLICK_MIN_DISTANCE, SWIPE_FLICK_VELOCITY, lockSwipeAxis } from "./swipeTabs.ts";
 
 /** The dismissable Today modules (the page header, footer pill, GM orb and league switcher are never in this list). */
-export const TODAY_MODULE_IDS = ["hero", "matchup", "also", "allclear", "beginner"] as const;
+export const TODAY_MODULE_IDS = ["hero", "matchup", "also", "allclear", "beginner", "deadline"] as const;
 export type TodayModuleId = (typeof TODAY_MODULE_IDS)[number];
 
 export const TODAY_DISMISS_COPY = {

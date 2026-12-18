@@ -33,10 +33,13 @@ export interface DirectionCheckinResponse {
   body?: string;
   keep_label?: string;
   dismiss_label?: string;
+  /** Real league calendar + the season moments already answered (lib/seasonMomentsView.ts seasonCalendar reads it). */
+  calendar?: unknown;
 }
 
 export interface DirectionCheckinPrompt {
   momentKey: string;
+  moment: string;
   stance: string;
   stanceLabel: string;
   headline: string;
@@ -49,11 +52,14 @@ export interface DirectionCheckinPrompt {
 /** The prompt to render, or null unless the server said show and sent everything the card needs. */
 export function directionCheckinPrompt(res: DirectionCheckinResponse | null | undefined): DirectionCheckinPrompt | null {
   if (!res || !res.ok || res.show !== true) return null;
-  if (!res.moment_key || !res.headline || !res.body || !res.stance) return null;
+  // stance may be "" at midseason: that moment asks the three-choice question even before a direction is set.
+  if (!res.moment_key || !res.headline || !res.body) return null;
+  if (!res.stance && res.moment !== "midseason") return null;
   return {
     momentKey: res.moment_key,
-    stance: res.stance,
-    stanceLabel: res.stance_label || res.stance,
+    moment: res.moment ?? "",
+    stance: res.stance ?? "",
+    stanceLabel: res.stance_label || res.stance || "",
     headline: res.headline,
     body: res.body,
     keepLabel: res.keep_label || "Still fits",
