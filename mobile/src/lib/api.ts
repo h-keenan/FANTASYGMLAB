@@ -3102,7 +3102,7 @@ export interface PlayerAvailability {
   return_note: string;
 }
 
-export type { DepthChartData, DepthChartEntry, InjuryRecordData } from './playerDepthInjury';
+export type { DepthChartData, DepthChartEntry, InjuryRecordData, InjurySeasonSnapshots, InjurySnapshotWeek } from './playerDepthInjury';
 
 export interface PlayerNewsResponse {
   ok: true;

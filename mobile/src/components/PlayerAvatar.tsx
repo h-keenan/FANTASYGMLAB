@@ -21,7 +21,7 @@ import { resolvePlayerTier, tierGlowIntensity, type TierGlowIntensity } from '..
 // avatar instead — a larger, low-opacity circle in the tier's own ring
 // color that pulses opacity, same `withRepeat`/`withTiming` technique
 // SkeletonBlock already uses. Bigger/brighter/faster for a higher tier.
-const GLOW_STYLE_BY_INTENSITY: Record<Exclude<TierGlowIntensity, null>, { spread: number; peakOpacity: number; durationMs: number }> = {
+export const GLOW_STYLE_BY_INTENSITY: Record<Exclude<TierGlowIntensity, null>, { spread: number; peakOpacity: number; durationMs: number }> = {
   strong: { spread: 7, peakOpacity: 0.55, durationMs: 900 },
   medium: { spread: 5, peakOpacity: 0.4, durationMs: 1200 },
   subtle: { spread: 3, peakOpacity: 0.28, durationMs: 1500 },

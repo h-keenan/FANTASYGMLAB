@@ -30,8 +30,11 @@ import { chromeDock } from "@/lib/sheetTabs";
 import { OverlayBack } from "@/components/OverlayBack";
 import { useOverlay } from "@/lib/useOverlay";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
-import { AvailabilityBlock, LatestNewsSection } from "@/components/PlayerQuickViewNews";
-import { DepthChartSection, InjuryHistorySection } from "@/components/PlayerDepthInjury";
+import { LatestNewsSection } from "@/components/PlayerQuickViewNews";
+import { DepthChartSection } from "@/components/PlayerDepthInjury";
+import { InjuryChip } from "@/components/InjuryChip";
+import { InjuryPanel } from "@/components/InjuryPanel";
+import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
@@ -201,6 +204,7 @@ export function PlayerQuickView({
   const [newsLoading, setNewsLoading] = useState(remote && realWorld.fetchNews);
   // Depth chart and injury history load lazily and independently too. undefined = loading, null = failed/none.
   const [depthChart, setDepthChart] = useState<DepthChartData | null | undefined>(remote && realWorld.fetchDepthChart ? undefined : null);
+  const [injuryOpen, setInjuryOpen] = useState(false);
   const [injuryRecord, setInjuryRecord] = useState<InjuryRecordData | null | undefined>(remote && realWorld.fetchInjuryHistory ? undefined : null);
   // Peek height from the content: compact header + pill row + one content line (--pqv-peek-h; CSS keeps 65dvh as the fallback).
   // Measured with the header in its compact state only (never mid-transition), re-measured when the content above the pills resizes.
@@ -363,6 +367,23 @@ export function PlayerQuickView({
     label: availability ? null : injuryLabel,
     tone: waiverInjuryDisplay(identity.injury_status).tone,
   };
+  // ONE injury chip beside the name (red / yellow) that opens ONE panel (replaces the availability block and the Injury history card).
+  const chip = injuryChipView({
+    status: availability?.status ?? identity.injury_status,
+    bodyPart: availability?.body_part ?? injuryRecord?.current?.body_part,
+    expectedReturn: injuryRecord?.ok ? injuryRecord.current_season_snapshots?.expected_return : null,
+  });
+  const injuryPanelId = "pqv-injury-panel";
+  const injuryPanel =
+    chip && !isSim && remote
+      ? injuryPanelView({
+          chip,
+          bodyPart: availability?.body_part,
+          report: availability?.report,
+          record: injuryRecord,
+          news: news?.injury_item ?? null,
+        })
+      : null;
   // Fantasy Sim: no numeric rating of any kind (the grade tile replaces the ring); the real world's score, value and ranks never show.
   const overallRating = isSim ? null : (identity.overall_rating ?? stats?.overall_rating ?? resolved?.overall_rating ?? null);
   const name = identity.name || resolved?.name || `Player ${identity.player_id}`;
@@ -426,6 +447,7 @@ export function PlayerQuickView({
             byeWeek={realWorld.showBye ? (resolved?.bye_week ?? null) : null}
             onByeThisWeek={realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false}
             unavailable={availability?.unavailable ?? false}
+            nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} controlsId={injuryPanelId} /> : null}
             overallRating={overallRating}
             overallRank={isSim ? null : identity.overall_rank}
             positionRank={isSim ? null : identity.position_rank}
@@ -450,6 +472,8 @@ export function PlayerQuickView({
             </div>
           ) : null}
 
+          {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} id={injuryPanelId} /> : null}
+
           <div className="pqv-signal-row">
             {identity.opportunity_label ? <ToneBadge label={identity.opportunity_label} color={TAG_TONE_COLOR[opportunityLabelTone(identity.opportunity_label)]} size="xs" testId="pqv-opportunity-chip" /> : null}
             {identity.tags?.length ? (
@@ -467,7 +491,7 @@ export function PlayerQuickView({
                   ),
                 )}
               </>
-            ) : injury.label ? (
+            ) : injury.label && !chip ? (
               badgeFromInjury(injury.label) ? (
                 <PlayerBadges badges={[{ kind: badgeFromInjury(injury.label)!, detail: injury.label }]} showDetail onLegend={() => setLegendOpen(true)} testId="pqv-badges" />
               ) : (
@@ -515,14 +539,12 @@ export function PlayerQuickView({
                   render: () => (
                     <>
                       {sim?.overview ?? null}
-                      {availability ? <AvailabilityBlock availability={availability} injuryItem={news?.injury_item ?? null} newsLoading={newsLoading} /> : null}
-                      {!isSim && remote && realWorld.showInjuryHistory ? <InjuryHistorySection record={injuryRecord} /> : null}
                       {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
                       {!isSim && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
                       {!loadError && remote && realWorld.showNews ? (
                         <LatestNewsSection
                           items={news ? news.items : null}
-                          hideItem={availability ? news?.injury_item ?? null : null}
+                          hideItem={injuryPanel ? news?.injury_item ?? null : null}
                           loading={newsLoading}
                           playerId={identity.player_id}
                           name={name}

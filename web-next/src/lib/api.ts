@@ -3010,7 +3010,7 @@ export interface PlayerAvailability {
   return_note: string;
 }
 
-export type { DepthChartData, DepthChartEntry, InjuryRecordData } from "@/lib/playerDepthInjury";
+export type { DepthChartData, DepthChartEntry, InjuryRecordData, InjurySeasonSnapshots, InjurySnapshotWeek } from "@/lib/playerDepthInjury";
 
 export interface PlayerNewsResponse {
   ok: boolean;

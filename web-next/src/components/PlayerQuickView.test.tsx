@@ -508,7 +508,8 @@ describe("PlayerQuickView", () => {
       expect(screen.queryByTestId("pqv-availability")).toBeNull();
       expect(screen.queryByTestId("pqv-injury-news")).toBeNull();
       expect(screen.queryByTestId("pqv-bye-pill")).toBeNull();
-      expect(screen.getByRole("img", { name: "Out" })).toBeInTheDocument(); // the sim's own status still shows
+      expect(screen.getByRole("img", { name: /Injury: Out/ })).toBeInTheDocument(); // the sim's own status still shows (static chip, no panel)
+      expect(screen.queryByTestId("injury-panel")).toBeNull();
     });
 
     it("the real Player Quick View (no overlay) is unchanged", async () => {
@@ -611,21 +612,30 @@ describe("PlayerQuickView", () => {
       speculative: false,
     };
 
-    it("shows a clean IR label, body part, no-return-date, the injury headline, and keeps bye secondary", async () => {
+    // Intentional change (coridian_, 2026-12-18): the black availability block and the separate injury headline block are
+    // replaced by ONE injury chip beside the name that opens ONE panel.
+    it("shows one IR chip beside the name; tapping it opens one panel with body part, unknown return, and the injury headline", async () => {
       vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView({ identity: irIdentity }));
       vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
       vi.mocked(api.getPlayerNews).mockResolvedValue({ ok: true, items: [injuryItem], injury_item: injuryItem });
 
       render(<PlayerQuickView identity={identity({ injury_status: "IR" })} onClose={vi.fn()} />);
 
-      const block = await screen.findByTestId("pqv-availability");
-      expect(block).toHaveTextContent("Injured Reserve");
-      expect(block).toHaveTextContent("Hamstring");
-      expect(block).toHaveTextContent("No return date reported");
-      const headline = await screen.findByTestId("pqv-injury-news");
-      expect(headline).toHaveTextContent("Latest injury report");
+      const chip = await screen.findByTestId("injury-chip");
+      await waitFor(() => expect(chip).toHaveAttribute("aria-label", "Injury: Injured reserve, Hamstring, return date unknown"));
+      expect(chip).toHaveAttribute("aria-expanded", "false");
+      expect(chip).toHaveAttribute("data-tone", "danger");
+      expect(chip).toHaveTextContent("IR | ? wks");
+      expect(screen.queryByTestId("pqv-availability")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("pqv-injury")).not.toBeInTheDocument();
+      fireEvent.click(chip);
+      expect(chip).toHaveAttribute("aria-expanded", "true");
+      const panel = await screen.findByTestId("injury-panel");
+      expect(panel).toHaveTextContent("Injured reserve");
+      expect(panel).toHaveTextContent("Hamstring");
+      expect(screen.getByTestId("injury-panel-return")).toHaveTextContent("?");
+      const headline = screen.getByTestId("injury-panel-news");
       expect(headline).toHaveTextContent("Player One placed on injured reserve");
-      expect(headline).toHaveTextContent("ESPN · 3d ago");
       expect(headline.querySelector("a")).toHaveAttribute("href", "https://example.com/ir");
       // No raw "Ir" chip, and bye is a single secondary pill (no warning badge).
       expect(screen.queryByText("Health: Ir")).not.toBeInTheDocument();
@@ -638,7 +648,8 @@ describe("PlayerQuickView", () => {
       vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
       vi.mocked(api.getPlayerNews).mockResolvedValue({ ok: true, items: [injuryItem], injury_item: injuryItem });
       render(<PlayerQuickView identity={identity({ injury_status: "IR" })} onClose={vi.fn()} />);
-      await screen.findByTestId("pqv-injury-news");
+      fireEvent.click(await screen.findByTestId("injury-chip"));
+      await screen.findByTestId("injury-panel-news");
       expect(screen.getAllByText("Player One placed on injured reserve")).toHaveLength(1);
       expect(screen.queryByText("See all news")).not.toBeInTheDocument();
     });
@@ -649,9 +660,19 @@ describe("PlayerQuickView", () => {
 
       render(<PlayerQuickView identity={identity({ injury_status: "IR" })} onClose={vi.fn()} />);
 
-      await screen.findByTestId("pqv-availability");
+      fireEvent.click(await screen.findByTestId("injury-chip"));
+      await screen.findByTestId("injury-panel");
       await screen.findByText("No recent news");
-      expect(screen.queryByTestId("pqv-injury-news")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("injury-panel-news")).not.toBeInTheDocument();
+    });
+
+    it("shows a yellow, still chip for Questionable", async () => {
+      vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView({ identity: { ...irIdentity, availability: { ...irIdentity.availability, status: "Questionable", label: "Questionable", severity: "question" as const, unavailable: false } } }));
+      vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
+      render(<PlayerQuickView identity={identity({ injury_status: "Questionable" })} onClose={vi.fn()} />);
+      const chip = await screen.findByTestId("injury-chip");
+      expect(chip).toHaveAttribute("data-tone", "warning");
+      expect(screen.queryByTestId("injury-chip-pulse")).not.toBeInTheDocument();
     });
 
     it("lists up to 3 latest items with a See all news link", async () => {
@@ -702,12 +723,12 @@ describe("PlayerQuickView", () => {
       expect(screen.queryByText("No recent news")).not.toBeInTheDocument();
     });
 
-    it("shows no availability block for a healthy player", async () => {
+    it("shows no injury chip for a healthy player", async () => {
       vi.mocked(api.getPlayerQuickView).mockResolvedValue(quickView({ identity: { ...irIdentity, availability: null } }));
       vi.mocked(api.getPlayerAwards).mockResolvedValue(awardsResult());
       render(<PlayerQuickView identity={identity()} onClose={vi.fn()} />);
       await screen.findByText("No recent news");
-      expect(screen.queryByTestId("pqv-availability")).not.toBeInTheDocument();
+      expect(screen.queryByTestId("injury-chip")).not.toBeInTheDocument();
     });
   });
 });

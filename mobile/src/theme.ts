@@ -118,6 +118,12 @@ const darkColors = {
   successMuted: 'rgba(34,197,94,0.15)',
   warning: '#f59e0b',
   warningMuted: 'rgba(245,158,11,0.14)',
+  // Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never verdicts, bars, rings or tags). Synced to web --color-injury*.
+  injury: '#ff5c63',
+  injuryMuted: 'rgba(255,92,99,0.16)',
+  injuryGlow: 'rgba(255,92,99,0.7)',
+  injuryQuestionable: '#ffd24a',
+  injuryQuestionableMuted: 'rgba(255,210,74,0.16)',
   // Colour with meaning (2026-12-04), synced to web --color-grade-* / --color-delta-* / --color-cat-*: grade = green to slate (never red);
   // delta = green up / amber down / slate flat (always arrow + signed number); category = module icon tile + header dot only.
   gradeA: '#4ade80',
@@ -226,6 +232,12 @@ const lightColors = {
   successMuted: 'rgba(10,150,60,0.22)',
   warning: '#8f4200',
   warningMuted: 'rgba(235,110,0,0.22)',
+  // Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never verdicts, bars, rings or tags). Synced to web --color-injury*.
+  injury: '#b3122a',
+  injuryMuted: 'rgba(179,18,42,0.14)',
+  injuryGlow: 'rgba(179,18,42,0.55)',
+  injuryQuestionable: '#7a5200',
+  injuryQuestionableMuted: 'rgba(160,110,0,0.2)',
   // Colour with meaning (2026-12-04), synced to web --color-grade-* / --color-delta-* / --color-cat-*: grade = green to slate (never red);
   // delta = green up / amber down / slate flat (always arrow + signed number); category = module icon tile + header dot only.
   gradeA: '#15803d',

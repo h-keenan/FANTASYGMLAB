@@ -55,6 +55,7 @@ export function PlayerHeroHeader({
   byeWeek = null,
   onByeThisWeek = false,
   unavailable = false,
+  nameAccessory,
   rookie = null,
   valueChart = null,
   ovrChart = null,
@@ -80,6 +81,8 @@ export function PlayerHeroHeader({
   onByeThisWeek?: boolean;
   /** Player is out/IR/doubtful: the bye then stays secondary (pill only). */
   unavailable?: boolean;
+  /** Beside the name (the injury chip). */
+  nameAccessory?: ReactNode;
   /** Why the Value tile is empty (server-provided), e.g. "No market value yet". */
   valueNote?: string | null;
   /** Overrides the "Value" caption (and explainer) when the number is not the real market value: Fantasy Sim passes "Trade value". */
@@ -147,9 +150,18 @@ export function PlayerHeroHeader({
         </div>
 
         <div className="pqv-hero-copy">
-          <Heading id={nameId} className="pqv-name" title={name}>
-            <PlayerName name={name} short />
-          </Heading>
+          {nameAccessory ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Heading id={nameId} className="pqv-name" title={name}>
+                <PlayerName name={name} short />
+              </Heading>
+              {nameAccessory}
+            </div>
+          ) : (
+            <Heading id={nameId} className="pqv-name" title={name}>
+              <PlayerName name={name} short />
+            </Heading>
+          )}
           <div className="pqv-meta">
             <PositionBadge position={position} />
             <span className="pqv-meta-pill">
