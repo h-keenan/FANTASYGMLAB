@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 
 import { HeroCard } from "@/components/ui/HeroCard";
@@ -92,7 +93,7 @@ export function TradeHeroCard({
       >
         <div className="flex items-stretch gap-2">
           <HeroSide label={TRADE_HUB_COPY.youSend} assets={idea.package.send} testId="trade-hero-give" />
-          <span aria-hidden="true" className="self-center text-title" style={{ color: "var(--color-text-muted)" }}>{"⇄"}</span>
+          <span aria-hidden="true" className="self-center text-title" style={{ color: "var(--color-text-muted)" }}><Icon name="swap" size="lg" /></span>
           <HeroSide label={TRADE_HUB_COPY.youGet} assets={idea.package.receive} testId="trade-hero-get" />
         </div>
         <div className="flex items-end justify-between gap-3">

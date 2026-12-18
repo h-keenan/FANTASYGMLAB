@@ -68,7 +68,7 @@ export function LeagueWarmupProgress({ leagueId, onDone }: { leagueId: string; o
                 aria-hidden="true"
                 style={{ width: 16, color: done ? "var(--color-success, currentColor)" : "var(--color-text-muted)" }}
               >
-                {done ? <Icon name="check" size="sm" /> : "•"}
+                {done ? <Icon name="check" size="sm" /> : <Icon name="dot" size="sm" />}
               </span>
               <span style={{ color: done ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>{step.label}</span>
             </li>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { PickTap } from "@/components/ui/PickTap";
 import { useEffect, useState, type ReactNode } from "react";
 
@@ -251,7 +252,7 @@ export function SimGeneratedChip({ label = SIM_GENERATED_CLASS_LABEL, onInfo, in
         }}
       >
         {label}
-        <span aria-hidden="true" className="font-black normal-case">ⓘ</span>
+        <Icon name="info" size="sm" />
       </span>
     </button>
   );

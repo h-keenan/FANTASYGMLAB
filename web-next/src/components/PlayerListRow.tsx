@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import type { CSSProperties, ReactNode } from "react";
 
 import { OvrGauge } from "@/components/OvrGauge";
@@ -246,7 +247,7 @@ export function PlayerListRow({
             aria-label="About simulated players"
             title="Simulated player: this class is generated, not real"
           >
-            <span aria-hidden="true" className="text-caption font-black leading-none">ⓘ</span>
+            <Icon name="info" size="sm" />
           </button>
         ) : null}
         {done ? (

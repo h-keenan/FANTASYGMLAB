@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState } from "react";
 
 import { api, type CareerSeason } from "@/lib/api";
@@ -47,7 +48,7 @@ function CareerSeasonCard({
           {season.age != null ? ` · Age ${season.age}` : ""}
         </h3>
         <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>
-          {expanded ? "▲" : "▼"}
+          <Icon name={expanded ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       </button>
       <Collapse open={expanded}>

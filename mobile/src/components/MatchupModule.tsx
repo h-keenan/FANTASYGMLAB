@@ -152,7 +152,10 @@ export function MatchupLiveSectionsView({ model, sections, mineName, opponentNam
             <View key={g.key} testID="matchup-game">
               <View style={styles.bigRow}>
                 <AppText style={[styles.swingNameText, { flex: 1 }]}>{g.score}</AppText>
-                <AppText style={[styles.swingLabel, { color: g.live ? colors.success : colors.textTertiary }]}>{`${g.live ? '● ' : ''}${g.clock ?? ''}`}</AppText>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  {g.live ? <Icon name="dot" size="sm" color={colors.success} /> : null}
+                  <AppText style={[styles.swingLabel, { color: g.live ? colors.success : colors.textTertiary }]}>{g.clock ?? ''}</AppText>
+                </View>
               </View>
               {g.situation ? <AppText style={styles.detail}>{g.situation}</AppText> : null}
             </View>

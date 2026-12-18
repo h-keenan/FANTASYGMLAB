@@ -87,7 +87,7 @@ export function Hero({
         </span>
         {trend ? (
           <span className="pb-1 text-sm font-extrabold" style={{ color: TONE_COLOR[trend.tone] }} data-testid="hero-trend">
-            {trend.direction === "up" ? "▲" : trend.direction === "down" ? "▼" : "–"} {trend.label}
+            {trend.direction === "up" ? <Icon name="trend-up" size="sm" /> : trend.direction === "down" ? <Icon name="trend-down" size="sm" /> : "–"} {trend.label}
           </span>
         ) : null}
         {chartPoints ? (

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Icon } from './Icon';
 import { Animated, Easing, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -166,7 +167,10 @@ export function RankChip({ rank }: { rank: number | null | undefined }) {
       accessibilityLabel={`${chip.dir === 'up' ? 'Up' : 'Down'} ${chip.by}`}
       style={{ opacity: appear, transform: [{ translateY: appear.interpolate({ inputRange: [0, 1], outputRange: [4, 0] }) }], paddingHorizontal: 5, paddingVertical: 2, borderRadius: 999, backgroundColor: colors.backgroundElevated }}
     >
-      <Animated.Text style={{ color: tone, fontSize: FS.caption, fontWeight: '800' }}>{chip.dir === 'up' ? '▲' : '▼'}{chip.by}</Animated.Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Icon name={chip.dir === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={tone} />
+        <Animated.Text style={{ color: tone, fontSize: FS.caption, fontWeight: '800' }}>{chip.by}</Animated.Text>
+      </View>
     </Animated.View>
   );
 }

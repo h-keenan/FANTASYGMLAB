@@ -64,7 +64,7 @@ function Column({ side, label, assets, mode, max, editing, addHint, onAdd, onRem
           style={[styles.add, { minHeight: assets.length ? 44 : 64 }]}
           testID={`scale-add-${side}`}
         >
-          <AppText style={styles.addPlus}>+</AppText>
+          <Icon name="plus" size="md" color={colors.accent} />
           {assets.length === 0 && addHint ? <AppText style={styles.addHint}>{addHint}</AppText> : null}
         </Pressable>
       ) : null}

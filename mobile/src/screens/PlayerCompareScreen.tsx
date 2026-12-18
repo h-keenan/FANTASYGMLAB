@@ -1,4 +1,5 @@
 import { PAGE_TITLES } from '../lib/pageCopy';
+import { Icon } from '../components/Icon';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
@@ -216,7 +217,7 @@ function CompareSlot({ label, player, onChoose, onInfo, testID }: { label: strin
         ) : (
           <>
             <View style={styles.slotPlus}>
-              <AppText style={styles.slotPlusText}>+</AppText>
+              <Icon name="plus" size="lg" color={colors.accent} />
             </View>
             <AppText style={styles.slotName}>Choose a player</AppText>
             <AppText style={styles.identityMeta}>Same position to start</AppText>

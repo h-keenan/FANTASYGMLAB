@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -118,7 +119,10 @@ export function GradeLegendButton() {
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="What the grades mean" style={styles.keyButton}>
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>ⓘ Grades</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="info" size="sm" color={colors.textTertiary} />
+          <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>Grades</AppText>
+        </View>
       </Pressable>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
     </>

@@ -237,7 +237,7 @@ function CompareSlot({
               className="inline-flex items-center justify-center text-3xl font-light"
               style={{ width: 72, height: 72, borderRadius: "50%", border: "2px dashed var(--color-border-strong)", color: "var(--color-accent)" }}
             >
-              +
+              <Icon name="plus" size="lg" />
             </span>
             <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
               Choose a player

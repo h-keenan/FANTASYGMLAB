@@ -25,6 +25,7 @@ import { percentWord } from '../lib/verdictTone';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
 import Icon from './Icon';
+import type { IconName } from '../lib/iconNames';
 
 /**
  * Two-sided, slot-by-slot lineup comparison for phones: my player card, a
@@ -128,7 +129,7 @@ export function ComparisonHeader({
 }
 
 /** Status as color AND shape: live = filled dot, upcoming = hollow ring, final = check, bye = dash, out = x. */
-const STATUS_GLYPH: Record<string, string> = { live: '●', upcoming: '○', final: '✓', bye: '–', out: '✕' };
+const STATUS_ICON: Record<string, IconName> = { live: 'dot', upcoming: 'dot-outline', final: 'check', out: 'close' };
 
 function dotColor(colors: ThemeColors, tone: ChipTone): string {
   switch (tone) {
@@ -201,12 +202,15 @@ function CompactSide({
         <PlayerName short name={card.name} style={[styles.sideName, mirror && { textAlign: 'right' }]} />
         <View style={[styles.statusRow, mirror && { flexDirection: 'row-reverse' }]}>
           {primary ? (
-            <AppText
-              style={[styles.statusText, { color: dotColor(colors, primary.tone) }]}
-              accessibilityLabel={primary.label}
-            >
-              {STATUS_GLYPH[primary.kind] ?? '●'}
-            </AppText>
+            primary.kind === 'bye' ? (
+              <AppText style={[styles.statusText, { color: dotColor(colors, primary.tone) }]} accessibilityLabel={primary.label}>
+                –
+              </AppText>
+            ) : (
+              <View accessible accessibilityLabel={primary.label}>
+                <Icon name={STATUS_ICON[primary.kind] ?? 'dot'} size="sm" color={dotColor(colors, primary.tone)} />
+              </View>
+            )
           ) : null}
           {flag ? <AppText style={[styles.statusText, { color: dotColor(colors, flag.tone) }]}>{flag.kind === 'doubtful' ? 'D' : 'Q'}</AppText> : null}
           {gameLine ? <AppText style={[styles.statusText, { fontSize: FS.caption, color: colors.textSecondary }]} testID="compact-game-line">{gameLine}</AppText> : null}
@@ -227,10 +231,13 @@ function CompactSide({
             <AppText style={[styles.sidePoints, { color: colors.textTertiary }]}>{card.bye || card.out ? '0.0' : '—'}</AppText>
           )}
           {card.projectedFinal != null ? (
-            <AppText style={[styles.statusText, { color: trendColor }]} testID="compact-proj-final">
-              {trend ? (trend.dir === 'up' ? '▲' : trend.dir === 'down' ? '▼' : '–') : ''}
-              {card.projectedFinal.toFixed(1)} proj
-            </AppText>
+            <View style={styles.statusRow} testID="compact-proj-final">
+              {trend && (trend.dir === 'up' || trend.dir === 'down') ? <Icon name={trend.dir === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={trendColor} /> : null}
+              <AppText style={[styles.statusText, { color: trendColor }]}>
+                {trend && trend.dir !== 'up' && trend.dir !== 'down' ? '–' : ''}
+                {card.projectedFinal.toFixed(1)} proj
+              </AppText>
+            </View>
           ) : head.kind === 'proj' ? (
             <AppText style={[styles.statusText, { color: colors.textTertiary }]} testID="compact-pregame-proj">{head.value?.toFixed(1)} proj</AppText>
           ) : null}
@@ -359,7 +366,7 @@ function Legend() {
     <View style={styles.legend}>
       {items.map(([kind, label, color]) => (
         <View key={label} style={styles.statusRow}>
-          <AppText style={[styles.statusText, { color }]}>{STATUS_GLYPH[kind]}</AppText>
+          {STATUS_ICON[kind] ? <Icon name={STATUS_ICON[kind]} size="sm" color={color} /> : <AppText style={[styles.statusText, { color }]}>–</AppText>}
           <AppText style={styles.statusText}>{label}</AppText>
         </View>
       ))}

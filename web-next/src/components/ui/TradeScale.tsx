@@ -70,7 +70,7 @@ function Column({
             style={{ minHeight: assets.length ? "var(--touch-target-min)" : 64, border: "1px dashed var(--color-accent)", borderRadius: "var(--radius-control)", color: "var(--color-accent)", background: "transparent" }}
             data-testid={`scale-add-${side}`}
           >
-            <span aria-hidden="true">+</span>
+            <span aria-hidden="true"><Icon name="plus" size="sm" /></span>
             {assets.length === 0 && addHint ? <span className="px-1 text-center text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>{addHint}</span> : null}
           </button>
         </div>

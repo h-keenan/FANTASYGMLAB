@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 
 import { Sheet } from "@/components/ui/Sheet";
@@ -129,7 +130,7 @@ export function GradeLegendButton() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="What the grades mean" className="inline-flex items-center justify-center gap-1 text-xs font-bold" style={{ color: "var(--color-text-muted)", minHeight: "var(--touch-target-min)", minWidth: "var(--touch-target-min)" }}>
-        <span aria-hidden="true">ⓘ</span>
+        <Icon name="info" size="sm" />
         <span>Grades</span>
       </button>
       <GradeLegendSheet open={open} onClose={() => setOpen(false)} />
