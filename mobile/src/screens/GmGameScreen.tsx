@@ -1123,6 +1123,46 @@ function GameScreen({
   const recap = flow.recaps[flow.recapIndex];
   const inSeason = (stage === 'week' || stage === 'playoffs') && !draftRecap;
   const watch = simWatchSliders(game.settings) !== null;
+  // What the stage shows when no recap, draft recap or sim-to result is up.
+  const stageBody = (
+  watch && stage === 'final' ? (
+    <SimWatchReportCard ctx={ctx} onStartGame={onStartGame} onHub={onHub} />
+  ) : stage === 'final' ? (
+    <SimFinalView ctx={ctx} onNewGame={onNewGame} onHub={onHub} />
+  ) : watch && inSeason ? (
+    <SimWatchPlayback ctx={ctx} />
+  ) : stage === 'offseason' ? (
+    <>
+      <FadeInView key={flow.tab}>
+        {flow.tab === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
+        {flow.tab === 'trades' ? <SimTradesTab ctx={ctx} seed={tradeSeed} onSeedUsed={() => setTradeSeed(null)} /> : null}
+        {flow.tab === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
+        {['team', 'trades', 'league'].includes(flow.tab) ? null : <SimGameOffseason ctx={ctx} onTrade={() => onTab('trades')} onTeam={() => onTab('team')} />}
+      </FadeInView>
+    </>
+  ) : (
+    <>
+      <FadeInView key={flow.tab}>
+        {flow.tab === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
+        {flow.tab === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
+        {flow.tab === 'players' ? (
+          <SimPlayersTab
+            ctx={ctx}
+            claims={claims}
+            setClaims={setClaims}
+            onTradeFor={(player) => {
+              if (player.owner?.team_id) setTradeSeed({ partner: player.owner.team_id, get: player.id });
+              onTab('trades');
+            }}
+          />
+        ) : null}
+        {flow.tab === 'trades' ? <SimTradesTab ctx={ctx} seed={tradeSeed} onSeedUsed={() => setTradeSeed(null)} /> : null}
+        {flow.tab === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
+        {flow.tab === 'more' ? <SimMoreTab ctx={ctx} onDeleted={onDeleted} onHub={onHub} /> : null}
+      </FadeInView>
+    </>
+  )
+  );
 
   return (
     <SimRowAccordion>
@@ -1140,43 +1180,13 @@ function GameScreen({
       ) : simToResult ? (
         <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onUndo={onSimToUndo} onGoPro={onGoPro} />
       ) : recap ? (
-        <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
-      ) : watch && stage === 'final' ? (
-        <SimWatchReportCard ctx={ctx} onStartGame={onStartGame} onHub={onHub} />
-      ) : stage === 'final' ? (
-        <SimFinalView ctx={ctx} onNewGame={onNewGame} onHub={onHub} />
-      ) : watch && inSeason ? (
-        <SimWatchPlayback ctx={ctx} />
-      ) : stage === 'offseason' ? (
         <>
-          <FadeInView key={flow.tab}>
-            {flow.tab === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
-            {flow.tab === 'trades' ? <SimTradesTab ctx={ctx} seed={tradeSeed} onSeedUsed={() => setTradeSeed(null)} /> : null}
-            {flow.tab === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
-            {['team', 'trades', 'league'].includes(flow.tab) ? null : <SimGameOffseason ctx={ctx} onTrade={() => onTab('trades')} onTeam={() => onTab('team')} />}
-          </FadeInView>
+          <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab('team'); }} />
+          {/* The story is a full-screen overlay. Whatever it does (hidden by the overlay stack, dismissed natively) the stage page stays rendered underneath, so a recap can never leave an empty body. */}
+          {stageBody}
         </>
       ) : (
-        <>
-          <FadeInView key={flow.tab}>
-            {flow.tab === 'home' ? <SimHomeTab ctx={ctx} setClaims={setClaims} onTab={onTab} /> : null}
-            {flow.tab === 'team' ? <SimTeamTab ctx={ctx} onTrade={() => onTab('trades')} /> : null}
-            {flow.tab === 'players' ? (
-              <SimPlayersTab
-                ctx={ctx}
-                claims={claims}
-                setClaims={setClaims}
-                onTradeFor={(player) => {
-                  if (player.owner?.team_id) setTradeSeed({ partner: player.owner.team_id, get: player.id });
-                  onTab('trades');
-                }}
-              />
-            ) : null}
-            {flow.tab === 'trades' ? <SimTradesTab ctx={ctx} seed={tradeSeed} onSeedUsed={() => setTradeSeed(null)} /> : null}
-            {flow.tab === 'league' ? <SimLeagueTab ctx={ctx} /> : null}
-            {flow.tab === 'more' ? <SimMoreTab ctx={ctx} onDeleted={onDeleted} onHub={onHub} /> : null}
-          </FadeInView>
-        </>
+        stageBody
       )}
     </View>
     </SimRowAccordion>

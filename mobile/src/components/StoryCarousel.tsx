@@ -67,6 +67,8 @@ export default function StoryCarousel({
 
   // THE overlay stack (lib/overlayStack.ts): one pop-up at a time. A player card opened from a page hides this
   // Modal (iOS cannot present two) and its Back returns to the same page: the page state lives here, not in the Modal.
+  // This entry is the story's ONLY one (the SheetModal below is `unmanaged`): a second, Modal-owned entry would sit under
+  // this one, count as "hidden behind a newer sheet", and dismiss the recap a moment after it appeared.
   useSyncExternalStore(overlayStack.subscribe, overlayStack.version, overlayStack.version);
   useEffect(() => {
     overlayStack.open({ id, kind: 'sheet', title, dismiss: onClose });
@@ -115,7 +117,7 @@ export default function StoryCarousel({
   const translateX = slide.interpolate({ inputRange: [0, 1], outputRange: [28 * dir, 0] });
 
   return (
-    <SheetModal visible={!hidden} transparent={false} animationType="fade" onRequestClose={() => overlayStack.back?.() ?? onClose()} statusBarTranslucent>
+    <SheetModal unmanaged visible={!hidden} transparent={false} animationType="fade" onRequestClose={() => overlayStack.back?.() ?? onClose()} statusBarTranslucent>
       <GestureDetector gesture={pullGesture}>
       <Reanimated.View
         style={[styles.root, { paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, spacing.md) }, pullStyle]}
