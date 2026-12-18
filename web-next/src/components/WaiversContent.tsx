@@ -17,6 +17,7 @@ import { api, type WaiverPlayer, type WaiverPriorityAdd, type WaiversResponse } 
 import { WaiverBoardSection, WaiverExploreTable } from "@/components/WaiverBoard";
 import { PageTitle } from "@/components/PageTitle";
 import { HeroCard } from "@/components/ui/HeroCard";
+import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from "@/lib/waiverPickView";
 import { SectionTitle, LargeTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { WAIVER_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverWhyText } from "@/lib/waiverHeroView";
@@ -634,8 +635,11 @@ export function WaiversContent({
   }, [tab, targetIds, leagueId]);
 
   const priorityAdds = data.priority_adds;
-  const topPriority = priorityAdds[0] ?? null;
-  const secondaryPriority = priorityAdds.length > 1 ? priorityAdds.slice(1) : [];
+  // The board's Best add is the page's one hero; without a board the top Priority Add is. The rest are the list.
+  const boardHeroId = data.waiver_board?.best_move?.player_id ?? null;
+  const topPriority = boardHeroId ? null : (priorityAdds[0] ?? null);
+  const secondaryPriority = priorityAdds.filter((p) => p.player_id !== topPriority?.player_id && p.player_id !== boardHeroId);
+  const [moreOpen, setMoreOpen] = useState(false);
   const visibleSecondary = filterByRecommendation(secondaryPriority, recFilter);
   const secondaryBarFractions = barFractions(visibleSecondary.map((p) => (faabIsBid(p.faab) ? p.faab!.high_bid : p.score ?? 0)));
   const sharedDrop = sharedDropCandidate(visibleSecondary);
@@ -691,6 +695,25 @@ export function WaiversContent({
     const ids = new Set(targetIds);
     return data.players.filter((p) => ids.has(p.player_id));
   }, [data.players, targetIds]);
+
+  const renderSecondary = (rows: WaiverPriorityAdd[], offset: number, lastIsEnd: boolean) =>
+    rows.map((player, i) => {
+      const index = offset + i;
+      return (
+        <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
+          <RecommendedRow
+            addNowHref={addNowHref}
+            player={player}
+            rank={index + (topPriority ? 2 : 1)}
+            barFraction={secondaryBarFractions[index] ?? 0}
+            showDivider={!(lastIsEnd && i === rows.length - 1)}
+            sharedDropId={sharedDrop?.playerId ?? null}
+            open={openRowId === player.player_id}
+            onToggle={() => setOpenRowId((id) => (id === player.player_id ? null : player.player_id))}
+          />
+        </HighlightTarget>
+      );
+    });
 
   if (notice) {
     return (
@@ -867,7 +890,7 @@ export function WaiversContent({
             <span id="priority-adds-heading" className="sr-only">
               Priority Adds
             </span>
-            {!topPriority ? (
+            {!topPriority && boardHeroId ? null : !topPriority ? (
               <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
                 {data.waiver_board && data.waiver_board.total > 0
                   ? "No Priority Add is a need right now. The board above has the moves that still help."
@@ -883,7 +906,7 @@ export function WaiversContent({
           {secondaryPriority.length > 0 ? (
             <section className="flex flex-col gap-3" aria-labelledby="more-adds-heading">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <SectionTitle id="more-adds-heading">{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                <SectionTitle id="more-adds-heading" right={topCountLabel(visibleSecondary.length) ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</span> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
               </div>
               {visibleSecondary.length === 0 ? (
                 <EmptyState title="None in this group." />
@@ -899,20 +922,26 @@ export function WaiversContent({
                       ) : null}
                     </div>
                   ) : null}
-                  {visibleSecondary.map((player, index) => (
-                    <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
-                      <RecommendedRow
-                        addNowHref={addNowHref}
-                        player={player}
-                        rank={index + 2}
-                        barFraction={secondaryBarFractions[index] ?? 0}
-                        showDivider={index < visibleSecondary.length - 1}
-                        sharedDropId={sharedDrop?.playerId ?? null}
-                        open={openRowId === player.player_id}
-                        onToggle={() => setOpenRowId((id) => (id === player.player_id ? null : player.player_id))}
-                      />
-                    </HighlightTarget>
-                  ))}
+                  {renderSecondary(visibleSecondary.slice(0, WAIVER_LIST_SHOWN), 0, visibleSecondary.length <= WAIVER_LIST_SHOWN)}
+                  {visibleSecondary.length > WAIVER_LIST_SHOWN ? (
+                    <>
+                      <Collapse open={moreOpen}>{renderSecondary(visibleSecondary.slice(WAIVER_LIST_SHOWN), WAIVER_LIST_SHOWN, true)}</Collapse>
+                      <button
+                        type="button"
+                        aria-expanded={moreOpen}
+                        onClick={() => setMoreOpen((o) => !o)}
+                        data-testid="more-adds-expand"
+                        className="flex w-full items-center justify-between text-body-sm font-semibold"
+                        style={{ minHeight: 48, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
+                      >
+                        <span>{seeAllLabel("adds on the wire", visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</span>
+                        <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
+                          {moreOpen ? null : moreCountLabel(visibleSecondary.length)}
+                          <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: moreOpen ? "rotate(90deg)" : "none" }}>{"›"}</span>
+                        </span>
+                      </button>
+                    </>
+                  ) : null}
                 </div>
               )}
             </section>
