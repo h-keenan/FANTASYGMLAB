@@ -199,7 +199,7 @@ def ownership_violations(
     warnings: list[str] = []
     if not ownership_known:
         warnings.append(
-            "League ownership data is incomplete — asset ownership could not be fully verified."
+            "League ownership data is incomplete. Asset ownership could not be fully verified."
         )
         return warnings
 
@@ -284,7 +284,7 @@ def build_counter_guidance(
     if band not in {VERDICT_COUNTER, VERDICT_FAIR, VERDICT_DECLINE}:
         return "", None
     if value_delta >= -trade_value_bands.cuts_for(deal_size).edge and band == VERDICT_FAIR:
-        return "Preference call — counter only if you want a different shape, not because value is broken.", None
+        return "Preference call: counter only if you want a different shape, not because value is broken.", None
 
     gap = abs(min(0, int(value_delta)))
     send_sorted = sorted(
@@ -872,7 +872,7 @@ def decide_offer_verdict(
     elif band == VERDICT_COUNTER:
         rationale = "Close enough to engage, but not strong enough to accept as-is."
     else:
-        rationale = "This is a preference call — either side can be right."
+        rationale = "This is a preference call: either side can be right."
 
     counter, counter_action = build_counter_guidance(
         band=band,

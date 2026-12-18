@@ -6,7 +6,8 @@
 //
 // Usage: node scripts/check_emdash_copy.mjs   (exit 1 on any violation)
 import fs from "node:fs";
-import { sourceFiles, codeLines, finish } from "./guardrails/source.mjs";
+import path from "node:path";
+import { sourceFiles, codeLines, finish, ROOT } from "./guardrails/source.mjs";
 
 // Per-line exceptions: { file, needle, why }. Keep this empty unless a string cannot change.
 const ALLOW = [
@@ -24,7 +25,9 @@ const EM = /—|&mdash;|\\u2014/;
 
 const problems = [];
 let files = 0;
-for (const { abs, rel } of sourceFiles(/\.(tsx?)$/)) {
+// Also scans the app entry file (outside mobile/src) and .js/.jsx/.mjs sources, not just .ts/.tsx.
+const extra = ["mobile/App.tsx", "mobile/index.ts"].filter((r) => fs.existsSync(path.join(ROOT, r))).map((rel) => ({ abs: path.join(ROOT, rel), rel }));
+for (const { abs, rel } of [...sourceFiles(/\.(tsx?|jsx?|mjs)$/), ...extra]) {
   files += 1;
   codeLines(fs.readFileSync(abs, "utf8")).forEach((code, i) => {
     if (!EM.test(code)) return;

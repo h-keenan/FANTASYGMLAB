@@ -120,7 +120,7 @@ def corroborate_news_with_status(
             "label": LABEL_NEWS_ONLY,
             "implied_status": "",
             "sleeper_status": structured,
-            "note": "News only — structured status not compared.",
+            "note": "News only: structured status not compared.",
             "confidence": news_signal.CONFIDENCE_SPECULATION,
         }
     if not pid:
@@ -128,7 +128,7 @@ def corroborate_news_with_status(
             "label": LABEL_NEWS_ONLY,
             "implied_status": implied,
             "sleeper_status": structured,
-            "note": "Player mapping unavailable — news is not joined to Sleeper status.",
+            "note": "Player mapping unavailable: news is not joined to Sleeper status.",
             "confidence": news_signal.CONFIDENCE_SPECULATION,
         }
 
@@ -173,7 +173,7 @@ def corroborate_news_with_status(
             "label": LABEL_CONFLICT,
             "implied_status": implied,
             "sleeper_status": structured,
-            "note": "News conflicts with current Sleeper status — Sleeper is not rewritten.",
+            "note": "News conflicts with current Sleeper status. Sleeper is not rewritten.",
             "confidence": news_signal.CONFIDENCE_OBSERVATION,
         }
 

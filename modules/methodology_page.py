@@ -50,7 +50,7 @@ FACTORS = (
     ),
     (
         "Age and career stage (18%)",
-        "A position-specific age curve, not a flat penalty — running backs decline "
+        "A position-specific age curve, not a flat penalty: running backs decline "
         "earliest and fastest, quarterbacks and tight ends hold value longest. "
         "Current points do not erase an aging curve.",
     ),
@@ -63,12 +63,12 @@ FACTORS = (
     (
         "Positional scarcity (10%)",
         "Players are compared with others at the same position, weighted by how "
-        "replaceable that position is — tight end and running back count for more "
+        "replaceable that position is: tight end and running back count for more "
         "than a raw point total would suggest; kickers count for far less.",
     ),
     (
         "Opportunity (10%)",
-        "Workload and target/touch share signals — evidence of usage, not just a "
+        "Workload and target/touch share signals: evidence of usage, not just a "
         "role label.",
     ),
     (
@@ -91,13 +91,13 @@ FACTORS = (
 #: FACTORS is (see its comment); keep in sync by hand if the underlying age
 #: curve changes.
 PRIME_WINDOW_NOTE = (
-    "Every player's age band on Player Detail — \"Enters Prime,\" \"In Prime,\" or "
-    "\"Past Prime\" — comes directly from the same age curve used in the weighting "
+    "Every player's age band on Player Detail (\"Enters Prime,\" \"In Prime,\" or "
+    "\"Past Prime\") comes directly from the same age curve used in the weighting "
     "above, not a separate projection. It marks the age range where that curve "
     "stays within 90% of its own peak for the position: roughly 23-26 for running "
     "backs, 23-29 for receivers, 24-29 for tight ends, and 25-33 for quarterbacks, "
     "matching how much longer those positions typically stay productive. It is "
-    "descriptive, not predictive — it does not forecast a specific player's "
+    "descriptive, not predictive: it does not forecast a specific player's "
     "career, only where they sit against their position's typical shape."
 )
 
@@ -132,7 +132,7 @@ LENS_NOTE = (
 
 PICKS_COPY = (
     "Draft picks are valued as future assets, not as named prospects. Round "
-    "matters most. Expected range — early, middle, or late in the round — is "
+    "matters most. Expected range (early, middle, or late in the round) is "
     "estimated from the original team's current standing, and later-year picks "
     "are treated with more uncertainty. Superflex and 2QB formats raise early-round "
     "pick value. Tight-end premium can lift early picks slightly. Larger dynasty "
@@ -151,7 +151,7 @@ RECS_BULLETS = (
     "Roster fit and positional need on your team",
     "Whether the other manager has a reason to do the deal",
     "Whether the headline players and picks look fair enough to be taken seriously",
-    "Team direction — contending versus collecting future value",
+    "Team direction: contending versus collecting future value",
     "Protected or core players that should not be shopped casually",
     "Whether current player-status evidence is strong enough to show the idea",
 )
@@ -169,7 +169,7 @@ DOES_NOT_CLAIM = (
     "It does not claim perfect accuracy, complete injury news, or up-to-the-minute reporting.",
     "It is not gambling, betting, or financial advice.",
     "It does not replace league rules, film study, or your judgment.",
-    "A ranking, a value, and a trade recommendation are related tools — not identical answers.",
+    "A ranking, a value, and a trade recommendation are related tools, not identical answers.",
 )
 
 FAQ = (

@@ -327,7 +327,7 @@ def summarize_career_resume(
     if not seasons and years_exp is not None and years_exp <= 0:
         return CareerSummary(
             experience_label="Rookie season",
-            empty_state="Rookie season — career résumé still being established.",
+            empty_state="Rookie season: career résumé still being established.",
             scoring_basis="Verified PPR finishes from available season caches",
         )
     if len(seasons) <= 1 and years_exp is not None and years_exp <= 1:
@@ -343,7 +343,7 @@ def summarize_career_resume(
             empty_state=(
                 ""
                 if best or (single and single.key_stats)
-                else "Early-career profile — résumé still being established."
+                else "Early-career profile: résumé still being established."
             ),
             scoring_basis="Verified PPR finishes from available season caches",
             milestone_labels=tuple(

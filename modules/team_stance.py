@@ -74,7 +74,7 @@ FEATURE_LABEL = "Team Situation"
 # doesn't actually have (GM Stance / Team Situation merge, 2026-09-26).
 SUPPORTING_COPY = (
     "Tell us how you see your team right now. We'll lean trade-idea language "
-    "toward that stance — and, in the mobile app, use it to shape trade and "
+    "toward that stance and, in the mobile app, use it to shape trade and "
     "lineup value adjustments too."
 )
 

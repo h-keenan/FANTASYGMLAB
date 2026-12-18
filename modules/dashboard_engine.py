@@ -333,7 +333,7 @@ def build_strategy_check_tile(
         else "This might be the year to push in instead of holding back."
     )
     note = (
-        f"You're {record_text} through {games_played} games — your roster profile says "
+        f"You're {record_text} through {games_played} games: your roster profile says "
         f"{auto_label}, not {declared_label}. {advice}"
     )
     return {

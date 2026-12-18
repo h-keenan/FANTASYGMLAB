@@ -262,7 +262,7 @@ class CanonicalRecommendationNarrative:
                 "action": "",
                 "summary": summary,
                 "context": _text(self.evidence)
-                or "General player analysis — not an active recommendation.",
+                or "General player analysis: not an active recommendation.",
                 "mode": "neutral",
             }
         return {

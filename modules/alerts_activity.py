@@ -1075,7 +1075,7 @@ def _row_from_news_event(raw: Mapping[str, Any]) -> dict[str, Any]:
         or raw.get("note")
         or ""
     )[:220]
-    if context == "News only — structured status not compared.":
+    if context in ("News only: structured status not compared.", "News only " + chr(0x2014) + " structured status not compared."):
         context = "Player status has not yet been confirmed."
     from modules import alert_presentation
 

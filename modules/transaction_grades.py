@@ -380,7 +380,7 @@ def grade_trade(
                 {
                     "lens": LENS_VALUE_NOW,
                     "label": "Value now",
-                    "note": "Current market only — not reconstructed historical prices.",
+                    "note": "Current market only: not reconstructed historical prices.",
                 }
             )
         if has_hist and has_now:

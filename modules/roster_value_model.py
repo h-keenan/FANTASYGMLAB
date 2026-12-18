@@ -940,13 +940,13 @@ def assess_needs(
             detail = f"your {ws['slot']} is {_ordinal(ws['rank'])} of {ws['of']}"
             if biggest["reasons"] and ws["pct"] < SECONDARY_RANK_PCT:
                 detail = biggest["reasons"][0]
-            headline = f"{lead}: {biggest['position']} — {detail}.{wire_clause(biggest)}"
+            headline = f"{lead}: {biggest['position']}, {detail}.{wire_clause(biggest)}"
         else:
             headline = (
-                f"No urgent need — your weakest spot is {ws['slot']} ({_ordinal(ws['rank'])} of {ws['of']}, "
+                f"No urgent need: your weakest spot is {ws['slot']} ({_ordinal(ws['rank'])} of {ws['of']}, "
                 f"no free agent adds a meaningful {biggest['position']} upgrade)."
                 if biggest["upgrade"]["ppw"] < MATERIAL_UPGRADE_PPW
-                else f"No urgent need — your weakest spot is {ws['slot']} ({_ordinal(ws['rank'])} of {ws['of']})."
+                else f"No urgent need: your weakest spot is {ws['slot']} ({_ordinal(ws['rank'])} of {ws['of']})."
             )
     return {
         "model_version": MODEL_VERSION,

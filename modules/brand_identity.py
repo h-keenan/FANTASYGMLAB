@@ -35,7 +35,7 @@ PRO_LABEL = "Pro"
 GM_ORB_LABEL = "GM"  # legacy short label; visible control uses the compact mark image
 GM_ORB_ARIA_LABEL = "Open GM menu"
 GM_ORB_HELP = (
-    f"Open GM menu — destinations including Trade Hub, Waivers, My Team, "
+    f"Open GM menu: destinations including Trade Hub, Waivers, My Team, "
     f"and more in {PRODUCT_NAME}"
 )
 GM_ORB_MARK_ASSET_KEY = "mark_compact"
