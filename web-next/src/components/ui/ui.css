@@ -714,6 +714,9 @@
 :root {
   --bar-side-inset: 12px;
   --bar-pill-bottom-gap: 8px;
+  --bar-pill-safe-overlap: 16px;
+  /* Pill bottom edge above the screen bottom: rests inside the safe-area inset (clear of the home indicator), never closer than the minimum gap. Mirrors barPillBottomOffset(). */
+  --bar-pill-offset: max(var(--bar-pill-bottom-gap), calc(env(safe-area-inset-bottom, 0px) - var(--bar-pill-safe-overlap)));
   --bar-pill-padding: 4px;
   --bar-button-min-height: 44px;
   --bar-orb-size: 56px;
@@ -898,7 +901,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   border: var(--border-width-default) solid var(--glass-border, var(--color-border));
   border-radius: 999px;
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
-  margin: 0 var(--bar-side-inset) calc(var(--bar-pill-bottom-gap) + env(safe-area-inset-bottom, 0px));
+  margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
   padding: 5px;
 }
 .bottom-tab-bar ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
@@ -985,7 +988,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 /* The floating glass pill that holds the page's primary + secondary action (phones only; md+ pages style their own). */
 @media (max-width: 767px) {
 .action-pill {
-    margin: 0 var(--bar-side-inset) var(--bar-pill-bottom-gap);
+    margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
     /* Same frosted glass as .bottom-tab-bar so the site shell and Fantasy Sim footers match. */
     background: var(--pill-glass-bg);
     -webkit-backdrop-filter: var(--pill-glass-blur);
@@ -1113,6 +1116,10 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   .bottom-tab[aria-current="page"] .bottom-tab-label { animation: none; }
 }
 .bottom-stack:has(.bottom-tab-bar) { padding-bottom: 0; }
+/* On phones the Fantasy Sim bar places itself with --bar-pill-offset too, so the stack adds no second safe-area pad. */
+@media (max-width: 767px) {
+  .bottom-stack:has(.action-pill) { padding-bottom: 0; }
+}
 
 /* ---------- StoryCarousel ---------- */
 .ui-story {

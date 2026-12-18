@@ -17,6 +17,7 @@ import PremiumLock from '../components/PremiumLock';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import BottomPill from '../components/BottomPill';
+import { barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { simHubPresets } from '../lib/simHubPresets';
 import SimActionBar from '../components/SimActionBar';
 import { SimGameHeader, SimStatusChips } from '../components/SimGameHeader';
@@ -542,7 +543,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         // Bottom stack: ONE bar (Sim to | orb | Advance), in flow inside one absolute container, so nothing overlaps or
         // clips (the content pads by its measured height).
         <View
-          style={[styles.bottomStack, { paddingBottom: Math.max(insets.bottom, spacing.sm) }]}
+          style={[styles.bottomStack, { paddingBottom: barPillBottomOffset(insets.bottom) }]}
           pointerEvents="box-none"
           onLayout={(e) => setStackHeight(Math.ceil(e.nativeEvent.layout.height))}
           testID="sim-bottom-stack"
