@@ -137,6 +137,7 @@ class GameApiCtx:
     inputs: Any
     compute: Callable[[], ContextManager[bool]]  # bounded pool: yields False when full
     sleeper_username: Callable[[dict[str, Any]], str] | None = None  # for "start from one of my leagues"
+    on_event: Callable[..., Any] | None = None  # funnel emitter injected by the service (no analytics import here)
 
 
 class LineupSlotBody(BaseModel):
@@ -700,13 +701,13 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
         if start == START_LEAGUE:
             start_from_league(em, snap, state, seed)
             commit(store, uid, row["id"], snap, state, em, checkpoint=True)
-            funnel_events.game_started(uid, row["id"])
+            funnel_events.game_started(ctx.on_event, uid, row["id"])
             row = {**row, "status": state.status}
             return {**_env(pro, state), "game": game_json(row, snap, state, pro)}
         dctx = draft.DraftContext(snap, state)
         draft.run_ai_picks(dctx, em, seed)
         commit(store, uid, row["id"], snap, state, em)
-        funnel_events.game_started(uid, row["id"])
+        funnel_events.game_started(ctx.on_event, uid, row["id"])
         row = {**row, "status": state.status}
         return {**_env(pro, state), "game": game_json(row, snap, state, pro),
                 **view.draft_view(snap, state, dctx, seed)}
@@ -1097,7 +1098,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
                     return busy()
                 recaps = advance(em, snap, state, seedof(row, state))
             pending = commit(store, uid, gid, snap, state, em, checkpoint=True, defer=True)
-            funnel_events.weeks_played(uid, gid, int(recaps[-1]["week"]), status_before, state.status, season_before)
+            funnel_events.weeks_played(ctx.on_event, uid, gid, int(recaps[-1]["week"]), status_before, state.status, season_before)
             snap = snap.view_for(state)  # the season may have ended into the offseason
             out = {**_env(pro, state), "recap": recaps[0], "also_played": recaps[1:], "replayed": False,
                    "game": game_json({**row, "status": state.status}, snap, state, pro),
@@ -1141,7 +1142,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
                 return {**_env(pro, state), **{k: result[k] for k in ("target", "weeks_played", "stopped", "from_seq", "to_seq")},
                         "summary": None, "recap": None, "game": game_json(row, snap, state, pro)}
             pending = commit(store, uid, gid, snap, state, em, checkpoint=True, defer=True)
-            funnel_events.weeks_played(uid, gid, max(first_week, int(state.week) - 1), status_before, state.status, season_before)
+            funnel_events.weeks_played(ctx.on_event, uid, gid, max(first_week, int(state.week) - 1), status_before, state.status, season_before)
             snap = snap.view_for(state)
             out = {**_env(pro, state), **result, "game": game_json({**row, "status": state.status}, snap, state, pro),
                    "achievements": _ach(store, uid, gid, snap, state, new_events=em.events, read_log=True, weeks=(first_week, max(first_week, int(state.week) - 1)))}

@@ -290,6 +290,7 @@ from modules import (
     weekly_box_scores,
     weekly_roundup,
 )
+from modules import practice_funnel_emitter
 from modules import account_acquisition
 from modules import external_ad_api
 from modules import age_profile
@@ -8658,6 +8659,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             supabase_config=auth_supabase.get_supabase_config,
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
             resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
+            on_event=practice_funnel_emitter.emit,
         ),
     )
 

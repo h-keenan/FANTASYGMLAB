@@ -157,6 +157,8 @@ class SimApiDeps:
     # function; Season Outlook shows exactly what GM Plan shows):
     # (league_id, roster_id, lens) -> row or None when odds are not ready.
     shared_odds: Callable[[str, str, str], dict[str, Any] | None] | None = None
+    # Practice-season funnel emitter (user_id, game_id, action, week, once_key); the service injects it.
+    on_event: Callable[..., Any] | None = None
     # The roster the rest of the app already resolved for this account in this
     # league ((user, league_id) -> roster_id or ""; never raises). Preferred over
     # re-matching the profile's global Sleeper username, which a second linked
@@ -231,6 +233,7 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     game_ctx = game_api.GameApiCtx(
         require_user=deps.require_user, is_pro=deps.is_pro, store_for=game_store_for,
         inputs=inputs, compute=_compute_slot, sleeper_username=deps.sleeper_username,
+        on_event=deps.on_event,
     )
     game_api.add_routes(router, game_ctx)
     game_api.add_preview_route(router, game_ctx)
