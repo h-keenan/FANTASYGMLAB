@@ -65,6 +65,7 @@ export const IDENTICAL = [
   "statusHeader.ts",
   "lineupLock.ts",
   "myTeamCompact.ts",
+  "myTeamRooms.ts",
   "connectFlow.ts",
   "yahooConnect.ts",
   "recapCard.ts",

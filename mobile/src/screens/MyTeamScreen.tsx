@@ -26,13 +26,14 @@ import ValuesCredit from '../components/ValuesCredit';
 import { buildRosterBasis } from '../lib/rosterBasis';
 import { api, type KeepersResponse, type LineupPlayer, type TeamRanking } from '../lib/api';
 import { buildRosterComposition, buildTeamAnalysisRows } from '../lib/myTeamAnalysis';
-import { buildStrengthTiles, needActionLabel, valueSplitLine } from '../lib/myTeamCompact';
-import { PositionStrength, RankBarsModule, ValueSplit } from '../components/MyTeamCompact';
+import { buildStrengthTiles, valueSplitLine } from '../lib/myTeamCompact';
+import { buildRoomStrength } from '../lib/myTeamRooms';
+import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from '../components/MyTeamCompact';
 import { RosterSection, TeamHero } from '../components/MyTeamRoster';
 import SegmentedControl from '../components/SegmentedControl';
 import { HeroEnter } from '../components/Enter';
 import { LargeTitle } from '../components/TitleKit';
-import { MY_TEAM_COPY, strengthChips, type MyTeamTab } from '../lib/myTeamView';
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
 import { toUserErrorMessage } from '../lib/errorMessages';
@@ -272,7 +273,11 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const bigNeed = needs?.biggest_need?.value ?? '';
   const needPosition = /^[A-Za-z]{1,3}$/.test(bigNeed) ? bigNeed.toUpperCase() : (needs?.weaknesses[0] ?? null);
   const hasNeed = Boolean(needs && needs.weaknesses.length > 0);
-  const needLabel = hasNeed ? needActionLabel(needPosition) ?? 'Find a waiver add' : null;
+  // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
+  const heroPrimary = needPosition && hasNeed
+    ? { label: findHelpLabel(needPosition), onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) }
+    : { label: tradeIdeasLabel(null), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) };
+  const roomBars = buildRoomStrength({ roster: bestBall ? starters : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });
 
   const flaggedStarters = bestBall ? 0 : starters.filter((p) => isActionableLineupIssue(p)).length;
   const openSlotsText = !bestBall ? openSlotsMessage(myTeamData?.open_slots) : null;
@@ -322,20 +327,24 @@ export default function MyTeamScreen({ route, navigation }: Props) {
             roster={[...rawStarters, ...rawBench]}
             need={hasNeed ? needs?.biggest_need : null}
             needPosition={needPosition}
-            chips={strengthChips(tiles)}
-            onTrade={() => navigation.navigate('Trades', { leagueId, leagueName })}
+            primary={heroPrimary}
           />
         </HeroEnter>
 
         {tab === 'roster' ? (
           <>
+            <HeroEnter scope="my-team-rooms">
+              <RoomStrength bars={roomBars} />
+            </HeroEnter>
             {rosterTabs.map((t) => (
               <RosterSection
                 key={t.key}
                 testID={`roster-group-${t.key}`}
                 title={t.key === 'starters' && !bestBall ? MY_TEAM_COPY.starters : t.label}
                 players={t.players}
-                collapsible={t.key === 'starters' && !bestBall}
+                collapsible={t.key === 'starters' ? !bestBall : t.key === 'bench'}
+                shownCount={t.key === 'bench' ? BENCH_SHOWN : STARTERS_SHOWN}
+                noun={t.key === 'bench' ? 'bench players' : 'starters'}
                 showValue={t.key === 'idp'}
                 keeperIds={keeperIds}
                 onOpen={openRow}
@@ -359,8 +368,8 @@ export default function MyTeamScreen({ route, navigation }: Props) {
             {tiles.length > 0 ? (
               <PositionStrength
                 tiles={tiles}
-                need={needPosition}
-                primary={needLabel ? { label: needLabel, onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) } : null}
+                need={null}
+                primary={hasNeed && needPosition ? { label: tradeIdeasLabel(needPosition), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) } : null}
                 needsModel={needs?.needs_model ?? null}
                 onOpenPlayer={(p) => {
                   const full = [...rawStarters, ...rawBench].find((x) => x.player_id === p.player_id);

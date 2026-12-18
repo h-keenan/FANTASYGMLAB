@@ -7,9 +7,9 @@ import { LeagueCrest } from "@/components/LeagueCrest";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { IconTile } from "@/components/ui/ExpandHeader";
 import { PhotoRow } from "@/components/ui/PhotoRow";
-import { Tag } from "@/components/ui/Tag";
+import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
-import { biggestNeedView, myTeamHeroView, rosterRowView, startersCountLabel, playersCountLabel, tradeIdeasLabel, STARTERS_SHOWN, type RosterPlayerLike, type StrengthChip, type TeamRankingLike } from "@/lib/myTeamView";
+import { biggestNeedView, myTeamHeroView, rosterRowView, playersCountLabel, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from "@/lib/myTeamView";
 
 /**
  * My Team's hero and roster sections (docs/ui-patterns.md, "My Team"): one HeroCard (crest, outlook tag, Record / Rank /
@@ -24,8 +24,7 @@ export function TeamHero({
   roster,
   need,
   needPosition,
-  chips,
-  tradeHref,
+  primary,
 }: {
   leagueId: string;
   leagueName: string;
@@ -34,8 +33,8 @@ export function TeamHero({
   roster: ReadonlyArray<{ age?: number | null }>;
   need: { value: string; note: string } | null | undefined;
   needPosition: string | null;
-  chips: StrengthChip[];
-  tradeHref: string | null;
+  /** The one hero button: "Find RB help" (waivers) with a named need, else trade ideas. */
+  primary: { label: string; href: string } | null;
 }) {
   const view = myTeamHeroView({ ranking, leagueSize, roster });
   const needView = biggestNeedView(need, needPosition);
@@ -47,8 +46,8 @@ export function TeamHero({
       leading={<LeagueCrest leagueId={leagueId} name={ranking?.team_name || leagueName} avatarUrl={ranking?.avatar_url} size={48} />}
       tag={view.tag ?? undefined}
       stats={view.tiles.map((t) => ({ value: t.value, label: t.label }))}
-      primaryLabel={tradeHref ? tradeIdeasLabel(needView ? needPosition : null) : undefined}
-      primaryHref={tradeHref ?? undefined}
+      primaryLabel={primary?.label}
+      primaryHref={primary?.href}
     >
       {needView ? (
         <div className="flex items-start gap-3 p-3" data-testid="hero-need" style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-warning) 12%, transparent)" }}>
@@ -59,24 +58,22 @@ export function TeamHero({
           </div>
         </div>
       ) : null}
-      {chips.length > 0 ? (
-        <div className="flex flex-wrap gap-2" data-testid="hero-chips">
-          {chips.map((chip) => (
-            <Tag key={chip.key} label={chip.label} tone={chip.tone} />
-          ))}
-        </div>
-      ) : null}
     </HeroCard>
   );
 }
 
-/** A glass list of PhotoRows under a SectionTitle; `collapsible` shows the first few and expands on tap of the count. */
+/**
+ * A glass list of PhotoRows under a SectionTitle. `collapsible` shows the top `shownCount` rows and a "See all N ..." row
+ * expands the rest in place (shared Collapse: height + opacity on --ease-out, instant under Reduce Motion).
+ */
 export function RosterSection({
   title,
   players,
   keeperIds,
   highlightPlayerId,
   collapsible = false,
+  shownCount = 3,
+  noun = "starters",
   showValue = false,
   onOpen,
   notes,
@@ -87,51 +84,65 @@ export function RosterSection({
   keeperIds?: ReadonlySet<string>;
   highlightPlayerId?: string;
   collapsible?: boolean;
+  /** How many rows show while collapsed. */
+  shownCount?: number;
+  noun?: "starters" | "bench players";
   /** Rows without an overall rating (IDP) show the model value instead. */
   showValue?: boolean;
   onOpen: (player: RosterPlayerLike) => void;
   notes?: ReactNode;
   testId: string;
 }) {
-  const hiddenHighlight = collapsible && highlightPlayerId ? players.findIndex((p) => p.player_id === highlightPlayerId) >= STARTERS_SHOWN : false;
+  const hiddenHighlight = collapsible && highlightPlayerId ? players.findIndex((p) => p.player_id === highlightPlayerId) >= shownCount : false;
   const [open, setOpen] = useState(hiddenHighlight);
-  const label = collapsible ? startersCountLabel(players.length, open) : playersCountLabel(players.length);
-  const shown = collapsible && !open ? players.slice(0, STARTERS_SHOWN) : players;
+  const label = collapsible ? topCountLabel(players.length, shownCount) : playersCountLabel(players.length);
+  const canExpand = collapsible && players.length > shownCount;
+  const head = canExpand ? players.slice(0, shownCount) : players;
+  const rest = canExpand ? players.slice(shownCount) : [];
+  const renderRow = (player: RosterPlayerLike, last: boolean) => {
+    const row = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
+    const isDefense = (player.position ?? "").toUpperCase() === "DEF";
+    return (
+      <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
+        <PhotoRow
+          title={row.title}
+          sub={row.sub}
+          photo={{ playerId: isDefense ? null : player.player_id, name: player.name || "Player", position: player.position, team: player.team, tier: player.tier }}
+          trailingValue={row.trailingValue}
+          trailingLabel={row.trailingLabel}
+          trailingTag={row.trailingTag ?? undefined}
+          onPress={isDefense ? undefined : () => onOpen(player)}
+          last={last}
+        />
+      </HighlightTarget>
+    );
+  };
+  const expandLabel = seeAllLabel(noun, players.length, shownCount, open);
   return (
     <section className="flex flex-col gap-2" data-testid={testId} aria-label={title}>
-      <SectionTitle
-        right={
-          label && collapsible ? (
-            <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="text-body-sm font-semibold" style={{ color: "var(--color-accent)", background: "none", border: "none", cursor: "pointer", minHeight: 44 }}>
-              {label}
-            </button>
-          ) : label ? (
-            <span className="text-body-sm font-semibold" style={{ color: "var(--color-accent)" }}>{label}</span>
-          ) : null
-        }
-      >
-        {title}
-      </SectionTitle>
+      <SectionTitle right={label ? <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${players.length}` : label}</span> : null}>{title}</SectionTitle>
       {notes}
-      <div className="glass-surface flex flex-col px-3">
-        {shown.map((player, i) => {
-          const row = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
-          const isDefense = (player.position ?? "").toUpperCase() === "DEF";
-          return (
-            <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
-              <PhotoRow
-                title={row.title}
-                sub={row.sub}
-                photo={{ playerId: isDefense ? null : player.player_id, name: player.name || "Player", position: player.position, team: player.team, tier: player.tier }}
-                trailingValue={row.trailingValue}
-                trailingLabel={row.trailingLabel}
-                trailingTag={row.trailingTag ?? undefined}
-                onPress={isDefense ? undefined : () => onOpen(player)}
-                last={i === shown.length - 1}
-              />
-            </HighlightTarget>
-          );
-        })}
+      <div className="glass-surface enter-list flex flex-col px-3">
+        {head.map((player, i) => renderRow(player, !canExpand && i === head.length - 1))}
+        {canExpand ? (
+          <>
+            <Collapse open={open}>{rest.map((player) => renderRow(player, false))}</Collapse>
+            <button
+              type="button"
+              aria-expanded={open}
+              onClick={() => setOpen(!open)}
+              data-testid={`${testId}-expand`}
+              className="flex w-full items-center justify-between text-body-sm font-semibold"
+              style={{ minHeight: 48, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
+            >
+              <span>{expandLabel}</span>
+              <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
+                {open ? null : label}
+                <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+              </span>
+            </button>
+          </>
+        ) : null}
       </div>
     </section>
   );

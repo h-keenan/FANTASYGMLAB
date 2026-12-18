@@ -27,8 +27,10 @@ export const MY_TEAM_COPY = {
 
 export type MyTeamTab = "roster" | "needs";
 
-/** How many starters show before the count link expands the rest. */
-export const STARTERS_SHOWN = 5;
+/** How many starters show before the "See all" row expands the rest. */
+export const STARTERS_SHOWN = 3;
+/** How many bench players show before the "See all" row expands the rest. */
+export const BENCH_SHOWN = 3;
 
 export interface TeamRankingLike {
   team_name?: string | null;
@@ -142,7 +144,12 @@ export function biggestNeedView(need: { value: string; note: string } | null | u
   return { title: `${MY_TEAM_COPY.biggestNeed}: ${subject}`, note: need.note?.trim() || null };
 }
 
-/** The primary hero button: "See trade ideas for RB". */
+/** The primary hero button when the team has a named need: "Find RB help" (goes to the waivers board). */
+export function findHelpLabel(position: string): string {
+  return `Find ${position} help`;
+}
+
+/** The hero button without a named need: "See trade ideas for RB". */
 export function tradeIdeasLabel(position: string | null): string {
   return position ? `See trade ideas for ${position}` : "See trade ideas";
 }
@@ -195,10 +202,15 @@ export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; val
   };
 }
 
-/** "5 of 9 shown" while collapsed with more to show; "All 9 shown" once open; null when nothing is hidden. */
-export function startersCountLabel(total: number, open: boolean): string | null {
-  if (total <= STARTERS_SHOWN) return null;
-  return open ? `All ${total} shown` : `${STARTERS_SHOWN} of ${total} shown`;
+/** Section header count while a list is collapsed: "top 3 of 10"; null when nothing is hidden. */
+export function topCountLabel(total: number, shown: number): string | null {
+  return total > shown ? `top ${shown} of ${total}` : null;
+}
+
+/** The expand row: "See all 10 starters" / "See all 18 bench players" while closed, "Show fewer" once open; null when nothing is hidden. */
+export function seeAllLabel(noun: "starters" | "bench players", total: number, shown: number, open: boolean): string | null {
+  if (total <= shown) return null;
+  return open ? "Show fewer" : `See all ${total} ${noun}`;
 }
 
 /** "2 players" / "1 player". */

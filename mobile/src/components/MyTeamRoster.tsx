@@ -8,10 +8,10 @@ import HeroCard from './HeroCard';
 import LeagueCrest from './LeagueCrest';
 import PhotoRow from './PhotoRow';
 import PressableScale from './PressableScale';
-import Tag from './Tag';
+import { Collapse } from './Presence';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterRowView, startersCountLabel, tradeIdeasLabel, STARTERS_SHOWN, type RosterPlayerLike, type StrengthChip, type TeamRankingLike } from '../lib/myTeamView';
+import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterRowView, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from '../lib/myTeamView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -27,8 +27,7 @@ export function TeamHero({
   roster,
   need,
   needPosition,
-  chips,
-  onTrade,
+  primary,
 }: {
   leagueId: string;
   leagueName: string;
@@ -37,8 +36,8 @@ export function TeamHero({
   roster: readonly { age?: number | null }[];
   need: { value: string; note: string } | null | undefined;
   needPosition: string | null;
-  chips: StrengthChip[];
-  onTrade: (() => void) | null;
+  /** The one hero button: "Find RB help" (waivers) with a named need, else trade ideas. */
+  primary: { label: string; onPress: () => void } | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -52,8 +51,8 @@ export function TeamHero({
       leading={<LeagueCrest leagueId={leagueId} name={ranking?.team_name || leagueName} avatarUrl={ranking?.avatar_url} size={48} />}
       tag={view.tag ?? undefined}
       stats={view.tiles.map((t) => ({ value: t.value, label: t.label }))}
-      primaryLabel={onTrade ? tradeIdeasLabel(needView ? needPosition : null) : undefined}
-      onPrimary={onTrade ?? undefined}
+      primaryLabel={primary?.label}
+      onPrimary={primary?.onPress}
     >
       {needView ? (
         <View style={styles.need} testID="hero-need">
@@ -64,23 +63,21 @@ export function TeamHero({
           </View>
         </View>
       ) : null}
-      {chips.length > 0 ? (
-        <View style={styles.chips} testID="hero-chips">
-          {chips.map((chip) => (
-            <Tag key={chip.key} label={chip.label} tone={chip.tone} />
-          ))}
-        </View>
-      ) : null}
     </HeroCard>
   );
 }
 
-/** A glass list of PhotoRows under a SectionTitle; `collapsible` shows the first few and expands on tap of the count. */
+/**
+ * A glass list of PhotoRows under a SectionTitle. `collapsible` shows the top `shownCount` rows and a "See all N ..." row
+ * expands the rest in place (shared Collapse, which respects Reduce Motion). Twin of web RosterSection.
+ */
 export function RosterSection({
   title,
   players,
   keeperIds,
   collapsible = false,
+  shownCount = 3,
+  noun = 'starters',
   showValue = false,
   onOpen,
   notes,
@@ -90,6 +87,9 @@ export function RosterSection({
   players: readonly RosterPlayerLike[];
   keeperIds?: ReadonlySet<string>;
   collapsible?: boolean;
+  /** How many rows show while collapsed. */
+  shownCount?: number;
+  noun?: 'starters' | 'bench players';
   /** Rows without an overall rating (IDP) show the model value instead. */
   showValue?: boolean;
   onOpen: (player: RosterPlayerLike) => void;
@@ -99,42 +99,49 @@ export function RosterSection({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
-  const label = collapsible ? startersCountLabel(players.length, open) : playersCountLabel(players.length);
-  const shown = collapsible && !open ? players.slice(0, STARTERS_SHOWN) : players;
+  const label = collapsible ? topCountLabel(players.length, shownCount) : playersCountLabel(players.length);
+  const canExpand = collapsible && players.length > shownCount;
+  const head = canExpand ? players.slice(0, shownCount) : players;
+  const rest = canExpand ? players.slice(shownCount) : [];
+  const renderRow = (player: RosterPlayerLike, last: boolean) => {
+    const row = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
+    const isDefense = (player.position ?? '').toUpperCase() === 'DEF';
+    return (
+      <PhotoRow
+        key={player.player_id}
+        title={row.title}
+        sub={row.sub}
+        photo={{ playerId: isDefense ? null : player.player_id, name: player.name || 'Player', position: player.position, team: player.team, tier: player.tier }}
+        trailingValue={row.trailingValue}
+        trailingLabel={row.trailingLabel}
+        trailingTag={row.trailingTag ?? undefined}
+        onPress={isDefense ? undefined : () => onOpen(player)}
+        last={last}
+      />
+    );
+  };
   return (
     <View style={styles.section} testID={testID}>
-      <SectionTitle
-        right={
-          label && collapsible ? (
-            <PressableScale onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} style={styles.countButton}>
-              <AppText style={styles.count}>{label}</AppText>
-            </PressableScale>
-          ) : label ? (
-            <AppText style={styles.count}>{label}</AppText>
-          ) : null
-        }
-      >
-        {title}
-      </SectionTitle>
+      <SectionTitle right={label ? <AppText style={styles.count}>{open && canExpand ? `all ${players.length}` : label}</AppText> : null}>{title}</SectionTitle>
       {notes}
       <GlassCard padding="sm">
-        {shown.map((player, i) => {
-          const row = rosterRowView(player, { keeper: keeperIds?.has(player.player_id), valueFallback: showValue });
-          const isDefense = (player.position ?? '').toUpperCase() === 'DEF';
-          return (
-            <PhotoRow
-              key={player.player_id}
-              title={row.title}
-              sub={row.sub}
-              photo={{ playerId: isDefense ? null : player.player_id, name: player.name || 'Player', position: player.position, team: player.team, tier: player.tier }}
-              trailingValue={row.trailingValue}
-              trailingLabel={row.trailingLabel}
-              trailingTag={row.trailingTag ?? undefined}
-              onPress={isDefense ? undefined : () => onOpen(player)}
-              last={i === shown.length - 1}
-            />
-          );
-        })}
+        {head.map((player, i) => renderRow(player, !canExpand && i === head.length - 1))}
+        {canExpand ? (
+          <>
+            <Collapse open={open}>{rest.map((player) => renderRow(player, false))}</Collapse>
+            <PressableScale
+              onPress={() => setOpen(!open)}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: open }}
+              accessibilityLabel={seeAllLabel(noun, players.length, shownCount, open) ?? undefined}
+              style={styles.expandRow}
+              testID={`${testID}-expand`}
+            >
+              <AppText style={styles.expandLabel}>{seeAllLabel(noun, players.length, shownCount, open)}</AppText>
+              <AppText style={styles.expandCount}>{open ? '\u203A' : `${label}  \u203A`}</AppText>
+            </PressableScale>
+          </>
+        ) : null}
       </GlassCard>
     </View>
   );
@@ -146,9 +153,10 @@ function createStyles(colors: ThemeColors) {
     needText: { flex: 1, minWidth: 0 },
     needTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     needNote: { fontSize: FS.bodySm, color: colors.textSecondary },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     section: { gap: spacing.sm },
-    count: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
-    countButton: { minHeight: 44, justifyContent: 'center' },
+    count: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    expandRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    expandLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
+    expandCount: { fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }
