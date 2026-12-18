@@ -104,6 +104,56 @@ describe("edgeExplanation (position edges)", () => {
   });
 });
 
+describe("edgeExplanation (slot-based edges)", () => {
+  const item = (position: string, value: number, mine: number, theirs: number, extra: Record<string, unknown> = {}) => ({
+    position,
+    my_points: 0,
+    opponent_points: 0,
+    edge: value,
+    my_count: mine,
+    opponent_count: theirs,
+    unmodeled: 0,
+    ...extra,
+  });
+
+  it("never calls a position a problem when starter counts differ (RB 4 v 2, WR 3 v 5)", () => {
+    // Server shape: unequal positions folded into one flex block.
+    const fromServer = [
+      item("QB", 2.1, 1, 1, { matched: true, slot_group: "fixed" }),
+      item("TE", 0.2, 1, 1, { matched: true, slot_group: "fixed" }),
+      item("FLEX", 8.6, 7, 7, { matched: true, slot_group: "flex" }),
+    ];
+    const text = edgeExplanation(fromServer) ?? "";
+    expect(text).not.toMatch(/WR/);
+    expect(text).not.toMatch(/problem/);
+    expect(text).toBe("Your QB (+2.1) gives you an edge. Flex: you +8.6.");
+    // Older servers: raw per-position items with unequal counts are folded, not called out.
+    const legacy = [item("RB", 23.4, 4, 2), item("QB", 2.1, 1, 1), item("TE", 0.1, 1, 1), item("WR", -14.8, 3, 5)];
+    const legacyText = edgeExplanation(legacy) ?? "";
+    expect(legacyText).not.toMatch(/WR/);
+    expect(legacyText).not.toMatch(/problem/);
+    expect(legacyText).toBe("Your QB (+2.1) gives you an edge. Flex: you +8.6.");
+  });
+
+  it("says plainly when you trail in flex, positive tone", () => {
+    expect(edgeExplanation([item("RB", 1.5, 2, 2, { matched: true, slot_group: "fixed" }), item("FLEX", -4.25, 3, 3, { matched: true, slot_group: "flex" })])).toBe(
+      "Your RBs (+1.5) give you an edge. Flex: you trail by 4.3.",
+    );
+  });
+
+  it("handles equal counts, a one-sided empty slot, and SUPER_FLEX blocks", () => {
+    expect(edgeExplanation([item("WR", 5, 3, 3)])).toBe("Your WRs (+5.0) give you an edge, and no position trails by more than a point.");
+    // One-sided empty fixed slot stays a matched like-for-like comparison.
+    expect(edgeExplanation([item("TE", 10, 1, 0, { matched: true, slot_group: "fixed" })])).toBe(
+      "Your TE (+10.0) gives you an edge, and no position trails by more than a point.",
+    );
+    expect(edgeExplanation([item("QB", 0.2, 1, 1, { matched: true, slot_group: "fixed" }), item("FLEX", 0.4, 2, 2, { matched: true, slot_group: "flex", flex_mix: [{ position: "QB", my_count: 1, opponent_count: 0 }] })])).toBe(
+      "Fixed positions are level. Flex is level.",
+    );
+    expect(edgeExplanation([item("FLEX", 6, 2, 2, { matched: true, slot_group: "flex" })])).toBe("Flex: you +6.0.");
+  });
+});
+
 describe("matchupVerdict", () => {
   const odds = (probability: number) => ({
     available: true,

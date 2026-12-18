@@ -144,14 +144,34 @@ export function imputedCaveat(odds: { available?: boolean; imputed_starters?: { 
 }
 
 /** "QB 1 v 1 · RB 2 v 2" for the position edges, plus how many starters had no usable number; null with no edges. */
-export function edgeCountsLine(edges: ReadonlyArray<{ position: string; my_count?: number | null; opponent_count?: number | null; unmodeled?: number | null }> | null | undefined): string | null {
-  const parts = (edges ?? [])
-    .filter((e) => typeof e.my_count === "number" && typeof e.opponent_count === "number")
-    .map((e) => `${e.position} ${e.my_count} v ${e.opponent_count}`);
+export function edgeCountsLine(
+  edges: ReadonlyArray<{
+    position: string;
+    my_count?: number | null;
+    opponent_count?: number | null;
+    unmodeled?: number | null;
+    matched?: boolean | null;
+    slot_group?: string | null;
+    flex_mix?: ReadonlyArray<{ position: string; my_count: number; opponent_count: number }> | null;
+  }> | null | undefined,
+): string | null {
+  const list = edges ?? [];
+  const counted = list.filter((e) => typeof e.my_count === "number" && typeof e.opponent_count === "number");
+  const parts = counted.map((e) => `${e.position} ${e.my_count} v ${e.opponent_count}`);
   if (parts.length === 0) return null;
-  const unmodeled = (edges ?? []).reduce((sum, e) => sum + (typeof e.unmodeled === "number" ? e.unmodeled : 0), 0);
+  // Positions started in unequal numbers are compared as one flex block, never as an edge: say so plainly.
+  const folded: string[] = [];
+  for (const e of counted) {
+    if (e.slot_group === "flex") {
+      for (const m of e.flex_mix ?? []) if (m.my_count !== m.opponent_count) folded.push(`${m.position} ${m.my_count} v ${m.opponent_count}`);
+    } else if (e.matched === false) {
+      folded.push(`${e.position} ${e.my_count} v ${e.opponent_count}`);
+    }
+  }
+  const note = folded.length ? ` · Compared as flex: ${folded.join(", ")}` : "";
+  const unmodeled = list.reduce((sum, e) => sum + (typeof e.unmodeled === "number" ? e.unmodeled : 0), 0);
   const tail = unmodeled > 0 ? ` · ${unmodeled} ${unmodeled === 1 ? "starter has" : "starters have"} no projection and ${unmodeled === 1 ? "adds" : "add"} nothing` : "";
-  return `Starters compared: ${parts.join(" · ")}${tail}`;
+  return `Starters compared: ${parts.join(" · ")}${note}${tail}`;
 }
 
 /** What each lineup was ranked on ("weekly projection"); one phrase when both sides match, both when they differ; null with no label. */

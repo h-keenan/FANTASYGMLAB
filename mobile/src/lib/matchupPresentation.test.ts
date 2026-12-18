@@ -38,6 +38,49 @@ test('edgeExplanation is built from the real position edges', () => {
   assert.equal(edgeExplanation([]), null);
 });
 
+const slotEdge = (position: string, value: number, mine: number, theirs: number, extra: Record<string, unknown> = {}) => ({
+  position,
+  my_points: 0,
+  opponent_points: 0,
+  edge: value,
+  my_count: mine,
+  opponent_count: theirs,
+  unmodeled: 0,
+  ...extra,
+});
+
+test('edgeExplanation never calls a position a problem when starter counts differ (RB 4 v 2, WR 3 v 5)', () => {
+  const fromServer = [
+    slotEdge('QB', 2.1, 1, 1, { matched: true, slot_group: 'fixed' }),
+    slotEdge('TE', 0.2, 1, 1, { matched: true, slot_group: 'fixed' }),
+    slotEdge('FLEX', 8.6, 7, 7, { matched: true, slot_group: 'flex' }),
+  ];
+  const text = edgeExplanation(fromServer as never) ?? '';
+  assert.doesNotMatch(text, /WR|problem/);
+  assert.equal(text, 'Your QB (+2.1) gives you an edge. Flex: you +8.6.');
+  const legacy = [slotEdge('RB', 23.4, 4, 2), slotEdge('QB', 2.1, 1, 1), slotEdge('TE', 0.1, 1, 1), slotEdge('WR', -14.8, 3, 5)];
+  const legacyText = edgeExplanation(legacy as never) ?? '';
+  assert.doesNotMatch(legacyText, /WR|problem/);
+  assert.equal(legacyText, 'Your QB (+2.1) gives you an edge. Flex: you +8.6.');
+});
+
+test('edgeExplanation: flex trail, equal counts, one-sided empty slot, flex-only', () => {
+  assert.equal(
+    edgeExplanation([slotEdge('RB', 1.5, 2, 2, { matched: true, slot_group: 'fixed' }), slotEdge('FLEX', -4.25, 3, 3, { matched: true, slot_group: 'flex' })] as never),
+    'Your RBs (+1.5) give you an edge. Flex: you trail by 4.3.',
+  );
+  assert.equal(edgeExplanation([slotEdge('WR', 5, 3, 3)] as never), 'Your WRs (+5.0) give you an edge, and no position trails by more than a point.');
+  assert.equal(
+    edgeExplanation([slotEdge('TE', 10, 1, 0, { matched: true, slot_group: 'fixed' })] as never),
+    'Your TE (+10.0) gives you an edge, and no position trails by more than a point.',
+  );
+  assert.equal(
+    edgeExplanation([slotEdge('QB', 0.2, 1, 1, { matched: true, slot_group: 'fixed' }), slotEdge('FLEX', 0.4, 2, 2, { matched: true, slot_group: 'flex' })] as never),
+    'Fixed positions are level. Flex is level.',
+  );
+  assert.equal(edgeExplanation([slotEdge('FLEX', 6, 2, 2, { matched: true, slot_group: 'flex' })] as never), 'Flex: you +6.0.');
+});
+
 test('matchupVerdict follows the win probability', () => {
   const base = { game_state: 'pregame', real_comparison: null } as never;
   const favored = { ...(base as object), win_probability: { available: true, probability: 0.64 } } as never;

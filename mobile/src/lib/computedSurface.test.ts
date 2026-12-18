@@ -124,6 +124,15 @@ describe("matchup honesty", () => {
     expect(edgeCountsLine(undefined)).toBeNull();
   });
 
+  it("notes positions folded into flex when starter counts differ", () => {
+    const edges = [
+      { position: "QB", my_count: 1, opponent_count: 1, unmodeled: 0, matched: true, slot_group: "fixed" },
+      { position: "FLEX", my_count: 7, opponent_count: 7, unmodeled: 0, matched: true, slot_group: "flex", flex_mix: [{ position: "RB", my_count: 4, opponent_count: 2 }, { position: "WR", my_count: 3, opponent_count: 5 }] },
+    ];
+    expect(edgeCountsLine(edges)).toBe("Starters compared: QB 1 v 1 · FLEX 7 v 7 · Compared as flex: RB 4 v 2, WR 3 v 5");
+    expect(edgeCountsLine([{ position: "RB", my_count: 4, opponent_count: 2, unmodeled: 0, matched: false }])).toBe("Starters compared: RB 4 v 2 · Compared as flex: RB 4 v 2");
+  });
+
   it("says what lineups were ranked on, once when both match", () => {
     expect(lineupBasisLine({ lineup_basis_label: "weekly projections" }, { lineup_basis_label: "weekly projections" })).toBe("Lineups ranked on: weekly projections");
     expect(lineupBasisLine({ lineup_basis_label: "a" }, { lineup_basis_label: "b" })).toBe("Lineups ranked on: you a, opponent b");

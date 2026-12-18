@@ -17662,40 +17662,97 @@ _SLOT_ELIGIBLE_POSITIONS: dict[str, set[str]] = {
 }
 
 
-def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Per-position expected-points edge between two lineups.
+_FIXED_EDGE_SLOTS = frozenset({"QB", "RB", "WR", "TE", "K", "DEF", "DL", "LB", "DB"})
+FLEX_EDGE_POSITION = "FLEX"
 
-    Each starter counts at his real position, not his lineup slot (a FLEX
-    RB adds to RB), and contributes modules.matchup_win_probability.
+
+def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Slot-based expected-points edges between two lineups.
+
+    Comparing by the position of whoever starts skews the result when one
+    team fills its flex slots with RBs and the other with WRs (RB 4 v 2 and
+    WR 3 v 5 says nothing about strength). So starters are grouped by lineup
+    slot instead:
+
+    - A fixed slot (QB, RB, WR, TE, K, DEF, DL, LB, DB) is compared like for
+      like per position. Both teams share the league's slot structure, so an
+      empty fixed slot on one side is a real zero and still a matched
+      comparison.
+    - Every other slot (FLEX, SUPER_FLEX, WR/RB, REC_FLEX, IDP_FLEX, ...) goes
+      into one combined FLEX block that is compared as a single total.
+    - A starter with no slot label is grouped by his position; if the two
+      teams start a different number there it is not a like-for-like
+      comparison, so those starters fold into the FLEX block instead.
+
+    Each starter contributes modules.matchup_win_probability.
     starter_expected_points: his real score once his game has started, this
-    week's projection before that. That is the same per-player figure the
-    win probability sums. A starter with no usable number is counted in
-    `unmodeled`, never as a guessed 0. Sorted strongest edge for you first.
+    week's projection before that. A starter with no usable number is counted
+    in `unmodeled`, never as a guessed 0. Sorted strongest edge for you first.
+
+    Items keep the original keys (position, my_points, opponent_points, edge,
+    my_count, opponent_count, unmodeled) and add `matched` and `slot_group`
+    ("fixed" or "flex"). The FLEX item also carries `flex_mix`: each position's
+    count on both sides inside the block, so a client can say plainly when
+    the mix differs ("RB 4 v 2").
     """
 
-    totals: dict[str, dict[str, Any]] = {}
+    def blank() -> dict[str, Any]:
+        return {
+            "my_points": 0.0,
+            "opponent_points": 0.0,
+            "my_count": 0,
+            "opponent_count": 0,
+            "unmodeled": 0,
+            "slotted": False,
+            "starters": [],
+        }
 
-    def add(starters: list[dict[str, Any]], points_key: str, count_key: str) -> None:
+    fixed: dict[str, dict[str, Any]] = {}
+    flex_starters: list[tuple[str, dict[str, Any]]] = []
+
+    for side, starters in (("my", my_starters), ("opponent", opponent_starters)):
         for starter in starters:
             position = str(starter.get("position") or "").strip().upper()
-            if not position:
+            slot = str(starter.get("slot") or "").strip().upper()
+            if slot and slot not in _FIXED_EDGE_SLOTS:
+                if position:
+                    flex_starters.append((side, starter))
                 continue
-            bucket = totals.setdefault(
-                position,
-                {"my_points": 0.0, "opponent_points": 0.0, "my_count": 0, "opponent_count": 0, "unmodeled": 0},
-            )
-            bucket[count_key] += 1
-            points = matchup_win_probability.starter_expected_points(starter)
-            if points is None:
-                bucket["unmodeled"] += 1
+            key = slot or position
+            if not key:
                 continue
-            bucket[points_key] += points
+            bucket = fixed.setdefault(key, blank())
+            bucket["slotted"] = bucket["slotted"] or bool(slot)
+            bucket["starters"].append((side, starter))
 
-    add(my_starters, "my_points", "my_count")
-    add(opponent_starters, "opponent_points", "opponent_count")
+    # An unslotted position only counts as like-for-like when both teams start
+    # the same number there; otherwise its starters join the flex block.
+    for key in list(fixed):
+        bucket = fixed[key]
+        if bucket["slotted"]:
+            continue
+        mine = sum(1 for side, _ in bucket["starters"] if side == "my")
+        theirs = len(bucket["starters"]) - mine
+        if mine != theirs:
+            flex_starters.extend(bucket["starters"])
+            del fixed[key]
 
-    edges = [
-        {
+    def tally(bucket: dict[str, Any], side: str, starter: dict[str, Any]) -> None:
+        bucket[f"{side}_count"] += 1
+        points = matchup_win_probability.starter_expected_points(starter)
+        if points is None:
+            bucket["unmodeled"] += 1
+            return
+        bucket[f"{side}_points"] += points
+
+    edges: list[dict[str, Any]] = []
+
+    def emit(position: str, bucket: dict[str, Any], slot_group: str) -> None:
+        # A group where no starter on either side is modeled has no real
+        # number to compare, only two zeros.
+        if bucket["unmodeled"] >= bucket["my_count"] + bucket["opponent_count"]:
+            return
+        item: dict[str, Any] = {
             "position": position,
             "my_points": round(bucket["my_points"], 1),
             "opponent_points": round(bucket["opponent_points"], 1),
@@ -17703,12 +17760,29 @@ def _position_edges(my_starters: list[dict[str, Any]], opponent_starters: list[d
             "my_count": bucket["my_count"],
             "opponent_count": bucket["opponent_count"],
             "unmodeled": bucket["unmodeled"],
+            "matched": True,
+            "slot_group": slot_group,
         }
-        for position, bucket in totals.items()
-        # A position where no starter on either side is modeled has no real
-        # number to compare, only two zeros.
-        if bucket["unmodeled"] < bucket["my_count"] + bucket["opponent_count"]
-    ]
+        if slot_group == "flex":
+            item["flex_mix"] = bucket["flex_mix"]
+        edges.append(item)
+
+    for position, bucket in fixed.items():
+        for side, starter in bucket["starters"]:
+            tally(bucket, side, starter)
+        emit(position, bucket, "fixed")
+
+    if flex_starters:
+        flex = blank()
+        mix: dict[str, dict[str, int]] = {}
+        for side, starter in flex_starters:
+            tally(flex, side, starter)
+            position = str(starter.get("position") or "").strip().upper()
+            counts = mix.setdefault(position, {"my_count": 0, "opponent_count": 0})
+            counts[f"{side}_count"] += 1
+        flex["flex_mix"] = [{"position": pos, **counts} for pos, counts in sorted(mix.items())]
+        emit(FLEX_EDGE_POSITION, flex, "flex")
+
     edges.sort(key=lambda item: item["edge"], reverse=True)
     return edges
 
