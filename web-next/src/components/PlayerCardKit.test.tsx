@@ -38,6 +38,24 @@ describe("PlayerCard variants", () => {
     expect(screen.getByTestId("player-card-detail")).toHaveTextContent("Pre-game projection");
   });
 
+  it("matchup: a trailing live card keeps data-live so its points are not muted; a trailing final card is not live", () => {
+    const { unmount } = render(
+      <PlayerCard variant="matchup" model={playerCardFromStarter(live)} emphasis="lose" />,
+    );
+    const card = screen.getByTestId("player-card-matchup");
+    expect(card).toHaveAttribute("data-emphasis", "lose");
+    expect(card).toHaveAttribute("data-live", "true");
+    unmount();
+    render(
+      <PlayerCard
+        variant="matchup"
+        model={playerCardFromStarter({ ...live, game_status: "final" })}
+        emphasis="lose"
+      />,
+    );
+    expect(screen.getByTestId("player-card-matchup")).not.toHaveAttribute("data-live");
+  });
+
   it("matchup: a falling projected final is red, and a pre-kickoff card shows the projection with UPCOMING", () => {
     const { unmount } = render(
       <PlayerCard variant="matchup" model={playerCardFromStarter({ ...live, projected_final: 8 })} />,

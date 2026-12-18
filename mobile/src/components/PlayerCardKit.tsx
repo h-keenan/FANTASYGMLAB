@@ -295,7 +295,7 @@ function MatchupCard({ model, onPress, editing, mirror = false, emphasis = 'even
               style={[
                 styles.points,
                 { color: head.kind === 'pts' ? colors.textPrimary : colors.textSecondary },
-                emphasis === 'lose' && { color: colors.textTertiary },
+                emphasis === 'lose' && model.gameStatus !== 'in_progress' && { color: colors.textTertiary },
               ]}
             />
           ) : (

@@ -4869,7 +4869,8 @@ main > header:has(> h1.sr-only:only-child) {
   background: color-mix(in srgb, var(--color-accent) 9%, var(--glass-input-bg));
   border-color: color-mix(in srgb, var(--color-accent) 38%, var(--glass-input-border));
 }
-.player-card[data-emphasis="lose"] .player-card-points {
+/* Live points stay full-strength even when trailing; only non-live cards soften. */
+.player-card[data-emphasis="lose"]:not([data-live="true"]) .player-card-points {
   color: var(--color-text-muted);
 }
 .player-card[data-unavailable="true"] {
