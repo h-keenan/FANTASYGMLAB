@@ -34,6 +34,11 @@ import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { trackScreen } from '../lib/analytics';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
 import { createLazyLoader, preloadInSequence, type LazyLoader } from '../lib/lazyModule';
+import { getLastLeague } from '../lib/lastLeague';
+import { decideLaunchRoute, type LaunchRoute } from '../lib/launchRoute';
+import { lapsedTrialExpiration } from '../lib/revenuecat';
+import { getShownTrialLapseExpiration } from '../lib/trialLapsedSeen';
+import { isShowcaseModeEnabled } from '../lib/showcaseMode';
 import { TRANSITION_MS } from '../lib/motion';
 
 
@@ -147,7 +152,7 @@ export type RootStackParamList = {
   // Retired: redirects to News > My League (lib/homeRedirects.ts).
   Recap: { leagueId: string; leagueName: string; initialTab?: 'recap' | 'roundup'; week?: number };
   // `focus: 'alerts'` expands and scrolls to the Alerts section.
-  Dashboard: { leagueId: string; leagueName: string; focus?: 'alerts' };
+  Dashboard: { leagueId: string; leagueName: string; focus?: 'alerts'; fromLaunch?: boolean };
   // Single consolidated host for Trade Hub ("Hub"), Trade Finder
   // ("Finder"), and Trade Analyzer ("Analyzer") — see TradesScreen.
   // `initialTab` defaults to 'block' when omitted. `tradePlayer` is the
@@ -360,11 +365,61 @@ export default function RootNavigator() {
     },
   };
 
+  // Cold-start route, decided once per signed-in session after the onboarding flag is known (lib/launchRoute.ts). Reads
+  // only device storage + the already-restored purchase state, never Home's network requests. Anything unreadable
+  // resolves to Home. The trial-lapse page and a tapped push keep precedence (Home / the push queue own those).
+  const [launchRoute, setLaunchRoute] = useState<LaunchRoute | null>(null);
+  const launchSessionUser = session?.user?.id ?? null;
+  useEffect(() => {
+    if (!session) {
+      setLaunchRoute(null);
+      return;
+    }
+    if (onboardingComplete === null) return;
+    let cancelled = false;
+    (async () => {
+      let last: unknown = null;
+      let trialLapseUnseen = false;
+      if (onboardingComplete === true) {
+        try {
+          last = await getLastLeague();
+          if (last) {
+            // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
+            // which runs the trial-lapse redirect itself, rather than risk skipping it.
+            const lapse = await Promise.race([
+              lapsedTrialExpiration(),
+              new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
+            ]);
+            trialLapseUnseen =
+              lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
+          }
+        } catch {
+          last = null;
+        }
+      }
+      if (cancelled) return;
+      setLaunchRoute(
+        decideLaunchRoute({
+          signedIn: true,
+          onboardingComplete,
+          lastLeague: last,
+          trialLapseUnseen,
+          pendingPushTap: pushTapQueue.isHoldingScreen(),
+          showcaseMode: isShowcaseModeEnabled(),
+        }),
+      );
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per user + onboarding flag, not per session refresh
+  }, [launchSessionUser, onboardingComplete]);
+
   // While signed in, also hold on LoadingScreen until the onboarding flag
   // has been read from storage (see OnboardingContext) — otherwise the very
   // first frame after sign-in would briefly assume "not completed" and
   // flash the tutorial before the AsyncStorage read resolves.
-  if (loading || (session && onboardingComplete === null)) {
+  if (loading || (session && (onboardingComplete === null || launchRoute === null))) {
     return (
       <LoadingScreen />
     );
@@ -400,7 +455,7 @@ export default function RootNavigator() {
           // skipping the tutorial lands on Home without any manual
           // navigation.reset call from OnboardingScreen itself.
           key={showOnboardingFirst ? 'onboarding-first' : 'app'}
-          initialRouteName={showOnboardingFirst ? 'Onboarding' : 'Home'}
+          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? 'Dashboard' : 'Home'}
           screenOptions={{
             // Default iOS behavior shows the previous screen's title next to
             // the back chevron — on a league-scoped stack that repeats the
@@ -474,7 +529,11 @@ export default function RootNavigator() {
           <AppStack.Screen name="PlayerCompare" component={PlayerCompareScreen} />
           <AppStack.Screen name="Waivers" component={EspnWaiversScreen} />
           <AppStack.Screen name="Recap" component={RecapRedirect} />
-          <AppStack.Screen name="Dashboard" component={EspnDashboardScreen} />
+          <AppStack.Screen
+            name="Dashboard"
+            component={EspnDashboardScreen}
+            initialParams={launchRoute?.name === 'Dashboard' ? launchRoute.params : undefined}
+          />
           <AppStack.Screen name="Trades" component={TradesScreen} />
           <AppStack.Screen name="TradeOffer" component={TradeOfferScreen} />
           <AppStack.Screen name="Teams" component={TeamsScreen} />
