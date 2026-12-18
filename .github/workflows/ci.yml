@@ -2,6 +2,9 @@ name: Delivery Validation
 
 on:
   pull_request:
+    # labeled/unlabeled/edited so the parity opt-out (label or PR body line)
+    # re-runs the gate; the rest are the defaults.
+    types: [opened, synchronize, reopened, labeled, unlabeled, edited]
   push:
     branches: [main]
 
@@ -73,9 +76,9 @@ jobs:
         run: deno test --no-lock supabase/functions/_shared/
 
   platform-parity:
-    # Non-blocking: warns in the job summary when shared UI/lib changed on one
-    # platform only. Silence with the `platform-only` label or a
-    # `Platform-only: <reason>` line in the PR body.
+    # Blocking: fails when shared UI/lib changed on one platform only. Opt out
+    # with the `platform-only` label or a `Platform-only: <reason>` line in the
+    # PR body. Pull requests only, so main pushes and data commits never hit it.
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
