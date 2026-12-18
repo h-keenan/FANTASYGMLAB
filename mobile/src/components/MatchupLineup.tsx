@@ -220,7 +220,7 @@ function CompactSide({
             <TickNumber
               value={head.value}
               variant="roll"
-              style={[styles.sidePoints, { color: emphasis === 'lose' ? colors.textTertiary : colors.textPrimary }]}
+              style={[styles.sidePoints, { color: emphasis === 'lose' && !live ? colors.textTertiary : colors.textPrimary }]}
             />
           ) : (
             <AppText style={[styles.sidePoints, { color: colors.textTertiary }]}>{card.bye || card.out ? '0.0' : '—'}</AppText>

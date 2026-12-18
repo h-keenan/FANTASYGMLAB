@@ -332,7 +332,7 @@ function CompactSide({
             <TickNumber
               value={head.value}
               className="text-title-sm font-extrabold leading-none"
-              style={{ color: emphasis === "lose" ? "var(--color-text-muted)" : "var(--color-text-primary)" }}
+              style={{ color: emphasis === "lose" && !live ? "var(--color-text-muted)" : "var(--color-text-primary)" }}
             />
           ) : (
             <span className="text-title-sm font-extrabold leading-none" style={{ color: "var(--color-text-muted)" }}>
