@@ -84,6 +84,8 @@ import BrandMark from '../components/BrandMark';
 import { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
+import { shouldRefetchOnFocus } from '../lib/focusRefetch';
+import { STALE_TIME_MS as FOCUS_STALE_TIME_MS } from '../lib/queryClient';
 import { formatRank, rankFill } from '../lib/percentile';
 import { getLastOpenedRecapId } from '../lib/recapSeen';
 import { diffAndRecordSeen } from '../lib/sinceLastCheckIn';
@@ -359,17 +361,28 @@ export default function DashboardScreen({ route, navigation }: Props) {
     });
   }, [navigation, leagueId, leagueName, colors, styles]);
 
-  // Matches the previous useFocusEffect's cadence (always re-check on
-  // regaining focus) but through React Query: invalidating marks each query
-  // stale and triggers its background refetch if it's currently mounted —
-  // cached data stays on screen throughout, never cleared first.
+  // Regaining focus refetches a query only when its data is older than the
+  // 30 s staleTime, was invalidated elsewhere (e.g. a roster/lineup edit
+  // calls invalidateQueries), or last errored. A blanket invalidate here
+  // ignored staleTime and refired 5 requests on every tab return. Cached
+  // data stays on screen throughout. cancelRefetch:false keeps an in-flight
+  // request instead of restarting it.
   useFocusEffect(
     useCallback(() => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.teamRankings(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matchup(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.recap(leagueId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.waivers(leagueId) });
+      const now = Date.now();
+      const keys = [
+        queryKeys.dashboard(leagueId),
+        queryKeys.teamRankings(leagueId),
+        queryKeys.matchup(leagueId),
+        queryKeys.recap(leagueId),
+        queryKeys.waivers(leagueId),
+      ];
+      for (const queryKey of keys) {
+        const state = queryClient.getQueryState(queryKey);
+        if (shouldRefetchOnFocus(state, now, FOCUS_STALE_TIME_MS)) {
+          void queryClient.refetchQueries({ queryKey, exact: true }, { cancelRefetch: false });
+        }
+      }
     }, [queryClient, leagueId]),
   );
 
