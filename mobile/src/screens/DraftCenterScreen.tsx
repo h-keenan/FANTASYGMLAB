@@ -11,6 +11,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 
 import AccentCard from '../components/AccentCard';
 import CircularProgressRing from '../components/CircularProgressRing';
@@ -375,7 +376,7 @@ function PostureTile({ label, value, note, onPress }: { label: string; value: st
       <View style={styles.tileLabelRow}>
         <Ionicons name="flash-outline" size={11} color={colors.accent} />
         <AppText style={styles.tileLabel}>{label}</AppText>
-        {onPress ? <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} style={styles.tileChevron} /> : null}
+        {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
       </View>
       <AppText style={styles.tileValue} numberOfLines={1}>
         {value}
@@ -437,7 +438,7 @@ function CapitalCell({
       <View style={styles.tileLabelRow}>
         <Ionicons name={icon} size={11} color={first ? colors.accent : colors.accent} />
         <AppText style={styles.tileLabel}>{label}</AppText>
-        {onPress ? <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} style={styles.tileChevron} /> : null}
+        {onPress ? <View style={styles.tileChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View> : null}
       </View>
       <View style={styles.capitalValueRow}>
         <AppText style={[styles.tileValue, first && styles.tileValueFirst]} numberOfLines={1}>

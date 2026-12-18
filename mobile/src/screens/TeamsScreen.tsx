@@ -8,6 +8,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { SkeletonPage } from '../components/Skeleton';
@@ -720,7 +721,7 @@ const TeamRowCard = React.memo(function TeamRowCard({
         accessibilityLabel={`${item.teamName} manager profile`}
         style={{ paddingHorizontal: spacing.xs }}
       >
-        <Ionicons name="information-circle-outline" size={18} color={colors.textSecondary} />
+        <Icon name="info" size="md" color={colors.textSecondary} />
       </PressableScale>
       {item.metricRank != null ? (
         <View style={[styles.rankPill, isChampion && styles.rankPillFirst, { borderColor: `${rankColor}80` }]}>

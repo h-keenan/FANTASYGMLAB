@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import AppText from './AppText';
@@ -168,7 +168,7 @@ export default function TradePickerSheet<T = unknown>({
               {chosen.map((item) => (
                 <Pressable key={item.key} style={styles.chip} onPress={() => dispatch({ type: 'remove', key: item.key })} accessibilityRole="button" accessibilityLabel={`Remove ${item.label}`}>
                   {item.kind === 'player' ? <PlayerName name={item.label} style={styles.chipText} /> : <AppText style={styles.chipText}>{item.label}</AppText>}
-                  <Ionicons name="close" size={14} color={colors.textTertiary} />
+                  <Icon name="close" size="sm" color={colors.textTertiary} />
                 </Pressable>
               ))}
             </View>
@@ -301,7 +301,7 @@ export default function TradePickerSheet<T = unknown>({
                           )}
                         </View>
                         {single ? null : (
-                          <View style={[styles.check, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on ? <Ionicons name="checkmark" size={14} color={colors.onAccent} /> : null}</View>
+                          <View style={[styles.check, on && { backgroundColor: colors.accent, borderColor: colors.accent }]}>{on ? <Icon name="check" size="sm" color={colors.onAccent} /> : null}</View>
                         )}
                       </Pressable>
                       {onInfo && item.kind === 'player' ? (
@@ -314,7 +314,7 @@ export default function TradePickerSheet<T = unknown>({
                             onInfo(item, infoRestore.current);
                           }}
                         >
-                          <Ionicons name="information-circle-outline" size={22} color={colors.textTertiary} />
+                          <Icon name="info" size="lg" color={colors.textTertiary} />
                         </Pressable>
                       ) : null}
                     </View>
@@ -422,7 +422,7 @@ export function TradeSideSummary({
           {items.map((item) => (
             <Pressable key={item.key} style={styles.chip} onPress={() => onRemove(item.key)} accessibilityRole="button" accessibilityLabel={`Remove ${item.label}`}>
               {item.kind === 'player' ? <PlayerName name={item.label} style={styles.chipText} /> : <AppText style={styles.chipText}>{item.label}</AppText>}
-              <Ionicons name="close" size={14} color={colors.textTertiary} />
+              <Icon name="close" size="sm" color={colors.textTertiary} />
             </Pressable>
           ))}
         </View>

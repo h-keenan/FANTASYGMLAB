@@ -7,6 +7,7 @@ import SectionHeading from '../components/SectionHeading';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 
 import Button from '../components/Button';
 import AnimatedCard from '../components/AnimatedCard';
@@ -193,7 +194,7 @@ function SelectableRow({
         accessibilityLabel={`${accessibilityLabel}${selected ? ', selected' : ''}`}
       >
         <View style={[styles.checkbox, selected && styles.checkboxChecked]}>
-          {selected ? <Ionicons name="checkmark" size={14} color={colors.onAccent} /> : null}
+          {selected ? <Icon name="check" size="sm" color={colors.onAccent} /> : null}
         </View>
       </PressableScale>
       <View style={styles.rosterIdentity}>{children}</View>

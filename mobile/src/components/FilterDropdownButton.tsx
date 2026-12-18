@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import AppText from './AppText';
 
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -63,7 +64,7 @@ export default function FilterDropdownButton<T extends string>({
         <AppText style={[styles.buttonText, isActive && styles.buttonTextActive]} numberOfLines={1}>
           {select ? value : isActive ? `${label}: ${value}` : label}
         </AppText>
-        <Ionicons name="chevron-down" size={12} color={isActive ? colors.accentOnTint : colors.textTertiary} />
+        <Icon name="chevron-down" size="sm" color={isActive ? colors.accentOnTint : colors.textTertiary} />
       </PressableScale>
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>

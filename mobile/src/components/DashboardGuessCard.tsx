@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -50,7 +50,7 @@ export default function DashboardGuessCard() {
     <AnimatedCard style={styles.card} onPress={requestGuessThePlayer}>
       <View style={styles.headerRow}>
         <AppText style={styles.title}>Guess the Player</AppText>
-        <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+        <Icon name="chevron-right" size="sm" color={colors.accent} />
       </View>
       <View style={styles.identityRow}>
         <View style={styles.avatar} />

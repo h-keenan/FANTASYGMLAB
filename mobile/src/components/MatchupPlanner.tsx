@@ -2,7 +2,7 @@ import ConfirmInPlace from './ConfirmInPlace';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -247,7 +247,7 @@ export function SwapSheet({
           <View style={styles.sheetHeader}>
             <AppText style={styles.sheetTitle}>{slotDisplayLabel(slot)} options</AppText>
             <PressableScale onPress={onClose} hitSlop={8} accessibilityLabel="Close">
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size="md" color={colors.textSecondary} />
             </PressableScale>
           </View>
           <SheetScrollView style={styles.sheetBody}>

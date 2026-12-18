@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import PressableScale from './PressableScale';
 
 import AccentCard from './AccentCard';
@@ -111,7 +112,7 @@ export default function StartHereCard({
                 <AppText style={styles.headline}>{step.label}</AppText>
                 <AppText style={styles.why}>{step.why}</AppText>
               </View>
-              <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+              <Icon name="chevron-right" size="sm" color={colors.accent} />
             </Pressable>
           );
         })}

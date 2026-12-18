@@ -30,6 +30,7 @@ import OnboardingAurora from '../components/OnboardingAurora';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -429,7 +430,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                     <AppText style={styles.teamCode}>{t.code}</AppText>
                     {selected ? (
                       <View style={styles.teamCheck}>
-                        <Ionicons name="checkmark" size={12} color={colors.onAccent} />
+                        <Icon name="check" size="sm" color={colors.onAccent} />
                       </View>
                     ) : null}
                   </PressableScale>

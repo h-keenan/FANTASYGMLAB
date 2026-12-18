@@ -10,9 +10,9 @@
  * scripts/glyph_icons_baseline.json lists the current sites per file and glyph (counts, so line shifts never matter). It can
  * only shrink: a count above the baseline is a NEW site. `--update` rewrites the baseline, lowering counts only.
  *
- * WARN mode (this phase): prints counts and never fails. `--strict` exits 1 on any site above the baseline.
+ * FAIL mode (default, CI): exits 1 on any site above the baseline. `--warn` prints the same report and never fails (local use only).
  *
- * Usage: node scripts/check_glyph_icons.mjs [--strict] [--update]
+ * Usage: node scripts/check_glyph_icons.mjs [--warn] [--update]
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -110,7 +110,7 @@ export function shrink(current, baseline) {
 
 function main() {
   const args = new Set(process.argv.slice(2));
-  const strict = args.has("--strict");
+  const warn = args.has("--warn");
   const baseline = fs.existsSync(BASELINE_PATH) ? JSON.parse(fs.readFileSync(BASELINE_PATH, "utf8")) : {};
   const current = scanRepo();
   if (args.has("--update")) {
@@ -120,10 +120,10 @@ function main() {
     return;
   }
   const { added, cleared } = compare(current, baseline);
-  console.log(`glyph-icons: ${total(current)} typed-glyph sites now, ${total(baseline)} in the baseline (${strict ? "STRICT" : "WARN"} mode)`);
+  console.log(`glyph-icons: ${total(current)} typed-glyph sites now, ${total(baseline)} in the baseline (${warn ? "WARN" : "FAIL"} mode)`);
   if (cleared.length) console.log(`glyph-icons: ${cleared.length} entries below baseline; run with --update to shrink it`);
   for (const a of added) console.log(`glyph-icons: NEW ${a.glyph} in ${a.file} (${a.was} -> ${a.now}); use the shared Icon`);
-  if (added.length && strict) process.exit(1);
+  if (added.length && !warn) process.exit(1);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();

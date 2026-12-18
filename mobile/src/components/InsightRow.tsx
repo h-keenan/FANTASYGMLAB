@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import ToneBadge from './ToneBadge';
@@ -108,7 +109,7 @@ export default function InsightRow({
           <AppText style={styles.actionChipText}>{sentenceCase(actionLabel)}</AppText>
         </PressableScale>
       ) : onPress ? (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       ) : null}
     </Wrapper>
   );

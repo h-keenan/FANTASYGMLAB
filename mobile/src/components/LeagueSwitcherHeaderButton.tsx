@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { StackActions } from '@react-navigation/routers';
 
 import { navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
@@ -122,7 +123,7 @@ export default function LeagueSwitcherHeaderButton({
                       <AppText style={[styles.optionText, active && styles.optionTextActive]}>{row.league_name || row.league_id}</AppText>
                       {active ? <AppText style={styles.optionSub}>Current league</AppText> : null}
                     </View>
-                    {active ? <Ionicons name="checkmark" size={18} color={colors.accent} /> : null}
+                    {active ? <Icon name="check" size="md" color={colors.accent} /> : null}
                   </PressableScale>
                 );
               })}

@@ -4,6 +4,7 @@ import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import IconCircle from './IconCircle';
@@ -198,7 +199,7 @@ export default function LeaguesGlanceSection({
           ) : null}
           {espnNote ? (
             <View style={styles.failedNote}>
-              <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} />
+              <Icon name="info" size="sm" color={colors.textSecondary} />
               <AppText style={styles.failedNoteText}>{espnNote}</AppText>
             </View>
           ) : null}

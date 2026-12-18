@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -83,7 +84,7 @@ export default function FilterSheet({ title = 'Filters', groups, values, onApply
             hitSlop={6}
           >
             <AppText style={styles.activeText}>{chip.label}</AppText>
-            <Ionicons name="close" size={14} color={colors.accent} />
+            <Icon name="close" size="sm" color={colors.accent} />
           </PressableScale>
         ))}
       </View>

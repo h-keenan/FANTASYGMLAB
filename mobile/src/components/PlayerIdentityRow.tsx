@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
 
@@ -444,7 +444,7 @@ export default function PlayerIdentityRow({
         </View>
       ) : null}
       {chevron ? (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={styles.chevron} />
+        <View style={styles.chevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View>
       ) : null}
     </PressableScale>
   );

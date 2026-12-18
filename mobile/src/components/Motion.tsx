@@ -161,7 +161,7 @@ export function RankChip({ rank }: { rank: number | null | undefined }) {
     return () => clearTimeout(timer);
   }, [rank, reduced, appear]);
   if (!chip) return null;
-  const tone = chip.dir === 'up' ? colors.success : colors.danger;
+  const tone = chip.dir === 'up' ? colors.success : colors.textTertiary;
   return (
     <Animated.View
       accessibilityLabel={`${chip.dir === 'up' ? 'Up' : 'Down'} ${chip.by}`}

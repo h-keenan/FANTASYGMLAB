@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -77,7 +77,7 @@ export default function TodayHero({
               {row.why}
             </AppText>
           </View>
-          {actionable ? <Ionicons name="chevron-forward" size={16} color={colors.accent} /> : null}
+          {actionable ? <Icon name="chevron-right" size="sm" color={colors.accent} /> : null}
         </>
       );
       return actionable ? (

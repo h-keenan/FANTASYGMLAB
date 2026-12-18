@@ -28,6 +28,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 
 import AnimatedCard from '../components/AnimatedCard';
 import { SkeletonPage } from '../components/Skeleton';
@@ -668,7 +669,7 @@ export default function HomeScreen({ navigation, route }: Props) {
               <AnimatedCard style={styles.newsRow} onPress={() => navigation.navigate('News')}>
                 <IconCircle name="globe-outline" color={colors.violet} size={36} iconSize={18} />
                 <AppText style={styles.quickActionSecondaryLabel}>News</AppText>
-                <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                <Icon name="chevron-right" size="md" color={colors.textTertiary} />
               </AnimatedCard>
             </View>
 
@@ -834,7 +835,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                   <Ionicons name="pencil-outline" size={16} color={colors.textSecondary} />
                 </PressableScale>
               )}
-              <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+              <Icon name="chevron-right" size="md" color={colors.textTertiary} />
             </PressableScale>
             </RowEnter>
           );
@@ -865,7 +866,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             <>
             <View style={styles.stepHeader}>
               <PressableScale accessibilityRole="button" accessibilityLabel={CONNECT_BACK_LABEL} onPress={() => choosePlatform(null)} hitSlop={8} style={styles.stepBack}>
-                <Ionicons name="chevron-back" size={18} color={colors.accent} />
+                <Icon name="chevron-left" size="md" color={colors.accent} />
                 <AppText style={styles.stepBackText}>Back</AppText>
               </PressableScale>
               <View style={styles.stepTitle}>

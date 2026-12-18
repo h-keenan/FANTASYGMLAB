@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -46,7 +46,7 @@ export default function LeaguePulseCard({
         style={styles.header}
       >
         <AppText style={styles.title}>League Activity</AppText>
-        <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+        <Icon name="chevron-right" size="sm" color={colors.accent} />
       </PressableScale>
       {highlights.map((h) => (
         <View key={h.key} style={styles.row}>

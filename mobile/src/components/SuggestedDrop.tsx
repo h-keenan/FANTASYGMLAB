@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import PlayerName from './PlayerName';
@@ -322,7 +323,7 @@ export function AddDropPair({
   return (
     <View style={styles.pairRow} testID="add-drop-pair">
       {showAdd ? <PlayerAvatar playerId={add.player_id} name={add.name} position={add.position} size={24} /> : null}
-      <Ionicons name="arrow-forward" size={14} color={colors.textTertiary} />
+      <Icon name="arrow-right" size="sm" color={colors.textTertiary} />
       {drop ? (
         <PlayerTap player={{ id: drop.player_id, name: drop.name, position: drop.position, team: drop.team ?? undefined }}>
           <View style={styles.pairRow}>

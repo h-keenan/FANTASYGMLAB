@@ -367,7 +367,7 @@ export function trendModel(points: ReadonlyArray<number | null | undefined>, hig
     direction: up ? "up" : "down",
     delta: rounded,
     label: `${up ? "+" : ""}${rounded.toFixed(digits).replace(/\.0+$/, "")}`,
-    tone: good ? "success" : "danger",
+    tone: good ? "success" : "muted",
   };
 }
 

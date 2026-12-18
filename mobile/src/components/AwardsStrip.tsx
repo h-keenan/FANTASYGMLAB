@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -126,7 +127,7 @@ export default function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
           <PressableScale onPress={() => setViewAllOpen(true)} hitSlop={8}>
             <View style={styles.viewAllRow}>
               <AppText style={styles.viewAllText}>View All</AppText>
-              <Ionicons name="chevron-forward" size={13} color={colors.accent} />
+              <Icon name="chevron-right" size="sm" color={colors.accent} />
             </View>
           </PressableScale>
         ) : null}
@@ -145,7 +146,7 @@ export default function AwardsStrip({ awards }: { awards: PlayerAward[] }) {
             <View style={styles.listSheetHeaderRow}>
               <AppText style={styles.sheetTitle}>All Awards</AppText>
               <PressableScale onPress={() => setViewAllOpen(false)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close all awards">
-                <Ionicons name="close" size={22} color={colors.textSecondary} />
+                <Icon name="close" size="lg" color={colors.textSecondary} />
               </PressableScale>
             </View>
             <SheetScrollView style={styles.listScroll}>

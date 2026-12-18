@@ -226,7 +226,7 @@ function CompareSlot({ label, player, onChoose, onInfo, testID }: { label: strin
       </Pressable>
       {player && onInfo ? (
         <Pressable style={styles.slotInfo} onPress={onInfo} accessibilityRole="button" accessibilityLabel={`${player.name} player card`}>
-          <Ionicons name="information-circle-outline" size={22} color={colors.textTertiary} />
+          <Icon name="info" size="lg" color={colors.textTertiary} />
         </Pressable>
       ) : null}
     </View>

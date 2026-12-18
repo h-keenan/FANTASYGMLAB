@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import { SimTeamLogo } from './SimTeamIdentity';
@@ -30,7 +31,7 @@ export function SimGameHeader({ game, onHub, onTeam, onMore, bell }: { game: Sim
     <View style={styles.wrap} testID="sim-game-header">
       <View style={styles.bar}>
         <Pressable onPress={onHub} accessibilityRole="button" accessibilityLabel="Back to all games" style={styles.icon}>
-          <Ionicons name="chevron-back" size={22} color={colors.textSecondary} />
+          <Icon name="chevron-left" size="lg" color={colors.textSecondary} />
         </Pressable>
         {showTeam && you ? (
           <Pressable

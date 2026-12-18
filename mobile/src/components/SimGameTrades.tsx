@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
@@ -512,7 +512,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
                     hitSlop={6}
                     style={{ width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: on ? colors.accent : colors.borderStrong, backgroundColor: on ? colors.accent : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: blocked ? 0.45 : 1 }}
                   >
-                    {on ? <Ionicons name="checkmark" size={18} color={colors.onAccent} /> : null}
+                    {on ? <Icon name="check" size="md" color={colors.onAccent} /> : null}
                   </Pressable>
                 }
               />

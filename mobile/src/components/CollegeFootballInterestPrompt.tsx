@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AppText from './AppText';
@@ -46,7 +46,7 @@ export default function CollegeFootballInterestPrompt() {
         hitSlop={8}
         accessibilityLabel="Dismiss"
       >
-        <Ionicons name="close" size={16} color={colors.textTertiary} />
+        <Icon name="close" size="sm" color={colors.textTertiary} />
       </PressableScale>
       <View style={styles.textCol}>
         <AppText style={styles.title}>Do you follow college football?</AppText>

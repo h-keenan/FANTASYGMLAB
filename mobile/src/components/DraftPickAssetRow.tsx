@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import PickPlate from './PickPlate';
@@ -127,7 +127,7 @@ export default function DraftPickAssetRow({
         </View>
       ) : null}
       {showChevron ? (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} style={styles.chevron} />
+        <View style={styles.chevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View>
       ) : null}
     </PressableScale>
   );

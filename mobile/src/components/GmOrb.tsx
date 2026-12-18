@@ -14,6 +14,7 @@ import AppText from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import type { TabIconName } from '../lib/tabIcons';
 import { haptic } from '../lib/haptic';
 import Animated, {
@@ -324,7 +325,7 @@ function NavRow({
       {isCurrent ? (
         <AppText style={styles.destCurrentBadge}>CURRENT</AppText>
       ) : (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       )}
     </PressableScale>
   );
