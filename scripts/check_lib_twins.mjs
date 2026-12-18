@@ -63,6 +63,7 @@ export const IDENTICAL = [
   "playerTap.ts",
   "playerPage.ts",
   "swipeTabs.ts",
+  "todayDismiss.ts",
   "commissionerLineups.ts",
   "statusHeader.ts",
   "lineupLock.ts",

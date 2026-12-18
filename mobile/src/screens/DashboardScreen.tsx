@@ -36,12 +36,13 @@ import TeamAvatar from '../components/TeamAvatar';
 import TeamHealthContextBlock, { hasHealthContext } from '../components/TeamHealthContextBlock';
 import GuillotineCard from '../components/GuillotineCard';
 import DirectionCheckinCard from '../components/DirectionCheckinCard';
+import { DismissibleModule, TodayRestoreLine } from '../components/DismissibleModule';
 import TodayMatchupCard from '../components/TodayMatchupCard';
 import TodayPriorityCard from '../components/TodayPriorityCard';
-import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionRoute } from '../components/TodayDoFirst';
+import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionRoute, handledRows } from '../components/TodayDoFirst';
 import { nextLockAtMs } from '../lib/lineupLock';
 import { LargeTitle } from '../components/TitleKit';
-import { TODAY_COPY, todayPriorityFromSwap } from '../lib/todayHeroView';
+import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from '../lib/todayHeroView';
 import TodayOverview from '../components/TodayOverview';
 import { useRosterAlerts } from '../lib/useRosterAlerts';
 import { boardTile } from '../lib/waiverBoard';
@@ -559,14 +560,17 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* "Do this first": the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
       {heroIsLineup && priority && bestMove ? (
         <View style={styles.heroGap}>
+          <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayPriorityCard
             view={priority}
             kicker={`${TODAY_COPY.doThisFirst} · Lineup`}
             onPress={() => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
           />
+          </DismissibleModule>
         </View>
       ) : heroDecision ? (
         <View style={styles.heroGap}>
+          <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayDoFirstCard
             decision={heroDecision}
             bidLine={heroDecision.kind === 'waiver' ? overview.rows.find((r) => r.key === 'waivers')?.chip : null}
@@ -575,6 +579,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
               navigate(r.name, r.params);
             }}
           />
+          </DismissibleModule>
         </View>
       ) : null}
 
@@ -582,23 +587,35 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {matchupQuery.isPending ? (
         <SkeletonTodayHero />
       ) : matchupLine ? (
+        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
+        </DismissibleModule>
       ) : null}
 
-      {heroDecision ? (
-        <TodayAlsoSection
-          decisions={queue.all.filter((d) => d !== heroDecision)}
-          onOpen={(d) => {
-            const r = decisionRoute(d, leagueId, leagueName);
-            navigate(r.name, r.params);
-          }}
-        />
+      {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
+          <TodayAlsoSection
+            decisions={queue.all.filter((d) => d !== heroDecision)}
+            onOpen={(d) => {
+              const r = decisionRoute(d, leagueId, leagueName);
+              navigate(r.name, r.params);
+            }}
+          />
+        </DismissibleModule>
       ) : null}
-      {heroDecision ? <TodayAllClear rows={overview.rows} /> : null}
+      {heroDecision && handledRows(overview.rows).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
+          <TodayAllClear rows={overview.rows} />
+        </DismissibleModule>
+      ) : null}
 
       <SwitchToFullToolsPrompt />
 
-      {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} /> : null}
+      {beginnerItems.length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="beginner" label="this week's checklist">
+          <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} />
+        </DismissibleModule>
+      ) : null}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). Same slot on web. */}
@@ -649,6 +666,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <FirstValueOfferCard isPremium={entitlement?.is_premium === true} />
 
       {guillotine ? <GuillotineCard data={guillotine} /> : null}
+
+      {/* Quiet restore line: only while something is dismissed (this session only). Easy to remove with DismissibleModule. */}
+      <TodayRestoreLine leagueId={leagueId} />
 
       {/* Secondary modules stay collapsed behind "More" so the actionable ones
           above are reachable without scrolling past them. */}
