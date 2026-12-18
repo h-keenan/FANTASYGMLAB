@@ -16,10 +16,10 @@
       "paragraphs": [],
       "bullets": [
         "Market context (44%): Dynasty market prices are the largest single input. They reflect how the player is currently valued in dynasty formats, not a private forecast.",
-        "Age and career stage (18%): A position-specific age curve, not a flat penalty \u2014 running backs decline earliest and fastest, quarterbacks and tight ends hold value longest. Current points do not erase an aging curve.",
+        "Age and career stage (18%): A position-specific age curve, not a flat penalty: running backs decline earliest and fastest, quarterbacks and tight ends hold value longest. Current points do not erase an aging curve.",
         "Production (12%): Scoring over a meaningful sample is part of the evaluation. A hot week or a quiet week is not enough on its own, and missing stats are not treated as secret market confirmation.",
-        "Positional scarcity (10%): Players are compared with others at the same position, weighted by how replaceable that position is \u2014 tight end and running back count for more than a raw point total would suggest; kickers count for far less.",
-        "Opportunity (10%): Workload and target/touch share signals \u2014 evidence of usage, not just a role label.",
+        "Positional scarcity (10%): Players are compared with others at the same position, weighted by how replaceable that position is: tight end and running back count for more than a raw point total would suggest; kickers count for far less.",
+        "Opportunity (10%): Workload and target/touch share signals: evidence of usage, not just a role label.",
         "Role (6%): Depth-chart role on its own. A backup with elite talent is not valued like a locked-in starter.",
         "Availability (applied on top, not a weight): Injury and inactive status can reduce near-term usefulness. Dynasty value is not zeroed out for a typical injury, but current-season usefulness can be discounted more sharply."
       ]
@@ -34,7 +34,7 @@
     {
       "title": "Prime window",
       "paragraphs": [
-        "Every player's age band on Player Detail \u2014 \"Enters Prime,\" \"In Prime,\" or \"Past Prime\" \u2014 comes directly from the same age curve used in the weighting above, not a separate projection. It marks the age range where that curve stays within 90% of its own peak for the position: roughly 23-26 for running backs, 23-29 for receivers, 24-29 for tight ends, and 25-33 for quarterbacks, matching how much longer those positions typically stay productive. It is descriptive, not predictive \u2014 it does not forecast a specific player's career, only where they sit against their position's typical shape."
+        "Every player's age band on Player Detail (\"Enters Prime,\" \"In Prime,\" or \"Past Prime\") comes directly from the same age curve used in the weighting above, not a separate projection. It marks the age range where that curve stays within 90% of its own peak for the position: roughly 23-26 for running backs, 23-29 for receivers, 24-29 for tight ends, and 25-33 for quarterbacks, matching how much longer those positions typically stay productive. It is descriptive, not predictive: it does not forecast a specific player's career, only where they sit against their position's typical shape."
       ],
       "bullets": []
     },
@@ -61,7 +61,7 @@
     {
       "title": "Draft picks",
       "paragraphs": [
-        "Draft picks are valued as future assets, not as named prospects. Round matters most. Expected range \u2014 early, middle, or late in the round \u2014 is estimated from the original team's current standing, and later-year picks are treated with more uncertainty. Superflex and 2QB formats raise early-round pick value. Tight-end premium can lift early picks slightly. Larger dynasty leagues make picks a bit more important. Rebuild-oriented teams treat picks as more valuable; contenders treat them as a little cheaper. In redraft, picks are discounted heavily. A pick is not a guarantee of a specific player."
+        "Draft picks are valued as future assets, not as named prospects. Round matters most. Expected range (early, middle, or late in the round) is estimated from the original team's current standing, and later-year picks are treated with more uncertainty. Superflex and 2QB formats raise early-round pick value. Tight-end premium can lift early picks slightly. Larger dynasty leagues make picks a bit more important. Rebuild-oriented teams treat picks as more valuable; contenders treat them as a little cheaper. In redraft, picks are discounted heavily. A pick is not a guarantee of a specific player."
       ],
       "bullets": []
     },
@@ -74,7 +74,7 @@
         "Roster fit and positional need on your team",
         "Whether the other manager has a reason to do the deal",
         "Whether the headline players and picks look fair enough to be taken seriously",
-        "Team direction \u2014 contending versus collecting future value",
+        "Team direction: contending versus collecting future value",
         "Protected or core players that should not be shopped casually",
         "Whether current player-status evidence is strong enough to show the idea"
       ]
@@ -94,7 +94,7 @@
         "It does not claim perfect accuracy, complete injury news, or up-to-the-minute reporting.",
         "It is not gambling, betting, or financial advice.",
         "It does not replace league rules, film study, or your judgment.",
-        "A ranking, a value, and a trade recommendation are related tools \u2014 not identical answers."
+        "A ranking, a value, and a trade recommendation are related tools, not identical answers."
       ]
     },
     {

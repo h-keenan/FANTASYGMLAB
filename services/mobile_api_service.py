@@ -16910,7 +16910,7 @@ def get_league_my_team_needs(
 # which isn't what this view answers. Do not relabel this as "projected
 # points" without deciding that tradeoff deliberately first.
 SEASON_VALUE_BASIS = "season_value"
-SEASON_VALUE_BASIS_LABEL = "Season-long value & opportunity signal. Not a weekly points projection."
+SEASON_VALUE_BASIS_LABEL = "Season-long value & opportunity signal, not a weekly points projection."
 
 # Product owner approved (2026-10-21 logic audit): during the season the
 # SUGGESTED lineup is a lineup for THIS week. Players on bye or ruled out

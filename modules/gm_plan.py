@@ -159,11 +159,11 @@ def phase_label(phase: str) -> str:
 # of one string per (stance, phase) pair avoids a 16-entry copy matrix.
 
 PHASE_HEADLINES: dict[str, str] = {
-    PHASE_EARLY_SEASON: "Early season: the picture is still forming.",
+    PHASE_EARLY_SEASON: "Early season — the picture is still forming.",
     PHASE_TRADE_DEADLINE_APPROACH: "The trade market is most active right now.",
-    PHASE_POST_DEADLINE: "The trade deadline has passed: lineups and waivers decide the rest of your season.",
-    PHASE_PLAYOFF_PUSH: "Playoff push: decisions carry more weight from here.",
-    PHASE_OFFSEASON_ADJACENT: "No live week detected: this reads as an offseason-adjacent plan.",
+    PHASE_POST_DEADLINE: "The trade deadline has passed — lineups and waivers decide the rest of your season.",
+    PHASE_PLAYOFF_PUSH: "Playoff push — decisions carry more weight from here.",
+    PHASE_OFFSEASON_ADJACENT: "No live week detected — this reads as an offseason-adjacent plan.",
 }
 
 STANCE_PLAN_CLAUSES: dict[str, str] = {
@@ -189,7 +189,7 @@ TRADE_STANCE_EMPHASIS: dict[str, str] = {
 NO_TRADE_STANCE_EMPHASIS = "Declare a Team Situation stance to sharpen how these are framed."
 
 TRADE_NO_SIGNAL_WATCH_FOR = (
-    "No specific trade opportunities surfaced this week. Here's what to watch for: a "
+    "No specific trade opportunities surfaced this week — here's what to watch for: a "
     "partner with surplus at one of your weaker spots, or a market shift once waivers "
     "process or injury news lands."
 )
