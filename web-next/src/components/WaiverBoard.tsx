@@ -1,24 +1,29 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AccentCard } from "@/components/AccentCard";
-import { Button, ButtonLink } from "@/components/Button";
+import { Button } from "@/components/Button";
 import { PlayerIdentity } from "@/components/PlayerRow";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PositionBadge } from "@/components/PositionBadge";
+import { HeroCard } from "@/components/ui/HeroCard";
+import { Tag } from "@/components/ui/Tag";
+import { Collapse } from "@/components/ui/Presence";
+import { SectionTitle } from "@/components/ui/TitleKit";
+import { abbreviatePlayerName } from "@/lib/formatPlayerName";
+import type { TagTone } from "@/lib/uiPrimitives";
+import { heroPickView, maxPickGain, moreCountLabel, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from "@/lib/waiverPickView";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
-import { injuryGapNote, waiverBoardChips } from "@/lib/computedSurface";
+import { injuryGapNote, waiverBoardChips, type SurfaceChip } from "@/lib/computedSurface";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
-import { waiverInjuryDisplay } from "@/lib/waiversPresentation";
 import type { WaiverPlayer } from "@/lib/api";
 import {
   BOARD_CATEGORY_BLURB,
   BOARD_CHIP_LABEL,
-  BOARD_PREVIEW_ITEMS,
   EXPLORE_SORT_LABEL,
   addDropLine,
-  alsoLine,
   dropCostLine,
   boardColumns,
   boardHero,
@@ -26,6 +31,7 @@ import {
   exploreRows,
   formatDelta,
   signalsConfidence,
+  bestMoveReason,
   signalsLine,
   sortExplore,
   usageArrow,
@@ -42,60 +48,8 @@ import {
  * from lib/waiverBoard.ts, which the app shares. Basic usage (snaps, volume) is free for everyone.
  */
 
-const CATEGORY_ACCENT: Record<BoardCategory, string> = {
-  upgrades: "var(--color-accent)",
-  stashes: "var(--color-success)",
-  block: "var(--color-warning)",
-  streamers: "var(--color-accent)",
-  next_year: "var(--color-success)",
-  dynasty_upside: "var(--color-success)",
-  swap: "var(--color-text-muted)",
-};
-
 function money(n: number): string {
   return Math.round(n).toLocaleString("en-US");
-}
-
-function Stat({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: string }) {
-  return (
-    <div className="flex flex-col min-w-0 px-2 py-1" style={{ background: "var(--color-surface-muted)", borderRadius: "var(--radius-sm, 6px)" }}>
-      <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>{label}</span>
-      <span className="text-sm font-extrabold tabular-nums" style={{ color: tone ?? "var(--color-text-primary)" }}>{value}</span>
-      {sub ? <span className="text-caption truncate" style={{ color: "var(--color-text-muted)" }}>{sub}</span> : null}
-    </div>
-  );
-}
-
-function ItemIdentity({ item }: { item: WaiverBoardItem }) {
-  const injury = waiverInjuryDisplay(item.injury_status);
-  return (
-    <PlayerIdentity
-      identity={{ ...(item as WaiverPlayer), sourceLabel: "Waivers" }}
-      playerId={item.player_id}
-      name={item.name || "Unknown player"}
-      position={item.position}
-      tier={item.tier}
-      injuryStatus={injury.label}
-      avatarSize={40}
-    >
-      {[item.team || "FA", item.age != null ? String(item.age) : null, item.evidence.position_rank != null ? `${item.position}${item.evidence.position_rank}` : null].filter(Boolean).join(" · ")}
-    </PlayerIdentity>
-  );
-}
-
-function ItemStats({ item }: { item: WaiverBoardItem }) {
-  const u = item.evidence.usage;
-  return (
-    <div className="grid grid-cols-2 gap-1.5" data-testid="board-item-stats">
-      <Stat
-        label="Usage"
-        value={usageArrow(u)}
-        sub={u?.snap_delta != null ? `snaps ${u.snap_delta > 0 ? "+" : ""}${u.snap_delta}` : u?.target_share_pct != null ? `${u.target_share_pct}% tgt share` : undefined}
-        tone={u?.direction === "up" ? "var(--color-success)" : undefined}
-      />
-      <Stat label="PPG" value={item.evidence.ppg != null ? item.evidence.ppg.toFixed(1) : "—"} sub="season" />
-    </div>
-  );
 }
 
 function PairLine({ item }: { item: WaiverBoardItem }) {
@@ -125,19 +79,9 @@ function DropCost({ item }: { item: WaiverBoardItem }) {
   );
 }
 
-function ReviewButton({ item }: { item: WaiverBoardItem }) {
-  const { openPlayer } = usePlayerQuickView();
-  return (
-    <Button variant="accentOutline" size="sm" onClick={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}>
-      Review
-    </Button>
-  );
-}
-
 /** Trending adds, the matchup and the injury gap as compact chips; the gap chip opens its note on tap. */
-function BoardDataChips({ item }: { item: WaiverBoardItem }) {
+function BoardDataChips({ item, chips }: { item: WaiverBoardItem; chips: SurfaceChip[] }) {
   const [open, setOpen] = useState(false);
-  const chips = waiverBoardChips(item);
   const note = injuryGapNote(item);
   if (chips.length === 0) return null;
   return (
@@ -160,142 +104,212 @@ function BoardDataChips({ item }: { item: WaiverBoardItem }) {
   );
 }
 
-function BoardItemCard({ item }: { item: WaiverBoardItem }) {
-  const also = alsoLine(item);
+const TAG_TONE: Record<PickTone, TagTone> = { positive: "positive", caution: "caution", accent: "accent", neutral: "neutral" };
+
+/** The glass "Why this add" block: reason, signals, evidence rows and the add/drop math. Inside the hero. */
+function WhyBlock({ item, reason }: { item: WaiverBoardItem; reason: string | null }) {
+  const rows = evidenceRows(item);
   return (
-    <div className="flex flex-col gap-2 py-3" data-testid="board-item" data-category={item.category}>
-      <div className="flex items-start justify-between gap-2">
-        <ItemIdentity item={item} />
-        <div className="flex flex-col items-end shrink-0">
-          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>Value</span>
-          <span className="text-base font-extrabold tabular-nums">{money(item.value)}</span>
-          {item.value_delta != null ? (
-            <span className="text-caption font-bold tabular-nums" style={{ color: item.value_delta >= 0 ? "var(--color-success)" : "var(--color-warning)" }}>
-              {formatDelta(Math.round(item.value_delta))}
-            </span>
-          ) : null}
-        </div>
+    <div className="flex flex-col gap-2" data-testid="best-move">
+      {reason ? <p className="m-0 text-body-sm font-semibold" style={{ color: "var(--color-text-primary)" }} data-testid="best-move-reason">{reason}</p> : null}
+      <div className="glass-nested flex flex-col" style={{ borderRadius: "var(--radius-md, 14px)" }}>
+        {rows.map((r, i) => (
+          <div
+            key={r.signal}
+            className="flex items-baseline justify-between gap-3 px-3 py-1.5"
+            style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}
+            data-testid={`evidence-${r.signal}`}
+          >
+            <span className="text-caption uppercase font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>{r.label}</span>
+            <span className="text-body-sm text-right min-w-0" style={{ color: r.tone === "good" ? "var(--color-success)" : "var(--color-text-secondary)" }}>{r.text}</span>
+          </div>
+        ))}
       </div>
-      <ItemStats item={item} />
-      <BoardDataChips item={item} />
-      <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{item.why}</p>
-      <div className="flex flex-wrap gap-1.5">
-        {item.week_only ? <ToneBadge label="This week only" color="var(--color-warning)" /> : null}
-        {item.stash_for ? <ToneBadge label={`Covers ${item.stash_for.name}`} color="var(--color-success)" /> : null}
-        {item.block_for?.meet_note ? <ToneBadge label={`${item.block_for.team_name ?? "Opponent"}: ${item.block_for.meet_note}`} color="var(--color-warning)" wrap /> : null}
-        {item.next_year_gain ? <ToneBadge label={`+${money(item.next_year_gain)} value next year`} color="var(--color-success)" /> : null}
-        {item.fills_future_gap ? <ToneBadge label="Fills a future gap" color="var(--color-accent)" /> : null}
-        {item.evidence.cost.text ? <ToneBadge label={item.evidence.cost.text} color="var(--color-text-secondary)" wrap /> : null}
-        {also ? <ToneBadge label={also} color="var(--color-text-muted)" wrap /> : null}
+      <div className="flex items-center justify-between gap-2" data-testid="signals-agree">
+        <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-primary)" }}>{signalsLine(item)}</span>
+        <Tag label={signalsConfidence(item)} tone="accent" />
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <PairLine item={item} />
-        <ReviewButton item={item} />
-      </div>
+      <PairLine item={item} />
       <DropCost item={item} />
     </div>
   );
 }
 
-function BestMoveCard({ item, addNowHref }: { item: WaiverBoardItem; addNowHref: string | null }) {
-  const rows = evidenceRows(item);
+/** The one recommended pickup: photo, name, the value gain in green, drop-versus-add split bar and one Review button. */
+function BestAddHero({ item, reason }: { item: WaiverBoardItem; reason: string | null }) {
+  const { openPlayer } = usePlayerQuickView();
+  const [why, setWhy] = useState(false);
+  const view = heroPickView(item, abbreviatePlayerName);
   return (
-    <AccentCard accent="var(--color-accent)" as="article" data-testid="best-move">
-      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
-        Best move today · {BOARD_CHIP_LABEL[item.category]}
-      </span>
-      {item.best_move_reason ? (
-        <p className="m-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} data-testid="best-move-reason">{item.best_move_reason}</p>
-      ) : null}
-      <ItemIdentity item={item} />
-      <div className="flex flex-col" style={{ border: "var(--border-width-default) solid var(--color-border)" }}>
-        {rows.map((r, i) => (
-          <div
-            key={r.signal}
-            className="flex items-baseline justify-between gap-3 px-2 py-1"
-            style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}
-            data-testid={`evidence-${r.signal}`}
-          >
-            <span className="text-caption uppercase font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>{r.label}</span>
-            <span
-              className="text-xs text-right min-w-0"
-              style={{ color: r.tone === "good" ? "var(--color-success)" : "var(--color-text-secondary)" }}
-            >
-              {r.text}
-            </span>
+    <div data-testid="best-add-hero">
+      <HeroCard
+        kicker={WAIVER_PICK_COPY.heroKicker}
+        title={view.title}
+        subtitle={view.subtitle}
+        leading={<PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? "Player", position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="sheet" />}
+        stats={view.gain ? [{ value: view.gain.value, label: view.gain.label, money: true }] : undefined}
+        primaryLabel={WAIVER_PICK_COPY.reviewAdd}
+        onPrimary={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}
+      >
+        {view.split ? (
+          <div className="flex flex-col gap-1.5" data-testid="best-add-split">
+            <div className="flex items-baseline justify-between gap-2 text-body-sm">
+              <span style={{ color: "var(--color-text-secondary)" }}>{view.split.dropLabel}</span>
+              <span className="font-semibold text-right" style={{ color: "var(--color-success)" }}>{view.split.addLabel}</span>
+            </div>
+            <div className="flex h-2.5 gap-[3px]" role="img" aria-label={`${view.split.dropLabel}. ${view.split.addLabel}.`}>
+              <span style={{ width: `${Math.round(view.split.dropFraction * 100)}%`, borderRadius: "var(--radius-pill) 3px 3px var(--radius-pill)", background: "var(--color-text-muted)" }} />
+              <span className="room-bar-fill" style={{ flex: 1, borderRadius: "3px var(--radius-pill) var(--radius-pill) 3px", background: "linear-gradient(90deg, color-mix(in srgb, var(--color-success) 60%, transparent), var(--color-success))" }} />
+            </div>
           </div>
-        ))}
+        ) : null}
+        <button
+          type="button"
+          aria-expanded={why}
+          onClick={() => setWhy((o) => !o)}
+          data-testid="best-add-why-toggle"
+          className="flex w-full items-center justify-between text-body-sm font-semibold"
+          style={{ minHeight: 44, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
+        >
+          <span>{why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle}</span>
+          <span aria-hidden="true" style={{ display: "inline-block", color: "var(--color-text-secondary)", transition: "transform var(--motion-base) var(--ease-out)", transform: why ? "rotate(90deg)" : "none" }}>{"›"}</span>
+        </button>
+        <Collapse open={why}><WhyBlock item={item} reason={reason} /></Collapse>
+      </HeroCard>
+    </div>
+  );
+}
+
+/** One pick: photo, name and position, value, gain chip, matchup chip, Review, gain bar; the card expands in place for the why. */
+function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number }) {
+  const { openPlayer } = usePlayerQuickView();
+  const [open, setOpen] = useState(false);
+  const view = pickRowView(item, abbreviatePlayerName, maxGain);
+  const chips = waiverBoardChips(item);
+  const matchup = chips.find((c) => c.key === "matchup");
+  const rest = chips.filter((c) => c.key !== "matchup");
+  const detail = pickDetailChips(item);
+  return (
+    <div className="glass-surface flex flex-col gap-3 p-4" data-testid="board-item" data-category={item.category}>
+      <div className="flex items-center gap-3">
+        <PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? "Player", position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="card" />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span className="text-body-lg font-bold" style={{ color: "var(--color-text-primary)" }}>{view.title}</span>
+            <PositionBadge position={item.position} />
+          </div>
+          <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{view.sub}</p>
+        </div>
+        <div className="flex shrink-0 flex-col items-end">
+          <span className="text-title font-bold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{view.value}</span>
+          <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{view.valueLabel}</span>
+        </div>
       </div>
-      <div className="flex items-center justify-between gap-2" data-testid="signals-agree">
-        <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>{signalsLine(item)}</span>
-        <ToneBadge label={signalsConfidence(item)} color="var(--color-accent)" />
+      <div className="flex flex-wrap items-center gap-2">
+        {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testId="pick-gain" /> : null}
+        {matchup ? <SurfaceChipPill chip={matchup} testId="board-chip-matchup" /> : null}
+        <span className="flex-1" />
+        <Button variant="accentOutline" size="sm" onClick={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}>{WAIVER_PICK_COPY.review}</Button>
       </div>
-      <PairLine item={item} />
-      <DropCost item={item} />
-      <div className="flex gap-2">
-        <ReviewButton item={item} />
-        {addNowHref && item.acquisition === "free_agent_now" ? (
-          <ButtonLink href={addNowHref} target="_blank" rel="noopener noreferrer" size="sm" variant="primary">Add in Sleeper ↗</ButtonLink>
+      {view.gainFill > 0 ? (
+        <span className="block h-[7px] w-full" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`Value gain ${view.gain?.label ?? ""}`}>
+          <span className="room-bar-fill block h-full" style={{ width: `${Math.round(view.gainFill * 100)}%`, borderRadius: "var(--radius-pill)", background: "linear-gradient(90deg, color-mix(in srgb, var(--color-success) 60%, transparent), var(--color-success))" }} />
+        </span>
+      ) : null}
+      <Collapse open={open}>
+        <div className="flex flex-col gap-2 pt-3" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="board-item-detail">
+          <p className="m-0 text-body" style={{ color: "var(--color-text-primary)" }}>{item.why}</p>
+          {detail.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5">
+              {detail.map((chip) => <Tag key={chip.label} label={chip.label} tone={TAG_TONE[chip.tone]} />)}
+            </div>
+          ) : null}
+          <BoardDataChips item={item} chips={rest} />
+          <PairLine item={item} />
+          <DropCost item={item} />
+        </div>
+      </Collapse>
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        data-testid="board-item-toggle"
+        className="flex items-center justify-end gap-1 text-label"
+        style={{ minHeight: 32, background: "none", border: "none", color: "var(--color-text-secondary)", cursor: "pointer" }}
+      >
+        {open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint}
+        <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+      </button>
+    </div>
+  );
+}
+
+/** A pickup list: a title with "top 3 of N", the top three picks, and a "See all N" row that expands the rest in place. */
+function PickList({ category, label, items, count }: { category: BoardCategory; label: string; items: WaiverBoardItem[]; count: number }) {
+  const [open, setOpen] = useState(false);
+  if (items.length === 0) return null;
+  const maxGain = maxPickGain(items);
+  const total = items.length;
+  const canExpand = total > WAIVER_LIST_SHOWN;
+  const head = canExpand ? items.slice(0, WAIVER_LIST_SHOWN) : items;
+  const rest = canExpand ? items.slice(WAIVER_LIST_SHOWN) : [];
+  const noun = label.toLowerCase();
+  const top = topCountLabel(total);
+  return (
+    <section className="flex flex-col gap-2" data-testid={`board-card-${category}`} aria-label={label}>
+      <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</span>}>{label}</SectionTitle>
+      <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{BOARD_CATEGORY_BLURB[category]}</p>
+      <div className="enter-list flex flex-col gap-3">
+        {head.map((item) => <PickCard key={item.player_id} item={item} maxGain={maxGain} />)}
+        {canExpand ? (
+          <Collapse open={open}>
+            <div className="flex flex-col gap-3">{rest.map((item) => <PickCard key={item.player_id} item={item} maxGain={maxGain} />)}</div>
+          </Collapse>
+        ) : null}
+        {canExpand ? (
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((o) => !o)}
+            data-testid={`board-card-${category}-expand`}
+            className="glass-surface flex w-full items-center justify-between px-4 text-body-sm font-semibold"
+            style={{ minHeight: 48, color: "var(--color-accent)", cursor: "pointer" }}
+          >
+            <span>{seeAllLabel(noun, total, WAIVER_LIST_SHOWN, open)}</span>
+            <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
+              {open ? null : moreCountLabel(total)}
+              <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+            </span>
+          </button>
         ) : null}
       </div>
-    </AccentCard>
+    </section>
   );
 }
 
-function CategoryCard({ category, label, count, items, emptyReason }: { category: BoardCategory; label: string; count: number; items: WaiverBoardItem[]; emptyReason: string }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? items : items.slice(0, BOARD_PREVIEW_ITEMS);
-  if (items.length === 0) return null;
-  return (
-    <AccentCard accent={CATEGORY_ACCENT[category]} as="section" compact data-testid={`board-card-${category}`}>
-      <div className="flex items-baseline justify-between gap-2">
-        <h3 className="m-0 text-base font-extrabold">{label}</h3>
-        <span className="text-xs font-bold tabular-nums" style={{ color: "var(--color-text-muted)" }}>{count}</span>
-      </div>
-      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>{BOARD_CATEGORY_BLURB[category]}</p>
-      <div className="flex flex-col divide-y" style={{ borderColor: "var(--color-border)" }}>
-        {shown.map((item) => (
-          <BoardItemCard key={item.player_id} item={item} />
-        ))}
-      </div>
-      {items.length > BOARD_PREVIEW_ITEMS ? (
-        <button type="button" className="tap-link text-sm font-bold self-start" style={{ color: "var(--color-accent)" }} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-          {open ? "Show less" : `See ${items.length - BOARD_PREVIEW_ITEMS} more`}
-        </button>
-      ) : null}
-      <span className="sr-only">{emptyReason}</span>
-    </AccentCard>
-  );
-}
-
-export function WaiverBoardSection({ board, addNowHref }: { board: WaiverBoard; addNowHref: string | null }) {
+export function WaiverBoardSection({ board }: { board: WaiverBoard; addNowHref?: string | null }) {
   const hero = boardHero(board);
   const columns = boardColumns(board);
   const visible = columns.filter((c) => c.items.length > 0);
   return (
-    <div className="flex flex-col gap-3" data-testid="waiver-board">
-      <section className="glass-surface flex flex-col gap-2 p-4" aria-labelledby="board-hero-heading">
-        <h2 id="board-hero-heading" className="m-0 text-xl font-extrabold">{hero.headline}</h2>
-        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{hero.sub}</p>
-        <div className="flex flex-wrap gap-1.5" data-testid="board-hero-chips">
-          {hero.chips.map((chip) => (
-            <ToneBadge key={chip} label={chip} color="var(--color-accent)" />
-          ))}
-        </div>
-      </section>
-      {board.best_move ? <BestMoveCard item={board.best_move} addNowHref={addNowHref} /> : null}
-      {visible.length > 0 ? (
-        <div className="grid gap-3 md:grid-cols-2 items-start">
-          {visible.map((c) => (
-            <CategoryCard key={c.key} category={c.key} label={c.label} count={c.count} items={c.items} emptyReason={c.empty_reason} />
-          ))}
-        </div>
-      ) : null}
+    <div className="flex flex-col gap-4" data-testid="waiver-board">
+      {board.best_move ? (
+        <BestAddHero item={board.best_move} reason={bestMoveReason(board)} />
+      ) : (
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-labelledby="board-hero-heading">
+          <h2 id="board-hero-heading" className="m-0 text-title font-bold">{hero.headline}</h2>
+          <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{hero.sub}</p>
+        </section>
+      )}
+      <p className="m-0 text-label" style={{ color: "var(--color-text-secondary)" }} data-testid="board-hero-chips">{hero.chips.join(" · ")}</p>
+      {visible.map((c) => (
+        <PickList key={c.key} category={c.key} label={c.label} items={c.items} count={c.count} />
+      ))}
       {board.not_shown.length > 0 ? (
         <section className="glass-surface flex flex-col gap-2 p-3" aria-labelledby="not-shown-heading" data-testid="board-not-shown">
-          <h3 id="not-shown-heading" className="m-0 text-sm font-extrabold">Not shown today</h3>
+          <h3 id="not-shown-heading" className="m-0 text-body-sm font-bold">Not shown today</h3>
           {board.not_shown.map((n) => (
-            <p key={n.category} className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
+            <p key={n.category} className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
               <span className="font-bold" style={{ color: "var(--color-text-primary)" }}>{BOARD_CHIP_LABEL[n.category]}. </span>
               {n.reason}
             </p>

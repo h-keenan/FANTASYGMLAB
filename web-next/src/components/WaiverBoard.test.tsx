@@ -47,8 +47,10 @@ describe("WaiverBoardSection data chips", () => {
     const b = board();
     b.categories.stashes.items[1] = item("b", "stashes", { sleeper_trending_add_count: 1240, opponent_is_home: false, injury_replacement_note: "Covers an injured RB1." });
     render(<WaiverBoardSection board={b} addNowHref={null} />);
-    expect(screen.getByTestId("board-chip-trending").textContent).toBe("\u2191 1,240 adds");
+    // The matchup chip rides the card face; trending adds and the injury gap open with the card (the Best move player a is the hero, not in the list).
     expect(screen.getAllByTestId("board-chip-matchup").map((c) => c.textContent)).toContain("@ CAR \u00B7 soft D");
+    fireEvent.click(within(screen.getByTestId("board-card-stashes")).getAllByTestId("board-item-toggle")[0]);
+    expect(screen.getByTestId("board-chip-trending").textContent).toBe("\u2191 1,240 adds");
     expect(screen.queryByTestId("board-injury-note")).toBeNull();
     fireEvent.click(screen.getByTestId("board-injury-chip"));
     expect(screen.getByTestId("board-injury-note").textContent).toBe("Covers an injured RB1.");
@@ -56,10 +58,15 @@ describe("WaiverBoardSection data chips", () => {
 });
 
 describe("WaiverBoardSection", () => {
-  it("shows the hero, best move with evidence and 'N of 4 signals agree', top 2 per card and the not-shown reasons", () => {
+  it("shows ONE hero pickup with one Review add button; the why (evidence, signals, drop cost) opens in place", () => {
     render(<WaiverBoardSection board={board()} addNowHref={null} />);
-    expect(screen.getByText("Strong roster. 4 moves still help you.")).toBeTruthy();
-    expect(screen.getByText("Checked 120 free agents")).toBeTruthy();
+    expect(screen.getByText("Add N. a")).toBeTruthy();
+    expect(screen.getByText("Best add this week")).toBeTruthy();
+    expect(screen.getByText("+500")).toBeTruthy();
+    expect(screen.getByTestId("board-hero-chips").textContent).toContain("Checked 120 free agents");
+    expect(screen.getAllByRole("button", { name: "Review add" }).length).toBe(1);
+    expect(screen.queryByTestId("best-move")).toBeNull();
+    fireEvent.click(screen.getByTestId("best-add-why-toggle"));
     const best = screen.getByTestId("best-move");
     expect(within(best).getByText("3 of 4 signals agree")).toBeTruthy();
     expect(within(best).getByTestId("best-move-reason").textContent).toBe("You're in a playoff race: this week's points come first.");
@@ -67,9 +74,10 @@ describe("WaiverBoardSection", () => {
     expect(within(best).getByTestId("evidence-outlook")).toBeTruthy();
     expect(within(best).getByTestId("evidence-role").textContent).toContain("Snaps 66% last 4");
     const card = screen.getByTestId("board-card-stashes");
-    expect(within(card).getAllByTestId("board-item").length).toBe(2);
-    fireEvent.click(within(card).getByRole("button", { name: /See 1 more/ }));
+    // Three picks in the list (the hero is not repeated): all show, so there is no "See all" row.
     expect(within(card).getAllByTestId("board-item").length).toBe(3);
+    expect(screen.queryByTestId("board-card-stashes-expand")).toBeNull();
+    fireEvent.click(within(card).getAllByTestId("board-item-toggle")[0]);
     expect(within(card).getAllByText("Also: Next-year stashes").length).toBe(1);
     // The Best move player (a) is shown once, in the Best move card, not repeated in his category list.
     expect(within(card).queryByText(/Name a/)).toBeNull();
@@ -77,6 +85,25 @@ describe("WaiverBoardSection", () => {
     expect(within(notShown).getByText(/The bar is 0.25/)).toBeTruthy();
     expect(screen.queryByTestId("board-card-upgrades")).toBeNull();
     expect(screen.queryByText(/Pro adds usage/)).toBeNull();
+  });
+});
+
+describe("WaiverBoardSection top 3 per list", () => {
+  it("shows three picks, a 'See all N' row with the hidden count, and expands in place", () => {
+    const b = board();
+    const many = ["a", "b", "c", "d", "e", "f"].map((id) => item(id, "stashes"));
+    b.categories.stashes = { label: "Stashes", count: 6, items: many, empty_reason: "" };
+    b.best_move = null;
+    render(<WaiverBoardSection board={b} addNowHref={null} />);
+    const card = screen.getByTestId("board-card-stashes");
+    expect(within(card).getAllByTestId("board-item").length).toBe(3);
+    expect(within(card).getByText("top 3 of 6")).toBeTruthy();
+    const expand = screen.getByTestId("board-card-stashes-expand");
+    expect(expand.textContent).toContain("See all 6 stashes");
+    expect(expand.textContent).toContain("3 more");
+    fireEvent.click(expand);
+    expect(within(card).getAllByTestId("board-item").length).toBe(6);
+    expect(screen.getByTestId("board-card-stashes-expand").textContent).toContain("Show fewer");
   });
 });
 

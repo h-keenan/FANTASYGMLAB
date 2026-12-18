@@ -24,6 +24,8 @@ import SectionHeading from '../components/SectionHeading';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { WAIVER_COPY, WAIVER_TAB_LABELS } from '../lib/waiverHeroView';
+import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
+import { Collapse } from '../components/Presence';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -147,6 +149,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const handledDeepLink = useRef<string | null>(null);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [openRowId, setOpenRowId] = useState<string | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
   const [deepLinkMissing, setDeepLinkMissing] = useState(false);
   const { lens } = useValuationLens(leagueId);
   const [staleAsOf, setStaleAsOf] = useState<string | null>(null);
@@ -412,8 +415,10 @@ export default function WaiversScreen({ route, navigation }: Props) {
     [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard],
   );
 
-  const topPriority = priorityAdds[0] ?? null;
-  const secondaryPriority = priorityAdds.length > 1 ? priorityAdds.slice(1) : [];
+  // The board's Best add is the screen's one hero; without a board the top Priority Add is. The rest are the list.
+  const boardHeroId = waiverBoard?.best_move?.player_id ?? null;
+  const topPriority = boardHeroId ? null : (priorityAdds[0] ?? null);
+  const secondaryPriority = priorityAdds.filter((p) => p.player_id !== topPriority?.player_id && p.player_id !== boardHeroId);
   const visibleSecondary = filterByRecommendation(secondaryPriority, recFilter);
   const sharedDrop = sharedDropCandidate(visibleSecondary);
   const bidNote = sharedBidNote(visibleSecondary);
@@ -421,6 +426,26 @@ export default function WaiversScreen({ route, navigation }: Props) {
     neededPositions.length > 0
       ? `Personalized for your needs at ${neededPositions.join(', ')}`
       : 'Personalized for your roster';
+
+  const renderSecondary = (rows: WaiverPriorityAdd[], offset: number, lastIsEnd: boolean) =>
+    rows.map((player, i) => {
+      const index = offset + i;
+      return (
+        <HighlightFrame key={player.player_id} active={player.player_id === highlightId} onReveal={revealFrame}>
+          <WaiverRecommendationCard
+            player={player}
+            variant="compact"
+            addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
+            rank={index + (topPriority ? 2 : 1)}
+            showDivider={!(lastIsEnd && i === rows.length - 1)}
+            onPress={() => openPlayer(player)}
+            open={openRowId === player.player_id}
+            onToggle={() => setOpenRowId((id) => (id === player.player_id ? null : player.player_id))}
+            sharedDropId={sharedDrop?.playerId ?? null}
+          />
+        </HighlightFrame>
+      );
+    });
 
   return (
     <View style={[styles.container, { paddingTop: headerHeight }]}>
@@ -577,7 +602,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
             tab === 'recommended' ? (
               <View>
                 {waiverBoard ? <WaiverBoardSection board={waiverBoard} onOpen={openPlayer} /> : null}
-                {topPriority ? (
+                {boardHeroId && !topPriority ? null : topPriority ? (
                   <View style={styles.sectionBlock}>
                     <AppText style={styles.secondaryCaption}>{priorityCaption}</AppText>
                     <HighlightFrame active={topPriority.player_id === highlightId} onReveal={revealFrame}>
@@ -598,7 +623,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 )}
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                    <SectionTitle right={topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
                     {visibleSecondary.length === 0 ? (
                       <AppText style={styles.secondaryCaption}>None in this group.</AppText>
                     ) : (
@@ -609,25 +634,23 @@ export default function WaiversScreen({ route, navigation }: Props) {
                             {`Bid ranges are ${bidNote}. Tap a row for its value, why and roster move.`}
                           </Money>
                         ) : null}
-                        {visibleSecondary.map((player, index) => (
-                          <HighlightFrame
-                            key={player.player_id}
-                            active={player.player_id === highlightId}
-                            onReveal={revealFrame}
-                          >
-                            <WaiverRecommendationCard
-                              player={player}
-                              variant="compact"
-                              addNowUrl={!isEspnLeagueId(leagueId) ? sleeperLeagueUrl(leagueId) : null}
-                              rank={index + 2}
-                              showDivider={index < visibleSecondary.length - 1}
-                              onPress={() => openPlayer(player)}
-                              open={openRowId === player.player_id}
-                              onToggle={() => setOpenRowId((id) => (id === player.player_id ? null : player.player_id))}
-                              sharedDropId={sharedDrop?.playerId ?? null}
-                            />
-                          </HighlightFrame>
-                        ))}
+                        {renderSecondary(visibleSecondary.slice(0, WAIVER_LIST_SHOWN), 0, visibleSecondary.length <= WAIVER_LIST_SHOWN)}
+                        {visibleSecondary.length > WAIVER_LIST_SHOWN ? (
+                          <>
+                            <Collapse open={moreOpen}>{renderSecondary(visibleSecondary.slice(WAIVER_LIST_SHOWN), WAIVER_LIST_SHOWN, true)}</Collapse>
+                            <PressableScale
+                              onPress={() => setMoreOpen((o) => !o)}
+                              accessibilityRole="button"
+                              accessibilityState={{ expanded: moreOpen }}
+                              accessibilityLabel={seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen) ?? undefined}
+                              style={styles.moreExpandRow}
+                              testID="more-adds-expand"
+                            >
+                              <AppText style={styles.moreExpandLabel}>{seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</AppText>
+                              <AppText style={styles.moreCount}>{moreOpen ? '\u203A' : `${moreCountLabel(visibleSecondary.length)}  \u203A`}</AppText>
+                            </PressableScale>
+                          </>
+                        ) : null}
                       </AnimatedCard>
                     )}
                   </View>
@@ -1097,6 +1120,9 @@ function createStyles(colors: ThemeColors) {
   // sections (Magna Carta §7: avoid gaps with no information).
   secondaryLockWrap: { marginTop: 0, marginBottom: spacing.lg },
   secondaryBoard: { marginTop: 0 },
+  moreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+  moreExpandRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  moreExpandLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
   secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names
   // never truncate to "Ja…" on phones.

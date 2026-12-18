@@ -684,4 +684,17 @@ describe("WaiversContent surfaced computed fields", () => {
     expect(screen.queryByTestId("swap-per-week")).toBeNull();
     expect(screen.queryByTestId("swap-start-share")).toBeNull();
   });
+
+  it("shows the top three more-on-the-wire adds with a See all row that expands the rest in place", () => {
+    const rows = ["p1", "p2", "p3", "p4", "p5", "p6"].map((id) => priorityAdd({ player_id: id, name: `Add ${id}` }));
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
+    // Without a board the top Priority Add is the hero; the other five are the list.
+    expect(screen.getAllByTestId("waiver-rec-row").length).toBe(3);
+    const expand = screen.getByTestId("more-adds-expand");
+    expect(expand).toHaveTextContent("See all 5 adds on the wire");
+    expect(expand).toHaveTextContent("2 more");
+    fireEvent.click(expand);
+    expect(screen.getAllByTestId("waiver-rec-row").length).toBe(5);
+    expect(screen.getByTestId("more-adds-expand")).toHaveTextContent("Show fewer");
+  });
 });
