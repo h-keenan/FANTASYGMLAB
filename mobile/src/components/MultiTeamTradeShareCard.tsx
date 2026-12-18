@@ -1,6 +1,6 @@
 import React, { forwardRef } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import ShareCardChrome, { ShareGlass } from './ShareCardChrome';
@@ -85,7 +85,7 @@ function EdgeRow({ edge }: { edge: ShareEdge }) {
           {edge.fromName}
         </AppText>
       </View>
-      <Ionicons name="arrow-forward" size={14} color={colors.accent} />
+      <Icon name="arrow-right" size="sm" color={colors.accent} />
       <View style={styles.edgeTeam}>
         <Mark name={edge.toName} size={22} uri={edge.toAvatarUrl} />
         <AppText style={styles.edgeName} numberOfLines={1}>

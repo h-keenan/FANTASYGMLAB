@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import OvrGauge from './OvrGauge';
@@ -191,7 +191,7 @@ export default function PlayerListRow({
         )}
         {onSimInfo && !done ? (
           <Pressable onPress={onSimInfo} accessibilityRole="button" accessibilityLabel="About simulated players" style={styles.simInfo} hitSlop={8}>
-            <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
+            <Icon name="info" size="md" color={colors.accent} />
           </Pressable>
         ) : null}
         {done ? (

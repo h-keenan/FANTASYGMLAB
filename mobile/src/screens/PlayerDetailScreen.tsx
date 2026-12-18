@@ -13,6 +13,7 @@ import AppText from '../components/AppText';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AnalyticsSection from '../components/AnalyticsSection';
@@ -132,7 +133,7 @@ function NewsImpactBadge({ items, onPress }: { items: NewsItem[]; onPress: () =>
     >
       <Ionicons name={icon} size={13} color={color} />
       <AppText style={[styles.newsImpactText, { color }]}>{label}</AppText>
-      <Ionicons name="chevron-forward" size={13} color={color} />
+      <Icon name="chevron-right" size="sm" color={color} />
     </PressableScale>
   );
 }
@@ -155,7 +156,7 @@ function NewsImpactModal({
           <View style={styles.modalHeaderRow}>
             <AppText style={styles.modalTitle}>In The News</AppText>
             <PressableScale onPress={onClose} hitSlop={8} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={22} color={colors.textSecondary} />
+              <Icon name="close" size="lg" color={colors.textSecondary} />
             </PressableScale>
           </View>
           <SheetScrollView style={styles.modalScroll}>

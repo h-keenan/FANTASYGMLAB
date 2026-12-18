@@ -447,7 +447,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
       }}
     >
       <AppText style={styles.moreText}>{rosterMoreLabel(otherRows.length)}</AppText>
-      <Ionicons name="chevron-forward" size={16} color={colors.textSecondary} />
+      <Icon name="chevron-right" size="sm" color={colors.textSecondary} />
     </PressableScale>
   );
 
@@ -581,7 +581,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                     <AppText style={styles.bannerTitle}>Trade deadline: Week {weekAhead}</AppText>
                     <AppText style={styles.caption}>{stance ? 'Your stance shapes the trade ideas below.' : 'Declaring a stance sharpens your recommendations.'}</AppText>
                   </View>
-                  <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+                  <Icon name="chevron-right" size="sm" color={colors.accent} />
                 </PressableScale>
               ) : pastDeadline ? (
                 <IconRow icon="clock" color={colors.textTertiary} textStyle={styles.caption}>

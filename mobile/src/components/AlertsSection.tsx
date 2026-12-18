@@ -3,6 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -256,7 +257,7 @@ function AlertRow({
         <View style={styles.metaSpacer} />
         <AppText style={styles.time}>{relativeTime(alert.published_ts)}</AppText>
         {opensLink ? (
-          <Ionicons name="chevron-forward" size={13} color={colors.textTertiary} style={styles.linkChevron} />
+          <View style={styles.linkChevron}><Icon name="chevron-right" size="sm" color={colors.textTertiary} /></View>
         ) : null}
       </View>
       {alert.matched_player ? (

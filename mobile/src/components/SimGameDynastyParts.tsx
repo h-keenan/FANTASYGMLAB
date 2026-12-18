@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PickTap } from './PlayerOpenContext';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -225,7 +225,7 @@ export function SimGeneratedChip({ label = SIM_GENERATED_CLASS_LABEL, onInfo, co
       style={styles.generatedChip}
     >
       <AppText style={styles.generatedChipText} numberOfLines={1}>{label}</AppText>
-      <Ionicons name="information-circle-outline" size={13} color={colors.accent} />
+      <Icon name="info" size="sm" color={colors.accent} />
     </Pressable>
   );
 }

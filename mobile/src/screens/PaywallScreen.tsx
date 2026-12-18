@@ -23,6 +23,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { PACKAGE_TYPE, type PurchasesOffering, type PurchasesPackage } from 'react-native-purchases';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from '../components/Icon';
 
 import AnimatedCard from '../components/AnimatedCard';
 import { api } from '../lib/api';
@@ -389,7 +390,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         onPress={exit}
         hitSlop={LINK_HIT_SLOP}
       >
-        <Ionicons name="close" size={22} color={colors.textTertiary} />
+        <Icon name="close" size="lg" color={colors.textTertiary} />
       </PressableScale>
 
       {/* One compact glass card, same as web: the hero line and the weekly rows (Free against Pro) from the server's

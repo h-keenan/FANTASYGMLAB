@@ -130,7 +130,7 @@ jobs:
         run: node scripts/check_app_a11y_labels.mjs
       - name: One type ramp (no arbitrary text sizes; web and app ramps identical)
         run: node scripts/check_type_scale.mjs
-      - name: Typed glyphs as icons ratchet (warn mode, prints counts and never fails)
+      - name: Typed glyphs as icons ratchet (fails when a new typed glyph site appears; baseline only shrinks)
         run: |
           node --test scripts/check_glyph_icons.test.mjs
           node scripts/check_glyph_icons.mjs

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
@@ -454,7 +455,7 @@ export default function WaiverRecommendationCard({
             accessibilityLabel={`View details for ${player.name ?? 'player'}`}
           >
             <AppText style={styles.detailsButtonText}>Player details</AppText>
-            <Ionicons name="arrow-forward" size={14} color={colors.accent} />
+            <Icon name="arrow-right" size="sm" color={colors.accent} />
           </PressableScale>
         </View>
       </Collapse>

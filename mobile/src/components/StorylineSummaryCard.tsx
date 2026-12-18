@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -61,7 +62,7 @@ export default function StorylineSummaryCard({
       ) : null}
       <View style={styles.footerRow}>
         <AppText style={styles.footerText}>FULL RECAP</AppText>
-        <Ionicons name="chevron-forward" size={14} color={colors.accentSoft} />
+        <Icon name="chevron-right" size="sm" color={colors.accentSoft} />
       </View>
     </AnimatedCard>
   );

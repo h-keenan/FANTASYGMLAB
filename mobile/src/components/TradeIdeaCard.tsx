@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import TradeCompactCard, { type TradeCardAsset } from './TradeCompactCard';
@@ -233,7 +234,7 @@ function RationaleDetailModal({
               Why this works
             </AppText>
             <PressableScale onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Close">
-              <Ionicons name="close" size={20} color={colors.textSecondary} />
+              <Icon name="close" size="md" color={colors.textSecondary} />
             </PressableScale>
           </View>
           <AppText style={styles.rationaleSheetPartner} numberOfLines={1}>

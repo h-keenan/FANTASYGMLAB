@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import PlayerAvatar from './PlayerAvatar';
@@ -101,7 +101,7 @@ export default function PhotoRow({
       ) : trailingTag ? (
         <Tag label={trailingTag.label} tone={trailingTag.tone} />
       ) : onPress ? (
-        <Ionicons name="chevron-forward" size={16} color={colors.textTertiary} />
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       ) : null}
     </Wrapper>
   );

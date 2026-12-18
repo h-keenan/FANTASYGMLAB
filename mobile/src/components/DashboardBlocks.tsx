@@ -4,7 +4,7 @@ import ModuleMore from './ModuleMore';
 import type { InsightKey } from '../lib/insightLinks';
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -79,7 +79,7 @@ export function DashboardNeedsAttention({
                 {entry.why}
               </AppText>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.accent} />
+            <Icon name="chevron-right" size="sm" color={colors.accent} />
           </Pressable>
         ))}
       </AccentCard>

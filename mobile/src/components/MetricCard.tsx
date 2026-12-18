@@ -2,6 +2,7 @@ import React, { useMemo, type ReactNode } from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import PercentileBar from './PercentileBar';
@@ -152,7 +153,7 @@ export default function MetricCard({
             </AppText>
           </View>
         ) : onPress ? (
-          <Ionicons name="chevron-forward" size={12} color={colors.textTertiary} />
+          <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
         ) : null}
       </View>
       <AppText

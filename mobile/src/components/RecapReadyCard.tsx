@@ -1,7 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
+import type { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
@@ -43,7 +44,7 @@ export default function RecapReadyCard({
           <AppText style={styles.recapTitle}>{title ?? `Week ${week} League Recap is ready`}</AppText>
           <AppText style={styles.recapSubtitle}>{subtitle ?? "Tap to see this week's storylines"}</AppText>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+        <Icon name="chevron-right" size="md" color={colors.textTertiary} />
       </AnimatedCard>
     </PressableScale>
   );

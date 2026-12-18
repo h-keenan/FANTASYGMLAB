@@ -10,6 +10,7 @@ import ErrorState from './ErrorState';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import FadeInView from './FadeInView';
@@ -436,7 +437,7 @@ function EspnLeaguesNote({
 }) {
   return (
     <View style={styles.failedNote}>
-      <Ionicons name="information-circle-outline" size={14} color={colors.textSecondary} style={styles.failedNoteIcon} />
+      <View style={styles.failedNoteIcon}><Icon name="info" size="sm" color={colors.textSecondary} /></View>
       <View style={styles.noteBody}>
         <AppText style={styles.failedNoteText}>
           Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.

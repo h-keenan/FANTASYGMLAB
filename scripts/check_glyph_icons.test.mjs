@@ -30,3 +30,25 @@ test("compare reports new and cleared sites and the baseline can only shrink", (
   assert.deepEqual(next, { "a.tsx": { "›": 2 } });
   assert.equal(total(next), 2);
 });
+
+test("CLI fails above the baseline by default and --warn never fails", async () => {
+  const { spawnSync } = await import("node:child_process");
+  const fs = await import("node:fs");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const script = path.resolve("scripts/check_glyph_icons.mjs");
+  // The real repo is at baseline: default mode passes.
+  assert.equal(spawnSync("node", [script], { encoding: "utf8" }).status, 0);
+  // An empty baseline makes every current site "new": default fails, --warn passes.
+  const real = path.resolve("scripts/glyph_icons_baseline.json");
+  const saved = fs.readFileSync(real, "utf8");
+  try {
+    fs.writeFileSync(real, "{}\n");
+    // "{}" is an empty object, so --update would rewrite; only run the check modes here.
+    assert.equal(spawnSync("node", [script], { encoding: "utf8" }).status, 1);
+    assert.equal(spawnSync("node", [script, "--warn"], { encoding: "utf8" }).status, 0);
+  } finally {
+    fs.writeFileSync(real, saved);
+  }
+  void os;
+});

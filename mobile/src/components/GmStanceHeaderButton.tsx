@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import { TEAM_STANCE_OPTIONS } from '../lib/api';
 import { useGmStance } from '../context/GmStanceContext';
@@ -46,7 +47,7 @@ export default function GmStanceHeaderButton({ leagueId }: { leagueId: string })
         <AppText style={styles.buttonText} numberOfLines={1}>
           {isSet ? current?.label ?? 'Balanced' : 'Balanced'}
         </AppText>
-        <Ionicons name="chevron-down" size={12} color={colors.accent} />
+        <Icon name="chevron-down" size="sm" color={colors.accent} />
       </PressableScale>
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>

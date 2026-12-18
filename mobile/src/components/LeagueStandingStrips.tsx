@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AnimatedCard from './AnimatedCard';
@@ -125,7 +126,7 @@ export default function LeagueStandingStrips({
             <AppText style={styles.stripTextGroup2}>{oddsLine.headline}</AppText>
             {oddsLine.caption ? <AppText style={styles.oddsCaption}>{oddsLine.caption}</AppText> : null}
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+          <Icon name="chevron-right" size="md" color={colors.textTertiary} />
         </AnimatedCard>
       ) : null}
     </>

@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-nat
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -372,7 +373,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
             ))}
           </View>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-            <Ionicons name="close" size={18} color={colors.textPrimary} />
+            <Icon name="close" size="md" color={colors.textPrimary} />
           </Pressable>
         </View>
         <ScrollView contentContainerStyle={styles.body}>
