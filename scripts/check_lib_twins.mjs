@@ -222,6 +222,7 @@ export const MIRRORED = [
   "paidPreviews.ts",
   "playerNameFixtures.ts",
   "paywallCopy.ts",
+  "proPageView.ts",
   "apiDefaults.ts",
   "firstRunFlow.ts",
   "orbCoachmark.ts",

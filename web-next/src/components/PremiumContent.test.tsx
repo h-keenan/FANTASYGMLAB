@@ -54,15 +54,15 @@ describe("PremiumContent", () => {
     vi.mocked(api.openBillingPortal).mockReset();
   });
 
-  it("lists the plans as a selector (annual first, Best value with the real saving), and monthly switches the purchase bar", () => {
+  it("lists the plans as a selector (annual first, the real saving badge), and monthly switches the purchase bar", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
 
     // Annual is preselected, with the real saving: 1 - 59.99 / (9.99 * 12) = 50%, and 59.99 / 12 = $5.00 a month.
     const radios = screen.getAllByRole("radio");
     expect(radios).toHaveLength(2);
     expect(radios[0]).toHaveTextContent(/Annual/);
-    expect(radios[0]).toHaveTextContent("Best value \u00b7 Save 50%");
-    expect(radios[0]).toHaveTextContent("About $5.00/month, billed yearly");
+    expect(radios[0]).toHaveTextContent("Save 50%");
+    expect(radios[0]).toHaveTextContent("About $5.00 a month, billed yearly");
     expect(radios[0]).toHaveAttribute("aria-checked", "true");
     expect(radios[1]).toHaveTextContent("$9.99");
     expect(radios[1]).toHaveAttribute("aria-checked", "false");
@@ -77,20 +77,25 @@ describe("PremiumContent", () => {
     expect(screen.queryByText("Manage Billing")).not.toBeInTheDocument();
   });
 
-  it("sells the outcome: a hero preview from the real rows and the Free vs Pro table visible on the page, no repeated feature wall", () => {
+  it("sells the outcome: one glass card with the weekly rows (Free against Pro) from the real rows, the rest behind Show more", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
 
     const preview = screen.getByTestId("pro-preview");
+    expect(screen.getByRole("heading", { level: 1, name: "Make the right call every week" })).toBeInTheDocument();
     expect(preview.querySelectorAll("li")).toHaveLength(3);
-    expect(within(preview).getByText("Free: Top 4")).toBeInTheDocument();
+    expect(within(preview).getByText("Free: top 4")).toBeInTheDocument();
     expect(within(preview).getByText("Every idea")).toBeInTheDocument();
-    expect(screen.getByText("Free vs Pro")).toBeInTheDocument();
-    // Photo-led rows with a sample-player note, and the long table folded behind one tap row.
-    expect(within(preview).getAllByTestId("photo-row")).toHaveLength(3);
-    expect(screen.getByText("Sample players shown.")).toBeInTheDocument();
-    expect(screen.getByText("Compare plans").closest("details")).not.toHaveAttribute("open");
-    expect(screen.queryByText("Full League Pulse")).not.toBeInTheDocument();
+    expect(within(preview).getByText("Free: priority adds")).toBeInTheDocument();
+    // No invented sample players, no retired table.
+    expect(screen.queryByText("Sample players shown.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Compare plans")).not.toBeInTheDocument();
     expect(screen.queryByText("Priority support")).not.toBeInTheDocument();
+    const more = screen.getByTestId("pro-comparison");
+    expect(within(more).getByRole("button", { name: /Show more/ })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(within(more).getByRole("button", { name: /Show more/ }));
+    expect(within(more).getByText("Saved leagues")).toBeInTheDocument();
+    expect(within(more).getByText("Free: 1 league")).toBeInTheDocument();
+    expect(within(more).getByText("Unlimited")).toBeInTheDocument();
   });
 
   it("links terms, subscription terms and privacy and offers help", () => {
@@ -101,11 +106,17 @@ describe("PremiumContent", () => {
     expect(screen.getByTestId("help-link")).toBeInTheDocument();
   });
 
-  it("shows Manage Billing for a premium account, alongside the same 3 plans", () => {
+  it("shows the subscriber state for a premium account: status, Manage billing, what they have, and no second Pro checkout", () => {
     render(<PremiumContent entitlement="premium" plans={PLANS} publishableKey="pk_test_123" />);
 
-    expect(screen.getByText("You're on Pro.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manage Billing" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "You're on Pro" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manage billing" })).toBeInTheDocument();
+    const have = screen.getByTestId("pro-have");
+    expect(within(have).getByText("Your full briefing")).toBeInTheDocument();
+    expect(within(have).getAllByTestId("photo-row").length).toBeGreaterThanOrEqual(3);
+    expect(screen.queryByTestId("pro-preview")).not.toBeInTheDocument();
+    // Pro plans are not sold again to a subscriber; the Front Office plan stays reachable.
+    expect(screen.queryByText("$59.99")).not.toBeInTheDocument();
     expect(screen.getByText("$99.99")).toBeInTheDocument();
   });
 
@@ -159,7 +170,7 @@ describe("PremiumContent", () => {
     expect(await screen.findByText("Could not start checkout.")).toBeInTheDocument();
   });
 
-  it("redirects to the real billing portal URL after Manage Billing", async () => {
+  it("redirects to the real billing portal URL after Manage billing", async () => {
     const location = setWindowLocation();
     vi.mocked(api.openBillingPortal).mockResolvedValue({
       ok: true,
@@ -167,7 +178,7 @@ describe("PremiumContent", () => {
     });
     render(<PremiumContent entitlement="premium" plans={PLANS} publishableKey="pk_test_123" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Manage Billing" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage billing" }));
 
     await waitFor(() => expect(location.href).toBe("https://billing.stripe.com/p/session_abc"));
   });
@@ -195,12 +206,11 @@ describe("PremiumContent", () => {
     expect(screen.getByText(/^Trial ends /)).toBeInTheDocument();
   });
 
-  it("renders the Free vs Pro comparison", () => {
+  it("lists every gated row once Show more is opened, with the server's Free and Pro text", () => {
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
-    // Always visible (not behind a disclosure), with the server's Free and Pro cells.
-    expect(screen.getByTestId("pro-comparison").tagName).toBe("SECTION");
-    expect(screen.getByRole("rowheader", { name: "Trade Hub ideas" })).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "First 2" })).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "Every idea" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(screen.getByTestId("pro-comparison").tagName).toBe("DIV");
+    expect(screen.getByText("Free: first 2")).toBeTruthy();
+    expect(screen.getByText("Every idea")).toBeTruthy();
   });
 });

@@ -1,20 +1,11 @@
 import HelpLink from '../components/HelpLink';
-import {
-  PAYWALL_BEST_VALUE,
-  PAYWALL_COMPARISON_TITLE,
-  PAYWALL_PREVIEW_NOTE,
-  PAYWALL_PREVIEW_SAMPLES,
-  PAYWALL_PREVIEW_TITLE,
-  PAYWALL_HERO_SUB,
-  PAYWALL_HERO_TITLE,
-  PAYWALL_TRIAL_REASSURANCE,
-  annualSavingsPercent,
-  proPreviewRows,
-} from '../lib/paywallCopy';
+import { PAYWALL_TRIAL_REASSURANCE, annualSavingsPercent } from '../lib/paywallCopy';
+import { PRO_PAGE_COPY, haveRows, planNote, proGroups, savingBadge } from '../lib/proPageView';
+import { planOf } from '../lib/plan';
+import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   RefreshControl,
   ScrollView,
@@ -25,7 +16,9 @@ import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
 import PhotoRow from '../components/PhotoRow';
-import SectionHeading from '../components/SectionHeading';
+import GlassCard from '../components/GlassCard';
+import { Collapse } from '../components/Presence';
+import { SectionTitle } from '../components/TitleKit';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { PACKAGE_TYPE, type PurchasesOffering, type PurchasesPackage } from 'react-native-purchases';
@@ -127,8 +120,10 @@ function packagePriceSuffix(type: PurchasesPackage['packageType']): string {
 }
 
 export default function PaywallScreen({ navigation, route }: Props) {
-  // The long Free-vs-Pro table folds behind one "Compare plans" row; it is still rendered when opened.
-  const [compareOpen, setCompareOpen] = useState(false);
+  // The rows beyond the weekly three fold behind one "Show more" row; they are still rendered when opened.
+  const [moreOpen, setMoreOpen] = useState(false);
+  // The server's plan read (GET /v1/me): a confirmed Pro account sees the subscriber state, never a second purchase.
+  const [isPro, setIsPro] = useState(false);
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
   // Close, or after a purchase, finishes onboarding; RootNavigator then
@@ -229,6 +224,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       const me = await api.getMe();
       if (!mountedRef.current) return;
       setComparison(normalizePremiumComparison(me.premium_comparison));
+      setIsPro(planOf(me.user) === 'pro');
     } catch {
       // Keep the static fallback rows.
     }
@@ -323,18 +319,49 @@ export default function PaywallScreen({ navigation, route }: Props) {
     }
   };
 
-  if (purchased) {
+  if (purchased || (isPro && !loading)) {
     return (
       <View style={styles.root}>
         <GridBackground />
-        <View style={[styles.center, { paddingTop: headerHeight }]}>
-          <Ionicons name="checkmark-circle" size={56} color={colors.success} style={styles.successIcon} />
-          <AppText style={styles.successTitle}>You're on Pro</AppText>
-          <AppText style={styles.successSubtitle}>
-            It may take a moment to reflect everywhere in the app.
-          </AppText>
-          <Button label="Done" onPress={exit} />
-        </View>
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance + spacing.xl }]}
+          showsVerticalScrollIndicator={false}
+          testID="pro-subscriber"
+        >
+          <GlassCard primary padding="lg" style={styles.statusCard}>
+            <View style={styles.statusRow}>
+              <View style={styles.statusIcon}>
+                <Ionicons name="star-outline" size={22} color={colors.premium} />
+              </View>
+              <View style={styles.statusText}>
+                <AppText style={styles.statusTitle} accessibilityRole="header">{PRO_PAGE_COPY.subscriberTitle}</AppText>
+                <AppText style={styles.statusSub}>
+                  {purchased ? 'It may take a moment to reflect everywhere in the app.' : PRO_PAGE_COPY.subscriberSubApp}
+                </AppText>
+              </View>
+            </View>
+            <Button variant="premium" label={PRO_PAGE_COPY.manageApp} onPress={openStoreSubscriptionSettings} />
+          </GlassCard>
+
+          <View style={styles.haveBlock}>
+            <SectionTitle>{PRO_PAGE_COPY.haveTitle}</SectionTitle>
+            <GlassCard padding="sm" testID="pro-have">
+              {haveRows(comparison).map((row, i, rows) => (
+                <PhotoRow
+                  key={row.key}
+                  title={row.title}
+                  leading={<Ionicons name="checkmark-circle-outline" size={22} color={colors.success} />}
+                  trailingTag={{ label: row.proText, tone: 'accent' }}
+                  last={i === rows.length - 1}
+                />
+              ))}
+            </GlassCard>
+          </View>
+
+          <Button variant="accentOutline" label="Done" onPress={exit} style={styles.doneButton} />
+          <HelpLink context={{ topic: 'paywall' }} />
+        </ScrollView>
       </View>
     );
   }
@@ -365,41 +392,59 @@ export default function PaywallScreen({ navigation, route }: Props) {
         <Ionicons name="close" size={22} color={colors.textTertiary} />
       </PressableScale>
 
-      {/* Headline/subtitle match web-next: OnboardingPaywall ("Start your
-          7-day free trial" / "Full access to the GM toolkit...") when a real
-          store trial exists, otherwise the Pro page's "Unlock the full
-          GM toolkit". */}
-      <AppText style={styles.title}>
-        {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PAYWALL_HERO_TITLE}
-      </AppText>
-      <AppText style={styles.subtitle}>{PAYWALL_HERO_SUB}</AppText>
-
-      {/* The product, not a feature wall: the server's own Today / Trade Hub / Waiver rows, Free limit against Pro. */}
-      <View testID="pro-preview">
-        <View style={styles.previewHeader}>
-          <AppText style={styles.previewTitle} accessibilityRole="header">{PAYWALL_PREVIEW_TITLE}</AppText>
-          <AppText style={styles.previewHint}>Free, then Pro</AppText>
-        </View>
-        <View style={styles.preview}>
-          {proPreviewRows(comparison).map((row, i, rows) => {
-            const sample = PAYWALL_PREVIEW_SAMPLES[row.key];
-            const [first, second] = sample?.photos ?? [];
-            return (
-              <PhotoRow
-                key={row.key}
-                title={row.label}
-                sub={sample?.sub}
-                subSecondary={`Free: ${row.free}`}
-                photo={first ? { playerId: null, name: first.name, position: first.position } : undefined}
-                extraPhoto={second ? { playerId: null, name: second.name, position: second.position } : undefined}
-                trailingTag={{ label: row.pro, tone: 'accent' }}
-                last={i === rows.length - 1}
-              />
-            );
-          })}
-        </View>
-        <AppText style={styles.previewNote}>{PAYWALL_PREVIEW_NOTE}</AppText>
-      </View>
+      {/* One compact glass card, same as web: the hero line and the weekly rows (Free against Pro) from the server's
+          enforced rows; the rest of what Pro gates folds behind "Show more". No trial wording here: a trial is
+          mentioned only on the purchase bar, from the real store offer. */}
+      <GlassCard primary padding="md" style={styles.unlocks} testID="pro-preview">
+        <AppText style={styles.title} accessibilityRole="header">
+          {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PRO_PAGE_COPY.heroTitle}
+        </AppText>
+        <AppText style={styles.subtitle}>{PRO_PAGE_COPY.heroSub}</AppText>
+        {proGroups(comparison).map((group) =>
+          group.key === 'weekly' ? (
+            <View key={group.key}>
+              <View style={styles.previewHeader}>
+                <AppText style={styles.previewTitle} accessibilityRole="header">{group.title}</AppText>
+                <AppText style={styles.previewHint}>{PRO_PAGE_COPY.unlocksHint}</AppText>
+              </View>
+              {group.rows.map((row, i) => (
+                <PhotoRow
+                  key={row.key}
+                  title={row.title}
+                  subSecondary={row.freeLine}
+                  trailingTag={{ label: row.proText, tone: 'accent' }}
+                  last={i === group.rows.length - 1 && proGroups(comparison).length === 1}
+                />
+              ))}
+            </View>
+          ) : (
+            <View key={group.key} testID="pro-comparison">
+              <PressableScale
+                accessibilityRole="button"
+                accessibilityState={{ expanded: moreOpen }}
+                onPress={() => setMoreOpen((open) => !open)}
+                style={styles.compareToggle}
+              >
+                <AppText style={styles.compareToggleText}>
+                  {moreOpen ? PRO_PAGE_COPY.moreHide : `${PRO_PAGE_COPY.moreShow}: ${group.title}`}
+                </AppText>
+                <Ionicons name={moreOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
+              </PressableScale>
+              <Collapse open={moreOpen}>
+                {group.rows.map((row, i) => (
+                  <PhotoRow
+                    key={row.key}
+                    title={row.title}
+                    subSecondary={row.freeLine}
+                    trailingTag={{ label: row.proText, tone: 'accent' }}
+                    last={i === group.rows.length - 1}
+                  />
+                ))}
+              </Collapse>
+            </View>
+          ),
+        )}
+      </GlassCard>
 
       {loading ? (
         <SkeletonList label="plans" count={3} tier="card" />
@@ -412,7 +457,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         <AppText style={styles.error}>No subscription plans are available right now.</AppText>
       ) : (
         <>
-          <SectionHeading title="Choose your plan" icon="card-outline" />
+          <SectionTitle>{PRO_PAGE_COPY.planTitle}</SectionTitle>
           <View style={styles.packages} accessibilityRole="radiogroup">
             {orderedPackages.map((pack) => {
               const monthlyPack = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
@@ -453,18 +498,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
                         <AppText style={styles.packageTitle}>
                           {periodLabel || pack.product.title || pack.identifier}
                         </AppText>
-                        {isAnnual ? (
+                        {savingBadge(savingsPercent) ? (
                           <View style={styles.bestValueBadge}>
-                            <AppText style={styles.bestValueBadgeText}>
-                              {savingsPercent ? `${PAYWALL_BEST_VALUE} · Save ${savingsPercent}%` : PAYWALL_BEST_VALUE}
-                            </AppText>
+                            <AppText style={styles.bestValueBadgeText}>{savingBadge(savingsPercent)}</AppText>
                           </View>
                         ) : null}
                       </View>
-                      {/* Store-configured subscription title (3.1.2's other
-                          requirement, distinct from the length above) — shown
-                          only when it adds information beyond the period
-                          label already shown. */}
+                      {/* Real SDK-provided per-month equivalent for yearly (never a client-side approximation),
+                          else the cancel note; shared wording with web (lib/proPageView.ts). */}
+                      <AppText style={styles.packageSubtitle}>
+                        {planNote(isAnnual, isAnnual ? pack.product.pricePerMonthString ?? null : null)}
+                      </AppText>
+                      {/* Store-configured subscription title (Apple 3.1.2's other requirement, distinct from the
+                          length above) — shown only when it adds information beyond the period label. */}
                       {pack.product.title && pack.product.title !== periodLabel ? (
                         <AppText style={styles.packageSubtitle}>
                           {pack.product.title}
@@ -478,15 +524,6 @@ export default function PaywallScreen({ navigation, route }: Props) {
                           <AppText style={styles.packagePriceSuffix}>{priceSuffix}</AppText>
                         ) : null}
                       </AppText>
-                      {/* Real SDK-provided equivalent monthly price (never a
-                          client-computed approximation) — helps the annual
-                          plan's value read clearly at a glance without
-                          inventing a number RevenueCat didn't give us. */}
-                      {isAnnual && pack.product.pricePerMonthString ? (
-                        <AppText style={styles.packagePriceSub}>
-                          {pack.product.pricePerMonthString}/mo
-                        </AppText>
-                      ) : null}
                     </View>
                   </View>
                 </AnimatedCard>
@@ -495,33 +532,6 @@ export default function PaywallScreen({ navigation, route }: Props) {
           </View>
         </>
       )}
-
-      <PressableScale
-        accessibilityRole="button"
-        accessibilityState={{ expanded: compareOpen }}
-        onPress={() => setCompareOpen((open) => !open)}
-        style={styles.compareToggle}
-      >
-        <AppText style={styles.compareToggleText}>{PAYWALL_COMPARISON_TITLE}</AppText>
-        <Ionicons name={compareOpen ? 'chevron-up' : 'chevron-down'} size={18} color={colors.textTertiary} />
-      </PressableScale>
-      {compareOpen ? (
-        <View style={styles.featuresCard} accessibilityLabel="Free compared with Pro" testID="pro-comparison">
-        <AppText style={styles.compareTitle}>Free vs Pro</AppText>
-        <View style={[styles.compareRow, styles.compareHeaderRow]}>
-          <AppText style={[styles.compareLabel, styles.compareHeaderText]}>What you get</AppText>
-          <AppText style={[styles.compareCell, styles.compareHeaderText]}>Free</AppText>
-          <AppText style={[styles.compareCell, styles.compareHeaderText, styles.compareProHeader]}>Pro</AppText>
-        </View>
-        {comparison.map((row) => (
-          <View key={row.key} style={[styles.compareRow, styles.featureRowDivider]}>
-            <AppText style={styles.compareLabel}>{row.label}</AppText>
-            <AppText style={[styles.compareCell, styles.compareFree]}>{row.free}</AppText>
-            <AppText style={[styles.compareCell, styles.comparePro]}>{row.pro}</AppText>
-          </View>
-        ))}
-      </View>
-      ) : null}
 
       {/* Upgraded from a bare text link to a real bordered secondary button
           (same recipe LoginScreen's socialButton already uses: 1px border +
@@ -551,7 +561,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       <AppText style={styles.disclosure}>
         Payment is charged to your account at confirmation of purchase. Your subscription
         automatically renews unless auto-renew is turned off at least 24 hours before the end of
-        the current period. Manage or cancel anytime in your device's account settings. By
+        the current period. Manage or cancel anytime in your device&apos;s account settings. By
         continuing, you agree to our{' '}
         <AppText style={styles.disclosureLink} onPress={() => navigation.navigate('LegalPage', { pageKey: 'terms' })}>
           Terms of Use
@@ -645,49 +655,17 @@ function createStyles(colors: ThemeColors) {
     borderWidth: StyleSheet.hairlineWidth * 1.5,
     borderColor: colors.glassBorder,
   },
-    title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
-  subtitle: { fontSize: FS.body, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 22 },
-  featuresCard: {
-    backgroundColor: colors.glass,
-    borderRadius: radii.md,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    borderColor: colors.hairline,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  featuresIntro: {
-    fontSize: FS.bodySm,
-    color: colors.textSecondary,
-    lineHeight: 20,
-    marginBottom: spacing.sm,
-  },
-  compareRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.sm + 2, gap: spacing.sm },
-  compareHeaderRow: { paddingVertical: spacing.sm },
-  compareHeaderText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
-  compareProHeader: { color: colors.premium },
-  compareLabel: { flex: 1.1, color: colors.textPrimary, fontSize: FS.body, fontWeight: '700', lineHeight: 21 },
-  compareCell: { flex: 1, fontSize: FS.bodySm, lineHeight: 20 },
-  compareFree: { color: colors.textSecondary },
-  comparePro: { color: colors.textPrimary, fontWeight: '700' },
-  featureRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: spacing.sm + 2 },
-  featureRowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.hairline },
-  featureIcon: { marginRight: spacing.sm, marginTop: 1 },
-  featureTextCol: { flex: 1 },
-  featureText: { color: colors.textPrimary, fontSize: FS.bodyLg, lineHeight: 23 },
-  // Reuses the same premium/premiumMuted tokens the "Best value" plan badge
-  // below already draws from — no new colors, just applying the existing
-  // "this is the standout option" semantic to the two most concretely
-  // quantified benefits (50 vs. a 3-player cap; every idea vs. the first 2).
-  featureTextHighImpact: { fontWeight: '700' },
-  featureBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.premiumMuted,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-    marginTop: spacing.xs,
-  },
-  featureBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
+  title: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
+  subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 20 },
+  unlocks: { marginBottom: spacing.lg },
+  statusCard: { gap: spacing.md, marginBottom: spacing.xl },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  statusIcon: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.premiumMuted },
+  statusText: { flex: 1, gap: 2 },
+  statusTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
+  statusSub: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
+  haveBlock: { gap: spacing.sm, marginBottom: spacing.xl },
+  doneButton: { marginBottom: spacing.sm },
   previewHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   previewTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   previewHint: { fontSize: FS.bodySm, color: colors.textSecondary },
@@ -698,21 +676,14 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.glassBorder,
     paddingHorizontal: spacing.md,
   },
-  previewNote: { fontSize: FS.caption, color: colors.textSecondary, marginTop: spacing.xs, marginBottom: spacing.lg },
   compareToggle: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     minHeight: 48,
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.lg,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    borderColor: colors.glassBorder,
-    backgroundColor: colors.glass,
+    gap: spacing.sm,
   },
-  compareToggleText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
-  compareTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, paddingTop: spacing.md },
+  compareToggleText: { flex: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
   stickyBar: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
@@ -736,9 +707,6 @@ function createStyles(colors: ThemeColors) {
   packagePriceGroup: { alignItems: 'flex-end' },
   packagePrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.success },
   packagePriceSuffix: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-  // Real RevenueCat-provided per-month equivalent for the annual plan — never
-  // a client-side computed approximation.
-  packagePriceSub: { fontSize: FS.caption, color: colors.textSecondary, marginTop: 2 },
   bestValueBadge: {
     backgroundColor: colors.premiumMuted,
     paddingHorizontal: spacing.sm,
