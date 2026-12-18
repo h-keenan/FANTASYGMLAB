@@ -7,12 +7,13 @@ import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
-import { PositionStrength, RankBarsModule, ValueSplit } from "@/components/MyTeamCompact";
+import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from "@/components/MyTeamCompact";
 import { RosterSection, TeamHero } from "@/components/MyTeamRoster";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { MY_TEAM_COPY, strengthChips, type MyTeamTab } from "@/lib/myTeamView";
-import { buildStrengthTiles, needActionLabel, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
+import { buildRoomStrength } from "@/lib/myTeamRooms";
+import { buildStrengthTiles, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
 import { nextStepHref } from "@/components/NextSteps";
 import { ToneBadge } from "@/components/ToneBadge";
 import { InfoMark } from "@/components/ui/InfoMark";
@@ -206,9 +207,11 @@ export function MyTeamContent({
   const bigNeed = needs?.biggest_need?.value ?? "";
   const needPosition = /^[A-Za-z]{1,3}$/.test(bigNeed) ? bigNeed.toUpperCase() : (needs?.weaknesses[0] ?? null);
   const hasNeed = Boolean(needs && needs.weaknesses.length > 0);
-  const needLabel = hasNeed ? needActionLabel(needPosition) ?? "Find a waiver add" : null;
   const tradeHref = leagueId ? nextStepHref("trade-hub", leagueId, leagueName) : null;
-  const primaryAction = leagueId && needLabel ? { label: needLabel, href: nextStepHref("waivers", leagueId, leagueName) } : null;
+  const waiversHref = leagueId ? nextStepHref("waivers", leagueId, leagueName) : null;
+  // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
+  const heroPrimary = needPosition && hasNeed && waiversHref ? { label: findHelpLabel(needPosition), href: waiversHref } : tradeHref ? { label: tradeIdeasLabel(null), href: tradeHref } : null;
+  const roomBars = buildRoomStrength({ roster: bestBall ? activeBench : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });
 
   const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));
   const openRow = (p: { player_id: string }) => {
@@ -305,19 +308,21 @@ export function MyTeamContent({
           roster={[...starters, ...bench]}
           need={hasNeed ? needs?.biggest_need : null}
           needPosition={needPosition}
-          chips={strengthChips(tiles)}
-          tradeHref={tradeHref}
+          primary={heroPrimary}
         />
 
         {tab === "roster" ? (
           <div className="roster-rail flex flex-col gap-[var(--page-gap)]" data-testid="roster-tab">
+            <RoomStrength bars={roomBars} />
             {tabs.map((t) => (
               <RosterSection
                 key={t.value}
                 testId={`roster-group-${t.value}`}
                 title={t.value === "starters" && !bestBall ? MY_TEAM_COPY.starters : t.label}
                 players={t.players}
-                collapsible={t.value === "starters" && !bestBall}
+                collapsible={t.value === "starters" ? !bestBall : t.value === "bench"}
+                shownCount={t.value === "bench" ? BENCH_SHOWN : STARTERS_SHOWN}
+                noun={t.value === "bench" ? "bench players" : "starters"}
                 showValue={t.value === "idp"}
                 keeperIds={keeperIds}
                 highlightPlayerId={highlightedRow === t.value ? highlightPlayerId : undefined}
@@ -378,9 +383,14 @@ export function MyTeamContent({
           </div>
         ) : (
           <div className="flex flex-col gap-[var(--page-gap)]" data-testid="needs-tab">
-            {tiles.length > 0 ? <PositionStrength tiles={tiles} need={needPosition} primary={primaryAction} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : (
+            {tiles.length > 0 ? <PositionStrength tiles={tiles} need={null} primary={null} notes={notesNode} needsModel={needs?.needs_model ?? null} /> : (
               <EmptyState title="No position needs to show yet." />
             )}
+            {heroPrimary && needPosition && hasNeed && tradeHref ? (
+              <ButtonLink variant="secondary" size="sm" href={tradeHref}>
+                {tradeIdeasLabel(needPosition)}
+              </ButtonLink>
+            ) : null}
             <RankBarsModule bars={rankBars} league={leagueId ? { id: leagueId, name: leagueName } : undefined} footer={teamRanking && hasArchetypeRead(teamRanking) ? <TeamArchetypeRead team={teamRanking} league={leagueId ? { id: leagueId, name: leagueName } : undefined} /> : undefined} />
             <p className="px-1 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="team-value-line">
               Team value <strong className="tabular-nums" style={{ color: "var(--color-text-primary)" }}>{formatScore(teamTotalValue)}</strong>

@@ -13,7 +13,9 @@ import PressableScale from './PressableScale';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { FacePlayer, GroupSummary, RankBar, StrengthTile, TileTone } from '../lib/myTeamCompact';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { ROOM_STRENGTH_COPY, type RoomBar } from '../lib/myTeamRooms';
+import GlassCard from './GlassCard';
+import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
 
 const toneColor = (tone: TileTone, colors: ThemeColors): string => (tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.accent);
 
@@ -93,7 +95,9 @@ export function PositionStrength({
   const [open, setOpen] = useState<string | null>(null);
   const active = tiles.find((t) => t.position === open) ?? null;
   const activeRoom = active ? needsRoom(needsModel, active.position) : null;
-  const headline = need ? null : needsHeadlineChip(needsModel);
+  // The biggest need lives in the hero only; this card keeps just the good news ("No glaring needs").
+  const rawHeadline = need ? null : needsHeadlineChip(needsModel);
+  const headline = rawHeadline && rawHeadline.tone === 'success' ? rawHeadline : null;
   return (
     <View style={styles.card} testID="position-strength">
       <View style={styles.headRow}>
@@ -162,8 +166,45 @@ export function PositionStrength({
           </View>
         ) : null}
       </Collapse>
-      {primary ? <Button label={primary.label} size="sm" onPress={primary.onPress} /> : null}
+      {primary ? <Button label={primary.label} size="sm" variant="secondary" onPress={primary.onPress} /> : null}
     </View>
+  );
+}
+
+/**
+ * Room strength: one bar per room, the depth of the room (lib/myTeamRooms.ts), in the room's position colour, with an optional
+ * league-median tick and at most two amber callouts. The fills grow in with the shared Collapse-free width tween via Presence
+ * "appear"; under Reduce Motion they simply show. Twin of web RoomStrength.
+ */
+export function RoomStrength({ bars }: { bars: RoomBar[] }) {
+  const { colors, isDark } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  if (bars.length === 0) return null;
+  const anyMedian = bars.some((b) => b.median !== null);
+  return (
+    <GlassCard padding="md" testID="room-strength">
+      <View style={styles.roomHead}>
+        <AppText style={styles.roomTitle}>{ROOM_STRENGTH_COPY.title}</AppText>
+        <AppText style={styles.roomCaption}>{ROOM_STRENGTH_COPY.caption}</AppText>
+      </View>
+      {bars.map((bar) => {
+        const color = positionColor(bar.position, isDark, colors.accent);
+        return (
+          <View key={bar.position} style={{ gap: 4 }} testID={`room-bar-${bar.position}`}>
+            <View style={styles.roomRow}>
+              <AppText style={[styles.roomLabel, { color }]}>{bar.position}</AppText>
+              <View style={styles.roomTrack} accessible accessibilityRole="image" accessibilityLabel={`${bar.position} room strength ${bar.value}`}>
+                <View style={[styles.roomFill, { width: `${Math.round(bar.fill * 100)}%`, backgroundColor: color }]} />
+                {bar.median !== null ? <View testID={`room-median-${bar.position}`} style={[styles.roomTick, { left: `${Math.round(Math.min(1, Math.max(0, bar.median / 100)) * 100)}%`, backgroundColor: colors.textSecondary }]} /> : null}
+              </View>
+              <AppText style={styles.roomValue}>{String(bar.value)}</AppText>
+            </View>
+            {bar.callout ? <AppText style={styles.roomCallout}>{bar.callout}</AppText> : null}
+          </View>
+        );
+      })}
+      {anyMedian ? <AppText style={styles.muted}>{ROOM_STRENGTH_COPY.median}</AppText> : null}
+    </GlassCard>
   );
 }
 
@@ -205,6 +246,16 @@ function createStyles(colors: ThemeColors) {
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, borderRadius: 999, backgroundColor: colors.glassInset },
     faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
+    roomHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+    roomTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
+    roomCaption: { fontSize: FS.bodySm, color: colors.textSecondary },
+    roomRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    roomLabel: { width: 32, fontSize: FS.bodySm, fontWeight: '700' },
+    roomTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, justifyContent: 'center' },
+    roomFill: { height: 8, borderRadius: 4 },
+    roomTick: { position: 'absolute', width: 2, height: 14, top: -3 },
+    roomValue: { width: 36, textAlign: 'right', fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
+    roomCallout: { paddingLeft: 44, fontSize: FS.bodySm, fontWeight: '600', color: colors.warning },
     splitBar: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden' },
   });
 }

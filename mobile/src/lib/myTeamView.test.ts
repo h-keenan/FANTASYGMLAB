@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, startersCountLabel, strengthChips, tradeIdeasLabel } from './myTeamView.ts';
+import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, findHelpLabel, seeAllLabel, strengthChips, tradeIdeasLabel, topCountLabel } from './myTeamView.ts';
 
 const ranking = { team_name: 'Dynasty Overlords', wins: 4, losses: 2, ties: 0, power_rank: 3, power_rank_tied: false, average_age: 26.4, archetype_label: 'Win-Now Contender', strategy_label: 'Contender' };
 
@@ -69,9 +69,13 @@ test('no overall rating means no number; IDP may fall back to the model value', 
 });
 
 test('count labels', () => {
-  assert.equal(startersCountLabel(9, false), '5 of 9 shown');
-  assert.equal(startersCountLabel(9, true), 'All 9 shown');
-  assert.equal(startersCountLabel(4, false), null);
+  assert.equal(topCountLabel(10, 3), 'top 3 of 10');
+  assert.equal(topCountLabel(3, 3), null);
+  assert.equal(seeAllLabel('starters', 10, 3, false), 'See all 10 starters');
+  assert.equal(seeAllLabel('bench players', 18, 3, false), 'See all 18 bench players');
+  assert.equal(seeAllLabel('starters', 10, 3, true), 'Show fewer');
+  assert.equal(seeAllLabel('starters', 3, 3, false), null);
+  assert.equal(findHelpLabel('RB'), 'Find RB help');
   assert.equal(playersCountLabel(1), '1 player');
   assert.equal(playersCountLabel(2), '2 players');
 });

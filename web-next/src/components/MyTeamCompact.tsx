@@ -13,6 +13,8 @@ import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { needsHeadlineChip, needsRoom, type NeedsModelLike } from "@/lib/dataSurface";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import type { FacePlayer, RankBar, StrengthTile, TileTone } from "@/lib/myTeamCompact";
+import { ROOM_STRENGTH_COPY, type RoomBar } from "@/lib/myTeamRooms";
+import { positionColorVar, positionTextClass } from "@/lib/playerPresentation";
 
 const TONE_VAR: Record<TileTone | "danger", string> = {
   success: "var(--color-success)",
@@ -88,6 +90,44 @@ export function RankBarsModule({ bars, footer, league }: { bars: RankBar[]; foot
   );
 }
 
+/**
+ * Room strength: one bar per room, the depth of the room (lib/myTeamRooms.ts), in the room's position colour, with an optional
+ * league-median tick and at most two amber callouts. Glass surface; the fills grow in from the left (room-bar-fill, opacity/transform
+ * only, off under Reduce Motion). App twin: components/MyTeamCompact.tsx RoomStrength.
+ */
+export function RoomStrength({ bars }: { bars: RoomBar[] }) {
+  if (bars.length === 0) return null;
+  const anyMedian = bars.some((b) => b.median !== null);
+  return (
+    <section className="glass-surface enter-hero flex flex-col gap-3 p-4" data-testid="room-strength" aria-label={ROOM_STRENGTH_COPY.title}>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-title font-bold" style={{ color: "var(--color-text-primary)" }}>{ROOM_STRENGTH_COPY.title}</h2>
+        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{ROOM_STRENGTH_COPY.caption}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {bars.map((bar, i) => {
+          const color = positionColorVar(bar.position) ?? "var(--color-accent)";
+          const cls = positionTextClass(bar.position);
+          return (
+            <div key={bar.position} className="flex flex-col gap-1" data-testid={`room-bar-${bar.position}`}>
+              <div className="flex items-center gap-3">
+                <span className={`w-8 shrink-0 text-body-sm font-bold ${cls ?? ""}`}>{bar.position}</span>
+                <span className="relative h-2 flex-1" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`${bar.position} room strength ${bar.value}`}>
+                  <span className="room-bar-fill block h-full" style={{ width: `${Math.round(bar.fill * 100)}%`, borderRadius: "var(--radius-pill)", background: `linear-gradient(90deg, color-mix(in srgb, ${color} 55%, transparent), ${color})`, animationDelay: `${i * 60}ms` }} />
+                  {bar.median !== null ? <span className="absolute top-[-3px] h-[14px] w-[2px]" data-testid={`room-median-${bar.position}`} style={{ left: `${Math.round(Math.min(1, Math.max(0, bar.median / 100)) * 100)}%`, background: "var(--color-text-secondary)" }} /> : null}
+                </span>
+                <span className="w-9 shrink-0 text-right text-title font-bold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{bar.value}</span>
+              </div>
+              {bar.callout ? <p className="pl-11 text-body-sm font-semibold" style={{ color: "var(--color-warning)" }}>{bar.callout}</p> : null}
+            </div>
+          );
+        })}
+      </div>
+      {anyMedian ? <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>{ROOM_STRENGTH_COPY.median}</p> : null}
+    </section>
+  );
+}
+
 /** ONE row of four tiles replaces Position Rooms and Team Analysis; a tap opens that room's detail under the row. */
 export function PositionStrength({
   tiles,
@@ -107,7 +147,8 @@ export function PositionStrength({
   const { openPlayer } = usePlayerQuickView();
   const active = tiles.find((t) => t.position === open) ?? null;
   const activeRoom = active ? needsRoom(needsModel, active.position) : null;
-  const headline = need ? null : needsHeadlineChip(needsModel);
+  // The biggest need lives in the hero only; this card keeps just the good news ("No glaring needs").
+  const headline = need ? null : (() => { const h = needsHeadlineChip(needsModel); return h && h.tone === "success" ? h : null; })();
   return (
     <section className="glass-surface flex flex-col gap-2 p-3" data-testid="position-strength" aria-label="Position strength">
       <div className="flex items-center justify-between gap-2">
