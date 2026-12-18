@@ -29,6 +29,15 @@ export async function getLastLeague(): Promise<LastLeague | null> {
   }
 }
 
+/** Forget a last league that turned out to be gone (the launch route must not keep opening a dead Dashboard). */
+export async function clearLastLeague(): Promise<void> {
+  try {
+    await userStorage.remove(KEY);
+  } catch {
+    // Best-effort.
+  }
+}
+
 export async function setLastLeague(league: LastLeague): Promise<void> {
   try {
     await userStorage.set(KEY, JSON.stringify(league));

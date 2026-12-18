@@ -6,7 +6,7 @@ import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
-import { useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,6 +23,8 @@ import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import CollegeFootballInterestPrompt from '../components/CollegeFootballInterestPrompt';
 import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
 import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
+import { clearLastLeague } from '../lib/lastLeague';
+import { isStaleLeagueError } from '../lib/launchRoute';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
@@ -346,8 +348,25 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   useScreenHeaderTitle(navigation, TERMS.today, leagueName);
 
+  // Opened straight from launch (lib/launchRoute.ts): nothing under this screen, so give the header a way to Home, and if the
+  // league turns out to be gone, forget it and fall back to Home instead of leaving the user on a dead Today.
+  const staleLaunchLeague =
+    dashboardQuery.isError && !dashboardData && isStaleLeagueError(dashboardQuery.error) && !navigation.canGoBack();
+  useEffect(() => {
+    if (!staleLaunchLeague) return;
+    void clearLastLeague();
+    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Home' }] }));
+  }, [staleLaunchLeague, navigation]);
+
   useEffect(() => {
     navigation.setOptions({
+      headerLeft: navigation.canGoBack()
+        ? undefined
+        : () => (
+            <PressableScale hitSlop={8} onPress={() => navigation.navigate('Home')} accessibilityRole="button" accessibilityLabel="All leagues">
+              <Ionicons name="home-outline" size={20} color={colors.textPrimary} />
+            </PressableScale>
+          ),
       headerRight: () => (
         <View style={styles.headerButtonRow}>
           <PressableScale hitSlop={8} onPress={() => navigation.navigate('Dashboard', { leagueId, leagueName, focus: 'alerts' })} accessibilityRole="button" accessibilityLabel="Alerts">
