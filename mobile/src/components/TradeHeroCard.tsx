@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -92,7 +93,7 @@ export default function TradeHeroCard({
       >
         <View style={styles.sides}>
           <HeroSide label={TRADE_HUB_COPY.youSend} assets={idea.package.send} testID="trade-hero-give" />
-          <AppText style={styles.swap}>{'⇄'}</AppText>
+          <View style={styles.swap}><Icon name="swap" size="lg" color={colors.textTertiary} /></View>
           <HeroSide label={TRADE_HUB_COPY.youGet} assets={idea.package.receive} testID="trade-hero-get" />
         </View>
         <View style={styles.edgeRow}>

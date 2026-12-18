@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { useExplorerLeague } from "@/context/ExplorerLeagueContext";
@@ -538,7 +539,7 @@ function CompareCard({
       {side(left)}
       <div className="pe-delta">
         <button type="button" className="pe-swap" aria-label="Swap comparison" onClick={onSwap}>
-          ⇄
+          <Icon name="swap" size="sm" />
         </button>
         <span className="pe-delta-value">{delta}</span>
         <span className="pe-delta-label">vs comparison</span>

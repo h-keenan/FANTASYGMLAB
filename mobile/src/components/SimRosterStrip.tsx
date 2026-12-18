@@ -52,7 +52,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
           ) : (
             <Pressable key={cell.key} onPress={toggle} accessibilityRole="button" accessibilityLabel={`${cell.label} slot empty${cell.need ? ', you need one' : ''}`} style={styles.cell} testID="roster-slot-empty">
               <View style={[styles.empty, { borderColor: colors.warning }]}>
-                <AppText style={[styles.plus, { color: colors.warning }]}>+</AppText>
+                <Icon name="plus" size="sm" color={colors.warning} />
               </View>
               <AppText style={[styles.slotLabel, { color: colors.warning }]}>{cell.label}</AppText>
             </Pressable>

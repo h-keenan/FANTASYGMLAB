@@ -87,7 +87,7 @@ export function SimDraftRow({
             {chipsExtra}
             {info ? (
               <button type="button" onClick={info} className="inline-flex items-center gap-1 text-xs font-bold" style={{ color: "var(--color-accent)", minHeight: 28 }} aria-label="About simulated players">
-                <span aria-hidden="true">ⓘ</span> Simulated player
+                <Icon name="info" size="sm" /> Simulated player
               </button>
             ) : null}
           </>

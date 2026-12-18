@@ -304,7 +304,7 @@ export default function TodayOverview({
           <View style={styles.tradeRow}>
             <View style={styles.tradeFaces}>
               {faces(r.give)}
-              <AppText style={styles.caption}>⇄</AppText>
+              <Icon name="swap" size="sm" color={colors.textTertiary} />
               {faces(r.get)}
             </View>
             <View style={styles.leadText}>

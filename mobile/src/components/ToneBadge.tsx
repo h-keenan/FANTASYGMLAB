@@ -3,6 +3,8 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
+import { Icon } from './Icon';
+import type { IconName } from '../lib/iconNames';
 import { radii, spacing, FS } from '../theme';
 
 /**
@@ -15,6 +17,7 @@ export default function ToneBadge({
   color,
   size = 'sm',
   icon,
+  leadingIcon,
   solid,
   textColor,
   style,
@@ -25,6 +28,8 @@ export default function ToneBadge({
   /** `xs` is the dense in-row pill (tier, usage trend, NEW). */
   size?: 'sm' | 'xs';
   icon?: keyof typeof Ionicons.glyphMap;
+  /** A shared-set icon (lib/iconNames) drawn before the label in the badge ink, e.g. the live dot. */
+  leadingIcon?: IconName;
   /** Filled with `color` instead of a 15% tint (used by NEW); pass `textColor`. */
   solid?: boolean;
   textColor?: string;
@@ -43,6 +48,7 @@ export default function ToneBadge({
         style,
       ]}
     >
+      {leadingIcon ? <Icon name={leadingIcon} size="sm" color={fg} /> : null}
       {icon ? <Ionicons name={icon} size={9} color={fg} /> : null}
       <AppText style={[styles.text, size === 'xs' && styles.textXs, { color: fg }, shrink && styles.textShrink]} numberOfLines={1}>
         {label}

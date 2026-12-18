@@ -79,9 +79,15 @@ export function Hero({
         <View style={styles.valueRow}>
           <AppText style={styles.value} testID="hero-value">{value}</AppText>
           {trend ? (
-            <AppText style={[styles.trend, { color: toneColor(trend.tone, colors) }]} testID="hero-trend">
-              {trend.direction === 'up' ? '▲' : trend.direction === 'down' ? '▼' : '–'} {trend.label}
-            </AppText>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingBottom: 4 }} testID="hero-trend">
+              {trend.direction === 'up' || trend.direction === 'down' ? (
+                <Icon name={trend.direction === 'up' ? 'trend-up' : 'trend-down'} size="sm" color={toneColor(trend.tone, colors)} />
+              ) : null}
+              <AppText style={[styles.trend, { color: toneColor(trend.tone, colors), paddingBottom: 0 }]}>
+                {trend.direction === 'up' || trend.direction === 'down' ? '' : '– '}
+                {trend.label}
+              </AppText>
+            </View>
           ) : null}
           {chartPoints ? (
             <View style={styles.spark} accessibilityElementsHidden>

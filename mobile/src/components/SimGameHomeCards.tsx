@@ -1,4 +1,5 @@
 import { swipeLockProps } from './swipeLock';
+import { Icon } from './Icon';
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -133,10 +134,10 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
               <Button label="Claim" size="sm" onPress={() => onClaim(s.player)} />
             </View>
             {s.reasons.slice(0, all ? undefined : 1).map((r) => (
-              <AppText key={r} style={common.small}>
-                <AppText style={{ color: colors.success, fontWeight: '800' }}>+ </AppText>
-                {r}
-              </AppText>
+              <View key={r} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 4 }}>
+                <Icon name="plus" size="sm" color={colors.success} />
+                <AppText style={[common.small, { flexShrink: 1 }]}>{r}</AppText>
+              </View>
             ))}
             {s.drop ? (
               <AppText style={common.muted}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { Delta } from "@/components/ui/Delta";
 import { useState, type ReactNode } from "react";
 
@@ -76,7 +77,7 @@ export function TradeSummaryRow({
       <div className="flex min-w-0 items-center gap-2">
         <span className="inline-flex shrink-0 items-center gap-1.5" aria-hidden="true">
           <SideStack players={send} />
-          <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>⇄</span>
+          <span style={{ color: "var(--color-text-muted)" }}><Icon name="swap" size="sm" /></span>
           <SideStack players={receive} />
         </span>
         <div className="min-w-0 flex-1">

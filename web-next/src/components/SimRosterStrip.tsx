@@ -48,7 +48,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
               <PlayerAvatarSlot player={{ id: cell.player.id, name: cell.player.name, position: cell.player.pos, team: cell.player.team ?? null, headshotId: simHeadshotId(cell.player) }} tier="dense" onOpen={() => onOpen(cell.player!)} />
             ) : (
               <button type="button" onClick={toggle} aria-label={`${cell.label} slot empty${cell.need ? ", you need one" : ""}`} className="flex items-center justify-center text-caption font-extrabold" style={{ width: AVATAR, height: AVATAR, borderRadius: "50%", border: "1.5px dashed var(--color-warning)", color: "var(--color-warning)" }}>
-                +
+                <Icon name="plus" size="sm" />
               </button>
             )}
             <span className="text-caption font-extrabold" style={{ color: cell.player ? `var(${positionColorVar(cell.player.pos)})` : "var(--color-warning)" }} aria-label={cell.player ? `${cell.label}: ${cell.player.name}, ${cell.player.pos}` : undefined}>

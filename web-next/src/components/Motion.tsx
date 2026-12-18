@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 import { claimFirstView, confettiAllowed, confettiPieces, countUpValue, progressScale, rankChange, shouldAnimateList, staggerDelay, COUNT_MS, HERO_COUNT_MS, RANK_CHIP_MS } from "@/lib/motion";
@@ -165,7 +166,7 @@ export function RankChip({ rank }: { rank: number | null | undefined }) {
   if (!chip) return null;
   return (
     <span className="rank-chip" data-dir={chip.dir} role="status" aria-label={`${chip.dir === "up" ? "Up" : "Down"} ${chip.by}`}>
-      <span aria-hidden="true">{chip.dir === "up" ? "▲" : "▼"}{chip.by}</span>
+      <span aria-hidden="true"><Icon name={chip.dir === "up" ? "trend-up" : "trend-down"} size="sm" />{chip.by}</span>
     </span>
   );
 }

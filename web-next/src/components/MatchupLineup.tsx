@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { weatherNote } from "@/lib/computedSurface";
 import { probabilityColorVar } from "@/lib/verdictToneCss";
@@ -347,7 +348,7 @@ function CompactSide({
               title="Projected final"
               data-testid="compact-proj-final"
             >
-              {trend ? (trend.dir === "up" ? "▲" : trend.dir === "down" ? "▼" : "–") : ""}
+              {trend ? (trend.dir === "up" ? <Icon name="trend-up" size="sm" /> : trend.dir === "down" ? <Icon name="trend-down" size="sm" /> : "–") : ""}
               {card.projectedFinal.toFixed(1)} proj
             </span>
           ) : head.kind === "proj" ? (

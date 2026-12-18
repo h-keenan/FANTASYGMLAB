@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useEffect, useState } from "react";
 
 import { ErrorState } from "@/components/ErrorState";
@@ -78,7 +79,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
                   {season.games != null ? ` · ${season.games} games` : ""}
                   {season.age != null ? ` · Age ${season.age}` : ""}
                 </span>
-                <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>{open === index ? "▲" : "▼"}</span>
+                <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name={open === index ? "chevron-up" : "chevron-down"} size="sm" /></span>
               </button>
               {open === index ? (
                 season.key_stats.length > 0 ? (

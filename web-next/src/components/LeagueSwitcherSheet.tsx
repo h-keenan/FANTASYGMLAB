@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/Button";
 import { Input } from "@/components/Input";
@@ -124,9 +124,9 @@ export function LeagueSwitcherSheet({
           ) : null}
         </ul>
         <div className="flex flex-col" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-          <SwitcherLink href="/connect-league" glyph="+" label="Connect a league" accent onDone={onClose} />
+          <SwitcherLink href="/connect-league" glyph={<Icon name="plus" size="sm" />} label="Connect a league" accent onDone={onClose} />
           <SwitcherLink href="/gm-game" glyph="FS" label="Fantasy Sim games" onDone={onClose} />
-          <SwitcherLink href="/sample-league" glyph="★" label="Try the sample league" onDone={onClose} />
+          <SwitcherLink href="/sample-league" glyph={<Icon name="star" size="sm" />} label="Try the sample league" onDone={onClose} />
         </div>
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
@@ -144,7 +144,7 @@ export function LeagueSwitcherSheet({
   );
 }
 
-function SwitcherLink({ href, glyph, label, accent = false, onDone }: { href: string; glyph: string; label: string; accent?: boolean; onDone: () => void }) {
+function SwitcherLink({ href, glyph, label, accent = false, onDone }: { href: string; glyph: ReactNode; label: string; accent?: boolean; onDone: () => void }) {
   return (
     <Link href={href} onClick={onDone} className="flex items-center gap-3 px-2 py-2" style={{ minHeight: 52 }}>
       <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center text-xs font-extrabold" style={{ width: 36, height: 36, borderRadius: "50%", border: "var(--border-width-default) solid var(--color-border-strong)", color: "var(--color-text-secondary)" }}>

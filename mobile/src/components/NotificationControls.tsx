@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 
@@ -119,7 +120,7 @@ export default function NotificationControls({ savedLeagues }: Props) {
           onPress={() => onChange(stepHour(value, 1))}
           style={styles.stepButton}
         >
-          <AppText style={styles.stepGlyph}>+</AppText>
+          <Icon name="plus" size="md" color={colors.textPrimary} />
         </PressableScale>
       </View>
     </View>

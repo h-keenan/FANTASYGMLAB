@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -40,7 +41,7 @@ export function SimMoveButton({ name, open, onToggle }: { name: string; open: bo
         transition: "transform 90ms ease-out",
       }}
     >
-      <span aria-hidden="true" className="text-xl font-black leading-none" style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform 160ms ease-out" }}>⋯</span>
+      <span aria-hidden="true" className="inline-flex leading-none" style={{ transform: open ? "rotate(90deg)" : undefined, transition: "transform 160ms ease-out" }}><Icon name="more" size="sm" /></span>
     </button>
   );
 }

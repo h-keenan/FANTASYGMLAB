@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { Icon } from './Icon';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -62,7 +63,7 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, onRespon
       {item.message ? <AppText style={styles.note}>{`“${item.message}”`}</AppText> : null}
       <View style={styles.sides}>
         <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} styles={styles} />
-        <AppText style={[styles.swap, { color: colors.accent }]} accessibilityElementsHidden>{'⇄'}</AppText>
+        <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
         <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} styles={styles} />
       </View>
       {chips.length > 0 ? (

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Icon } from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -109,7 +110,10 @@ export function BadgeLegendButton({ kinds }: { kinds?: ReadonlyArray<BadgeKind> 
   return (
     <>
       <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="What the symbols mean" style={styles.keyButton}>
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>ⓘ Key</AppText>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <Icon name="info" size="sm" color={colors.textTertiary} />
+          <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>Key</AppText>
+        </View>
       </Pressable>
       <BadgeLegendSheet open={open} onClose={() => setOpen(false)} kinds={kinds} />
     </>

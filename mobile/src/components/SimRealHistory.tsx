@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { Pressable, View } from 'react-native';
 
 import AppText from './AppText';
@@ -75,7 +76,7 @@ export function SimRealHistory({ playerId, asOf }: { playerId: string; asOf: num
                   {season.games != null ? ` · ${season.games} games` : ''}
                   {season.age != null ? ` · Age ${season.age}` : ''}
                 </AppText>
-                <AppText style={common.muted}>{open === index ? '▲' : '▼'}</AppText>
+                <Icon name={open === index ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
               </Pressable>
               {open === index
                 ? season.key_stats.length > 0

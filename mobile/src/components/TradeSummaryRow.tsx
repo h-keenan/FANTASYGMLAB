@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { Icon } from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -77,7 +78,7 @@ export default function TradeSummaryRow({
       <View style={styles.top}>
         <View style={styles.avatars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <SideStack players={send} overlap={styles.overlap} />
-          <AppText style={styles.swapGlyph}>⇄</AppText>
+          <Icon name="swap" size="sm" color={colors.textTertiary} />
           <SideStack players={receive} overlap={styles.overlap} />
         </View>
         <View style={styles.text}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { useState, type ReactNode } from "react";
 
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
@@ -63,7 +64,8 @@ export function PlayerStatusChips({ model }: { model: PlayerCardModel }) {
           key={chip.kind}
           size="xs"
           testId={`player-chip-${chip.kind}`}
-          label={chip.kind === "live" ? "● LIVE" : chip.label}
+          label={chip.kind === "live" ? "LIVE" : chip.label}
+          display={chip.kind === "live" ? <><Icon name="dot" size="sm" /> LIVE</> : undefined}
           srLabel={chip.label}
           color={CHIP_COLOR[chip.tone]}
         />

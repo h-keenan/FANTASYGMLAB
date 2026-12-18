@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { SimFaceTile } from "@/components/SimHomeParts";
 import { SimTeamLink, simToneColor } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -82,7 +83,7 @@ export function SimOfferCard({
       {item.message ? <p className="text-sm italic" style={{ color: "var(--color-text-secondary)" }}>{`“${item.message}”`}</p> : null}
       <div className="flex items-stretch gap-2">
         <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
-        <span aria-hidden="true" className="flex items-center text-title" style={{ color: "var(--color-accent)" }}>{"⇄"}</span>
+        <span aria-hidden="true" className="flex items-center text-title" style={{ color: "var(--color-accent)" }}><Icon name="swap" size="lg" /></span>
         <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
       </div>
       {chips.length > 0 ? (

@@ -1,31 +1,4 @@
 {
-  "web-next/src/components/LeagueSwitcherSheet.tsx": {
-    "★": 1
-  },
-  "web-next/src/components/LeagueWarmupProgress.tsx": {
-    "•": 1
-  },
-  "web-next/src/components/MatchupLineup.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "web-next/src/components/Motion.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "web-next/src/components/PercentileExplorerSheet.tsx": {
-    "⇄": 1
-  },
-  "web-next/src/components/PlayerCardKit.tsx": {
-    "●": 1
-  },
-  "web-next/src/components/PlayerCareerTab.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "web-next/src/components/PlayerCompareContent.tsx": {
-    "+": 1
-  },
   "web-next/src/components/PlayerDepthInjury.tsx": {
     "▲": 1,
     "▼": 1
@@ -38,8 +11,7 @@
     "☆": 1
   },
   "web-next/src/components/PlayerListRow.tsx": {
-    "✓": 1,
-    "ⓘ": 1
+    "✓": 1
   },
   "web-next/src/components/PortfolioContent.tsx": {
     "→": 1
@@ -47,30 +19,8 @@
   "web-next/src/components/SignInForm.tsx": {
     "←": 1
   },
-  "web-next/src/components/SimDraftBoard.tsx": {
-    "ⓘ": 1
-  },
   "web-next/src/components/SimGameContent.tsx": {
     "‹": 1
-  },
-  "web-next/src/components/SimGameDynastyParts.tsx": {
-    "ⓘ": 1
-  },
-  "web-next/src/components/SimGameHomeCards.tsx": {
-    "+": 1
-  },
-  "web-next/src/components/SimMoveStrip.tsx": {
-    "⋯": 1
-  },
-  "web-next/src/components/SimOfferCard.tsx": {
-    "⇄": 1
-  },
-  "web-next/src/components/SimRealHistory.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "web-next/src/components/SimRosterStrip.tsx": {
-    "+": 1
   },
   "web-next/src/components/SimWatch.tsx": {
     "↗": 1,
@@ -79,31 +29,12 @@
   "web-next/src/components/TradeAnalyzerContent.tsx": {
     "→": 1
   },
-  "web-next/src/components/TradeHeroCard.tsx": {
-    "⇄": 1
-  },
   "web-next/src/components/seo/ValueTable.tsx": {
     "↑": 1,
     "→": 1,
     "↓": 1,
     "×": 1,
     "•": 1
-  },
-  "web-next/src/components/ui/LetterGrade.tsx": {
-    "ⓘ": 1
-  },
-  "web-next/src/components/ui/ModuleTemplates.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "web-next/src/components/ui/PlayerBadge.tsx": {
-    "ⓘ": 1
-  },
-  "web-next/src/components/ui/TradeScale.tsx": {
-    "+": 1
-  },
-  "web-next/src/components/ui/TradeSummaryRow.tsx": {
-    "⇄": 1
   },
   "web-next/src/lib/shareCard/multiTradeCard.tsx": {
     "•": 1
@@ -117,28 +48,6 @@
   "mobile/src/components/ContentSections.tsx": {
     "•": 1
   },
-  "mobile/src/components/LetterGrade.tsx": {
-    "ⓘ": 1
-  },
-  "mobile/src/components/MatchupLineup.tsx": {
-    "●": 2,
-    "○": 1,
-    "✓": 1,
-    "✕": 1,
-    "▲": 1,
-    "▼": 1
-  },
-  "mobile/src/components/MatchupModule.tsx": {
-    "●": 1
-  },
-  "mobile/src/components/ModuleTemplates.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "mobile/src/components/Motion.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
   "mobile/src/components/MultiTeamTradePanel.tsx": {
     "•": 1
   },
@@ -147,15 +56,6 @@
   },
   "mobile/src/components/NextSteps.tsx": {
     "→": 1
-  },
-  "mobile/src/components/NotificationControls.tsx": {
-    "+": 1
-  },
-  "mobile/src/components/PlayerBadge.tsx": {
-    "ⓘ": 1
-  },
-  "mobile/src/components/PlayerCardKit.tsx": {
-    "●": 1
   },
   "mobile/src/components/PlayerDepthInjury.tsx": {
     "▲": 1,
@@ -171,24 +71,8 @@
   "mobile/src/components/PlayerListRow.tsx": {
     "✓": 1
   },
-  "mobile/src/components/SimDraftBoard.tsx": {
-    "ⓘ": 1
-  },
-  "mobile/src/components/SimGameHomeCards.tsx": {
-    "+": 1
-  },
   "mobile/src/components/SimGameTrades.tsx": {
     "‹": 1
-  },
-  "mobile/src/components/SimOfferCard.tsx": {
-    "⇄": 1
-  },
-  "mobile/src/components/SimRealHistory.tsx": {
-    "▲": 1,
-    "▼": 1
-  },
-  "mobile/src/components/SimRosterStrip.tsx": {
-    "+": 1
   },
   "mobile/src/components/SimWatch.tsx": {
     "↗": 1,
@@ -196,18 +80,6 @@
   },
   "mobile/src/components/SuggestedDrop.tsx": {
     "•": 1
-  },
-  "mobile/src/components/TodayOverview.tsx": {
-    "⇄": 1
-  },
-  "mobile/src/components/TradeHeroCard.tsx": {
-    "⇄": 1
-  },
-  "mobile/src/components/TradeScale.tsx": {
-    "+": 1
-  },
-  "mobile/src/components/TradeSummaryRow.tsx": {
-    "⇄": 1
   },
   "mobile/src/components/VetoCalculator.tsx": {
     "•": 1
@@ -217,9 +89,6 @@
   },
   "mobile/src/screens/PickDetailScreen.tsx": {
     "×": 1
-  },
-  "mobile/src/screens/PlayerCompareScreen.tsx": {
-    "+": 1
   },
   "mobile/src/screens/PlayerDetailScreen.tsx": {
     "★": 1,

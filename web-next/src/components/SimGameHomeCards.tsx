@@ -1,5 +1,6 @@
 "use client";
 
+import { Icon } from "@/components/ui/Icon";
 import { Button } from "@/components/Button";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SimGlyph } from "@/components/SimGlyph";
@@ -130,7 +131,7 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
               <ul className="flex flex-col gap-0.5 pl-1">
                 {s.reasons.slice(0, all ? undefined : 1).map((r) => (
                   <li key={r} className="flex items-start gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                    <span aria-hidden="true" style={{ color: "var(--color-success)" }}>+</span>
+                    <span aria-hidden="true" style={{ color: "var(--color-success)" }}><Icon name="plus" size="sm" /></span>
                     <span className="min-w-0">{r}</span>
                   </li>
                 ))}

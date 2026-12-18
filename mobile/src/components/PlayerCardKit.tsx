@@ -65,7 +65,8 @@ export function PlayerStatusChips({ model }: { model: PlayerCardModel }) {
         <ToneBadge
           key={chip.kind}
           size="xs"
-          label={chip.kind === 'live' ? '● LIVE' : chip.label}
+          label={chip.kind === 'live' ? 'LIVE' : chip.label}
+          leadingIcon={chip.kind === 'live' ? 'dot' : undefined}
           color={chipColor(colors, chip.tone)}
         />
       ))}
