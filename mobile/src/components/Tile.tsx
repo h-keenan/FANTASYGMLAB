@@ -131,7 +131,7 @@ export default function Tile({
       <View style={styles.head}>
         <View style={styles.kickerWrap}>
           {category ? <CategoryTile category={category} /> : null}
-          <AppText style={styles.kicker} numberOfLines={1}>
+          <AppText style={styles.kicker}>
             {kicker.toUpperCase()}
           </AppText>
           {info}

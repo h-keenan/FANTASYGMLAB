@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { depthChange, depthChartParts, depthPlace, depthRowKind, injuryHistoryRows, injurySummaryParts, weeksLabel, type DepthChartData, type InjuryRecordData } from './playerDepthInjury.ts';
+import { depthChange, depthChartParts, depthPlace, depthRowKind, injuryHistoryRows, injurySeasonUntracked, injurySummaryParts, SEASON_NOT_TRACKED_NOTE, weeksLabel, type DepthChartData, type InjuryRecordData } from './playerDepthInjury.ts';
 import { compactSummaryText } from './compactModule.ts';
 
 const chart: DepthChartData = {
@@ -60,4 +60,13 @@ test('no false 0 missed for an injured player the reports do not cover', () => {
   const ir = { ...record, seasons: [{ season: 2025, games_missed: 3, stints: [] }], career_games_missed: 4, current_season_tracked: false, current: { ...record.current!, unavailable: true, line: 'Knee · Injured Reserve' } };
   assert.equal(compactSummaryText(injurySummaryParts(ir)), 'Knee · Injured Reserve · 2026 games not counted · 4 career');
   assert.equal(compactSummaryText(injurySummaryParts({ ...ir, career_games_missed: 0, seasons: [] })), 'Knee · Injured Reserve · 2026 games not counted');
+});
+
+test('an untracked current season is flagged so the body never claims no missed games', () => {
+  const ir = { ...record, seasons: [], career_games_missed: 0, current_season_tracked: false, current: { ...record.current!, unavailable: true, line: 'Knee · Injured Reserve' } };
+  assert.equal(injurySeasonUntracked(ir), true);
+  assert.equal(SEASON_NOT_TRACKED_NOTE, 'This season is not tracked yet.');
+  assert.equal(injurySeasonUntracked({ ...ir, current_season_tracked: true }), false);
+  assert.equal(injurySeasonUntracked({ ...ir, current: null }), false);
+  assert.equal(injurySeasonUntracked(null), false);
 });

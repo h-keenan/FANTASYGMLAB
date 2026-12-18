@@ -230,7 +230,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             <BigFigure r={r} />
           </span>
           {r.reason ? (
-            <span className="mt-auto line-clamp-2 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">
+            <span className="mt-auto break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">
               {r.reason}
             </span>
           ) : null}
@@ -245,7 +245,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
           <span className="flex min-w-0 items-center gap-2.5">
             <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
             <span className="flex min-w-0 flex-1 flex-col">
-              <PlayerName name={lead.name} className="block min-w-0 text-base font-extrabold" />
+              <PlayerName name={lead.name} short className="block min-w-0 text-base font-extrabold" />
               {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED}>{r.caption}</span> : null}
             </span>
             {r.drop ? (
@@ -260,7 +260,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             ) : null}
           </span>
           <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
-            <span className="line-clamp-2 min-w-0 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
+            <span className="min-w-0 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
             {action}
           </span>
         </>
@@ -298,6 +298,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
           <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
+            {r.reason ? <span className="pt-0.5 text-sm font-semibold leading-snug [overflow-wrap:break-word]" style={TEXT_SECONDARY} data-testid="overview-relevance">{r.reason}</span> : null}
             {r.caption ? <span className="truncate pt-0.5 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>
         </span>

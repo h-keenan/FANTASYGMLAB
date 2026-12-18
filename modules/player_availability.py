@@ -11,10 +11,12 @@ proven cause: callers label it "Latest injury report".
 
 from __future__ import annotations
 
+import re
 from typing import Any, Iterable, Mapping
 
 from modules import injury_status
-from modules.news_signal import EVENT_INJURY
+from modules.news_signal import EVENT_INJURY, contains_phrase
+from modules.player_names import GENERATIONAL_SUFFIXES, normalize_player_name
 
 NO_RETURN_DATE = "No return date reported"
 # Table ``kind`` -> the availability block's severity: "out" = not playing,
@@ -65,21 +67,63 @@ def build_availability(
     }
 
 
+_ROUNDUP_MORE = re.compile(r"\band more\b", re.IGNORECASE)
+_NAME_LIKE = re.compile(r"^(?:[A-Z][\w'.\-]*)(?:\s+[A-Z][\w'.\-]*){0,2}$")
+
+
+def is_roundup_headline(title: Any) -> bool:
+    """A headline that lists several players ("NFL Injury Report, Week 15: Gibbs,
+    Lawrence, Irving and more") instead of reporting on one. It is a roundup when
+    it says "and more" or lists three or more name-like items after its first
+    separator. Such a story is never one player's injury report."""
+
+    text = " ".join(str(title or "").split())
+    if not text:
+        return False
+    if _ROUNDUP_MORE.search(text):
+        return True
+    tail = text.split(":", 1)[1] if ":" in text else text
+    items = [part.strip() for part in re.split(r",|\s+and\s+|\s*&\s*", tail) if part.strip()]
+    return sum(1 for part in items if _NAME_LIKE.match(part)) >= 3
+
+
+def headline_names_player(title: Any, player_name: str) -> bool:
+    """True when the HEADLINE (not the body) names this player: his full name or
+    his surname as a whole word."""
+
+    tokens = normalize_player_name(player_name).split()
+    if not tokens or not str(title or "").strip():
+        return False
+    if contains_phrase(str(title), " ".join(tokens)):
+        return True
+    surname = next((t for t in reversed(tokens) if t not in GENERATIONAL_SUFFIXES), "")
+    return len(tokens) > 1 and len(surname) >= 3 and contains_phrase(str(title), surname)
+
+
 def news_explaining_injury(
     items: Iterable[Mapping[str, Any]],
     *,
     now_ts: float,
     max_age_days: int = 30,
+    player_name: str | None = None,
 ) -> Mapping[str, Any] | None:
     """Most recent injury-type item within the window, else None. Items must
     already be matched to the player and carry ``event_type`` and
-    ``published_ts``; an undated item is never picked."""
+    ``published_ts``; an undated item is never picked.
+
+    With ``player_name`` the item's HEADLINE must name that player and must not
+    be a multi-player roundup: a body-only mention (the article matcher accepts
+    those for the player's news list) is not that player's injury report."""
 
     cutoff = now_ts - max_age_days * 86400
     best: Mapping[str, Any] | None = None
     best_ts = 0.0
     for item in items:
         if item.get("event_type") != EVENT_INJURY or item.get("speculative"):
+            continue
+        if player_name is not None and (
+            not headline_names_player(item.get("title"), player_name) or is_roundup_headline(item.get("title"))
+        ):
             continue
         try:
             ts = float(item.get("published_ts") or 0)

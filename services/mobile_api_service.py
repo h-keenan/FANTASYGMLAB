@@ -6848,7 +6848,7 @@ def get_player_news(
     # The item that most plausibly explains an injury designation, from the
     # same matched pool (not just the newest `limit`). Quick view labels it
     # "Latest injury report" and never claims it caused the status.
-    injury_item = player_availability.news_explaining_injury(projected, now_ts=time.time())
+    injury_item = player_availability.news_explaining_injury(projected, now_ts=time.time(), player_name=player_name)
     listing = _group_syndicated_news(projected) if group_duplicates else projected
     page = listing[offset : offset + limit]
     has_more = offset + limit < len(listing)

@@ -10,6 +10,7 @@ import {
   buildTeamStatusStanding,
   type TeamStatusMatchupInput,
 } from './teamStatus.ts';
+import { todayMatchupRing } from './todayView.ts';
 
 function shared(path: string): string {
   const text = readFileSync(resolve(process.cwd(), path), 'utf8');
@@ -56,6 +57,18 @@ test('matchup: live points only when Sleeper reports both sides', () => {
   const line = buildTeamStatusMatchup({ ...matchup, real_comparison: { my_points: 40.04, opponent_points: 22 }, game_state: 'live' })!;
   assert.deepEqual(line.live, { mine: 40, opponent: 22 });
   assert.equal(line.stateLabel, 'Live');
+});
+
+test('matchup: no score before any kickoff, real points once games start', () => {
+  const pre = buildTeamStatusMatchup({ ...matchup, real_comparison: { my_points: 0, opponent_points: 0 }, game_state: 'pregame' })!;
+  assert.equal(pre.live, null);
+  assert.equal(pre.beforeKickoff, true);
+  const ring = todayMatchupRing(pre);
+  assert.equal(ring.mine, null);
+  assert.equal(ring.scoreLine, null);
+  const live = buildTeamStatusMatchup({ ...matchup, real_comparison: { my_points: 3, opponent_points: 0 }, game_state: 'between_games' })!;
+  assert.deepEqual(live.live, { mine: 3, opponent: 0 });
+  assert.equal(live.beforeKickoff, false);
 });
 
 test('lineup: bye/out starters and the best swap', () => {

@@ -20,21 +20,16 @@ from __future__ import annotations
 from typing import Any, Iterable, Mapping
 
 from modules import league_calendar
+from modules.canonical_recommendation_narrative import complete_sentence_text
+from modules.player_names import short_player_name
 from modules.rankings import is_ruled_out
 
-_WHY_MAX = 140
+_WHY_MAX = 140  # soft width for the one-sentence why; a complete sentence is never cut to fit
 _POSTURE_PHRASE = {
     "rebuilding": "rebuilding",
     "competing": "competing",
     "balanced": "balanced",
 }
-
-
-def _clip(text: Any, limit: int = _WHY_MAX) -> str:
-    value = " ".join(str(text or "").split())
-    if len(value) <= limit:
-        return value
-    return value[: limit - 1].rstrip(" ,;:.") + "…"
 
 
 def _row(
@@ -167,7 +162,7 @@ def _lineup_row(
             if not _healthy(row):
                 locked_out += 1
             continue
-        name = str(row.get("name") or "A starter")
+        name = short_player_name(row.get("name")) or "A starter"
         position = str(row.get("position") or "")
         if not _healthy(row):
             problems.append((pid, name, position, "is out"))
@@ -229,8 +224,8 @@ def _waiver_row(items: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
     for item in items:
         if item.get("destination") != "waivers":
             continue
-        name = str(item.get("route_player_name") or item.get("headline") or "").strip()
-        why = _clip(item.get("reason") or item.get("supporting_context"))
+        name = short_player_name(item.get("route_player_name")) or str(item.get("headline") or "").strip()
+        why = complete_sentence_text(item.get("reason") or item.get("supporting_context"))
         if not name or not why:
             return None
         return _row(
@@ -268,7 +263,7 @@ def _trade_row(
     for item in items:
         if not _is_trade_item(item):
             continue
-        why = _clip(item.get("reason") or item.get("supporting_context"))
+        why = complete_sentence_text(item.get("reason") or item.get("supporting_context"))
         headline = str(item.get("headline") or "").strip()
         if not headline or not why:
             return None

@@ -409,6 +409,23 @@ export interface OverviewNewsInput {
   nowMs: number;
 }
 
+/** Why this story is on Today: the player's place on the roster, in plain words ("Your starting QB"); null when unknown. */
+export function newsRelevance(relationship: string | null | undefined, position: string | null | undefined): string | null {
+  const pos = (position ?? "").trim().toUpperCase();
+  switch (relationship) {
+    case "starter":
+      return pos ? `Your starting ${pos}` : "Your starter";
+    case "bench":
+      return pos ? `Your bench ${pos}` : "On your bench";
+    case "taxi":
+      return pos ? `Your taxi squad ${pos}` : "On your taxi squad";
+    case "ir":
+      return pos ? `Your ${pos} on injured reserve` : "On your injured reserve";
+    default:
+      return null;
+  }
+}
+
 function newsRow(input: OverviewNewsInput): OverviewRow {
   if (!input.items) return row("news", "News", "muted", input.unavailableReason || "News unavailable right now");
   // Only news tied to a player on this roster.
@@ -429,6 +446,7 @@ function newsRow(input: OverviewNewsInput): OverviewRow {
     note: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
     caption: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
     players: [player],
+    reason: newsRelevance(newest.roster_relationship, newest.matched_player_position),
     action,
   });
 }

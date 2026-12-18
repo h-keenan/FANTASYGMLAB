@@ -6,6 +6,7 @@ import {
   buildTodayOverview,
   byeEntries,
   isQuietRow,
+  newsRelevance,
   quietLine,
   overviewAge,
   tradeDeadlineNote,
@@ -325,4 +326,14 @@ test('a partial waivers answer (no priority_adds) reads as no adds instead of cr
   const partial = {} as unknown as Parameters<typeof waiverStealFor>[0];
   assert.equal(waiverStealFor(partial), null);
   assert.equal(waiverBidLine(partial as unknown as Parameters<typeof waiverBidLine>[0], 'x'), null);
+});
+
+test('news tile says why the story matters from roster_relationship, and nothing when it is missing', () => {
+  const build = (over: Partial<OverviewNewsItem>) => buildTodayOverview(quiet({ news: { items: [news(over)], nowMs: NOW } })).rows.find((r) => r.key === 'news')!;
+  assert.equal(build({ roster_relationship: 'starter', matched_player_position: 'QB' }).reason, 'Your starting QB');
+  assert.equal(build({ roster_relationship: 'bench', matched_player_position: 'RB' }).reason, 'Your bench RB');
+  assert.equal(build({ roster_relationship: 'taxi', matched_player_position: 'WR' }).reason, 'Your taxi squad WR');
+  assert.equal(build({ roster_relationship: 'ir', matched_player_position: 'TE' }).reason, 'Your TE on injured reserve');
+  assert.equal(build({ roster_relationship: 'starter', matched_player_position: null }).reason, 'Your starter');
+  assert.equal(newsRelevance(null, 'QB'), null);
 });

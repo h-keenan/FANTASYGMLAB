@@ -229,3 +229,17 @@ def test_audit_document_exists_with_required_sections():
         "Retained builders",
     ):
         assert section in docs
+
+
+def test_complete_sentence_text_never_cuts_a_clause_or_adds_an_ellipsis():
+    from modules.canonical_recommendation_narrative import complete_sentence_text
+
+    assert complete_sentence_text("") == ""
+    assert complete_sentence_text("Fills a real TE need.") == "Fills a real TE need."
+    # Two sentences: only the first. Initials and "St." do not end a sentence.
+    assert complete_sentence_text("Backup to A. St. Brown, so he starts. Second sentence.") == "Backup to A. St. Brown, so he starts."
+    text = "One clause; " + "x" * 120 + "; third."
+    assert complete_sentence_text(text, 60) == "One clause."
+    assert "…" not in complete_sentence_text(text, 60)
+    assert complete_sentence_text("A very long lead clause with no break at all " * 5, 20).endswith("all.")
+    assert complete_sentence_text("Fills a real TE need; listed Question…") == "Fills a real TE need."

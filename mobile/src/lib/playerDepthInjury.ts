@@ -135,6 +135,17 @@ export function depthRowKind(entry: DepthChartEntry, selfPlace: number | null): 
   return selfPlace != null && depthPlace(entry) < selfPlace ? "ahead" : "behind";
 }
 
+/** Out now, and the current season's official reports hold no row for him (IR players drop off them): his games missed this year are unknown, not zero. */
+export function injurySeasonUntracked(record: InjuryRecordData | null | undefined): boolean {
+  if (!record || !record.ok) return false;
+  const currentSeason = record.current_season ?? new Date().getFullYear();
+  const thisSeason = record.seasons.find((s) => s.season === currentSeason)?.games_missed ?? 0;
+  return record.current?.unavailable === true && record.current_season_tracked === false && thisSeason === 0;
+}
+
+/** The plain line the expanded history shows when the current season is not tracked (never "No missed games"). */
+export const SEASON_NOT_TRACKED_NOTE = "This season is not tracked yet.";
+
 /** One line of the injury section's collapsed summary: current injury (or Healthy), this season, career. */
 export function injurySummaryParts(record: InjuryRecordData | null | undefined): CompactPart[] {
   if (!record || !record.ok) return [];
@@ -146,7 +157,7 @@ export function injurySummaryParts(record: InjuryRecordData | null | undefined):
       : { key: "current", text: "Healthy", tone: "success" },
   ];
   // Out with no official report row this season (IR players drop off them): "0 missed" would be a guess, so say so.
-  const uncounted = record.current?.unavailable === true && record.current_season_tracked === false && thisSeason === 0;
+  const uncounted = injurySeasonUntracked(record);
   if (uncounted) parts.push({ key: "season", text: `${currentSeason} games not counted`, tone: "muted" });
   if (record.career_games_missed > 0) {
     if (!uncounted) parts.push({ key: "season", text: thisSeason > 0 ? `${gamesLabel(thisSeason)} missed in ${currentSeason}` : `0 missed in ${currentSeason}` });

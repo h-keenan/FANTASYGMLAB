@@ -104,10 +104,10 @@ describe("waiver tile verdict and reason", () => {
     expect(within(tile).getByTestId("overview-primary")).toHaveTextContent(button);
     expect(tile).toHaveTextContent(status);
   });
-  it("wraps the one-line reason to two lines instead of an ellipsis", () => {
+  it("shows the whole reason: no line clamp and no ellipsis", () => {
     render(<TodayOverview overview={buildTodayOverview(input({ waiver: { decision: herbert, bid: null, verdict: "Stash" } }))} {...props} />);
     const reason = within(screen.getByTestId("overview-waivers")).getByTestId("overview-reason");
-    expect(reason.className).toContain("line-clamp-2");
+    expect(reason.className).not.toContain("line-clamp");
     expect(reason.className).not.toContain("truncate");
   });
 });

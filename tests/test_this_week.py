@@ -41,7 +41,7 @@ def test_lineup_flags_ruled_out_starter_and_bench_cover():
     rows["2"]["injury_status"] = "Out"
     row = _by_key(_build(roster_rows=rows))["lineup"]
     assert row["status"] == "Check"
-    assert row["headline"] == "Check Matchup: Starter RB is out"
+    assert row["headline"] == "Check Matchup: S. RB is out"
     assert row["cta_label"] == "Review lineup"
     assert "healthy RB on your bench" in row["why"]
 
@@ -50,7 +50,7 @@ def test_lineup_flags_bye_with_no_bench_cover():
     rows = _rows()
     del rows["3"]
     row = _by_key(_build(roster_rows=rows, bye_player_ids=["1"]))["lineup"]
-    assert row["headline"] == "Check Matchup: Starter QB is on a bye"
+    assert row["headline"] == "Check Matchup: S. QB is on a bye"
     assert "no healthy QB on your bench" in row["why"]
 
 
@@ -78,7 +78,7 @@ def test_waiver_row_only_when_engine_made_one():
         "reason": "Fills your RB2 hole.",
     }
     row = _by_key(_build(items=[item]))["waiver"]
-    assert row["headline"] == "Top add: Free Agent"
+    assert row["headline"] == "Top add: F. Agent"  # "J. Surname" rule (was the full name)
     assert row["cta_label"] == "Claim a waiver"
     assert row["player_id"] == "99"
 
@@ -124,3 +124,40 @@ def test_not_ready_reasons():
     assert this_week.not_ready_this_week("no_sleeper_username_linked")["next_action"]["route"] == "connect_league"
     assert this_week.not_ready_this_week("empty_roster")["next_action"]["route"] == "draft_center"
     assert this_week.not_ready_this_week("no_player_data") is None
+
+
+LONG_REASON = (
+    "Direct backup to your injured C. Loveland, so he inherits the work; listed Questionable, so he may not play this week; "
+    "helps you now, which fits a contending team; worth about +4.2 pts/wk in your lineup; age 24 with room to grow."
+)
+
+
+def test_waiver_reason_is_one_complete_sentence_never_cut():
+    item = {"destination": "waivers", "route_player_name": "Qadir Ismail", "route_player_id": "7", "reason": LONG_REASON}
+    row = _by_key(_build(items=[item]))["waiver"]
+    assert row["headline"] == "Top add: Q. Ismail"
+    why = row["why"]
+    assert why.endswith(".") and "\u2026" not in why and ".." not in why
+    assert why.count(".") == 2  # the "C." initial and the final period: one sentence
+    assert why.startswith("Direct backup to your injured C. Loveland, so he inherits the work")
+    # Every kept clause is a whole clause of the source, in order.
+    for clause in why.rstrip(".").split("; "):
+        assert clause in LONG_REASON
+
+
+def test_waiver_reason_already_cut_upstream_loses_the_unfinished_tail():
+    item = {"destination": "waivers", "route_player_name": "Jo Add", "reason": "Fills a real TE need; listed Question\u2026"}
+    assert _by_key(_build(items=[item]))["waiver"]["why"] == "Fills a real TE need."
+
+
+def test_a_lone_long_lead_clause_is_kept_whole():
+    lead = "Bigger lineup upgrade than the best fix at your biggest need " * 4
+    item = {"destination": "waivers", "route_player_name": "Jo Add", "reason": lead.strip() + "; second clause."}
+    assert _by_key(_build(items=[item]))["waiver"]["why"] == lead.strip() + "."
+
+
+def test_lineup_problem_names_the_player_as_initial_and_surname():
+    rows = _rows()
+    rows["1"] = {"name": "Josh Allen", "position": "QB", "status": "Out", "injury_status": "Out"}
+    row = _by_key(_build(roster_rows=rows))["lineup"]
+    assert "J. Allen" in row["headline"] and "Josh Allen" not in row["headline"]

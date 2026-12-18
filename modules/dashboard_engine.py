@@ -57,7 +57,7 @@ from modules import (
     trade_hub_presentation,
     trade_hub_engine,
 )
-from modules.canonical_recommendation_narrative import build_waiver_narrative
+from modules.canonical_recommendation_narrative import build_waiver_narrative, complete_sentence_text
 from modules import bye_cover, derived_cache, league_calendar, roster_value_model
 from modules.compact_fantasy_assets import compact_package
 from modules.league_value_settings import DEFAULT_LEAGUE_VALUE_SETTINGS
@@ -205,7 +205,7 @@ def build_waiver_tile(
     return {
         "label": "Top Waiver Opportunity",
         "value": _text(top_waiver.get("name"), "Open Waivers"),
-        "note": narrative.shorten("reason", 150) if narrative else waiver_note,
+        "note": complete_sentence_text(narrative.reason, 150) if narrative else waiver_note,
         "tone": "waiver",
         "route_key": "waivers",
         "route_player_id": _text(top_waiver.get("player_id")),
@@ -501,7 +501,7 @@ def build_trade_tile(
     return {
         "label": "Top Trade Opportunity",
         "value": trade_value,
-        "note": narrative.shorten("reason", 150),
+        "note": complete_sentence_text(narrative.reason, 150),
         "tone": "trade",
         "route_key": "trade_hub",
         "route_player_id": route_player_id,
