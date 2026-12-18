@@ -48,7 +48,11 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { OvrGauge } from "@/components/OvrGauge";
 import { ViewTabs } from "@/components/ui/ViewTabs";
 import { StatStrip } from "@/components/StatStrip";
-import { OutlookRow, PlanSteps } from "@/components/GmPlanSteps";
+import { Avatars, OutlookRow, TradeRow, tradeAvatarPeople } from "@/components/GmPlanSteps";
+import { CappedList, GmPlanHero, PlanList } from "@/components/GmPlanGlass";
+import { GM_PLAN_VIEW_COPY, coreCountLabel, gmPlanHeroView, rosterMoreLabel } from "@/lib/gmPlanView";
+import { SectionTitle } from "@/components/ui/TitleKit";
+import { nextStepHref } from "@/components/NextSteps";
 import { countPlanNeeds, planHeaderChips } from "@/lib/gmPlanHeader";
 import { buildPlanSteps, buildPlanWhy, planFacts, planStatTiles, type PlanStance } from "@/lib/gmPlanPlan";
 import { PlayerCard } from "@/components/PlayerCardKit";
@@ -263,14 +267,6 @@ function tradeIdeasParts(items: GmPlanTradeItem[], gated: boolean, watchFor?: st
   if (items.length === 0) return listSummaryParts({ count: 0, noun: "trade idea", none: "No trade ideas right now", highlights: [watchFor] });
   // The count rides the row's value chip; the line names the partners.
   return [{ key: "partners", text: items.slice(0, 2).map((item) => `${item.partner_team_name || "Trade idea"}${item.trade_gain != null ? ` ${formatTradeGain(item.trade_gain)}` : ""}`).join(" · ") }];
-}
-
-function coreParts(protectedRows: ProtectRow[], otherRows: ProtectRow[]) {
-  if (protectedRows.length === 0) return [{ key: "none", text: "No protected players yet", tone: "muted" as const }];
-  return [
-    { key: "names", text: protectedRows.slice(0, 3).map((row) => abbreviatePlayerName(row.player.name)).join(", ") },
-    otherRows.length > 0 ? { key: "others", text: `${otherRows.length} more on your roster` } : null,
-  ].filter((p): p is { key: string; text: string } => p != null);
 }
 
 function focusAreaParts(area: GmPlanFocusArea) {
@@ -647,6 +643,16 @@ export function GmPlanContent({
     needs: countPlanNeeds(data.focus_areas ?? []),
   });
   const planWhy = buildPlanWhy(stanceKey, facts, banner ? banner.week : null);
+  const heroView = gmPlanHeroView({
+    stance: stanceKey,
+    deadlineWeek: banner ? banner.week : null,
+    pastDeadline,
+    tradeCount: tradeItems.length,
+    oddsPct: facts.oddsPct,
+    record: facts.record,
+    needs: countPlanNeeds(data.focus_areas ?? []),
+  });
+  const waiversHref = leagueId ? nextStepHref("waivers", leagueId, leagueName) : null;
   const phaseChips = planPhaseChips({ phaseLabel: data.season_phase_label, stanceLabel: data.team_stance_label, stanceTileShown: stanceKey !== "" });
 
   // Gate order matches the app (GmPlanScreen): the Pro lock decides first (the server answers Free with the upsell before any
@@ -688,9 +694,7 @@ export function GmPlanContent({
       className="glass-surface flex items-center justify-between gap-2 px-3 py-2 text-sm"
       style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
     >
-      <span>
-        {otherRows.length} more player{otherRows.length === 1 ? "" : "s"} on your roster
-      </span>
+      <span>{rosterMoreLabel(otherRows.length)}</span>
       <span aria-hidden="true">›</span>
     </button>
   );
@@ -719,11 +723,13 @@ export function GmPlanContent({
         onAction={tradeHubHref ? () => router.push(tradeHubHref) : undefined}
       />
     ) : (
-      <div className="flex flex-col gap-3">
-        {(limit ? items.slice(0, limit) : items).map((item, index) => (
+      <CappedList
+        testId="gm-plan-trade-list"
+        noun="trade idea"
+        items={(limit ? items.slice(0, limit) : items).map((item, index) => (
           <TradeOpportunityCard key={focusItemKey(item, index)} item={item} detailsHref={detailsHref?.(item)} />
         ))}
-      </div>
+      />
     );
 
   return (
@@ -741,6 +747,44 @@ export function GmPlanContent({
 
       {tab === "overview" ? (
         <>
+          {!planGate ? (
+            <GmPlanHero
+              view={heroView}
+              onPrimary={heroView.primary?.target === "trades" ? () => setTab("trades") : undefined}
+              primaryHref={heroView.primary?.target === "waivers" && waiversHref ? waiversHref : undefined}
+              why={
+                <>
+                  {phaseChips.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5" data-testid="gm-plan-phase-chips">
+                      {phaseChips.map((chip) => (
+                        <SurfaceChipPill key={chip.key} chip={chip} testId="gm-plan-phase-chip" />
+                      ))}
+                    </div>
+                  ) : null}
+                  <StatStrip
+                    columns={3}
+                    dense
+                    items={headerChips.map((chip) => ({ glyph: HEADER_GLYPH[chip.key], label: chip.label, value: chip.value, note: chip.note }))}
+                  />
+                  {statTiles.length > 0 ? (
+                    <StatStrip columns={4} dense items={statTiles.map((t) => ({ glyph: t.glyph, label: t.label, value: t.value, note: t.note }))} />
+                  ) : null}
+                  {planWhy ? (
+                    <div className="flex flex-col gap-1">
+                      <p className="text-body-sm font-semibold" style={{ color: "var(--color-text-primary)" }}>{planWhy.headline}</p>
+                      <ul className="list-disc pl-4 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+                        {planWhy.bullets.map((line) => (
+                          <li key={line}>{line}</li>
+                        ))}
+                      </ul>
+                      {leagueId ? <ModuleMore href={`/my-team/${base}?${q}`}>Full analysis</ModuleMore> : null}
+                    </div>
+                  ) : null}
+                </>
+              }
+            />
+          ) : null}
+
           {teamStance ? (
             <TeamSituationCard
               stance={stance}
@@ -751,79 +795,62 @@ export function GmPlanContent({
             />
           ) : null}
 
-          {!planGate && phaseChips.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-1.5" data-testid="gm-plan-phase-chips">
-              {phaseChips.map((chip) => (
-                <SurfaceChipPill key={chip.key} chip={chip} testId="gm-plan-phase-chip" />
-              ))}
-            </div>
-          ) : null}
-
-          {!planGate ? (
-            <StatStrip
-              columns={3}
-              dense
-              items={headerChips.map((chip) => ({ glyph: HEADER_GLYPH[chip.key], label: chip.label, value: chip.value, note: chip.note }))}
-            />
-          ) : null}
-
-          {statTiles.length > 0 ? (
-            <StatStrip
-              columns={4}
-              dense
-              items={statTiles.map((t) => ({ glyph: t.glyph, label: t.label, value: t.value, note: t.note }))}
-            />
-          ) : null}
-
           {planGate ? (
             <CompactModule id="gmplan.overview.trades" title="Trade ideas" icon="trades" value={tradeItems.length > 0 ? String(tradeItems.length) : undefined} parts={tradeIdeasParts(tradeItems, true)} defaultOpen>
               {planGate}
             </CompactModule>
           ) : (
-            <PlanSteps
+            <PlanList
               steps={planSteps}
-              tradeItems={tradeItems}
-              detailsHref={detailsHref}
-              tradeEmpty={tradesBlock([])}
-              renderArea={(key) => {
-                const area = otherAreas.find((x) => x.key === key);
-                return area ? (
-                  <div className="flex flex-col gap-3">
-                    {area.items.map((item, index) => (
-                      <FocusItem key={focusItemKey(item, index)} item={item} detailsHref={detailsHref} />
-                    ))}
+              previewFor={(step) =>
+                step.kind === "trades" && tradeItems.length > 0 ? (
+                  <div className="pt-1">
+                    <Avatars people={tradeItems.slice(0, 3).flatMap((t) => tradeAvatarPeople(t).slice(1))} />
                   </div>
-                ) : null;
+                ) : null
+              }
+              bodyFor={(step) => {
+                if (step.kind === "trades") {
+                  return tradeItems.length === 0 ? (
+                    tradesBlock([])
+                  ) : (
+                    <div className="flex flex-col">
+                      {tradeItems.map((item, idx) => (
+                        <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} detailsHref={detailsHref?.(item)} />
+                      ))}
+                    </div>
+                  );
+                }
+                if (step.kind === "area" && step.areaKey) {
+                  const area = otherAreas.find((x) => x.key === step.areaKey);
+                  return area ? (
+                    <div className="flex flex-col gap-3">
+                      {area.items.map((item, index) => (
+                        <FocusItem key={focusItemKey(item, index)} item={item} detailsHref={detailsHref} />
+                      ))}
+                    </div>
+                  ) : null;
+                }
+                return null;
               }}
             />
           )}
 
-          {!planGate && planWhy ? (
-            <CompactModule id="gmplan.overview.why" persist={false} icon="info" tone="muted" title={planWhy.title} parts={[{ key: "w", text: planWhy.headline }]}>
-              <ul className="list-disc pl-4 text-sm" style={{ color: "var(--color-text-secondary)" }}>
-                {planWhy.bullets.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-              {leagueId ? <ModuleMore href={`/my-team/${base}?${q}`}>Full analysis</ModuleMore> : null}
-            </CompactModule>
-          ) : null}
-
           {!planGate ? <NeedsRoomsModule model={needsModel} /> : null}
 
           {myTeam && leagueId && !noRoster ? (
-            <CompactModule
-              id="gmplan.overview.core"
-              title="Protected Core"
-              icon="core"
-              tone="success"
-              value={protectedRows.length > 0 ? String(protectedRows.length) : undefined}
-              parts={coreParts(protectedRows, otherRows)}
-            >
-              {protectedRows.length > 0 ? protectedList(protectedRows.slice(0, 3)) : null}
+            <section className="flex flex-col gap-2" aria-label={GM_PLAN_VIEW_COPY.protectedCore} data-testid="gm-plan-core">
+              <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{coreCountLabel(protectedRows.length, protectRows.length)}</span>}>
+                {GM_PLAN_VIEW_COPY.protectedCore}
+              </SectionTitle>
+              {protectedRows.length > 0 ? (
+                protectedList(protectedRows.slice(0, 3))
+              ) : (
+                <p className="glass-surface px-3 py-3 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>No protected players yet</p>
+              )}
               {otherRows.length > 0 ? rosterLine : null}
               <ModuleMore onClick={() => setTab("core")}>View protected core</ModuleMore>
-            </CompactModule>
+            </section>
           ) : null}
 
           {leagueId ? (

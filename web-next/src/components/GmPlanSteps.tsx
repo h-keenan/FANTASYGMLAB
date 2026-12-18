@@ -1,16 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { ButtonLink } from "@/components/Button";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { ToneBadge } from "@/components/ToneBadge";
-import { CompactModule } from "@/components/ui/CompactModule";
 import { Collapse } from "@/components/ui/Presence";
 import { type GmPlanOutlookItem, type GmPlanTradeItem, type TradeAsset } from "@/lib/api";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
-import type { PlanStep } from "@/lib/gmPlanPlan";
 import { deltaBand } from "@/lib/verdictTone";
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from "@/lib/tradeIdeaSummary";
 
@@ -40,7 +38,7 @@ export function tradeAvatarPeople(item: GmPlanTradeItem): Person[] {
 }
 
 /** One trade idea inside a step: a compact row that opens on tap. Not a card; the step around it is the only card. */
-function TradeRow({ item, detailsHref }: { item: GmPlanTradeItem; detailsHref?: string }) {
+export function TradeRow({ item, detailsHref }: { item: GmPlanTradeItem; detailsHref?: string }) {
   const [open, setOpen] = useState(false);
   const gain = item.trade_gain;
   const sendNames = players(item.send_assets, item.my_player_id, item.my_player).map((p) => abbreviatePlayerName(p.name));
@@ -128,53 +126,5 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
         </ul>
       </Collapse>
     </div>
-  );
-}
-
-/** The numbered action steps (GM Plan Overview, concept C). The trades step nests its ideas; an area step nests that area's items. */
-export function PlanSteps({
-  steps,
-  tradeItems,
-  detailsHref,
-  renderArea,
-  tradeEmpty,
-}: {
-  steps: PlanStep[];
-  tradeItems: GmPlanTradeItem[];
-  detailsHref?: (item: GmPlanTradeItem) => string;
-  renderArea: (areaKey: string) => ReactNode;
-  /** Shown inside the trades step when there are no trade ideas. */
-  tradeEmpty?: ReactNode;
-}) {
-  return (
-    <>
-      {steps.map((step, i) => {
-        const body = step.kind === "trades" ? (tradeItems.length === 0 ? tradeEmpty : (
-          <div className="-mt-2 flex flex-col">
-            {tradeItems.map((item, idx) => (
-              <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} detailsHref={detailsHref?.(item)} />
-            ))}
-          </div>
-        )) : step.kind === "area" && step.areaKey ? renderArea(step.areaKey) : undefined;
-        return (
-          <CompactModule
-            key={step.key}
-            id={`gmplan.step.${step.key}`}
-            persist={false}
-            defaultOpen={i === 0 && step.kind === "trades"}
-            testId={`plan-step-${step.key}`}
-            title={step.title}
-            iconNode={<span className="text-sm font-extrabold">{i + 1}</span>}
-            tone={step.chip?.tone === "success" ? "success" : "accent"}
-            parts={[{ key: "s", text: step.summary }]}
-            value={step.chip?.label}
-            valueTone={step.chip ? step.chip.tone : undefined}
-            preview={step.kind === "trades" && tradeItems.length > 0 ? <div className="pt-1"><Avatars people={tradeItems.slice(0, 3).flatMap((t) => tradeAvatarPeople(t).slice(1))} /></div> : undefined}
-          >
-            {body}
-          </CompactModule>
-        );
-      })}
-    </>
   );
 }

@@ -1,10 +1,9 @@
-import React, { useMemo, useState, type ReactNode } from 'react';
+import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import Button from './Button';
-import CompactModule from './CompactModule';
 import { Collapse } from './Presence';
 import ExchangeSide from './ExchangeSide';
 import PlayerAvatar from './PlayerAvatar';
@@ -13,7 +12,6 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { GmPlanOutlookItem, GmPlanTradeItem, PresentationAsset } from '../lib/api';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
-import type { PlanStep } from '../lib/gmPlanPlan';
 import { tradeIdeaGainPhrase, tradeIdeaNamesText } from '../lib/tradeIdeaSummary';
 import { deltaBand } from '../lib/verdictTone';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -45,7 +43,7 @@ export function Avatars({ people, size = 28 }: { people: Person[]; size?: number
 }
 
 /** One trade idea inside a step: a compact row that opens on tap (web twin: GmPlanSteps.tsx TradeRow). */
-function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onViewDetails: () => void }) {
+export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onViewDetails: () => void }) {
   const { colors } = useThemeMode();
   const s = useMemo(() => createStyles(colors), [colors]);
   const [open, setOpen] = useState(false);
@@ -134,70 +132,8 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
   );
 }
 
-/** The numbered action steps (GM Plan Overview, concept C). Web twin: components/GmPlanSteps.tsx. */
-export default function PlanSteps({
-  steps,
-  tradeItems,
-  onViewDetails,
-  renderArea,
-  tradeEmpty,
-}: {
-  steps: PlanStep[];
-  tradeItems: GmPlanTradeItem[];
-  onViewDetails: () => void;
-  renderArea: (areaKey: string) => ReactNode;
-  tradeEmpty?: ReactNode;
-}) {
-  const { colors } = useThemeMode();
-  return (
-    <>
-      {steps.map((step, i) => {
-        const body =
-          step.kind === 'trades' ? (
-            tradeItems.length === 0 ? (
-              tradeEmpty
-            ) : (
-              <View>
-                {tradeItems.map((item, idx) => (
-                  <TradeRow key={`${item.my_player_id}-${item.their_player_id}-${idx}`} item={item} onViewDetails={onViewDetails} />
-                ))}
-              </View>
-            )
-          ) : step.kind === 'area' && step.areaKey ? (
-            renderArea(step.areaKey)
-          ) : undefined;
-        return (
-          <CompactModule
-            key={step.key}
-            id={`gmplan.step.${step.key}`}
-            persist={false}
-            defaultOpen={i === 0 && step.kind === 'trades'}
-            testID={`plan-step-${step.key}`}
-            title={step.title}
-            iconNode={<AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: step.chip?.tone === 'success' ? colors.success : colors.accent }}>{String(i + 1)}</AppText>}
-            tone={step.chip?.tone === 'success' ? 'success' : 'accent'}
-            parts={[{ key: 's', text: step.summary }]}
-            value={step.chip?.label}
-            valueTone={step.chip ? step.chip.tone : undefined}
-            preview={
-              step.kind === 'trades' && tradeItems.length > 0 ? (
-                <View style={styles.preview}>
-                  <Avatars people={tradeItems.slice(0, 3).flatMap((t) => tradeAvatarPeople(t).slice(1))} />
-                </View>
-              ) : undefined
-            }
-          >
-            {body}
-          </CompactModule>
-        );
-      })}
-    </>
-  );
-}
-
 const styles = StyleSheet.create({
   avatars: { flexDirection: 'row', alignItems: 'center' },
-  preview: { paddingTop: spacing.xs },
 });
 
 function createStyles(colors: ThemeColors) {

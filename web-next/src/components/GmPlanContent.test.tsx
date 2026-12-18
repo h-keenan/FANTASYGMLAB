@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GmPlanContent } from "./GmPlanContent";
@@ -198,6 +198,14 @@ const MY_TEAM: MyTeamResponse = {
   reason: "",
 };
 
+/** The hero keeps its evidence behind "Why"; a plan step keeps its detail behind its row. Both open on tap. */
+function openWhy() {
+  fireEvent.click(screen.getByTestId("gm-plan-why-toggle"));
+}
+function openStep(key: string) {
+  fireEvent.click(within(screen.getByTestId(`plan-step-${key}`)).getAllByRole("button")[0]);
+}
+
 describe("GmPlanContent", () => {
   it("renders the league name and the numbered action steps (a generic trade step without a declared stance)", () => {
     render(<GmPlanContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
@@ -217,6 +225,7 @@ describe("GmPlanContent", () => {
 
   it("renders a trade opportunity's give/get player identity and value delta", () => {
     render(<GmPlanContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
+    openStep("trades");
     fireEvent.click(screen.getByTestId("plan-trade-row").querySelector("button")!);
 
     expect(screen.getAllByText("Rival GM").length).toBeGreaterThan(0);
@@ -236,6 +245,7 @@ describe("GmPlanContent", () => {
       ),
     };
     render(<GmPlanContent leagueName="Dynasty Overlords" data={textOnly} />);
+    openStep("trades");
     const row = screen.getByTestId("plan-trade-row");
     expect(row).toHaveTextContent("Rival GM");
     expect(row).not.toHaveTextContent("You gain");
@@ -374,6 +384,7 @@ describe("GmPlanContent", () => {
           rankings={{ ok: true, players: [] }}
         />,
       );
+      openWhy();
       expect(screen.getByText("Stance")).toBeInTheDocument();
       expect(screen.getByText("Rebuild")).toBeInTheDocument();
       expect(screen.getByText("Window")).toBeInTheDocument();
@@ -657,23 +668,27 @@ describe("GmPlanContent concept structure", () => {
       { key: "odds" as const, label: "Playoff Odds", value: "55%", fill: 0.55, note: "Proj. 6-seed" },
     ];
     const { unmount } = render(<GmPlanContent leagueName="L" data={BASE_RESPONSE} snapshot={snapshot} {...props} />);
+    openWhy();
     expect(screen.getByText("This season")).toBeInTheDocument();
     expect(screen.getByText("3rd")).toBeInTheDocument();
     expect(screen.getByText("55%")).toBeInTheDocument();
     unmount();
     render(<GmPlanContent leagueName="L" data={BASE_RESPONSE} snapshot={[]} {...props} />);
+    openWhy();
     expect(screen.queryByText("This season")).not.toBeInTheDocument();
   });
 
   it("explains the declared stance in a Why line", () => {
     const snapshot = [{ key: "odds" as const, label: "Playoff Odds", value: "0%", fill: 0 }, { key: "record" as const, label: "Record", value: "3 - 7", fill: null }];
     render(<GmPlanContent leagueName="L" data={BASE_RESPONSE} snapshot={snapshot} {...props} />);
+    openWhy();
     expect(screen.getByTestId("plan-step-trades")).toHaveTextContent("Sell aging vets for picks");
     expect(screen.getByText("0% playoff odds, 3-7: sell now, buy youth")).toBeInTheDocument();
   });
 
   it("links trade ideas to Trade Hub", () => {
     render(<GmPlanContent leagueName="L" data={BASE_RESPONSE} {...props} />);
+    openStep("trades");
     fireEvent.click(screen.getByTestId("plan-trade-row").querySelector("button")!);
     expect(screen.getAllByRole("link", { name: "View details" })[0].getAttribute("href")).toContain("/trade-hub/league-1");
   });
@@ -692,6 +707,7 @@ describe("GmPlanContent concept structure", () => {
       focus_areas: BASE_RESPONSE.focus_areas.map((a) => (a.key === "trade_opportunities" ? { ...a, status: "no_signal", items: [] } : a)),
     };
     render(<GmPlanContent leagueName="L" data={none} {...props} />);
+    openStep("trades");
     expect(screen.getByText("No trade ideas right now.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Open Trade Hub" })).toBeInTheDocument();
   });
@@ -700,12 +716,42 @@ describe("GmPlanContent concept structure", () => {
 describe("GmPlanContent phase chip", () => {
   it("shows the season phase label as a chip, and nothing when the server sent none", () => {
     const { unmount } = render(<GmPlanContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
+    openWhy();
     const chips = screen.getAllByTestId("gm-plan-phase-chip").map((c) => c.textContent);
     expect(chips[0]).toBe("Trade Deadline Approaching");
     // With no stance declared in this test the Stance tile reads "Not set", so the plan's own label fills in; once a stance is declared the tile owns it.
     expect(chips).toEqual(["Trade Deadline Approaching", "Stance: Rebuilding"]);
     unmount();
     render(<GmPlanContent leagueName="Dynasty Overlords" data={{ ...BASE_RESPONSE, season_phase_label: undefined, team_stance_label: undefined }} />);
+    openWhy();
     expect(screen.queryByTestId("gm-plan-phase-chips")).toBeNull();
+  });
+});
+
+describe("GmPlanContent glass Overview", () => {
+  const props = { leagueId: "league-1", teamStance: STANCE, myTeam: MY_TEAM, targets: [], rankings: { ok: true, players: [] } };
+  it("leads with one hero move, keeps its evidence behind Why, and offers one button", () => {
+    render(<GmPlanContent leagueName="L" data={BASE_RESPONSE} {...props} />);
+    const hero = screen.getByTestId("gm-plan-hero");
+    expect(hero).toHaveTextContent("Build for next year. Sell aging vets for picks.");
+    expect(screen.getAllByTestId("hero-card-action")).toHaveLength(1);
+    expect(screen.queryByTestId("gm-plan-why")).toBeNull();
+    openWhy();
+    expect(screen.getByTestId("gm-plan-why")).toBeInTheDocument();
+  });
+
+  it("caps the plan list at three steps with a See all row that expands the rest in place", () => {
+    const many: GmPlanResponse = {
+      ...BASE_RESPONSE,
+      focus_areas: [
+        ...BASE_RESPONSE.focus_areas,
+        ...["a", "b", "c"].map((k) => ({ key: k, title: `Area ${k}`, status: "signal", framing: `Frame ${k}`, watch_for: "", items: [{ label: `Rec ${k}`, wins: 1, losses: 1 }] }) as never),
+      ],
+    };
+    render(<GmPlanContent leagueName="L" data={many} {...props} />);
+    const list = screen.getByTestId("gm-plan-list");
+    expect(within(list).getAllByTestId(/^plan-step-/)).toHaveLength(3);
+    fireEvent.click(screen.getByTestId("gm-plan-list-expand"));
+    expect(within(list).getAllByTestId(/^plan-step-/).length).toBeGreaterThan(3);
   });
 });
