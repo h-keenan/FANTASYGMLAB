@@ -96,10 +96,12 @@ describe("LeagueRankingsContent", () => {
   it("renders the league name and every board's section heading", () => {
     render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={BASE_RESPONSE} />);
 
-    expect(screen.getByRole("heading", { name: "League Rankings" })).toBeInTheDocument();
-    expect(screen.getByText("2026 Standings")).toBeInTheDocument();
+    // The redesign: one large title, a Standings / Roster power switch and a "Top 3 and you" list replace the Standings and
+    // Roster Power Rankings modules; the other boards keep their modules.
+    expect(screen.getByRole("heading", { name: "League rankings" })).toBeInTheDocument();
+    expect(screen.getByText("Top 3 and you")).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Standings" })).toBeInTheDocument();
     expect(screen.getByText("Playoff Odds")).toBeInTheDocument();
-    expect(screen.getByText("Roster Power Rankings")).toBeInTheDocument();
     expect(screen.getByText("Franchise Value")).toBeInTheDocument();
     expect(screen.getByText("Draft Capital")).toBeInTheDocument();
     expect(screen.getByText("Starter Quality")).toBeInTheDocument();
@@ -108,19 +110,19 @@ describe("LeagueRankingsContent", () => {
     expect(screen.getAllByText("Rival Squad").length).toBeGreaterThan(0);
   });
 
-  it("opens each rank board on the top three and expands on tap", () => {
+  it("opens each remaining rank board on the top three and expands on tap", () => {
     const teams = Array.from({ length: 8 }, (_, i) =>
       team({ roster_id: String(i + 1), team_name: `Team ${i + 1}`, power_rank: i + 1, franchise_rank: i + 1, draft_capital_rank: i + 1, starter_rank: i + 1, bench_rank: i + 1, age_rank: i + 1, average_age: 24 + i, standing_rank: i + 1 }),
     );
     render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={{ ...BASE_RESPONSE, teams }} />);
-    // Boards are compact modules: Roster Power opens by default, the rest summarise the leader and score gap (their own rank lives in the hero) until tapped.
+    // Boards are compact modules that summarise the leader and score gap (their own rank lives in the hero) until tapped.
     expect(collapsedModuleProblems(document.body)).toEqual([]);
     for (const header of screen.getAllByRole("button", { expanded: false }).filter((b) => /\. Expand$/.test(b.getAttribute("aria-label") ?? ""))) fireEvent.click(header);
     const buttons = screen.getAllByRole("button", { name: "Show all 8 teams" });
-    expect(buttons).toHaveLength(6);
-    expect(screen.getAllByText("Team 8")).toHaveLength(1); // standings only
+    expect(buttons).toHaveLength(5); // Roster Power moved into the top-3 list above
+    expect(screen.queryAllByText("Team 8")).toHaveLength(0);
     fireEvent.click(buttons[0]);
-    expect(screen.getAllByText("Team 8")).toHaveLength(2);
+    expect(screen.getAllByText("Team 8")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Show top 3" })).toBeInTheDocument();
   });
 
@@ -147,7 +149,7 @@ describe("LeagueRankingsContent", () => {
     render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={empty} />);
 
     expect(screen.getByText(/don't have enough roster data/)).toBeInTheDocument();
-    expect(screen.queryByText("Roster Power Rankings")).not.toBeInTheDocument();
+    expect(screen.queryByText("Top 3 and you")).not.toBeInTheDocument();
   });
 
   it("shows the Standings not-ready message when standings_available is false", () => {
@@ -157,6 +159,7 @@ describe("LeagueRankingsContent", () => {
       standings_message: "Standings will populate once regular-season results are available.",
     };
     render(<LeagueRankingsContent leagueId="L1" leagueName="My League" data={notReady} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Standings" }));
 
     expect(screen.getByText("Standings will populate once regular-season results are available.")).toBeInTheDocument();
   });

@@ -59,10 +59,6 @@
   "max": 1,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
- "mobile/src/components/LeagueStandingsModule.tsx": {
-  "max": 1,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
  "mobile/src/components/LeagueStorylinesPanel.tsx": {
   "max": 1,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
@@ -447,10 +443,6 @@
   "max": 3,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
- "mobile/src/screens/TeamsScreen.tsx": {
-  "max": 1,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
  "mobile/src/screens/TradeAnalyzerScreen.tsx": {
   "max": 3,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
@@ -573,10 +565,6 @@
  },
  "web-next/src/components/LeaguePulseCard.tsx": {
   "max": 1,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
- "web-next/src/components/LeagueRankingsContent.tsx": {
-  "max": 2,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
  "web-next/src/components/LeagueRoundupTab.tsx": {

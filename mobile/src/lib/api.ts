@@ -435,6 +435,8 @@ export interface TeamRanking {
   on_playoff_line?: boolean;
   power_rank: number | null;
   power_rank_tied: boolean;
+  /** Roster Power score (already served by team-rankings; used by the League Rankings list). */
+  power_score?: number | null;
   franchise_rank: number | null;
   franchise_rank_tied: boolean;
   draft_capital_rank: number | null;
@@ -491,6 +493,7 @@ export interface LeagueTeamRankingsResponse {
   standings_message?: string;
   season?: string;
   week_label?: string;
+  playoff_teams?: number | null;
 }
 
 // Real Monte-Carlo rest-of-season simulation result for one team — see
