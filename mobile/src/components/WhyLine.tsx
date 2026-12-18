@@ -6,7 +6,7 @@ import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * One short line with a "Why" toggle: the line is always visible, the longer reason opens under it on tap (compact,

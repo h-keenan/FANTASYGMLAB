@@ -9,7 +9,7 @@ import { SurfaceChipPill } from './SurfaceChips';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { injuryHealthyNote, injuryTimingLabel, injuryValueCost, type InjuryLineLike } from '../lib/dataSurface';
 import { FS, spacing } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * Under a trade asset face: an amber "OUT ~4-8 wk" chip plus a Delta for the value the injury takes off the price. With a

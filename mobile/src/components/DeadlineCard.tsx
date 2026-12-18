@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deadlineCopy, deadlinePosture, deadlineState, type DeadlineWindow } from '../lib/deadlineMode';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * Deadline countdown ("Deadline in 2 weeks: buy a starter"). Mirrors web

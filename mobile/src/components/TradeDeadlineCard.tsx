@@ -20,7 +20,7 @@ import {
 import { dismissedIds, dismissModule, subscribeDismissed } from '../lib/todayDismiss';
 import type { TodayTradeIdea } from '../lib/todayView';
 import { spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 const MODULE_ID = 'deadline';
 

@@ -9,7 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftRosterStrip } from '../lib/simDraft';
 import { simHeadshotId, type SimGamePlayer, type SimSlot } from '../lib/simGame';
 import { positionColor, spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 const AVATAR = 28;
 

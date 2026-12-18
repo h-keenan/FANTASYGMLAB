@@ -8,7 +8,7 @@ import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WeatherNote } from '../lib/computedSurface';
 import { FS, radii, spacing } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber, never red. With a `note` the chip is a button that opens

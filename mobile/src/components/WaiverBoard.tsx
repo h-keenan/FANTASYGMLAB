@@ -44,7 +44,7 @@ import {
   type WaiverBoardItem,
 } from '../lib/waiverBoard';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * The Waiver Board (modules/waiver_board.py), app twin of web-next's components/WaiverBoard.tsx: hero, "Best move

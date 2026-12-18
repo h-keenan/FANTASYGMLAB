@@ -1,6 +1,6 @@
 import React, { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';

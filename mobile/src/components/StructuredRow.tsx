@@ -7,7 +7,7 @@ import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { seeAllLabel, visibleSignalRows } from '../lib/draftSignals';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 export type StructuredRowPill = { key: string; label: string };
 

@@ -13,7 +13,7 @@ import { overlayStack } from '../lib/overlayStack';
 import { STORY_PROFILE } from '../lib/sheetGesture';
 import { storyInitial, storyIsLast, storyReducer, storySegmentFill, storySwipeAction, storyTapAction } from '../lib/storyCarousel';
 import { spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 export interface StoryHeader {
   eyebrow: string;

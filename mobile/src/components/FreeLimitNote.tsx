@@ -10,7 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { freeLimitNote, type FreeLimitInput } from '../lib/freeLimits';
 import { LINK_HIT_SLOP, spacing, typography } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 /**
  * One small line, before a Free account hits a wall: "Free: 2 of 3 GM

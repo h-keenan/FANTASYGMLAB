@@ -32,7 +32,7 @@ import {
 } from '../lib/simGame';
 import { radii, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];

@@ -22,7 +22,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from './ErrorState';
 import { Collapse } from './Presence';
-import { Icon } from './Icon';
+import Icon from './Icon';
 
 type SortKey = ExposureSortKey;
 
