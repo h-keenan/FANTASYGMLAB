@@ -25,7 +25,22 @@ describe("buildRecapPage", () => {
     assert.deepEqual(page.hero.stats.map((s) => s.key), ["top", "low", "margin"]);
     assert.equal(page.hero.stats[2].label, "Closest game");
     assert.equal(page.hero.stats[2].value, "0.8");
-    assert.deepEqual(page.hero.leader, { team: "Alpha", rosterId: "1", points: "150.2" });
+    assert.equal(page.hero.stats.find((s) => s.key === "low")?.tone, "muted");
+  });
+
+  it("never uses the danger tone (red is only for the injury chip)", () => {
+    assert.ok(page.hero.stats.every((s) => s.tone !== "danger"));
+    assert.ok(page.sections.flatMap((s) => s.parts).every((p) => p.tone !== "danger"));
+  });
+
+  it("does not repeat the hero numbers in the module summaries", () => {
+    const text = page.sections.flatMap((s) => (s.key === "scoring" || s.key === "matchups" ? s.parts : [])).map((p) => p.text).join(" ");
+    assert.doesNotMatch(text, /150\.2|57\.9|0\.8|40\.1/);
+    assert.ok(text.includes("Alpha") && text.includes("Gamma"));
+  });
+
+  it("has no empty week ring", () => {
+    assert.equal("ring" in page.hero, false);
   });
 
   it("groups stories into one module per kind, in a fixed order, each with a real summary", () => {

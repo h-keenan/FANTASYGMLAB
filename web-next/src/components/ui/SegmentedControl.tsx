@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.key)}
-            className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm"
+            className="relative z-10 flex flex-1 items-center justify-center whitespace-nowrap px-2 text-body-sm"
             style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}
           >
             {option.label}

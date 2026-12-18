@@ -7,7 +7,6 @@ import type { RecapResponse, RecapStory, RecapTradeAsset } from "@/lib/api";
 import { EmptyState } from "@/components/EmptyState";
 import { Money } from "@/components/Money";
 import { ViewSelect } from "@/components/ui/ViewSelect";
-import { PageControl } from "@/components/ui/PageControls";
 import { SkeletonModule, SkeletonRegion, SkeletonStatusHeader } from "@/components/Skeleton";
 import { TeamAvatar } from "@/components/TeamAvatar";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -131,7 +130,7 @@ function Chip({ children, tone }: { children: ReactNode; tone?: "success" | "acc
   );
 }
 
-function StoryFrame({ story, children, onOpenHistory }: { story: RecapStory; children: ReactNode; onOpenHistory: (filter: string) => void }) {
+function StoryFrame({ story, children, onOpenHistory, hideSummary = false }: { story: RecapStory; children: ReactNode; onOpenHistory: (filter: string) => void; hideSummary?: boolean }) {
   const link = historyDeepLinkLabel(story);
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid="recap-story" data-story-type={story.story_type}>
@@ -139,7 +138,7 @@ function StoryFrame({ story, children, onOpenHistory }: { story: RecapStory; chi
         {story.title}
       </span>
       {children}
-      {story.summary ? (
+      {story.summary && !hideSummary ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
           {story.summary}
         </p>
@@ -327,12 +326,14 @@ function StoryBody({
   const metric = recapMetric(story);
   const isPoints = story.story_type.startsWith("performance");
   return (
-    <StoryFrame story={story} onOpenHistory={onOpenHistory}>
+    // Points stories: the hero tiles already carry the number and the sentence only restates it, so the card adds the team, crest and a way into their profile.
+    <StoryFrame story={story} onOpenHistory={onOpenHistory} hideSummary={isPoints}>
       <TeamRow
         name={story.primary_team}
         rosterId={story.primary_roster_id}
         identity={identities[story.primary_roster_id]}
         mine={mine(story.primary_roster_id)}
+        ring={story.story_type === "performance" ? GOLD : undefined}
         openTeam={openTeam}
         sub={isPoints ? undefined : story.metric_label || undefined}
         trailing={
@@ -389,7 +390,7 @@ function SectionModule({
 }) {
   const acc = usePlayerAccordion();
   return (
-    <CompactModule id={`recap.${section.key}`} title={section.title} parts={section.parts} defaultOpen={index === 0} testId={`recap-section-${section.key}`}>
+    <CompactModule id={`recap.${section.key}`} title={section.title} parts={section.parts} wrapSummary defaultOpen={index === 0} testId={`recap-section-${section.key}`}>
       {section.stories.map((story, i) => (
         <StoryBody key={`${story.story_type}-${i}`} story={story as RecapStory} idKey={`${story.story_type}-${i}`} identities={identities} myRosterId={myRosterId} openTeam={openTeam} acc={acc} onOpenHistory={onOpenHistory} />
       ))}
@@ -459,25 +460,10 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
 
   const header = (
     <StatusHeader
-      model={{ kicker: page.hero.kicker, headline: page.hero.headline, context: page.hero.context, ring: page.hero.ring, stats: page.hero.stats, attention: [], primary: null }}
+      model={{ kicker: page.hero.kicker, headline: page.hero.headline, context: page.hero.context, ring: null, stats: page.hero.stats, attention: [], primary: null }}
       testId="recap-status-header"
+      headerChips={false}
     >
-      {page.hero.leader ? (
-        <div className="glass-surface flex min-w-0 items-center gap-2.5 px-3" style={{ borderRadius: "var(--radius-card, 12px)", minHeight: "var(--touch-target-min)" }} data-testid="recap-leader">
-          <span className="flex min-w-0 flex-1">
-            <TeamRow
-              name={page.hero.leader.team}
-              rosterId={page.hero.leader.rosterId}
-              identity={identities[page.hero.leader.rosterId]}
-              mine={Boolean(myRosterId) && page.hero.leader.rosterId === myRosterId}
-              ring={GOLD}
-              sub="Scoring leader"
-              trailing={page.hero.leader.points}
-              openTeam={openTeam}
-            />
-          </span>
-        </div>
-      ) : null}
       {recap.incomplete || page.sections.length === 0 ? (
         <p className="m-0 text-sm" style={MUTED}>
           {recap.empty_reason || "Not enough historical data for a recap this week."}
@@ -492,12 +478,16 @@ export function RecapWeekView({ leagueId, leagueName, initial, onOpenHistory }: 
 
   return (
     <div className="flex flex-col gap-3" data-testid="recap-week-view">
-      {chips.length > 1 ? (
-        <PageControl>
-          {/* view-select-ok: weeks (5+ and growing) */}
-          <ViewSelect label="Recap week" className="min-w-0 flex-1" value={String(selectedWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
-        </PageControl>
-      ) : null}
+      {/* Which league this is, and the week: one line (the page's tab row above stays free for the four views). */}
+      <div className="flex min-w-0 items-center justify-between gap-3" data-testid="recap-league-line">
+        <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
+          {leagueName}
+        </span>
+        {chips.length > 1 ? (
+          // view-select-ok: weeks (5+ and growing)
+          <ViewSelect label="Recap week" className="w-auto shrink-0" value={String(selectedWeek)} options={chips} onChange={(value) => loadWeek(Number(value))} />
+        ) : null}
+      </div>
       {loading ? <RecapSkeleton /> : <PresenceSwap swapKey={`week-${recap.week}`}>{header}</PresenceSwap>}
       {profile ? <ManagerProfileSheet leagueId={leagueId} leagueName={leagueName} rosterId={profile.rosterId} teamName={profile.teamName} ownerName={identities[profile.rosterId]?.ownerName ?? null} avatarUrl={identities[profile.rosterId]?.avatarUrl ?? null} onClose={() => setProfile(null)} /> : null}
     </div>

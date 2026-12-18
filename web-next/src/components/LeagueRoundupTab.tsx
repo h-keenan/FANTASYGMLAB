@@ -9,7 +9,6 @@ import { ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { ViewSelect } from "@/components/ui/ViewSelect";
-import { PageControl } from "@/components/ui/PageControls";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonBlock } from "@/components/Skeleton";
@@ -87,16 +86,16 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
   return (
     <div className="flex flex-col gap-4" style={{ opacity: loading ? 0.6 : 1 }}>
       {weeks.length > 1 ? (
-        <PageControl>
+        <div className="flex justify-end">
           {/* view-select-ok: weeks (5+ and growing) */}
           <ViewSelect
             label="Roundup week"
-            className="min-w-0 flex-1"
+            className="w-auto shrink-0"
             value={String(selected)}
             options={weeks.map((w) => ({ value: String(w), label: `Wk ${w}` }))}
             onChange={(value) => setWeek(Number(value))}
           />
-        </PageControl>
+        </div>
       ) : null}
       <RoundupSummary roundup={data.roundup} />
       <SwapsSection roundup={data.roundup} isPremium={data.is_premium} />

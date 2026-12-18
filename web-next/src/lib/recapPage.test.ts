@@ -23,7 +23,23 @@ describe("buildRecapPage", () => {
     expect(page.hero.headline).toBe("Alpha led the week with 150.2");
     expect(page.hero.stats.map((s) => s.key)).toEqual(["top", "low", "margin"]);
     expect(page.hero.stats[2]).toMatchObject({ label: "Closest game", value: "0.8" });
-    expect(page.hero.leader).toEqual({ team: "Alpha", rosterId: "1", points: "150.2" });
+    expect(page.hero.stats.find((s) => s.key === "low")?.tone).toBe("muted");
+  });
+
+  it("never uses the danger tone (red is only for the injury chip)", () => {
+    expect(page.hero.stats.every((s) => s.tone !== "danger")).toBe(true);
+    expect(page.sections.flatMap((s) => s.parts).every((p) => p.tone !== "danger")).toBe(true);
+  });
+
+  it("does not repeat the hero numbers in the module summaries", () => {
+    const text = page.sections.flatMap((s) => (s.key === "scoring" || s.key === "matchups" ? s.parts : [])).map((p) => p.text).join(" ");
+    expect(text).not.toMatch(/150\.2|57\.9|0\.8|40\.1/);
+    expect(text).toContain("Alpha");
+    expect(text).toContain("Gamma");
+  });
+
+  it("has no empty week ring", () => {
+    expect("ring" in page.hero).toBe(false);
   });
 
   it("groups stories into one module per kind, in a fixed order, each with a real summary", () => {

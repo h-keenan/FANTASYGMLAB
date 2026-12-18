@@ -69,6 +69,7 @@ export function ExpandHeaderFace({
   showChevron = true,
   leading,
   info,
+  wrapSummary = false,
 }: {
   icon: TabIconName;
   /** A custom glyph drawn inside the tile instead of `icon`. */
@@ -83,6 +84,8 @@ export function ExpandHeaderFace({
   /** Replaces the icon tile (a player avatar on a player row). */
   leading?: ReactNode;
   info?: ReactNode;
+  /** Let the summary wrap onto more lines instead of truncating (summaries that name teams or players, never cut off). */
+  wrapSummary?: boolean;
 }) {
   return (
     <>
@@ -95,7 +98,7 @@ export function ExpandHeaderFace({
           {info}
         </span>
         {summary ? (
-          <span className="truncate text-caption leading-snug" style={{ color: "var(--color-text-muted)" }} data-testid="compact-summary">
+          <span className={`${wrapSummary ? "break-words" : "truncate"} text-caption leading-snug`} style={{ color: "var(--color-text-muted)" }} data-testid="compact-summary">
             {summary}
           </span>
         ) : null}
