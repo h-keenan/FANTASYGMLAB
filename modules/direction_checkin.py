@@ -12,7 +12,9 @@ result is auditable (same shape as ``modules.notification_decider``):
 
 1. ``not_in_season``   - the league is not in season, or its week is unknown.
 2. ``no_direction_set``- nothing declared: the Team Situation screen is where
-                         a first choice is made; this never nags for one.
+                         a first choice is made; this never nags for one
+                         (midseason is the exception: it asks the three-choice
+                         question whether or not a direction is set).
 3. ``no_moment``       - this week is not inside a check-in window.
 4. ``already_handled`` - this season's window for this moment was already
                          answered or dismissed (any answer ends it for the
@@ -35,9 +37,11 @@ notification preferences use, so there is nothing to migrate.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Mapping
 
+from modules import league_calendar
+from modules.season_clock import nfl_kickoff
 from modules.team_stance import STANCE_OPTIONS, normalize_stance
 
 SETTINGS_KEY = "direction_checkin"
@@ -47,6 +51,15 @@ MOMENT_MIDSEASON = "midseason"
 MOMENT_TRADE_DEADLINE = "trade_deadline"
 MOMENT_PLAYOFF_PUSH = "playoff_push"
 MOMENTS = (MOMENT_SEASON_START, MOMENT_MIDSEASON, MOMENT_TRADE_DEADLINE, MOMENT_PLAYOFF_PUSH)
+
+# Season moments (web-next/src/lib/seasonMomentsView.ts decides WHEN on the
+# client from the calendar block below; this module only stores the once-per-
+# season answer, in the same per-league records as the check-ins above).
+MOMENT_DEADLINE_CARD = "deadline_card"
+MOMENT_REGULAR_SEASON_END = "regular_season_end"
+MOMENT_PLAYOFFS_START = "playoffs_start"
+MOMENT_SEASON_OVER = "season_over"
+SEASON_MOMENTS = (MOMENT_DEADLINE_CARD, MOMENT_REGULAR_SEASON_END, MOMENT_PLAYOFFS_START, MOMENT_SEASON_OVER)
 MOMENT_LABELS = {
     MOMENT_SEASON_START: "Start of the season",
     MOMENT_MIDSEASON: "Midseason",
@@ -165,7 +178,7 @@ def moment_key(season: Any, moment: str) -> str:
 
 def valid_moment_key(value: Any) -> bool:
     season, _, moment = str(value or "").partition(":")
-    return season.isdigit() and len(season) == 4 and moment in MOMENTS
+    return season.isdigit() and len(season) == 4 and (moment in MOMENTS or moment in SEASON_MOMENTS)
 
 
 def decide(
@@ -186,9 +199,11 @@ def decide(
     wk = _int(week)
     if str(league_status or "").strip().lower() not in IN_SEASON_STATUSES or wk is None:
         return Decision(False, reason=REASON_NOT_IN_SEASON)
-    if not has_stance(stance):
-        return Decision(False, reason=REASON_NO_DIRECTION)
     moment = moment_for_week(wk, playoff_week_start, trade_deadline)
+    # Midseason is the one moment that also asks a player who never declared a
+    # direction: it is a three-choice question, not "does X still fit".
+    if not has_stance(stance) and moment != MOMENT_MIDSEASON:
+        return Decision(False, reason=REASON_NO_DIRECTION)
     if not moment:
         return Decision(False, reason=REASON_NO_MOMENT)
     key = moment_key(season, moment)
@@ -199,7 +214,7 @@ def decide(
         (t for t in (_as_utc((r or {}).get("at")) for r in records.values() if isinstance(r, Mapping)) if t is not None),
         default=None,
     )
-    if latest is not None and now - latest < timedelta(days=RATE_LIMIT_DAYS):
+    if moment != MOMENT_MIDSEASON and latest is not None and now - latest < timedelta(days=RATE_LIMIT_DAYS):
         return Decision(False, moment, key, REASON_RATE_LIMITED)
     return Decision(True, moment, key, "")
 
@@ -275,8 +290,47 @@ def record_answer(
     return out
 
 
+# ------------------------------------------------------ season moments
+
+# The fantasy season is about 18 NFL weeks from kickoff. A "season over" splash
+# is only for the weeks right after that: a league that has simply sat in
+# ``complete`` all offseason must never fire months late. Sleeper exposes no
+# timestamp for the status flip, so the window is calendar-derived.
+SEASON_OVER_WEEKS_AFTER_KICKOFF = 18
+SEASON_OVER_WINDOW_DAYS = 28
+
+
+def season_over_window_open(season: Any, today: date) -> bool:
+    year = _int(season)
+    if year is None:
+        return False
+    start = nfl_kickoff(year) + timedelta(weeks=SEASON_OVER_WEEKS_AFTER_KICKOFF - 4)
+    end = nfl_kickoff(year) + timedelta(weeks=SEASON_OVER_WEEKS_AFTER_KICKOFF, days=SEASON_OVER_WINDOW_DAYS)
+    return start <= today <= end
+
+
+def calendar_block(league: Mapping[str, Any] | None, handled: Mapping[str, Any] | None, today: date) -> dict[str, Any]:
+    """Real calendar facts the clients decide season moments from. Weeks only
+    (Sleeper gives no dates); ``trade_deadline`` is None for "no deadline"."""
+
+    league = league if isinstance(league, Mapping) else {}
+    settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
+    season = _int(league.get("season"))
+    playoff_start = _int(settings.get("playoff_week_start"))
+    return {
+        "season": season,
+        "status": str(league.get("status") or "").strip().lower(),
+        "week": league_calendar.current_league_week(league),
+        "playoff_week_start": playoff_start,
+        "playoff_teams": _int(settings.get("playoff_teams")),
+        "trade_deadline": league_calendar.trade_deadline_week(league),
+        "season_over_window_open": season_over_window_open(season, today),
+        "handled": sorted((handled or {}).keys()),
+    }
+
+
 __all__ = [
     "SETTINGS_KEY", "has_stance", "MOMENTS", "MOMENT_LABELS", "ACTIONS", "RATE_LIMIT_DAYS", "Decision", "windows",
     "moment_for_week", "moment_key", "valid_moment_key", "decide", "copy_for", "handled_for_league",
-    "validate_action", "record_answer",
+    "validate_action", "record_answer", "SEASON_MOMENTS", "season_over_window_open", "calendar_block",
 ]

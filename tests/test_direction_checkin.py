@@ -64,8 +64,8 @@ def test_shows_at_a_moment_and_names_it():
     ({"status": "complete", "week": 8}, "not_in_season"),
     ({"week": None}, "not_in_season"),
     ({"week": 0}, "not_in_season"),
-    ({"stance": ""}, "no_direction_set"),
-    ({"stance": None}, "no_direction_set"),
+    ({"stance": "", "week": 12}, "no_direction_set"),
+    ({"stance": None, "week": 12}, "no_direction_set"),
     ({"week": 5}, "no_moment"),
     ({"week": 16}, "no_moment"),
 ])
@@ -85,9 +85,54 @@ def test_has_stance_only_for_a_real_declared_direction(stance, expected):
 
 @pytest.mark.parametrize("stance", ["", None, "   ", "unknown"])
 def test_no_check_in_until_a_stance_exists_even_inside_a_moment(stance):
-    d = decide(8, stance=stance)
+    d = decide(12, stance=stance)  # the playoff-push window: "does X still fit" needs an X
     assert d.show is False and d.reason == "no_direction_set"
-    assert decide(8, stance="balanced").show is True
+    assert decide(12, stance="balanced").show is True
+
+
+@pytest.mark.parametrize("stance", ["", None, "unknown", "competing"])
+def test_midseason_asks_the_three_choice_question_with_or_without_a_stance(stance):
+    d = decide(8, stance=stance)
+    assert d.show is True and d.moment == "midseason" and d.moment_key == "2026:midseason"
+
+
+def test_midseason_is_not_blocked_by_a_recent_answer_but_still_once_per_season():
+    recent = {"2026:season_start": {"at": (NOW - timedelta(days=2)).isoformat(), "action": "kept"}}
+    assert decide(8, handled=recent).show is True
+    assert decide(8, handled={"2026:midseason": {"at": NOW.isoformat(), "action": "dismissed"}}).reason == "already_handled"
+    assert decide(8, handled={"2025:midseason": {"at": "2025-10-20T00:00:00+00:00", "action": "kept"}}).show is True
+
+
+def test_season_moment_keys_are_valid_with_the_season_year_only():
+    for moment in dc.SEASON_MOMENTS:
+        assert dc.valid_moment_key(f"2026:{moment}") is True
+        assert dc.valid_moment_key(moment) is False
+        assert dc.validate_action("dismissed", f"2026:{moment}") == ""
+    assert dc.record_answer({}, "L1", "2026:season_over", "kept", NOW)["direction_checkin"]["L1"]["2026:season_over"]["action"] == "kept"
+
+
+def test_season_over_window_is_bounded_so_a_complete_league_never_fires_months_late():
+    from datetime import date
+    assert dc.season_over_window_open(2026, date(2027, 1, 5)) is True
+    assert dc.season_over_window_open(2026, date(2027, 2, 1)) is True
+    assert dc.season_over_window_open(2026, date(2027, 3, 15)) is False
+    assert dc.season_over_window_open(2026, date(2027, 8, 1)) is False
+    assert dc.season_over_window_open(2026, date(2026, 10, 1)) is False  # mid-season
+    assert dc.season_over_window_open(None, date(2027, 1, 5)) is False
+    assert dc.season_over_window_open("2026", date(2027, 1, 5)) is True
+
+
+def test_calendar_block_carries_real_weeks_and_no_fake_deadline():
+    from datetime import date
+    league = {"status": "in_season", "season": "2026", "settings": {"leg": 11, "trade_deadline": 12, "playoff_week_start": 15, "playoff_teams": 6}}
+    handled = {"2026:deadline_card": {"at": NOW.isoformat(), "action": "dismissed"}}
+    cal = dc.calendar_block(league, handled, date(2026, 11, 20))
+    assert cal["season"] == 2026 and cal["week"] == 11 and cal["trade_deadline"] == 12 and cal["playoff_week_start"] == 15
+    assert cal["playoff_teams"] == 6 and cal["status"] == "in_season" and cal["handled"] == ["2026:deadline_card"]
+    assert cal["season_over_window_open"] is False
+    none = dc.calendar_block({**league, "settings": {**league["settings"], "trade_deadline": 99}}, None, date(2026, 11, 20))
+    assert none["trade_deadline"] is None and none["handled"] == []
+    assert dc.calendar_block(None, None, date(2026, 11, 20))["week"] is None
 
 
 def test_post_season_status_counts_as_in_season_only_inside_a_window():

@@ -50,11 +50,31 @@ def test_shows_the_prompt_with_words_and_the_other_directions(monkeypatch):
     assert body["keep_label"] == "Still fits" and body["dismiss_label"] == "Not now"
 
 
+def test_midseason_asks_even_with_no_stance_and_exposes_the_calendar_and_handled_keys(monkeypatch):
+    client = _client(monkeypatch)
+    handled = {"direction_checkin": {"cal1": {"2026:deadline_card": {
+        "at": datetime(2026, 10, 1, tzinfo=timezone.utc).isoformat(), "action": "dismissed"}}}}
+    res = _get(client, monkeypatch, league=_league(7), stance_rows=_rows([]),
+               settings_rows=_rows([{"user_id": "user-123", "settings": handled}]), league_id="cal1")
+    body = res.json()
+    assert body["show"] is True and body["moment"] == "midseason" and body["stance"] == ""
+    assert [o["value"] for o in body["options"]] == ["rebuilding", "competing", "balanced"]
+    assert body["calendar"]["handled"] == ["2026:deadline_card"] and body["calendar"]["week"] == 7
+    assert body["calendar"]["trade_deadline"] == 11
+
+
+def test_deadline_99_is_no_deadline_in_the_calendar(monkeypatch):
+    client = _client(monkeypatch)
+    res = _get(client, monkeypatch, league=_league(11, deadline=99), stance_rows=_rows([{"stance": "competing"}]),
+               settings_rows=_rows([]), league_id="cal2")
+    assert res.json()["calendar"]["trade_deadline"] is None
+
+
 def test_stays_quiet_with_a_reason_when_it_should(monkeypatch):
     client = _client(monkeypatch)
     cases = [
         (_league(5), [{"stance": "competing"}], [], "no_moment"),
-        (_league(8), [], [], "no_direction_set"),
+        (_league(12), [], [], "no_direction_set"),
         (_league(8, status="pre_draft"), [{"stance": "competing"}], [], "not_in_season"),
         (_league(8), [{"stance": "competing"}],
          [{"user_id": "user-123", "settings": {"direction_checkin": {"quiet3": {"2026:midseason": {
@@ -63,7 +83,10 @@ def test_stays_quiet_with_a_reason_when_it_should(monkeypatch):
     for i, (league, stance, settings, reason) in enumerate(cases):
         res = _get(client, monkeypatch, league=league, stance_rows=_rows(stance), settings_rows=_rows(settings),
                    league_id=f"quiet{i}")
-        assert res.json() == {"ok": True, "show": False, "reason": reason}
+        body = res.json()
+        calendar = body.pop("calendar")
+        assert body == {"ok": True, "show": False, "reason": reason}
+        assert calendar["season"] == 2026 and calendar["trade_deadline"] == 11 and calendar["playoff_week_start"] == 15
 
 
 def test_a_read_problem_means_do_not_ask(monkeypatch):

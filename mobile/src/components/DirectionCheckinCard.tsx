@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useReducer } from 'react';
+import React, { useEffect, useMemo, useReducer, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 
@@ -16,7 +16,40 @@ import {
   type DirectionCheckinAction,
   type DirectionCheckinOption,
 } from '../lib/directionCheckin';
+import {
+  deadlineCardDue,
+  detectSeasonSplash,
+  needsStandings,
+  playoffField,
+  seasonCalendar,
+  type SeasonCalendar,
+  type StandingsFacts,
+} from '../lib/seasonMomentsView';
 import { useFirstRunPrompt } from '../lib/useFirstRunPrompt';
+import SeasonMomentSplash from './SeasonMomentSplash';
+
+/** The real standings the playoff splashes read: every team's record / seed / points, which one is mine, who I play. */
+async function readStandings(leagueId: string, playoffTeams: number | null): Promise<StandingsFacts | null> {
+  const [rankings, matchup] = await Promise.all([api.getLeagueTeamRankings(leagueId), api.getLeagueMatchup(leagueId)]);
+  const myRosterId = matchup.my_team?.roster_id ?? null;
+  if (!rankings.standings_available || !myRosterId) return null;
+  return {
+    teams: rankings.teams.map((t) => ({
+      rosterId: t.roster_id,
+      name: t.team_name || t.owner_name || 'Team',
+      avatarId: t.avatar_url,
+      wins: t.wins,
+      losses: t.losses,
+      ties: t.ties,
+      recordLabel: t.record_label,
+      pointsFor: t.points_for,
+      standingRank: t.standing_rank ?? null,
+    })),
+    myRosterId,
+    opponentRosterId: matchup.opponent?.roster_id ?? null,
+    playoffTeams: playoffTeams ?? rankings.playoff_teams ?? null,
+  };
+}
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -29,18 +62,33 @@ import { spacing, type ThemeColors, FS } from '../theme';
  * Every answer, a dismissal included, ends that moment for the season: no nag
  * loop. Self-fetching and silent on any failure.
  */
-export default function DirectionCheckinCard({ leagueId, onChanged }: { leagueId: string; onChanged?: () => void }) {
+export default function DirectionCheckinCard({
+  leagueId,
+  leagueName = '',
+  onNavigate,
+  onChanged,
+}: {
+  leagueId: string;
+  leagueName?: string;
+  onNavigate?: (name: string, params?: object) => void;
+  onChanged?: () => void;
+}) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [state, dispatch] = useReducer(directionCheckinReducer, DIRECTION_CHECKIN_INITIAL);
   const { setStance } = useGmStance(leagueId);
+  const [calendar, setCalendar] = useState<SeasonCalendar | null>(null);
+  const [standings, setStandings] = useState<StandingsFacts | null>(null);
+  const [splashDone, setSplashDone] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     api
       .getDirectionCheckin(leagueId)
       .then((response) => {
-        if (!cancelled) dispatch({ type: 'loaded', response });
+        if (cancelled) return;
+        setCalendar(seasonCalendar(response?.calendar));
+        dispatch({ type: 'loaded', response });
       })
       .catch(() => {
         if (!cancelled) dispatch({ type: 'loaded', response: null });
@@ -50,10 +98,51 @@ export default function DirectionCheckinCard({ leagueId, onChanged }: { leagueId
     };
   }, [leagueId]);
 
+  // The playoff splashes need the real standings, read only in the playoff-start week.
+  const wantStandings = calendar !== null && needsStandings(calendar);
+  const playoffTeams = calendar?.playoff_teams ?? null;
+  useEffect(() => {
+    if (!wantStandings) return;
+    let cancelled = false;
+    readStandings(leagueId, playoffTeams)
+      .then((facts) => {
+        if (!cancelled) setStandings(facts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueId, wantStandings, playoffTeams]);
+
+  // One splash at a time: the most recent moment due (lib/seasonMomentsView.ts detectSeasonSplash).
+  const halfwayPrompt = state.phase === 'ready' && state.prompt.moment === 'midseason' ? state.prompt : null;
+  const splashKind = useMemo(
+    () => (calendar && !splashDone ? detectSeasonSplash({ calendar, halfwayDue: halfwayPrompt !== null, inPlayoffField: standings ? (playoffField(standings)?.inField ?? null) : null }) : null),
+    [calendar, splashDone, halfwayPrompt, standings],
+  );
+
   // One first-run prompt above the fold: yields to Start here (lib/firstRunFlow.ts).
-  const wantsSlot = state.phase === 'ready' || state.phase === 'saving' || state.phase === 'changed';
+  const wantsSlot = state.phase === 'ready' || state.phase === 'saving' || state.phase === 'changed' || splashKind !== null;
   const mayShow = useFirstRunPrompt('direction_checkin', wantsSlot);
   if (!mayShow) return null;
+
+  if (splashKind && calendar) {
+    return (
+      <SeasonMomentSplash
+        leagueId={leagueId}
+        leagueName={leagueName}
+        kind={splashKind}
+        calendar={calendar}
+        prompt={halfwayPrompt}
+        standings={standings}
+        onNavigate={onNavigate ?? (() => {})}
+        onFinished={() => {
+          setSplashDone(true);
+          dispatch({ type: 'answered', action: 'dismissed' });
+        }}
+      />
+    );
+  }
 
   if (state.phase === 'changed') {
     return (
@@ -66,6 +155,9 @@ export default function DirectionCheckinCard({ leagueId, onChanged }: { leagueId
   }
   if (state.phase !== 'ready' && state.phase !== 'saving') return null;
   const { prompt } = state;
+  // The midseason moment is the splash above; the deadline check-in yields to the Today deadline card when that is showing.
+  if (prompt.moment === 'midseason' && calendar) return null;
+  if (prompt.moment === 'trade_deadline' && calendar && deadlineCardDue(calendar)) return null;
   const saving = state.phase === 'saving';
   const error = state.phase === 'ready' ? state.error : '';
 
