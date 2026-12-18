@@ -10,8 +10,14 @@
 export const BAR_METRICS = {
   /** Space between the screen edge and the pill (and the orb's right edge), both sides. */
   sideInset: 12,
-  /** Gap between the pill and the safe area / screen bottom. */
+  /** Smallest gap between the pill and the screen bottom (what a phone with no home indicator gets). */
   pillBottomGap: 8,
+  /**
+   * How far the pill may sit down inside the bottom safe-area inset. The home indicator lives in the lowest ~13pt of the
+   * inset, so the pill rests `safeInset - pillSafeOverlap` above the screen bottom (18pt on a 34pt inset): low like Apple's
+   * floating bars, still clear of the indicator. Never below `pillBottomGap`.
+   */
+  pillSafeOverlap: 16,
   /** Padding between the pill's edge and its button. */
   pillPadding: 4,
   /** Pill border. */
@@ -31,8 +37,18 @@ export const BAR_METRICS = {
 /** Pill height: button + padding both sides + border both sides. */
 export const BAR_PILL_HEIGHT = BAR_METRICS.buttonMinHeight + 2 * BAR_METRICS.pillPadding + 2 * BAR_METRICS.pillBorder;
 
-/** Total height the bottom region occupies above the safe area (pill + its gap); content padding below the last row = this + orb + orbGap. */
+/** Distance from the screen bottom to the pill's bottom edge for a given bottom safe-area inset (CSS: --bar-pill-offset). */
+export function barPillBottomOffset(safeBottom: number): number {
+  return Math.max(BAR_METRICS.pillBottomGap, Math.max(0, safeBottom) - BAR_METRICS.pillSafeOverlap);
+}
+
+/** Total height the bottom region occupies with no safe-area inset (pill + its minimum gap); content padding below the last row = this + orb + orbGap. */
 export const BAR_REGION_HEIGHT = BAR_PILL_HEIGHT + BAR_METRICS.pillBottomGap;
 
 /** Bottom padding the scrolling content needs so the orb never covers the last row. */
 export const BAR_CONTENT_CLEARANCE = BAR_REGION_HEIGHT + BAR_METRICS.orbSize + BAR_METRICS.orbGap;
+
+/** Same clearance for a real device: the pill's actual offset (from the safe-area inset) + pill + orb + orb gap. */
+export function barContentClearance(safeBottom: number): number {
+  return barPillBottomOffset(safeBottom) + BAR_PILL_HEIGHT + BAR_METRICS.orbSize + BAR_METRICS.orbGap;
+}
