@@ -7,6 +7,7 @@ import { CompactModule } from "@/components/ui/CompactModule";
 import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { needsHeadlineChip, needsRoom, type NeedsModelLike } from "@/lib/dataSurface";
+import { Icon } from "@/components/ui/Icon";
 
 const VISIBLE_CHIPS = 2;
 
@@ -19,7 +20,7 @@ function RoomRow({ room }: { room: NonNullable<ReturnType<typeof needsRoom>> }) 
       <SurfaceChipRow chips={room.chips} max={VISIBLE_CHIPS} inline />
       {hasMore ? (
         <span aria-hidden="true" className="ml-auto text-caption" style={{ color: "var(--color-text-muted)" }}>
-          {open ? "▴" : "▾"}
+          <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       ) : null}
     </span>

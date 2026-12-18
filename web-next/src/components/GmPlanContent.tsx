@@ -69,6 +69,7 @@ import { formatWaiverScore, waiverInjuryDisplay } from "@/lib/waiversPresentatio
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { Collapse, PresenceList } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/gm_plan_ui.py's render_gm_plan_workspace / mobile's
@@ -411,7 +412,7 @@ function TargetRowView({
           className="px-2 py-1 text-xs font-bold"
           style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
         >
-          More {moreOpen ? "⌃" : "⌄"}
+          More <Icon name={moreOpen ? "chevron-up" : "chevron-down"} size="sm" />
         </button>
       </div>
       <Collapse open={moreOpen}>
@@ -695,7 +696,7 @@ export function GmPlanContent({
       style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
     >
       <span>{rosterMoreLabel(otherRows.length)}</span>
-      <span aria-hidden="true">›</span>
+      <Icon name="chevron-right" size="sm" />
     </button>
   );
 

@@ -34,6 +34,7 @@ import { SavedLeaguesSection } from "@/components/SavedLeaguesSection";
 import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
+import { Icon } from "@/components/ui/Icon";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -286,7 +287,7 @@ function ExpandSetting({
           </span>
         ) : null}
         <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>
-          ›
+          <Icon name="chevron-right" size="sm" />
         </span>
       </summary>
       <div className="flex flex-col gap-3 px-4 pb-4">{children}</div>

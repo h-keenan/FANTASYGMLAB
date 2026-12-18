@@ -181,6 +181,8 @@ export const IDENTICAL = [
   "startHere.ts",
   "startSitRange.ts",
   "tabIcons.ts",
+  "iconNames.ts",
+  "iconPaths.ts",
   "teamInitials.ts",
   "teamLabel.ts",
   "terms.ts",

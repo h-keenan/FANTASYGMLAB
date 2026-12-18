@@ -26,6 +26,7 @@ import {
 import { shareLinkWithUtm } from "@/lib/seo/tradeShare";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 
 const FEATURE = "public_trade_analyzer";
 
@@ -205,7 +206,7 @@ function SidePanel({
                 className="inline-flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center text-lg font-bold"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                <span aria-hidden="true">×</span>
+                <Icon name="close" size="sm" />
               </button>
             </li>
           ))}
@@ -328,7 +329,7 @@ function RosterTeaser({
         {items.map((item) => (
           <li key={item.title} className="flex gap-2 text-sm">
             <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-              ✓
+              <Icon name="check" size="sm" />
             </span>
             <span>
               <strong>{item.title}.</strong> <span style={{ color: "var(--color-text-secondary)" }}>{item.body}</span>

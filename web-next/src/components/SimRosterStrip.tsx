@@ -8,6 +8,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { positionColorVar } from "@/lib/playerPresentation";
 import { simDraftRosterStrip } from "@/lib/simDraft";
 import { simHeadshotId, type SimGamePlayer, type SimSlot } from "@/lib/simGame";
+import { Icon } from "@/components/ui/Icon";
 
 const AVATAR = 28; // the dense avatar tier
 
@@ -36,7 +37,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
           {needs.length > 3 ? <span className="text-caption font-extrabold" style={{ color: "var(--color-warning)" }}>+{needs.length - 3}</span> : null}
         </span>
         <span className="text-xs font-bold tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="roster-strip-bench">
-          Bench {strip.bench.have}/{strip.bench.max} {open ? "▴" : "▾"}
+          Bench {strip.bench.have}/{strip.bench.max} <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       </button>
       {/* ONE fixed grid: every slot is the same size with the label at the same height, filled or empty, in lineup order on one row. */}

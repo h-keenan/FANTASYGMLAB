@@ -19,6 +19,7 @@ import {
 } from "@/lib/filterSheet";
 
 import "./ui.css";
+import { Icon } from "@/components/ui/Icon";
 
 export type FilterSheetProps = {
   /** Sheet heading. */
@@ -92,7 +93,7 @@ export function FilterSheet({ title = "Filters", groups, values, onApply, result
               <li key={`${chip.groupId}:${chip.value}`} className="ui-fs-active">
                 <span>{chip.label}</span>
                 <button type="button" aria-label={`Remove ${chip.groupLabel} filter: ${chip.label}`} onClick={() => onApply(removeFilterChip(values, chip))}>
-                  <span aria-hidden="true">×</span>
+                  <Icon name="close" size="sm" />
                 </button>
               </li>
             ))}

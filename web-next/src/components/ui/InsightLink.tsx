@@ -7,6 +7,7 @@ import { insightHref } from "@/lib/insightHref";
 import { insightAriaLabel, type InsightKey } from "@/lib/insightLinks";
 
 import "./ui.css";
+import { Icon } from "@/components/ui/Icon";
 
 export type InsightLinkProps = {
   /** Which fact this is; lib/insightLinks.ts says where it goes. */
@@ -42,7 +43,7 @@ export function InsightLink({ insight, league, spoken, children, className = "",
       {children}
       {noChevron ? null : (
         <span className="ui-insight-chevron" aria-hidden="true">
-          ›
+          <Icon name="chevron-right" size="sm" />
         </span>
       )}
     </Link>

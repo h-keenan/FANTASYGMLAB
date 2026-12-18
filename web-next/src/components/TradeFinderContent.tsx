@@ -34,6 +34,7 @@ import { TRADE_DEADLINE_PASSED_MESSAGE, tradeHubReasonMessage } from "@/lib/trad
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { Button } from "@/components/Button";
 import { PageTitle } from "@/components/PageTitle";
+import { Icon } from "@/components/ui/Icon";
 
 /** Mirrors modules.trade_ideas.TRADE_FINDER_MAX_SELECTED_PICKS — the server
  * ignores any selected pick past this many, so the picker stops there too. */
@@ -103,7 +104,7 @@ function SelectionCheck({ selected }: { selected: boolean }) {
         fontWeight: 900,
       }}
     >
-      {selected ? "✓" : ""}
+      {selected ? <Icon name="check" size="sm" /> : null}
     </span>
   );
 }

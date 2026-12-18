@@ -10,6 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { freeLimitNote, type FreeLimitInput } from '../lib/freeLimits';
 import { LINK_HIT_SLOP, spacing, typography } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import Icon from './Icon';
 
 /**
  * One small line, before a Free account hits a wall: "Free: 2 of 3 GM
@@ -28,7 +29,7 @@ export default function FreeLimitNote(props: Omit<FreeLimitInput, 'isGuest'>) {
     <View style={styles.row} accessibilityRole="summary">
       <AppText style={[typography.caption, { color: colors.textTertiary }]}>{note.text}</AppText>
       <PressableScale accessibilityRole="button" onPress={() => navigation.navigate('Paywall')} hitSlop={LINK_HIT_SLOP}>
-        <AppText style={[typography.caption, styles.cta, { color: colors.premium }]}>{note.ctaLabel} ›</AppText>
+        <AppText style={[typography.caption, styles.cta, { color: colors.premium }]}>{note.ctaLabel} <Icon name="chevron-right" size="sm" color={colors.premium} /></AppText>
       </PressableScale>
     </View>
   );

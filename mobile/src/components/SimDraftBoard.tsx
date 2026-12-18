@@ -32,6 +32,7 @@ import {
 } from '../lib/simGame';
 import { radii, type ThemeColors, FS } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
+import Icon from './Icon';
 
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -150,7 +151,7 @@ export function SimDraftRow({
         suppressBadges={suppressBadges}
         extra={extra}
         onOpen={onOpen}
-        trailing={drafted ? <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }} accessibilityRole="alert">Drafted ✓</AppText> : actions}
+        trailing={drafted ? <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }} accessibilityRole="alert">Drafted <Icon name="check" size="sm" color={colors.accent} /></AppText> : actions}
         expandedExtra={
           <>
             {chipsExtra}

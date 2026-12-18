@@ -1,6 +1,6 @@
 import React, { useMemo, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import Icon from './Icon';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -16,7 +16,7 @@ export function SheetCloseButton({ label, onClose, testID }: { label: string; on
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel={label} testID={testID}>
-      <Ionicons name="close" size={18} color={colors.textSecondary} />
+      <Icon name="close" size="md" color={colors.textSecondary} />
     </Pressable>
   );
 }

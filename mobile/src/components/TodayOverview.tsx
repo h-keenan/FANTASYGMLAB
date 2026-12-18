@@ -26,6 +26,7 @@ import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 function ref(p: OverviewPlayer) {
   return { id: p.id, name: p.name, position: p.position, team: p.team, tier: p.tier };
@@ -435,7 +436,7 @@ export default function TodayOverview({
             {overflow.lead}
           </AppText>
         ) : null}
-        <AppText style={styles.link}>{overflow.count > 0 ? `See all (${overflow.count}) ›` : 'Full GM Plan ›'}</AppText>
+        <AppText style={styles.link}>{overflow.count > 0 ? `See all (${overflow.count}) ` : 'Full GM Plan '}<Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
       </PressableScale>
       {proUpsell ? (
         <PressableScale
@@ -448,7 +449,7 @@ export default function TodayOverview({
           <AppText style={styles.upsellText}>
             {hidden} more move{hidden === 1 ? '' : 's'} on Pro
           </AppText>
-          <AppText style={styles.upsellCta}>Upgrade ›</AppText>
+          <AppText style={styles.upsellCta}>Upgrade <Icon name="chevron-right" size="sm" color={colors.premium} /></AppText>
         </PressableScale>
       ) : entitlement ? (
         <FreeLimitNote kind="window" noun="next moves" limit={entitlement.free_limit} total={entitlement.visible_count + entitlement.hidden_count} shown={entitlement.visible_count} isPremium={entitlement.is_premium} />

@@ -17,6 +17,7 @@ import {
   type ScoreChip,
 } from "@/lib/tradeVerdictHero";
 import { shortSummary } from "@/lib/verdictText";
+import { Icon } from "@/components/ui/Icon";
 
 const ACTION_COLOR: Record<TradeVerdict["tone"], string> = {
   accept: "var(--color-success)",
@@ -129,7 +130,7 @@ export function FactRow({ label, color, summary, children, testId }: { label: st
       >
         <span className="w-12 shrink-0 pt-0.5 text-caption font-extrabold uppercase" style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
         <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-primary)" }}>{summary}</span>
-        {hasBody ? <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}>{open ? "▴" : "▾"}</span> : null}
+        {hasBody ? <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span> : null}
       </button>
       {hasBody ? (
         <Collapse open={open}>

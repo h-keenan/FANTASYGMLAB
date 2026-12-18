@@ -22,6 +22,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from './ErrorState';
 import { Collapse } from './Presence';
+import Icon from './Icon';
 
 type SortKey = ExposureSortKey;
 
@@ -153,7 +154,7 @@ export default function PortfolioExposurePanel() {
                   accessibilityLabel={`${player.name} is in ${player.leagues_owned} of ${exposure.league_count} leagues`}
                   style={styles.countPill}
                 >
-                  <AppText style={styles.countText}>{`${player.leagues_owned}/${exposure.league_count} ${open ? '▴' : '▾'}`}</AppText>
+                  <AppText style={styles.countText}>{`${player.leagues_owned}/${exposure.league_count} `}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textSecondary} /></AppText>
                 </PressableScale>
               </View>
               <Collapse open={open}>

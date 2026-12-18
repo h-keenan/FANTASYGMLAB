@@ -7,6 +7,7 @@ import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { seeAllLabel, visibleSignalRows } from '../lib/draftSignals';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 export type StructuredRowPill = { key: string; label: string };
 
@@ -78,7 +79,7 @@ export default function StructuredRow({ lead, title, chip, pills = [], reason, h
           </View>
         ) : null}
       </View>
-      {tappable ? <AppText style={styles.chevron}>›</AppText> : null}
+      {tappable ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
     </>
   );
 

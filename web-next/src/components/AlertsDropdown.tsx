@@ -16,6 +16,7 @@ import { useOverlay } from "@/lib/useOverlay";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonList } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 
 // Rows render only inside the opened dropdown, so their module (AlertsContent) loads on first open.
 const AlertRow = dynamic(() => import("@/components/AlertsContent").then((m) => m.AlertRow), { ssr: false });
@@ -175,7 +176,7 @@ export function AlertsBell({
                 className="text-sm"
                 style={{ color: "var(--color-text-muted)" }}
               >
-                ✕
+                <Icon name="close" size="sm" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto px-4" style={{ minHeight: 0 }}>

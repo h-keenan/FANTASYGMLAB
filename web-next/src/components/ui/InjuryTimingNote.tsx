@@ -6,6 +6,7 @@ import { Delta } from "@/components/ui/Delta";
 import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
 import { injuryHealthyNote, injuryTimingLabel, injuryValueCost, type InjuryLineLike } from "@/lib/dataSurface";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Under a trade asset face: an amber "OUT ~4-8 wk" chip plus a Delta for the value the injury takes off the price. With a
@@ -24,7 +25,7 @@ export function InjuryTimingNote({ line }: { line: InjuryLineLike }) {
       <Delta value={cost} suffix=" value" className="text-caption" testId="injury-cost" />
       {note ? (
         <span aria-hidden="true" className="text-caption" style={{ color: "var(--color-text-muted)" }}>
-          {open ? "▴" : "▾"}
+          <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       ) : null}
     </span>

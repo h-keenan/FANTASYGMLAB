@@ -64,6 +64,7 @@ import {
 import { PresenceList, PresenceSwap } from "@/components/ui/Presence";
 import { TradeResolvedRow } from "@/components/ui/TradeResolvedRow";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
+import { Icon } from "@/components/ui/Icon";
 
 /** "Scout" button for the partner list: opens the team's scouting sheet without picking it as the partner. */
 function SimTeamScout({ teamId, name }: { teamId: string; name: string }) {
@@ -489,7 +490,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
                     style={{ width: "2.25rem", height: "2.25rem", opacity: blocked ? 0.45 : undefined }}
                     onClick={toggle}
                   >
-                    {on ? "✓" : ""}
+                    {on ? <Icon name="check" size="sm" /> : null}
                   </button>
                 }
               />

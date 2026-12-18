@@ -51,6 +51,7 @@ async function readStandings(leagueId: string, playoffTeams: number | null): Pro
   };
 }
 import { spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * Dashboard direction check-in (mirrors web-next's DirectionCheckinCard). A few
@@ -197,7 +198,7 @@ export default function DirectionCheckinCard({
           accessibilityLabel="Dismiss direction check-in"
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <AppText style={styles.close}>✕</AppText>
+          <Icon name="close" size="sm" color={colors.textTertiary} />
         </PressableScale>
       </View>
       <View style={styles.actions}>

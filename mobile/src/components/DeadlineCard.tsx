@@ -5,6 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deadlineCopy, deadlinePosture, deadlineState, type DeadlineWindow } from '../lib/deadlineMode';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * Deadline countdown ("Deadline in 2 weeks: buy a starter"). Mirrors web
@@ -40,7 +41,7 @@ export default function DeadlineCard({
       <AppText style={styles.body}>{copy.body}</AppText>
       {onPress && ctaLabel ? (
         <Pressable accessibilityRole="link" hitSlop={LINK_HIT_SLOP} onPress={onPress}>
-          <AppText style={styles.link}>{ctaLabel} ›</AppText>
+          <AppText style={styles.link}>{ctaLabel} <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
         </Pressable>
       ) : null}
     </View>

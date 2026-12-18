@@ -17,6 +17,7 @@ import {
 } from "@/lib/gamePlanPresentation";
 import { destinationCtaLabel } from "@/lib/destinationLabels";
 import { PlayerName } from "@/components/PlayerName";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Watchlist & Alerts: every Game Plan item except Top Priority, as one
@@ -102,7 +103,7 @@ export function WatchListCard({
               ) : null}
             </span>
             <span aria-hidden="true" className="shrink-0 text-lg" style={{ color: "var(--color-accent)" }}>
-              ›
+              <Icon name="chevron-right" size="sm" />
             </span>
           </>
         );

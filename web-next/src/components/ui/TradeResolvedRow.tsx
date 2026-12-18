@@ -1,6 +1,7 @@
 "use client";
 
 import { SuccessCheck } from "@/components/Motion";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * What a trade card collapses into once it is answered (motion audit candidate 3): a single row with the
@@ -14,7 +15,7 @@ export function TradeResolvedRow({ kind, label, testId = "trade-resolved" }: { k
         <SuccessCheck size={24} label="Trade done" />
       ) : (
         <span aria-hidden="true" className="inline-flex items-center justify-center rounded-full text-xs" style={{ width: 24, height: 24, color: "var(--color-text-muted)", border: "1.5px solid currentColor" }}>
-          {"✕"}
+          <Icon name="close" size="sm" />
         </span>
       )}
       <span style={{ color: kind === "accepted" ? "var(--color-success)" : "var(--color-text-secondary)" }}>{label}</span>

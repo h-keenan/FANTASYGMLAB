@@ -10,6 +10,7 @@ import type { TradeVerdict } from '../lib/api';
 import { impactTiles, scoreChips, signedScore, suggestedAction, tradeScoreOf, type ScoreChip } from '../lib/tradeVerdictHero';
 import { shortSummary } from '../lib/verdictText';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 function chipTone(chip: ScoreChip): 'success' | 'warning' | 'neutral' {
   if (chip.value > 0) return 'success';
@@ -105,7 +106,7 @@ export function FactRow({ label, color, summary, children, testID }: { label: st
       >
         <AppText style={[styles.factLabel, { color }]}>{label.toUpperCase()}</AppText>
         <AppText style={styles.factText} numberOfLines={open ? undefined : 3}>{summary}</AppText>
-        {hasBody ? <AppText style={styles.chevron}>{open ? '▴' : '▾'}</AppText> : null}
+        {hasBody ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /> : null}
       </PressableScale>
       {hasBody ? (
         <Collapse open={open}>

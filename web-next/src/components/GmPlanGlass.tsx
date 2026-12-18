@@ -8,6 +8,7 @@ import { SectionTitle } from "@/components/ui/TitleKit";
 import { Tag } from "@/components/ui/Tag";
 import type { PlanStep } from "@/lib/gmPlanPlan";
 import { GM_PLAN_VIEW_COPY, capList, moreCountLabel, seeAllLabel, topOfLabel, type GmPlanHeroView } from "@/lib/gmPlanView";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The GM Plan glass modules (twin of mobile/src/components/GmPlanGlass.tsx; every sentence and figure comes from
@@ -106,7 +107,7 @@ function SeeAllRow({ open, total, noun, onToggle, testId }: { open: boolean; tot
       <span>{seeAllLabel(total, noun, open)}</span>
       <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
         {open ? null : moreCountLabel(total)}
-        <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+        <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
       </span>
     </button>
   );

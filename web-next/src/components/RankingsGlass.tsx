@@ -22,6 +22,7 @@ import {
   type RankingsView,
   type SeatChip,
 } from "@/lib/leagueRankingsView";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The League Rankings glass modules (twin of mobile/src/components/RankingsGlass.tsx; every sentence and figure comes from
@@ -172,7 +173,7 @@ export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { team
             <span>{seeAllTeamsLabel(total, open)}</span>
             <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
               {open ? null : moreTeamsLabel(total)}
-              <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+              <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
             </span>
           </button>
         ) : null}

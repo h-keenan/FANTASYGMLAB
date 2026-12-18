@@ -18,6 +18,7 @@ import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import type { SimArcModel, SimChip, SimFeedItem, SimHeroModel, SimMilestoneModel, SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
 
@@ -181,7 +182,7 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: 
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Around the league</AppText>
         <Pressable onPress={onFull} accessibilityRole="button" accessibilityLabel="Full feed" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText style={[styles.bold, { color: colors.accent }]}>Full feed ›</AppText>
+          <AppText style={[styles.bold, { color: colors.accent }]}>Full feed <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
         </Pressable>
       </View>
       {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpenPlayer={onOpenPlayer} first={i === 0} />)}

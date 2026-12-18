@@ -20,6 +20,7 @@ import {
 import { dismissedIds, dismissModule, subscribeDismissed } from '../lib/todayDismiss';
 import type { TodayTradeIdea } from '../lib/todayView';
 import { spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 const MODULE_ID = 'deadline';
 
@@ -84,7 +85,7 @@ export default function TradeDeadlineCard({
             accessibilityLabel={SEASON_MOMENT_COPY.deadlineDismiss}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
-            <AppText style={styles.close}>✕</AppText>
+            <Icon name="close" size="sm" color={colors.textTertiary} />
           </PressableScale>
         </View>
         {view.ideas.map((row, i) => (

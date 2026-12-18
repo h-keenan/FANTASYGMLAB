@@ -24,6 +24,7 @@ import {
 } from "@/lib/seasonMomentsView";
 import { useFirstRunPrompt } from "@/lib/useFirstRunPrompt";
 import { SeasonMomentSplash } from "@/components/SeasonMomentSplash";
+import { Icon } from "@/components/ui/Icon";
 
 /** The real standings the playoff splashes read: every team's record / seed / points, which one is mine, who I play. */
 async function readStandings(leagueId: string, playoffTeams: number | null): Promise<StandingsFacts | null> {
@@ -182,7 +183,7 @@ export function DirectionCheckinCard({ leagueId, leagueName = "", onChanged }: {
           className="tap-link justify-center shrink-0 text-sm"
           style={{ minWidth: "var(--touch-target-min)", color: "var(--color-text-muted)" }}
         >
-          ✕
+          <Icon name="close" size="sm" />
         </button>
       </div>
       <div className="flex flex-wrap gap-2">

@@ -3,6 +3,7 @@
 import { useId, useState, type ReactNode } from "react";
 
 import { Collapse } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * One short line with a "Why" toggle: the line is always visible, the longer reason opens under it on tap (compact,
@@ -26,7 +27,7 @@ export function WhyLine({ line, children, label, testId }: { line: ReactNode; ch
           className="shrink-0 px-2 text-xs font-bold"
           style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)" }}
         >
-          Why {open ? "⌃" : "⌄"}
+          Why <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </button>
       </div>
       <Collapse open={open} id={bodyId}>

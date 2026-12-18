@@ -13,6 +13,7 @@ import {
 import { emitTradeOutcomeAnswered } from "@/lib/tradeOutcomeEvents";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { SheetHandle } from "@/components/SheetHandle";
+import { Icon } from "@/components/ui/Icon";
 
 // "/" is the signed-out landing page and the signup/Sleeper-import/paywall
 // flow (same rule GmOrb.tsx uses); "/premium" is the standalone paywall.
@@ -155,7 +156,7 @@ export function TradeOutcomePrompt() {
           className="shrink-0 text-sm"
           style={{ color: "var(--color-text-muted)" }}
         >
-          ✕
+          <Icon name="close" size="sm" />
         </button>
       </div>
 

@@ -26,6 +26,7 @@ import {
   type SimPosFilter,
 } from "@/lib/simGame";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * One sim player-list row: a thin mapping from a sim player onto the shared
@@ -76,7 +77,7 @@ export function SimDraftRow({
         onOpen={onOpen}
         trailing={
           drafted ? (
-            <span className="shrink-0 pr-1 text-xs font-extrabold" style={{ color: "var(--color-accent)" }} role="status">Drafted ✓</span>
+            <span className="shrink-0 pr-1 text-xs font-extrabold" style={{ color: "var(--color-accent)" }} role="status">Drafted{" "}<Icon name="check" size="sm" /></span>
           ) : (
             actions
           )

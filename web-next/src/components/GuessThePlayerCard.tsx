@@ -17,6 +17,7 @@ import {
   getDismissedGuessThePlayerPickId,
   setDismissedGuessThePlayerPickId,
 } from "@/lib/guessThePlayerDismissed";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Dashboard mini-game (coridian_, 2026-10-19, confirmed spec via Discord):
@@ -151,7 +152,7 @@ export function GuessThePlayerCard({
           className="tap-link justify-center shrink-0 text-sm"
           style={{ minWidth: "var(--touch-target-min)", color: "var(--color-text-muted)" }}
         >
-          ✕
+          <Icon name="close" size="sm" />
         </button>
       </div>
 

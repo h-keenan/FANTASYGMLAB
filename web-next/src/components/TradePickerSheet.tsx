@@ -30,6 +30,7 @@ import {
   type SheetItem,
 } from "@/lib/tradeSheetPicker";
 import { SheetHeader } from "@/components/ui/SheetChrome";
+import { Icon } from "@/components/ui/Icon";
 
 /** Header / summary dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red), a "success" (You get) side stays green. */
 function sideDotColor(tone: "danger" | "success" | "neutral"): string {
@@ -196,7 +197,7 @@ export function TradePickerSheet<T = unknown>({
               <li key={item.key} className="tps-chip">
                 {item.kind === "player" ? <PlayerName name={item.label} /> : <span className="min-w-0 break-words">{item.label}</span>}
                 <button type="button" aria-label={`Remove ${item.label}`} onClick={() => dispatch({ type: "remove", key: item.key })}>
-                  ×
+                  <Icon name="close" size="sm" />
                 </button>
               </li>
             ))}
@@ -302,7 +303,7 @@ export function TradePickerSheet<T = unknown>({
                             <SheetItemIdentity item={item} valueLabel={valueLabel} />
                             {single ? null : (
                               <span className="tps-check" aria-hidden="true" data-on={on ? "true" : "false"}>
-                                {on ? "✓" : ""}
+                                {on ? <Icon name="check" size="sm" /> : null}
                               </span>
                             )}
                           </button>
@@ -485,7 +486,7 @@ export function TradeSideSummary({
             <li key={item.key} className="tps-chip">
               {item.kind === "player" ? <PlayerName name={item.label} /> : <span className="min-w-0 break-words">{item.label}</span>}
               <button type="button" aria-label={`Remove ${item.label}`} onClick={() => onRemove(item.key)}>
-                ×
+                <Icon name="close" size="sm" />
               </button>
             </li>
           ))}

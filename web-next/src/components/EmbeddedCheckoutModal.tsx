@@ -9,6 +9,7 @@ import { SheetHandle } from "@/components/SheetHandle";
 import { OverlayBack } from "@/components/OverlayBack";
 import { useOverlay } from "@/lib/useOverlay";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Zach, 2026-10-19: "We need to try to embed stripe so theres not a
@@ -101,7 +102,7 @@ export function EmbeddedCheckoutModal({
             className="text-xl leading-none"
             style={{ color: "var(--color-text-muted)" }}
           >
-            ×
+            <Icon name="close" size="sm" />
           </button>
         </div>
         {/* The only scroll area: the whole Stripe form, submit button

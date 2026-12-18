@@ -6,6 +6,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { seeAllLabel, visibleSignalRows } from "@/lib/draftSignals";
 
 import "./ui.css";
+import { Icon } from "@/components/ui/Icon";
 
 export type StructuredRowPill = { key: string; label: string };
 
@@ -78,7 +79,7 @@ export function StructuredRow({ lead, title, chip, pills = [], reason, highlight
       </span>
       {tappable ? (
         <span className="ui-srow-chevron" aria-hidden="true">
-          ›
+          <Icon name="chevron-right" size="sm" />
         </span>
       ) : null}
     </>

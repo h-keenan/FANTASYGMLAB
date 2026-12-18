@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Delta } from "@/components/ui/Delta";
 import { Collapse } from "@/components/ui/Presence";
 import type { WeatherNote } from "@/lib/computedSurface";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber, never red. With a `note` the chip is a button
@@ -21,7 +22,7 @@ export function CaveatChip({ label, note, testId = "caveat-chip" }: { label: str
       {label}
       {note ? (
         <span aria-hidden="true" style={{ opacity: 0.8 }}>
-          {open ? "▴" : "▾"}
+          <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       ) : null}
     </span>

@@ -9,6 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { simDraftRosterStrip } from '../lib/simDraft';
 import { simHeadshotId, type SimGamePlayer, type SimSlot } from '../lib/simGame';
 import { positionColor, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 const AVATAR = 28;
 
@@ -38,7 +39,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
           ))}
           {needs.length > 3 ? <AppText style={[styles.needText, { color: colors.warning }]}>{`+${needs.length - 3}`}</AppText> : null}
         </View>
-        <AppText style={styles.bench} testID="roster-strip-bench">{`Bench ${strip.bench.have}/${strip.bench.max} ${open ? '▴' : '▾'}`}</AppText>
+        <AppText style={styles.bench} testID="roster-strip-bench">{`Bench ${strip.bench.have}/${strip.bench.max} `}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /></AppText>
       </Pressable>
       {/* ONE fixed grid: every slot is the same size with the label at the same height, filled or empty, in lineup order on one row. */}
       <View style={styles.slots} testID="roster-strip-slots">

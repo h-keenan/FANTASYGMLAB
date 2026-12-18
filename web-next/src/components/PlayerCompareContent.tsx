@@ -39,6 +39,7 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { PlayerName } from "@/components/PlayerName";
 import { SkeletonText } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Head-to-head Player Compare (Revision 12) — ports app.py's CURRENT,
@@ -109,7 +110,7 @@ function ValuePill({ value, format, wins, quiet }: { value: number | null; forma
     >
       {wins ? (
         <>
-          <span aria-hidden="true">✓ </span>
+          <Icon name="check" size="sm" />{" "}
           <span className="sr-only">Better: </span>
         </>
       ) : null}

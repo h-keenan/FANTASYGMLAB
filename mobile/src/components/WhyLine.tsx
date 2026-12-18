@@ -6,6 +6,7 @@ import PressableScale from './PressableScale';
 import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * One short line with a "Why" toggle: the line is always visible, the longer reason opens under it on tap (compact,
@@ -29,7 +30,7 @@ export default function WhyLine({ line, children, label, testID }: { line: strin
           style={styles.toggle}
           testID={testID ? `${testID}-toggle` : undefined}
         >
-          <AppText style={styles.toggleText}>Why {open ? '⌃' : '⌄'}</AppText>
+          <AppText style={styles.toggleText}>Why <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.accent} /></AppText>
         </PressableScale>
       </View>
       <Collapse open={open}>

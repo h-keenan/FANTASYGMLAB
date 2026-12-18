@@ -23,6 +23,7 @@ import { SimAchievementBadge } from "@/components/SimAchievements";
 import { SimRaceBlock } from "@/components/SimArcParts";
 import type { SimArc } from "@/lib/simGame";
 import { simAchievementColor } from "@/lib/simAchievements";
+import { Icon } from "@/components/ui/Icon";
 
 /** The glass card every identity-home block sits on (existing `glass-surface` token; no new surface). */
 const CARD = "glass-surface flex flex-col gap-3 p-4";
@@ -209,7 +210,7 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: 
     <section className={CARD} aria-label="Around the league" data-testid="sim-home-feed">
       <div className="flex items-center justify-between gap-2">
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-accent)" }}>Around the league</span>
-        <button type="button" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} onClick={onFull}>Full feed {"›"}</button>
+        <button type="button" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} onClick={onFull}>Full feed <Icon name="chevron-right" size="sm" /></button>
       </div>
       <ul className="flex flex-col">
         {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpenPlayer={onOpenPlayer} first={i === 0} />)}

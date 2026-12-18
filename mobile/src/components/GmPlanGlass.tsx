@@ -13,6 +13,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlanStep } from '../lib/gmPlanPlan';
 import { GM_PLAN_VIEW_COPY, capList, moreCountLabel, seeAllLabel, topOfLabel, type GmPlanHeroView } from '../lib/gmPlanView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * The GM Plan glass modules (twin of web-next components/GmPlanGlass.tsx; every sentence and figure comes from the
@@ -70,7 +71,7 @@ function PlanRow({ step, index, body, preview, divider, styles, colors }: { step
         {preview}
       </View>
       {step.chip ? <Tag label={step.chip.label} tone={TAG_TONE[step.chip.tone]} /> : null}
-      {expandable ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} color={colors.textSecondary} /> : null}
+      {expandable ? <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={14} /> : null}
     </>
   );
   return (
@@ -95,7 +96,7 @@ function SeeAllRow({ open, total, noun, onToggle, testID, styles }: { open: bool
   return (
     <PressableScale onPress={onToggle} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={seeAllLabel(total, noun, open)} style={styles.expandRow} testID={testID}>
       <AppText style={styles.expandLabel}>{seeAllLabel(total, noun, open)}</AppText>
-      <AppText style={styles.muted}>{open ? '›' : `${moreCountLabel(total)}  ›`}</AppText>
+      <AppText style={styles.muted}>{open ? null : `${moreCountLabel(total)}  `}<Icon name="chevron-right" size="sm" /></AppText>
     </PressableScale>
   );
 }

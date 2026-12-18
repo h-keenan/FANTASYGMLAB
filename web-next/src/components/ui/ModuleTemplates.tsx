@@ -15,6 +15,7 @@ import type { ChartInputPoint } from "@/lib/chartSeries";
 import { heroParts, statStripParts, trendModel, type TrendModel } from "@/lib/moduleTemplates";
 import { Money } from "@/components/Money";
 import { Collapse } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The module template components (docs/ui-patterns.md, "Module templates"; catalog in lib/moduleTemplates.ts).
@@ -199,7 +200,7 @@ export function StatStripModule({
           data-testid="stat-strip-toggle"
         >
           {hasBars ? (open ? "Hide rank bars" : "Rank bars") : open ? "Hide details" : "Details"}
-          <span aria-hidden="true">{open ? "▴" : "▾"}</span>
+          <span aria-hidden="true"><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span>
         </button>
       ) : null}
       <Collapse open={open}>

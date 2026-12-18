@@ -8,6 +8,7 @@ import { Collapse } from "@/components/ui/Presence";
 import { hasPickBreakdown, type PickValuationLike } from "@/lib/dataSurface";
 import { PickAvatar } from "@/components/PickAvatar";
 import { ValueStat } from "@/components/ValueStat";
+import { Icon } from "@/components/ui/Icon";
 
 /** Draft-pick avatar ("R1" over "#3") in the round player-photo slot. Kept under its old name for existing callers; see PickAvatar. */
 export function PickPlate({ round, pickNo, size = 36 }: { round?: number | string | null; pickNo?: number | string | null; size?: number }) {
@@ -70,7 +71,7 @@ export function PickRow({
       ) : null}
       {expandable ? (
         <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}>
-          {open ? "▴" : "▾"}
+          <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
         </span>
       ) : null}
     </div>

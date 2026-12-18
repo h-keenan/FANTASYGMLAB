@@ -11,6 +11,7 @@ import { useOverlay } from '../lib/useOverlay';
 import { useReducedMotion } from '../lib/useMotion';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { SheetHeader } from './SheetChrome';
+import Icon from './Icon';
 
 export type SheetProps = {
   open: boolean;
@@ -106,7 +107,7 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
         >
           {shown.backTitle ? (
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`Back to ${shown.backTitle}`} style={styles.back} hitSlop={8} testID="overlay-back">
-              <AppText style={styles.backText}>‹ Back to {shown.backTitle}</AppText>
+              <AppText style={styles.backText}><Icon name="chevron-left" size="sm" color={colors.accent} /> Back to {shown.backTitle}</AppText>
             </Pressable>
           ) : null}
           <View style={styles.header} accessibilityViewIsModal>

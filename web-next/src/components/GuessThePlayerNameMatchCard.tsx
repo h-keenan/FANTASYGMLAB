@@ -17,6 +17,7 @@ import {
   getDismissedGuessThePlayerNameMatchPickId,
   setDismissedGuessThePlayerNameMatchPickId,
 } from "@/lib/guessThePlayerNameMatchDismissed";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "Who is who?" — a SECOND, distinct Dashboard mini-game alongside
@@ -152,7 +153,7 @@ export function GuessThePlayerNameMatchCard({
           className="shrink-0 text-sm"
           style={{ color: "var(--color-text-muted)" }}
         >
-          ✕
+          <Icon name="close" size="sm" />
         </button>
       </div>
 

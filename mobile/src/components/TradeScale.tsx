@@ -12,6 +12,7 @@ import { fairnessMeter, type FairnessMeter, type PlayerMode } from '../lib/playe
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from '../lib/tradeScale';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { PresenceList } from './Presence';
+import Icon from './Icon';
 
 export type TradeScaleSide = 'give' | 'get';
 
@@ -47,7 +48,7 @@ function Column({ side, label, assets, mode, max, editing, addHint, onAdd, onRem
             </View>
             {editing && onRemove ? (
               <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${a.player?.name ?? a.pickLabel ?? 'asset'}`} onPress={() => onRemove(side, a.key)} style={styles.remove} hitSlop={6}>
-                <AppText style={styles.removeText}>×</AppText>
+                <Icon name="close" size="sm" color={colors.textTertiary} />
               </Pressable>
             ) : null}
           </View>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { api, type LeagueWarmupStatus } from "@/lib/api";
+import { Icon } from "@/components/ui/Icon";
 
 const STEPS: { key: keyof LeagueWarmupStatus["stages"]; label: string }[] = [
   { key: "roster", label: "Reading your roster" },
@@ -67,7 +68,7 @@ export function LeagueWarmupProgress({ leagueId, onDone }: { leagueId: string; o
                 aria-hidden="true"
                 style={{ width: 16, color: done ? "var(--color-success, currentColor)" : "var(--color-text-muted)" }}
               >
-                {done ? "✓" : "•"}
+                {done ? <Icon name="check" size="sm" /> : "•"}
               </span>
               <span style={{ color: done ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>{step.label}</span>
             </li>
