@@ -11,6 +11,7 @@ import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { storyInitial, storyIsLast, storyKeyAction, storyReducer, storySegmentFill, storySwipeAction, storyTapAction } from "@/lib/storyCarousel";
 
 import "./ui.css";
+import { Icon } from "@/components/ui/Icon";
 
 export interface StoryHeader {
   eyebrow: string;
@@ -148,7 +149,7 @@ export function StoryCarousel({
           ))}
         </div>
         <button type="button" className="ui-story-close" aria-label={`Close ${title}`} onClick={overlay.closeAll}>
-          <span aria-hidden="true">×</span>
+          <Icon name="close" size="sm" />
         </button>
       </div>
       {page.header ? (
@@ -166,12 +167,12 @@ export function StoryCarousel({
         </div>
         {state.index > 0 ? (
           <button type="button" className="ui-story-nav" data-side="prev" aria-label="Previous page" onClick={() => dispatch({ type: "prev" })}>
-            ‹
+            <Icon name="chevron-left" size="sm" />
           </button>
         ) : null}
         {!last ? (
           <button type="button" className="ui-story-nav" data-side="next" aria-label="Next page" onClick={next}>
-            ›
+            <Icon name="chevron-right" size="sm" />
           </button>
         ) : null}
       </div>

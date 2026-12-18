@@ -15,6 +15,7 @@ import { ageCurveDetail, metaLine, type BoardRow, type BoardTier } from "@/lib/s
 import { trendLabel } from "@/lib/seo/content";
 import type { PublicRatingHistory } from "@/lib/seo/publicValues";
 import { PLAYER_PATH } from "@/lib/seo/site";
+import { Icon } from "@/components/ui/Icon";
 
 /** The first rows are above or near the fold on every phone: their photos load now so no circle sits empty. */
 const EAGER_ROWS = 12;
@@ -122,7 +123,7 @@ function BoardRowItem({ row, top, tierColor, otherLabel, positionUpper }: { row:
           </div>
           {slug ? (
             <Link href={PLAYER_PATH(slug)} className="self-end text-sm font-extrabold" style={{ color: "var(--color-accent)" }} data-testid="row-open">
-              Open ›
+              Open <Icon name="chevron-right" size="sm" />
             </Link>
           ) : null}
         </ExpandPanel>

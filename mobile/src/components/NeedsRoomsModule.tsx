@@ -10,6 +10,7 @@ import { SurfaceChipRow } from './SurfaceChips';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { needsHeadlineChip, needsRoom, type NeedsModelLike } from '../lib/dataSurface';
 import { FS, spacing, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 const VISIBLE_CHIPS = 2;
 
@@ -20,7 +21,7 @@ function RoomRow({ room, colors }: { room: NonNullable<ReturnType<typeof needsRo
     <View style={styles.row} testID={`needs-room-${room.position}`}>
       <PositionBadge position={room.position} />
       <SurfaceChipRow chips={room.chips} max={VISIBLE_CHIPS} inline />
-      {hasMore ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption, marginLeft: 'auto' }}>{open ? '▴' : '▾'}</AppText> : null}
+      {hasMore ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /> : null}
     </View>
   );
   return (

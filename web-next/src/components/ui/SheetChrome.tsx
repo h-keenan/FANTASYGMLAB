@@ -3,6 +3,7 @@
 import { forwardRef, type ReactNode, type Ref } from "react";
 
 import "./ui.css";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * THE sheet / popup chrome (header rewrite phase 4; docs/audits/2026-11-header-rewrite.md, "Sheet" template). One close button and one
@@ -23,7 +24,7 @@ export const SheetCloseButton = forwardRef<HTMLButtonElement, { label: string; o
         data-sheet-close=""
         onClick={onClose}
       >
-        <span aria-hidden="true">×</span>
+        <Icon name="close" size="md" />
       </button>
     );
   },

@@ -8,6 +8,7 @@ import { TradeAssetCard, type TradeCardAsset } from "@/components/ui/TradeCompac
 import { fairnessMeter, type FairnessMeter, type PlayerMode } from "@/lib/playerAnatomy";
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from "@/lib/tradeScale";
 import { PresenceList } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 export type TradeScaleSide = "give" | "get";
 
@@ -52,7 +53,7 @@ function Column({
             </div>
             {editing && onRemove ? (
               <button type="button" aria-label={`Remove ${a.player?.name ?? a.pickLabel ?? "asset"}`} onClick={() => onRemove(side, a.key)} className="inline-flex shrink-0 items-center justify-center text-base font-bold" style={{ width: 32, minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }}>
-                ×
+                <Icon name="close" size="sm" />
               </button>
             ) : null}
           </div>

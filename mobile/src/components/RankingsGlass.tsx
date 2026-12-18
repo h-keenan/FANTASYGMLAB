@@ -26,6 +26,7 @@ import {
   type SeatChip,
 } from '../lib/leagueRankingsView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * The League Rankings glass modules (twin of web-next components/RankingsGlass.tsx; every sentence and figure comes from the
@@ -148,7 +149,7 @@ export function TopAndYouList({ teams, view, myRosterId, avatarIdByRoster, onOpe
         {canExpand ? (
           <PressableScale onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={seeAllTeamsLabel(total, open)} style={styles.expandRow} testID="rankings-expand">
             <AppText style={styles.expandLabel}>{seeAllTeamsLabel(total, open)}</AppText>
-            <AppText style={styles.muted}>{open ? '›' : `${moreTeamsLabel(total)}  ›`}</AppText>
+            <AppText style={styles.muted}>{open ? null : `${moreTeamsLabel(total)}  `}<Icon name="chevron-right" size="sm" color={colors.textSecondary} /></AppText>
           </PressableScale>
         ) : null}
       </GlassCard>

@@ -14,6 +14,7 @@ import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { BENTO_HERO_HEIGHT } from '../lib/todayBento';
 import { todayMatchupRing } from '../lib/todayView';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
@@ -93,7 +94,7 @@ export default function TodayMatchupCard({
           <AppText style={styles.moveText} numberOfLines={1}>
             Best move: <AppText style={styles.moveStrong}>{move.text}</AppText>
           </AppText>
-          <AppText style={styles.linkText}>›</AppText>
+          <Icon name="chevron-right" size="sm" color={colors.accent} />
         </PressableScale>
       ) : move === null ? (
         <View style={styles.move} testID="today-matchup-nomove">
@@ -104,7 +105,7 @@ export default function TodayMatchupCard({
         <View style={styles.body}>
           <SwingPlayers swing={swing} />
           <PressableScale accessibilityRole="link" onPress={onOpenMatchup} hitSlop={LINK_HIT_SLOP} style={styles.link}>
-            <AppText style={styles.linkText}>Open matchup ›</AppText>
+            <AppText style={styles.linkText}>Open matchup <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
           </PressableScale>
         </View>
       </Collapse>

@@ -19,6 +19,7 @@ import { accentColor } from '../lib/destinationAccent';
 import { useShowProTags } from '../lib/useShowProTags';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import Icon from '../components/Icon';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Features'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -79,7 +80,7 @@ export default function FeaturesScreen({ navigation, route }: Props) {
                     <AppText style={styles.line}>{item.line}</AppText>
                     {item.extra && showPro ? <AppText style={styles.extra}>{item.extra}</AppText> : null}
                   </View>
-                  <AppText style={styles.chevron}>{'›'}</AppText>
+                  <Icon name="chevron-right" size="sm" color={colors.accent} />
                 </PressableScale>
               ))}
             </AnimatedCard>

@@ -22,6 +22,7 @@ import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import Icon from './Icon';
 
 type RevealState = {
   correct: boolean;
@@ -158,7 +159,7 @@ export default function GuessThePlayerPrompt() {
               <AppText style={styles.title}>Whose stats are these?</AppText>
             </View>
             <PressableScale onPress={dismiss} hitSlop={8} accessibilityLabel="Dismiss Guess the Player">
-              <AppText style={styles.closeGlyph}>{'✕'}</AppText>
+              <Icon name="close" size="sm" color={colors.textTertiary} />
             </PressableScale>
           </View>
 

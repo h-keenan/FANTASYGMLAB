@@ -10,6 +10,7 @@ import { PhotoRow } from "@/components/ui/PhotoRow";
 import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { biggestNeedView, myTeamHeroView, rosterRowView, playersCountLabel, seeAllLabel, topCountLabel, type RosterPlayerLike, type TeamRankingLike } from "@/lib/myTeamView";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * My Team's hero and roster sections (docs/ui-patterns.md, "My Team"): one HeroCard (crest, outlook tag, Record / Rank /
@@ -138,7 +139,7 @@ export function RosterSection({
               <span>{expandLabel}</span>
               <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
                 {open ? null : label}
-                <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+                <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
               </span>
             </button>
           </>

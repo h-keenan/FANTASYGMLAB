@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Tag } from "@/components/ui/Tag";
 import { PRIMITIVE_TEST_IDS, type TagTone } from "@/lib/uiPrimitives";
+import { Icon } from "@/components/ui/Icon";
 
 export interface PhotoRowPlayer {
   playerId: string | null | undefined;
@@ -94,7 +95,7 @@ export function PhotoRow({
       ) : trailingTag ? (
         <Tag label={trailingTag.label} tone={trailingTag.tone} />
       ) : href ? (
-        <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>{"›"}</span>
+        <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
       ) : null}
     </>
   );

@@ -9,6 +9,7 @@ import { SurfaceChipPill } from './SurfaceChips';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { injuryHealthyNote, injuryTimingLabel, injuryValueCost, type InjuryLineLike } from '../lib/dataSurface';
 import { FS, spacing } from '../theme';
+import Icon from './Icon';
 
 /**
  * Under a trade asset face: an amber "OUT ~4-8 wk" chip plus a Delta for the value the injury takes off the price. With a
@@ -26,7 +27,7 @@ export default function InjuryTimingNote({ line }: { line: InjuryLineLike }) {
     <View style={styles.row} testID="injury-timing">
       {label ? <SurfaceChipPill chip={{ key: 'injury-weeks', label, tone: 'warning' }} testID="injury-weeks" /> : null}
       <Delta value={cost} suffix=" value" size={FS.caption} testID="injury-cost" />
-      {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{open ? '▴' : '▾'}</AppText> : null}
+      {note ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /> : null}
     </View>
   );
   if (!note) return <View style={styles.wrap}>{face}</View>;

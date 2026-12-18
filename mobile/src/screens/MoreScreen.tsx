@@ -63,6 +63,7 @@ import {
   DELETE_ACCOUNT_STRIPE_NOTE,
   DELETE_ACCOUNT_SUMMARY,
 } from '../lib/accountDeletionCopy';
+import Icon from '../components/Icon';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -627,7 +628,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.violet}
             label="Experience level"
             value={experienceTitle}
-            valueChevron={openRow === 'experience' ? '⌃' : '›'}
+            chevronOpen={openRow === 'experience'}
             onPress={() => toggleRow('experience')}
             showDivider={openRow !== 'experience'}
           />
@@ -649,7 +650,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Density"
             value={densityTitle}
-            valueChevron={openRow === 'density' ? '⌃' : '›'}
+            chevronOpen={openRow === 'density'}
             onPress={() => toggleRow('density')}
             showDivider={openRow !== 'density'}
           />
@@ -671,7 +672,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             iconColor={colors.textSecondary}
             label="Theme"
             value={themeTitle}
-            valueChevron={openRow === 'theme' ? '⌃' : '›'}
+            chevronOpen={openRow === 'theme'}
             onPress={() => toggleRow('theme')}
             showDivider={openRow !== 'theme'}
           />
@@ -711,7 +712,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 iconColor={colors.accent}
                 label="Push notifications"
                 value={`${pushOnCount} of ${PUSH_CATEGORY_LABELS.length} on`}
-                valueChevron={openRow === 'push' ? '⌃' : '›'}
+                chevronOpen={openRow === 'push'}
                 onPress={() => toggleRow('push')}
                 showDivider
               />
@@ -852,7 +853,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             icon="document-text-outline"
             iconColor={colors.textSecondary}
             label="Legal"
-            valueChevron={openRow === 'legal' ? '⌃' : '›'}
+            chevronOpen={openRow === 'legal'}
             onPress={() => toggleRow('legal')}
             showDivider={openRow === 'legal'}
           />
@@ -945,7 +946,7 @@ function SettingsRow({
   label,
   description,
   value,
-  valueChevron,
+  chevronOpen,
   onPress,
   disabled,
   right,
@@ -954,7 +955,7 @@ function SettingsRow({
 }: {
   leading?: React.ReactNode;
   value?: string;
-  valueChevron?: string;
+  chevronOpen?: boolean;
   icon?: IconName;
   iconColor?: string;
   label: string;
@@ -996,7 +997,7 @@ function SettingsRow({
       ) : (
         <View style={styles.valueGroup}>
           {value ? <AppText style={styles.identityValue} numberOfLines={1}>{value}</AppText> : null}
-          {onPress ? <AppText style={styles.chevron}>{valueChevron ?? '›'}</AppText> : null}
+          {onPress ? <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} /> : null}
         </View>
       )}
     </View>

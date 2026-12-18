@@ -18,6 +18,7 @@ import { useSearchParams } from "@/lib/useSearchParams";
 import { useShellNav } from "@/lib/useShellNav";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
+import { Icon } from "@/components/ui/Icon";
 
 const CHIP_COLOR: Record<string, string> = {
   accent: "var(--color-accent)",
@@ -137,7 +138,7 @@ export function LeagueIdentity({ leagueId, name, onOpen }: { leagueId: string; n
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="shell-header-league break-words">{name}</span>
         <span className="text-caption font-bold leading-tight" style={{ color: "var(--color-text-muted)" }}>
-          {lensLabel} lens ▾
+          {lensLabel} lens <Icon name="chevron-down" size="sm" />
         </span>
       </span>
     </button>

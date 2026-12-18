@@ -18,6 +18,7 @@ import { historyGradeView, historyKicker, historySideLines, historyWhen, type Hi
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
+import Icon from './Icon';
 
 function gradeColor(colors: ThemeColors, letter: string): string {
   const band = gradeBand(letter);
@@ -39,7 +40,7 @@ function GradeBlock({ view, colors, styles }: { view: HistoryGradeView; colors: 
           </AppText>
         </View>
       ))}
-      {hasMore ? <AppText style={styles.muted}>{open ? '▴' : '▾'}</AppText> : null}
+      {hasMore ? <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} /> : null}
     </View>
   );
   return (

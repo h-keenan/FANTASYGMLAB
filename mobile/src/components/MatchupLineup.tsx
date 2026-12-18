@@ -24,6 +24,7 @@ import { marginNowLabel } from '../lib/matchupModules';
 import { percentWord } from '../lib/verdictTone';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
+import Icon from './Icon';
 
 /**
  * Two-sided, slot-by-slot lineup comparison for phones: my player card, a
@@ -310,7 +311,7 @@ export function SlotRow({
           </View>
           <AppText style={[styles.leadSmall, { color: leadColor(colors, lead) }]}>
             {slot.leader == null ? '—' : slot.leader === 'tie' ? 'Even' : formatSigned(lead)}
-            {open ? ' ▴' : ' ▾'}
+            {' '}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={leadColor(colors, lead)} />
           </AppText>
         </PressableScale>
         <CompactSide

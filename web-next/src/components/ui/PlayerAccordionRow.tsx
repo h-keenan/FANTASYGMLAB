@@ -20,6 +20,7 @@ import { PlayerMetaLine } from "@/components/ui/PlayerMetaLine";
 import { metaPartsFromStrings, type MetaPart } from "@/lib/playerMetaFit";
 import { SkeletonPlayerRow } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 const TONE: Record<FactTone, string> = {
   success: "var(--color-success)",
@@ -208,7 +209,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
                   color: "var(--color-on-accent)",
                 }}
               >
-                {selected ? "✓" : ""}
+                {selected ? <Icon name="check" size="sm" /> : null}
               </span>
             )}
             <PlayerAvatarSlot player={player} tier="row" nonInteractive="the whole row button expands the row, no player tap" />

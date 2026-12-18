@@ -20,6 +20,7 @@ import { ErrorState } from "@/components/ErrorState";
 import { YahooConnectStep } from "@/components/YahooConnectStep";
 import { yahooReasonMessage } from "@/lib/yahooConnect";
 import { connectPlatformNotice } from "@/lib/connectFlow";
+import { Icon } from "@/components/ui/Icon";
 
 export type ImportPlatform = "espn" | "fleaflicker" | "mfl" | "yahoo";
 
@@ -301,7 +302,7 @@ export function EspnImportForm({
                         color: "var(--color-on-accent)",
                       }}
                     >
-                      {selected ? "✓" : ""}
+                      {selected ? <Icon name="check" size="sm" /> : null}
                     </span>
                   </button>
                 );

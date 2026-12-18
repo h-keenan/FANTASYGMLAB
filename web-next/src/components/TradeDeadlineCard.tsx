@@ -17,6 +17,7 @@ import {
 } from "@/lib/seasonMomentsView";
 import { dismissedIds, dismissModule, subscribeDismissed } from "@/lib/todayDismiss";
 import type { TodayTradeIdea } from "@/lib/todayView";
+import { Icon } from "@/components/ui/Icon";
 
 const MODULE_ID = "deadline";
 
@@ -80,7 +81,7 @@ export function TradeDeadlineCard({
             className="tap-link justify-center shrink-0 text-sm"
             style={{ minWidth: "var(--touch-target-min)", color: "var(--color-text-muted)" }}
           >
-            ✕
+            <Icon name="close" size="sm" />
           </button>
         </div>
         {view.ideas.length > 0 ? (

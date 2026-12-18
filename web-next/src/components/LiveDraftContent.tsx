@@ -40,6 +40,7 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SkeletonList } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Live Draft (Revision 21) — the last page on the original migration punch
@@ -284,7 +285,7 @@ function TeamRankingRowView({ row }: { row: LiveDraftTeamRow }) {
         </div>
         {expandable ? (
           <span aria-hidden="true" className="text-caption" style={{ color: "var(--color-text-muted)" }}>
-            {open ? "▴" : "▾"}
+            <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
           </span>
         ) : null}
       </div>

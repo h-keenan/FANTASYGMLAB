@@ -16,6 +16,7 @@ import { StatStrip } from "@/components/StatStrip";
 import { ValueStat } from "@/components/ValueStat";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
+import { Icon } from "@/components/ui/Icon";
 
 type SortKey = "leagues" | "value";
 
@@ -72,7 +73,7 @@ function ExposureRow({
                 color: "var(--color-text-secondary)",
               }}
             >
-              {player.leagues_owned}/{leagueCount} {open ? "▴" : "▾"}
+              {player.leagues_owned}/{leagueCount} <Icon name={open ? "chevron-up" : "chevron-down"} size="sm" />
             </button>
           </>
         }

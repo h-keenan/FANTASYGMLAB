@@ -78,6 +78,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { Collapse, PresenceList } from '../components/Presence';
 import { useLatestGate } from '../lib/useLatestGate';
+import Icon from '../components/Icon';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GmPlan'>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -813,7 +814,7 @@ function MoreActions({ primary, label, children }: { primary: React.ReactNode; l
       <View style={styles.moreActionsRow}>
         {primary}
         <PressableScale accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={label} onPress={() => setOpen((v) => !v)} style={styles.moreToggle}>
-          <AppText style={styles.moreToggleText}>More {open ? '⌃' : '⌄'}</AppText>
+          <AppText style={styles.moreToggleText}>More <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.accent} /></AppText>
         </PressableScale>
       </View>
       <Collapse open={open}>

@@ -8,6 +8,7 @@ import { Collapse } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WeatherNote } from '../lib/computedSurface';
 import { FS, radii, spacing } from '../theme';
+import Icon from './Icon';
 
 /**
  * An honesty caveat as a chip ("Win % assumes 2 projected starters"). Amber, never red. With a `note` the chip is a button that opens
@@ -19,7 +20,7 @@ export function CaveatChip({ label, note, testID = 'caveat-chip' }: { label: str
   const color = colors.warning;
   const pill = (
     <View style={[styles.pill, { backgroundColor: `${color}1F` }]}>
-      <AppText style={[styles.text, { color }]}>{`${label}${note ? (open ? ' ▴' : ' ▾') : ''}`}</AppText>
+      <AppText style={[styles.text, { color }]}>{label}{note ? <>{' '}<Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={color} /></> : null}</AppText>
     </View>
   );
   if (!note) return <View testID={testID} style={styles.wrap}>{pill}</View>;

@@ -72,6 +72,7 @@ import { SkeletonList } from "@/components/Skeleton";
 import { Collapse } from "@/components/ui/Presence";
 import { SurfaceChipRow } from "@/components/ui/SurfaceChips";
 import { faabConfidenceHint, rosterRoomChip, waiverContextChips } from "@/lib/computedSurface";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Waivers page, laid out as: compact header + 3-stat strip, a
@@ -937,7 +938,7 @@ export function WaiversContent({
                         <span>{seeAllLabel("adds on the wire", visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</span>
                         <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
                           {moreOpen ? null : moreCountLabel(visibleSecondary.length)}
-                          <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: moreOpen ? "rotate(90deg)" : "none" }}>{"›"}</span>
+                          <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: moreOpen ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
                         </span>
                       </button>
                     </>

@@ -13,6 +13,7 @@ import { overlayStack } from '../lib/overlayStack';
 import { STORY_PROFILE } from '../lib/sheetGesture';
 import { storyInitial, storyIsLast, storyReducer, storySegmentFill, storySwipeAction, storyTapAction } from '../lib/storyCarousel';
 import { spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 export interface StoryHeader {
   eyebrow: string;
@@ -136,7 +137,7 @@ export default function StoryCarousel({
             ))}
           </View>
           <PressableScale style={styles.close} onPress={() => overlayStack.closeAll()} accessibilityRole="button" accessibilityLabel={`Close ${title}`} hitSlop={8}>
-            <AppText style={styles.closeText}>×</AppText>
+            <Icon name="close" size="sm" color={colors.textSecondary} />
           </PressableScale>
         </View>
         {page.header ? (

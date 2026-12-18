@@ -40,6 +40,7 @@ import {
   type WaiverBoard,
   type WaiverBoardItem,
 } from "@/lib/waiverBoard";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The Waiver Board (modules/waiver_board.py): the always-useful half of Waivers. A hero line with what was checked, one
@@ -172,7 +173,7 @@ function BestAddHero({ item, reason }: { item: WaiverBoardItem; reason: string |
           style={{ minHeight: 44, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
         >
           <span>{why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle}</span>
-          <span aria-hidden="true" style={{ display: "inline-block", color: "var(--color-text-secondary)", transition: "transform var(--motion-base) var(--ease-out)", transform: why ? "rotate(90deg)" : "none" }}>{"›"}</span>
+          <span aria-hidden="true" style={{ display: "inline-block", color: "var(--color-text-secondary)", transition: "transform var(--motion-base) var(--ease-out)", transform: why ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
         </button>
         <Collapse open={why}><WhyBlock item={item} reason={reason} /></Collapse>
       </HeroCard>
@@ -238,7 +239,7 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
         style={{ minHeight: 32, background: "none", border: "none", color: "var(--color-text-secondary)", cursor: "pointer" }}
       >
         {open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint}
-        <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+        <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
       </button>
     </div>
   );
@@ -278,7 +279,7 @@ function PickList({ category, label, items, count }: { category: BoardCategory; 
             <span>{seeAllLabel(noun, total, WAIVER_LIST_SHOWN, open)}</span>
             <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
               {open ? null : moreCountLabel(total)}
-              <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}>{"›"}</span>
+              <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
             </span>
           </button>
         ) : null}

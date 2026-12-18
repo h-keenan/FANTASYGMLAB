@@ -15,6 +15,7 @@ import { filterLeagues, SWITCHER_SEARCH_FROM } from "@/lib/appHeader";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
 import { swapLeagueIdInPath } from "@/lib/leagueSwitcher";
 import type { SavedLeagueRow, SavedLeaguesStatus } from "@/lib/useSavedLeagues";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The league switcher (UI pass 6/7, coridian_ 2026-11-14: "10 v1"): a bottom sheet of league cards on the shared `Sheet` (so Escape, the
@@ -109,7 +110,7 @@ export function LeagueSwitcherSheet({
                   </span>
                   {current ? (
                     <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-                      ✓
+                      <Icon name="check" size="sm" />
                     </span>
                   ) : null}
                 </button>

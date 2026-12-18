@@ -44,6 +44,7 @@ import {
   toggleLeague,
   type SaveOutcome,
 } from "@/lib/connectFlow";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports app.py's guest Sleeper-username import (load_leagues_for_username /
@@ -456,7 +457,7 @@ function SleeperUsernameImport({
                       color: "var(--color-on-accent)",
                     }}
                   >
-                    {on ? "✓" : ""}
+                    {on ? <Icon name="check" size="sm" /> : null}
                   </span>
                 </button>
               );

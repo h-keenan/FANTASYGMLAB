@@ -44,6 +44,7 @@ import {
   type WaiverBoardItem,
 } from '../lib/waiverBoard';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import Icon from './Icon';
 
 /**
  * The Waiver Board (modules/waiver_board.py), app twin of web-next's components/WaiverBoard.tsx: hero, "Best move
@@ -154,7 +155,7 @@ function BestAddHero({ item, reason, onOpen, styles, colors }: { item: WaiverBoa
       ) : null}
       <PressableScale onPress={() => setWhy((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: why }} style={styles.toggleRow} testID="best-add-why-toggle">
         <AppText style={styles.expandLabel}>{why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle}</AppText>
-        <AppText style={styles.muted}>{'›'}</AppText>
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       </PressableScale>
       <Collapse open={why}>
         <WhyBlock item={item} reason={reason} styles={styles} colors={colors} />
@@ -213,7 +214,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
       </Collapse>
       <PressableScale onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint} style={styles.hintRow} testID="board-item-toggle">
         <AppText style={styles.muted}>{open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint}</AppText>
-        <AppText style={styles.muted}>{'›'}</AppText>
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       </PressableScale>
     </GlassCard>
   );
@@ -247,7 +248,7 @@ function PickList({ category, label, items, count, onOpen, styles, colors }: { c
           <GlassCard padding="sm">
             <View style={styles.expandRow}>
               <AppText style={styles.expandLabel}>{expandText}</AppText>
-              <AppText style={styles.muted}>{open ? '›' : `${moreCountLabel(total)}  ›`}</AppText>
+              <AppText style={styles.muted}>{open ? null : `${moreCountLabel(total)}  `}<Icon name="chevron-right" size="sm" color={colors.textSecondary} /></AppText>
             </View>
           </GlassCard>
         </PressableScale>
