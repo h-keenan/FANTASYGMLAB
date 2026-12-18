@@ -20,6 +20,7 @@ import {
   type StatusRing,
   type StatusTone,
 } from "@/lib/statusHeader";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * THE players-first status header (docs/ui-patterns.md, "StatusHeader"): status ring + three mini stats, then a short
@@ -157,7 +158,7 @@ function AttentionRow({ item, first }: { item: StatusAttentionItem; first: boole
         <div className="flex w-full items-center gap-1" style={{ minHeight: "var(--touch-target-min)" }}>
           <span className="min-w-0 flex-1">{card}</span>
           <Link href={item.href} aria-label={statusAttentionAria(item)} data-row-arrow className="tap-link inline-flex shrink-0 items-center justify-center" style={{ color: "var(--color-accent)", textDecoration: "none", minWidth: "var(--touch-target-min)", minHeight: "var(--touch-target-min)" }}>
-            <span aria-hidden="true">→</span>
+            <span aria-hidden="true"><Icon name="arrow-right" size="md" /></span>
           </Link>
         </div>
       ) : (

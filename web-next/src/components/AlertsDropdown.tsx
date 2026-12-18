@@ -198,7 +198,7 @@ export function AlertsBell({
             </div>
             <div className="px-4 py-3" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
               <Link href={alertsHref} onClick={close} className="text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-                View all alerts →
+                View all alerts <Icon name="arrow-right" size="sm" />
               </Link>
             </div>
             <SheetHandle />

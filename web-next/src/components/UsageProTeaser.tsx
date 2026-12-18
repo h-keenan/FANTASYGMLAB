@@ -6,6 +6,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
 import { trackUse } from "@/lib/analytics";
 import type { UsageGate } from "@/lib/api";
+import { Icon } from "@/components/ui/Icon";
 
 /** Free-tier teaser for advanced usage (owner decision 2026-11-03): what Pro unlocks,
  * from the server's own gating marker. The data itself is withheld server-side, so
@@ -24,7 +25,7 @@ export function UsageProTeaser({ gate, feature = "advanced_usage" }: { gate: Usa
         ))}
       </ul>
       <ButtonLink href="/premium" variant="premium" size="sm" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
-        Upgrade to Pro →
+        Upgrade to Pro <Icon name="arrow-right" size="sm" />
       </ButtonLink>
     </AccentCard>
     </div>

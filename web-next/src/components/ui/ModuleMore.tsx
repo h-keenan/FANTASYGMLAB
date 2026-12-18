@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The one "go to the full page" link of a compact module (UI pass 5 D6, coridian_ 2026-11-14). A module is EITHER a row that
@@ -14,7 +15,7 @@ export function ModuleMore({ href, onClick, children }: { href?: string; onClick
   const content = (
     <>
       {children}
-      <span aria-hidden="true">→</span>
+      <span aria-hidden="true"><Icon name="arrow-right" size="md" /></span>
     </>
   );
   if (href) {

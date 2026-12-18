@@ -304,7 +304,7 @@ export function LinkModule({
           </span>
         </span>
         <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}>
-          →
+          <Icon name="arrow-right" size="md" />
         </span>
       </Link>
     </AccentCard>

@@ -1,75 +1,9 @@
 {
-  "web-next/src/app/methodology/page.tsx": {
-    "←": 1
-  },
-  "web-next/src/app/trade-analyzer/bridge/page.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/AlertsContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/AlertsDropdown.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/AllTradesSection.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/BeginnerWeeklyCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/DashboardBlocks.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/DeadlineCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/FeaturesContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/FirstLeagueGuide.tsx": {
-    "←": 1
-  },
-  "web-next/src/components/FreeLimitNote.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GamePlanCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GamesContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GmPlanContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GmPlanSections.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GuessThePlayerCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/GuessThePlayerNameMatchCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/LeagueLinkStep.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/LeagueRoundupTab.tsx": {
-    "→": 1
-  },
   "web-next/src/components/LeagueSwitcherSheet.tsx": {
     "★": 1
   },
   "web-next/src/components/LeagueWarmupProgress.tsx": {
     "•": 1
-  },
-  "web-next/src/components/LegalPageView.tsx": {
-    "←": 1
-  },
-  "web-next/src/components/LimitWall.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/ManagerProfileSheet.tsx": {
-    "→": 1
   },
   "web-next/src/components/MatchupLineup.tsx": {
     "▲": 1,
@@ -78,15 +12,6 @@
   "web-next/src/components/Motion.tsx": {
     "▲": 1,
     "▼": 1
-  },
-  "web-next/src/components/MyTeamContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/NewsContent.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/NextSteps.tsx": {
-    "→": 1
   },
   "web-next/src/components/PercentileExplorerSheet.tsx": {
     "⇄": 1
@@ -117,12 +42,6 @@
     "ⓘ": 1
   },
   "web-next/src/components/PortfolioContent.tsx": {
-    "→": 3
-  },
-  "web-next/src/components/PremiumUpsellCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/SampleLeagueContent.tsx": {
     "→": 1
   },
   "web-next/src/components/SignInForm.tsx": {
@@ -157,42 +76,11 @@
     "↗": 1,
     "→": 1
   },
-  "web-next/src/components/SleeperImportForm.tsx": {
-    "←": 1
-  },
-  "web-next/src/components/SupportPageView.tsx": {
-    "←": 1
-  },
-  "web-next/src/components/TodayDoFirst.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/TodayMatchupCard.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/TodayOverview.tsx": {
-    "→": 2
-  },
-  "web-next/src/components/TodayTopMovesRail.tsx": {
-    "→": 1
-  },
   "web-next/src/components/TradeAnalyzerContent.tsx": {
     "→": 1
   },
   "web-next/src/components/TradeHeroCard.tsx": {
     "⇄": 1
-  },
-  "web-next/src/components/TradeHubContent.tsx": {
-    "→": 2
-  },
-  "web-next/src/components/TradeOddsEffect.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/UsageProTeaser.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/WaiversContent.tsx": {
-    "→": 3,
-    "↗": 4
   },
   "web-next/src/components/seo/ValueTable.tsx": {
     "↑": 1,
@@ -204,22 +92,12 @@
   "web-next/src/components/ui/LetterGrade.tsx": {
     "ⓘ": 1
   },
-  "web-next/src/components/ui/MatchupModule.tsx": {
-    "→": 1
-  },
-  "web-next/src/components/ui/ModuleMore.tsx": {
-    "→": 1
-  },
   "web-next/src/components/ui/ModuleTemplates.tsx": {
     "▲": 1,
-    "▼": 1,
-    "→": 1
+    "▼": 1
   },
   "web-next/src/components/ui/PlayerBadge.tsx": {
     "ⓘ": 1
-  },
-  "web-next/src/components/ui/StatusHeader.tsx": {
-    "→": 1
   },
   "web-next/src/components/ui/TradeScale.tsx": {
     "+": 1
@@ -236,9 +114,6 @@
   "mobile/src/components/AwardsStrip.tsx": {
     "×": 2
   },
-  "mobile/src/components/BeginnerWeeklyCard.tsx": {
-    "→": 1
-  },
   "mobile/src/components/ContentSections.tsx": {
     "•": 1
   },
@@ -254,16 +129,11 @@
     "▼": 1
   },
   "mobile/src/components/MatchupModule.tsx": {
-    "●": 1,
-    "→": 1
-  },
-  "mobile/src/components/ModuleMore.tsx": {
-    "→": 1
+    "●": 1
   },
   "mobile/src/components/ModuleTemplates.tsx": {
     "▲": 1,
-    "▼": 1,
-    "→": 1
+    "▼": 1
   },
   "mobile/src/components/Motion.tsx": {
     "▲": 1,
@@ -301,9 +171,6 @@
   "mobile/src/components/PlayerListRow.tsx": {
     "✓": 1
   },
-  "mobile/src/components/PortfolioStanding.tsx": {
-    "→": 3
-  },
   "mobile/src/components/SimDraftBoard.tsx": {
     "ⓘ": 1
   },
@@ -327,17 +194,10 @@
     "↗": 1,
     "→": 1
   },
-  "mobile/src/components/StatusHeader.tsx": {
-    "→": 1
-  },
   "mobile/src/components/SuggestedDrop.tsx": {
     "•": 1
   },
-  "mobile/src/components/TodayDoFirst.tsx": {
-    "→": 1
-  },
   "mobile/src/components/TodayOverview.tsx": {
-    "→": 2,
     "⇄": 1
   },
   "mobile/src/components/TradeHeroCard.tsx": {
@@ -365,16 +225,10 @@
     "★": 1,
     "☆": 1
   },
-  "mobile/src/screens/SampleLeagueScreen.tsx": {
-    "→": 1
-  },
   "mobile/src/screens/TeamRosterScreen.tsx": {
     "•": 1
   },
   "mobile/src/screens/TradeOfferScreen.tsx": {
     "•": 1
-  },
-  "mobile/src/screens/WaiversScreen.tsx": {
-    "↗": 1
   }
 }

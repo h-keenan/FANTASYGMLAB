@@ -26,7 +26,7 @@ import { statusRing } from '../lib/statusHeader';
 import { BENTO_GAP, BENTO_SLOTS } from '../lib/todayBento';
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from '../lib/todayOverview';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 function ref(p: OverviewPlayer) {
   return { id: p.id, name: p.name, position: p.position, team: p.team, tier: p.tier };
@@ -214,7 +214,7 @@ export default function TodayOverview({
               {pair ? (
                 <View style={styles.tradeFaces} testID="overview-swap-faces">
                   <PlayerAvatarSlot player={ref(pair.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
-                  <AppText style={styles.caption}>→</AppText>
+                  <Icon name="arrow-right" size="sm" color={colors.textTertiary} />
                   <PlayerAvatarSlot player={ref(pair.rep)} tier="card" nonInteractive="the tile's toggle is the tap target" />
                 </View>
               ) : (
@@ -269,7 +269,7 @@ export default function TodayOverview({
               </View>
               {r.drop ? (
                 <View style={styles.drop} testID="overview-drop">
-                  <AppText style={styles.caption}>→</AppText>
+                  <Icon name="arrow-right" size="sm" color={colors.textTertiary} />
                   <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
                   <View style={styles.dropText}>
                     <AppText style={styles.dropLabel}>drop</AppText>

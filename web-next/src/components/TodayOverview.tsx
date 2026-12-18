@@ -27,6 +27,7 @@ import type { DecisionSwap } from "@/lib/decisionQueue";
 import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
+import { Icon } from "@/components/ui/Icon";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
 export function swapHref(swap: Pick<DecisionSwap, "out" | "replacement"> | null, leagueId: string, leagueName: string): string {
@@ -456,7 +457,7 @@ export function TodayOverview({
             {overflow.lead}
           </span>
         ) : null}
-        <span className="shrink-0">{overflow.count > 0 ? `See all (${overflow.count}) →` : "Full GM Plan →"}</span>
+        <span className="shrink-0">{overflow.count > 0 ? `See all (${overflow.count})` : "Full GM Plan"} <Icon name="arrow-right" size="sm" /></span>
       </Link>
       {proUpsell ? (
         <Link href="/premium" className="glass-surface flex items-center justify-between gap-2 px-3" style={{ minHeight: 44, border: "var(--border-width-default) solid var(--color-premium)", color: "inherit", textDecoration: "none" }} data-testid="more-moves-upsell">
@@ -464,7 +465,7 @@ export function TodayOverview({
             {proUpsell.hidden} more move{proUpsell.hidden === 1 ? "" : "s"} on Pro
           </span>
           <span className="text-sm font-bold shrink-0" style={{ color: "var(--color-premium)" }}>
-            Upgrade →
+            Upgrade <Icon name="arrow-right" size="sm" />
           </span>
         </Link>
       ) : entitlement ? (

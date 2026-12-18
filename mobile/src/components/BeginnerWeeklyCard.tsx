@@ -10,6 +10,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { trackWeeklyItemTapped, trackWeeklyViewed } from '../lib/beginnerAnalytics';
 import { beginnerWeeklySummary, beginnerWeeklyTitle, showsBeginnerWeekly, type BeginnerWeeklyItem } from '../lib/beginnerWeekly';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { Icon } from './Icon';
 
 export function beginnerWeeklyRoute(item: BeginnerWeeklyItem, leagueId: string, leagueName: string): { name: string; params: object } {
   if (item.target === 'waivers') return { name: 'Waivers', params: { leagueId, leagueName, ...(item.playerId ? { playerId: item.playerId } : {}) } };
@@ -78,7 +79,7 @@ export default function BeginnerWeeklyCard({
               <AppText style={styles.title}>{item.title}</AppText>
               <AppText style={styles.why}>{item.why}</AppText>
             </View>
-            <AppText style={styles.arrow}>{'→'}</AppText>
+            <Icon name="arrow-right" size="md" color={colors.accent} />
           </PressableScale>
         ))}
       </View>
@@ -96,6 +97,5 @@ function createStyles(colors: ThemeColors) {
     text: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     why: { fontSize: FS.bodySm, color: colors.textSecondary },
-    arrow: { fontSize: FS.titleSm, color: colors.accent },
   });
 }

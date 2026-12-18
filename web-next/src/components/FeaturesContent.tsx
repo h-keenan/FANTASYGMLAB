@@ -4,6 +4,7 @@ import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { NavProMarker } from "@/components/NavProMarker";
 import { SectionHeading } from "@/components/SectionHeading";
 import { FEATURE_GROUPS, FEATURE_ITEMS, featureHref, type FeatureLeague } from "@/lib/featureCatalog";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "What FantasyDesk can do": every feature, grouped by what the user wants to
@@ -58,7 +59,7 @@ export function FeaturesContent({ league, isPro }: { league: FeatureLeague | nul
                       ) : null}
                     </span>
                     <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-                      →
+                      <Icon name="arrow-right" size="md" />
                     </span>
                   </Link>
                 </li>

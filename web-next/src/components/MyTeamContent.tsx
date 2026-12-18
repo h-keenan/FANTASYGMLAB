@@ -40,6 +40,7 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { TeamArchetypeRead, hasArchetypeRead } from "@/components/TeamArchetypeRead";
 import { PageTitle } from "@/components/PageTitle";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/my_team_ui.py's render_my_team_workspace for Revision 2 —
@@ -377,7 +378,7 @@ export function MyTeamContent({
             {leagueId && guillotine.data?.ok && guillotine.data.league_type_override !== undefined ? (
               <Link href={`/account?league=${encodeURIComponent(leagueId)}&name=${encodeURIComponent(leagueName)}#league-settings`} data-testid="league-settings" className="flex w-full items-center justify-between gap-2 text-sm font-semibold" style={{ color: "var(--color-accent)", minHeight: 44 }}>
                 League settings
-                <span aria-hidden="true">Account →</span>
+                <span aria-hidden="true">Account <Icon name="arrow-right" size="sm" /></span>
               </Link>
             ) : null}
           </div>

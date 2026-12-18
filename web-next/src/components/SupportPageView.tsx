@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { BRAND_NAME } from "@/lib/brand";
 import { absoluteUrl } from "@/lib/seo/site";
 import { SUPPORT_EMAIL, supportMailto } from "@/lib/support";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Public support / contact page, shared by /support and /contact (one copy of
@@ -36,8 +37,8 @@ export function SupportPageView({ heading }: { heading: string }) {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          ← {BRAND_NAME}
+        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+          <Icon name="arrow-left" size="sm" /> {BRAND_NAME}
         </Link>
         <h1 style={{ font: "var(--font-page-title)" }}>{heading}</h1>
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{SUPPORT_DESCRIPTION}</p>

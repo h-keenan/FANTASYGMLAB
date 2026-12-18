@@ -19,6 +19,7 @@ import {
   isGuidePlatform,
   type GuidePlatform,
 } from "@/lib/firstLeagueGuide";
+import { Icon } from "@/components/ui/Icon";
 
 const OPTIONS = GUIDE_PLATFORMS.map((p) => ({ label: GUIDE_CONTENT[p].name, value: p }));
 
@@ -50,8 +51,8 @@ export function FirstLeagueGuide() {
   return (
     <div className="flex flex-col gap-4" data-testid="first-league-guide">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          ← FantasyDesk
+        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+          <Icon name="arrow-left" size="sm" /> FantasyDesk
         </Link>
         <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
         <h1 style={{ font: "var(--font-page-title)" }}>{GUIDE_COPY.title}</h1>

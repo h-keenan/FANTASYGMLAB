@@ -21,6 +21,7 @@ import { EXPAND_ROW_MIN_HEIGHT, ExpandHeaderFace, ExpandPanel } from "@/componen
 import { HeroNumber } from "@/components/Motion";
 import type { CompactTone } from "@/lib/compactModule";
 import type { TabIconName } from "@/lib/tabIcons";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * THE matchup module (docs/ui-patterns.md, "Matchup hero and ticker"). One model (`matchupCardModel`), two forms:
@@ -404,7 +405,7 @@ export function MatchupTicker({ model, week, href, testId = "matchup-ticker" }: 
         <span className="min-w-0 flex-1 truncate text-sm font-extrabold tabular-nums">{parts[1].text}</span>
         {model.win && winColor ? <ToneBadge label={`${model.win.pct}%`} color={winColor} /> : null}
         <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}>
-          →
+          <Icon name="arrow-right" size="md" />
         </span>
       </Link>
     </AccentCard>

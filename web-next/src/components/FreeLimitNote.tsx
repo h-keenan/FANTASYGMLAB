@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { useAuth } from "@/context/AuthContext";
 import { freeLimitNote, type FreeLimitInput } from "@/lib/freeLimits";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * One small line, before a Free account hits a wall: "Free: 2 of 3 GM
@@ -33,7 +34,7 @@ export function FreeLimitNote(props: Omit<FreeLimitInput, "isGuest">) {
     >
       <span>{note.text}</span>
       <Link href="/premium" className="tap-link font-bold" style={{ color: "var(--color-premium)" }}>
-        {note.ctaLabel} →
+        {note.ctaLabel} <Icon name="arrow-right" size="sm" />
       </Link>
     </p>
   );

@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import legalContent from "@/data/legalContent.json";
 import { BRAND_NAME } from "@/lib/brand";
 import { absoluteUrl } from "@/lib/seo/site";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Shared renderer for every legal document. Used by /legal/[pageKey] and by the
@@ -48,8 +49,8 @@ export function LegalPageView({ pageKey }: { pageKey: string }) {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          ← FantasyDesk
+        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+          <Icon name="arrow-left" size="sm" /> FantasyDesk
         </Link>
         <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
           {page.kicker}

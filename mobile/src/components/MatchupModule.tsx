@@ -17,6 +17,7 @@ import { playerSurname } from '../lib/playerNameDisplay';
 import { feedAgeLabel, feedPointsLabel } from '../lib/liveFeed';
 import { quietLabel, type LiveGame, type LivePlay } from '../lib/matchupLive';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { Icon } from './Icon';
 
 /**
  * THE matchup module (mirrors web-next/src/components/ui/MatchupModule.tsx; docs/ui-patterns.md, "Matchup hero and
@@ -260,7 +261,7 @@ export function MatchupTicker({ model, week, onPress, testID = 'matchup-ticker' 
         <AppText style={styles.tickerWeek}>{parts[0].text}</AppText>
         <AppText style={styles.tickerScore} numberOfLines={1}>{parts[1].text}</AppText>
         {model.win && winColor ? <ToneBadge label={`${model.win.pct}%`} color={winColor} /> : null}
-        <AppText style={{ color: colors.accent }}>{'→'}</AppText>
+        <Icon name="arrow-right" size="md" color={colors.accent} />
       </Pressable>
     </AccentCard>
   );

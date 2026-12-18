@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { api, type TradeAsset, type TradeOddsEffectResponse } from "@/lib/api";
 import { tradeOddsView, type WhatIfTone } from "@/lib/gamesPresentation";
 import { registerAccountCacheReset } from "@/lib/accountCaches";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "Effect on your odds" row for a trade (Analyzer verdict, Trade Hub and Trade
@@ -88,7 +89,7 @@ export function TradeOddsEffect({
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trade-odds-upsell">
         {response.upsell?.title ?? "See how a trade moves your odds"}.{" "}
         <Link href="/premium" className="font-bold" style={{ color: "var(--color-premium)" }}>
-          Pro →
+          Pro <Icon name="arrow-right" size="sm" />
         </Link>
       </p>
     );

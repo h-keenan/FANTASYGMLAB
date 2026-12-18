@@ -10,6 +10,7 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { trackUse } from "@/lib/analytics";
 import type { PremiumUpsell } from "@/lib/api";
 import { paidPreview } from "@/lib/paidPreviews";
+import { Icon } from "@/components/ui/Icon";
 
 // Kickers that are also a nav label: those pages get the page name as the H1.
 const NAV_PAGE_KICKERS = new Set(["Draft Center", "College Scouting", "Commissioner", "Live Draft", "Portfolio", "GM Plan", "Trade Finder", "Fantasy Sim"]);
@@ -117,7 +118,7 @@ export function PremiumUpsellCard({
           </div>
         ) : null}
         <ButtonLink href="/premium" variant="premium" onClick={() => trackUse(gateFeature, "upsell_tapped", { tier: "free" })}>
-          Upgrade →
+          Upgrade <Icon name="arrow-right" size="sm" />
         </ButtonLink>
       </AccentCard>
     </Wrapper>

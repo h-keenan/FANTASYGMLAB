@@ -9,6 +9,7 @@ import { SectionHeading } from "@/components/SectionHeading";
 import type { DashboardAttentionEntry } from "@/lib/dashboardLayout";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
 import { thisWeekHref } from "@/lib/thisWeek";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "Needs attention": a compact list of the few urgent items, each one line with
@@ -62,7 +63,7 @@ export function DashboardNeedsAttention({
                   </span>
                 </span>
                 <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}>
-                  →
+                  <Icon name="arrow-right" size="md" />
                 </span>
               </Link>
             </li>

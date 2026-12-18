@@ -36,6 +36,7 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { ToneBadge } from "@/components/ToneBadge";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/portfolio_page.py's render_portfolio_page — the cross-
@@ -190,7 +191,7 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
             className="text-xs font-bold whitespace-nowrap"
             style={{ color: "var(--color-accent)" }}
           >
-            Watch live draft →
+            Watch live draft <Icon name="arrow-right" size="sm" />
           </Link>
         </div>
       ))}
@@ -218,7 +219,7 @@ function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
             className="text-xs font-bold whitespace-nowrap"
             style={{ color: "var(--color-accent)" }}
           >
-            Open My Team →
+            Open My Team <Icon name="arrow-right" size="sm" />
           </Link>
         </div>
       ))}

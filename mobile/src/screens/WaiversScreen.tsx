@@ -87,6 +87,7 @@ import Money from '../components/Money';
 import { swipeLockProps } from '../components/swipeLock';
 import { RowEnter } from '../components/Enter';
 import { formatMoney } from '../lib/money';
+import TextWithArrow from '../components/TextWithArrow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Waivers'>;
 
@@ -485,7 +486,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 accessibilityLabel="Open your league in Sleeper to place a claim"
                 hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
               >
-                <AppText style={styles.sleeperLink}>Sleeper ↗</AppText>
+                <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">Sleeper</TextWithArrow>
               </PressableScale>
             ) : undefined
           }

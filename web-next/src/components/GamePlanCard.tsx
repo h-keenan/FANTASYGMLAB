@@ -14,6 +14,7 @@ import {
   resolveGamePlanTargetPlayerId,
 } from "@/lib/gamePlanPresentation";
 import { destinationCtaLabel } from "@/lib/destinationLabels";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/daily_gm_briefing_ui.py's Today's Game Plan card: kicker
@@ -79,7 +80,7 @@ export function GamePlanCard({
         className="tap-link self-start text-sm font-bold"
         style={{ color: "var(--color-accent)" }}
       >
-        {destinationCtaLabel(item.destination)} →
+        {destinationCtaLabel(item.destination)} <Icon name="arrow-right" size="sm" />
       </Link>
     </AccentCard>
   );

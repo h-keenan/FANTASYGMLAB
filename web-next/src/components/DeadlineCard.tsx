@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ToneBadge } from "@/components/ToneBadge";
 import { deadlineCopy, deadlinePosture, deadlineState, type DeadlineWindow } from "@/lib/deadlineMode";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Deadline countdown: "Deadline in 2 weeks: buy a starter" / "...sell aging
@@ -66,7 +67,7 @@ export function DeadlineCard({
       </p>
       {href && ctaLabel ? (
         <Link href={href} className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-          {ctaLabel} →
+          {ctaLabel} <Icon name="arrow-right" size="sm" />
         </Link>
       ) : null}
     </div>

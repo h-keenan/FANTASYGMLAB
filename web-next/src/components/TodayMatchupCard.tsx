@@ -14,6 +14,7 @@ import { matchupSwingPlayers, swingInputsFromMatchup } from "@/lib/matchupModule
 import { BENTO_HERO_HEIGHT } from "@/lib/todayBento";
 import type { TeamStatusMatchup } from "@/lib/teamStatus";
 import { todayMatchupRing } from "@/lib/todayView";
+import { Icon } from "@/components/ui/Icon";
 
 // Today never draws a verdict red: a trailing score or a long shot is amber (lib/todayView.ts todayMatchupRing).
 const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", warning: "var(--color-warning)", muted: "var(--color-text-muted)" } as const;
@@ -126,7 +127,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         <div className="flex flex-col gap-2 pt-1">
           <SwingPlayers swing={swing} />
           <Link href={href} className="tap-link self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)", display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
-            Open matchup →
+            Open matchup <Icon name="arrow-right" size="sm" />
           </Link>
         </div>
       </Collapse>
