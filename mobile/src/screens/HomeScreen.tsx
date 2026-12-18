@@ -53,6 +53,7 @@ import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import { getLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { queryClient } from '../lib/queryClient';
+import { queryKeys } from '../lib/queryKeys';
 import { groupLeagueOptionsBySeason } from '../lib/leagueSeasonGroups';
 import TeamAvatar from '../components/TeamAvatar';
 import {
@@ -257,7 +258,9 @@ export default function HomeScreen({ navigation, route }: Props) {
     setGlanceReloadToken((token) => token + 1);
 
     const [meResult, leaguesResult] = await Promise.allSettled([
-      api.getMe(),
+      // Same cache entry the GM orb and PRO tags read (queryKeys.mePlan), so /me
+      // is fetched once. staleTime 0: Home's load is an explicit refresh.
+      queryClient.fetchQuery({ queryKey: queryKeys.mePlan(), queryFn: () => api.getMe(), staleTime: 0 }),
       supabase
         .from('saved_leagues')
         .select('id, league_id, league_name, is_default')

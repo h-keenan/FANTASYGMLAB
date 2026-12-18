@@ -38,6 +38,7 @@ import {
   asyncStoragePersister,
   PERSIST_MAX_AGE_MS,
   PERSISTED_QUERY_CACHE_VERSION,
+  persistDehydrateOptions,
   queryClient,
 } from './src/lib/queryClient';
 
@@ -114,6 +115,9 @@ function AppContent() {
           // previously-persisted cache that doesn't carry the same value
           // instead of trying to read data shaped for an older app version.
           buster: PERSISTED_QUERY_CACHE_VERSION,
+          // Only the Today-critical queries are written to the blob that
+          // every Dashboard query waits on at launch (lib/persistFilter.ts).
+          dehydrateOptions: persistDehydrateOptions,
         }}
       >
         <SafeAreaProvider>

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { QueryClient } from '@tanstack/react-query';
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister';
+import { PERSISTED_QUERY_CACHE_VERSION, shouldPersistQuery } from './persistFilter.ts';
 
 /**
  * Shared React Query client — the app-wide replacement for one-off
@@ -24,7 +25,7 @@ import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persi
  * "survives app restarts" goal. 24h comfortably covers "closed the app
  * overnight, reopened the next day and still got an instant paint."
  */
-const STALE_TIME_MS = 30 * 1000;
+export const STALE_TIME_MS = 30 * 1000;
 const GC_TIME_MS = 24 * 60 * 60 * 1000;
 
 export const queryClient = new QueryClient({
@@ -61,6 +62,11 @@ export const asyncStoragePersister = createAsyncStoragePersister({
 
 export const PERSIST_MAX_AGE_MS = GC_TIME_MS;
 
+/** Passed to PersistQueryClientProvider as `persistOptions.dehydrateOptions`. */
+export const persistDehydrateOptions = {
+  shouldDehydrateQuery: shouldPersistQuery,
+};
+
 /**
  * Persisted React Query cache schema version — passed as
  * `PersistQueryClientProvider`'s `buster` (see App.tsx). The persister
@@ -88,7 +94,9 @@ export const PERSIST_MAX_AGE_MS = GC_TIME_MS;
  * point of persisting it. Bump it only as an explicit, reviewed change
  * committed together with the incompatible change that requires it.
  */
-export const PERSISTED_QUERY_CACHE_VERSION = '2';
+export { PERSISTED_QUERY_CACHE_VERSION };
+// Bumped to '3' with the shouldDehydrate filter (persistFilter.ts): the old
+// unfiltered blob is discarded on first launch after this change.
 
 /**
  * Minimal shape `clearAuthenticatedQueryCache` needs from a persister —
