@@ -48,6 +48,7 @@ import {
 import { formatRank, metricToneColor } from "@/lib/leagueRankingsPresentation";
 import { PLAYER_SEARCH_MAX_RESULTS, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
 import { SkeletonModule, SkeletonRegion } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Games: the Season Simulator (the shared playoff-odds Monte Carlo, plus a
@@ -407,7 +408,7 @@ function WhatIfResult({ result }: { result: GamesWhatIfResponse }) {
           <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
             {formatOdds(result.baseline!.playoff_probability)}
           </span>
-          <span aria-hidden>→</span>
+          <span aria-hidden><Icon name="arrow-right" size="md" /></span>
           <span className="text-2xl font-extrabold" style={{ color }}>
             {formatOdds(result.scenario!.playoff_probability)}
           </span>

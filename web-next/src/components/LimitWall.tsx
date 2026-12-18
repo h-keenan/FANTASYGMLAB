@@ -6,6 +6,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
 import { trackUse } from "@/lib/analytics";
 import type { LimitWallModel } from "@/lib/limitWall";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * The wall a plan limit shows instead of a generic error: what limit, when
@@ -28,7 +29,7 @@ export function LimitWall({ wall, feature }: { wall: LimitWallModel; feature: st
         {wall.proLine}
       </p>
       <ButtonLink href="/premium" variant="premium" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
-        {wall.ctaLabel} →
+        {wall.ctaLabel} <Icon name="arrow-right" size="sm" />
       </ButtonLink>
     </AccentCard>
     </div>

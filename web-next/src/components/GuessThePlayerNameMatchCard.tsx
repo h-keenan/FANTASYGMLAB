@@ -257,7 +257,7 @@ export function GuessThePlayerNameMatchCard({
             className="text-xs font-bold shrink-0"
             style={{ color: "var(--color-accent)" }}
           >
-            League Leaderboard →
+            League Leaderboard <Icon name="arrow-right" size="sm" />
           </Link>
         ) : null}
       </div>

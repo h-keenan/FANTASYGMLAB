@@ -10,7 +10,7 @@ import type { TradeVerdict } from '../lib/api';
 import { impactTiles, scoreChips, signedScore, suggestedAction, tradeScoreOf, type ScoreChip } from '../lib/tradeVerdictHero';
 import { shortSummary } from '../lib/verdictText';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 function chipTone(chip: ScoreChip): 'success' | 'warning' | 'neutral' {
   if (chip.value > 0) return 'success';

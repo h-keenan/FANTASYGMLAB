@@ -11,6 +11,7 @@ import type { Decision } from "@/lib/decisionQueue";
 import { TODAY_COPY, todayAlsoRows, todayDoFirstView, type TodayHeroPlayer } from "@/lib/todayHeroView";
 import type { OverviewRow } from "@/lib/todayOverview";
 import { thisWeekHref } from "@/lib/thisWeek";
+import { Icon } from "@/components/ui/Icon";
 
 /** Where a ranked decision's one button opens. Mobile twin: components/TodayDoFirst.tsx (decisionRoute). */
 export function decisionHref(d: Decision, leagueId: string, leagueName: string): string {
@@ -80,7 +81,7 @@ export function TodayAlsoSection({ decisions, leagueId, leagueName }: { decision
                   {row.detail ? ` · ${row.detail}` : ""}
                 </span>
               </span>
-              <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>{"→"}</span>
+              <span aria-hidden="true" style={{ color: "var(--color-accent)" }}><Icon name="arrow-right" size="md" /></span>
             </Link>
           </li>
         ))}

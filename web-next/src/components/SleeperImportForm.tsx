@@ -118,7 +118,7 @@ export function SleeperImportForm({
             className="tap-link flex shrink-0 items-center text-sm font-bold"
             style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
           >
-            <span aria-hidden="true">←</span>&nbsp;Back
+            <span aria-hidden="true"><Icon name="arrow-left" size="md" /></span>&nbsp;Back
           </button>
           <span className="flex min-w-0 flex-1 items-center justify-center gap-2">
             <PlatformBadge platform={platform} size={28} />

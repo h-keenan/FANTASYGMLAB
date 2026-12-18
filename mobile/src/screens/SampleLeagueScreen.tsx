@@ -33,6 +33,7 @@ import {
 import { useOrbClearance } from '../lib/orbLayout';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { spacing, type ThemeColors, FS } from '../theme';
+import TextWithArrow from '../components/TextWithArrow';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SampleLeague'>;
 
@@ -133,9 +134,9 @@ export default function SampleLeagueScreen({ navigation, route }: Props) {
                 <CompactModule key={item.headline} id={`sample.plan.${item.playerId}`} title={item.kicker} parts={[{ key: 'h', text: item.headline, strong: true }]} persist={false}>
                   <AppText style={styles.muted}>{item.reason}</AppText>
                   <PressableScale accessibilityRole="button" onPress={() => setTab(item.cta === 'trade' ? 'trade' : 'roster')}>
-                    <AppText style={styles.link}>
-                      {item.cta === 'trade' ? 'Open sample trade' : 'Open sample roster'} →
-                    </AppText>
+                    <TextWithArrow style={styles.link}>
+                      {item.cta === 'trade' ? 'Open sample trade' : 'Open sample roster'}
+                    </TextWithArrow>
                   </PressableScale>
                 </CompactModule>
               ))}

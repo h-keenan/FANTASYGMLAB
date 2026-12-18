@@ -22,7 +22,7 @@ import { pushTapQueue } from '../lib/pushNotifications';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 type RevealState = {
   correct: boolean;

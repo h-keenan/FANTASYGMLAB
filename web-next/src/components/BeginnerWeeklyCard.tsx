@@ -10,6 +10,7 @@ import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { trackWeeklyItemTapped, trackWeeklyViewed } from "@/lib/beginnerAnalytics";
 import { beginnerWeeklySummary, beginnerWeeklyTitle, showsBeginnerWeekly, type BeginnerWeeklyItem } from "@/lib/beginnerWeekly";
 import { thisWeekHref } from "@/lib/thisWeek";
+import { Icon } from "@/components/ui/Icon";
 
 export function beginnerWeeklyHref(item: BeginnerWeeklyItem, leagueId: string, leagueName: string): string {
   if (item.target === "waivers") return thisWeekHref("waivers", leagueId, leagueName, item.playerId ?? "");
@@ -64,7 +65,7 @@ export function BeginnerWeeklyCard({ items, leagueId, leagueName }: { items: rea
                 </span>
               </span>
               <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-                {"→"}
+                <Icon name="arrow-right" size="md" />
               </span>
             </Link>
           </li>

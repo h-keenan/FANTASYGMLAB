@@ -1,5 +1,6 @@
 import { ButtonLink } from "@/components/Button";
 import { SectionHeading } from "@/components/SectionHeading";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "What to do next" link row for screens that otherwise end in a dead end
@@ -45,7 +46,7 @@ export function NextSteps({
       <div className="flex flex-wrap gap-2">
         {steps.map((step) => (
           <ButtonLink key={step} variant="secondary" size="sm" href={nextStepHref(step, leagueId, leagueName)}>
-            {STEPS[step].label} →
+            {STEPS[step].label} <Icon name="arrow-right" size="sm" />
           </ButtonLink>
         ))}
       </div>

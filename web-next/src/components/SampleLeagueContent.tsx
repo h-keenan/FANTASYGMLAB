@@ -31,6 +31,7 @@ import { StatusHeader } from "@/components/ui/StatusHeader";
 import { TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
 import type { StatusHeaderModel } from "@/lib/statusHeader";
 import { SAMPLE_ACTIVE_EVENT, SAMPLE_SELECT_EVENT } from "@/lib/sampleSidebar";
+import { Icon } from "@/components/ui/Icon";
 
 /** Fictional players have no photo: id null keeps the shared avatar slot on initials instead of a failing request. */
 function samplePlayerRef(player: SamplePlayer) {
@@ -135,7 +136,7 @@ function GamePlanTab({ onNavigate }: { onNavigate: (tab: SampleTab) => void }) {
           <CompactModule key={item.headline} id={`sample.plan.${item.playerId}`} title={item.kicker} parts={[{ key: "h", text: item.headline, strong: true }]} persist={false}>
             <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{item.reason}</p>
             <button type="button" onClick={() => onNavigate(item.cta === "trade" ? "trade" : "roster")} className="self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}>
-              {item.cta === "trade" ? "Open sample trade" : "Open sample roster"} →
+              {item.cta === "trade" ? "Open sample trade" : "Open sample roster"} <Icon name="arrow-right" size="sm" />
             </button>
           </CompactModule>
         ))}

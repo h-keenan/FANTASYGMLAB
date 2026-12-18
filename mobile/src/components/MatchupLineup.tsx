@@ -24,7 +24,7 @@ import { marginNowLabel } from '../lib/matchupModules';
 import { percentWord } from '../lib/verdictTone';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /**
  * Two-sided, slot-by-slot lineup comparison for phones: my player card, a

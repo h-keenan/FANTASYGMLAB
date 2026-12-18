@@ -18,7 +18,7 @@ import { historyGradeView, historyKicker, historySideLines, historyWhen, type Hi
 import { queryKeys } from '../lib/queryKeys';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 function gradeColor(colors: ThemeColors, letter: string): string {
   const band = gradeBand(letter);

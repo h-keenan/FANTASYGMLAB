@@ -20,6 +20,7 @@ import type { OpponentProfileResponse } from "@/lib/opponentProfile";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { SkeletonText } from "@/components/Skeleton";
 import { teamSheetNextGameLine, teamSheetPoints, teamSheetSeasonLine, tradeStyleFromSignals, type TeamSheetChip } from "@/lib/teamSheet";
+import { Icon } from "@/components/ui/Icon";
 
 function TradeAssetLine({ asset }: { asset: ManagerRecentTradeAsset }) {
   if (asset.kind === "pick") {
@@ -190,7 +191,7 @@ export function ManagerProfileSheet({
       <span className="flex flex-col items-start gap-2">
         <span className="font-bold">{data.upsell?.title ?? "Manager Tendencies"}</span>
         <ButtonLink href="/premium" variant="premium" size="sm">
-          Upgrade →
+          Upgrade <Icon name="arrow-right" size="sm" />
         </ButtonLink>
       </span>
     ) : null;

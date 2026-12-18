@@ -230,7 +230,7 @@ function ViewDetailsButton({ player }: { player: WaiverPlayer }) {
   const { openPlayer } = usePlayerQuickView();
   return (
     <Button variant="accentOutline" size="sm" className="shrink-0 gap-1" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
-      View details <span aria-hidden="true">→</span>
+      View details <span aria-hidden="true"><Icon name="arrow-right" size="md" /></span>
     </Button>
   );
 }
@@ -325,7 +325,7 @@ function AddNowLink({ href, steal }: { href: string; steal: boolean }) {
       data-testid="waiver-add-now"
       aria-label={steal ? "Add now in Sleeper, steal available" : "Add now in Sleeper"}
     >
-      Add now in Sleeper ↗
+      Add now in Sleeper <Icon name="arrow-up-right" size="sm" />
     </ButtonLink>
   );
 }
@@ -494,7 +494,7 @@ function RecommendedRow({
           <div className="flex flex-wrap gap-2">
             {acquisition.addNow && addNowHref ? (
               <ButtonLink size="sm" href={addNowHref} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now">
-                Add now ↗
+                Add now <Icon name="arrow-up-right" size="sm" />
               </ButtonLink>
             ) : null}
             <ViewDetailsButton player={player} />
@@ -778,7 +778,7 @@ export function WaiversContent({
           action={
             leagueId && !isEspnLeagueId(leagueId) ? (
               <a href={sleeperLeagueUrl(leagueId)} target="_blank" rel="noopener noreferrer" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-                Sleeper ↗
+                Sleeper <Icon name="arrow-up-right" size="sm" />
               </a>
             ) : undefined
           }
@@ -823,7 +823,7 @@ export function WaiversContent({
                   className="tap-link text-sm font-bold"
                   style={{ color: "var(--color-accent)" }}
                 >
-                  Open your league in Sleeper ↗
+                  Open your league in Sleeper <Icon name="arrow-up-right" size="sm" />
                 </a>
               ) : null}
             </div>
@@ -976,7 +976,7 @@ export function WaiversContent({
                 </p>
               ) : null}
               <ButtonLink href="/premium" variant="premium" size="sm">
-                Upgrade →
+                Upgrade <Icon name="arrow-right" size="sm" />
               </ButtonLink>
             </div>
           ) : (
@@ -1061,7 +1061,7 @@ export function WaiversContent({
               className="text-sm font-bold self-start"
               style={{ color: "var(--color-accent)" }}
             >
-              Manage Watchlist →
+              Manage Watchlist <Icon name="arrow-right" size="sm" />
             </Link>
           ) : null}
         </section>

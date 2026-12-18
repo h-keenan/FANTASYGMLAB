@@ -23,6 +23,7 @@ import {
   roundupWeeks,
   swapLine,
 } from "@/lib/roundupPresentation";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * League Recaps > Roundup: your lineup against the best lineup you could have
@@ -108,7 +109,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
             {data.upsell.body}
           </p>
           <ButtonLink href="/premium" variant="premium" size="sm" onClick={() => trackUse("weekly_roundup", "upsell_tapped", { leagueId, tier: "free" })}>
-            Upgrade to Pro →
+            Upgrade to Pro <Icon name="arrow-right" size="sm" />
           </ButtonLink>
         </AccentCard>
       ) : null}

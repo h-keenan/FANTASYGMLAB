@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ValuesCredit } from "@/components/ValuesCredit";
 import methodologyContent from "@/data/methodologyContent.json";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * "How We Evaluate" — reuses the exact same generator-backed content
@@ -36,8 +37,8 @@ export default function MethodologyPage() {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          ← FantasyDesk
+        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+          <Icon name="arrow-left" size="sm" /> FantasyDesk
         </Link>
         <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
           {CONTENT.kicker}

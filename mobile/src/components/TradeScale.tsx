@@ -12,7 +12,7 @@ import { fairnessMeter, type FairnessMeter, type PlayerMode } from '../lib/playe
 import { tradeScaleCount, tradeScaleMissing, tradeScalePhase } from '../lib/tradeScale';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { PresenceList } from './Presence';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 export type TradeScaleSide = 'give' | 'get';
 

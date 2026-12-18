@@ -3,6 +3,7 @@
 import { ButtonLink } from "@/components/Button";
 import { nextStepHref, type NextStepKey } from "@/components/NextSteps";
 import { useDefaultLeague } from "@/lib/useDefaultLeague";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * A single next-step link from a page that has no league of its own (News,
@@ -26,7 +27,7 @@ export function LeagueLinkStep({
   const href = league.only ? nextStepHref(step, league.only.leagueId, league.only.leagueName) : "/leagues";
   return (
     <ButtonLink variant={variant} size="sm" href={href} data-testid="league-link-step">
-      {league.only ? `${label} →` : `${pickLabel} →`}
+      {league.only ? label : pickLabel} <Icon name="arrow-right" size="sm" />
     </ButtonLink>
   );
 }

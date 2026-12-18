@@ -18,7 +18,7 @@ import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import type { SimArcModel, SimChip, SimFeedItem, SimHeroModel, SimMilestoneModel, SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
 

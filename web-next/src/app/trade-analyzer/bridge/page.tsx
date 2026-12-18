@@ -10,6 +10,7 @@ import { maskSavedLeagueRows } from "@/lib/privacy";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 import { supabase } from "@/lib/supabase";
 import { analyzerBridgePath, bridgeTradeFromSearch } from "@/lib/tradeBridge";
+import { Icon } from "@/components/ui/Icon";
 
 interface SavedLeague {
   league_id: string;
@@ -83,7 +84,7 @@ export default function TradeAnalyzerBridgePage() {
               >
                 <span>{name}</span>
                 <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-                  →
+                  <Icon name="arrow-right" size="md" />
                 </span>
               </Link>
             </li>

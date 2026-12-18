@@ -235,7 +235,7 @@ function TradeOpportunityCard({ item, detailsHref }: { item: GmPlanTradeItem; de
         </div>
       ) : (
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-          {item.my_player} → {theirLabel}
+          {item.my_player} <Icon name="arrow-right" size="sm" /> {theirLabel}
         </p>
       )}
 

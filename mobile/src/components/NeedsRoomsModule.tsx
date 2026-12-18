@@ -10,7 +10,7 @@ import { SurfaceChipRow } from './SurfaceChips';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { needsHeadlineChip, needsRoom, type NeedsModelLike } from '../lib/dataSurface';
 import { FS, spacing, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 const VISIBLE_CHIPS = 2;
 

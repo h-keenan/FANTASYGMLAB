@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { TradeIdeaCardView } from "@/components/TradeIdeaCard";
+import { Icon } from "@/components/ui/Icon";
 
 /** Ideas per request; the app asks for the same page size (mobile TradeHubScreen). */
 const PAGE_SIZE = 3;
@@ -122,7 +123,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
               Free shows {entitlement?.free_limit} ideas across All Trades. Go Pro to browse every team.
             </p>
             <ButtonLink href="/premium" variant="premium" size="sm">
-              Upgrade →
+              Upgrade <Icon name="arrow-right" size="sm" />
             </ButtonLink>
           </div>
         ) : (

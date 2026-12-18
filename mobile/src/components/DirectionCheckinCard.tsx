@@ -51,7 +51,7 @@ async function readStandings(leagueId: string, playoffTeams: number | null): Pro
   };
 }
 import { spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /**
  * Dashboard direction check-in (mirrors web-next's DirectionCheckinCard). A few

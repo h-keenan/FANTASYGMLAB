@@ -11,7 +11,7 @@ import { useOverlay } from '../lib/useOverlay';
 import { useReducedMotion } from '../lib/useMotion';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
 import { SheetHeader } from './SheetChrome';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 export type SheetProps = {
   open: boolean;

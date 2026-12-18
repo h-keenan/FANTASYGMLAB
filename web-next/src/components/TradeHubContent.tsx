@@ -28,6 +28,7 @@ import { ValueSignalsCard } from "@/components/ValueSignalsCard";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import { PageTitle } from "@/components/PageTitle";
 import { AllTradesSection } from "@/components/AllTradesSection";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/trade_hub_ui.py's render_trade_idea_card (the "You Send /
@@ -175,7 +176,7 @@ export function TradeHubContent({
 
       {data.ideas.length === 0 && data.hold ? (
         <Link href={`/trade-finder/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`} className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-          Build your own in Trade Finder →
+          Build your own in Trade Finder <Icon name="arrow-right" size="sm" />
         </Link>
       ) : data.ideas.length === 0 ? (
         <EmptyState
@@ -183,7 +184,7 @@ export function TradeHubContent({
           subtitle="Ideas appear when rosters move. Build your own in Trade Finder."
         >
           <Link href={`/trade-finder/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`} className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-            Open Trade Finder →
+            Open Trade Finder <Icon name="arrow-right" size="sm" />
           </Link>
         </EmptyState>
       ) : visibleIdeas.length === 0 ? (

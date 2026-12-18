@@ -24,6 +24,7 @@ import {
 import { trackUse } from "@/lib/analytics";
 import { leagueRecapsHref } from "@/lib/newsLinks";
 import Link from "next/link";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports mobile's AlertsScreen.tsx (mobile/src/screens) for Revision 7 —
@@ -147,7 +148,7 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
         ) : null}
         {hasLink ? (
           <span style={{ color: "var(--color-text-muted)" }} aria-hidden="true">
-            →
+            <Icon name="arrow-right" size="md" />
           </span>
         ) : null}
       </div>

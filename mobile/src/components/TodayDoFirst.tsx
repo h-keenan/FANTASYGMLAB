@@ -12,6 +12,7 @@ import type { Decision } from '../lib/decisionQueue';
 import { TODAY_COPY, todayAlsoRows, todayDoFirstView, type TodayHeroPlayer } from '../lib/todayHeroView';
 import type { OverviewRow } from '../lib/todayOverview';
 import { spacing, type ThemeColors, FS } from '../theme';
+import { Icon } from './Icon';
 
 /** Where a ranked decision's one button opens. Web twin: components/TodayDoFirst.tsx (decisionHref). */
 export function decisionRoute(d: Decision, leagueId: string, leagueName: string): { name: string; params: object } {
@@ -83,7 +84,7 @@ export function TodayAlsoSection({ decisions, onOpen }: { decisions: ReadonlyArr
               {row.detail ? ` · ${row.detail}` : ''}
             </AppText>
           </View>
-          <AppText style={styles.arrow}>{'→'}</AppText>
+          <Icon name="arrow-right" size="md" color={colors.accent} />
         </PressableScale>
       ))}
     </View>
@@ -136,7 +137,6 @@ function createStyles(colors: ThemeColors) {
     alsoText: { flex: 1, minWidth: 0 },
     alsoTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     alsoDetail: { fontSize: FS.bodySm, color: colors.textSecondary },
-    arrow: { fontSize: FS.titleSm, color: colors.accent },
     clearRow: { paddingVertical: spacing.sm },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   });

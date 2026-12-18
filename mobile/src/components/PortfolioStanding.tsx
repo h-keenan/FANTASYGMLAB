@@ -56,6 +56,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import TextWithArrow from './TextWithArrow';
 
 type Navigation = NativeStackNavigationProp<RootStackParamList>;
 
@@ -411,7 +412,7 @@ function DraftingLeaguesNote({
               {league.league_name}
             </AppText>
             <PressableScale onPress={() => onOpen(league)} hitSlop={8} accessibilityRole="link">
-              <AppText style={styles.linkTextSmall}>Watch live draft →</AppText>
+              <TextWithArrow style={styles.linkTextSmall}>Watch live draft</TextWithArrow>
             </PressableScale>
           </View>
         ))}
@@ -446,7 +447,7 @@ function EspnLeaguesNote({
               {league.league_name}
             </AppText>
             <PressableScale onPress={() => onOpen(league)} hitSlop={8} accessibilityRole="link">
-              <AppText style={styles.linkTextSmall}>Open My Team →</AppText>
+              <TextWithArrow style={styles.linkTextSmall}>Open My Team</TextWithArrow>
             </PressableScale>
           </View>
         ))}
@@ -640,9 +641,9 @@ function PortfolioLeagueCard({
           <AppText style={styles.emptySignals}>Open this league to see what to do today.</AppText>
         )}
         <PressableScale onPress={onPress} hitSlop={8} accessibilityRole="link" style={styles.openLink}>
-          <AppText style={styles.linkText} numberOfLines={1}>
-            Open {league.league_name} Dashboard →
-          </AppText>
+          <TextWithArrow style={styles.linkText} numberOfLines={1}>
+            Open {league.league_name} Dashboard
+          </TextWithArrow>
         </PressableScale>
       </View>
     </FadeInView>

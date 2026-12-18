@@ -19,6 +19,7 @@ import {
   type StatusTone,
 } from '../lib/statusHeader';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import TextWithArrow from './TextWithArrow';
 
 /**
  * THE players-first status header (docs/ui-patterns.md, "StatusHeader"; twin of web-next/src/components/ui/StatusHeader.tsx):
@@ -127,7 +128,7 @@ function AttentionRow({ item, first, onOpen }: { item: StatusAttentionItem; firs
           <AppText style={styles.detailText}>{item.detail}</AppText>
           {href && onOpen ? (
             <Pressable accessibilityRole="link" onPress={() => onOpen(href)} style={styles.openLink}>
-              <AppText style={styles.link}>Open →</AppText>
+              <TextWithArrow style={styles.link}>Open</TextWithArrow>
             </Pressable>
           ) : null}
         </PlayerAccordionRow>

@@ -21,6 +21,7 @@ import { groupNewsByDate } from "@/lib/newsPresentation";
 import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { AccentCard } from "@/components/AccentCard";
 import { EventTypePill } from "@/components/EventTypeGlyph";
+import { Icon } from "@/components/ui/Icon";
 
 /**
  * Ports modules/general_news_ui.py / mobile's NewsScreen.tsx for
@@ -159,7 +160,7 @@ export function NewsCard({
         <span className="flex-1" />
         {hasLink ? (
           <span style={{ color: "var(--color-text-muted)" }} aria-hidden="true">
-            →
+            <Icon name="arrow-right" size="md" />
           </span>
         ) : null}
       </div>

@@ -16,6 +16,7 @@ import { heroParts, statStripParts, trendModel, type TrendModel } from '../lib/m
 import { spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
 import { Collapse } from './Presence';
+import { Icon } from './Icon';
 
 /**
  * The module template components (mirrors web-next/src/components/ui/ModuleTemplates.tsx; catalog in
@@ -248,7 +249,7 @@ export function LinkModule({
             ))}
           </AppText>
         </View>
-        <AppText style={{ color: colors.accent }}>→</AppText>
+        <Icon name="arrow-right" size="md" color={colors.accent} />
       </Pressable>
     </AccentCard>
   );

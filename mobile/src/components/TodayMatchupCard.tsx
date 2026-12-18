@@ -14,7 +14,7 @@ import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { BENTO_HERO_HEIGHT } from '../lib/todayBento';
 import { todayMatchupRing } from '../lib/todayView';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /**
  * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a

@@ -26,7 +26,7 @@ import {
   type SeatChip,
 } from '../lib/leagueRankingsView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /**
  * The League Rankings glass modules (twin of web-next components/RankingsGlass.tsx; every sentence and figure comes from the

@@ -11,6 +11,7 @@ import { TEAM_STANCE_OPTIONS, type TeamStance } from "@/lib/api";
 import type { DeadlineBanner } from "@/lib/gmPlanSnapshot";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { PageTitle } from "@/components/PageTitle";
+import { Icon } from "@/components/ui/Icon";
 
 export const GM_PLAN_TABS = [
   { label: "Overview", value: "overview", glyph: "overview" },
@@ -169,7 +170,7 @@ export function TeamSituationCard({
           </span>
           {tradeHubHref ? (
             <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
-              →
+              <Icon name="arrow-right" size="md" />
             </span>
           ) : null}
         </DeadlineLink>

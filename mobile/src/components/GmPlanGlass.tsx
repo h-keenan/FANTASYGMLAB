@@ -13,7 +13,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { PlanStep } from '../lib/gmPlanPlan';
 import { GM_PLAN_VIEW_COPY, capList, moreCountLabel, seeAllLabel, topOfLabel, type GmPlanHeroView } from '../lib/gmPlanView';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /**
  * The GM Plan glass modules (twin of web-next components/GmPlanGlass.tsx; every sentence and figure comes from the
