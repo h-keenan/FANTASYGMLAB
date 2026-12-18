@@ -1,0 +1,94 @@
+import React, { useEffect, useMemo } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+
+import AppText from './AppText';
+import { GLOW_STYLE_BY_INTENSITY } from './PlayerAvatar';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { glowLayers } from '../lib/avatarGlow';
+import type { InjuryChipView } from '../lib/injuryChip';
+import { useMotion } from '../lib/useMotion';
+import { radii, FS } from '../theme';
+
+/** The chip's halo: the prestige-glow technique (stacked faint layers, withRepeat opacity), gated by useMotion().ambient. Decorative only. */
+function ChipGlow({ color }: { color: string }) {
+  const { spread, peakOpacity, durationMs } = GLOW_STYLE_BY_INTENSITY.subtle;
+  const pulse = useSharedValue(0);
+  const { ambient } = useMotion();
+  useEffect(() => {
+    if (!ambient) {
+      pulse.value = 0.5;
+      return;
+    }
+    pulse.value = 0;
+    pulse.value = withRepeat(withTiming(1, { duration: durationMs, easing: Easing.inOut(Easing.ease) }), -1, true);
+  }, [pulse, durationMs, ambient]);
+  const animatedStyle = useAnimatedStyle(() => ({ opacity: 0.4 + pulse.value * 0.6 }));
+  const layers = glowLayers(spread * 1.6, peakOpacity);
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, animatedStyle]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {layers.map((layer) => (
+        <View
+          key={layer.spread}
+          style={{ position: 'absolute', left: -layer.spread, right: -layer.spread, top: -layer.spread, bottom: -layer.spread, borderRadius: radii.pill, backgroundColor: color, opacity: layer.opacity }}
+        />
+      ))}
+    </Animated.View>
+  );
+}
+
+/**
+ * The injury chip (twin of web-next components/InjuryChip.tsx; coridian_, 2026-12-18): a medical glyph plus short status
+ * text ("IR | ? wks", "Out", "Doubtful", "Questionable"). Red (colors.injury) for IR / PUP / Out / Doubtful, yellow
+ * (colors.injuryQuestionable) for Questionable. Red is allowed for THIS chip and its glyph only. With `onToggle` it is
+ * the one control that opens the injury panel (44pt target); without it, a static label.
+ */
+export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-chip' }: { chip: InjuryChipView; expanded?: boolean; onToggle?: () => void; testID?: string }) {
+  const { colors } = useThemeMode();
+  const color = chip.tone === 'danger' ? colors.injury : colors.injuryQuestionable;
+  const fill = chip.tone === 'danger' ? colors.injuryMuted : colors.injuryQuestionableMuted;
+  const face = useMemo(() => ({ backgroundColor: fill, borderColor: color }), [fill, color]);
+  const body = (
+    <View style={[styles.face, face]}>
+      <Ionicons name="medkit" size={14} color={color} />
+      <AppText style={[styles.text, { color }]} importantForAccessibility="no">{chip.text}</AppText>
+      {onToggle ? <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={12} color={color} /> : null}
+    </View>
+  );
+  const wrapped = (
+    <View style={styles.glowBox}>
+      {chip.pulse ? <ChipGlow color={colors.injuryGlow} /> : null}
+      {body}
+    </View>
+  );
+  if (!onToggle) {
+    return (
+      <View accessible accessibilityRole="image" accessibilityLabel={chip.ariaLabel} testID={testID}>
+        {wrapped}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onToggle}
+      accessibilityRole="button"
+      accessibilityLabel={chip.ariaLabel}
+      accessibilityHint={expanded ? 'Hides the injury details' : 'Shows the injury details'}
+      accessibilityState={{ expanded: expanded === true }}
+      hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+      style={styles.target}
+      testID={testID}
+    >
+      {wrapped}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  // 44pt minimum touch target around the 28pt pill.
+  target: { minHeight: 44, justifyContent: 'center' },
+  glowBox: { alignSelf: 'flex-start' },
+  face: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: radii.pill, borderWidth: 1 },
+  text: { fontSize: FS.caption, fontWeight: '800' },
+});

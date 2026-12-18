@@ -14,8 +14,11 @@ import ModelRadarChart from './ModelRadarChart';
 import PercentileExplorerSheet from './PercentileExplorerSheet';
 import PlayerHero from './PlayerHero';
 import PlayerLeagueActions from './PlayerLeagueActions';
-import { AvailabilityBlock, LatestNewsSection } from './PlayerQuickViewNews';
-import { DepthChartSection, InjuryHistorySection } from './PlayerDepthInjury';
+import { LatestNewsSection } from './PlayerQuickViewNews';
+import { DepthChartSection } from './PlayerDepthInjury';
+import InjuryChip from './InjuryChip';
+import InjuryPanel from './InjuryPanel';
+import { injuryChipView, injuryPanelView } from '../lib/injuryChip';
 import type { DepthChartData } from '../lib/playerDepthInjury';
 import { useTabs } from './Tabs';
 import { pqvBioForContext, pqvRealWorld } from '../lib/pqvContext';
@@ -270,6 +273,17 @@ export default function PlayerQuickViewSheet({
   // the chip (with a clean label) until it arrives.
   const availability = realWorld.showAvailability ? (resolved?.availability ?? null) : null;
   const injury = availability ? null : cleanInjuryLabel(player.injury_status);
+  // ONE injury chip beside the name (red / yellow) that opens ONE panel (replaces the availability block and the Injury history card).
+  const [injuryOpen, setInjuryOpen] = useState(false);
+  const chip = injuryChipView({
+    status: availability?.status ?? player.injury_status,
+    bodyPart: availability?.body_part ?? injuryRecord?.current?.body_part,
+    expectedReturn: injuryRecord?.ok ? injuryRecord.current_season_snapshots?.expected_return : null,
+  });
+  const injuryPanel =
+    chip && !isSim && remote
+      ? injuryPanelView({ chip, bodyPart: availability?.body_part, report: availability?.report, record: injuryRecord, news: newsQuery.data?.injury_item ?? null })
+      : null;
   const target = fullProfileTarget(request, fallback);
   // League-less opens (News) borrow the last-used league for the trade
   // shortcuts too, same as Full Profile; none known means no actions.
@@ -342,7 +356,7 @@ export default function PlayerQuickViewSheet({
   const subRatings = model ? playerSubRatings(model) : [];
   const hasSubRatings = subRatings.some((item) => item.rating != null);
   const headerTags = request.tags ?? [];
-  const showSignals = !!scoped.opportunityLabel || !!injury || headerTags.length > 0;
+  const showSignals = !!scoped.opportunityLabel || (!!injury && !chip) || headerTags.length > 0;
 
   // Peek sheet (coridian_ pick 1b): opens at half height, drag the grip up (or tap it) for full; pills never move it.
   const [snap, setSnapRaw] = useState<SheetSnap>('peek');
@@ -368,8 +382,6 @@ export default function PlayerQuickViewSheet({
       render: () => (
         <>
           {sim?.overview ?? null}
-          {availability ? <AvailabilityBlock availability={availability} injuryItem={newsQuery.data?.injury_item ?? null} newsLoading={newsLoading} /> : null}
-          {!isSim && detail && remote && realWorld.showInjuryHistory ? <InjuryHistorySection record={injuryRecord} /> : null}
           {isSim && realWorld.showDepthChart && sim?.depthChart !== undefined ? <DepthChartSection chart={sim.depthChart} idPrefix="simpqv" /> : null}
           {!isSim && detail && remote && realWorld.showDepthChart ? <DepthChartSection chart={depthChart} /> : null}
           {detail && remote && realWorld.showNews ? (
@@ -377,7 +389,7 @@ export default function PlayerQuickViewSheet({
               items={newsQuery.data ? newsQuery.data.items : null}
               loading={newsLoading}
               onSeeAll={openPlayerNews}
-              hideItem={availability ? newsQuery.data?.injury_item ?? null : null}
+              hideItem={injuryPanel ? newsQuery.data?.injury_item ?? null : null}
             />
           ) : null}
           {bodyGate ?? (
@@ -531,6 +543,7 @@ export default function PlayerQuickViewSheet({
               byeWeek={realWorld.showBye ? (resolved?.bye_week ?? null) : null}
               onByeThisWeek={realWorld.showBye ? (resolved?.on_bye_this_week ?? false) : false}
               unavailable={availability?.unavailable ?? false}
+              nameAccessory={chip ? <InjuryChip chip={chip} expanded={injuryOpen} onToggle={injuryPanel ? () => setInjuryOpen((open) => !open) : undefined} /> : null}
               rookie={rookieBadge(bio)}
               overallRating={overallRating}
               ringColor={overallRating != null ? overallRatingColor(overallRating, colors) : colors.accent}
@@ -550,6 +563,7 @@ export default function PlayerQuickViewSheet({
                 ) : null
               }
             >
+              {injuryPanel ? <InjuryPanel view={injuryPanel} open={injuryOpen} /> : null}
               {ranks || (realWorld.showDepthChartNote && model?.depth_chart_note) ? (
                 <View style={styles.footnote}>
                   {ranks ? <AppText style={styles.rankLine}>{ranks}</AppText> : null}
@@ -575,7 +589,7 @@ export default function PlayerQuickViewSheet({
                         ),
                       )}
                     </>
-                  ) : injury ? (
+                  ) : injury && !chip ? (
                     badgeFromInjury(injury) ? (
                       <PlayerBadges badges={[{ kind: badgeFromInjury(injury)!, detail: injury }]} showDetail onLegend={() => setLegendOpen(true)} />
                     ) : (

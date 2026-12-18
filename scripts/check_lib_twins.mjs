@@ -57,6 +57,7 @@ export const IDENTICAL = [
   "simArcView.ts",
   "compactModule.ts",
   "playerDepthInjury.ts",
+  "injuryChip.ts",
   "playerTap.ts",
   "playerPage.ts",
   "swipeTabs.ts",

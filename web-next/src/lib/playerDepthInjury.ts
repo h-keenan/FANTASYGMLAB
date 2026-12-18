@@ -63,6 +63,26 @@ export interface CurrentInjury {
   line: string;
 }
 
+export interface InjurySnapshotWeek {
+  week: number;
+  status: string;
+  body_part: string | null;
+  /** "nflverse", "snapshot" or "nflverse+snapshot". */
+  source?: string;
+}
+
+/** The current season counted from the official reports AND FantasyDesk's own twice-weekly status snapshots (PR #2392). */
+export interface InjurySeasonSnapshots {
+  missed_weeks: InjurySnapshotWeek[];
+  games_missed: number;
+  /** Weeks we hold a snapshot for. */
+  covered_weeks: number[];
+  /** Weeks with no snapshot: unknown, never healthy. */
+  unknown_weeks: number[];
+  /** Always null today: no source carries a return date. */
+  expected_return: string | null;
+}
+
 export interface InjuryRecordData {
   ok: boolean;
   player_id?: string;
@@ -70,6 +90,8 @@ export interface InjuryRecordData {
   current_season?: number;
   /** False when the current season's official reports hold no row for him while he is out (IR players drop off them), so a 0 would be a guess. */
   current_season_tracked?: boolean;
+  /** Optional (absent on an older server or when no snapshots exist for the season). */
+  current_season_snapshots?: InjurySeasonSnapshots;
   current: CurrentInjury | null;
   seasons: InjurySeason[];
   career_games_missed: number;

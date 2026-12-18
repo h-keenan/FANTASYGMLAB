@@ -63,6 +63,7 @@ export default function PlayerHero({
   byeWeek = null,
   onByeThisWeek = false,
   unavailable = false,
+  nameAccessory = null,
   rookie = null,
   positionRank,
   overallRank,
@@ -120,6 +121,8 @@ export default function PlayerHero({
   onByeThisWeek?: boolean;
   /** Out/IR/doubtful: the bye stays secondary (pill only). */
   unavailable?: boolean;
+  /** Beside the name (the injury chip). */
+  nameAccessory?: React.ReactNode;
   /** ROOKIE badge from rookieBadge(bio); null for everyone else. */
   rookie?: { label: string; detail: string | null } | null;
   /** Big positional / overall rank line under the chips ("WR4  #12 overall"). */
@@ -188,6 +191,7 @@ export default function PlayerHero({
           <View style={styles.nameRow}>
             <PlayerName name={name} short style={styles.name} />
             {info}
+            {nameAccessory}
           </View>
           <View style={styles.metaRow}>
             <PositionBadge position={position} size="md" />
@@ -363,7 +367,7 @@ function createStyles(colors: ThemeColors) {
     archetypeText: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     peekSummary: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     infoCol: { flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.xs },
-    nameRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch' },
+    nameRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: spacing.sm },
     name: { flexShrink: 1, fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 32, letterSpacing: -0.3 },
     rookieLine: { fontSize: FS.label, color: colors.textSecondary },
     metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
