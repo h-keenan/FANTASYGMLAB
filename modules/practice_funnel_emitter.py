@@ -54,4 +54,3 @@ def _spawn(*args: Any) -> None:
         la._spawn_background(lambda: _emit(*args))
     except Exception:
         _log.warning("sim funnel event could not be scheduled", exc_info=True)
-
