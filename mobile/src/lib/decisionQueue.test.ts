@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildDecisionQueue, seeAllLabel, waiverCutFor, waiverLeadId, type DecisionInput, type DecisionItem } from './decisionQueue.ts';
+import { buildDecisionQueue, clockFromHours, decisionScore, seeAllLabel, waiverCutFor, waiverLeadId, type DecisionInput, type DecisionItem } from './decisionQueue.ts';
 import { buildTodayOverview } from './todayOverview.ts';
 
 const mon = new Date(2026, 10, 9, 12);
@@ -80,4 +80,16 @@ test('waiver add is stable across dashboard passes (waiver_opportunity vs top_pr
   const first = waiverStatus([item({ ...mck, category: 'top_priority' })]);
   assert.equal(first, 'Add Tanner McKee');
   assert.equal(waiverStatus([tradeItem, item({ ...mck, category: 'waiver_opportunity' })]), first);
+});
+
+test('ranking is a weighted score: a strong waiver on waiver day beats a small lineup nudge; a soon lock beats a same-size waiver', () => {
+  const tue = new Date(2026, 10, 10, 12);
+  const wire = item({ headline: 'Claim Q', destination: 'waivers', route_player_id: 'a', route_player_name: 'Q Ismail', route_player_score: 70 });
+  const nudge = { start: p('s', 'Sub'), over: p('o', 'Out Guy'), over_reason: 'bye_week' as const, gain: 1, locked: false };
+  assert.equal(buildDecisionQueue(base({ now: tue, moves: [nudge], items: [wire] })).next?.kind, 'waiver');
+  const big = { ...nudge, gain: 4 };
+  const mild = item({ headline: 'Claim Q', destination: 'waivers', route_player_id: 'a', route_player_name: 'Q Ismail', route_player_score: 40 });
+  assert.equal(buildDecisionQueue(base({ now: mon, moves: [big], items: [mild], lockAtMs: mon.getTime() + 2 * 3_600_000 })).next?.kind, 'lineup');
+  assert.equal(decisionScore({ clock: 100, size: 100, permanence: 100, doable: 100 }), 100);
+  assert.equal(clockFromHours(30, 0), 60);
 });
