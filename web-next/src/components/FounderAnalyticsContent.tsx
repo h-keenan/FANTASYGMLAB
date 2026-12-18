@@ -345,6 +345,57 @@ export function FounderAnalyticsContent({
         </section>
       ) : null}
 
+      {data.practice_season_funnel ? (
+        <section className="flex flex-col gap-2" data-testid="practice-funnel">
+          {sectionLabel("Practice season funnel")}
+          {data.practice_season_funnel.has_data ? (
+            <>
+              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+                {data.practice_season_funnel.window_users.toLocaleString()} people started a practice season in this
+                window. Connecting a real league only counts after the start.
+              </p>
+              {[
+                { key: "all", label: "Everyone", steps: data.practice_season_funnel.steps },
+                ...Object.entries(data.practice_season_funnel.split).map(([key, part]) => ({
+                  key,
+                  label: `${part.label} (${part.users.toLocaleString()})`,
+                  steps: part.steps,
+                })),
+              ].map((group) => (
+                <div key={group.key} className="flex flex-col gap-1" data-testid={`practice-funnel-${group.key}`}>
+                  <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+                    {group.label}
+                  </span>
+                  <div className="glass-surface flex flex-col">
+                    {group.steps.map((row, index) => (
+                      <div
+                        key={row.step}
+                        className="flex items-center justify-between gap-3 px-3 py-2"
+                        style={
+                          index > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined
+                        }
+                      >
+                        <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                          {row.label}
+                        </span>
+                        <span className="text-xs text-right" style={{ color: "var(--color-text-muted)" }}>
+                          {row.users.toLocaleString()} users
+                          {row.from_previous_pct !== null ? ` · ${row.from_previous_pct}% of previous` : ""}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              No data yet. {data.practice_season_funnel.note}
+            </p>
+          )}
+        </section>
+      ) : null}
+
       {data.espn_import_outcomes && data.espn_import_outcomes.total_failed > 0 ? (
         <section className="flex flex-col gap-2" data-testid="espn-import-outcomes">
           {sectionLabel("ESPN import outcomes")}

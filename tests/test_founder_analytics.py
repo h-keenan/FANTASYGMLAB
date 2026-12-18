@@ -446,3 +446,61 @@ def test_beginner_path_stitches_anon_to_account_and_zero_prev_has_no_pct():
 def test_build_report_includes_beginner_path(tmp_path):
     report = founder_analytics.build_report(path=tmp_path / "none.jsonl")
     assert report["beginner_path"]["has_data"] is False
+
+
+def _pf(user, ts, feature="sim_game", action="started", event="feature_use", **props):
+    return {"event": event, "anon_id": user, "ts": ts, "props": {"feature": feature, "action": action, **props}}
+
+
+def test_practice_funnel_empty_has_no_zeros():
+    for rows in ([], [{"event": "league_import_completed", "anon_id": "a", "ts": 1, "props": {}}]):
+        out = founder_analytics._practice_season_funnel(rows)
+        assert out["has_data"] is False and out["steps"] == [] and out["split"] == {} and out["note"]
+
+
+def test_practice_funnel_partial_conversion_and_split():
+    rows = [
+        _pf("a", 10, source_surface="onboarding_practice"),
+        _pf("a", 11, action="week_advanced", week=1),
+        _pf("a", 12, action="season_finished", week=17),
+        {"event": "league_import_completed", "anon_id": "a", "ts": 20, "props": {}},
+        _pf("b", 10, source_surface="hub"),
+        _pf("b", 11, action="week_advanced", week=1),
+        _pf("c", 10),
+        # d connected a league BEFORE starting a sim: not a "joined after" conversion
+        {"event": "league_import_completed", "anon_id": "d", "ts": 5, "props": {}},
+        _pf("d", 10, source_surface="quickstart_link"),
+    ]
+    out = founder_analytics._practice_season_funnel(rows)
+    by = {s["step"]: s for s in out["steps"]}
+    assert out["window_users"] == 4
+    assert [by[k]["users"] for k in ("started", "first_week_played", "finished", "joined_real_league")] == [4, 2, 1, 1]
+    assert by["first_week_played"]["from_previous_pct"] == 50.0
+    assert by["joined_real_league"]["from_started_pct"] == 25.0
+    sh = {s["step"]: s["users"] for s in out["split"]["start_here"]["steps"]}
+    assert out["split"]["start_here"]["users"] == 2 and sh["started"] == 2 and sh["finished"] == 1
+    assert out["split"]["other"]["users"] == 2
+
+
+def test_practice_funnel_divide_by_zero_is_none_and_missing_start_is_inferred():
+    rows = [_pf("a", 10, action="week_advanced", week=2)]
+    out = founder_analytics._practice_season_funnel(rows)
+    by = {s["step"]: s for s in out["steps"]}
+    assert by["started"]["users"] == 1 and by["finished"]["users"] == 0
+    assert by["joined_real_league"]["from_previous_pct"] is None
+    other_empty = out["split"]["start_here"]["steps"]
+    assert all(s["users"] == 0 and s["from_previous_pct"] is None and s["from_started_pct"] is None for s in other_empty)
+
+
+def test_practice_funnel_stitches_anon_to_account_and_is_in_report(tmp_path):
+    rows = [
+        {"event": "feature_use", "anon_id": "x", "ts": 10, "props": {"feature": "sim_game", "action": "started"}},
+        {"event": "feature_use", "anon_id": "x", "user_key": "acct_1", "ts": 11,
+         "props": {"feature": "sim_game", "action": "week_advanced", "week": 1}},
+    ]
+    out = founder_analytics._practice_season_funnel(rows)
+    assert out["window_users"] == 1
+    path = tmp_path / "a.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    report = founder_analytics.build_report(window_key="all", path=path, now=20.0)
+    assert report["practice_season_funnel"]["has_data"] is True

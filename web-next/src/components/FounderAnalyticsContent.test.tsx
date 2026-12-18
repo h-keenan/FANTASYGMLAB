@@ -164,4 +164,40 @@ describe("FounderAnalyticsContent", () => {
     expect(screen.getByTestId("beginner-path")).toHaveTextContent("Practice season started");
     expect(screen.getByTestId("beginner-path")).toHaveTextContent("3 users · 50% of previous · reached 5");
   });
+  it("shows the practice season funnel with the Start here split, and an honest empty state", () => {
+    const step = (step: string, label: string, users: number, pct: number | null) => ({
+      step, label, users, from_previous_pct: pct, from_started_pct: null,
+    });
+    const { rerender } = render(
+      <FounderAnalyticsContent
+        data={report({ practice_season_funnel: { has_data: false, window_users: 0, steps: [], split: {}, note: "None yet." } })}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("practice-funnel")).toHaveTextContent("No data yet. None yet.");
+    rerender(
+      <FounderAnalyticsContent
+        data={report({
+          practice_season_funnel: {
+            has_data: true,
+            window_users: 4,
+            note: null,
+            steps: [step("started", "Started a practice season", 4, null), step("first_week_played", "Played the first week", 2, 50)],
+            split: {
+              start_here: {
+                label: "Beginner Start here path",
+                users: 2,
+                steps: [step("started", "Started a practice season", 2, null), step("first_week_played", "Played the first week", 1, 50)],
+              },
+            },
+          },
+        })}
+        windowKey="7d"
+        onWindowChange={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId("practice-funnel-all")).toHaveTextContent("2 users · 50% of previous");
+    expect(screen.getByTestId("practice-funnel-start_here")).toHaveTextContent("Beginner Start here path (2)");
+  });
 });

@@ -22,6 +22,8 @@ import {
   funnelRows,
   beginnerPathRows,
   beginnerPathSummary,
+  practiceFunnelRows,
+  practiceFunnelSummary,
   funnelSummary,
   isFounderSession,
   moduleRows,
@@ -94,6 +96,7 @@ export default function FounderAnalyticsScreen() {
     const storageColor = storage.durable ? colors.success : colors.premium;
     const funnel = funnelSummary(report);
     const beginnerSummary = beginnerPathSummary(report);
+    const practiceSummary = practiceFunnelSummary(report);
     const platforms = platformLine(report);
     const features = featureUseRows(report);
     body = (
@@ -150,6 +153,14 @@ export default function FounderAnalyticsScreen() {
             <SectionHeading title="Beginner path" />
             <AppText style={styles.muted}>{beginnerSummary}</AppText>
             {rows(beginnerPathRows(report), '')}
+          </>
+        ) : null}
+
+        {practiceSummary ? (
+          <>
+            <SectionHeading title="Practice season funnel" />
+            <AppText style={styles.muted}>{practiceSummary}</AppText>
+            {rows(practiceFunnelRows(report), '')}
           </>
         ) : null}
 
