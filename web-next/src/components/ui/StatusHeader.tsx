@@ -178,6 +178,7 @@ export function StatusHeader({
   onAction,
   actionLoading = false,
   testId = "status-header",
+  headerChips = true,
   children,
 }: {
   model: StatusHeaderModel;
@@ -192,12 +193,14 @@ export function StatusHeader({
   onAction?: (actionKey: string) => void;
   actionLoading?: boolean;
   testId?: string;
+  /** Publish the ring and mini stats to the app header ribbon (default). A page whose body already shows those numbers (the weekly recap) turns it off so they appear once. */
+  headerChips?: boolean;
   /** CompactModules that follow the header (the "optional CompactModules" of the stack). */
   children?: ReactNode;
 }) {
   const model = statusHeaderModel(raw);
   // The header's context ribbon (UI pass 7): the same glanceable facts, one tap away from the top of the page on every scroll position.
-  useHeaderContext(chipsFromStatus(model));
+  useHeaderContext(headerChips ? chipsFromStatus(model) : []);
   const top = (
     <>
       {lead}

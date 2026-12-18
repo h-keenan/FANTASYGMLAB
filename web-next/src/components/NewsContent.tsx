@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { PageControlsRow } from "@/components/ui/PageControls";
 import { LargeTitle } from "@/components/ui/TitleKit";
 import { FilterSheet } from "@/components/ui/FilterSheet";
 import { NEWS_FILTERS, type NewsFilterKey } from "@/lib/newsDigest";
@@ -303,7 +302,7 @@ export function NewsContent({
 
   return (
     <main className="page-shell">
-      <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName && tab === "nfl"} />
+      <PageTitle page={playerName ? `News: ${playerName}` : "News"} hideHeading={!playerName} />
       {playerName ? (
         <header className="flex flex-col gap-1">
           <p className="text-sm font-bold">News: {playerName}</p>
@@ -311,19 +310,14 @@ export function NewsContent({
             All news
           </a>
         </header>
-      ) : tab === "league" ? (
-        // My league: the page's one control row (the switch plus the recap's own view and week selects) so the first module stays within the 110px budget.
-        <PageControlsRow testId="news-controls">
-          <div className="w-[10.5rem] shrink-0">{section}</div>
-        </PageControlsRow>
       ) : (
-        // NFL: ONE header row (title and the NFL / My league switch) so the first module starts within the 110px budget at 390px.
+        // The same header row on both tabs (title left, NFL / My league switch right), so the switch never changes place when the tab does.
         // The News type select sits with the feed (components/NewsDigest.tsx), under the roster strip.
         <header className="flex items-center gap-3" data-testid="news-controls">
           <div className="min-w-0 flex-1">
             <LargeTitle>{NEWS_COPY.title}</LargeTitle>
           </div>
-          <div className="w-[10.5rem] shrink-0">{section}</div>
+          <div className="w-[13rem] shrink-0">{section}</div>
         </header>
       )}
 

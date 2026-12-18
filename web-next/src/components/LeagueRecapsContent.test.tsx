@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { LeagueRecapsContent } from "./LeagueRecapsContent";
@@ -225,9 +225,13 @@ describe("LeagueRecapsContent", () => {
     expect(screen.queryByLabelText("More weeks")).not.toBeInTheDocument();
     // One compact module per kind of story.
     for (const key of ["scoring", "matchups", "waivers", "trades"]) expect(screen.getByTestId(`recap-section-${key}`)).toBeInTheDocument();
-    // The scoring module is open and shows the leader with points.
+    // The scoring module is open; the numbers live once in the hero tiles, and the league is named above the card.
     expect(screen.getByText("Highest team score")).toBeInTheDocument();
-    expect(screen.getByTestId("recap-leader")).toHaveTextContent("Scoring leader");
+    expect(screen.queryByTestId("recap-leader")).not.toBeInTheDocument();
+    cleanup();
+    render(<LeagueRecapsContent embedded leagueId="league-1" leagueName="Dynasty Overlords" initialRecap={BASE_RECAP} />);
+    expect(screen.getByTestId("recap-league-name")).toHaveTextContent("Dynasty Overlords");
+    expect(screen.getByTestId("league-memory-controls")).toContainElement(screen.getByRole("tablist", { name: "League memory view" }));
     // Collapsed modules still say something (a summary line), they are not empty headers.
     expect(within(screen.getByTestId("recap-section-waivers")).getByTestId("compact-summary").textContent?.length).toBeGreaterThan(8);
   });

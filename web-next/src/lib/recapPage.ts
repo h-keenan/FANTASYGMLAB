@@ -81,10 +81,7 @@ export interface RecapHero {
   kicker: string;
   headline: string;
   context: string | null;
-  ring: { pct: null; center: string; label: string; tone: "accent" };
   stats: RecapHeroStat[];
-  /** The week's scoring leader (the one champion highlight), when the week has one. */
-  leader: { team: string; rosterId: string; points: string } | null;
 }
 
 export interface RecapPage {
@@ -140,13 +137,13 @@ function storyLine(story: RecapStoryInput): string {
   const metric = recapMetric(story);
   switch (story.story_type) {
     case "performance":
-      return `Top ${metric} ${story.primary_team}`;
+      return `Top ${story.primary_team}`;
     case "performance_low":
-      return `Low ${metric} ${story.primary_team}`;
+      return `Low ${story.primary_team}`;
     case "matchup":
-      return `Biggest margin ${metric}`;
+      return `Biggest win: ${story.primary_team} over ${story.secondary_team}`;
     case "matchup_close":
-      return `Closest ${metric}`;
+      return `Closest: ${story.primary_team} over ${story.secondary_team}`;
     case "waiver":
       return `${metric} ${story.players[0] ?? story.primary_team}`.trim();
     case "waiver_low":
@@ -212,7 +209,7 @@ export function buildRecapPage(recap: RecapInput, myRosterId: string = ""): Reca
   const bigStory = find(stories, "matchup");
   const stats: RecapHeroStat[] = [];
   if (leaderStory && recapMetric(leaderStory)) stats.push({ key: "top", label: "Top score", value: recapMetric(leaderStory), tone: "success" });
-  if (lowStory && recapMetric(lowStory)) stats.push({ key: "low", label: "Low score", value: recapMetric(lowStory), tone: "danger" });
+  if (lowStory && recapMetric(lowStory)) stats.push({ key: "low", label: "Low score", value: recapMetric(lowStory), tone: "muted" });
   const margin = closeStory ?? bigStory;
   if (margin && recapMetric(margin)) stats.push({ key: "margin", label: closeStory ? "Closest game" : "Top margin", value: recapMetric(margin) });
   const headline = leaderStory && recapMetric(leaderStory) ? `${leaderStory.primary_team} led the week with ${recapMetric(leaderStory)}` : recap.headline;
@@ -220,9 +217,7 @@ export function buildRecapPage(recap: RecapInput, myRosterId: string = ""): Reca
     kicker: `Week ${recap.week} recap`,
     headline,
     context: recapYourLine(stories, myRosterId),
-    ring: { pct: null, center: `W${recap.week}`, label: `Week ${recap.week}`, tone: "accent" },
     stats: stats.slice(0, 3),
-    leader: leaderStory && recapMetric(leaderStory) ? { team: leaderStory.primary_team, rosterId: leaderStory.primary_roster_id, points: recapMetric(leaderStory) } : null,
   };
   const sections: RecapSection[] = [];
   for (const key of SECTION_ORDER) {

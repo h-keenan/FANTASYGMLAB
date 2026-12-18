@@ -207,7 +207,16 @@ export default function LeagueRecapPanel({
 
   const chips = recapWeekChips(maxCompletedWeek);
   const activeWeek = String(selectedWeek ?? recap?.week ?? maxCompletedWeek);
-  const weekStrip = controlRow(<WeekSelect weeks={chips.map((c) => Number(c.value))} value={Number(activeWeek)} onChange={setSelectedWeek} />);
+  // Tabs on their own row (never squeezed by the week select); which league and which week share the line under them.
+  const weekStrip = (
+    <>
+      {controlRow()}
+      <View style={styles.leagueLine} testID="recap-league-line">
+        <AppText style={styles.leagueName} testID="recap-league-name">{leagueName}</AppText>
+        <WeekSelect weeks={chips.map((c) => Number(c.value))} value={Number(activeWeek)} onChange={setSelectedWeek} />
+      </View>
+    </>
+  );
 
   if (notReady || !recap) {
     return (
@@ -273,14 +282,13 @@ function RecapBody({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const page = buildRecapPage(recap, myRosterId);
-  const leader = page.hero.leader;
   return (
     <StatusHeader
       model={{
         kicker: page.hero.kicker,
         headline: page.hero.headline,
         context: page.hero.context,
-        ring: page.hero.ring,
+        ring: null,
         stats: page.hero.stats,
         attention: [],
         primary: recap.incomplete ? null : { label: 'Share recap', actionKey: 'share' },
@@ -288,20 +296,6 @@ function RecapBody({
       onAction={() => onShare()}
       testID="recap-status-header"
     >
-      {leader ? (
-        <View style={styles.leaderStrip} testID="recap-leader">
-          <TeamRow
-            name={leader.team}
-            rosterId={leader.rosterId}
-            avatarId={rosterMap[leader.rosterId]?.avatarId}
-            mine={Boolean(myRosterId) && leader.rosterId === myRosterId}
-            gold
-            sub="Scoring leader"
-            trailing={leader.points}
-            openTeam={openTeam}
-          />
-        </View>
-      ) : null}
       {recap.incomplete || page.sections.length === 0 ? (
         <AppText style={styles.muted}>{recap.empty_reason || 'Not enough historical data for a recap this week.'}</AppText>
       ) : (
@@ -402,14 +396,14 @@ function tradeSides(story: RecapStory): { team_name: string; roster_id: string; 
   ].filter((s) => s.team_name);
 }
 
-function StoryFrame({ story, children }: { story: RecapStory; children: React.ReactNode }) {
+function StoryFrame({ story, children, hideSummary = false }: { story: RecapStory; children: React.ReactNode; hideSummary?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.story} testID="recap-story">
       <AppText style={styles.storyTitle}>{story.title}</AppText>
       {children}
-      {story.summary ? <AppText style={styles.summary}>{story.summary}</AppText> : null}
+      {story.summary && !hideSummary ? <AppText style={styles.summary}>{story.summary}</AppText> : null}
       {story.editorial_label ? <Chip>{story.editorial_label}</Chip> : null}
     </View>
   );
@@ -528,12 +522,14 @@ function StoryBody({
   const metric = recapMetric(story);
   const isPoints = story.story_type.startsWith('performance');
   return (
-    <StoryFrame story={story}>
+    // Points stories: the hero tiles already carry the number and the sentence only restates it, so the card adds the team, crest and a way into their profile.
+    <StoryFrame story={story} hideSummary={isPoints}>
       <TeamRow
         name={story.primary_team}
         rosterId={story.primary_roster_id}
         avatarId={avatar(story.primary_roster_id)}
         mine={mine(story.primary_roster_id)}
+        gold={story.story_type === 'performance'}
         openTeam={openTeam}
         sub={isPoints ? 'Points' : story.metric_label || undefined}
         trailing={metric || undefined}
@@ -556,7 +552,8 @@ function createStyles(colors: ThemeColors) {
     content: { gap: spacing.md },
     stack: { gap: spacing.sm },
     muted: { fontSize: FS.bodySm, color: colors.textTertiary },
-    leaderStrip: { backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.md, paddingHorizontal: spacing.md, minHeight: 44 },
+    leagueLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
+    leagueName: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     teamRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     teamMain: { flex: 1, minWidth: 0 },
     teamNameLine: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
