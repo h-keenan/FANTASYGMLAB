@@ -214,7 +214,7 @@ def decide(
         (t for t in (_as_utc((r or {}).get("at")) for r in records.values() if isinstance(r, Mapping)) if t is not None),
         default=None,
     )
-    if moment != MOMENT_MIDSEASON and latest is not None and now - latest < timedelta(days=RATE_LIMIT_DAYS):
+    if latest is not None and now - latest < timedelta(days=RATE_LIMIT_DAYS):
         return Decision(False, moment, key, REASON_RATE_LIMITED)
     return Decision(True, moment, key, "")
 

@@ -114,7 +114,9 @@ def test_answering_records_it_without_clobbering_other_settings_and_ends_the_pro
                                             _rows([{"stance": "competing"}])]):
         with patch("requests.post", return_value=Mock(status_code=200)) as post:
             res = client.post(URL, json={"moment_key": "2026:midseason", "action": "dismissed"}, headers=AUTH)
-    assert res.status_code == 200 and res.json() == {"ok": True, "show": False, "reason": "already_handled"}
+    body = res.json()
+    assert body.pop("calendar")["handled"] == ["2026:midseason"]
+    assert res.status_code == 200 and body == {"ok": True, "show": False, "reason": "already_handled"}
     saved = post.call_args.kwargs["json"]["settings"]
     assert saved["ui_density"] == "compact" and saved["notification_prefs"] == {"weekly_cap": 2}
     record = saved["direction_checkin"]["abc"]["2026:midseason"]

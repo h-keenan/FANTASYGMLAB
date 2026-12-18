@@ -96,9 +96,7 @@ def test_midseason_asks_the_three_choice_question_with_or_without_a_stance(stanc
     assert d.show is True and d.moment == "midseason" and d.moment_key == "2026:midseason"
 
 
-def test_midseason_is_not_blocked_by_a_recent_answer_but_still_once_per_season():
-    recent = {"2026:season_start": {"at": (NOW - timedelta(days=2)).isoformat(), "action": "kept"}}
-    assert decide(8, handled=recent).show is True
+def test_midseason_stays_once_per_season():
     assert decide(8, handled={"2026:midseason": {"at": NOW.isoformat(), "action": "dismissed"}}).reason == "already_handled"
     assert decide(8, handled={"2025:midseason": {"at": "2025-10-20T00:00:00+00:00", "action": "kept"}}).show is True
 
