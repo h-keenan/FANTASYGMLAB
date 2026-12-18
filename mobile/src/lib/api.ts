@@ -1169,6 +1169,12 @@ export interface MatchupPositionEdge {
   my_count: number;
   opponent_count: number;
   unmodeled: number;
+  /** False when the two teams are not compared like for like; older servers omit it. */
+  matched?: boolean;
+  /** "fixed" for a single-position slot comparison, "flex" for the combined flex block (position "FLEX"). */
+  slot_group?: "fixed" | "flex";
+  /** On the flex block: each position's starter count on both sides inside it. */
+  flex_mix?: Array<{ position: string; my_count: number; opponent_count: number }>;
 }
 
 export interface MatchupMovePlayer {

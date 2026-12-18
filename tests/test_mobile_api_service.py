@@ -13939,6 +13939,9 @@ def test_matchup_position_edges_sum_each_positions_expected_points(monkeypatch):
         body = client.get("/v1/leagues/abc/matchup", headers={"Authorization": "Bearer good-token"}).json()
 
     edges = {edge["position"]: edge for edge in body["position_edges"]["actual"]}
+    # Updated deliberately for slot-based edges: the same keys, plus the
+    # additive `matched` / `slot_group` fields. An empty fixed slot on one
+    # side is a real zero, so TE stays a matched +10.
     assert edges["TE"] == {
         "position": "TE",
         "my_points": 10.0,
@@ -13947,6 +13950,8 @@ def test_matchup_position_edges_sum_each_positions_expected_points(monkeypatch):
         "my_count": 1,
         "opponent_count": 0,
         "unmodeled": 0,
+        "matched": True,
+        "slot_group": "fixed",
     }
     assert edges["QB"]["edge"] == 0.0
     assert edges["WR"]["my_points"] == 30.0
@@ -13954,6 +13959,82 @@ def test_matchup_position_edges_sum_each_positions_expected_points(monkeypatch):
     assert body["position_edges"]["actual"][0]["position"] == "TE"
     assert body["position_edges"]["suggested"]
     assert body["opponent"]["real_empty_slots"] == ["TE"]
+
+
+def _slot_position_edges(mine, theirs):
+    from services import mobile_api_service
+
+    return mobile_api_service._position_edges(mine, theirs)
+
+
+def _edge_starter(position, points, slot=None):
+    starter = {"position": position, "projection": {"status": "ok", "point_estimate": points, "low": points - 3, "high": points + 3}}
+    if slot is not None:
+        starter["slot"] = slot
+    return starter
+
+
+def test_position_edges_do_not_call_a_position_a_problem_when_starter_counts_differ():
+    """Screenshot case: RB 4 v 2 and WR 3 v 5 with no slot labels. Unequal
+    positions fold into one FLEX block; only QB/TE/K are like for like."""
+
+    mine = (
+        [_edge_starter("QB", 20), _edge_starter("TE", 8), _edge_starter("K", 7)]
+        + [_edge_starter("RB", 12) for _ in range(4)]
+        + [_edge_starter("WR", 9) for _ in range(3)]
+    )
+    theirs = (
+        [_edge_starter("QB", 18), _edge_starter("TE", 8), _edge_starter("K", 7)]
+        + [_edge_starter("RB", 12) for _ in range(2)]
+        + [_edge_starter("WR", 12) for _ in range(5)]
+    )
+    edges = {e["position"]: e for e in _slot_position_edges(mine, theirs)}
+    assert set(edges) == {"QB", "TE", "K", "FLEX"}
+    assert "RB" not in edges and "WR" not in edges
+    flex = edges["FLEX"]
+    assert flex["slot_group"] == "flex" and flex["matched"] is True
+    assert (flex["my_count"], flex["opponent_count"]) == (7, 7)
+    assert flex["edge"] == round((4 * 12 + 3 * 9) - (2 * 12 + 5 * 12), 1)
+    assert {m["position"]: (m["my_count"], m["opponent_count"]) for m in flex["flex_mix"]} == {"RB": (4, 2), "WR": (3, 5)}
+    assert edges["QB"]["slot_group"] == "fixed" and edges["QB"]["edge"] == 2.0
+
+
+def test_position_edges_equal_counts_stay_per_position():
+    mine = [_edge_starter("RB", 10), _edge_starter("RB", 10), _edge_starter("WR", 8)]
+    theirs = [_edge_starter("RB", 9), _edge_starter("RB", 9), _edge_starter("WR", 9)]
+    edges = {e["position"]: e for e in _slot_position_edges(mine, theirs)}
+    assert set(edges) == {"RB", "WR"}
+    assert edges["RB"]["edge"] == 2.0 and edges["WR"]["edge"] == -1.0
+    assert all(e["matched"] and e["slot_group"] == "fixed" for e in edges.values())
+
+
+def test_position_edges_group_by_lineup_slot_not_by_who_fills_a_flex_slot():
+    """Both teams start RB, RB, WR, FLEX; one flexes an RB, the other a WR.
+    RB and WR stay like for like and the flex players form one block."""
+
+    mine = [
+        _edge_starter("RB", 10, "RB"), _edge_starter("RB", 10, "RB"), _edge_starter("WR", 8, "WR"),
+        _edge_starter("RB", 7, "FLEX"),
+    ]
+    theirs = [
+        _edge_starter("RB", 10, "RB"), _edge_starter("RB", 10, "RB"), _edge_starter("WR", 8, "WR"),
+        _edge_starter("WR", 11, "FLEX"),
+    ]
+    edges = {e["position"]: e for e in _slot_position_edges(mine, theirs)}
+    assert set(edges) == {"RB", "WR", "FLEX"}
+    assert edges["RB"]["edge"] == 0.0 and (edges["RB"]["my_count"], edges["RB"]["opponent_count"]) == (2, 2)
+    assert edges["FLEX"]["edge"] == -4.0
+
+
+def test_position_edges_one_sided_empty_slot_and_super_flex():
+    mine = [_edge_starter("QB", 20, "QB"), _edge_starter("TE", 6, "TE"), _edge_starter("QB", 15, "SUPER_FLEX")]
+    theirs = [_edge_starter("QB", 18, "QB"), _edge_starter("RB", 9, "SUPER_FLEX")]
+    edges = {e["position"]: e for e in _slot_position_edges(mine, theirs)}
+    # TE: opponent has nothing there, a real +6 in a fixed slot.
+    assert edges["TE"]["edge"] == 6.0 and edges["TE"]["matched"] is True
+    assert edges["QB"]["edge"] == 2.0
+    assert edges["FLEX"]["edge"] == 6.0 and edges["FLEX"]["slot_group"] == "flex"
+    assert _slot_position_edges([], []) == []
 
 
 def test_matchup_game_state_is_live_only_while_a_starters_game_is_in_progress(monkeypatch):

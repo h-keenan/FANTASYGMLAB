@@ -153,36 +153,66 @@ function joinWithAnd(items: string[]): string {
  * edge or a problem; anything inside it is "level". */
 export const POSITION_EDGE_THRESHOLD = 1;
 
+/** Position edges split into like-for-like fixed-slot comparisons and one combined flex block. Older servers send
+ * per-position items with no `matched` flag: an item whose starter counts differ is not like for like, so it joins the
+ * flex block (its points are plain sums, so they add). */
+export function splitPositionEdges(edges: MatchupPositionEdge[]): { fixed: MatchupPositionEdge[]; flex: number | null } {
+  const fixed: MatchupPositionEdge[] = [];
+  let flex: number | null = null;
+  for (const edge of edges) {
+    const isFlex = edge.slot_group === "flex";
+    const matched = edge.matched ?? edge.my_count === edge.opponent_count;
+    if (isFlex || !matched) flex = (flex ?? 0) + edge.edge;
+    else fixed.push(edge);
+  }
+  return { fixed, flex };
+}
+
 /**
  * The insight sentence under the verdict, built only from the real
- * per-position numbers (multi-factor rule: no canned copy). Names up to two
- * strongest edges for you and two for your opponent, with their numbers.
+ * per-position numbers (multi-factor rule: no canned copy). Only like-for-like
+ * fixed-slot comparisons are called an edge or a problem; everything played
+ * in flex slots (or with unequal starter counts) is one combined Flex total.
  * Null when there are no edges to explain.
  */
 export function edgeExplanation(edges: MatchupPositionEdge[] | null | undefined): string | null {
   if (!edges || edges.length === 0) return null;
-  const strengths = edges.filter((edge) => edge.edge >= POSITION_EDGE_THRESHOLD).slice(0, 2);
-  const weaknesses = edges
+  const { fixed, flex } = splitPositionEdges(edges);
+  const strengths = fixed.filter((edge) => edge.edge >= POSITION_EDGE_THRESHOLD).slice(0, 2);
+  const weaknesses = fixed
     .filter((edge) => edge.edge <= -POSITION_EDGE_THRESHOLD)
     .sort((a, b) => a.edge - b.edge)
     .slice(0, 2);
   const describe = (edge: MatchupPositionEdge) => `${positionGroupName(edge)} (${formatSigned(edge.edge)})`;
   const verb = strengths.length === 1 && strengths[0].my_count <= 1 ? "gives" : "give";
 
+  let flexSentence: string | null = null;
+  if (flex != null) {
+    flexSentence =
+      flex >= POSITION_EDGE_THRESHOLD
+        ? `Flex: you ${formatSigned(flex)}.`
+        : flex <= -POSITION_EDGE_THRESHOLD
+          ? `Flex: you trail by ${Math.abs(flex).toFixed(1)}.`
+          : "Flex is level.";
+  }
+
+  let fixedSentence: string | null = null;
   if (strengths.length && weaknesses.length) {
-    return `Your ${joinWithAnd(strengths.map(describe))} ${verb} you an edge, but your ${joinWithAnd(
+    fixedSentence = `Your ${joinWithAnd(strengths.map(describe))} ${verb} you an edge, but your ${joinWithAnd(
       weaknesses.map(describe),
     )} could be a problem.`;
+  } else if (strengths.length) {
+    fixedSentence = `Your ${joinWithAnd(strengths.map(describe))} ${verb} you an edge${
+      flexSentence ? "." : ", and no position trails by more than a point."
+    }`;
+  } else if (weaknesses.length) {
+    fixedSentence = `Your opponent is stronger at ${joinWithAnd(weaknesses.map(describe))}${
+      flexSentence ? "." : ", and no position gives you more than a point."
+    }`;
+  } else if (fixed.length) {
+    fixedSentence = flexSentence ? "Fixed positions are level." : "Every position is within a point either way.";
   }
-  if (strengths.length) {
-    return `Your ${joinWithAnd(strengths.map(describe))} ${verb} you an edge, and no position trails by more than a point.`;
-  }
-  if (weaknesses.length) {
-    return `Your opponent is stronger at ${joinWithAnd(
-      weaknesses.map(describe),
-    )}, and no position gives you more than a point.`;
-  }
-  return "Every position is within a point either way.";
+  return [fixedSentence, flexSentence].filter(Boolean).join(" ") || null;
 }
 
 export type VerdictTone = "positive" | "risk" | "neutral";
