@@ -36,6 +36,8 @@ import GuillotineCard from '../components/GuillotineCard';
 import DirectionCheckinCard from '../components/DirectionCheckinCard';
 import TodayMatchupCard from '../components/TodayMatchupCard';
 import TodayPriorityCard from '../components/TodayPriorityCard';
+import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionRoute } from '../components/TodayDoFirst';
+import { nextLockAtMs } from '../lib/lineupLock';
 import { LargeTitle } from '../components/TitleKit';
 import { TODAY_COPY, todayPriorityFromSwap } from '../lib/todayHeroView';
 import TodayOverview from '../components/TodayOverview';
@@ -451,6 +453,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     entitlement: entitlement ? { isPremium: entitlement.is_premium, hiddenCount: entitlement.hidden_count } : null,
     nextGame: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : dashboardData?.this_week?.week ? { week: dashboardData.this_week.week, opponentName: '' } : null,
     injuredStarters: teamSnapshot?.injured_starters ?? null,
+    lockAtMs: nextLockAtMs(matchup?.my_team?.starters, Date.now()),
   });
   // Holds the place only while the lineup row would otherwise read "all starters active" before the matchup has said otherwise.
   const queuePending = matchupQuery.isPending && queue.total === 0;
@@ -489,6 +492,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
     decisions: queue.all,
   });
   // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
+  // "Do this first": the top-ranked decision (lib/decisionQueue.ts), once the matchup read has settled.
+  const heroDecision = matchupQuery.isPending ? null : queue.next;
+  const heroIsLineup = heroDecision?.kind === 'lineup';
   const beginnerItems = matchupQuery.isPending ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   return (
@@ -518,11 +524,24 @@ export default function DashboardScreen({ route, navigation }: Props) {
       ) : null}
 
       {/* The best lineup swap is Today's hero (photos, one big number, Set lineup); the matchup card below drops its own move line. */}
-      {priority && bestMove ? (
+      {/* "Do this first": the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
+      {heroIsLineup && priority && bestMove ? (
         <View style={styles.heroGap}>
           <TodayPriorityCard
             view={priority}
+            kicker={`${TODAY_COPY.doThisFirst} · Lineup`}
             onPress={() => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
+          />
+        </View>
+      ) : heroDecision ? (
+        <View style={styles.heroGap}>
+          <TodayDoFirstCard
+            decision={heroDecision}
+            bidLine={heroDecision.kind === 'waiver' ? overview.rows.find((r) => r.key === 'waivers')?.chip : null}
+            onPress={() => {
+              const r = decisionRoute(heroDecision, leagueId, leagueName);
+              navigate(r.name, r.params);
+            }}
           />
         </View>
       ) : null}
@@ -531,8 +550,19 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {matchupQuery.isPending ? (
         <SkeletonTodayHero />
       ) : matchupLine ? (
-        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={priority ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
+        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
       ) : null}
+
+      {heroDecision ? (
+        <TodayAlsoSection
+          decisions={queue.all.filter((d) => d !== heroDecision)}
+          onOpen={(d) => {
+            const r = decisionRoute(d, leagueId, leagueName);
+            navigate(r.name, r.params);
+          }}
+        />
+      ) : null}
+      {heroDecision ? <TodayAllClear rows={overview.rows} /> : null}
 
       <SwitchToFullToolsPrompt />
 

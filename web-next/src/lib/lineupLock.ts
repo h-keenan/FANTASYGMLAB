@@ -39,3 +39,23 @@ export function leftGame(p: LockAwareStarter): boolean {
   if (typeof p.left_game === "boolean") return p.left_game;
   return isLineupLocked(p) && Boolean(p.ruled_out || (p.injury_label && p.injury_label.trim()));
 }
+
+/** A starter with his own game's kickoff time (ISO-8601), for the "next lock" clock. */
+export interface KickoffStarter extends LockAwareStarter {
+  game_kickoff_at?: string | null;
+}
+
+/**
+ * When the lineup next locks: the earliest kickoff (epoch ms, after `nowMs`) among starters whose game has not started.
+ * Null when no starter has a known future kickoff (unknown is never guessed).
+ */
+export function nextLockAtMs(starters: ReadonlyArray<KickoffStarter> | null | undefined, nowMs: number): number | null {
+  let best: number | null = null;
+  for (const p of starters ?? []) {
+    if (isLineupLocked(p) || !p.game_kickoff_at) continue;
+    const t = Date.parse(p.game_kickoff_at);
+    if (!Number.isFinite(t) || t <= nowMs) continue;
+    if (best == null || t < best) best = t;
+  }
+  return best;
+}

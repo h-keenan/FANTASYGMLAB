@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { isActionableLineupIssue, isLineupLocked, leftGame } from './lineupLock.ts';
+import { isActionableLineupIssue, isLineupLocked, leftGame, nextLockAtMs } from './lineupLock.ts';
 import { buildTeamStatusHeader, ordinalRank, rosterAttentionItems, teamValueRingLabel } from './statusHeader.ts';
 
 const base = { player_id: 'a', name: 'A', position: 'TE', team: 'LV', tier: null, injury_label: '', injury_status: null, ruled_out: false, slot: 'FLEX' };
@@ -37,5 +37,17 @@ describe('lock-aware lineup issues', () => {
     const ring = buildTeamStatusHeader({ teamValue: '1', valuePercentile: 22.2, valueRank: 8, leagueSize: 10, context: null, openSlots: 0, flaggedStarters: 0, injuredStarters: 0, attention: [], hrefs: { lineup: 'Matchup' } }).ring;
     assert.equal(ring?.label, 'Team value rank 8th of 10 teams');
     assert.doesNotMatch(ring?.label ?? '', /percentile/);
+  });
+});
+
+describe('nextLockAtMs', () => {
+  const now = Date.parse('2026-12-17T12:00:00Z');
+  it('is the earliest future kickoff among starters not yet locked', () => {
+    const a = { ...base, game_kickoff_at: '2026-12-20T18:00:00Z' };
+    const b = { ...base, game_kickoff_at: '2026-12-20T13:00:00Z' };
+    const started = { ...base, game_kickoff_at: '2026-12-17T11:00:00Z', game_started: true };
+    assert.equal(nextLockAtMs([a, b, started], now), Date.parse('2026-12-20T13:00:00Z'));
+    assert.equal(nextLockAtMs([{ ...base }], now), null);
+    assert.equal(nextLockAtMs(null, now), null);
   });
 });

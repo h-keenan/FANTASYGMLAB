@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildDecisionQueue,
+  clockFromHours,
+  decisionScore,
   DECISION_VISIBLE_LIMIT,
   decisionSummaryParts,
   isWaiverDay,
@@ -73,8 +75,10 @@ describe("decision queue: each decision type", () => {
   });
 
   it("a trade deadline this week or next is a decision; 2+ weeks out, passed or absent is not", () => {
-    expect(buildDecisionQueue(base({ tradeWindow: win(10, 10) })).all[0].urgency).toBe(88);
-    expect(buildDecisionQueue(base({ tradeWindow: win(10, 9) })).all[0].urgency).toBe(78);
+    // Intentional change: the score is no longer a fixed 88/78; a deadline this week still outranks one next week.
+    const thisWeek = buildDecisionQueue(base({ tradeWindow: win(10, 10) })).all[0].urgency;
+    const nextWeek = buildDecisionQueue(base({ tradeWindow: win(10, 9) })).all[0].urgency;
+    expect(thisWeek).toBeGreaterThan(nextWeek);
     expect(buildDecisionQueue(base({ tradeWindow: win(10, 8) })).all).toHaveLength(0);
     expect(buildDecisionQueue(base({ tradeWindow: win(10, 10, true) })).all).toHaveLength(0);
     expect(buildDecisionQueue(base({ tradeWindow: { trade_deadline_week: null, current_week: 3, trade_deadline_passed: false } })).all).toHaveLength(0);
@@ -106,8 +110,8 @@ describe("decision queue: each decision type", () => {
 
   it("waiver urgency rises on Tuesday and Wednesday", () => {
     const items = [item({ destination: "waivers", route_player_id: "a", route_player_name: "A B" })];
-    expect(buildDecisionQueue(base({ items, now: MON })).all[0].urgency).toBe(62);
-    expect(buildDecisionQueue(base({ items, now: TUE })).all[0].urgency).toBe(74);
+    // Intentional change: the score is no longer a fixed 62/74; waiver day still raises it.
+    expect(buildDecisionQueue(base({ items, now: TUE })).all[0].urgency).toBeGreaterThan(buildDecisionQueue(base({ items, now: MON })).all[0].urgency);
     expect(isWaiverDay(TUE)).toBe(true);
     expect(isWaiverDay(MON)).toBe(false);
   });
@@ -180,7 +184,39 @@ describe("decision queue: dedupe, order, cap", () => {
         ],
       }),
     );
-    expect(q.all.map((d) => d.kind)).toEqual(["lineup", "deadline", "injury", "waiver", "draft", "item"]);
+    // Intentional change from the fixed per-kind constants: a Monday waiver with no score and a draft prep now rank by the weighted score.
+    expect(q.all.map((d) => d.kind)).toEqual(["lineup", "deadline", "draft", "waiver", "injury", "item"]);
+  });
+
+  it("a strong waiver on waiver day outranks a one-point lineup nudge that is not about to lock", () => {
+    const q = buildDecisionQueue(
+      base({
+        now: TUE,
+        moves: [hole("p1", "Rob", "bye_week", 1)],
+        items: [item({ destination: "waivers", route_player_id: "a", route_player_name: "Q Ismail", route_player_score: 70 })],
+      }),
+    );
+    expect(q.next?.kind).toBe("waiver");
+  });
+
+  it("a lineup hole whose first kickoff is within hours leads a same-size waiver", () => {
+    const items = [item({ destination: "waivers", route_player_id: "a", route_player_name: "Q Ismail", route_player_score: 40 })];
+    const soon = buildDecisionQueue(base({ now: MON, moves: [hole("p1", "Rob", "bye_week", 4)], items, lockAtMs: MON.getTime() + 2 * 3_600_000 }));
+    expect(soon.next?.kind).toBe("lineup");
+  });
+
+  it("a decision with nothing to do yet scores below the same decision with a fix", () => {
+    const noFix = buildDecisionQueue(base({ moves: [{ ...hole("p1", "Rob"), start: { ...player("s", ""), name: null } }], openSlots: 1 }));
+    const fix = buildDecisionQueue(base({ moves: [hole("p1", "Rob")] }));
+    expect(fix.all[0].urgency).toBeGreaterThan(noFix.all[0].urgency);
+  });
+
+  it("decisionScore weighs the four factors and clockFromHours steps down with time", () => {
+    expect(decisionScore({ clock: 100, size: 100, permanence: 100, doable: 100 })).toBe(100);
+    expect(decisionScore({ clock: 0, size: 0, permanence: 0, doable: 0 })).toBe(0);
+    expect(clockFromHours(2, 0)).toBe(100);
+    expect(clockFromHours(30, 0)).toBe(60);
+    expect(clockFromHours(null, 70)).toBe(70);
   });
 
   it("caps the visible decisions at 3 and keeps the rest for See all (N)", () => {

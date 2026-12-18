@@ -10,6 +10,7 @@ import { useSeasonOdds } from "@/components/DashboardOddsStrip";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { TodayPriorityCard } from "@/components/TodayPriorityCard";
+import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref } from "@/components/TodayDoFirst";
 import { LargeTitle } from "@/components/ui/TitleKit";
 import { TODAY_COPY, todayPriorityFromSwap } from "@/lib/todayHeroView";
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
@@ -21,6 +22,7 @@ import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
 import { buildBeginnerWeekly } from "@/lib/beginnerWeekly";
 import { buildDecisionQueue } from "@/lib/decisionQueue";
+import { nextLockAtMs } from "@/lib/lineupLock";
 import { useWaiverCut } from "@/lib/useWaiverCut";
 import { notReadyReasonMessage } from "@/lib/notReadyMessages";
 import { isTradeItem } from "@/lib/dashboardLayout";
@@ -130,6 +132,7 @@ export function DashboardContent({
     entitlement: data.entitlement ? { isPremium: data.entitlement.is_premium, hiddenCount: data.entitlement.hidden_count } : null,
     nextGame: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : data.this_week?.week ? { week: data.this_week.week, opponentName: "" } : null,
     injuredStarters: snapshot?.injured_starters ?? null,
+    lockAtMs: nextLockAtMs(teamStatus.matchup?.my_team?.starters, new Date().getTime()),
   });
   // Holds the place only while the overview's lineup row would otherwise read "all starters active" before the matchup has said otherwise.
   const queuePending = !sample && !settled && queue.total === 0;
@@ -183,6 +186,9 @@ export function DashboardContent({
   });
 
   // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
+  // "Do this first": the top-ranked decision (lib/decisionQueue.ts). A lineup swap keeps its two-photo card; every other kind uses the shared hero.
+  const heroDecision = !sample && settled ? queue.next : null;
+  const heroIsLineup = sample ? Boolean(priority) : heroDecision?.kind === "lineup";
   const beginnerItems = sample || !settled ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
 
   return (
@@ -229,15 +235,22 @@ export function DashboardContent({
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
-      {priority && move ? <TodayPriorityCard view={priority} href={move.href} /> : null}
+      {heroIsLineup && priority && move ? (
+        <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} />
+      ) : heroDecision ? (
+        <TodayDoFirstCard decision={heroDecision} href={decisionHref(heroDecision, leagueId, leagueName)} bidLine={heroDecision.kind === "waiver" ? overview.rows.find((r) => r.key === "waivers")?.chip : null} />
+      ) : null}
 
       {!settled ? (
         <div aria-busy="true" data-testid="team-status-hero-loading">
           <SkeletonTodayHero />
         </div>
       ) : matchupLine ? (
-        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={priority ? undefined : move} />
+        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (heroIsLineup && priority) ? undefined : move} />
       ) : null}
+
+      {heroDecision ? <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} /> : null}
+      {heroDecision || sample ? <TodayAllClear rows={overview.rows} /> : null}
 
       <SwitchToFullToolsPrompt />
 

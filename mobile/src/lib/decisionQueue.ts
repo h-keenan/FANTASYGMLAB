@@ -13,8 +13,8 @@
  *   - plain trade ideas stay in the Trade ideas module below; a trade idea only enters the queue as part of the
  *     "Trade deadline" decision (the expiry is what makes it urgent).
  *
- * Order: urgency desc, then impact desc, then a fixed kind order, then key, so the same input always gives the same
- * queue. Free vs Pro is unchanged: the server already caps the items a Free account sees, and the queue only surfaces
+ * Order: score desc (see DECISION_WEIGHTS), then impact desc, then a fixed kind order, then key, so the same input always gives the
+ * same queue. Free vs Pro is unchanged: the server already caps the items a Free account sees, and the queue only surfaces
  * the "N more on Pro" line when `hiddenCount` says there are some.
  */
 
@@ -25,18 +25,48 @@ export type DecisionKind = "live_draft" | "lineup" | "deadline" | "injury" | "wa
 export type DecisionTone = "danger" | "warning" | "accent" | "success";
 export type DecisionTarget = "matchup" | "waivers" | "trade_hub" | "gm_plan" | "draft_center" | "live_draft" | "item";
 
-/** Base urgency per kind (0-100). Deadline and waiver urgency is adjusted by the calendar below. */
-export const DECISION_URGENCY = {
-  live_draft: 100,
-  lineup: 90,
-  deadline_this_week: 88,
-  deadline_next_week: 78,
-  injury: 76,
-  waiver_day: 74,
-  waiver: 62,
-  draft: 58,
-  item: 52,
-} as const;
+/**
+ * Ranking (why it is a score and not one constant per kind). A fixed number per kind meant a one-point lineup nudge
+ * always beat a high-value waiver claim, and a lineup row could never lose to anything. A good first action is the one
+ * that is lost soonest AND is worth the most AND cannot be undone later AND can actually be done now, so the score
+ * weighs those four real factors (each 0-100):
+ *   clock       35%  time left before it is gone (hours to the first kickoff that locks a starter, deadline weeks left,
+ *                    waiver day, a live pick). A strong move that can wait should not outrank a weaker one that cannot.
+ *   size        30%  points or value moved (swap gain in points, waiver score, trade ideas, injury/news score).
+ *   permanence  20%  how hard it is to take back: a lineup lock, a trade deadline or a waiver run cannot be redone;
+ *                    reading a news item can wait.
+ *   doable      15%  whether a concrete one-tap fix exists. A decision with nothing to do yet (a hole with no bench
+ *                    replacement, a deadline with no idea ready) is "already handled as far as we can tell" and drops.
+ * A decision the user already handled never enters the queue at all (no hole, no waiver add, no deadline in range), so it
+ * shows under "All clear". Waiver day is a fixed Tue/Wed rule (isWaiverDay), not each league's own setting. Ties go to
+ * the larger size, then the fixed kind order, then the key, so the same input always gives the same order.
+ * `urgency` on a Decision is this score (0-100, one decimal).
+ */
+export const DECISION_WEIGHTS = { clock: 0.35, size: 0.3, permanence: 0.2, doable: 0.15 } as const;
+
+export interface DecisionFactors {
+  clock: number;
+  size: number;
+  permanence: number;
+  doable: number;
+}
+
+const clamp100 = (n: number): number => Math.max(0, Math.min(100, n));
+
+/** The weighted 0-100 score of the four factors. */
+export function decisionScore(f: DecisionFactors): number {
+  const w = DECISION_WEIGHTS;
+  return Math.round(clamp100(f.clock * w.clock + f.size * w.size + f.permanence * w.permanence + f.doable * w.doable) * 10) / 10;
+}
+
+/** Clock factor from hours left: under 3h is almost gone, a day is still urgent, past a few days it can wait. */
+export function clockFromHours(hours: number | null | undefined, fallback: number): number {
+  if (hours == null || !Number.isFinite(hours)) return fallback;
+  if (hours <= 3) return 100;
+  if (hours <= 24) return 85;
+  if (hours <= 72) return 60;
+  return 40;
+}
 
 const KIND_ORDER: Record<DecisionKind, number> = { live_draft: 0, lineup: 1, deadline: 2, injury: 3, waiver: 4, draft: 5, item: 6 };
 
@@ -121,6 +151,8 @@ export interface DecisionInput<T extends DecisionItem = DecisionItem> {
   nextGame?: { week: number | null; opponentName: string } | null;
   /** The snapshot's injured-starter count: an empty queue never claims "nothing needs you" over injured starters. */
   injuredStarters?: number | null;
+  /** Earliest kickoff (epoch ms) among starters whose game has not started: when the lineup locks. Null/absent when unknown. */
+  lockAtMs?: number | null;
   /** The cut the waivers read suggests for `addId` (waiverCutFor); the waiver decision carries it when `addId` is its lead add. */
   waiverCut?: { addId: string; drop: DecisionPlayer } | null;
 }
@@ -363,7 +395,12 @@ function lineupDecision(input: DecisionInput): Decision | null {
     key: "lineup",
     kind: "lineup",
     rank: 0,
-    urgency: DECISION_URGENCY.lineup,
+    urgency: decisionScore({
+      clock: clockFromHours(input.lockAtMs != null ? (input.lockAtMs - input.now.getTime()) / 3_600_000 : null, 70),
+      size: impact > 0 ? impact * 12 : 40,
+      permanence: 85,
+      doable: swaps.some((x) => x.replacement) ? 100 : 30,
+    }),
     impact,
     tone: "danger",
     label: KIND_LABEL.lineup,
@@ -391,7 +428,7 @@ function deadlineDecision(input: DecisionInput): Decision | null {
     key: "deadline",
     kind: "deadline",
     rank: 0,
-    urgency: left === 0 ? DECISION_URGENCY.deadline_this_week : DECISION_URGENCY.deadline_next_week,
+    urgency: decisionScore({ clock: left === 0 ? 90 : 55, size: Math.max(20, ideas * 25), permanence: 100, doable: ideas > 0 ? 100 : 30 }),
     impact: ideas,
     tone: "warning",
     label: KIND_LABEL.deadline,
@@ -434,7 +471,7 @@ function waiverDecision(input: DecisionInput, taken: Set<string>): Decision | nu
     key: "waiver",
     kind: "waiver",
     rank: 0,
-    urgency: day ? DECISION_URGENCY.waiver_day : DECISION_URGENCY.waiver,
+    urgency: decisionScore({ clock: day ? 80 : 35, size: impact > 0 ? impact : 40, permanence: day ? 90 : 50, doable: named.length > 0 ? 100 : 40 }),
     impact,
     tone: "accent",
     label: KIND_LABEL.waiver,
@@ -459,7 +496,7 @@ function nextActionDecision(input: DecisionInput): Decision | null {
     key: live ? "live_draft" : "draft",
     kind: live ? "live_draft" : "draft",
     rank: 0,
-    urgency: live ? DECISION_URGENCY.live_draft : DECISION_URGENCY.draft,
+    urgency: live ? decisionScore({ clock: 100, size: 100, permanence: 100, doable: 100 }) : decisionScore({ clock: 40, size: 50, permanence: 40, doable: 100 }),
     impact: 0,
     tone: live ? "danger" : "accent",
     label: KIND_LABEL[live ? "live_draft" : "draft"],
@@ -535,7 +572,7 @@ export function buildDecisionQueue<T extends DecisionItem>(input: DecisionInput<
       key: `item-${out.length}-${title.replace(/ /g, "-").slice(0, 40)}`,
       kind,
       rank: 0,
-      urgency: injured ? DECISION_URGENCY.injury : DECISION_URGENCY.item,
+      urgency: decisionScore({ clock: injured ? 60 : 40, size: item.route_player_score != null && item.route_player_score > 0 ? item.route_player_score : 30, permanence: injured ? 40 : 30, doable: 70 }),
       impact: item.route_player_score ?? 0,
       tone: injured ? "danger" : "accent",
       label: KIND_LABEL[kind],

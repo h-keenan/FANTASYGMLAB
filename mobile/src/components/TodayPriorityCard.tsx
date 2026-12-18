@@ -12,11 +12,11 @@ import { spacing, type ThemeColors, FS } from '../theme';
  * Today's one hero (twin of web-next components/TodayPriorityCard.tsx): the top priority as one sentence, the two player
  * photos (in, then out), one big green number and one primary button. Everything else on Today sits below it, quieter.
  */
-export default function TodayPriorityCard({ view, onPress }: { view: TodayPriorityView; onPress: () => void }) {
+export default function TodayPriorityCard({ view, onPress, kicker = TODAY_COPY.topPriority }: { view: TodayPriorityView; onPress: () => void; kicker?: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <HeroCard kicker={TODAY_COPY.topPriority} title={view.title} primaryLabel={TODAY_COPY.setLineup} onPrimary={onPress} testID="today-priority">
+    <HeroCard kicker={kicker} title={view.title} primaryLabel={TODAY_COPY.setLineup} onPrimary={onPress} testID="today-priority">
       <View style={styles.row}>
         <View style={styles.faces}>
           {view.players.map((player, index) => (

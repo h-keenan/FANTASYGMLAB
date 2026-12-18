@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { TODAY_COPY, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
+import { buildDecisionQueue, type DecisionItem } from "./decisionQueue";
+import { TODAY_COPY, nextLockLine, todayAlsoRows, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
 
 const player = (id: string, name: string) => ({ id, name, position: "WR", team: "TM", tier: null });
 
@@ -27,5 +28,27 @@ describe("todayHeroView", () => {
     expect(todayRoomTone("danger")).toBe("warning");
     expect(todayRoomTone("success")).toBe("success");
     for (const text of Object.values(TODAY_COPY)) expect(text.includes("—")).toBe(false);
+  });
+});
+
+describe("do this first hero", () => {
+  const wire: DecisionItem = {
+    category: "top_priority", headline: "Add Qadir Ismail", reason: "He is the direct backup to your injured starter, so he gets the work. It helps you now.", destination: "waivers",
+    route_player_id: "q", route_player_name: "Qadir Ismail", route_player_position: "TE", route_player_team: "CHI", route_player_tier: "", route_player_score: 60, mentioned_players: [], presentation: null,
+  };
+  const q = buildDecisionQueue({ now: new Date(2026, 11, 15, 12), moves: [], thisWeek: null, items: [wire], tradeWindow: null });
+  it("leads with the waiver as a sentence, a green bid and the whole reason", () => {
+    const v = todayDoFirstView(q.next!, "Bid $0-$1");
+    expect(v.kicker).toBe("Do this first · Waivers");
+    expect(v.title).toBe("Claim Q. Ismail");
+    expect(v.subtitle).toBe("TE · CHI");
+    expect(v.bid).toEqual({ value: "$0-$1", label: "suggested bid" });
+    expect(v.reason).toBe(wire.reason);
+    expect(v.reason?.includes("…")).toBe(false);
+  });
+  it("lists the next ranked actions and formats the next lock", () => {
+    expect(todayAlsoRows(q.all, 3)[0].title).toBe("Claim Q. Ismail");
+    expect(nextLockLine(null)).toBeNull();
+    expect(nextLockLine(Date.parse("2026-12-20T18:00:00Z"))).toMatch(/^Next lock: /);
   });
 });

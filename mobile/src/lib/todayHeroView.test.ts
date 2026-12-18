@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { TODAY_COPY, todayGainText, todayPriorityFromSwap, todayRoomTone } from './todayHeroView.ts';
+import { buildDecisionQueue, type DecisionItem } from './decisionQueue.ts';
+import { TODAY_COPY, nextLockLine, todayAlsoRows, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from './todayHeroView.ts';
 
 const player = (id: string, name: string) => ({ id, name, position: 'WR', team: 'TM', tier: null });
 
@@ -28,5 +29,27 @@ describe('todayHeroView', () => {
     assert.equal(todayRoomTone('danger'), 'warning');
     assert.equal(todayRoomTone('success'), 'success');
     for (const text of Object.values(TODAY_COPY)) assert.equal(text.includes('—'), false);
+  });
+});
+
+describe('do this first hero', () => {
+  const wire: DecisionItem = {
+    category: 'top_priority', headline: 'Add Qadir Ismail', reason: 'He is the direct backup to your injured starter, so he gets the work. It helps you now.', destination: 'waivers',
+    route_player_id: 'q', route_player_name: 'Qadir Ismail', route_player_position: 'TE', route_player_team: 'CHI', route_player_tier: '', route_player_score: 60, mentioned_players: [], presentation: null,
+  };
+  const q = buildDecisionQueue({ now: new Date(2026, 11, 15, 12), moves: [], thisWeek: null, items: [wire], tradeWindow: null });
+  it('leads with the waiver as a sentence, a green bid and the whole reason', () => {
+    const v = todayDoFirstView(q.next!, 'Bid $0-$1');
+    assert.equal(v.kicker, 'Do this first · Waivers');
+    assert.equal(v.title, 'Claim Q. Ismail');
+    assert.equal(v.subtitle, 'TE · CHI');
+    assert.deepEqual(v.bid, { value: '$0-$1', label: 'suggested bid' });
+    assert.equal(v.reason, wire.reason);
+    assert.equal(v.reason?.includes('\u2026'), false);
+  });
+  it('lists the next ranked actions and formats the next lock', () => {
+    assert.equal(todayAlsoRows(q.all, 3)[0].title, 'Claim Q. Ismail');
+    assert.equal(nextLockLine(null), null);
+    assert.match(nextLockLine(Date.parse('2026-12-20T18:00:00Z')) ?? '', /^Next lock: /);
   });
 });
