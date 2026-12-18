@@ -1,7 +1,7 @@
 "use client";
 
 import { planOf } from "@/lib/plan";
-import { SectionHeading } from "@/components/SectionHeading";
+import { SectionTitle } from "@/components/ui/TitleKit";
 import { useEffect, useState } from "react";
 
 import { trackFeatureUse } from "@/lib/analytics";
@@ -16,18 +16,13 @@ import dynamic from "next/dynamic";
 const EmbeddedCheckoutModal = dynamic(() => import("@/components/EmbeddedCheckoutModal").then((m) => m.EmbeddedCheckoutModal), {
   ssr: false,
 });
-import { PlanTierGlyph } from "@/components/PremiumGlyph";
 import { Button } from "@/components/Button";
-import { ComparisonCard, PaywallLegalLinks, PlanOption, ProPreview } from "@/components/PaywallParts";
+import { PaywallLegalLinks, PlanOption } from "@/components/PaywallParts";
+import { ProHave, ProStatusCard, ProUnlocks } from "@/components/ProPageGlass";
 import { HelpLink } from "@/components/HelpLink";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
-import {
-  PAYWALL_CARD_NOTE,
-  PAYWALL_HERO_SUB,
-  PAYWALL_HERO_TITLE,
-  PAYWALL_TRIAL_REASSURANCE,
-  perMonthEquivalent,
-} from "@/lib/paywallCopy";
+import { PAYWALL_CARD_NOTE, PAYWALL_TRIAL_REASSURANCE, perMonthEquivalent } from "@/lib/paywallCopy";
+import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
 
 const TIER_LABELS: Record<BillingPlan["tier"], string> = {
@@ -102,7 +97,7 @@ export function PlanCheckout({
         </span>
       </div>
       {error ? (
-        <p role="alert" className="text-xs m-0" style={{ color: "var(--color-danger)" }}>
+        <p role="alert" className="text-xs m-0" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}
@@ -163,33 +158,7 @@ function ManageBilling({ trialEndsAt }: { trialEndsAt?: string }) {
     }
   };
 
-  return (
-    <div
-      className="p-4 flex flex-col gap-2 premium-glow-card"
-      style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
-    >
-      <p className="text-sm font-bold">You&apos;re on Pro.</p>
-      {trialEndLabel(trialEndsAt) ? (
-        <p
-          className="text-xs font-extrabold self-start px-2 py-1"
-          style={{ color: "var(--color-premium)", background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)", borderRadius: "var(--radius-pill)" }}
-        >
-          {trialEndLabel(trialEndsAt)}
-        </p>
-      ) : null}
-      <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Manage your plan, payment method, or cancel anytime.
-      </p>
-      {error ? (
-        <p role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
-          {error}
-        </p>
-      ) : null}
-      <Button variant="premium" type="button" onClick={openPortal} loading={busy}>
-        {busy ? "Opening…" : "Manage Billing"}
-      </Button>
-    </div>
-  );
+  return <ProStatusCard sub={PRO_PAGE_COPY.subscriberSubWeb} trialLabel={trialEndLabel(trialEndsAt)} error={error} busy={busy} onManage={openPortal} />;
 }
 
 export function PremiumContent({
@@ -215,28 +184,27 @@ export function PremiumContent({
   }, [isPro]);
   const rows = comparison ?? FALLBACK_PREMIUM_COMPARISON;
   const tiers = Array.from(new Set(plans.map((p) => p.tier)));
+  // A subscriber is never offered a second Pro checkout: only plans of OTHER tiers (Front Office) stay purchasable.
+  const sellable = isPro ? tiers.filter((t) => t !== "pro") : tiers;
   return (
     <main className="page-shell page-shell-app premium-page">
-      <header className="premium-hero">
-        <div className="flex flex-col gap-2">
-          <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
-          <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
-            {PAYWALL_HERO_SUB}
-          </p>
-        </div>
-        <ProPreview rows={rows} />
-      </header>
-
-      {isPro ? <ManageBilling trialEndsAt={trialEndsAt} /> : null}
-
       <div className="premium-columns">
-        <ComparisonCard rows={rows} />
-        <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
-          <SectionHeading id="plans-heading">Choose your plan</SectionHeading>
-          {tiers.map((tier) => (
-            <TierPlans key={tier} plans={plans.filter((p) => p.tier === tier)} publishableKey={publishableKey} trialDays={trialDays} />
-          ))}
-        </section>
+        {isPro ? (
+          <div className="flex flex-col gap-3">
+            <ManageBilling trialEndsAt={trialEndsAt} />
+            <ProHave rows={rows} />
+          </div>
+        ) : (
+          <ProUnlocks rows={rows} />
+        )}
+        {sellable.length > 0 ? (
+          <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
+            <SectionTitle id="plans-heading">{isPro ? "Other plans" : PRO_PAGE_COPY.planTitle}</SectionTitle>
+            {sellable.map((tier) => (
+              <TierPlans key={tier} plans={plans.filter((p) => p.tier === tier)} publishableKey={publishableKey} trialDays={trialDays} />
+            ))}
+          </section>
+        ) : null}
       </div>
       <div className="flex flex-col gap-2 premium-footer">
         <PaywallLegalLinks />

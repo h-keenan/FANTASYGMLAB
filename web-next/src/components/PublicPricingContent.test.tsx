@@ -25,12 +25,13 @@ describe("PublicPricingContent", () => {
     const radios = screen.getAllByRole("radio");
     // Annual first and selected, with the real saving (1 - 19.99 / (3.99 * 12) = 58%) and the per-month equivalent.
     expect(radios[0]).toHaveTextContent("$19.99");
-    expect(radios[0]).toHaveTextContent("Best value \u00b7 Save 58%");
-    expect(radios[0]).toHaveTextContent("About $1.67/month, billed yearly");
+    expect(radios[0]).toHaveTextContent("Save 58%");
+    expect(radios[0]).toHaveTextContent("About $1.67 a month, billed yearly");
     expect(radios[0]).toHaveAttribute("aria-checked", "true");
     expect(radios[1]).toHaveTextContent("$3.99");
-    // The enforced Free vs Pro table is on the page, not hidden.
-    expect(screen.getByRole("rowheader", { name: "Trade Hub ideas" })).toBeInTheDocument();
+    // The enforced Free vs Pro rows are on the page, not hidden.
+    expect(screen.getByText("Trade Hub ideas")).toBeInTheDocument();
+    expect(screen.getByText("Free: first 2")).toBeInTheDocument();
     fireEvent.click(radios[1]);
     expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true");
   });

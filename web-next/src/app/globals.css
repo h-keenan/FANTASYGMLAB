@@ -3309,18 +3309,6 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 .onboarding-sample-rows {
   padding: 0 var(--space-md);
 }
-.compare-summary {
-  list-style: none;
-}
-.compare-summary::-webkit-details-marker {
-  display: none;
-}
-.compare-chevron {
-  transition: transform 0.2s;
-}
-.compare-details[open] .compare-chevron {
-  transform: rotate(180deg);
-}
 .onboarding-sample-note {
   margin: 0;
   font-size: var(--text-caption);
@@ -4852,9 +4840,8 @@ main > header:has(> h1.sr-only:only-child) {
   max-width: 42rem;
 }
 
-/* /premium (PremiumContent): hero + product preview, then Free-vs-Pro table and plan selector.
+/* /premium (PremiumContent): the glass unlock card (or the subscriber status), then the plan selector.
    Phone: one column with the purchase bar sticky to the bottom (above the bottom bar). Desktop: two columns. */
-.premium-hero { display: flex; flex-direction: column; gap: var(--page-gap); }
 .premium-columns { display: flex; flex-direction: column; gap: var(--page-gap); }
 .premium-cta-sticky {
   position: sticky;
@@ -4868,9 +4855,6 @@ main > header:has(> h1.sr-only:only-child) {
   border-top: 1px solid var(--color-border);
 }
 @media (min-width: 1024px) {
-  .premium-hero { flex-direction: row; align-items: center; justify-content: space-between; gap: 2.5rem; }
-  .premium-hero > :first-child { flex: 1 1 0%; }
-  .premium-hero > :last-child { flex: 0 0 26rem; }
   .premium-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
   .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }

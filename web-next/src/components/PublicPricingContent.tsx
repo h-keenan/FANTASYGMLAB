@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
-import { ComparisonCard, PaywallLegalLinks, PlanOption, ProPreview } from "@/components/PaywallParts";
-import { SectionHeading } from "@/components/SectionHeading";
+import { PaywallLegalLinks, PlanOption } from "@/components/PaywallParts";
+import { ProUnlocks } from "@/components/ProPageGlass";
+import { SectionTitle } from "@/components/ui/TitleKit";
 import type { BillingPlan } from "@/lib/api";
-import { PAYWALL_HERO_TITLE } from "@/lib/paywallCopy";
+import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
 import { FALLBACK_PUBLIC_PLANS, fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
@@ -56,20 +57,10 @@ export function PublicPricingContent() {
 
   return (
     <main className="page-shell page-shell-app premium-page">
-      <header className="premium-hero">
-        <div className="flex flex-col gap-2">
-          <h1 style={{ font: "var(--font-page-title)" }}>{PAYWALL_HERO_TITLE}</h1>
-          <p className="text-base m-0" style={{ color: "var(--color-text-secondary)" }}>
-            Create a free account to get started: connect your league, look around, and upgrade to Pro whenever you&apos;re ready.
-          </p>
-        </div>
-        <ProPreview rows={FALLBACK_PREMIUM_COMPARISON} />
-      </header>
-
       <div className="premium-columns">
-        <ComparisonCard rows={FALLBACK_PREMIUM_COMPARISON} />
+        <ProUnlocks rows={FALLBACK_PREMIUM_COMPARISON} />
         <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
-          <SectionHeading id="plans-heading">Plans</SectionHeading>
+          <SectionTitle id="plans-heading">{PRO_PAGE_COPY.planTitle}</SectionTitle>
           <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
             {proPlans.map((plan) => (
               <PlanOption
