@@ -7,12 +7,13 @@ import { GuillotineCard, useGuillotineState } from "@/components/GuillotineCard"
 import { formatRank } from "@/components/SnapshotTile";
 import { useTeamStatusData, type TeamStatusInitial, type TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
+import { DismissibleModule, TodayRestoreLine } from "@/components/DismissibleModule";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { TodayPriorityCard } from "@/components/TodayPriorityCard";
-import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref } from "@/components/TodayDoFirst";
+import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref, handledRows } from "@/components/TodayDoFirst";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { TODAY_COPY, todayPriorityFromSwap } from "@/lib/todayHeroView";
+import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from "@/lib/todayHeroView";
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
@@ -236,9 +237,13 @@ export function DashboardContent({
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
       {heroIsLineup && priority && move ? (
-        <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} />
+        <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
+          <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} />
+        </DismissibleModule>
       ) : heroDecision ? (
-        <TodayDoFirstCard decision={heroDecision} href={decisionHref(heroDecision, leagueId, leagueName)} bidLine={heroDecision.kind === "waiver" ? overview.rows.find((r) => r.key === "waivers")?.chip : null} />
+        <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
+          <TodayDoFirstCard decision={heroDecision} href={decisionHref(heroDecision, leagueId, leagueName)} bidLine={heroDecision.kind === "waiver" ? overview.rows.find((r) => r.key === "waivers")?.chip : null} />
+        </DismissibleModule>
       ) : null}
 
       {!settled ? (
@@ -246,15 +251,29 @@ export function DashboardContent({
           <SkeletonTodayHero />
         </div>
       ) : matchupLine ? (
-        <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (heroIsLineup && priority) ? undefined : move} />
+        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
+          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (heroIsLineup && priority) ? undefined : move} />
+        </DismissibleModule>
       ) : null}
 
-      {heroDecision ? <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} /> : null}
-      {heroDecision || sample ? <TodayAllClear rows={overview.rows} /> : null}
+      {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
+          <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} />
+        </DismissibleModule>
+      ) : null}
+      {(heroDecision || sample) && handledRows(overview.rows).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
+          <TodayAllClear rows={overview.rows} />
+        </DismissibleModule>
+      ) : null}
 
       <SwitchToFullToolsPrompt />
 
-      {beginnerItems.length > 0 ? <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} /> : null}
+      {beginnerItems.length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="beginner" label="this week's checklist">
+          <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} />
+        </DismissibleModule>
+      ) : null}
 
       {/* Desktop (1024+): the Top-moves rail beside the hero; phones and tablets get the same decisions in the tiles below (CSS .today-rail). */}
       {queuePending || !settled ? (
@@ -285,6 +304,9 @@ export function DashboardContent({
       {userId && !sample ? <FirstValueOfferCard userId={userId} isPremium={data.entitlement?.is_premium === true} /> : null}
 
       <GuillotineCard data={guillotine} />
+
+      {/* Quiet restore line: only while something is dismissed (this visit only). Easy to remove with DismissibleModule. */}
+      <TodayRestoreLine leagueId={leagueId} />
 
     </Shell>
   );
