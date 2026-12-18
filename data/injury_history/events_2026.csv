@@ -1453,3 +1453,35 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-17T21:01:23Z,2026,15,13320,ATL,WR,Active,Questionable,Hamstring,,,sleeper_live
 2026-12-17T21:01:23Z,2026,15,6803,WAS,WR,Active,Questionable,Undisclosed,,,sleeper_live
 2026-12-17T21:01:23Z,2026,15,8167,GB,WR,Active,Questionable,Undisclosed,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,11616,SF,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,11625,NYJ,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,12477,SF,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,12509,LAC,WR,Active,Out,Back,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,12718,LAR,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,13150,PHI,WR,Active,Out,Knee,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,13296,MIA,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,13424,IND,RB,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,2197,SF,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,2216,SF,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,2505,CAR,TE,Active,Doubtful,Knee,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,2750,DET,WR,Active,Questionable,Abdomen,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,4035,NO,RB,Active,Questionable,Illness,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,4046,KC,QB,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,4147,CIN,RB,Active,Questionable,Hip,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,5022,PHI,TE,Active,Out,Shoulder,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,5872,SF,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,5967,TEN,RB,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,6111,LAC,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,6427,IND,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,6770,CIN,QB,Active,Questionable,Ribs,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,7204,NE,RB,Active,Questionable,Knee,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,7611,NE,RB,Active,Questionable,Knee,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8136,WAS,RB,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8150,LAR,RB,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8167,GB,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8181,LV,RB,Active,Questionable,Illness,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8205,DET,RB,Active,Questionable,Ankle,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,8861,SEA,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,9487,JAX,WR,Active,,,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,9501,NE,WR,Active,Questionable,Ankle,,,sleeper_live
+2026-12-18T00:56:17Z,2026,15,9753,SEA,RB,Active,Questionable,Knee,,,sleeper_live
