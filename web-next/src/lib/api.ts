@@ -3432,6 +3432,22 @@ export interface FounderBeginnerPath {
   note: string | null;
 }
 
+export interface FounderPracticeFunnelStep {
+  step: string;
+  label: string;
+  users: number;
+  from_previous_pct: number | null;
+  from_started_pct: number | null;
+}
+
+export interface FounderPracticeSeasonFunnel {
+  has_data: boolean;
+  window_users: number;
+  steps: FounderPracticeFunnelStep[];
+  split: Record<string, { label: string; users: number; steps: FounderPracticeFunnelStep[] }>;
+  note: string | null;
+}
+
 export interface FounderEspnImportOutcomes {
   espn_private: number;
   espn_not_found: number;
@@ -3496,6 +3512,8 @@ export interface FounderAnalyticsReport {
   espn_import_outcomes?: FounderEspnImportOutcomes | null;
   /** Beginner practice-season funnel; has_data false (no steps) until the new events are stored. */
   beginner_path?: FounderBeginnerPath | null;
+  /** Practice-season funnel (started, first week, finished, joined a real league) with a Start here split. */
+  practice_season_funnel?: FounderPracticeSeasonFunnel | null;
   errors: Record<string, number>;
   error_sessions: number;
   performance: Record<string, FounderAnalyticsLatencyStat>;

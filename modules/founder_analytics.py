@@ -437,6 +437,114 @@ def _beginner_path(rows: list[dict[str, Any]]) -> dict[str, Any]:
     return {"has_data": True, "window_users": len(everyone), "steps": steps, "note": None}
 
 
+# Practice-season (Fantasy Sim) funnel (2026-12). Same stitched people and window as ``_beginner_path``, but built only
+# from the sim events plus real-league connects, with the time order the join step needs ("connected a real league AFTER
+# starting a sim") and a split by how the person got there. ``start_here`` = the beginner entry points that call
+# noteSimStartSource (landing quick-start link, onboarding tab, onboarding practice card); ``other`` = the hub or an
+# unlabelled start (server-emitted starts carry no surface).
+PRACTICE_FUNNEL_STEPS: tuple[tuple[str, str], ...] = (
+    ("started", "Started a practice season"),
+    ("first_week_played", "Played the first week"),
+    ("finished", "Finished the season"),
+    ("joined_real_league", "Connected a real league after starting"),
+)
+START_HERE_SURFACES = frozenset({"quickstart_link", "onboarding_tab", "onboarding_practice"})
+PRACTICE_FUNNEL_EMPTY_NOTE = "No practice-season events in this window yet."
+
+
+def _row_ts(row: Mapping[str, Any]) -> float:
+    try:
+        return float(row.get("ts") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _practice_step_block(people: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
+    """Cumulative steps for ``people`` (user -> {key: earliest ts}); step k needs every earlier step. The last step
+    additionally needs its time at or after the person's start. Conversion is over the previous step and over starts;
+    both are None (never 0) when the denominator is 0."""
+
+    out: list[dict[str, Any]] = []
+    started_n: int | None = None
+    prev_n: int | None = None
+    chain = set(people)
+    for key, label in PRACTICE_FUNNEL_STEPS:
+        if key == "joined_real_league":
+            chain = {u for u in chain if people[u].get(key, -1.0) >= people[u].get("started", 0.0) and key in people[u]}
+        else:
+            chain = {u for u in chain if key in people[u]}
+        n = len(chain)
+        if started_n is None:
+            started_n = n
+        out.append(
+            {
+                "step": key,
+                "label": label,
+                "users": n,
+                "from_previous_pct": (_pct(n, prev_n) if prev_n else None),
+                "from_started_pct": (_pct(n, started_n) if started_n else None),
+            }
+        )
+        prev_n = n
+    return out
+
+
+def _practice_season_funnel(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Practice-season funnel block. ``has_data`` False (no steps, no zeros) when no sim event exists in the window.
+    Real-league connects only count for people who started a sim, and only at or after their first start."""
+
+    identity = _identity_map(rows)
+    sim: dict[str, dict[str, float]] = {}
+    surface: dict[str, tuple[float, str]] = {}
+    connects: dict[str, list[float]] = {}
+    for row in rows:
+        event = la.normalize_event_name(str(row.get("event") or ""))
+        props = row.get("props") if isinstance(row.get("props"), Mapping) else {}
+        key = ""
+        if event == "feature_use" and str(props.get("feature") or "").strip() == "sim_game":
+            action = str(props.get("action") or "").strip()
+            key = {"started": "started", "week_advanced": "first_week_played", "season_finished": "finished"}.get(action, "")
+        elif onboarding_funnel._import_kind(row) == "completed":
+            user = _row_user_id(row, identity)
+            if user:
+                connects.setdefault(user, []).append(_row_ts(row))
+            continue
+        if not key:
+            continue
+        user = _row_user_id(row, identity)
+        if not user:
+            continue
+        ts = _row_ts(row)
+        mine = sim.setdefault(user, {})
+        mine[key] = min(mine.get(key, ts), ts)
+        if key == "started":
+            src = str(props.get("source_surface") or "").strip()
+            if src and (user not in surface or ts < surface[user][0]):
+                surface[user] = (ts, src)
+    if not sim:
+        return {"has_data": False, "window_users": 0, "steps": [], "split": {}, "note": PRACTICE_FUNNEL_EMPTY_NOTE}
+    for user, mine in sim.items():
+        if "started" not in mine:
+            # A person with a later-step event but no stored start (dropped event) still entered the funnel; their
+            # start is no later than their first sim event.
+            mine["started"] = min(mine.values())
+        later = [t for t in connects.get(user, ()) if t >= mine["started"]]
+        if later:
+            mine["joined_real_league"] = min(later)
+    start_here = {u: m for u, m in sim.items() if surface.get(u, (0.0, ""))[1] in START_HERE_SURFACES}
+    other = {u: m for u, m in sim.items() if u not in start_here}
+    return {
+        "has_data": True,
+        "window_users": len(sim),
+        "steps": _practice_step_block(sim),
+        "split": {
+            "start_here": {"label": "Beginner Start here path", "users": len(start_here), "steps": _practice_step_block(start_here)},
+            "other": {"label": "Hub or unlabelled start", "users": len(other), "steps": _practice_step_block(other)},
+        },
+        "note": None,
+    }
+
+
 ESPN_IMPORT_FAIL_RESULTS = ("espn_private", "espn_not_found", "espn_error")
 
 
@@ -883,6 +991,7 @@ def build_report(
         "onboarding_funnel": _onboarding_funnel(rows),
         "espn_import_outcomes": _espn_import_outcomes(rows),
         "beginner_path": _beginner_path(rows),
+        "practice_season_funnel": _practice_season_funnel(rows),
         "errors": health.get("errors_by_class") or {},
         "error_sessions": health.get("error_sessions") or 0,
         "performance": health.get("performance") or {},

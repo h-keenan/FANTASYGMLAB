@@ -101,6 +101,27 @@ export function beginnerPathRows(r: FounderAnalyticsReport): FounderRow[] {
   }));
 }
 
+export function practiceFunnelSummary(r: FounderAnalyticsReport): string | null {
+  const f = r.practice_season_funnel;
+  if (!f) return null;
+  if (!f.has_data) return `No data yet. ${f.note ?? ''}`.trim();
+  return `${n(f.window_users)} people started a practice season in this window. Connecting a real league only counts after the start.`;
+}
+
+export function practiceFunnelRows(r: FounderAnalyticsReport): FounderRow[] {
+  const f = r.practice_season_funnel;
+  if (!f || !f.has_data) return [];
+  const fmt = (s: { users: number; from_previous_pct: number | null }) =>
+    `${n(s.users)} users` + (s.from_previous_pct !== null ? ` · ${s.from_previous_pct}% of previous` : '');
+  const out: FounderRow[] = f.steps.map((s) => ({ key: s.step, label: s.label, value: fmt(s) }));
+  for (const [key, part] of Object.entries(f.split)) {
+    out.push(
+      ...part.steps.map((s) => ({ key: `${key}_${s.step}`, label: `${part.label}: ${s.label}`, value: fmt(s) })),
+    );
+  }
+  return out;
+}
+
 export function errorRows(r: FounderAnalyticsReport): FounderRow[] {
   return Object.entries(r.errors).map(([k, c]) => ({ key: k, label: k, value: n(c) }));
 }

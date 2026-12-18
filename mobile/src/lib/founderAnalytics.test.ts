@@ -12,6 +12,8 @@ import {
   moduleRows,
   performanceRows,
   platformLine,
+  practiceFunnelRows,
+  practiceFunnelSummary,
   storageBadge,
   summaryTiles,
 } from './founderAnalytics.ts';
@@ -101,4 +103,31 @@ test('beginner path shows an honest no-data state and real steps', () => {
   assert.match(beginnerPathSummary(full) ?? '', /^1,200 users in this window/);
   assert.equal(beginnerPathRows(full)[0].value, '10 users · reached 10');
   assert.equal(beginnerPathRows(full)[1].value, '5 users · 50% of previous · reached 8');
+});
+
+test('practice funnel shows an honest no-data state and rows with the split', () => {
+  assert.equal(practiceFunnelSummary(report), null);
+  const empty = {
+    ...report,
+    practice_season_funnel: { has_data: false, window_users: 0, steps: [], split: {}, note: 'None.' },
+  } as FounderAnalyticsReport;
+  assert.equal(practiceFunnelSummary(empty), 'No data yet. None.');
+  assert.deepEqual(practiceFunnelRows(empty), []);
+  const s = (step: string, label: string, users: number, p: number | null) => ({
+    step, label, users, from_previous_pct: p, from_started_pct: null,
+  });
+  const full = {
+    ...report,
+    practice_season_funnel: {
+      has_data: true,
+      window_users: 1200,
+      note: null,
+      steps: [s('started', 'Started', 1200, null), s('first_week_played', 'Played', 600, 50)],
+      split: { start_here: { label: 'Start here', users: 10, steps: [s('started', 'Started', 10, null)] } },
+    },
+  } as FounderAnalyticsReport;
+  assert.match(practiceFunnelSummary(full) ?? '', /^1,200 people/);
+  const rows = practiceFunnelRows(full);
+  assert.equal(rows[1].value, '600 users · 50% of previous');
+  assert.equal(rows[2].label, 'Start here: Started');
 });
