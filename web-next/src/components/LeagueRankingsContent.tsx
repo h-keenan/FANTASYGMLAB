@@ -1,7 +1,6 @@
 "use client";
 
 import { percentColorVar, toneColorVar } from "@/lib/verdictToneCss";
-import { TERMS } from "@/lib/terms";
 import { LeagueMore } from "@/components/LeagueMore";
 import { PageTabBar } from "@/components/PageTabBar";
 import { BEGINNER_HELP } from "@/lib/experienceCopy";
@@ -10,10 +9,8 @@ import { useRef, useState, useSyncExternalStore } from "react";
 import { useFlipList } from "@/lib/useFlipList";
 import { useIsPro } from "@/lib/useIsPro";
 
-import { AccentCard } from "@/components/AccentCard";
 import { usePageHelp } from "@/components/PageHelpLines";
 import { Button } from "@/components/Button";
-import { ValueRing } from "@/components/ValueRing";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { api, type LeagueTeamRankingsResponse, type PlayoffOddsResponse, type PlayoffOddsTeam, type TeamRanking } from "@/lib/api";
 import {
@@ -29,7 +26,11 @@ import {
   type RankBoardKey,
   boardScoreText,
 } from "@/lib/leagueRankingsPresentation";
-import { STANDINGS_EMPTY, STANDINGS_KICKER, STANDINGS_NOTE, sortByStanding, standingsSummaryParts, standingsTitle } from "@/lib/leagueStandings";
+import { STANDINGS_EMPTY } from "@/lib/leagueStandings";
+import { RANKINGS_COPY, type RankingsView } from "@/lib/leagueRankingsView";
+import { RankingsHero, TopAndYouList } from "@/components/RankingsGlass";
+import { LargeTitle } from "@/components/ui/TitleKit";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SectionHeading } from "@/components/SectionHeading";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { TeamAvatar } from "@/components/TeamAvatar";
@@ -41,7 +42,6 @@ import { EmptyState } from "@/components/EmptyState";
 import { rankBoardAnchor } from "@/lib/insightLinks";
 import { PageTitle } from "@/components/PageTitle";
 import { SkeletonText } from "@/components/Skeleton";
-import { ProgressFill } from "@/components/Motion";
 
 import dynamic from "next/dynamic";
 
@@ -181,147 +181,7 @@ export function RankingRow({
   );
 }
 
-function ringTone(percent: number): "low" | "mid" | "high" {
-  return percent < 34 ? "low" : percent < 67 ? "mid" : "high";
-}
-
-/** "You" hero above the boards: Roster Power percentile ring, record, and the other four ranks as mini bars. */
-function YourStandingCard({ teams, myRosterId }: { teams: TeamRanking[]; myRosterId: string }) {
-  const me = myRosterId ? teams.find((team) => team.roster_id === myRosterId) : undefined;
-  if (!me) return null;
-  const total = teams.length;
-  const powerPercent = percentileFromRank(me.power_rank, total);
-  const ring = powerPercent === null ? null : Math.round(powerPercent);
-  const minis: { key: RankBoardKey; label: string }[] = [
-    { key: "franchise", label: TERMS.longTerm },
-    { key: "draft_capital", label: "Draft Capital" },
-    { key: "starter", label: "Starters" },
-    { key: "bench", label: "Bench" },
-  ];
-  return (
-    <section id="your-standing" className="scroll-mt-4" aria-label="Your standing" data-testid="your-standing">
-    <AccentCard accent="var(--color-accent)" as="div">
-      <div className="flex items-center gap-3">
-        <ValueRing
-          percent={ring}
-          tone={ring === null ? "mid" : ringTone(ring)}
-          display={ring === null ? "—" : `${ring}`}
-          ariaLabel={ring === null ? "Roster Power percentile unavailable" : `Roster Power percentile ${ring}`}
-          size="md"
-        />
-        <div className="flex flex-col min-w-0 flex-1">
-          <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Your standing
-          </span>
-          <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
-            Roster Power {formatRank(me.power_rank, me.power_rank_tied)} of {total}
-          </span>
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            {me.record_label ? `Record ${me.record_label}` : "Record not available"}
-            {me.standing_rank != null ? ` · Standings ${formatRank(me.standing_rank)}` : ""}
-          </span>
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-        {minis.map(({ key, label }) => {
-          const config = RANK_BOARD_CONFIG[key];
-          const rank = me[config.rankField] as number | null;
-          const tied = Boolean(me[config.tiedField]);
-          const percentile = percentileFromRank(rank, total);
-          return (
-            <div key={key} className="flex flex-col gap-1 min-w-0">
-              <div className="flex items-baseline justify-between gap-2 text-xs">
-                <span style={{ color: "var(--color-text-muted)" }}>{label}</span>
-                <span className="font-extrabold" style={{ color: metricToneColor(percentile) }}>
-                  {formatRank(rank, tied)}
-                </span>
-              </div>
-              <div
-                role="progressbar"
-                aria-label={`${label} percentile`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={percentile === null ? 0 : Math.round(percentile)}
-                className="h-1.5 w-full"
-                style={{ background: "var(--color-surface-muted)" }}
-              >
-                <ProgressFill percent={percentile === null ? 0 : Math.round(percentile)} color={metricToneColor(percentile)} />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </AccentCard>
-    </section>
-  );
-}
-
 type OpenManager = (rosterId: string, teamName: string, ownerName: string | null, avatarUrl: string | null) => void;
-
-function StandingsSection({ data, myRosterId, onOpenManager }: { data: LeagueTeamRankingsResponse; myRosterId: string; onOpenManager: OpenManager }) {
-  const title = standingsTitle(data.season);
-
-  if (!data.standings_available) {
-    return (
-      <section className="flex flex-col gap-3">
-        <SectionHeading
-          kicker={STANDINGS_KICKER}
-          note={STANDINGS_NOTE}
-        >
-          {title}
-        </SectionHeading>
-        <EmptyState title={data.standings_message || STANDINGS_EMPTY} />
-      </section>
-    );
-  }
-
-  const ordered = sortByStanding(data.teams);
-  const standingParts = standingsSummaryParts(ordered, myRosterId);
-
-  return (
-    <section>
-      <CompactModule id="league.standings" title={title} parts={standingParts}>
-      <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        {`${data.week_label ? `${data.week_label}: ` : ""}${STANDINGS_NOTE}`}
-      </p>
-      <div className="glass-surface flex flex-col">
-        {ordered.map((team) => {
-          const percentile = percentileFromRank(team.standing_rank, ordered.length);
-          const secondary = [`Win% ${team.win_pct_label ?? "—"}`, `PF ${team.points_for_label ?? "0.0"}`, `PA ${team.points_against_label ?? "0.0"}`];
-          return (
-            <div key={team.roster_id}>
-              <RankingRow
-                rankLabel={formatRank(team.standing_rank)}
-                teamName={team.team_name || "Team"}
-                avatarUrl={team.avatar_url}
-                ownerName={team.owner_name}
-                primaryMetric={team.record_label || "0-0"}
-                metricLabel="Record"
-                toneColor={metricToneColor(percentile)}
-                isCurrent={team.roster_id === myRosterId}
-                firstPlace={team.standing_rank === 1}
-                secondary={secondary}
-                badges={team.playoff_status ? [{ label: team.playoff_status, tone: "neutral" }] : undefined}
-                onOpen={() => onOpenManager(team.roster_id, team.team_name || "Team", team.owner_name, team.avatar_url)}
-              />
-              {team.on_playoff_line ? (
-                <div
-                  className="text-xs font-bold uppercase text-center py-1"
-                  style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}
-                  role="separator"
-                  aria-label="Playoff line"
-                >
-                  Playoff line
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      </CompactModule>
-    </section>
-  );
-}
 
 function PlayoffOddsRow({ team, rankLabel, myRosterId }: { team: PlayoffOddsTeam; rankLabel: string; myRosterId: string }) {
   const statusBadge = team.clinched
@@ -530,6 +390,7 @@ export function LeagueRankingsContent({
    * in that case, same as the other pages' best-effort "You" badge. */
   myRosterId?: string;
 }) {
+  const [view, setView] = useState<RankingsView>("power");
   const pageHelp = usePageHelp([BEGINNER_HELP.playoffOddsIntro, BEGINNER_HELP.playoffOddsTerms]);
   const notReady = !data.ok || data.teams.length === 0;
   // Power rank, record and standings live in the "Your standing" hero (one owner per fact), not also in the header ribbon.
@@ -539,18 +400,37 @@ export function LeagueRankingsContent({
   return (
     <main className="page-shell">
       {leagueId ? <PageTabBar family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} /> : null}
-      <header className="flex flex-col gap-1">
-        <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} />
-      </header>
+      <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} hideHeading />
+      {/* ONE header row: the large title left, the Standings / Roster power switch right (the hero is the first module). */}
+      <div className="flex items-center justify-between gap-3" data-testid="rankings-title-row">
+        <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
+        {notReady ? null : (
+          <div className="w-48 shrink-0">
+            <SegmentedControl<RankingsView>
+              ariaLabel="Rankings view"
+              options={[
+                { key: "standings", label: RANKINGS_COPY.standings },
+                { key: "power", label: RANKINGS_COPY.power },
+              ]}
+              active={view}
+              onChange={setView}
+              testId="rankings-view-select"
+            />
+          </div>
+        )}
+      </div>
 
       {notReady ? (
         <EmptyState title="Rankings aren't ready yet" subtitle={teamRankingsReasonMessage(data.reason)} />
       ) : (
         <>
-          <YourStandingCard teams={data.teams} myRosterId={myRosterId} />
-          <StandingsSection data={data} myRosterId={myRosterId} onOpenManager={openManager} />
+          <RankingsHero teams={data.teams} myRosterId={myRosterId} playoffTeams={data.playoff_teams} weekLabel={data.week_label} standingsAvailable={data.standings_available} />
+          {view === "standings" && !data.standings_available ? (
+            <EmptyState title={data.standings_message || STANDINGS_EMPTY} />
+          ) : (
+            <TopAndYouList key={view} teams={data.teams} view={view} myRosterId={myRosterId} onOpenManager={openManager} />
+          )}
           <PlayoffOddsSection leagueId={leagueId} leagueName={leagueName} myRosterId={myRosterId} myTeam={data.teams.find((team) => team.roster_id === myRosterId)} />
-          <RankBoardSection board="power" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
           <RankBoardSection board="franchise" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
           <RankBoardSection board="draft_capital" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />
           <RankBoardSection board="starter" teams={data.teams} myRosterId={myRosterId} onOpenManager={openManager} />

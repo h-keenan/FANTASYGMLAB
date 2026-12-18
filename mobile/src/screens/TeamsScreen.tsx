@@ -10,9 +10,7 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import { useIsRestoring, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import AccentCard from '../components/AccentCard';
 import { SkeletonPage } from '../components/Skeleton';
-import CircularProgressRing from '../components/CircularProgressRing';
 import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
 import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
@@ -25,7 +23,12 @@ import FilterDropdownButton from '../components/FilterDropdownButton';
 import { ViewTabs } from '../components/PageControlRow';
 import TeamAvatar from '../components/TeamAvatar';
 import PlayoffOddsPanel from './PlayoffOddsPanel';
-import LeagueStandingsModule from '../components/LeagueStandingsModule';
+import { RankingsHero, TopAndYouList } from '../components/RankingsGlass';
+import SegmentedControl from '../components/SegmentedControl';
+import EmptyState from '../components/EmptyState';
+import { LargeTitle } from '../components/TitleKit';
+import { RANKINGS_COPY, type RankingsView } from '../lib/leagueRankingsView';
+import { STANDINGS_EMPTY } from '../lib/leagueStandings';
 import { ReSettle } from '../components/Motion';
 import NextSteps from '../components/NextSteps';
 import LeagueMore from '../components/LeagueMore';
@@ -304,6 +307,7 @@ function RankingsPanel({
   // user can land on any of the six metrics in-screen regardless of how they
   // navigated in.
   const [metric, setMetric] = useState<RankingMetric>(initialMetric ?? 'power');
+  const [rankingsView, setRankingsView] = useState<RankingsView>('power');
   const config = METRIC_CONFIG[metric];
   const queryClient = useQueryClient();
   const [profileTeam, setProfileTeam] = useState<{ rosterId: number | string; teamName: string; ownerName: string; avatarId: string } | null>(null);
@@ -448,6 +452,7 @@ function RankingsPanel({
   // for this metric (not every roster — an unclaimed team has no rank and
   // shouldn't shrink the league size other teams are compared against).
   const myRanking = useMemo(() => baseRows.find((row) => row.isMine)?.ranking, [baseRows]);
+  const myRosterId = String(baseRows.find((row) => row.isMine)?.rosterId ?? '');
   const rankedTeamCount = useMemo(() => teams.filter((team) => team.metricRank != null).length, [teams]);
   const openTeamProfile = useCallback(
     (item: TeamRow) => setProfileTeam({ rosterId: item.rosterId, teamName: item.teamName, ownerName: item.ownerName, avatarId: item.avatarId }),
@@ -546,14 +551,42 @@ function RankingsPanel({
         keyExtractor={(item) => String(item.rosterId)}
         ListHeaderComponent={
           <View style={styles.infoNoteWrap}>
-            {myRanking ? <YourStandingCard me={myRanking} total={teamRankingsQuery.data?.teams.length ?? 0} colors={colors} styles={styles} /> : null}
-            {teamRankingsQuery.data ? (
-              <LeagueStandingsModule
-                data={teamRankingsQuery.data}
-                myRosterId={String(baseRows.find((row) => row.isMine)?.rosterId ?? '')}
-                avatarIdByRoster={avatarIdByRoster}
-                onOpenTeam={openStandingsTeam}
+            <View style={styles.titleRow} testID="rankings-title-row">
+              <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
+              <View style={styles.titleSwitch}>
+                <SegmentedControl<RankingsView>
+                  testID="rankings-view-select"
+                  options={[
+                    { key: 'standings', label: RANKINGS_COPY.standings },
+                    { key: 'power', label: RANKINGS_COPY.power },
+                  ]}
+                  active={rankingsView}
+                  onChange={setRankingsView}
+                />
+              </View>
+            </View>
+            {myRanking && teamRankingsQuery.data ? (
+              <RankingsHero
+                teams={teamRankingsQuery.data.teams}
+                myRosterId={myRosterId}
+                playoffTeams={teamRankingsQuery.data.playoff_teams}
+                weekLabel={teamRankingsQuery.data.week_label}
+                standingsAvailable={teamRankingsQuery.data.standings_available !== false}
               />
+            ) : null}
+            {teamRankingsQuery.data ? (
+              rankingsView === 'standings' && !teamRankingsQuery.data.standings_available ? (
+                <EmptyState icon="information-circle-outline" title={teamRankingsQuery.data.standings_message || STANDINGS_EMPTY} />
+              ) : (
+                <TopAndYouList
+                  key={rankingsView}
+                  teams={teamRankingsQuery.data.teams}
+                  view={rankingsView}
+                  myRosterId={myRosterId}
+                  avatarIdByRoster={avatarIdByRoster}
+                  onOpenTeam={openStandingsTeam}
+                />
+              )
             ) : null}
             <SectionHeading title={config.title} info={<InfoMark label={config.infoLabel} lines={[config.infoText]} />} />
           </View>
@@ -712,65 +745,6 @@ const TeamRowCard = React.memo(function TeamRowCard({
   );
 });
 
-/** "Your standing" hero above the board: Roster Power percentile ring, record, and the other four ranks as mini bars (mirrors web-next's YourStandingCard). */
-function YourStandingCard({
-  me,
-  total,
-  colors,
-  styles,
-}: {
-  me: TeamRanking;
-  total: number;
-  colors: ThemeColors;
-  styles: ReturnType<typeof createStyles>;
-}) {
-  const powerPercent = percentileFromRank(me.power_rank, total);
-  const minis: Array<{ label: string; rank: number | null; tied: boolean }> = [
-    { label: TERMS.longTerm, rank: me.franchise_rank, tied: me.franchise_rank_tied },
-    { label: 'Draft Capital', rank: me.draft_capital_rank, tied: me.draft_capital_rank_tied },
-    { label: 'Starters', rank: me.starter_rank, tied: me.starter_rank_tied },
-    { label: 'Bench', rank: me.bench_rank, tied: me.bench_rank_tied },
-  ];
-  return (
-    <AccentCard accent={colors.accent} style={styles.standingCard}>
-      <View style={styles.standingHead}>
-        <CircularProgressRing
-          percent={powerPercent ?? 0}
-          size={56}
-          strokeWidth={6}
-          color={percentileColor(powerPercent, colors)}
-          valueLabel={powerPercent === null ? '—' : `${powerPercent}`}
-          valueFontScale={0.32}
-        />
-        <View style={styles.standingHeadText}>
-          <AppText style={styles.standingEyebrow}>Your standing</AppText>
-          <AppText style={styles.standingTitle}>
-            Roster Power {formatRank(me.power_rank, me.power_rank_tied)}{total ? ` of ${total}` : ''}
-          </AppText>
-          <AppText style={styles.standingMeta}>{me.record_label ? `Record ${me.record_label}` : 'Record not available'}</AppText>
-        </View>
-      </View>
-      <View style={styles.standingGrid}>
-        {minis.map(({ label, rank, tied }) => {
-          const percentile = percentileFromRank(rank, total);
-          const tone = percentileColor(percentile, colors);
-          return (
-            <View key={label} style={styles.standingMini}>
-              <View style={styles.standingMiniHead}>
-                <AppText style={styles.standingMiniLabel}>{label}</AppText>
-                <AppText style={[styles.standingMiniRank, { color: tone }]}>{formatRank(rank, tied)}</AppText>
-              </View>
-              <View style={styles.standingTrack}>
-                <View style={[styles.standingFill, { width: `${percentile ?? 0}%`, backgroundColor: tone }]} />
-              </View>
-            </View>
-          );
-        })}
-      </View>
-    </AccentCard>
-  );
-}
-
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
@@ -785,19 +759,8 @@ function createStyles(colors: ThemeColors) {
   listContent: { padding: spacing.lg },
   metricTabBarWrap: { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
   infoNoteWrap: { marginBottom: spacing.md, gap: spacing.md },
-  standingCard: { gap: spacing.md },
-  standingHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  standingHeadText: { flex: 1, minWidth: 0 },
-  standingEyebrow: { fontSize: FS.caption, fontWeight: '800', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.85 },
-  standingTitle: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-  standingMeta: { fontSize: FS.label, color: colors.textTertiary },
-  standingGrid: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.lg, rowGap: spacing.sm },
-  standingMini: { width: '47%', flexGrow: 1, gap: 4 },
-  standingMiniHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
-  standingMiniLabel: { fontSize: FS.label, color: colors.textTertiary },
-  standingMiniRank: { fontSize: FS.label, fontWeight: '800' },
-  standingTrack: { height: 6, width: '100%', backgroundColor: colors.border, borderRadius: 3, overflow: 'hidden' },
-  standingFill: { height: '100%' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  titleSwitch: { width: 192 },
   center: {
     flex: 1,
     alignItems: 'center',
