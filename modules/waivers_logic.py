@@ -8,6 +8,7 @@ from modules import league_calendar
 from modules import league_maturity
 from modules.frame_records import frame_records
 from modules import league_display
+from modules.player_names import short_player_name
 from modules import player_eligibility
 from modules import player_quick_view
 from modules import player_state_authority
@@ -450,8 +451,8 @@ def waiver_recommendation(row, position_rank: int) -> tuple[str, str, str, str]:
     on_bye_now = bool(row.get("on_bye_now"))
     if schedule_note:
         availability_note = "; ".join(p for p in (availability_note, schedule_note) if p)
-    cover_for = _safe_text(row.get("injury_cover_for"))
-    handcuff_of = _safe_text(row.get("handcuff_of"))
+    cover_for = short_player_name(_safe_text(row.get("injury_cover_for")))
+    handcuff_of = short_player_name(_safe_text(row.get("handcuff_of")))
     late = bool(row.get("late_season"))
 
     def softened(confidence: str) -> str:

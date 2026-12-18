@@ -69,3 +69,17 @@ def test_provider_specific_codes_layer_on_top():
 
 def test_aliases_target_real_codes():
     assert set(TEAM_CODE_ALIASES.values()) <= NFL_TEAM_CODES
+
+
+def test_short_player_name_matches_the_clients_rule():
+    from modules.player_names import short_player_name
+
+    assert short_player_name("Qadir Ismail") == "Q. Ismail"
+    assert short_player_name("Amon-Ra St. Brown") == "A. St. Brown"
+    assert short_player_name("Michael Penix Jr.") == "M. Penix Jr."
+    assert short_player_name("T.J. Hockenson") == "T.J. Hockenson"
+    assert short_player_name("CJ Stroud") == "CJ Stroud"
+    assert short_player_name("Ravens D/ST") == "Ravens D/ST"
+    assert short_player_name("Madonna") == "Madonna"
+    assert short_player_name("  Josh   Allen ") == "J. Allen"
+    assert short_player_name(None) == ""

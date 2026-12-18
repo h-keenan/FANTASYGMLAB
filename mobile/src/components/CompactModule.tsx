@@ -154,7 +154,7 @@ export default function CompactModule({
             showChevron={hasBody}
             summary={
               shown.length > 0 ? (
-                <AppText style={styles.parts} numberOfLines={1}>
+                <AppText style={styles.parts}>
                   {shown.map((part, i) => (
                     <AppText key={part.key} style={[styles.part, part.tone ? { color: toneColor(part.tone, colors) } : null, part.strong ? { fontWeight: '700' } : null]}>
                       {i > 0 ? ' · ' : ''}

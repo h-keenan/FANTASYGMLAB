@@ -51,6 +51,8 @@ export interface TeamStatusMatchup {
   /** Real Sleeper points once both lineups are live. */
   live: { mine: number; opponent: number } | null;
   stateLabel: "Live" | "Final" | null;
+  /** True while no starter's NFL game has kicked off (server `game_state: "pregame"`): the real score is 0.0 vs 0.0 and is not shown. */
+  beforeKickoff?: boolean;
 }
 
 function round1(value: number): number {
@@ -68,7 +70,8 @@ export function buildTeamStatusMatchup(matchup: TeamStatusMatchupInput | null | 
   if (!matchup || matchup.reason || !matchup.my_team || !matchup.opponent) return null;
   const wp = matchup.win_probability;
   const modeled = Boolean(wp && wp.available && typeof wp.probability === "number");
-  const live = matchup.real_comparison
+  const beforeKickoff = matchup.game_state === "pregame";
+  const live = matchup.real_comparison && !beforeKickoff
     ? { mine: round1(matchup.real_comparison.my_points), opponent: round1(matchup.real_comparison.opponent_points) }
     : null;
   return {
@@ -84,6 +87,7 @@ export function buildTeamStatusMatchup(matchup: TeamStatusMatchupInput | null | 
     opponentProjected: modeled && typeof wp!.opponent_projected_total === "number" ? round1(wp!.opponent_projected_total) : null,
     live,
     stateLabel: matchup.game_state === "live" ? "Live" : matchup.game_state === "final" ? "Final" : null,
+    beforeKickoff,
   };
 }
 

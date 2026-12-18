@@ -244,7 +244,7 @@ export default function TodayOverview({
               {big(r)}
             </View>
             {r.reason ? (
-              <AppText style={[styles.reason, { marginTop: 'auto' }]} numberOfLines={2} testID="overview-reason">
+              <AppText style={[styles.reason, { marginTop: 'auto' }]} testID="overview-reason">
                 {r.reason}
               </AppText>
             ) : null}
@@ -259,7 +259,7 @@ export default function TodayOverview({
             <View style={styles.leadRow}>
               <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
               <View style={styles.leadText}>
-                <PlayerName name={lead.name} style={styles.leadName} />
+                <PlayerName name={lead.name} short style={styles.leadName} />
                 {r.caption ? (
                   <AppText style={styles.caption} numberOfLines={1}>
                     {r.caption}
@@ -278,7 +278,7 @@ export default function TodayOverview({
               ) : null}
             </View>
             <View style={styles.bottomRow}>
-              <AppText style={[styles.reason, { flex: 1 }]} numberOfLines={2} testID="overview-reason">
+              <AppText style={[styles.reason, { flex: 1 }]} testID="overview-reason">
                 {r.reason ?? r.status}
               </AppText>
               {inline}
@@ -330,6 +330,11 @@ export default function TodayOverview({
               <AppText style={styles.newsHeadline} numberOfLines={2} testID="overview-status">
                 {wordClamp(r.status)}
               </AppText>
+              {r.reason ? (
+                <AppText style={[styles.reason, { paddingTop: 2, fontWeight: '600' }]} testID="overview-relevance">
+                  {r.reason}
+                </AppText>
+              ) : null}
               {r.caption ? (
                 <AppText style={[styles.caption, { paddingTop: 2 }]} numberOfLines={1} testID="overview-caption">
                   {r.caption}

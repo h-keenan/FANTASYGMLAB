@@ -35,3 +35,29 @@ def test_news_explaining_injury_picks_latest_recent_injury_item_only():
     ]
     assert pa.news_explaining_injury(items, now_ts=now)["title"] == "b"
     assert pa.news_explaining_injury(items[:3], now_ts=now) is None
+
+
+YAHOO_ROUNDUP = "NFL Injury Report, Week 15: Gibbs, Lawrence, Irving and more"
+
+
+def test_roundup_headline_is_not_a_players_injury_report():
+    now = 10_000_000.0
+    roundup = {"title": YAHOO_ROUNDUP, "event_type": "injury/status", "published_ts": now - 3600,
+               "summary": "Also Achane (knee) is on injured reserve."}
+    own = {"title": "Dolphins RB De'Von Achane out for the season with a knee injury", "event_type": "injury/status",
+           "published_ts": now - 86400}
+    assert pa.is_roundup_headline(YAHOO_ROUNDUP)
+    assert not pa.is_roundup_headline(own["title"])
+    # The newer roundup names other players only; it must not be picked for Achane.
+    assert pa.news_explaining_injury([roundup], now_ts=now, player_name="De'Von Achane") is None
+    assert pa.news_explaining_injury([roundup, own], now_ts=now, player_name="De'Von Achane")["title"] == own["title"]
+    # A headline naming the player (by surname) matches.
+    assert pa.news_explaining_injury(
+        [{"title": "Achane (knee) placed on IR", "event_type": "injury/status", "published_ts": now - 60}],
+        now_ts=now, player_name="De'Von Achane",
+    )["title"] == "Achane (knee) placed on IR"
+    # A roundup that does name him is still a roundup.
+    both = {"title": "Injury roundup: Achane, Gibbs, Lawrence", "event_type": "injury/status", "published_ts": now - 60}
+    assert pa.news_explaining_injury([both], now_ts=now, player_name="De'Von Achane") is None
+    # Without a player name the old behavior is unchanged.
+    assert pa.news_explaining_injury([roundup], now_ts=now)["title"] == YAHOO_ROUNDUP

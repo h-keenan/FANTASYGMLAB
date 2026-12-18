@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, fields
 from hashlib import sha256
+import re
 from typing import Any, Mapping, MutableMapping, Sequence
 
 from modules import recommendation_trust_ux
@@ -172,6 +173,36 @@ def shorten_narrative_text(value: object, limit: int = 160) -> str:
     if " " in cut and len(text) > limit:
         cut = cut.rsplit(" ", 1)[0]
     return cut.rstrip(" ,;:-") + "…"
+
+
+# A sentence ends after 2+ lowercase letters/digits then ".", so initials ("C. Loveland") and "St." / "Jr." never split one.
+_SENTENCE_END = re.compile(r"(?<=[a-z0-9)]{2}[.!?])\s+(?=[A-Z0-9])")
+
+
+def complete_sentence_text(value: object, limit: int = 140) -> str:
+    """ONE complete sentence of ``value`` for a surface with little room: its first
+    sentence, then as many of its leading ";" clauses as fit within ``limit``.
+    Never cut inside a clause or a word, never ends in an ellipsis; a lead clause
+    longer than ``limit`` is kept whole rather than clipped. A text that already
+    ends in an ellipsis (cut upstream) loses that unfinished tail."""
+
+    text = " ".join(str(value or "").split())
+    if not text:
+        return ""
+    cut_upstream = text.endswith("…") or text.endswith("...")
+    text = text.rstrip("….") if cut_upstream else text
+    first = _SENTENCE_END.split(text, maxsplit=1)[0].strip()
+    clauses = [c.strip(" ;,") for c in first.rstrip(".!?").split(";") if c.strip(" ;,")]
+    if cut_upstream and len(clauses) > 1:
+        clauses = clauses[:-1]
+    if not clauses:
+        return ""
+    kept = clauses[0]
+    for clause in clauses[1:]:
+        if len(kept) + 2 + len(clause) + 1 > limit:
+            break
+        kept = f"{kept}; {clause}"
+    return kept + "."
 
 
 @dataclass(frozen=True)

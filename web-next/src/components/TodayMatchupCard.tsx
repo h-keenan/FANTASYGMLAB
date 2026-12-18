@@ -76,7 +76,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
               <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl" />
             </span>
           ) : (
-            <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">Score not available yet</span>
+            <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>
           )}
           {ring.winLabel ? <ToneBadge label={ring.winLabel} display={ring.pct != null ? <><TickNumber value={ring.pct} decimals={0} />{"% to win"}</> : undefined} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
         </button>

@@ -131,7 +131,7 @@ export function Tile({
   const kickerEl = (
     <span className="flex min-w-0 items-center gap-2">
       {category ? <CategoryTile category={category} /> : null}
-      <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold uppercase [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {kicker}
       </span>
       {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}

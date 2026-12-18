@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { depthChange, depthChartParts, depthPlace, depthRowKind, injuryHistoryRows, injurySummaryParts, weeksLabel, type DepthChartData, type InjuryRecordData } from "./playerDepthInjury";
+import { depthChange, depthChartParts, depthPlace, depthRowKind, injuryHistoryRows, injurySeasonUntracked, injurySummaryParts, SEASON_NOT_TRACKED_NOTE, weeksLabel, type DepthChartData, type InjuryRecordData } from "./playerDepthInjury";
 import { compactSummaryText } from "./compactModule";
 
 const chart: DepthChartData = {
@@ -58,5 +58,13 @@ describe("playerDepthInjury", () => {
     const ir = { ...record, seasons: [{ season: 2025, games_missed: 3, stints: [] }], career_games_missed: 4, current_season_tracked: false, current: { ...record.current!, unavailable: true, line: "Knee · Injured Reserve" } };
     expect(compactSummaryText(injurySummaryParts(ir))).toBe("Knee · Injured Reserve · 2026 games not counted · 4 career");
     expect(compactSummaryText(injurySummaryParts({ ...ir, career_games_missed: 0, seasons: [] }))).toBe("Knee · Injured Reserve · 2026 games not counted");
+  });
+  it("flags an untracked current season so the body never claims no missed games", () => {
+    const ir = { ...record, seasons: [], career_games_missed: 0, current_season_tracked: false, current: { ...record.current!, unavailable: true, line: "Knee · Injured Reserve" } };
+    expect(injurySeasonUntracked(ir)).toBe(true);
+    expect(SEASON_NOT_TRACKED_NOTE).toBe("This season is not tracked yet.");
+    expect(injurySeasonUntracked({ ...ir, current_season_tracked: true })).toBe(false);
+    expect(injurySeasonUntracked({ ...ir, current: null })).toBe(false);
+    expect(injurySeasonUntracked(null)).toBe(false);
   });
 });

@@ -40,9 +40,9 @@ def _this_week_row(locked):
 
 def test_today_todo_does_not_say_to_bench_a_locked_out_starter():
     pre = _this_week_row([])
-    assert pre["tone"] == "risk" and "Woody Marks is out" in pre["headline"]
+    assert pre["tone"] == "risk" and "W. Marks is out" in pre["headline"]
     locked = _this_week_row(["1"])
-    assert locked["tone"] == "positive" and "Woody Marks" not in locked["headline"]
+    assert locked["tone"] == "positive" and "W. Marks" not in locked["headline"]
     assert "locked" in locked["why"].lower()
 
 

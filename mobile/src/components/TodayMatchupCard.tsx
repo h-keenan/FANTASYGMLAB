@@ -79,7 +79,7 @@ export default function TodayMatchupCard({
               <AppText style={styles.score}>{ring.theirs}</AppText>
             </View>
           ) : (
-            <AppText style={styles.caption}>Score not available yet</AppText>
+            <AppText style={styles.caption}>{ring.beforeKickoff ? 'Games have not started' : 'Score not available yet'}</AppText>
           )}
           {ring.winLabel ? <ToneBadge label={ring.winLabel} color={tone} /> : <AppText style={styles.caption}>Win chance not modeled</AppText>}
         </Pressable>

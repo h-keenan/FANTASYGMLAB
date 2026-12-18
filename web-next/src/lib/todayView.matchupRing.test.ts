@@ -31,4 +31,19 @@ describe("Today matchup hero model", () => {
     expect(todayMatchupRing(m).myRecord).toBeNull();
     expect(todayMatchupRing(m).winLabel).toBeNull();
   });
+
+  it("draws no score before any kickoff (the real 0.0 vs 0.0 is not shown) and keeps it once games start", () => {
+    const base = {
+      week: 15,
+      my_team: { roster_id: "1", team_name: "Me", avatar_url: null, wins: 9, losses: 5, ties: 0 },
+      opponent: { team_name: "Rival", owner_name: null, avatar_url: null, wins: 7, losses: 7, ties: 0 },
+      win_probability: { available: true, probability: 0.6, my_projected_total: 110, opponent_projected_total: 100 },
+      real_comparison: { my_points: 0, opponent_points: 0 },
+    };
+    const pre = todayMatchupRing(buildTeamStatusMatchup({ ...base, game_state: "pregame" })!);
+    expect([pre.beforeKickoff, pre.mine, pre.theirs, pre.scoreLine, pre.chip]).toEqual([true, null, null, null, null]);
+    expect(pre.winLabel).toBe("60% to win");
+    const live = todayMatchupRing(buildTeamStatusMatchup({ ...base, game_state: "live", real_comparison: { my_points: 12.4, opponent_points: 3 } })!);
+    expect([live.beforeKickoff, live.mine, live.theirs]).toEqual([false, "12.4", "3.0"]);
+  });
 });

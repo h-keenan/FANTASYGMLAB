@@ -81,3 +81,35 @@ def loose_name_key(name: Any) -> str:
     if len(tokens) > 1:
         tokens[0] = NICKNAMES.get(tokens[0], tokens[0])
     return "".join(tokens)
+
+
+_SHORT_SUFFIX = re.compile(r"^(?:jr|sr|ii|iii|iv|v|vi)\.?$", re.IGNORECASE)
+_SHORT_TEAM_DEF = re.compile(r"(?:^|\s)(?:d/st|dst|def|defense)$", re.IGNORECASE)
+_SHORT_INITIALS = re.compile(r"^(?:[^\W\d_]\.){1,4}$")
+_SHORT_INITIALISM = re.compile(r"^[A-Z]{2,3}$")
+
+
+def short_player_name(name: Any) -> str:
+    """The one user-visible name form, "Saquon Barkley" -> "S. Barkley".
+
+    Mirrors ``shortPlayerName`` in web-next/src/lib/playerNameDisplay.ts (and its
+    mobile twin) so server copy and the apps read the same: first initial plus
+    the whole surname, a generational suffix kept with the surname ("M. Penix
+    Jr."), real initials kept whole ("T.J. Hockenson"), and single-token names
+    and team defenses returned unchanged. Never ellipsized.
+    """
+
+    text = " ".join(str(name or "").split())
+    tokens = text.split(" ") if text else []
+    if len(tokens) < 2 or _SHORT_TEAM_DEF.search(text):
+        return text
+    body = tokens
+    suffix = ""
+    if len(body) > 2 and _SHORT_SUFFIX.match(body[-1]):
+        suffix = body[-1]
+        body = body[:-1]
+    first, rest = body[0], body[1:]
+    tail = " ".join(rest + ([suffix] if suffix else []))
+    if _SHORT_INITIALS.match(first) or _SHORT_INITIALISM.match(first):
+        return f"{first} {tail}"
+    return f"{first[0]}. {tail}"

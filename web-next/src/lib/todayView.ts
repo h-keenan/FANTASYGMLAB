@@ -20,6 +20,8 @@ const round1 = (n: number): number => Math.round(n * 10) / 10;
 export interface TodayMatchupRing {
   /** Win chance 0-100; null when the model has no honest number (the ring is then an empty track). */
   pct: number | null;
+  /** No starter's NFL game has kicked off yet: no score is drawn (the real one is 0.0 vs 0.0). */
+  beforeKickoff: boolean;
   tone: Exclude<Tone, "danger">;
   /** "WK 12" / "THIS WEEK" (the hero's kicker; the live / final state is added by the card). */
   week: string;
@@ -49,13 +51,16 @@ function noRed(tone: "success" | "accent" | "warning" | "danger"): "success" | "
 export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
   const week = m.week != null ? `WK ${m.week}` : "THIS WEEK";
   const state = m.stateLabel ? ` · ${m.stateLabel.toUpperCase()}` : "";
-  const mine = m.live ? m.live.mine : m.myProjected;
-  const theirs = m.live ? m.live.opponent : m.opponentProjected;
+  // Before any kickoff the real score is 0.0 vs 0.0 and a projection is not a score: draw no score at all.
+  const beforeKickoff = m.beforeKickoff === true;
+  const mine = beforeKickoff ? null : m.live ? m.live.mine : m.myProjected;
+  const theirs = beforeKickoff ? null : m.live ? m.live.opponent : m.opponentProjected;
   const known = mine != null && theirs != null;
   const diff = known ? round1((mine as number) - (theirs as number)) : 0;
   const pct = m.winPercent;
   return {
     pct,
+    beforeKickoff,
     week,
     tone: pct == null ? "muted" : noRed(bandSimTone(percentBand(pct))),
     kicker: `${week} · VS ${m.opponentName.toUpperCase()}${state}`,

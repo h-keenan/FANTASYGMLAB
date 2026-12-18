@@ -13,7 +13,9 @@ import {
   depthRowKind,
   injuryCoverageNote,
   injuryHistoryRows,
+  injurySeasonUntracked,
   injurySummaryParts,
+  SEASON_NOT_TRACKED_NOTE,
   type DepthChartData,
   type InjuryRecordData,
 } from '../lib/playerDepthInjury';
@@ -80,6 +82,7 @@ export function InjuryHistorySection({ record, idPrefix = 'pqv' }: { record: Inj
   const note = injuryCoverageNote(record);
   const practice = record.current?.practice;
   const parts = injurySummaryParts(record);
+  const untracked = injurySeasonUntracked(record);
   return (
     <CompactModule
       id={`${idPrefix}.injury`}
@@ -90,7 +93,7 @@ export function InjuryHistorySection({ record, idPrefix = 'pqv' }: { record: Inj
     >
       {record.current?.report ? <AppText style={styles.body}>{record.current.report}</AppText> : null}
       {rows.length === 0 ? (
-        <AppText style={styles.muted}>No missed games on record.</AppText>
+        <AppText style={styles.muted} testID="pqv-injury-empty">{untracked ? SEASON_NOT_TRACKED_NOTE : 'No missed games on record.'}</AppText>
       ) : (
         <View style={styles.table} testID="pqv-injury-rows">
           {rows.map((row) => (
@@ -111,6 +114,7 @@ export function InjuryHistorySection({ record, idPrefix = 'pqv' }: { record: Inj
           </View>
         </View>
       )}
+      {untracked && rows.length > 0 ? <AppText style={styles.muted} testID="pqv-injury-untracked">{SEASON_NOT_TRACKED_NOTE}</AppText> : null}
       {note ? <AppText style={styles.muted}>{note}</AppText> : null}
     </CompactModule>
   );
