@@ -10,7 +10,7 @@
 export const RANKINGS_COPY = {
   title: "Rankings",
   standings: "Standings",
-  power: "Power",
+  power: "This season",
   yourStanding: "Your standing",
   topAndYou: "Top 3 and you",
   record: "record",
