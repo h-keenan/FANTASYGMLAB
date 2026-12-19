@@ -29,6 +29,7 @@ export function ExpandRow({
   defaultOpen = false,
   id,
   onToggle,
+  className,
 }: {
   /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
   icon?: TabIconName;
@@ -53,6 +54,8 @@ export function ExpandRow({
   defaultOpen?: boolean;
   /** Called with the new state when the row is tapped (analytics). */
   onToggle?: (open: boolean) => void;
+  /** Extra classes on the row's <li> (a standalone glass card instead of a row in an ExpandRowGroup). */
+  className?: string;
   /** DOM id for the row (a page fragment such as `#alerts` scrolls to it). */
   id?: string;
 }) {
@@ -74,7 +77,7 @@ export function ExpandRow({
     </>
   );
   return (
-    <li id={id} className="flex flex-col" style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
+    <li id={id} className={className ? `flex flex-col ${className}` : "flex flex-col"} style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
       <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
           <button type="button" onClick={() => {
