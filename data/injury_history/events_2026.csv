@@ -1521,3 +1521,6 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-18T22:20:33Z,2026,15,9221,DET,RB,Active,,,,,sleeper_live
 2026-12-18T22:20:33Z,2026,15,9502,HOU,WR,Active,,,,,sleeper_live
 2026-12-18T22:20:33Z,2026,15,9997,BAL,WR,Active,,,,,sleeper_live
+2026-12-19T01:33:19Z,2026,15,11604,LV,TE,Active,,,,,sleeper_live
+2026-12-19T01:33:19Z,2026,15,8180,LV,WR,Active,,,,,sleeper_live
+2026-12-19T01:33:19Z,2026,15,8181,LV,RB,Active,,,,,sleeper_live
