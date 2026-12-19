@@ -1526,3 +1526,17 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-19T01:33:19Z,2026,15,8181,LV,RB,Active,,,,,sleeper_live
 2026-12-19T18:15:25Z,2026,15,10220,IND,TE,Inactive,IR,Hamstring,,,sleeper_live
 2026-12-19T18:15:25Z,2026,15,12711,BAL,K,Active,IR,Groin,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,11506,NO,WR,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,11629,BAL,WR,Active,IR,Knee,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,12711,BAL,K,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,13335,PHI,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,13419,KC,RB,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,13712,CHI,TE,Active,Questionable,Abdomen,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,2750,DET,WR,Active,Out,Abdomen,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,4464,SEA,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,7204,NE,RB,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,7587,WAS,WR,Inactive,IR,Knee,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,7611,NE,RB,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,8154,ATL,RB,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,8161,MIA,QB,Active,,,,,sleeper_live
+2026-12-19T21:37:01Z,2026,15,9753,SEA,RB,Active,,,,,sleeper_live
