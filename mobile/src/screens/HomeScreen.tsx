@@ -89,6 +89,9 @@ import { lapsedTrialExpiration } from '../lib/revenuecat';
 import { getShownTrialLapseExpiration, setShownTrialLapseExpiration } from '../lib/trialLapsedSeen';
 import { maskShowcaseFields, maskShowcaseText } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
+import { HOME_SNAPSHOT_KEY, parseHomeSnapshot, serializeHomeSnapshot } from '../lib/homeSnapshot';
+import { userStorage } from '../lib/userStorage';
+import { isShowcaseModeEnabled } from '../lib/showcaseMode';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, scrim, FS } from '../theme';
 import { SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
@@ -256,6 +259,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const load = useCallback(async () => {
     setMeError(null);
     setLeaguesError(null);
+    liveLanded.current = true;
     setGlanceReloadToken((token) => token + 1);
 
     const [meResult, leaguesResult] = await Promise.allSettled([
@@ -268,7 +272,10 @@ export default function HomeScreen({ navigation, route }: Props) {
         .order('is_default', { ascending: false }),
     ]);
 
+    let liveMe: MeResponse['user'] | null = null;
+    let liveLeagues: SavedLeague[] | null = null;
     if (meResult.status === 'fulfilled') {
+      liveMe = meResult.value.user;
       setMe(meResult.value.user);
     } else {
       setMeError(
@@ -284,14 +291,40 @@ export default function HomeScreen({ navigation, route }: Props) {
       } else {
         // Saved leagues come straight from Supabase, not the API client, so
         // they miss authorizedRequest's showcase masking — apply it here.
-        setLeagues(maskShowcaseFields((leaguesResult.value.data as SavedLeague[]) ?? []));
+        const rawLeagues = (leaguesResult.value.data as SavedLeague[]) ?? [];
+        liveLeagues = rawLeagues;
+        setLeagues(maskShowcaseFields(rawLeagues));
       }
     } else {
       setLeaguesError('Could not load your saved leagues.');
     }
 
     setLoading(false);
+    // Last-known copy for the next cold start (never in showcase mode: its names are stand-ins).
+    if (liveLeagues && !isShowcaseModeEnabled()) {
+      void userStorage.set(HOME_SNAPSHOT_KEY, serializeHomeSnapshot(liveLeagues, liveMe));
+    }
   }, []);
+
+  // Stale-while-revalidate: paint (and auto-route) from this device's last-known leagues + account at once; the live
+  // reads in load() replace it. Only while no live answer has landed, so an old copy never overwrites fresh data.
+  const liveLanded = useRef(false);
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    void userStorage.get(HOME_SNAPSHOT_KEY).then((raw) => {
+      if (cancelled || liveLanded.current) return;
+      const snapshot = parseHomeSnapshot<SavedLeague, MeResponse['user']>(raw);
+      if (!snapshot) return;
+      setLeagues(maskShowcaseFields(snapshot.leagues));
+      if (snapshot.me) setMe(snapshot.me);
+      setLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   // Sleeper league ids are long numeric strings, usernames never are — so a
   // purely numeric entry skips the username lookup and saves directly.
