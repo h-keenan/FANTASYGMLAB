@@ -16,7 +16,7 @@ export function splitBulletLeadIn(text: string): { lead: string; sep: string; re
   if (colonIdx > 0 && colonIdx <= 70) {
     return { lead: text.slice(0, colonIdx), sep: ": ", rest: text.slice(colonIdx + 2) };
   }
-  const dash = " — ";
+  const dash = " " + String.fromCharCode(8212) + " ";
   const dashIdx = text.indexOf(dash);
   if (dashIdx > 0) {
     const lead = text.slice(0, dashIdx);
