@@ -178,3 +178,10 @@ def test_first_league_guide_events_are_allowlisted_and_keep_the_league_platform_
     first, second = (r["props"] for r in api.rows())
     assert first["action"] == "viewed" and first["platform"] == "web"
     assert second["action"] == "platform_clicked" and second["provider"] == provider and second["platform"] == "web"
+
+
+@pytest.mark.parametrize("event", ["guide_viewed", "guide_step_opened", "guide_connect_clicked", "guide_practice_clicked"])
+def test_first_league_guide_named_events_are_allowlisted(event):
+    from modules import launch_analytics as la
+
+    assert event in la.TRACKED_EVENTS

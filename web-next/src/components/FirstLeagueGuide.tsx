@@ -3,120 +3,145 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-import { ButtonLink, Button } from "@/components/Button";
+import { ButtonLink } from "@/components/Button";
 import { PillRow } from "@/components/PillRow";
-import { trackUse } from "@/lib/analytics";
+import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
+import { trackFeatureUse } from "@/lib/analytics";
 import {
-  DEFAULT_GUIDE_PLATFORM,
-  GUIDE_CONTENT,
+  DEFAULT_OPEN_STEP,
   GUIDE_COPY,
-  GUIDE_FEATURE,
-  GUIDE_PLATFORMS,
-  GUIDE_PLATFORM_CLICKED_ACTION,
-  GUIDE_VIEWED_ACTION,
-  INVITE_MESSAGE,
-  RECOMMENDED_SETTINGS,
-  isGuidePlatform,
+  GUIDE_EVENTS,
+  GUIDE_STEPS,
+  displayUrl,
   type GuidePlatform,
+  type GuideSource,
+  type GuideStep,
+  type GuideStepKey,
 } from "@/lib/firstLeagueGuide";
-import { Icon } from "@/components/ui/Icon";
+import { PRACTICE_WEB_PATH } from "@/lib/onboardingFlow";
+import type { TabIconName } from "@/lib/tabIcons";
 
-const OPTIONS = GUIDE_PLATFORMS.map((p) => ({ label: GUIDE_CONTENT[p].name, value: p }));
+const STEP_ICONS: Record<GuideStepKey, TabIconName> = {
+  place: "leagues",
+  redraft: "roster",
+  create: "build",
+  people: "team",
+  connect: "hub",
+};
 
-/** "Start your first league": platform picker, cited steps, suggested settings, invite message, connect action. */
+const track = (event: string, step?: string) =>
+  trackFeatureUse(event, { dedupe: false, props: step ? { step } : undefined });
+
+function SourceLinks({ links }: { links: readonly GuideSource[] }) {
+  if (!links.length) return null;
+  return (
+    <ul className="m-0 flex list-none flex-col gap-3 p-0">
+      {links.map((l) => (
+        <li key={l.url} className="flex flex-col">
+          <a href={l.url} target="_blank" rel="noopener noreferrer" className="break-words text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+            {l.label}
+          </a>
+          <span className="break-all text-xs" style={{ color: "var(--color-text-muted)" }}>{displayUrl(l.url)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Paragraphs({ items }: { items: readonly string[] }) {
+  return (
+    <>
+      {items.map((p) => (
+        <p key={p} className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{p}</p>
+      ))}
+    </>
+  );
+}
+
+function PlatformPicker({ step }: { step: GuideStep }) {
+  const choices = step.platforms ?? [];
+  const [active, setActive] = useState<GuidePlatform>(choices[0].key);
+  const current = choices.find((c) => c.key === active) ?? choices[0];
+  return (
+    <>
+      <PillRow options={choices.map((c) => ({ label: c.name, value: c.key }))} active={active} onSelect={(v) => setActive(v as GuidePlatform)} variant="fill" ariaLabel="Where to play" />
+      <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{current.text}</p>
+      <SourceLinks links={current.links} />
+    </>
+  );
+}
+
+function StepBody({ step }: { step: GuideStep }) {
+  return (
+    <>
+      {step.platforms ? <PlatformPicker step={step} /> : null}
+      <Paragraphs items={step.paragraphs} />
+      {step.defaults ? (
+        <>
+          <dl className="m-0 flex flex-col rounded-xl px-3" style={{ border: "1px solid var(--color-border)" }} data-testid="guide-defaults">
+            {step.defaults.map((d) => (
+              <div key={d.label} className="flex justify-between gap-3 py-2 [&+div]:border-t [&+div]:border-[var(--color-border)]">
+                <dt className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{d.label}</dt>
+                <dd className="m-0 break-words text-right text-sm font-bold">{d.value}</dd>
+              </div>
+            ))}
+          </dl>
+          {step.defaultsNote ? <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>{step.defaultsNote}</p> : null}
+        </>
+      ) : null}
+      <SourceLinks links={step.links} />
+    </>
+  );
+}
+
+/** "Start your first league": five tap-to-expand steps built from lib/firstLeagueGuide.ts (shared with the app). */
 export function FirstLeagueGuide() {
-  const [platform, setPlatform] = useState<GuidePlatform>(DEFAULT_GUIDE_PLATFORM);
-  const [copied, setCopied] = useState(false);
-  const content = GUIDE_CONTENT[platform];
-
   useEffect(() => {
-    trackUse(GUIDE_FEATURE, GUIDE_VIEWED_ACTION);
+    track(GUIDE_EVENTS.viewed);
   }, []);
-
-  const pick = (value: string) => {
-    if (!isGuidePlatform(value)) return;
-    setPlatform(value);
-    trackUse(GUIDE_FEATURE, GUIDE_PLATFORM_CLICKED_ACTION, { props: { platform: value } });
-  };
-
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(INVITE_MESSAGE);
-      setCopied(true);
-    } catch {
-      // clipboard blocked: the message stays visible to select by hand
-    }
-  };
 
   return (
     <div className="flex flex-col gap-4" data-testid="first-league-guide">
-      <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
-          <Icon name="arrow-left" size="sm" /> FantasyDesk
+      <div className="flex items-center justify-between gap-3">
+        <Link href="/" className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>FantasyDesk</Link>
+        <Link href="/#get-started" className="onboarding-signin inline-flex items-center" data-testid="guide-signin">
+          {GUIDE_COPY.signIn}
         </Link>
-        <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
         <h1 style={{ font: "var(--font-page-title)" }}>{GUIDE_COPY.title}</h1>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.intro}</p>
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.intro}</p>
       </div>
 
-      <section className="onboarding-glass flex flex-col gap-2 p-4" aria-label={GUIDE_COPY.pickerLabel}>
-        <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.pickerLabel}</p>
-        <PillRow options={OPTIONS} active={platform} onSelect={pick} variant="fill" ariaLabel={GUIDE_COPY.pickerLabel} />
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{content.summary}</p>
-      </section>
-
-      <ol className="flex flex-col gap-3" aria-label={GUIDE_COPY.stepsHeading} data-testid="guide-steps">
-        {content.steps.map((s, i) => (
-          <li key={`${platform}-${s.title}`} className="onboarding-glass onboarding-point" style={{ alignItems: "flex-start" }}>
-            <span className="onboarding-tag" aria-hidden="true">{i + 1}</span>
-            <div className="flex flex-col gap-1">
-              <div className="onboarding-row-title">{s.title}</div>
-              <div className="onboarding-row-body">{s.body}</div>
-              <a href={s.source.url} target="_blank" rel="noopener noreferrer" className="text-xs font-bold" style={{ color: "var(--color-accent)" }}>
-                {GUIDE_COPY.sourceLead} {s.source.label}
-              </a>
-            </div>
-          </li>
+      <ExpandRowGroup accent="var(--color-accent)" testId="guide-steps">
+        {GUIDE_STEPS.map((s) => (
+          <ExpandRow
+            key={s.key}
+            id={`guide-step-${s.key}`}
+            testId={`guide-step-${s.key}`}
+            icon={STEP_ICONS[s.key]}
+            title={s.title}
+            caption={s.summary}
+            label={s.title}
+            defaultOpen={s.key === DEFAULT_OPEN_STEP}
+            onToggle={(open) => open && track(GUIDE_EVENTS.stepOpened, s.key)}
+          >
+            <StepBody step={s} />
+          </ExpandRow>
         ))}
-      </ol>
-      {content.note ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{content.note}</p> : null}
+      </ExpandRowGroup>
 
-      <section className="onboarding-glass flex flex-col gap-2 p-4" aria-label={GUIDE_COPY.settingsTitle} data-testid="guide-settings">
-        <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.settingsEyebrow}</p>
-        <h2 style={{ font: "var(--type-section-title)" }}>{GUIDE_COPY.settingsTitle}</h2>
-        <dl className="flex flex-col gap-2">
-          {RECOMMENDED_SETTINGS.map((s) => (
-            <div key={s.label} className="flex flex-col gap-0.5">
-              <div className="flex justify-between gap-3">
-                <dt className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{s.label}</dt>
-                <dd className="text-sm font-bold">{s.value}</dd>
-              </div>
-              <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{s.why}</p>
-            </div>
-          ))}
-        </dl>
-        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{GUIDE_COPY.settingsNote}</p>
-      </section>
-
-      <section className="onboarding-glass flex flex-col gap-2 p-4" aria-label={GUIDE_COPY.inviteTitle}>
-        <h2 style={{ font: "var(--type-section-title)" }}>{GUIDE_COPY.inviteTitle}</h2>
-        <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>{GUIDE_COPY.inviteIntro}</p>
-        <p className="text-sm" data-testid="guide-invite-message">{INVITE_MESSAGE}</p>
-        <Button variant="secondary" fullWidth onClick={copy} data-testid="guide-copy">
-          {copied ? GUIDE_COPY.copiedLabel : GUIDE_COPY.copyLabel}
-        </Button>
-      </section>
-
-      <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        <strong>{GUIDE_COPY.safetyTitle}.</strong> {GUIDE_COPY.safetyBody}
-      </p>
-
-      <section className="onboarding-glass flex flex-col gap-2 p-4" aria-label={GUIDE_COPY.connectTitle}>
-        <h2 style={{ font: "var(--type-section-title)" }}>{GUIDE_COPY.connectTitle}</h2>
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.connectBody}</p>
-        <ButtonLink href="/connect-league" variant="primary" fullWidth data-testid="guide-connect">
+      <section className="onboarding-glass flex flex-col gap-3 p-4" aria-label={GUIDE_COPY.connectEyebrow}>
+        <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.connectEyebrow}</p>
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.connectBody}</p>
+        <ButtonLink href="/connect-league" variant="primary" fullWidth onClick={() => track(GUIDE_EVENTS.connectClicked)} data-testid="guide-connect">
           {GUIDE_COPY.connectCta}
         </ButtonLink>
+        <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={() => track(GUIDE_EVENTS.practiceClicked)} data-testid="guide-practice">
+          {GUIDE_COPY.practiceCta}
+        </ButtonLink>
+        <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>{GUIDE_COPY.practiceNote}</p>
       </section>
     </div>
   );

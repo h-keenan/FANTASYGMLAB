@@ -60,6 +60,11 @@ TRACKED_EVENTS: frozenset[str] = frozenset(
         "sample_league_cta_clicked",
         "pricing_viewed",
         "how_it_works_viewed",
+        # "Start your first league" guide (web + app): lib/firstLeagueGuide.ts GUIDE_EVENTS; prop `step` only.
+        "guide_viewed",
+        "guide_step_opened",
+        "guide_connect_clicked",
+        "guide_practice_clicked",
         # Auth / onboarding
         "signup_started",
         "signup_completed",

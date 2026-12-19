@@ -19,6 +19,8 @@ const FILES = [
   "web-next/src/lib/experienceCopy.ts",
   "mobile/src/screens/OnboardingScreen.tsx",
   "mobile/src/lib/experienceCopy.ts",
+  "web-next/src/lib/firstLeagueGuide.ts",
+  "mobile/src/screens/FirstLeagueGuideScreen.tsx",
 ];
 
 const bad = [];

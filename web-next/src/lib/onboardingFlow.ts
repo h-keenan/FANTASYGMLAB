@@ -176,7 +176,6 @@ export const BACK_LABEL = "Back";
 export const NEXT_LABEL = "Next";
 export const FINISH_LABEL = "Finish";
 export const PRACTICE_CTA = "Start practice season";
-export const REAL_SOON_LABEL = "Coming soon";
 export const CONNECT_CTA = "Connect my league";
 export const SPORT_ACTIVE = "Football";
 export const SPORT_SOON = "More sports soon";
