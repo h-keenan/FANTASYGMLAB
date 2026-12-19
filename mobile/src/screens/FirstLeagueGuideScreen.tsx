@@ -8,7 +8,6 @@ import Button from '../components/Button';
 import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
 import PressableScale from '../components/PressableScale';
-import SegmentedTabBar from '../components/SegmentedTabBar';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { trackEvent } from '../lib/analytics';
@@ -25,7 +24,9 @@ import {
 } from '../lib/firstLeagueGuide';
 import { PRACTICE_APP_URL } from '../lib/onboardingFlow';
 import type { TabIconName } from '../lib/tabIcons';
-import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
+import { ExpandRow } from '../components/ExpandRow';
+import { ValueChip } from '../components/ExpandHeader';
+import TabIcon from '../components/TabIcon';
 import { useOrbClearance } from '../lib/orbLayout';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -67,7 +68,27 @@ function PlatformPicker({ step, styles }: { step: GuideStep; styles: Styles }) {
   const current = choices.find((c) => c.key === active) ?? choices[0];
   return (
     <>
-      <SegmentedTabBar options={choices.map((c) => ({ key: c.key, label: c.name }))} active={active} onChange={setActive} />
+      <View style={styles.platforms} accessibilityRole="tablist">
+        {choices.map((c) => {
+          const selected = c.key === active;
+          return (
+            <PressableScale
+              key={c.key}
+              onPress={() => setActive(c.key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              accessibilityLabel={c.name}
+              style={[styles.platform, selected ? styles.platformOn : null]}
+              testID={`guide-platform-${c.key}`}
+            >
+              <View style={styles.platformMark}>
+                <AppText style={styles.platformMarkText}>{c.name.charAt(0)}</AppText>
+              </View>
+              <AppText style={[styles.platformName, selected ? styles.platformNameOn : null]}>{c.name}</AppText>
+            </PressableScale>
+          );
+        })}
+      </View>
       <AppText style={styles.body}>{current.text}</AppText>
       <SourceLinks links={current.links} styles={styles} />
     </>
@@ -87,7 +108,7 @@ function StepBody({ step, styles }: { step: GuideStep; styles: Styles }) {
             {step.defaults.map((d, i) => (
               <View key={d.label} style={[styles.defaultRow, i > 0 ? styles.defaultDivider : null]}>
                 <AppText style={styles.body}>{d.label}</AppText>
-                <AppText style={styles.defaultValue}>{d.value}</AppText>
+                <ValueChip>{d.value}</ValueChip>
               </View>
             ))}
           </View>
@@ -96,6 +117,31 @@ function StepBody({ step, styles }: { step: GuideStep; styles: Styles }) {
       ) : null}
       <SourceLinks links={step.links} styles={styles} />
     </>
+  );
+}
+
+function GuideStepCard({ step, index, styles, colors }: { step: GuideStep; index: number; styles: Styles; colors: ThemeColors }) {
+  return (
+    <GlassPanel style={styles.stepCard}>
+      <ExpandRow
+        testID={`guide-step-${step.key}`}
+        leading={
+          <View style={styles.badge}>
+            <AppText style={styles.badgeText}>{String(index + 1)}</AppText>
+          </View>
+        }
+        value={<TabIcon name={STEP_ICONS[step.key]} color={colors.accent} size={16} />}
+        title={step.title}
+        caption={step.summary}
+        label={step.title}
+        defaultOpen={step.key === DEFAULT_OPEN_STEP}
+        onToggle={(open) => {
+          if (open) trackEvent(GUIDE_EVENTS.stepOpened, { step: step.key });
+        }}
+      >
+        <StepBody step={step} styles={styles} />
+      </ExpandRow>
+    </GlassPanel>
   );
 }
 
@@ -131,24 +177,9 @@ export default function FirstLeagueGuideScreen({ navigation }: Props) {
         <AppText style={styles.title} accessibilityRole="header">{GUIDE_COPY.title}</AppText>
         <AppText style={styles.body}>{GUIDE_COPY.intro}</AppText>
 
-        <ExpandRowGroup accent={colors.accent} testID="guide-steps">
-          {GUIDE_STEPS.map((s) => (
-            <ExpandRow
-              key={s.key}
-              testID={`guide-step-${s.key}`}
-              icon={STEP_ICONS[s.key]}
-              title={s.title}
-              caption={s.summary}
-              label={s.title}
-              defaultOpen={s.key === DEFAULT_OPEN_STEP}
-              onToggle={(open) => {
-                if (open) trackEvent(GUIDE_EVENTS.stepOpened, { step: s.key });
-              }}
-            >
-              <StepBody step={s} styles={styles} />
-            </ExpandRow>
-          ))}
-        </ExpandRowGroup>
+        {GUIDE_STEPS.map((s, i) => (
+          <GuideStepCard key={s.key} step={s} index={i} styles={styles} colors={colors} />
+        ))}
 
         <GlassPanel style={styles.panel}>
           <AppText style={styles.eyebrow}>{GUIDE_COPY.connectEyebrow}</AppText>
@@ -174,8 +205,17 @@ function createStyles(colors: ThemeColors) {
     sourceLink: { minHeight: 44, justifyContent: 'center' },
     sourceText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     defaults: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, paddingHorizontal: spacing.md },
-    defaultRow: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
+    defaultRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
     defaultDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    defaultValue: { flexShrink: 1, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    stepCard: { paddingHorizontal: spacing.md, backgroundColor: colors.glassInset },
+    badge: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+    badgeText: { fontSize: FS.title, fontWeight: '800', color: colors.onAccent },
+    platforms: { flexDirection: 'row', gap: spacing.sm },
+    platform: { flex: 1, minHeight: 44, alignItems: 'center', gap: 6, paddingVertical: 10, paddingHorizontal: 6, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    platformOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
+    platformMark: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
+    platformMarkText: { fontWeight: '800', fontSize: FS.body, color: colors.accent },
+    platformName: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+    platformNameOn: { color: colors.textPrimary },
   });
 }

@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { ButtonLink } from "@/components/Button";
-import { PillRow } from "@/components/PillRow";
-import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
+import { TabGlyph } from "@/components/TabGlyph";
+import { ValueChip } from "@/components/ui/ExpandHeader";
+import { ExpandRow } from "@/components/ui/ExpandRow";
 import { trackFeatureUse } from "@/lib/analytics";
 import {
   DEFAULT_OPEN_STEP,
@@ -64,7 +65,14 @@ function PlatformPicker({ step }: { step: GuideStep }) {
   const current = choices.find((c) => c.key === active) ?? choices[0];
   return (
     <>
-      <PillRow options={choices.map((c) => ({ label: c.name, value: c.key }))} active={active} onSelect={(v) => setActive(v as GuidePlatform)} variant="fill" ariaLabel="Where to play" />
+      <div role="tablist" aria-label="Where to play" className="guide-platforms">
+        {choices.map((c) => (
+          <button key={c.key} type="button" role="tab" aria-selected={c.key === active} onClick={() => setActive(c.key)} className="guide-platform text-sm" data-testid={`guide-platform-${c.key}`}>
+            <span className="guide-platform-mark" aria-hidden="true">{c.name.charAt(0)}</span>
+            {c.name}
+          </button>
+        ))}
+      </div>
       <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{current.text}</p>
       <SourceLinks links={current.links} />
     </>
@@ -80,9 +88,9 @@ function StepBody({ step }: { step: GuideStep }) {
         <>
           <dl className="m-0 flex flex-col rounded-xl px-3" style={{ border: "1px solid var(--color-border)" }} data-testid="guide-defaults">
             {step.defaults.map((d) => (
-              <div key={d.label} className="flex justify-between gap-3 py-2 [&+div]:border-t [&+div]:border-[var(--color-border)]">
+              <div key={d.label} className="flex items-center justify-between gap-3 py-2 [&+div]:border-t [&+div]:border-[var(--color-border)]">
                 <dt className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{d.label}</dt>
-                <dd className="m-0 break-words text-right text-sm font-bold">{d.value}</dd>
+                <dd className="m-0 min-w-0"><ValueChip>{d.value}</ValueChip></dd>
               </div>
             ))}
           </dl>
@@ -91,6 +99,29 @@ function StepBody({ step }: { step: GuideStep }) {
       ) : null}
       <SourceLinks links={step.links} />
     </>
+  );
+}
+
+function GuideStepCard({ step, index }: { step: GuideStep; index: number }) {
+  const [open, setOpen] = useState(step.key === DEFAULT_OPEN_STEP);
+  return (
+    <ExpandRow
+      id={`guide-step-${step.key}`}
+      testId={`guide-step-${step.key}`}
+      className="onboarding-glass guide-step"
+      leading={<span className="guide-badge" aria-hidden="true" data-open={open}>{index + 1}</span>}
+      value={<TabGlyph name={STEP_ICONS[step.key]} size={16} />}
+      title={step.title}
+      caption={step.summary}
+      label={step.title}
+      defaultOpen={open}
+      onToggle={(next) => {
+        setOpen(next);
+        if (next) track(GUIDE_EVENTS.stepOpened, step.key);
+      }}
+    >
+      <StepBody step={step} />
+    </ExpandRow>
   );
 }
 
@@ -108,29 +139,17 @@ export function FirstLeagueGuide() {
           {GUIDE_COPY.signIn}
         </Link>
       </div>
-      <div className="flex flex-col gap-2">
+      <div className="guide-hero flex flex-col gap-2">
         <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
         <h1 style={{ font: "var(--font-page-title)" }}>{GUIDE_COPY.title}</h1>
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.intro}</p>
       </div>
 
-      <ExpandRowGroup accent="var(--color-accent)" testId="guide-steps">
-        {GUIDE_STEPS.map((s) => (
-          <ExpandRow
-            key={s.key}
-            id={`guide-step-${s.key}`}
-            testId={`guide-step-${s.key}`}
-            icon={STEP_ICONS[s.key]}
-            title={s.title}
-            caption={s.summary}
-            label={s.title}
-            defaultOpen={s.key === DEFAULT_OPEN_STEP}
-            onToggle={(open) => open && track(GUIDE_EVENTS.stepOpened, s.key)}
-          >
-            <StepBody step={s} />
-          </ExpandRow>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="guide-steps">
+        {GUIDE_STEPS.map((s, i) => (
+          <GuideStepCard key={s.key} step={s} index={i} />
         ))}
-      </ExpandRowGroup>
+      </ul>
 
       <section className="onboarding-glass flex flex-col gap-3 p-4" aria-label={GUIDE_COPY.connectEyebrow}>
         <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.connectEyebrow}</p>
