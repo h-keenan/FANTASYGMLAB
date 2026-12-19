@@ -382,6 +382,8 @@ def _beginner_path(rows: list[dict[str, Any]]) -> dict[str, Any]:
         feature = str(props.get("feature") or "").strip()
         action = str(props.get("action") or "").strip()
         keys: list[str] = []
+        if event == "guide_viewed":
+            keys.append("guide_viewed")
         if event == "feature_use":
             if feature == "onboarding" and action == "experience_selected":
                 if str(props.get("experience") or "").strip().casefold() == "new":

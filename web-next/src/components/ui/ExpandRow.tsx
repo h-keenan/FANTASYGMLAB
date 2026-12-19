@@ -28,6 +28,7 @@ export function ExpandRow({
   label,
   defaultOpen = false,
   id,
+  onToggle,
 }: {
   /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
   icon?: TabIconName;
@@ -50,6 +51,8 @@ export function ExpandRow({
   /** Plain-text name for the toggle's accessible label. */
   label: string;
   defaultOpen?: boolean;
+  /** Called with the new state when the row is tapped (analytics). */
+  onToggle?: (open: boolean) => void;
   /** DOM id for the row (a page fragment such as `#alerts` scrolls to it). */
   id?: string;
 }) {
@@ -74,7 +77,10 @@ export function ExpandRow({
     <li id={id} className="flex flex-col" style={id ? { scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" } : undefined} data-testid={testId}>
       <div className="flex items-center gap-2" data-press={hasBody ? "card" : undefined} style={{ minHeight: EXPAND_ROW_MIN_HEIGHT }}>
         {hasBody ? (
-          <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
+          <button type="button" onClick={() => {
+              onToggle?.(!open);
+              setOpen((v) => !v);
+            }} aria-expanded={open} aria-controls={bodyId} aria-label={`${label}. ${open ? "Hide" : "Show"} details`} className="flex min-w-0 flex-1 items-center gap-2 text-left" style={{ minHeight: EXPAND_ROW_MIN_HEIGHT, color: "inherit" }} data-testid={testId ? `${testId}-toggle` : undefined}>
             {line}
             {value != null && value !== "" ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
             <ExpandChevron open={open} />

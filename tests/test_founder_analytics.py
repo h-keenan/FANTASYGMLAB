@@ -504,3 +504,13 @@ def test_practice_funnel_stitches_anon_to_account_and_is_in_report(tmp_path):
     path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     report = founder_analytics.build_report(window_key="all", path=path, now=20.0)
     assert report["practice_season_funnel"]["has_data"] is True
+
+
+def test_beginner_path_counts_the_named_guide_viewed_event():
+    rows = [
+        {"event": "guide_viewed", "anon_id": "a", "props": {}},
+        {"event": "guide_step_opened", "anon_id": "a", "props": {"step": "create"}},
+    ]
+    out = founder_analytics._beginner_path(rows)
+    by = {s["step"]: s for s in out["steps"]}
+    assert by["guide_viewed"]["ever_reached"] == 1

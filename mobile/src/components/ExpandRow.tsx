@@ -31,6 +31,7 @@ export function ExpandRow({
   testID,
   label,
   defaultOpen = false,
+  onToggle,
 }: {
   /** Tinted icon tile used as the leading mark when there is no `leading` (an avatar). */
   icon?: TabIconName;
@@ -49,6 +50,8 @@ export function ExpandRow({
   testID?: string;
   label: string;
   defaultOpen?: boolean;
+  /** Called with the new state when the row is tapped (analytics). */
+  onToggle?: (open: boolean) => void;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -68,7 +71,10 @@ export function ExpandRow({
     <View testID={testID}>
       <View style={styles.row}>
         {hasBody ? (
-          <PressableScale accessibilityRole="button" haptic="select" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. ${open ? 'Hide' : 'Show'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
+          <PressableScale accessibilityRole="button" haptic="select" accessibilityState={{ expanded: open }} accessibilityLabel={`${label}. ${open ? 'Hide' : 'Show'} details`} onPress={() => {
+              onToggle?.(!open);
+              setOpen((v) => !v);
+            }} style={styles.toggle} testID={testID ? `${testID}-toggle` : undefined}>
             {line}
             {value != null && value !== '' ? <ValueChip tone={valueTone}>{value}</ValueChip> : null}
             <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
