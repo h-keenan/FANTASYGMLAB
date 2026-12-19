@@ -159,6 +159,14 @@ function routeNotificationTap(data: unknown): void {
     return;
   }
 
+  if (target.screen === 'NewsFeed') {
+    navigationRef.navigate('News', {
+      initialTab: 'nfl',
+      ...(target.leagueId ? { leagueId: target.leagueId, leagueName: target.leagueName } : {}),
+    });
+    return;
+  }
+
   if (target.screen === 'News') {
     navigationRef.navigate('News', {
       initialTab: target.initialTab,

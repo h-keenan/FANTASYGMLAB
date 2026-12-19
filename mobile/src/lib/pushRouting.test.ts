@@ -110,3 +110,16 @@ test('payloads with no usable target return null', () => {
   assert.equal(resolvePushTapTarget('nope'), null);
   assert.equal(resolvePushTapTarget({ category: 'watch' }), null);
 });
+
+test('injury push missing the player id falls back to the news feed, not Home', () => {
+  assert.deepEqual(resolvePushTapTarget({ league_id: 'L1', league_name: 'X', category: 'injury' }), {
+    screen: 'NewsFeed',
+    leagueId: 'L1',
+    leagueName: 'X',
+  });
+  assert.deepEqual(resolvePushTapTarget({ category: 'injury', player_id: 'p9' }), {
+    screen: 'NewsFeed',
+    leagueId: '',
+    leagueName: '',
+  });
+});
