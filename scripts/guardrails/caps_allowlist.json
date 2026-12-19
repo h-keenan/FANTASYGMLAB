@@ -508,7 +508,7 @@
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
  "web-next/src/components/FirstLeagueGuide.tsx": {
-  "max": 4,
+  "max": 2,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
  "web-next/src/components/FounderAnalyticsContent.tsx": {
