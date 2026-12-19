@@ -1,10 +1,10 @@
 {
-  "checked_at": "2026-12-19T08:43:26Z",
+  "checked_at": "2026-12-19T14:46:10Z",
   "last_changed_at": "2026-12-19T08:43:26Z",
   "last_new_rows_at": "2026-12-19T08:43:26Z",
   "latest_week_loaded": 15,
   "meaning": "checked_at is when FantasyDesk last fetched the nflverse file; it is not an NFL publish time",
-  "new_rows_last_check": 180,
+  "new_rows_last_check": 0,
   "rows": 4864,
   "season": 2026,
   "upstream_status": "ok"
