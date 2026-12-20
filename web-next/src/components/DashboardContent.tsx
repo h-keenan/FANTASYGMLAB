@@ -228,6 +228,8 @@ export function DashboardContent({
         {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block pb-1 text-right text-xs" /> : null}
       </div>
 
+      <FreshnessLabel datasets={["values", "injuries"]} className="block text-xs" />
+
       {userId ? <StartHereCard userId={userId} accountCreatedAt={accountCreatedAt} leagueId={leagueId} leagueName={leagueName} /> : null}
 
       {data.platform_notice ? (
