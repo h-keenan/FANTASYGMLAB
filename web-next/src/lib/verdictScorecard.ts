@@ -83,13 +83,13 @@ export function rowLine(row: Pick<ScorecardRow, "n" | "right" | "wrong" | "hit_r
 
 /** Collapsed summary parts: the headline rate (or the plain "too early") and the sample size. */
 export function scorecardSummary(card: VerdictScorecard): string[] {
-  const { overall } = card;
-  if (overall.n === 0) return ["No graded calls yet"];
+  const overall = card.overall;
+  if (!overall || !overall.n) return ["No graded calls yet"];
   const head = overall.hit_rate === null ? SCORECARD_COPY.tooEarlyShort : `${percent(overall.hit_rate)} right`;
   return [head, sample(overall.n)];
 }
 
 /** Rows that have anything graded, in a stable order. */
 export function visibleRows(card: VerdictScorecard): ScorecardRow[] {
-  return card.types.filter((row) => row.n > 0);
+  return (card.types ?? []).filter((row) => !!row && Number(row.n) > 0);
 }

@@ -12,11 +12,18 @@ const TTL_MS = 10 * 60 * 1000;
 let cached: { at: number; card: VerdictScorecard | null } | null = null;
 let inflight: Promise<VerdictScorecard | null> | null = null;
 
+/** A malformed body counts as a failed read, so a partial response can never blank the page. */
+function isScorecard(body: unknown): body is VerdictScorecard {
+  const card = body as Partial<VerdictScorecard> | null;
+  return !!card && typeof card === "object" && !!card.overall && typeof card.overall === "object" && Array.isArray(card.types);
+}
+
 function loadScorecard(): Promise<VerdictScorecard | null> {
   if (cached && Date.now() - cached.at < TTL_MS) return Promise.resolve(cached.card);
   if (!inflight) {
     inflight = fetch(`${env.apiBaseUrl}/v1/public/verdict-scorecard`)
-      .then((response) => (response.ok ? (response.json() as Promise<VerdictScorecard>) : null))
+      .then((response) => (response.ok ? (response.json() as Promise<unknown>) : null))
+      .then((body) => (isScorecard(body) ? body : null))
       .catch(() => null)
       .then((card) => {
         // Only a good read is remembered, so a blip does not hide the scorecard for ten minutes.

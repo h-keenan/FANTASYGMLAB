@@ -19,12 +19,12 @@ import {
  */
 export function VerdictScorecardView({ card }: { card: Card }) {
   const rows = visibleRows(card);
-  const range = dateRangeLine(card.overall.first_date, card.overall.last_date);
+  const range = dateRangeLine(card.overall?.first_date ?? null, card.overall?.last_date ?? null);
   const parts = scorecardSummary(card).map((text, index) => ({
     key: `s${index}`,
     text,
     strong: index === 0,
-    tone: index === 0 && card.overall.hit_rate !== null && card.overall.hit_rate >= 0.5 ? ("success" as const) : undefined,
+    tone: index === 0 && (card.overall?.hit_rate ?? null) !== null && (card.overall?.hit_rate ?? 0) >= 0.5 ? ("success" as const) : undefined,
   }));
 
   return (
