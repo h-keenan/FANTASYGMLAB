@@ -12,6 +12,7 @@ import { SectionTitle } from './TitleKit';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import type { TagTone } from '../lib/uiPrimitives';
 import { heroPickView, maxPickGain, moreCountLabel, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from '../lib/waiverPickView';
+import CompactPlayerCard from './CompactPlayerCard';
 import GlassCard from './GlassCard';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import PressableScale from './PressableScale';
@@ -42,6 +43,7 @@ import {
   type ExploreSort,
   type WaiverBoard,
   type WaiverBoardItem,
+  type WaiverBoardPlayerRef,
 } from '../lib/waiverBoard';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
@@ -54,16 +56,25 @@ import Icon from './Icon';
 
 const money = (n: number) => Math.round(n).toLocaleString('en-US');
 
+/** One add or drop player on the shared compact player card: avatar, "J. Surname", position, opens the quick view. */
+function PairPlayer({ p, testID, styles }: { p: WaiverBoardPlayerRef; testID: string; styles: ReturnType<typeof createStyles> }) {
+  return (
+    <View style={styles.pairPlayer}>
+      <CompactPlayerCard player={{ id: p.player_id, name: p.name ?? 'Unknown player', position: p.position }} shortName testID={testID} />
+    </View>
+  );
+}
+
 function PairLine({ item, styles }: { item: WaiverBoardItem; styles: ReturnType<typeof createStyles> }) {
   const { add, drop } = item.add_drop;
   return (
     <View style={styles.pair} accessibilityLabel={addDropLine(item)} testID="board-add-drop">
       <AppText style={[styles.pairTag, styles.add]}>Add</AppText>
-      <AppText style={styles.pairName}>{add.name}</AppText>
+      <PairPlayer p={add} testID="board-add-player" styles={styles} />
       {drop ? (
         <>
           <AppText style={[styles.pairTag, styles.drop]}>Drop</AppText>
-          <AppText style={styles.pairName}>{drop.name}</AppText>
+          <PairPlayer p={drop} testID="board-drop-player" styles={styles} />
         </>
       ) : (
         <AppText style={styles.muted}>{item.add_drop.open_spot ? 'open roster spot, no cut' : 'No good drop: hold your spot'}</AppText>
@@ -369,6 +380,7 @@ function createStyles(colors: ThemeColors) {
     pairTag: { fontSize: FS.label, fontWeight: '800' },
     add: { color: colors.success },
     drop: { color: colors.warning },
+    pairPlayer: { flexGrow: 1, flexShrink: 1, flexBasis: 140, minWidth: 0 },
     pairName: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
     more: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent, paddingVertical: spacing.xs },
     evidence: { borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, borderRadius: radii.sm },

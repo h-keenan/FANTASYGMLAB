@@ -57,6 +57,16 @@ describe("WaiverBoardSection data chips", () => {
   });
 });
 
+describe("WaiverBoardSection add and drop names", () => {
+  it("makes the add and drop players tappable buttons", () => {
+    render(<WaiverBoardSection board={board()} addNowHref={null} />);
+    fireEvent.click(within(screen.getByTestId("board-card-stashes")).getAllByTestId("board-item-toggle")[0]);
+    const line = screen.getAllByTestId("board-add-drop")[0];
+    expect(within(line).getByRole("button", { name: /^Open N/i })).toBeTruthy();
+    expect(within(line).getByRole("button", { name: "Open Cut Guy" })).toBeTruthy();
+  });
+});
+
 describe("WaiverBoardSection", () => {
   it("shows ONE hero pickup with one Review add button; the why (evidence, signals, drop cost) opens in place", () => {
     render(<WaiverBoardSection board={board()} addNowHref={null} />);
