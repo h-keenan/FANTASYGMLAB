@@ -13,6 +13,7 @@ import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import SharedTradesFeed from '../components/SharedTradesFeed';
 import TrackRecordModule from '../components/TrackRecordModule';
+import VerdictScorecard from '../components/VerdictScorecard';
 import ValuesCredit from '../components/ValuesCredit';
 import { NetEdgeBar } from '../components/TradeOutcomeHeader';
 import { api, type PastTradeOutcome, type SharedCommunityTrade, type TradeOutcomeAnswer, type TradeOutcomeAssetSummary } from '../lib/api';
@@ -118,6 +119,7 @@ export default function TradeHistoryScreen({ navigation }: Props) {
               />
             }
           />
+          <VerdictScorecard />
           {(outcomes ?? []).length > 0 ? <TrackRecordModule /> : null}
           </View>
         }

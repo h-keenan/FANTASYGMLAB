@@ -64,6 +64,8 @@ import {
   DELETE_ACCOUNT_SUMMARY,
 } from '../lib/accountDeletionCopy';
 import Icon from '../components/Icon';
+import ReportProblemSheet from '../components/ReportProblemSheet';
+import { REPORT_COPY } from '../lib/reportProblem';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -148,6 +150,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const [sendingTestPush, setSendingTestPush] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const { density, setDensity } = useDensity();
   const {
     level: experienceLevel,
@@ -830,6 +833,14 @@ export default function MoreScreen({ navigation, route }: Props) {
             onPress={() => navigation.navigate('Features')}
             showDivider
           />
+          <SettingsRow
+            icon="flag-outline"
+            iconColor={colors.textSecondary}
+            label={REPORT_COPY.entry}
+            description={REPORT_COPY.entryHint}
+            onPress={() => setReporting(true)}
+            showDivider
+          />
           <HelpLink context={{ topic: 'more' }} />
           <SettingsRow
             icon="pricetag-outline"
@@ -871,6 +882,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             : null}
         </AnimatedCard>
       </ScrollView>
+      <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 
       <ModalFormCard visible={relinkOpen} onClose={() => setRelinkOpen(false)}>
         <ModalFormTitle>Sleeper username</ModalFormTitle>

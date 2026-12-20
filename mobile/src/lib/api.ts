@@ -7,6 +7,7 @@ import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normal
 import type { SimNotificationsResponse } from './simNotifications';
 import { AppState } from 'react-native';
 import type { VerdictAssumptions, VerdictFeedbackReason } from './verdictTrust';
+import type { reportBody } from './reportProblem';
 import type { TradeCaution } from './tradeCautions';
 
 import { supabase } from './supabase';
@@ -5257,6 +5258,9 @@ export const api = {
       value_delta: context.valueDelta,
       assumptions_line: context.assumptionsLine,
     }),
+  // "Report a problem": stored as the signed-in user's own feedback row (modules.problem_report). Same body as web's api.postProblemReport.
+  postProblemReport: (body: ReturnType<typeof reportBody>) =>
+    authorizedPost<{ ok: boolean; reason: string }>('/v1/feedback/report', body),
   recordTradeShare: (
     leagueId: string,
     body: {

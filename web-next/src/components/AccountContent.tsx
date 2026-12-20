@@ -35,6 +35,8 @@ import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
+import { ReportProblemSheet } from "@/components/ReportProblemSheet";
+import { REPORT_COPY } from "@/lib/reportProblem";
 
 /** Mirrors mobile/src/screens/MoreScreen.tsx's PUSH_CATEGORY_LABELS exactly
  * — same ten categories, same copy — so a user who's seen this in the app
@@ -546,6 +548,7 @@ const LEGAL_LINKS: Array<{ pageKey: string; label: string }> = [
 
 function HelpAndLegalGroup() {
   const [replaying, setReplaying] = useState(false);
+  const [reporting, setReporting] = useState(false);
   return (
     <SettingsGroup id="account-help-heading" title="Help & legal">
       <RowList>
@@ -571,6 +574,16 @@ function HelpAndLegalGroup() {
           <SettingsRow key="help" icon="help" label="Help & feedback">
             <HelpLink context={{ topic: "account" }} />
           </SettingsRow>,
+          <SettingsRow key="report" icon="help" label={REPORT_COPY.entry} copy={REPORT_COPY.entryHint}>
+            <button
+              type="button"
+              onClick={() => setReporting(true)}
+              className="px-3 py-1 text-sm font-bold"
+              style={{ minHeight: "var(--touch-target-min)", border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-text-secondary)" }}
+            >
+              Report
+            </button>
+          </SettingsRow>,
           <ExpandSetting key="legal" icon="doc" label="Legal">
             <ul className="flex flex-col gap-1">
               {LEGAL_LINKS.map((item) => (
@@ -585,6 +598,7 @@ function HelpAndLegalGroup() {
         ]}
       </RowList>
       {replaying ? <OnboardingCarousel replay onDone={() => setReplaying(false)} /> : null}
+      <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="account" />
     </SettingsGroup>
   );
 }

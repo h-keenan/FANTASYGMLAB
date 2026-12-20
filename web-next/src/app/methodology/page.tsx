@@ -1,9 +1,11 @@
 import Link from "next/link";
 
 import { DataSourcesSection } from "@/components/DataSourcesSection";
+import { VerdictScorecard } from "@/components/VerdictScorecard";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import methodologyContent from "@/data/methodologyContent.json";
 import { Icon } from "@/components/ui/Icon";
+import { SCORECARD_COPY } from "@/lib/verdictScorecard";
 
 /**
  * "How We Evaluate" — reuses the exact same generator-backed content
@@ -69,6 +71,12 @@ export default function MethodologyPage() {
           </div>
         ))}
       </div>
+
+      <section className="flex flex-col gap-2" data-testid="methodology-scorecard">
+        <h2 style={{ font: "var(--type-section-title)" }}>{SCORECARD_COPY.title}</h2>
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{SCORECARD_COPY.methodologyIntro}</p>
+        <VerdictScorecard />
+      </section>
 
       <DataSourcesSection />
 

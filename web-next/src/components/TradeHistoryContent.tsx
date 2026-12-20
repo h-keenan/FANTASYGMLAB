@@ -18,6 +18,7 @@ import { ValuesCredit } from "@/components/ValuesCredit";
 import { EmptyState } from "@/components/EmptyState";
 import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { TrackRecordModule } from "@/components/TrackRecordModule";
+import { VerdictScorecard } from "@/components/VerdictScorecard";
 import { tradePointsLine } from "@/lib/trackRecordView";
 
 /**
@@ -115,6 +116,8 @@ export function TradeHistoryContent({ data, leagueId, leagueName }: { data: Trad
           }
         />
       </header>
+
+      <VerdictScorecard />
 
       {data.outcomes.length === 0 ? (
         <EmptyState title="No trade history yet. Confirm a trade to see it here.">
