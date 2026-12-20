@@ -45,8 +45,11 @@ export default function SimReviewShareModal({
     try {
       const uri = await captureRef(cardRef, { format: 'png', quality: 1, result: 'tmpfile', width: CARD_WIDTH * 3, height: SIM_REVIEW_CARD_HEIGHT * 3 });
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: title });
+      // Image sharing is unavailable on this device: share the text and link instead of doing nothing.
+      else onShareText();
     } catch {
-      // The text share below still works.
+      // Capture or the image share failed: fall back to the same text and link share.
+      onShareText();
     } finally {
       setCapturing(false);
     }
