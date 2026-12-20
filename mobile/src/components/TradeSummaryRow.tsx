@@ -3,7 +3,7 @@ import { Icon } from './Icon';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import PlayerAvatar from './PlayerAvatar';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
 import ToneBadge from './ToneBadge';
 import { Collapse } from './Presence';
 import AnimatedCard from './AnimatedCard';
@@ -32,7 +32,9 @@ function SideStack({ players, overlap }: { players: TradeSummaryPlayer[]; overla
           p.isPick ? (
             <ToneBadge key={p.key} label={p.name} color={colors.textSecondary} size="xs" shrink style={i > 0 ? overlap : undefined} />
           ) : (
-            <PlayerAvatar key={p.key} playerId={p.playerId} name={p.name} position={p.position} size={32} style={i > 0 ? overlap : undefined} />
+            <View key={p.key} style={i > 0 ? overlap : undefined}>
+              <PlayerAvatarSlot player={{ id: p.playerId, name: p.name, position: p.position }} tier="dense" />
+            </View>
           ),
         )}
       </View>
@@ -76,7 +78,7 @@ export default function TradeSummaryRow({
   return (
     <AnimatedCard style={styles.card}>
       <View style={styles.top}>
-        <View style={styles.avatars} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={styles.avatars}>
           <SideStack players={send} overlap={styles.overlap} />
           <Icon name="swap" size="sm" color={colors.textTertiary} />
           <SideStack players={receive} overlap={styles.overlap} />
