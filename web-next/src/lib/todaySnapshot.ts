@@ -55,13 +55,14 @@ export function readTodaySnapshot(
   leagueId: string,
   lens: string,
   now: number = Date.now(),
+  maxAgeMs: number = SNAPSHOT_MAX_AGE_MS,
 ): TodaySnapshot | null {
   const key = keyFor(userId, leagueId, lens);
   if (!key) return null;
   try {
     const parsed = JSON.parse(store()?.getItem(key) ?? "null") as Partial<TodaySnapshot> | null;
     if (!parsed || parsed.v !== 1 || parsed.uid !== userId || parsed.leagueId !== leagueId || parsed.lens !== lens) return null;
-    if (typeof parsed.at !== "number" || now - parsed.at > SNAPSHOT_MAX_AGE_MS || parsed.at > now + 60_000) return null;
+    if (typeof parsed.at !== "number" || now - parsed.at > maxAgeMs || parsed.at > now + 60_000) return null;
     if (!parsed.dashboard || typeof parsed.dashboard !== "object" || !Array.isArray(parsed.dashboard.items)) return null;
     return parsed as TodaySnapshot;
   } catch {
