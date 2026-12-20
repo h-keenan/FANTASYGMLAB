@@ -26,7 +26,6 @@ export function PopupShell({
   modalClassName = "",
   backdropClassName = "",
   modalStyle,
-  portal = true,
   children,
 }: {
   /** Names the pop-up for "‹ Back to <title>" on the one opened from it. */
@@ -40,7 +39,6 @@ export function PopupShell({
   modalClassName?: string;
   backdropClassName?: string;
   modalStyle?: CSSProperties;
-  portal?: boolean;
   children: ReactNode;
 }) {
   const { sheetRef, sheetStyle, backdropStyle } = useSheetDragDismiss<HTMLDivElement>({ onDismiss: onClose });
@@ -83,5 +81,7 @@ export function PopupShell({
       </div>
     </div>
   );
-  return portal && typeof document !== "undefined" ? createPortal(shell, document.body) : shell;
+  // Always portaled to <body>: rendered in the tree, a parent's backdrop-filter/transform boxes the fixed layer into that
+  // card and later siblings paint over it (the team sheet drawn under the Today cards). There is deliberately no opt-out.
+  return typeof document !== "undefined" ? createPortal(shell, document.body) : shell;
 }

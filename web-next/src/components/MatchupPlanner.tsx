@@ -278,7 +278,7 @@ export function SwapSheet({
 }) {
   const candidates = sheet.data?.candidates ?? [];
   return (
-    <PopupShell title={`${slotDisplayLabel(slot)} options`} onClose={onClose} labelledBy="swap-sheet-title" closeLabel="Close" portal={false}>
+    <PopupShell title={`${slotDisplayLabel(slot)} options`} onClose={onClose} labelledBy="swap-sheet-title" closeLabel="Close">
         <div className="pqv-scroll">
           <h2 id="swap-sheet-title" className="text-lg font-extrabold pr-10">
             {slotDisplayLabel(slot)} options

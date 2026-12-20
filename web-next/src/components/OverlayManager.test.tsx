@@ -68,13 +68,13 @@ describe("PopupShell (hand-built pop-ups)", () => {
     return (
       <>
         {a ? (
-          <PopupShell title="Manager profile" onClose={() => setA(false)} ariaLabel="Manager profile" portal={false}>
+          <PopupShell title="Manager profile" onClose={() => setA(false)} ariaLabel="Manager profile">
             <button onClick={() => setB(true)}>Open swap</button>
             <input aria-label="note" />
           </PopupShell>
         ) : null}
         {b ? (
-          <PopupShell title="Swap sheet" onClose={() => setB(false)} ariaLabel="Swap sheet" portal={false}>
+          <PopupShell title="Swap sheet" onClose={() => setB(false)} ariaLabel="Swap sheet">
             <p>swap body</p>
           </PopupShell>
         ) : null}

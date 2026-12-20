@@ -9,12 +9,13 @@ vi.mock("@/lib/api", () => ({
 
 describe("ManagerProfileSheet header", () => {
   it("shows team name, manager name and avatar", () => {
-    const { container } = render(
+    render(
       <ManagerProfileSheet leagueId="1" rosterId={3} teamName="Big Dogs" ownerName="Zach K" avatarUrl="https://sleepercdn.com/avatars/thumbs/abc" onClose={() => {}} />,
     );
     expect(screen.getByText("Big Dogs")).toBeTruthy();
     expect(screen.getByText("Managed by Zach K")).toBeTruthy();
-    expect(container.querySelector("img")?.getAttribute("src")).toContain("abc");
+    // The sheet is portaled to <body>, so look there, not in the render container.
+    expect(document.body.querySelector("img")?.getAttribute("src")).toContain("abc");
   });
 
   it("falls back to initials without an avatar", () => {
