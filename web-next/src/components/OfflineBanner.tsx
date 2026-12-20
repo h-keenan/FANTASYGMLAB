@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { BACK_ONLINE_TEXT, OFFLINE_BANNER_TEXT } from "@/lib/badDayCopy";
+import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from "@/lib/offlineToday";
 
 /**
  * The one offline banner (web). Driven by navigator.onLine and the window online/offline events; mounted once in the root layout. In flow and sticky (opaque) so it never covers the app header.
@@ -21,6 +22,14 @@ function subscribeOnline(notify: () => void): () => void {
 export function OfflineBanner() {
   // Server snapshot is "online" so the first client render matches the server HTML.
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  // When the Today on screen was loaded (lib/offlineToday.ts); the age line shows only while offline and only when there is one.
+  const shownAt = useSyncExternalStore(subscribeTodayShownAt, getTodayShownAt, () => null);
+  const [tick, setTick] = useState(() => Date.now());
+  useEffect(() => {
+    if (online || shownAt === null) return undefined;
+    const timer = setInterval(() => setTick(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [online, shownAt]);
   const [recovered, setRecovered] = useState(false);
   const wasOnline = useRef(online);
   useEffect(() => {
@@ -51,6 +60,11 @@ export function OfflineBanner() {
       }}
     >
       {online ? BACK_ONLINE_TEXT : OFFLINE_BANNER_TEXT}
+      {!online && shownAt !== null ? (
+        <span data-testid="offline-last-updated" className="block text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>
+          {lastUpdatedText(shownAt, Math.max(tick, shownAt))}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -19,6 +19,8 @@ import { peekStoredSession } from "@/lib/supabase";
 import { clearTodaySnapshot, readTodaySnapshot, writeTodaySnapshot, type TodaySnapshot } from "@/lib/todaySnapshot";
 import { ApiError } from "@/lib/api";
 import { TodayUpdatingPill } from "@/components/TodayUpdatingPill";
+import { OFFLINE_SNAPSHOT_MAX_AGE_MS, setTodayShownAt } from "@/lib/offlineToday";
+import { useOnline } from "@/lib/useOnline";
 
 export default function DashboardPage() {
   const params = useParams<{ leagueId: string }>();
@@ -54,11 +56,13 @@ function DashboardPageBody() {
   useLayoutEffect(() => {
     // Not gated on lens detection: the entry is keyed by lens, and the skeleton below still holds until the lens is ready.
     const uid = userId ?? peekStoredSession()?.user?.id;
-    const snap = readTodaySnapshot(uid, leagueId, lens);
+    // Offline the stored copy is the whole screen, so it may be older than the online placeholder limit.
+    const snap = readTodaySnapshot(uid, leagueId, lens, Date.now(), navigator.onLine ? undefined : OFFLINE_SNAPSHOT_MAX_AGE_MS);
     if (!snap) return;
     /* One read of this device's storage after hydration (SSR cannot see it); the layout effect runs before the first paint. */
     /* eslint-disable react-hooks/set-state-in-effect */
     lastKnownShownRef.current = true;
+    setTodayShownAt(snap.at);
     setLastKnown(snap);
     setData((current) => current ?? snap.dashboard);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -76,6 +80,20 @@ function DashboardPageBody() {
   // ErrorState.tsx for why this exists: a backgrounded-Safari timeout
   // previously left no way back except reloading the whole page).
   const [retryToken, setRetryToken] = useState(0);
+  const online = useOnline();
+  // The age line in the shared OfflineBanner belongs to this page's data: gone when the page is.
+  useEffect(() => () => setTodayShownAt(null), []);
+  // A refresh that failed while offline runs again by itself when the connection returns.
+  useEffect(() => {
+    if (online && refreshFailed) {
+      const retry = setTimeout(() => {
+        setRefreshFailed(false);
+        setRetryToken((token) => token + 1);
+      }, 0);
+      return () => clearTimeout(retry);
+    }
+    return undefined;
+  }, [online, refreshFailed]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -121,6 +139,7 @@ function DashboardPageBody() {
             setLastKnown(null);
             setRefreshFailed(false);
             writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
+            setTodayShownAt(Date.now());
           }
         });
     api
@@ -134,6 +153,7 @@ function DashboardPageBody() {
           setLastKnown(null);
           setRefreshFailed(false);
           writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
+            setTodayShownAt(Date.now());
           return;
         }
         // Always paint the first pass: the trade rows keep their reserved
@@ -149,6 +169,7 @@ function DashboardPageBody() {
         setRefreshFailed(false);
         // The first pass is stored too (trade tile pending); the full read below replaces it when it lands.
         writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
+            setTodayShownAt(Date.now());
         return loadFull().catch((err) => {
           // Keep an already-painted first pass if the follow-up fails.
           if (!cancelled && !painted) setError(err instanceof Error ? err.message : "Could not load Today.");
@@ -222,7 +243,7 @@ function DashboardPageBody() {
         userId={session?.user?.id}
         accountCreatedAt={session?.user?.created_at}
       />
-      {lastKnown ? (
+      {lastKnown || !online ? (
         <TodayUpdatingPill
           failed={refreshFailed}
           onRetry={() => {

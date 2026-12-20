@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorState } from "./ErrorState";
 import { OfflineBanner } from "./OfflineBanner";
 import { SlowLoadNote } from "./SlowLoadNote";
+import { setTodayShownAt } from "@/lib/offlineToday";
 import {
   BACK_ONLINE_TEXT,
   LEAGUE_GONE_ACTION,
@@ -34,6 +35,18 @@ describe("bad-day states", () => {
     expect(screen.getByTestId("offline-banner")).toHaveTextContent(BACK_ONLINE_TEXT);
     act(() => void vi.advanceTimersByTime(3100));
     expect(screen.queryByTestId("offline-banner")).toBeNull();
+    onLine.mockRestore();
+  });
+
+  it("offline banner adds a Last updated line only while offline and only when Today has a stamp", () => {
+    const onLine = vi.spyOn(window.navigator, "onLine", "get");
+    onLine.mockReturnValue(false);
+    render(<OfflineBanner />);
+    expect(screen.queryByTestId("offline-last-updated")).toBeNull();
+    act(() => void setTodayShownAt(Date.now() - 12 * 60_000));
+    expect(screen.getByTestId("offline-last-updated")).toHaveTextContent("Last updated 12 min ago");
+    act(() => void setTodayShownAt(null));
+    expect(screen.queryByTestId("offline-last-updated")).toBeNull();
     onLine.mockRestore();
   });
 
