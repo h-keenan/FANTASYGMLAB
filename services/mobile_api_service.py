@@ -69,8 +69,8 @@ Deployment topology (Render):
   - GET  /v1/leagues/{id}/managers/{roster_id}/tendencies — one manager's full tendency profile + evidence (Premium)
   - GET  /v1/leagues/{id}/waivers   — roster-need-aware free-agent pool + FAAB guidance
   - POST /v1/feedback/verdict                   — 'Report a bad verdict': one fixed reason, privacy-safe
-  - POST /v1/feedback/report                    — 'Report a problem': category + short note, screen/build attached
-  - GET  /v1/public/verdict-scorecard           — how right our past verdicts were (anonymous aggregate)
+  - POST /v1/feedback/report                : 'Report a problem': category + short note, screen/build attached
+  - GET  /v1/public/verdict-scorecard        : how right our past verdicts were (anonymous aggregate)
   - POST /v1/leagues/{id}/trade-outcomes        — record a shared trade for later "did this happen?" follow-up
   - GET  /v1/trade-outcomes/pending             — this user's shared trades ready to be asked about
   - POST /v1/trade-outcomes/{id}/answer         — record yes/no/didnt_send, or snooze with still_pending
