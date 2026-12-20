@@ -62,6 +62,7 @@ export default function PercentileExplorerSheet({
   leagueId,
   onClose,
   onOpenPlayer,
+  inline = false,
 }: {
   playerId: string;
   statKey: string;
@@ -70,6 +71,8 @@ export default function PercentileExplorerSheet({
   leagueId?: string | null;
   onClose: () => void;
   onOpenPlayer: (player: ExplorerPlayer) => void;
+  /** Draw as a full-size panel in the caller's own Modal instead of presenting a second Modal. Required when the caller is itself inside a Modal: a Modal nested in a Modal leaves a dead touch layer on iOS when the parent is hidden or dismissed. */
+  inline?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -281,9 +284,8 @@ export default function PercentileExplorerSheet({
 
   const bucketShown = showAllBucket ? bucket.slice(0, LIST_CAP) : bucket.slice(0, LIST_PREVIEW);
 
-  return (
-    <SheetModal visible animationType="slide" transparent onRequestClose={onClose}>
-      <View style={styles.backdrop}>
+  const panel = (
+      <View style={[styles.backdrop, inline ? StyleSheet.absoluteFillObject : null]} testID="percentile-explorer">
         <SwipeDismissCard style={styles.card} onDismiss={onClose}>
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
@@ -505,6 +507,11 @@ export default function PercentileExplorerSheet({
           ) : null}
         </SwipeDismissCard>
       </View>
+  );
+  if (inline) return panel;
+  return (
+    <SheetModal visible animationType="slide" transparent onRequestClose={onClose}>
+      {panel}
     </SheetModal>
   );
 }

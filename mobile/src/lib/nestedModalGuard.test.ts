@@ -1,0 +1,31 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+// React Native cannot present a Modal inside a Modal reliably: the overlay stack hides the parent Modal when a newer
+// pop-up opens, a hidden Modal unmounts its children (including the nested pop-up, whose entry then leaves the stack,
+// un-hiding the parent, which remounts it...). On iOS that loop leaves a dead touch layer (the Snap Share freeze).
+const read = (path: string) => readFileSync(`src/components/${path}`, "utf8");
+
+test("the quick view opens the percentile explorer inline, not as a second Modal", () => {
+  const pqv = read("PlayerQuickViewSheet.tsx");
+  const tag = pqv.match(/<PercentileExplorerSheet[\s\S]*?\/>/)?.[0] ?? "";
+  assert.match(tag, /\binline\b/);
+});
+
+test("the explorer only creates its own Modal when it is not inline", () => {
+  const src = read("PercentileExplorerSheet.tsx");
+  assert.match(src, /if \(inline\) return panel;/);
+  assert.equal((src.match(/<SheetModal/g) ?? []).length, 1);
+});
+
+test("Android back from the inline explorer closes the explorer, not the whole quick view", () => {
+  assert.match(read("PlayerQuickViewSheet.tsx"), /onRequestClose=\{explorer \? \(\) => setExplorer\(null\) : onClose\}/);
+});
+
+test("the quick view's badge legend sheet is a sibling of its SheetModal, not a child", () => {
+  const pqv = read("PlayerQuickViewSheet.tsx");
+  const modal = pqv.slice(pqv.indexOf("<SheetModal"), pqv.indexOf("</SheetModal>"));
+  assert.doesNotMatch(modal, /<BadgeLegendSheet/);
+  assert.match(pqv, /<BadgeLegendSheet/);
+});
