@@ -493,7 +493,8 @@ export default function PlayerQuickViewSheet({
   });
 
   return (
-    <SheetModal visible transparent animationType="fade" onRequestClose={onClose}>
+    <>
+    <SheetModal visible transparent animationType="fade" onRequestClose={explorer ? () => setExplorer(null) : onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close player quick view">
         <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} onDismiss={onClose} testID="player-quick-view">
           <View
@@ -600,7 +601,6 @@ export default function PlayerQuickViewSheet({
                       />
                     )
                   ) : null}
-                  <BadgeLegendSheet open={legendOpen} onClose={() => setLegendOpen(false)} />
                 </View>
               ) : null}
               {mismatch && snap === 'full' ? <AppText style={styles.note}>{mismatch}</AppText> : null}
@@ -650,9 +650,13 @@ export default function PlayerQuickViewSheet({
           leagueId={request.league?.leagueId ?? fallback?.leagueId ?? null}
           onClose={() => setExplorer(null)}
           onOpenPlayer={openExplorerPlayer}
+          inline
         />
       ) : null}
     </SheetModal>
+    {/* A sibling of the SheetModal, never a child: opening it hides the quick view's Modal, and a Modal hides by unmounting its children, which would unmount (then remount, then reopen) this sheet in a loop. */}
+    <BadgeLegendSheet open={legendOpen} onClose={() => setLegendOpen(false)} />
+    </>
   );
 }
 
