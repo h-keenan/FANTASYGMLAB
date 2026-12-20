@@ -4,7 +4,7 @@ import { Icon } from "@/components/ui/Icon";
 import { Delta } from "@/components/ui/Delta";
 import { useState, type ReactNode } from "react";
 
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Collapse } from "@/components/ui/Presence";
 import type { TradeOutcomeChip, TradeChipTone } from "@/lib/tradeOutcomeChips";
@@ -30,7 +30,7 @@ function SideStack({ players }: { players: TradeSummaryPlayer[] }) {
           p.isPick ? (
             <ToneBadge key={p.key} label={p.name} color="var(--color-text-secondary)" size="xs" truncate />
           ) : (
-            <PlayerAvatar key={p.key} playerId={p.playerId} name={p.name} position={p.position} size={32} />
+            <PlayerAvatarSlot key={p.key} player={{ id: p.playerId, name: p.name, position: p.position }} tier="dense" />
           ),
         )}
       </span>
@@ -75,7 +75,7 @@ export function TradeSummaryRow({
   return (
     <article className="glass-surface flex min-w-0 flex-col gap-1.5 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid={testId}>
       <div className="flex min-w-0 items-center gap-2">
-        <span className="inline-flex shrink-0 items-center gap-1.5" aria-hidden="true">
+        <span className="inline-flex shrink-0 items-center gap-1.5">
           <SideStack players={send} />
           <span style={{ color: "var(--color-text-muted)" }}><Icon name="swap" size="sm" /></span>
           <SideStack players={receive} />
