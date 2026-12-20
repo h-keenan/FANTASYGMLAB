@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
-import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
+import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { useOverlay } from '../lib/useOverlay';
@@ -49,7 +49,9 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
   const insets = useSafeAreaInsets();
   const reduced = useReducedMotion();
 
-  const overlay = useOverlay({ title, onClose, enabled: open });
+  // Inside another pop-up's Modal it is a layer of that Modal and hides nothing (lib/nestedLayers.ts).
+  const nested = useIsNestedSheet();
+  const overlay = useOverlay({ title, onClose, kind: nested ? 'dialog' : 'sheet', enabled: open });
   const hidden = overlay.hidden;
   const backTitle = overlay.backTitle;
 
