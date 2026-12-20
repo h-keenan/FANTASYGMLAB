@@ -75,7 +75,7 @@ export default function TradeOutcomePrompt() {
   const partner = current.partner_team_name || summary.partner_team_name || 'your trade partner';
 
   return (
-    <SheetModal visible transparent animationType="fade">
+    <SheetModal visible transparent animationType="fade" onRequestClose={askLater}>
       <Pressable style={styles.backdrop}>
         <SwipeDismissCard style={styles.sheet} onDismiss={askLater}>
           <AppText style={styles.title}>Did this trade happen?</AppText>
