@@ -553,6 +553,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
       {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} /> : null}
 
+      <FreshnessLabel datasets={['values', 'injuries']} />
+
       {dashboardData?.platform_notice ? (
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
       ) : null}

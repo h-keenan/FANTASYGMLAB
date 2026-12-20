@@ -46,6 +46,7 @@ export const IDENTICAL = [
   "tradeVerdictHero.ts",
   "adpPresentation.ts",
   "dataFreshness.ts",
+  "dataSourcesCopy.ts",
   "prospectProfile.ts",
   "appHeader.ts",
   "leagueCrest.ts",

@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { DataSourcesSection } from "@/components/DataSourcesSection";
 import { ValuesCredit } from "@/components/ValuesCredit";
 import methodologyContent from "@/data/methodologyContent.json";
 import { Icon } from "@/components/ui/Icon";
@@ -68,6 +69,8 @@ export default function MethodologyPage() {
           </div>
         ))}
       </div>
+
+      <DataSourcesSection />
 
       {/* FantasyCalc's Terms of Usage require at least one attribution link
           that's public (no login or paywall) and in the initial HTML without

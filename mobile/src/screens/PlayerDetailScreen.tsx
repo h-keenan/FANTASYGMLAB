@@ -1704,7 +1704,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     }
   }
   // Appended last so it never shifts the tab bar's stickyHeaderIndices slot.
-  content.push(<ValuesCredit key="values-credit" />);
+  content.push(<ValuesCredit key="values-credit" freshness={['values', 'injuries']} />);
 
   return (
     <>

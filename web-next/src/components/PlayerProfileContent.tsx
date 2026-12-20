@@ -396,7 +396,7 @@ export function PlayerProfileContent({
           </div>
         </div>
       </div>
-      <ValuesCredit />
+      <ValuesCredit freshness={["values", "injuries"]} />
     </main>
   );
 }
