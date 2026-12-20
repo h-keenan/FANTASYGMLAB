@@ -728,7 +728,7 @@ export function MultiTeamTradeContent({
       ) : null}
 
       {pending ? (
-        <PopupShell title="Send to" onClose={() => setPending(null)} ariaLabel="Who receives this asset" portal={false}>
+        <PopupShell title="Send to" onClose={() => setPending(null)} ariaLabel="Who receives this asset">
             <div className="flex flex-col gap-3 p-4">
               <h2 className="text-base font-black">Send to</h2>
               <div className="flex flex-col gap-2">

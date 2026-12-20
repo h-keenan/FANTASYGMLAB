@@ -41,4 +41,11 @@ describe("overlay guard", () => {
       expect(text, path).toMatch(/createPortal\([\s\S]*document\.body|createPortal\(children, document\.body\)/);
     }
   });
+
+  it("PopupShell has no opt-out of the body portal (a tree-rendered sheet is painted over by later cards)", () => {
+    const shell = files.find((f) => f.path === "components/PopupShell.tsx")?.text ?? "";
+    expect(shell).not.toMatch(/\bportal\??\s*[:=]/);
+    const offenders = files.filter((f) => /<PopupShell[^>]*\bportal=/.test(f.text)).map((f) => f.path);
+    expect(offenders).toEqual([]);
+  });
 });

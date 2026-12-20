@@ -225,7 +225,7 @@ export function ManagerProfileSheet({
     .join(" ");
 
   return (
-    <PopupShell title={teamName || "Manager profile"} onClose={onClose} labelledBy="mgr-profile-name" closeLabel="Close manager profile" portal={false}>
+    <PopupShell title={teamName || "Manager profile"} onClose={onClose} labelledBy="mgr-profile-name" closeLabel="Close manager profile">
       <div className="pqv-scroll">
         <TeamSheetFrame
           id="manager-profile"

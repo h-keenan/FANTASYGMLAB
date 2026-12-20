@@ -235,7 +235,7 @@ export function PercentileExplorerSheet({
   }
 
   const sheet = (
-    <PopupShell title="Percentile explorer" onClose={onClose} labelledBy="pe-title" closeLabel="Close percentile explorer" backdropClassName="pe-backdrop" modalClassName="pe-sheet" portal={false}>
+    <PopupShell title="Percentile explorer" onClose={onClose} labelledBy="pe-title" closeLabel="Close percentile explorer" backdropClassName="pe-backdrop" modalClassName="pe-sheet">
         <div className="pe-body">
           <h3 id="pe-title" className="pe-title">
             {metric.label} Percentile Explorer
