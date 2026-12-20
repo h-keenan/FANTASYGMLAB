@@ -1540,3 +1540,13 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-19T21:37:01Z,2026,15,8154,ATL,RB,Active,,,,,sleeper_live
 2026-12-19T21:37:01Z,2026,15,8161,MIA,QB,Active,,,,,sleeper_live
 2026-12-19T21:37:01Z,2026,15,9753,SEA,RB,Active,,,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,11629,BAL,WR,Inactive,IR,Knee,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,12711,BAL,K,Active,Questionable,Groin,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,13402,BUF,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,13712,CHI,TE,Active,,,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,1737,CHI,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,4866,PHI,RB,Active,Out,Shoulder,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,6918,CHI,RB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,7525,PHI,WR,Active,Questionable,Back,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,7531,CAR,TE,Inactive,IR,Wrist,,,sleeper_live
+2026-12-20T00:37:55Z,2026,15,8161,MIA,QB,Active,Questionable,Groin,,,sleeper_live
