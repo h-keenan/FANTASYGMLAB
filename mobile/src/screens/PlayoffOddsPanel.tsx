@@ -7,6 +7,7 @@ import ToneBadge from '../components/ToneBadge';
 import ErrorState from '../components/ErrorState';
 import { useFocusEffect } from '@react-navigation/native';
 
+import PlayoffSosModule from '../components/PlayoffSosModule';
 import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import { SkeletonText } from '../components/Skeleton';
@@ -152,6 +153,7 @@ export default function PlayoffOddsPanel({ leagueId, leagueName }: { leagueId: s
               info={<InfoMark label="Playoff Odds" lines={[methodologyNote, copy.help('playoffOddsIntro'), copy.help('playoffOddsTerms')]} />}
             />
             {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
+            <PlayoffSosModule />
           </View>
         }
         renderItem={({ item, index }) => (
