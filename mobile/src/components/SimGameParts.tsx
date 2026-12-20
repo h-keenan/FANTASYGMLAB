@@ -242,6 +242,27 @@ export function SimPlayerChip({
   );
 }
 
+/**
+ * An inline player name inside a sentence ("dropping J. Mixon"): nested text that opens the player sheet, underlined like a
+ * link. Plain text when the game provides no sheet, the player has no id, or it already sits inside a tap target. Twin of web
+ * SimPlayerNameTap.
+ */
+export function SimPlayerNameTap({ player, children }: { player: { id: string; name: string; pos?: string | null }; children?: ReactNode }) {
+  const openSheet = useContext(SimOpenPlayerContext);
+  const inScope = useContext(TapScopeContext);
+  if (!openSheet || inScope || !player.id) return <>{children ?? player.name}</>;
+  return (
+    <AppText
+      onPress={() => openSheet('projection' in player ? (player as SimGamePlayer) : simPlayerFromRef({ id: player.id, name: player.name, position: player.pos }))}
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${player.name}`}
+      style={{ textDecorationLine: 'underline', textDecorationStyle: 'dotted' }}
+    >
+      {children ?? player.name}
+    </AppText>
+  );
+}
+
 /** One open row at a time across the whole game screen: the Move strip, the stats tile and the profile all live in the open row. */
 const SimRowAccordionContext = createContext<{ isOpen: (id: string) => boolean; toggle: (id: string) => void } | null>(null);
 

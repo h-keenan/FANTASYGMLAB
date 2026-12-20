@@ -11,7 +11,7 @@ import { SkeletonCard } from './Skeleton';
 import { SimCollapse } from './SimGameDynastyParts';
 import { SimStandingsList } from './SimGameLeague';
 import { SetupToggleRow } from './SimSetupParts';
-import { SimSectionTitle, SimSheet, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SimPlayerNameTap, SimSectionTitle, SimSheet, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimToOption, SimToResponse, SimToStops } from '../lib/simGame';
@@ -225,7 +225,7 @@ export function SimToResultView({
               <AppText style={common.bodyStrong}>Injuries to your team</AppText>
               {s.injuries.map((i, k) => (
                 <AppText key={k} style={common.small}>
-                  Week {i.week}: {i.player.name} ({i.player.pos}), out {i.weeks} week{i.weeks === 1 ? '' : 's'}
+                  Week {i.week}: <SimPlayerNameTap player={i.player} /> ({i.player.pos}), out {i.weeks} week{i.weeks === 1 ? '' : 's'}
                 </AppText>
               ))}
             </AccentCard>

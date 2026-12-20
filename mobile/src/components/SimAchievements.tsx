@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import AccentCard from './AccentCard';
 import AppText from './AppText';
 import SimGlyph from './SimGlyph';
-import { SimFold, createSimStyles } from './SimGameParts';
+import { SimFold, SimPlayerNameTap, createSimStyles } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import TrophyIcon from './TrophyIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -89,7 +89,7 @@ function Row({ a }: { a: SimAchievement }) {
       <Collapse open={open}>
         <AppText style={[common.muted, { marginLeft: 48, marginBottom: 8, color: colors.textSecondary }]} testID="achievement-detail">
           {simAchievementLine(a)}
-          {a.unlocked && a.player ? ` (${a.player.name})` : ''}
+          {a.unlocked && a.player ? <>{' ('}<SimPlayerNameTap player={a.player}>{a.player.name}</SimPlayerNameTap>{')'}</> : null}
         </AppText>
       </Collapse>
     </View>
