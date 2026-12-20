@@ -30,21 +30,21 @@ const forecast: SimForecast = {
 };
 const ok: SimForecastResponse = { ok: true, reason: "", is_premium: true, forecast, notes: ["bye_weeks_unavailable"], mode: "remaining", as_of: "2026-11-12T12:00:00+00:00" };
 
-describe("FantasySimContent (Season Outlook forecast)", () => {
+describe("FantasySimContent (Season Forecast forecast)", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
   it("shows the Pro upsell when the server says premium_required", async () => {
-    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "premium_required", is_premium: false, upsell: { title: "Unlock Season Outlook", body: "Pro only." } });
+    vi.mocked(api.getSimForecast).mockResolvedValue({ ok: true, reason: "premium_required", is_premium: false, upsell: { title: "Unlock Season Forecast", body: "Pro only." } });
     render(<FantasySimContent leagueId="9" leagueName="Test League" />);
-    expect(await screen.findByText("Unlock Season Outlook")).toBeInTheDocument();
+    expect(await screen.findByText("Unlock Season Forecast")).toBeInTheDocument();
   });
 
   it("shows a coming-soon state when the sim routes 404", async () => {
     vi.mocked(api.getSimForecast).mockRejectedValue(new ApiError(404, "Not found"));
     render(<FantasySimContent leagueId="9" leagueName="Test League" />);
-    expect(await screen.findByText("Season Outlook is coming soon")).toBeInTheDocument();
+    expect(await screen.findByText("Season Forecast is coming soon")).toBeInTheDocument();
   });
 
   it("shows an error with retry for a real failure", async () => {

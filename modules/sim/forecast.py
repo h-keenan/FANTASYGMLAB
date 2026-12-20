@@ -7,7 +7,7 @@ There is exactly ONE playoff-odds number in the product
 (docs/decisions/one-playoff-odds.md): the Roster-Power Monte Carlo
 (``modules.playoff_simulator``), handed in as ``shared_odds``. The forecast
 never computes its own odds, record or finish; it echoes the shared row so
-Season Outlook can never disagree with GM Plan, Dashboard or Trade Odds.
+Season Forecast can never disagree with GM Plan, Dashboard or Trade Odds.
 
 What this engine adds is the *swing factors*: relative questions the shared
 model cannot answer ("what if I win week 9?", "what if I work the wire?"),

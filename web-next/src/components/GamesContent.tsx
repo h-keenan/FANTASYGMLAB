@@ -49,6 +49,7 @@ import { formatRank, metricToneColor } from "@/lib/leagueRankingsPresentation";
 import { PLAYER_SEARCH_MAX_RESULTS, useLeaguePlayerSearch } from "@/lib/leaguePlayerSearch";
 import { SkeletonModule, SkeletonRegion } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
+import { TERMS } from "@/lib/terms";
 
 /**
  * Games: the Season Simulator (the shared playoff-odds Monte Carlo, plus a
@@ -76,7 +77,7 @@ export function GamesContent({ leagueId, leagueName, initialTab }: { leagueId: s
         <ViewTabs
           value={tab}
           options={[
-            { value: "sim", label: "Season Outlook" },
+            { value: "sim", label: TERMS.whatIfSimulator },
             { value: "pickem", label: "Pick'em" },
           ]}
           onChange={(value) => setTab(value as Tab)}

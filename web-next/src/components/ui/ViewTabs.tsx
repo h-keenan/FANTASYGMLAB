@@ -3,7 +3,7 @@
 import { PillRow } from "@/components/PillRow";
 
 /**
- * A page's view switch with FOUR OR FEWER options (Season Outlook / Pick'em, Players / Prospects, NFL / My League, Recommended /
+ * A page's view switch with FOUR OR FEWER options (What-If Simulator / Pick'em, Players / Prospects, NFL / My League, Recommended /
  * Explore / Watchlist ...): the shared compact segmented tabs (`PillRow variant={variant}`, ~40px, about the height of the select it
  * replaces), never a dropdown. Five or more options (seasons, weeks, long lists) use `ViewSelect`. `scripts/check_view_select.mjs`
  * fails a `ViewSelect` with four or fewer options. Same props as `ViewSelect`. Mobile twin: `ViewTabs` in components/PageControlRow.tsx.

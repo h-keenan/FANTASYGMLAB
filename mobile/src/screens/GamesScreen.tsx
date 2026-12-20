@@ -52,6 +52,7 @@ import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { PAGE_TOP_GAP, radii, spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from '../components/GlassCard';
+import { TERMS } from '../lib/terms';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Games'>;
 type Tab = 'sim' | 'pickem';
@@ -84,8 +85,8 @@ export default function GamesScreen({ route, navigation }: Props) {
         <PageFamilyTabs family="league" active="games" leagueId={leagueId} leagueName={leagueName} padded={false} />
         <PageControlRow testID="games-controls">
           <ViewTabs<string>
-            options={['Season Outlook', "Pick'em"]}
-            value={tab === 'pickem' ? "Pick'em" : 'Season Outlook'}
+            options={[TERMS.whatIfSimulator, "Pick'em"]}
+            value={tab === 'pickem' ? "Pick'em" : TERMS.whatIfSimulator}
             onChange={(label) => setTab(label === "Pick'em" ? 'pickem' : 'sim')}
             testID="games-view-select"
           />

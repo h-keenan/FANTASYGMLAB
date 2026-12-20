@@ -40,7 +40,7 @@ function writeState(key: string, state: { since: number; last: number }) {
  * last check-in"). Real data only: new trades and waiver activity in the
  * league (GET .../history) after the stored last-visit time. News and
  * injuries on rostered players are not repeated here: they live once, in
- * Watchlist & Alerts. Renders nothing on a first
+ * Alerts. Renders nothing on a first
  * visit, when nothing changed, or when either request fails. The two reads
  * start only for a returning visitor, after the Dashboard has painted.
  */

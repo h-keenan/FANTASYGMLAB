@@ -53,7 +53,7 @@ _FORECAST_LOCK = threading.Lock()
 UPSELL = {
     "title": "See your season forecast",
     "body": (
-        "Season Outlook is a Pro feature in your GM Plan: one tap shows your playoff odds, projected "
+        "Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected "
         "record and finish, title odds, and the moves and games that swing your season. "
         "Start your free trial to unlock it."
     ),
@@ -154,7 +154,7 @@ class SimApiDeps:
     backend_for: Callable[[dict[str, Any]], SimBackend] | None = None
     inputs: SimInputs | None = None
     # The league's ONE shared playoff-odds row for a roster (the service's
-    # function; Season Outlook shows exactly what GM Plan shows):
+    # function; Season Forecast shows exactly what GM Plan shows):
     # (league_id, roster_id, lens) -> row or None when odds are not ready.
     shared_odds: Callable[[str, str, str], dict[str, Any] | None] | None = None
     # Practice-season funnel emitter (user_id, game_id, action, week, once_key); the service injects it.

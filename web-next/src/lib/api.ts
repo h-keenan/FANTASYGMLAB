@@ -2736,7 +2736,7 @@ export interface LeagueIdpValuesResponse {
   method?: string;
 }
 
-/** A saved Watchlist watchlist row (GET/POST/DELETE/PATCH .../gm-targets) —
+/** A saved Watchlist row (GET/POST/DELETE/PATCH .../gm-targets) —
  * preference data only (identity + the one user-set `untouchable` flag);
  * name/position/team/rank are joined client-side from LeagueRankingsResponse,
  * the same client-side-join contract mobile's GmTargetsScreen.tsx already
@@ -5344,7 +5344,7 @@ export const api = {
   // Draft Center (Revision 14) — same two endpoints mobile's
   // DraftCenterScreen.tsx calls (Overview pane + pick assets); no new
   // backend logic for this page.
-  // Season Outlook (Pro one-tap forecast of a real league). UI only calls
+  // Season Forecast (Pro one-tap forecast of a real league). UI only calls
   // /v1/sim/forecast; see docs/fantasy-sim-api.md. 404s until SIM_ENABLED is on.
   getSimForecast: (leagueId: string, rosterId?: string) =>
     authorizedRequest<SimForecastResponse>(

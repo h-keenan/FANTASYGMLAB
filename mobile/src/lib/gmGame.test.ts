@@ -83,7 +83,7 @@ test('gm-game is a registered nav page with a route, a screen and an orb icon', 
   const orb = read('components', 'GmOrb.tsx');
   assert.match(orb, /'gm-game': 'game-controller-outline'/);
   assert.match(orb, /navPage\('gm-game'\)/);
-  // Season Outlook stays a GM Plan tab.
+  // Season Forecast stays a GM Plan tab.
   assert.ok(!('fantasy-sim' in ROUTE_BY_PAGE));
 });
 

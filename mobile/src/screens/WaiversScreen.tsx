@@ -725,8 +725,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
             ) : tab === 'watchlist' && targetIds !== null && !targetsFailed ? (
               <EmptyState
                 icon="bookmark-outline"
-                title="No Watchlist on the wire"
-                subtitle="None of your Watchlist are free agents right now."
+                title="No Watchlist players on the wire"
+                subtitle="None of your Watchlist players are free agents right now."
               />
             ) : null
           }

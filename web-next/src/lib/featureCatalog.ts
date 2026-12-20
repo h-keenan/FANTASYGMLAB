@@ -58,13 +58,13 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
   { id: "live-draft", group: "pickup", name: "Live Draft", line: "Pick recommendations while your Sleeper draft is running.", pro: true, segment: "live-draft", leagueScoped: true, glyph: "liveDraft", color: accentVar("live-draft") },
 
   { id: "players", group: "scout", name: "Players", line: "Search any player for value, stats, trends and news.", segment: "players", leagueScoped: true, glyph: "players", color: accentVar("players") },
-  { id: "college-scouting", group: "scout", name: "College Scouting", line: "Grade incoming prospects and keep a watchlist.", pro: true, segment: "college-scouting", leagueScoped: false, glyph: "collegeScouting", color: accentVar("college-scouting") },
+  { id: "college-scouting", group: "scout", name: "College Scouting", line: "Grade incoming prospects and follow the ones you like.", pro: true, segment: "college-scouting", leagueScoped: false, glyph: "collegeScouting", color: accentVar("college-scouting") },
   { id: "league-rankings", group: "scout", name: "League Rankings", line: "Power rankings for every team in your league.", segment: "league-rankings", leagueScoped: true, glyph: "leagueRankings", color: accentVar("league-rankings") },
 
   { id: "commissioner", group: "league", name: "Commissioner", line: "League integrity, plus a trade veto calculator.", pro: true, segment: "commissioner", leagueScoped: true, glyph: "commissioner", color: accentVar("commissioner") },
   { id: "playoff-odds", group: "league", name: "Playoff Odds", line: "Every team's chance at the playoffs.", pro: true, segment: "league-rankings", leagueScoped: true, hash: "playoff-odds", glyph: "playoffOdds", color: accentVar("playoff-odds") },
-  { id: "fantasy-sim", group: "league", name: "Season Outlook", line: "Your playoff odds, projected finish and title odds, from your GM Plan.", pro: true, segment: "fantasy-sim", leagueScoped: true, glyph: "games", color: accentVar("fantasy-sim") },
-  { id: "games", group: "league", name: "Games", line: "Season simulator and weekly pick'em.", segment: "games", leagueScoped: true, glyph: "games", color: accentVar("games") },
+  { id: "fantasy-sim", group: "league", name: "Season Forecast", line: "Your playoff odds, projected finish and title odds, from your GM Plan.", pro: true, segment: "fantasy-sim", leagueScoped: true, glyph: "games", color: accentVar("fantasy-sim") },
+  { id: "games", group: "league", name: "Games", line: "What-if simulator and weekly pick'em.", segment: "games", leagueScoped: true, glyph: "games", color: accentVar("games") },
   { id: "league-recaps", group: "league", name: "League Recaps", line: "Your league's weekly recap, stories, and your lineup roundup.", segment: "league-recaps", leagueScoped: true, glyph: "leagueRecaps", color: accentVar("league-recaps") },
 
   { id: "dashboard", group: "keepup", name: "Today", line: "Your game plan and top moves for this week.", segment: "dashboard", leagueScoped: true, glyph: "dashboard", color: accentVar("dashboard") },

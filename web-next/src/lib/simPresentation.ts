@@ -1,9 +1,9 @@
 /**
- * Season Outlook presentation: the pure copy and shaping both the web page and
+ * Season Forecast presentation: the pure copy and shaping both the web page and
  * the app screen render from. Web and mobile hold a byte-identical copy of
  * this file (scripts/check_lib_twins.mjs), so it has no imports.
  *
- * Season Outlook is a one-tap forecast of the user's real league: no
+ * Season Forecast is a one-tap forecast of the user's real league: no
  * strategy, no setup. Its playoff odds, title odds, projected record and
  * finish are the app's ONE shared playoff-odds number (the same one GM Plan,
  * Dashboard and Trade Odds show; docs/decisions/one-playoff-odds.md). The
@@ -97,7 +97,7 @@ export function simGate(body: (SimEnvelope & { enabled?: boolean }) | null | und
 /** Customer-safe copy for the unavailable state. */
 export function simUnavailableCopy(): { title: string; subtitle: string } {
   return {
-    title: "Season Outlook is coming soon",
+    title: "Season Forecast is coming soon",
     subtitle: "One tap will show your playoff odds, projected finish and title odds. It is not switched on yet. Check back soon.",
   };
 }

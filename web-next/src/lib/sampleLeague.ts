@@ -123,7 +123,7 @@ export function sampleTradeVerdict(trade: SampleTrade): SampleVerdict {
 
 // ---------------------------------------------------------------------------
 // Sample Today: fictional inputs for the REAL Dashboard modules (Today
-// hero, rank strip, Watchlist & Alerts, League Activity, Team Snapshot). Each
+// hero, rank strip, Alerts, League Activity, Team Snapshot). Each
 // platform maps these to its own API shapes (lib/sampleDashboard.ts on web and
 // mobile); nothing here is fetched or stored. Player ids are left empty on
 // purpose so no avatar or player lookup is ever made.

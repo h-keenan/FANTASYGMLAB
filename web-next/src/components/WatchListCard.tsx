@@ -20,7 +20,7 @@ import { PlayerName } from "@/components/PlayerName";
 import { Icon } from "@/components/ui/Icon";
 
 /**
- * Watchlist & Alerts: every Game Plan item except Top Priority, as one
+ * Alerts: every Game Plan item except Top Priority, as one
  * list. Each row is one tap target: a type tag (TRENDING / INJURY / WAIVER / BYE),
  * the player (avatar, name, position/team chip), one clean sentence of why
  * (lib/dashboardPresentation.ts watchSummary: built from structured fields,

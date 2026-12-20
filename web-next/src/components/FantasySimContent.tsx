@@ -1,5 +1,6 @@
 "use client";
 
+import { TERMS } from "@/lib/terms";
 import { useCallback, useEffect, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
@@ -94,7 +95,7 @@ function ForecastSkeleton() {
 function Shell({ children }: { children: React.ReactNode }) {
   return (
     <main className="page-shell">
-      <PageTitle page="Season Outlook" />
+      <PageTitle page={TERMS.seasonForecast} />
       {children}
     </main>
   );
@@ -129,7 +130,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
       .catch((error) => {
         if (cancelled) return;
         if (isSimOffError(error)) setPhase({ kind: "unavailable", cause: "off" });
-        else setPhase({ kind: "error", message: errorText(error, "Could not build your season outlook.") });
+        else setPhase({ kind: "error", message: errorText(error, "Could not build your season forecast.") });
       });
     return () => {
       cancelled = true;
@@ -155,11 +156,11 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
   if (phase.kind === "premium") {
     return (
       <PremiumUpsellCard
-        kicker="Season Outlook"
+        kicker={TERMS.seasonForecast}
         leagueName={leagueName}
         upsell={phase.upsell}
         fallbackTitle="See your season forecast"
-        fallbackBody="Season Outlook is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it."
+        fallbackBody="Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it."
       />
     );
   }

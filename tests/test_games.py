@@ -387,7 +387,7 @@ def test_trade_odds_effect_omits_when_no_games_left_or_invalid(client, monkeypat
 def test_one_league_one_playoff_odds_number_on_every_surface(client, monkeypatch):
     """Regression for audit P1-4: the Playoff Odds screen, the Season Simulator,
     the what-if and Trade Odds baselines, GM Plan / Dashboard (the shared row)
-    and Season Outlook all read one draw. The fake engine's number depends on
+    and Season Forecast all read one draw. The fake engine's number depends on
     the seed, so any surface that drew with its own seed would disagree."""
 
     c, svc = client
@@ -415,7 +415,7 @@ def test_one_league_one_playoff_odds_number_on_every_surface(client, monkeypatch
         "/v1/leagues/999/trade-odds-effect",
         json={"packages": [{"send_player_ids": ["1"], "receive_player_ids": ["2"]}]},
     ).json()["results"][0]
-    shared_row = svc._shared_playoff_odds_row("999", "Dynasty", "1")  # GM Plan, Dashboard, Season Outlook
+    shared_row = svc._shared_playoff_odds_row("999", "Dynasty", "1")  # GM Plan, Dashboard, Season Forecast
 
     assert 0 < screen < 100
     assert season_sim == screen

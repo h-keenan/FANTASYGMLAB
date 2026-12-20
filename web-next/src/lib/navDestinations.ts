@@ -91,10 +91,10 @@ const TAB_PATHS: Record<string, Record<string, (c: TabPathContext) => string>> =
     // The tab's id stays `watching` (stable URLs); only the label is Watchlist.
     Watchlist: ({ tabPath }) => tabPath("gm-plan", "watching"),
     // Its own route (the sim page), reached from GM Plan; no top-level menu row.
-    "Season Outlook": ({ id, query }) => `/fantasy-sim/${id}${query}`,
+    "Season Forecast": ({ id, query }) => `/fantasy-sim/${id}${query}`,
   },
   games: {
-    "Season Outlook": ({ tabPath }) => tabPath("games", "sim"),
+    "What-If Simulator": ({ tabPath }) => tabPath("games", "sim"),
     "Pick'em": ({ tabPath }) => tabPath("games", "pickem"),
   },
 };
@@ -225,7 +225,7 @@ export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   ...Object.fromEntries(NAV_PAGES.map((page) => [page.key, page.label])),
   // Routes that are real pages but not menu rows (reached as tabs of a menu
   // page, or from a link): see navCatalog.ts for the tab homes.
-  "fantasy-sim": "Season Outlook",
+  "fantasy-sim": "Season Forecast",
   "trade-history": "Trade History",
   // Retired nav rows that now redirect into a tab/section of another page (2026-11-16 consolidation).
   alerts: "Today",

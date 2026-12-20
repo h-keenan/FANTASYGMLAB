@@ -27,7 +27,7 @@ import {
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
- * The real Dashboard modules (Today hero, rank strip, Watchlist & Alerts,
+ * The real Dashboard modules (Today hero, rank strip, Alerts,
  * League Activity, Team Snapshot) fed static fictional data. Navigation is a
  * stub that only reports a blocked tap; nothing is fetched, stored or tracked.
  * Web twin: DashboardContent's `sample` mode.
