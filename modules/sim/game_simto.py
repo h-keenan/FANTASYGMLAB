@@ -234,7 +234,8 @@ def _lineup_changes(snap: GameSnapshot, week: int, before: Sequence[Sequence[Any
     for (slot, was), (_, now) in zip(before, after):
         if was != now:
             out.append({"week": week, "slot": slot, "out": snap.players[was].name if was else None,
-                        "in": snap.players[now].name if now else None})
+                        "in": snap.players[now].name if now else None,
+                        "out_id": was or None, "in_id": now or None})
     return out
 
 

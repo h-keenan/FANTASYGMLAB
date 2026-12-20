@@ -194,7 +194,7 @@ export function SimToResultView({
           ) : null}
           {(s.lineup_changes ?? []).length > 0 ? (
             <SimCollapse title="Lineup changes" summary={`${s.lineup_changes?.length} auto-set`} testId="sim-to-lineup-changes">
-              <ul className="text-sm">{(s.lineup_changes ?? []).map((c, k) => <li key={k}>Week {c.week}: {c.slot} {c.out ?? "empty"} to {c.in ?? "empty"}</li>)}</ul>
+              <ul className="text-sm">{(s.lineup_changes ?? []).map((c, k) => <li key={k}>Week {c.week}: {c.slot} {c.out ? <SimPlayerNameTap player={{ id: c.out_id ?? "", name: c.out }} /> : "empty"} to {c.in ? <SimPlayerNameTap player={{ id: c.in_id ?? "", name: c.in }} /> : "empty"}</li>)}</ul>
             </SimCollapse>
           ) : null}
           {s.injuries.length > 0 ? (
@@ -206,7 +206,7 @@ export function SimToResultView({
           {s.claims.length > 0 ? (
             <AccentCard accent="var(--color-accent)" compact as="div">
               <p className="text-xs font-extrabold">Waiver claims</p>
-              <ul className="text-sm">{s.claims.map((c, k) => <li key={k}>Week {c.week}: {c.ok === false ? "missed" : "added"} {c.add?.name ?? "a player"}{c.drop ? `, dropped ${c.drop.name}` : ""}</li>)}</ul>
+              <ul className="text-sm">{s.claims.map((c, k) => <li key={k}>Week {c.week}: {c.ok === false ? "missed" : "added"} {c.add ? <SimPlayerNameTap player={{ id: c.add.id ?? "", name: c.add.name, pos: c.add.pos }} /> : "a player"}{c.drop ? <>, dropped <SimPlayerNameTap player={{ id: c.drop.id ?? "", name: c.drop.name, pos: c.drop.pos }} /></> : null}</li>)}</ul>
             </AccentCard>
           ) : null}
           {s.ai_trades > 0 ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{s.ai_trades} trade{s.ai_trades === 1 ? "" : "s"} around the league. See the Feed for who moved.</p> : null}
