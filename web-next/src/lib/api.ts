@@ -7,6 +7,7 @@ import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import { env } from "./env";
 import type { TradeCaution } from "./tradeCautions";
 import type { VerdictAssumptions, VerdictFeedbackReason, VerdictReportContext } from "@/lib/verdictTrust";
+import type { reportBody } from "@/lib/reportProblem";
 import { supabase } from "./supabase";
 import { simDynastyPaths } from "./simPaths";
 import type * as SimGameTypes from "./simGame";
@@ -5566,6 +5567,9 @@ export const api = {
         assumptions_line: context.assumptionsLine,
       },
     }),
+  // "Report a problem": stored as the signed-in user's own feedback row (modules.problem_report). Same body as mobile's api.postProblemReport.
+  postProblemReport: (body: ReturnType<typeof reportBody>) =>
+    authorizedRequest<{ ok: boolean; reason: string }>("/v1/feedback/report", { method: "POST", jsonBody: body }),
   getPendingTradeOutcomes: () =>
     authorizedRequest<PendingTradeOutcomesResponse>("/v1/trade-outcomes/pending"),
   answerTradeOutcome: (outcomeId: string, outcome: TradeOutcomeAnswer) =>

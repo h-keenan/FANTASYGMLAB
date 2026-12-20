@@ -69,6 +69,8 @@ Deployment topology (Render):
   - GET  /v1/leagues/{id}/managers/{roster_id}/tendencies — one manager's full tendency profile + evidence (Premium)
   - GET  /v1/leagues/{id}/waivers   — roster-need-aware free-agent pool + FAAB guidance
   - POST /v1/feedback/verdict                   — 'Report a bad verdict': one fixed reason, privacy-safe
+  - POST /v1/feedback/report                : 'Report a problem': category + short note, screen/build attached
+  - GET  /v1/public/verdict-scorecard        : how right our past verdicts were (anonymous aggregate)
   - POST /v1/leagues/{id}/trade-outcomes        — record a shared trade for later "did this happen?" follow-up
   - GET  /v1/trade-outcomes/pending             — this user's shared trades ready to be asked about
   - POST /v1/trade-outcomes/{id}/answer         — record yes/no/didnt_send, or snooze with still_pending
@@ -285,6 +287,8 @@ from modules import (
     transaction_grades,
     verdict_assumptions,
     verdict_feedback,
+    verdict_scorecard,
+    problem_report,
     waivers_logic,
     acquisition_status,
     weekly_box_scores,
@@ -490,7 +494,7 @@ RATE_LIMIT_ANALYTICS_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_ANALYTICS_W
 # Feedback is stored as an anonymous row, so it gets its own small bucket (default 10 per 10 minutes).
 RATE_LIMIT_FEEDBACK_MAX = int(os.environ.get("RATE_LIMIT_FEEDBACK_MAX", "10"))
 RATE_LIMIT_FEEDBACK_WINDOW_SECONDS = int(os.environ.get("RATE_LIMIT_FEEDBACK_WINDOW_SECONDS", "600"))
-_RATE_LIMIT_FEEDBACK_PATHS = frozenset({"/v1/feedback/verdict"})
+_RATE_LIMIT_FEEDBACK_PATHS = frozenset({"/v1/feedback/verdict", "/v1/feedback/report"})
 _RATE_LIMIT_ANALYTICS_PATH = "/v1/analytics/event"
 # Neutral alias for the same ingest: "/analytics/" in a URL is a common
 # ad-blocker filter pattern, so current web/mobile clients post here instead.
@@ -9840,6 +9844,70 @@ def post_verdict_feedback(
     if response.status_code >= 400:
         return {"ok": False, "reason": "not_available"}
     return {"ok": True, "reason": ""}
+
+
+class ProblemReportRequest(BaseModel):
+    category: str = Field(max_length=40)
+    message: str = Field(max_length=problem_report.MAX_MESSAGE_LEN * 2)
+    screen: str = Field(default="", max_length=80)
+    platform: str = Field(default="", max_length=20)
+    app_build: str = Field(default="", max_length=40)
+
+
+@app.post("/v1/feedback/report")
+def post_problem_report(
+    body: ProblemReportRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    """Store one "Report a problem" note (modules.problem_report) as the
+    signed-in user's own ``feedback_reports`` row. Nothing is emailed. Fails
+    closed (ok: False) rather than 500 when the table is not reachable."""
+
+    if body.category not in problem_report.CATEGORIES:
+        raise HTTPException(status_code=422, detail="category must be one of: " + ", ".join(problem_report.CATEGORIES))
+    user_id = str(user.get("id") or "")
+    row = problem_report.build_report_row(
+        user_id=user_id, category=body.category, message=body.message,
+        screen=body.screen, platform=body.platform, app_build=body.app_build,
+    )
+    if row is None:
+        raise HTTPException(status_code=422, detail="Add a short note about what went wrong.")
+    config = auth_supabase.get_supabase_config()
+    headers = auth_supabase.auth_headers(config, str(user.get("_access_token") or ""))
+    headers["Prefer"] = "return=minimal"
+    try:
+        response = requests.post(
+            auth_supabase.rest_api_url(config, problem_report.FEEDBACK_TABLE), headers=headers, json=row, timeout=15
+        )
+    except Exception:
+        return {"ok": False, "reason": "not_available"}
+    if response.status_code >= 400:
+        return {"ok": False, "reason": "not_available"}
+    return {"ok": True, "reason": ""}
+
+
+_SCORECARD_TTL_SECONDS = 600
+_scorecard_cache: dict[str, Any] = {"at": 0.0, "body": None}
+
+
+@app.get("/v1/public/verdict-scorecard")
+def get_verdict_scorecard() -> dict[str, Any]:
+    """How right our past verdicts were, by verdict type: counts, hit rate
+    (withheld below the minimum sample) and date span. Unauthenticated, an
+    anonymous aggregate only, cached for ten minutes. Fails soft to empty."""
+
+    from modules import trade_outcome_results
+
+    now = time.time()
+    cached = _scorecard_cache["body"]
+    if cached is not None and now - float(_scorecard_cache["at"]) < _SCORECARD_TTL_SECONDS:
+        return cached
+    try:
+        body = verdict_scorecard.fetch_scorecard(trade_outcome_results.load_result_sweep_config())
+    except Exception:
+        body = verdict_scorecard.build_scorecard([], [])
+    _scorecard_cache.update(at=now, body=body)
+    return body
 
 
 def _project_trade_outcome(row: dict[str, Any]) -> dict[str, Any]:
