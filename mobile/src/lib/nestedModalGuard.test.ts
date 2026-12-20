@@ -29,3 +29,17 @@ test("the quick view's badge legend sheet is a sibling of its SheetModal, not a 
   assert.doesNotMatch(modal, /<BadgeLegendSheet/);
   assert.match(pqv, /<BadgeLegendSheet/);
 });
+
+// The class fix lives once, in the shared SheetModal (lib/nestedLayers.ts): a pop-up inside a SheetModal is a layer of
+// the host's Modal, never a second native Modal, and registers as a dialog so the stack never hides its host.
+test("SheetModal renders a nested pop-up as a host layer, not a second Modal", () => {
+  const src = read("SwipeDismissSheet.tsx");
+  assert.match(src, /if \(nested\) return null;/);
+  assert.match(src, /kind: nested \? 'dialog' : 'sheet'/);
+  assert.equal((src.match(/<Modal \{\.\.\.modalProps\}/g) ?? []).length, 1);
+  assert.match(src, /myHost\.back\(/);
+});
+
+test("the shared Sheet registers as a dialog when nested so it cannot hide its host", () => {
+  assert.match(read("Sheet.tsx"), /kind: nested \? 'dialog' : 'sheet'/);
+});

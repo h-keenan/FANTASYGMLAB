@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { Dimensions, Modal, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
@@ -14,6 +14,7 @@ import Animated, {
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS, SPRING } from '../lib/motion';
+import { createNestedLayerHost, type NestedLayerHost } from '../lib/nestedLayers';
 import { useOverlay } from '../lib/useOverlay';
 import { SHEET_PROFILE, SHEET_SCROLL_TOP_TOLERANCE_PX, classifySheetGesture, resolveSheetRelease, sheetDragPosition, type SheetGestureProfile } from '../lib/sheetGesture';
 import { radii, spacing } from '../theme';
@@ -169,6 +170,13 @@ export function useSheetDismissGesture({
   return { gesture, scrollContext };
 }
 
+const NestedLayerContext = createContext<NestedLayerHost | null>(null);
+
+/** True inside another SheetModal: a pop-up there is a layer of that Modal, not a second one (lib/nestedLayers.ts). */
+export function useIsNestedSheet(): boolean {
+  return useContext(NestedLayerContext) !== null;
+}
+
 /**
  * Drop-in for React Native's <Modal> on any pop-up that uses
  * SwipeDismissCard. Modals render outside the app's root
@@ -188,17 +196,62 @@ export function SheetModal({
   /** The caller registers with the overlay stack itself (the shared `Sheet` does, it needs the Back row). */
   unmanaged?: boolean;
 }) {
-  // One pop-up at a time (lib/overlayStack.ts): opening another Modal hides this one (React Native cannot present two
-  // reliably), Android back returns to it, and the X (closeAll) closes everything.
+  // Inside another SheetModal? Then this pop-up is a layer of that Modal (lib/nestedLayers.ts), never a second native Modal.
+  const host = useContext(NestedLayerContext);
+  const nested = host !== null;
+  const ownHost = useRef<NestedLayerHost | null>(null);
+  if (ownHost.current === null) ownHost.current = createNestedLayerHost();
+  const myHost = ownHost.current;
+  const layerId = useId();
+  const open = Boolean(modalProps.visible);
+
+  // One pop-up at a time (lib/overlayStack.ts): opening another top-level Modal hides this one (React Native cannot
+  // present two reliably), Android back returns to it, and the X (closeAll) closes everything. A nested layer never
+  // hides its host, so it registers as a dialog (sits on top, hides nothing).
   const overlay = useOverlay({
     title: overlayTitle ?? (modalProps as { accessibilityLabel?: string }).accessibilityLabel ?? 'Pop-up',
     onClose: () => modalProps.onRequestClose?.({} as never),
-    enabled: Boolean(modalProps.visible) && !unmanaged,
+    kind: nested ? 'dialog' : 'sheet',
+    enabled: open && !unmanaged,
   });
-  const visible = Boolean(modalProps.visible) && !overlay.hidden;
+  const hiddenByStack = !nested && overlay.hidden;
+  const visible = open && !hiddenByStack;
+
+  // Nested: hand the content to the host while open; take it back when closed or unmounted.
+  const closeRef = useRef(modalProps.onRequestClose);
+  closeRef.current = modalProps.onRequestClose;
+  useLayoutEffect(() => {
+    if (!host || !open) return;
+    host.set({ id: layerId, node: children, close: () => closeRef.current?.({} as never) });
+  });
+  useLayoutEffect(() => {
+    if (!host) return;
+    return () => host.remove(layerId);
+  }, [host, layerId, open]);
+
+  // Host: when this Modal is not showing, its layers go with it.
+  useEffect(() => {
+    if (!visible) myHost.clear();
+  }, [visible, myHost]);
+  useSyncExternalStore(myHost.subscribe, myHost.version, myHost.version);
+  const layers = myHost.layers();
+
+  if (nested) return null;
+  const onRequestClose: NonNullable<ModalProps["onRequestClose"]> = (event) => {
+    myHost.back(() => modalProps.onRequestClose?.(event));
+  };
   return (
-    <Modal {...modalProps} visible={visible}>
-      <GestureHandlerRootView style={styles.root}>{children}</GestureHandlerRootView>
+    <Modal {...modalProps} visible={visible} onRequestClose={onRequestClose}>
+      <NestedLayerContext.Provider value={myHost}>
+        <GestureHandlerRootView style={styles.root}>
+          {children}
+          {layers.map((layer) => (
+            <View key={layer.id} style={StyleSheet.absoluteFill} pointerEvents="box-none" testID="nested-layer">
+              {layer.node as React.ReactNode}
+            </View>
+          ))}
+        </GestureHandlerRootView>
+      </NestedLayerContext.Provider>
     </Modal>
   );
 }
