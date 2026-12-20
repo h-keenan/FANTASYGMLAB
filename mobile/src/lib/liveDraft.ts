@@ -142,5 +142,5 @@ export function resolveDraftTab<T extends string>(requested: T | 'live' | undefi
 
 /** Referral reward line for the Account card. */
 export function referralRewardCopy(r: { referrals_per_comp_month: number; max_comp_months: number }): string {
-  return `For every ${r.referrals_per_comp_month} friends who connect their Sleeper account through your link, you earn a free month of GM Pro, up to ${r.max_comp_months} free months total.`;
+  return `For every ${r.referrals_per_comp_month} friends who connect their Sleeper account through your link, you earn a free month of Pro, up to ${r.max_comp_months} free months total.`;
 }
