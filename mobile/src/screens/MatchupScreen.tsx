@@ -70,7 +70,7 @@ import {
   matchupActionLabel,
   matchupNextAction,
   matchupVerdict,
-  moveOverLine,
+  moveOverParts,
   moveSlotLabel,
   recordLabel,
   winProbabilityNote,
@@ -462,6 +462,8 @@ export default function MatchupScreen({ route, navigation }: Props) {
             onPick={planner.pick}
             onClose={planner.closeSheet}
             onRetry={() => void planner.openSlot(planner.sheet!.index)}
+            leagueId={leagueId}
+            leagueName={leagueName}
           />
         ) : null}
         {tab === 'teams' ? <TeamsValues matchup={shown} mine={mine} opponent={opponent} leagueId={leagueId} leagueName={leagueName} /> : null}
@@ -914,6 +916,7 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
   const tone = signedTone(move.gain);
   const gainColor = toneColor(colors, tone);
   const [showRange, setShowRange] = useState(false);
+  const overParts = moveOverParts(move);
   return (
     <View style={styles.moveCard}>
       <View style={styles.moveTop}>
@@ -963,7 +966,39 @@ function MoveCard({ move, slotLabel, leagueId, leagueName }: { move: MatchupSugg
         />
         <AppText style={styles.moveSub}>
           {move.start.points == null ? `${move.start_note || MATCHUP_COPY.noProjection}. ` : ''}
-          {moveOverLine(move)}
+          {overParts.before}
+          {overParts.name != null && move.over?.player_id ? (
+            <AppText
+              style={[styles.moveSub, { fontWeight: '800', textDecorationLine: 'underline' }]}
+              accessibilityRole="link"
+              accessibilityLabel={`Open ${overParts.name}`}
+              onPress={() =>
+                openQuickView(
+                  {
+                    player_id: move.over!.player_id!,
+                    name: move.over!.name,
+                    position: move.over!.position,
+                    team: move.over!.team,
+                    age: null,
+                    status: null,
+                    injury_status: null,
+                    tier: move.over!.tier,
+                    score: null,
+                    overall_rank: null,
+                    position_rank: null,
+                    rank_unavailable_reason: null,
+                    opportunity_label: null,
+                  },
+                  { leagueId, leagueName },
+                )
+              }
+            >
+              {overParts.name}
+            </AppText>
+          ) : (
+            overParts.name
+          )}
+          {overParts.after}
         </AppText>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
         {!move.weather_notes?.some((note) => note.applied && note.role === 'start') && move.start.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.start.weather_reason })} /> : null}

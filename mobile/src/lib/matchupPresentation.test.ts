@@ -13,6 +13,7 @@ import {
   rowWinner,
   lineupTotals,
   moveOverLine,
+  moveOverParts,
 } from './matchupPresentation.ts';
 
 const edge = (position: string, value: number, count = 2) => ({
@@ -162,4 +163,11 @@ test('lineupTotals sums only players with a number', () => {
     { slot: 'RB', mine: 'empty', opponent: null },
   ]);
   assert.deepEqual(totals, { mine: 20, opponent: 15, margin: 5 });
+});
+
+test('moveOverParts splits the over line around the benched name so it can open the quick view', () => {
+  const start = { player_id: 's', name: 'Start Guy', position: 'RB', team: 'SF', tier: null, slot: 'RB', points: 9, projection_status: 'ok', injury_label: '' };
+  const over = { ...start, player_id: 'o', name: 'Bench Guy', points: 4.7 };
+  assert.deepEqual(moveOverParts({ slot: 'RB', start, over, over_reason: null, gain: 1, locked: false } as never), { before: 'Over ', name: 'Bench Guy', after: ' (Proj 4.7)' });
+  assert.equal(moveOverParts({ slot: 'RB', start, over: null, over_reason: 'empty_slot', gain: 5, locked: false } as never).name, null);
 });

@@ -36,6 +36,7 @@ import { feedKey, liveFeedStore } from "@/lib/liveFeed";
 import { mergeLivePlays } from "@/lib/matchupLive";
 import { playersLeftFromMatchup } from "@/lib/matchupPlayersLeft";
 import { useIsDesktop } from "@/components/useIsDesktop";
+import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { PlayerCard } from "@/components/PlayerCardKit";
 import { playerCardFromStarter } from "@/lib/playerCard";
 import { PositionBadge } from "@/components/PositionBadge";
@@ -63,7 +64,7 @@ import {
   matchupNextAction,
   matchupReasonMessage,
   matchupVerdict,
-  moveOverLine,
+  moveOverParts,
   moveSlotLabel,
   recordLabel,
   winProbabilityNote,
@@ -654,6 +655,25 @@ function LineupComparison({
   );
 }
 
+/** "Over <name> (...)" under a suggested move; the benched player's name opens the player quick view like every other player on the page. */
+function MoveOverLine({ move }: { move: MatchupSuggestedMove }) {
+  const { before, name, after } = moveOverParts(move);
+  const over = move.over;
+  if (name == null || !over?.player_id) return <>{before}{name}{after}</>;
+  return (
+    <>
+      {before}
+      <PlayerIdentityTrigger
+        identity={{ player_id: over.player_id, name: over.name, position: over.position, team: over.team, tier: over.tier, sourceLabel: "Matchup" }}
+        className="!inline underline decoration-dotted underline-offset-2 font-bold"
+      >
+        {name}
+      </PlayerIdentityTrigger>
+      {after}
+    </>
+  );
+}
+
 function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: string }) {
   const tone = signedTone(move.gain);
   const gainColor = tone === "positive" ? bandColorVar("good") : "var(--color-text-muted)";
@@ -698,7 +718,7 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
         />
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {move.start.points == null ? `${move.start_note || MATCHUP_COPY.noProjection}. ` : ""}
-          {moveOverLine(move)}
+          <MoveOverLine move={move} />
         </span>
         <WeatherReasonChip notes={move.weather_notes?.filter((note) => note.applied)} />
         {!move.weather_notes?.some((note) => note.applied && note.role === "start") && move.start.weather_reason ? <WeatherNoteLine note={weatherNote({ reason: move.start.weather_reason })} /> : null}

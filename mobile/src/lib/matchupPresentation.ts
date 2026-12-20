@@ -274,11 +274,18 @@ export function moveSlotLabel(move: MatchupSuggestedMove, actualStarters: Matchu
 
 /** The "Over ..." line under a suggested move. */
 export function moveOverLine(move: MatchupSuggestedMove): string {
-  if (!move.over) return `Fills your empty ${slotDisplayLabel(move.slot)} slot`;
+  const parts = moveOverParts(move);
+  return parts.name == null ? parts.before : `${parts.before}${parts.name}${parts.after}`;
+}
+
+/** The same line split around the benched player's name, so the name can be a tap target that opens the player quick view.
+ * `name` is null when no one is benched (an empty slot is filled). */
+export function moveOverParts(move: MatchupSuggestedMove): { before: string; name: string | null; after: string } {
+  if (!move.over) return { before: `Fills your empty ${slotDisplayLabel(move.slot)} slot`, name: null, after: "" };
   const name = move.over.name || "Unknown player";
-  if (move.over_reason === "bye_week") return `Over ${name} (on bye)`;
-  if (move.over_reason === "ruled_out") return `Over ${name} (${move.over.injury_label || "ruled out"})`;
-  return `Over ${name} (${move.over.points != null ? `Proj ${move.over.points.toFixed(1)}` : "no projection"})`;
+  if (move.over_reason === "bye_week") return { before: "Over ", name, after: " (on bye)" };
+  if (move.over_reason === "ruled_out") return { before: "Over ", name, after: ` (${move.over.injury_label || "ruled out"})` };
+  return { before: "Over ", name, after: ` (${move.over.points != null ? `Proj ${move.over.points.toFixed(1)}` : "no projection"})` };
 }
 
 export function recordLabel(side: { wins: number | null; losses: number | null; ties: number | null }): string {

@@ -11,6 +11,7 @@ import {
   rowWinner,
   lineupTotals,
   moveOverLine,
+  moveOverParts,
   moveSlotLabel,
   slotDisplayLabel,
 } from "./matchupPresentation";
@@ -292,6 +293,11 @@ describe("suggested moves (suggested vs actual diff)", () => {
       "Over Makai Leni (Out)",
     );
     expect(moveOverLine({ ...move, over: null, over_reason: "empty_slot" })).toBe("Fills your empty FLEX slot");
+  });
+
+  it("splits the over line around the benched player's name (the name is a tap target)", () => {
+    expect(moveOverParts(move)).toEqual({ before: "Over ", name: "Makai Leni", after: " (Proj 4.7)" });
+    expect(moveOverParts({ ...move, over: null, over_reason: "empty_slot" })).toEqual({ before: "Fills your empty FLEX slot", name: null, after: "" });
   });
 
   it("adds a slot ordinal only when the lineup has several of that slot", () => {
