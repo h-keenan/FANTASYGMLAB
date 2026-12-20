@@ -7,7 +7,7 @@ import { Button } from "@/components/Button";
 import { SimCollapse } from "@/components/SimGameDynastyParts";
 import { SimStandingsList } from "@/components/SimGameLeague";
 import { SimGlyph } from "@/components/SimGlyph";
-import { SimSectionTitle, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
+import { SimPlayerNameTap, SimSectionTitle, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
 import { SetupToggleRow } from "@/components/SimSetupParts";
 import { SkeletonRows } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -200,7 +200,7 @@ export function SimToResultView({
           {s.injuries.length > 0 ? (
             <AccentCard accent="var(--color-danger)" compact as="div">
               <p className="text-xs font-extrabold">Injuries to your team</p>
-              <ul className="text-sm">{s.injuries.map((i, k) => <li key={k}>Week {i.week}: {i.player.name} ({i.player.pos}), out {i.weeks} week{i.weeks === 1 ? "" : "s"}</li>)}</ul>
+              <ul className="text-sm">{s.injuries.map((i, k) => <li key={k}>Week {i.week}: <SimPlayerNameTap player={i.player} /> ({i.player.pos}), out {i.weeks} week{i.weeks === 1 ? "" : "s"}</li>)}</ul>
             </AccentCard>
           ) : null}
           {s.claims.length > 0 ? (
