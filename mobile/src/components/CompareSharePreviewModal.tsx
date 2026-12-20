@@ -65,9 +65,13 @@ export default function CompareSharePreviewModal({ visible, onClose, sideA, side
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
         await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: `Share ${sideA.name} vs ${sideB.name}` });
+      } else {
+        // Image sharing is unavailable on this device: share the text and link instead of doing nothing.
+        onShareText();
       }
     } catch {
-      // Fall through silently — the text-share fallback below still works.
+      // Capture or the image share failed: fall back to the same text and link share.
+      onShareText();
     } finally {
       setCapturing(false);
     }
