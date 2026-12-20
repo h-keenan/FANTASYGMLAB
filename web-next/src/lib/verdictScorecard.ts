@@ -1,6 +1,6 @@
 /**
  * Wording for "How right our verdicts were". Pure and import-free, byte-identical on web and mobile
- * (twin: mobile/src/lib/verdictScorecard.ts). Every number comes from GET /v1/public/verdict-scorecard
+ * (twin file of the same name under mobile/src/lib and web-next/src/lib). Every number comes from GET /v1/public/verdict-scorecard
  * (modules/verdict_scorecard.py); this only words them and refuses to word what the sample cannot support:
  * under the minimum sample a type reads "too early", never a rate.
  */

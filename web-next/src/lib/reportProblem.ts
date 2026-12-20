@@ -1,6 +1,6 @@
 /**
  * "Report a problem": the shared categories, copy and request shape. Pure and import-free, byte-identical on web and mobile
- * (twin: mobile/src/lib/reportProblem.ts). Category keys match modules.problem_report.CATEGORIES, which rejects anything else.
+ * (twin file of the same name under mobile/src/lib and web-next/src/lib). Category keys match modules.problem_report.CATEGORIES, which rejects anything else.
  */
 
 export const REPORT_CATEGORIES = [

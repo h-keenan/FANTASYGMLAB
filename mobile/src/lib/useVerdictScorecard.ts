@@ -6,7 +6,7 @@ import type { VerdictScorecard } from "./verdictScorecard";
 /**
  * The public verdict scorecard (GET /v1/public/verdict-scorecard, no auth), fetched once and reused for 10 minutes by every
  * scorecard on screen. `failed` is true when the read failed, so the module can say so instead of vanishing.
- * Web twin: web-next/src/lib/useVerdictScorecard.ts.
+ * Twin file of the same name under mobile/src/lib and web-next/src/lib.
  */
 const TTL_MS = 10 * 60 * 1000;
 let cached: { at: number; card: VerdictScorecard | null } | null = null;
