@@ -26,12 +26,13 @@ import { draftFromProspect, type ReportDraft, type ReportFlash } from './Prospec
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { handOffPlayerId } from '../lib/prospectProfile';
 import { stubPlayer } from '../lib/playerQuickView';
+import { TERMS } from '../lib/terms';
 
 type FilterKey = 'all' | 'watchlist';
 type ScoutView = 'base' | 'league';
-type ShowOption = 'All prospects' | 'My watchlist';
+type ShowOption = 'All prospects' | typeof TERMS.followedProspects;
 type ScoutOption = 'Best available' | 'For my league';
-const SHOW_OPTIONS: readonly ShowOption[] = ['All prospects', 'My watchlist'];
+const SHOW_OPTIONS: readonly ShowOption[] = ['All prospects', TERMS.followedProspects];
 const SCOUT_OPTIONS: readonly ScoutOption[] = ['Best available', 'For my league'];
 
 function aggregateLabel(prospect: CollegeProspect): string {
@@ -76,7 +77,7 @@ function ProspectRow({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const starLabel = prospect.on_watchlist ? 'Remove from watchlist' : 'Add to watchlist';
+  const starLabel = prospect.on_watchlist ? 'Unfollow prospect' : 'Follow prospect';
   const starIcon = prospect.on_watchlist ? 'star' : 'star-outline';
   const starColor = prospect.on_watchlist ? colors.premium : colors.textSecondary;
   const classLabel = `${prospect.school}${prospect.draft_year ? ` · ${prospect.draft_year}` : ''}`;
@@ -299,7 +300,7 @@ export default function CollegeScoutingPanel({
         title={locked.title || 'Scout the next rookie class'}
         description={
           locked.body ||
-          'College Scouting is a Pro feature: the shared prospect board, community grades, your own scouting reports and watchlist. Start your free trial to unlock it.'
+          'College Scouting is a Pro feature: the shared prospect board, community grades, your own scouting reports and the prospects you follow. Start your free trial to unlock it.'
         }
       />
       </View>
@@ -344,8 +345,8 @@ export default function CollegeScoutingPanel({
             select
             label="Show"
             options={SHOW_OPTIONS}
-            value={filter === 'watchlist' ? 'My watchlist' : 'All prospects'}
-            onChange={(next) => setFilter(next === 'My watchlist' ? 'watchlist' : 'all')}
+            value={filter === 'watchlist' ? TERMS.followedProspects : 'All prospects'}
+            onChange={(next) => setFilter(next === TERMS.followedProspects ? 'watchlist' : 'all')}
             testID="prospects-show-select"
           />
           {lens ? (

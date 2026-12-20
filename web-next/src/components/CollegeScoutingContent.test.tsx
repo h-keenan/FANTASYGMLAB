@@ -92,7 +92,7 @@ describe("CollegeScoutingContent", () => {
     const data = response([prospect({ name: "Not Followed", on_watchlist: false })]);
     render(<CollegeScoutingContent data={data} />);
 
-    fireEvent.click(screen.getByRole("tab", { name: "Watchlist" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Following" }));
 
     expect(screen.queryByText("Not Followed")).not.toBeInTheDocument();
     expect(screen.getByText("No prospects followed yet")).toBeInTheDocument();

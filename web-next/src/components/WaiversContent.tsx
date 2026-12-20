@@ -1047,7 +1047,7 @@ export function WaiversContent({
           ) : targetIds === null ? (
             <SkeletonList label={TERMS.watchlist} count={3} />
           ) : watchlistPlayers.length === 0 ? (
-            <EmptyState title="None of your Watchlist are free agents right now." />
+            <EmptyState title="None of your Watchlist players are free agents right now." />
           ) : (
             <div className="glass-surface flex flex-col px-3">
               {watchlistPlayers.map((player) => (

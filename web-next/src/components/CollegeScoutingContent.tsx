@@ -16,6 +16,7 @@ import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { handOffPlayerId } from "@/lib/prospectProfile";
 import { ToneBadge } from "@/components/ToneBadge";
 import { prospectFit, rankByFit, type ScoutingLens } from "@/lib/scoutingLens";
+import { TERMS } from "@/lib/terms";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { confidenceColor } from "@/lib/waiversPresentation";
 import { aggregateText, classLabel, scoutingConfidenceLabel } from "@/lib/collegeScoutingPresentation";
@@ -270,7 +271,7 @@ export function CollegeScoutingContent({
                 value={filter}
                 options={[
                   { value: "all", label: "All" },
-                  { value: "watchlist", label: "Watchlist" },
+                  { value: "watchlist", label: TERMS.followedProspects },
                 ]}
                 onChange={(value) => setFilter(value as FilterKey)}
               />

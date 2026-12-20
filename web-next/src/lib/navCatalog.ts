@@ -89,7 +89,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Trades", subtitle: "Trade moves your plan calls for", keywords: ["trade window"] },
       { label: "Core", subtitle: "Players your plan is built around", keywords: ["protected", "keep"] },
       { label: "Watchlist", subtitle: "Players you are targeting", keywords: ["watching", "targets", "gm targets"] },
-      { label: "Season Outlook", subtitle: "GM Plan forecast: playoff odds and projected finish", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "fantasy sim", "rest of season"], pro: true },
+      { label: "Season Forecast", subtitle: "Your playoff odds, projected record and title odds, and what swings them", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "fantasy sim", "rest of season"], pro: true },
     ] },
   { key: "draft-center", label: "Draft", subtitle: "Your picks, draft stance, and the live draft room", group: "tools", leagueScoped: true, pro: true,
     tabs: [
@@ -97,9 +97,9 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Picks", subtitle: "Every pick you own", keywords: ["draft picks", "order"] },
       { label: "Live room", subtitle: "Real-time draft room (appears while a draft is live)", keywords: ["live draft", "draft room", "on the clock", "mock"] },
     ] },
-  { key: "games", label: "Games", subtitle: "Season simulator and weekly pick'em", group: "tools", leagueScoped: true,
+  { key: "games", label: "Games", subtitle: "What-if simulator and weekly pick'em", group: "tools", leagueScoped: true,
     tabs: [
-      { label: "Season Outlook", subtitle: "Games: the what-if season simulator for your real league", keywords: ["simulator", "simulation", "playoff odds", "what if"] },
+      { label: "What-If Simulator", subtitle: "Add or drop players and see how your playoff odds change", keywords: ["simulator", "simulation", "playoff odds", "what if"] },
       { label: "Pick'em", subtitle: "Weekly pick'em in your league", keywords: ["pickem", "picks", "weekly"] },
     ] },
   { key: "commissioner", label: "Commissioner", subtitle: "League integrity: lineups, tanking signals, trades", group: "tools", leagueScoped: true, pro: true },

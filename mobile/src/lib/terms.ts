@@ -12,8 +12,13 @@
  *              (route and code names keep that word), "Game Plan",
  *              "Today's Game Plan" and "Next Moves"; those are retired.
  * - Fantasy Sim  The draft-a-team-and-play-a-season game (/gm-game).
- * - Season Outlook  The playoff-odds and projected-finish forecast for a real
- *              league (GM Plan tab, Games tab). "Season Sim" is retired.
+ * - Season Forecast  The Pro one-tap forecast of a real league (playoff odds,
+ *              projected record and finish, title odds, what swings them). Lives
+ *              under GM Plan (route /fantasy-sim).
+ * - What-If Simulator  The Games tab where you add or drop players and watch your
+ *              playoff odds move. Both read the one shared playoff-odds number
+ *              (docs/decisions/one-playoff-odds.md) but are different tools, so
+ *              each has its own name. "Season Outlook" and "Season Sim" are retired.
  * - GM Plan    The Pro season roadmap page (where you stand, trade paths,
  *              roster construction). Never used for the Today briefing.
  * - Pro        The paid tier. "Premium" is retired from UI copy (it stays in
@@ -37,8 +42,10 @@
  *              in between). "Posture", "GM stance" and "Team posture" are retired
  *              in user-visible copy; the API and code names keep posture. Defined in
  *              lib/glossary.ts with every other jargon term (one source for the "?" sheets).
- * - Season Outlook is always named with its parent (GM Plan or Games); use
- *              seasonOutlookIn().
+ * - Following  The college prospects you follow (College Scouting). It is not
+ *              the Watchlist, which is only players in your leagues.
+ * - Alerts     The Today list of injury, trending, waiver and bye items. It is
+ *              not the Watchlist.
  *
  * Marketing prose may say "game plan" in lowercase ("a weekly game plan");
  * the retired terms are the capitalized product names.
@@ -48,12 +55,15 @@
 export const TERMS = {
   today: "Today",
   fantasySim: "Fantasy Sim",
-  seasonOutlook: "Season Outlook",
+  seasonForecast: "Season Forecast",
+  whatIfSimulator: "What-If Simulator",
   gmPlan: "GM Plan",
   pro: "Pro",
   thisSeason: "This season",
   longTerm: "Long term",
   watchlist: "Watchlist",
+  followedProspects: "Following",
+  alerts: "Alerts",
   tradeIdeas: "Ideas",
   gradeATrade: "Grade a trade",
   gradeATradeShort: "Grade",
@@ -61,11 +71,6 @@ export const TERMS = {
   depthAdds: "Depth Adds",
   teamStance: "Team stance",
 } as const;
-
-/** "Season Outlook" is never shown alone: it always names the page it lives on ("GM Plan > Season Outlook"). */
-export function seasonOutlookIn(parent: string): string {
-  return `${parent} > ${TERMS.seasonOutlook}`;
-}
 
 export interface RetiredTerm {
   /** Matches the retired wording inside a user-visible string. */
@@ -78,7 +83,8 @@ export const RETIRED_TERMS: RetiredTerm[] = [
   { pattern: /\bGame Plan\b/, use: TERMS.today },
   { pattern: /\bNext Moves?\b/, use: TERMS.today },
   { pattern: /\bPremium\b/, use: TERMS.pro },
-  { pattern: /\bSeason Sim\b/, use: TERMS.seasonOutlook },
+  { pattern: /\bSeason Sim\b/, use: TERMS.seasonForecast },
+  { pattern: /\bSeason Outlook\b/, use: `${TERMS.seasonForecast} (GM Plan) or ${TERMS.whatIfSimulator} (Games)` },
   { pattern: /\bPower Rank\b/, use: TERMS.thisSeason },
   { pattern: /\bFranchise Rank\b/, use: TERMS.longTerm },
   { pattern: /^Power$/, use: TERMS.thisSeason },

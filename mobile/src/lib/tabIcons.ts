@@ -60,7 +60,7 @@ export const TAB_ICONS = {
   // Sample league / games / portfolio / matchup
   dashboard: "speedometer-outline",
   today: "sunny-outline",
-  // Season Outlook sim inside Games (dice); the Fantasy Sim destination uses `fantasySim`.
+  // What-If Simulator inside Games (dice); the Fantasy Sim destination uses `fantasySim`.
   sim: "dice-outline",
   fantasySim: "custom-fantasy-sim",
   pickem: "checkmark-done-outline",

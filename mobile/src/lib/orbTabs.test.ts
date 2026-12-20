@@ -48,7 +48,7 @@ const pages = [
   { label: 'Draft', route: 'DraftCenter', subtitle: 'Picks, draft tools, and the live draft room', needsLeague: true, pro: true },
   { label: 'Today', route: 'Dashboard', subtitle: 'Personalized insights, recommendations, and alerts', needsLeague: true },
   { label: 'Players', route: 'Players', subtitle: 'Search, rankings, player insights, and college prospects', needsLeague: true },
-  { label: 'Games', route: 'Games', subtitle: "Season simulator and weekly pick'em", needsLeague: true },
+  { label: 'Games', route: 'Games', subtitle: "What-if simulator and weekly pick'em", needsLeague: true },
   { label: 'News', route: 'News', subtitle: "NFL news and your league's weekly recap" },
 ];
 const labels = (q: string) => searchOrbDestinations(pages, q).map((h) => h.label);
@@ -110,7 +110,7 @@ test('Trade History, College Scouting and Playoff Odds are tabs, not menu pages'
 test('the season simulation is a GM Plan tab, not its own orb destination', () => {
   assert.ok(!('fantasy-sim' in ROUTE_BY_PAGE));
   assert.ok(!NAV_PAGES.some((p) => p.key === 'fantasy-sim'));
-  const tab = ORB_TABS.GmPlan.find((t) => t.label === 'Season Outlook');
+  const tab = ORB_TABS.GmPlan.find((t) => t.label === 'Season Forecast');
   assert.equal(tab?.route, 'FantasySim');
 });
 

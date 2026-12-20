@@ -48,6 +48,7 @@ import {
   type SimUpsell,
 } from '../lib/simPresentation';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { TERMS } from '../lib/terms';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FantasySim'>;
@@ -77,7 +78,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  useScreenHeaderTitle(navigation, 'Season Outlook', leagueName);
+  useScreenHeaderTitle(navigation, TERMS.seasonForecast, leagueName);
 
   const toneColor = useCallback(
     (tone: SimTone) => ({ success: colors.success, accent: colors.accent, warning: colors.warning, danger: colors.danger })[tone],
@@ -118,7 +119,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
       .catch((error) => {
         if (cancelled) return;
         if (isSimOffError(error)) setPhase({ kind: 'unavailable', cause: 'off' });
-        else setPhase({ kind: 'error', message: errorText(error, 'Could not build your season outlook.') });
+        else setPhase({ kind: 'error', message: errorText(error, 'Could not build your season forecast.') });
       });
     return () => {
       cancelled = true;
@@ -161,7 +162,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   if (phase.kind === 'error') {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
-        <ErrorState title="Couldn't load your season outlook" message={phase.message} onRetry={refresh} />
+        <ErrorState title="Couldn't load your season forecast" message={phase.message} onRetry={refresh} />
       </View>
     );
   }
@@ -173,7 +174,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
         title={phase.upsell?.title || 'See your season forecast'}
         description={
           phase.upsell?.body ||
-          'Season Outlook is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it.'
+          'Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it.'
         }
       />,
     );

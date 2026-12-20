@@ -51,7 +51,7 @@ export function paidPreview(key: string, leagueName?: string): PaidPreview | nul
         bullets: [
           "The shared college prospect board",
           "Community grades for each prospect",
-          "Your own scouting reports and watchlist",
+          "Your own scouting reports and followed prospects",
         ],
       };
     case "portfolio":

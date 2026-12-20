@@ -643,7 +643,7 @@ def shared_odds_seed(league_id: str, lens: str, n_trials: int | None = None, buc
 
     Stable across processes (crc32, not the per-process salted ``hash``) and
     keyed on the cache bucket, so the league table, GM Plan, Dashboard, the
-    Season Outlook and the paired what-if/trade baselines are all the same
+    Season Forecast and the paired what-if/trade baselines are all the same
     Monte Carlo draw: one league, one number, no sampling jitter between
     surfaces. A what-if reuses the seed so its change against the baseline is
     a paired difference, not two independent estimates.

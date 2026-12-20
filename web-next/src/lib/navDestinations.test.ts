@@ -7,6 +7,8 @@ import { isGmPlanTab } from "@/components/GmPlanSections";
 import { parseDraftCenterTab } from "@/components/DraftCenterContent";
 import { parseGamesTab, parsePlayersTab, parseWaiverTab } from "@/lib/pageTabs";
 import { parseNewsTab } from "@/lib/newsLinks";
+import { TERMS } from "./terms";
+import { NAV_PAGES } from "./navCatalog";
 
 const APP_DIR = path.join(process.cwd(), "src", "app");
 const MOBILE_CATALOG = path.join(process.cwd(), "..", "mobile", "src", "lib", "navCatalog.ts");
@@ -57,9 +59,9 @@ describe("GM orb tab destinations", () => {
   it("keeps the season simulation under GM Plan: no menu row, one searchable tab on its own route", () => {
     expect(all().some((d) => d.path.startsWith("/fantasy-sim"))).toBe(false);
     const plan = withTabs.find((d) => d.label === "GM Plan")!;
-    const outlook = plan.tabs!.find((t) => t.label === "Season Outlook")!;
+    const outlook = plan.tabs!.find((t) => t.label === TERMS.seasonForecast)!;
     expect(outlook.path).toBe("/fantasy-sim/L%201?name=My%20League");
-    expect(searchNavDestinations(all(), "fantasy sim").map((h) => h.label)).toContain("GM Plan > Season Outlook");
+    expect(searchNavDestinations(all(), "fantasy sim").map((h) => h.label)).toContain(`GM Plan > ${TERMS.seasonForecast}`);
   });
 
   it("opens Playoff Odds on the League Rankings playoff-odds section", () => {
@@ -168,7 +170,7 @@ describe("searchNavDestinations", () => {
     expect(labels("scouting", noLeague)).not.toContain("Players > Prospects");
   });
 
-  it("Fantasy Sim (the GM game) is a standalone General row, and Season Outlook is separate", () => {
+  it("Fantasy Sim (the GM game) is a standalone General row, and Season Forecast is separate", () => {
     const nav = useNavDestinations(null, "");
     const general = nav.generalDestinations.map((d) => d.label);
     expect(general).not.toContain("Portfolio");
@@ -176,8 +178,16 @@ describe("searchNavDestinations", () => {
     expect(row?.path).toBe("/gm-game");
     expect(row?.pro).toBeFalsy();
     expect(PAGE_TITLE_BY_SEGMENT["gm-game"]).toBe("Fantasy Sim");
-    expect(PAGE_TITLE_BY_SEGMENT["fantasy-sim"]).toBe("Season Outlook");
+    expect(PAGE_TITLE_BY_SEGMENT["fantasy-sim"]).toBe(TERMS.seasonForecast);
     const league = useNavDestinations("L 1", "My League");
-    expect(league.gmToolsDestinations.some((d) => d.label === "Fantasy Sim" || d.label === "Season Outlook")).toBe(false);
+    expect(league.gmToolsDestinations.some((d) => d.label === "Fantasy Sim" || d.label === TERMS.seasonForecast)).toBe(false);
+  });
+
+  it("names each outlook feature once, from the shared terms", () => {
+    const tabs = (key: string) => NAV_PAGES.find((page) => page.key === key)!.tabs!.map((tab) => tab.label);
+    expect(tabs("gm-plan")).toContain(TERMS.seasonForecast);
+    expect(tabs("games")).toContain(TERMS.whatIfSimulator);
+    expect(tabs("games")).not.toContain(TERMS.seasonForecast);
+    expect(TERMS.seasonForecast).not.toBe(TERMS.whatIfSimulator);
   });
 });

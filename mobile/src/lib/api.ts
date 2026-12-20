@@ -4614,7 +4614,7 @@ export const api = {
     authorizedPost<GamesPickResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/games/pickem/pick`, body),
   getMyRoster: (leagueId: string) =>
     authorizedFetch<MyRosterResponse>(`/v1/leagues/${encodeURIComponent(leagueId)}/my-roster`),
-  // Season Outlook (Pro one-tap forecast of a real league). UI only calls
+  // Season Forecast (Pro one-tap forecast of a real league). UI only calls
   // /v1/sim/forecast; see docs/fantasy-sim-api.md. 404s until SIM_ENABLED is on.
   getSimForecast: (leagueId: string, rosterId?: string) =>
     authorizedFetch<SimForecastResponse>(

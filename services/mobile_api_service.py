@@ -4001,7 +4001,7 @@ def get_league_team_sheet(
 def _shared_playoff_odds(league_id: str, lens: str = "Dynasty") -> dict[str, Any]:
     """The ONE playoff-odds number for a league (docs/decisions/one-playoff-odds.md).
 
-    Every surface (the Playoff Odds screen, GM Plan, Dashboard, Season Outlook,
+    Every surface (the Playoff Odds screen, GM Plan, Dashboard, Season Forecast,
     the Season Simulator what-if and Trade Odds baselines) reads this
     function's result. It is cached per league/lens/time bucket and drawn with
     modules.playoff_simulator.shared_odds_seed, so the same league reads the
@@ -8632,7 +8632,7 @@ def _sim_is_pro(user: dict[str, Any]) -> bool:
 def _sim_known_roster_id(user: dict[str, Any], league_id: str) -> str:
     """The roster every other screen already uses for this account in this
     league (_resolve_my_roster: per-league saved username first, then the
-    profile's), so Season Outlook never disagrees with them. "" when it cannot
+    profile's), so Season Forecast never disagrees with them. "" when it cannot
     be told for any reason; Sim then falls back to its own matching."""
 
     try:

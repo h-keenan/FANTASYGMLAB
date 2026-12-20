@@ -59,7 +59,7 @@ _HEAVY = re.compile(
     r"recap|history|storylines|managers/.*"
     r")/?$"
 )
-# Season Outlook forecast: ~140 engine replays of the rest of the season. Matched on
+# Season Forecast forecast: ~140 engine replays of the rest of the season. Matched on
 # the path string only; admission never imports the sim package.
 _SIM_FORECAST = re.compile(r"^/v1/sim/forecast/?$")
 # Cheap once the shared (league, lens) frame / response caches are warm.

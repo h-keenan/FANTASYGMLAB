@@ -28,6 +28,6 @@ export default function FantasySimPage() {
     trackFeatureUse("fantasy_sim_opened", { leagueId });
   }, [authLoading, session, leagueId, router]);
 
-  if (authLoading || !session) return <LoadingScreen label="season outlook" layout="dashboard" />;
+  if (authLoading || !session) return <LoadingScreen label="season forecast" layout="dashboard" />;
   return <FantasySimContent leagueId={leagueId} leagueName={leagueName} />;
 }

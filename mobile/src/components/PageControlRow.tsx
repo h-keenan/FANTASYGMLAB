@@ -7,7 +7,7 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
 
 /**
  * THE one control row of a page (UI audit batch H, docs/audits/2026-11-ui-audit-e2e.md P0-2): the page's own view switch (Players /
- * Prospects, NFL / My League, Season Outlook / Pick'em) and its filters share ONE 44pt line, then `PAGE_TOP_GAP` to the first module.
+ * Prospects, NFL / My League, What-If Simulator / Pick'em) and its filters share ONE 44pt line, then `PAGE_TOP_GAP` to the first module.
  * No stacked tab / filter / pill rows. Build it from `ViewSelect` (a "View" select), FilterSheet (one Filters button) and
  * FilterDropdownButton; every child keeps its own 44pt tap target and may shrink, so the row never wraps.
  * Web twin: web-next/src/components/ui/PageControls.tsx (PageControlsRow).

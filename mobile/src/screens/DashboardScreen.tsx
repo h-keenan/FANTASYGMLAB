@@ -1122,7 +1122,7 @@ function DashboardInsightRow({
 }
 
 /**
- * Watchlist & Alerts: urgent risks and opportunities as one list. Folds in
+ * Alerts: urgent risks and opportunities as one list. Folds in
  * the team-health block (key injuries) as its leading row. Each row carries a
  * TRENDING / INJURY / WAIVER tag; a trend indicator on the right appears only
  * when the item has a real figure (see lib/dashboardWatch.ts).
@@ -1213,7 +1213,7 @@ export function WatchlistRows({
 }
 
 /**
- * Watchlist & Alerts (the sample preview's form): urgent risks and opportunities as one list. Folds in the team-health block
+ * Alerts (the sample preview's form): urgent risks and opportunities as one list. Folds in the team-health block
  * (key injuries) as its leading row. On the live Today the watchlist is folded into the Alerts section instead
  * (components/AlertsSection.tsx `watchBody`), so each thing to watch appears once.
  */
@@ -1242,8 +1242,8 @@ export function WatchlistAlertsSection({
     <View style={styles.groupSection}>
       <CompactModule
         id="today.watchlist"
-        title="Watchlist & Alerts"
-        label="Watchlist and alerts"
+        title={TERMS.alerts}
+        label="Alerts"
         testID="dashboard-watchlist"
         tone="warning"
         parts={listSummaryParts({

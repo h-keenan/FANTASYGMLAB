@@ -84,7 +84,7 @@ const TAB_TARGETS: Readonly<Record<string, Readonly<Record<string, TabTarget>>>>
     Trades: { params: { initialTab: 'trades' } },
     Core: { params: { initialTab: 'core' } },
     Watchlist: { params: { initialTab: 'watching' } },
-    'Season Outlook': { route: 'FantasySim' },
+    'Season Forecast': { route: 'FantasySim' },
   },
   waivers: {
     Recommended: { params: { tab: 'recommended' } },
@@ -92,7 +92,7 @@ const TAB_TARGETS: Readonly<Record<string, Readonly<Record<string, TabTarget>>>>
     Watchlist: { params: { tab: 'watchlist' } },
   },
   games: {
-    'Season Outlook': { params: { tab: 'sim' } },
+    'What-If Simulator': { params: { tab: 'sim' } },
     "Pick'em": { params: { tab: 'pickem' } },
   },
 };

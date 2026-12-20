@@ -10,7 +10,7 @@ export const PAGE_CONTROLS_SLOT_ID = "page-controls-slot";
 
 /**
  * THE one control row of a page (UI audit batch H, docs/audits/2026-11-ui-audit-e2e.md P0-2): the page's own view switch (Players /
- * Prospects, NFL / My League, Season Outlook / Pick'em) and its filters share ONE 44px row, so the first module starts within the
+ * Prospects, NFL / My League, What-If Simulator / Pick'em) and its filters share ONE 44px row, so the first module starts within the
  * 110px budget at 390px (`scripts/sim_layout_playwright/module_scan.mjs`). A child view (a week select, the Filters button, the
  * prospect selects) puts its controls into the same row with `<PageControl>` (a portal into the slot, like PageTitle's info slot), so
  * the row never grows a second line. The bottom margin pulls the first module up from the page gap to `--page-top-gap`.

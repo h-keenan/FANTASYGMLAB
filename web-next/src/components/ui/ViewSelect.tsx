@@ -4,7 +4,7 @@ import { Select } from "@/components/Input";
 
 /**
  * The page's view selector (docs/ui-patterns.md, "One tab row, one control row"): when a page already has its family
- * tab strip, its own views (Recommended / Explore / Watchlist, Season Outlook / Pick'em, Recaps / Roundup / ...) are a
+ * tab strip, its own views (Recommended / Explore / Watchlist, What-If Simulator / Pick'em, Recaps / Roundup / ...) are a
  * compact 44px select in the control row instead of a second tab row. Native select: accessible, one tap, no new
  * widget. Mobile twin: FilterDropdownButton with label "View".
  */

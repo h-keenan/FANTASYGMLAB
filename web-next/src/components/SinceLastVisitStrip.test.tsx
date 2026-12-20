@@ -38,7 +38,7 @@ describe("SinceLastVisitStrip", () => {
     render(<SinceLastVisitStrip userId="u1" leagueId="L1" leagueName="Test League" />);
     const strip = await screen.findByTestId("since-last-visit");
     expect(strip).toHaveTextContent("1 trade in your league");
-    // News on rostered players lives once, in Watchlist & Alerts.
+    // News on rostered players lives once, in Alerts.
     expect(screen.queryByText("Your players")).toBeNull();
     expect(api.getLeagueAlerts).not.toHaveBeenCalled();
     expect(screen.getByText("New trades").closest("a")).toHaveAttribute("href", "/news?tab=league&league=L1&name=Test+League");

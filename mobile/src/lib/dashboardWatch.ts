@@ -36,7 +36,7 @@ export function byeCover(item: { supporting_context?: string | null; presentatio
   return { week, slotLabel: typeof info?.slot_label === 'string' ? info.slot_label : '' };
 }
 
-/** Which TRENDING / INJURY / WAIVER / BYE tag a Watchlist & Alerts row gets. */
+/** Which TRENDING / INJURY / WAIVER / BYE tag a Alerts row gets. */
 export function watchTagKind(
   item: Pick<DashboardItem, 'category' | 'headline' | 'reason'> & {
     route_player_injury_status?: string | null;
