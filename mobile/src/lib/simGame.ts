@@ -1178,6 +1178,9 @@ export interface SimToLineupChange {
   slot: string;
   out: string | null;
   in: string | null;
+  /** Player ids for `out` / `in`. Absent from older servers: render the plain name then. */
+  out_id?: string | null;
+  in_id?: string | null;
 }
 
 export interface SimToStop {
@@ -1210,7 +1213,7 @@ export interface SimToSummary {
   rank: { before: number | null; after: number | null };
   pf: number;
   injuries: { week: number; player: { id: string; name: string; pos: string }; weeks: number }[];
-  claims: { week: number; add?: { name: string } | null; drop?: { name: string } | null; ok?: boolean }[];
+  claims: { week: number; add?: { id?: string | null; name: string; pos?: string | null } | null; drop?: { id?: string | null; name: string; pos?: string | null } | null; ok?: boolean }[];
   ai_trades: number;
   standings: SimStandingRow[];
   champion: string | null;

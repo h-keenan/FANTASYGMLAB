@@ -288,6 +288,7 @@ def test_auto_set_each_week_changes_the_lineup_over_a_multi_week_run_and_never_s
     name = r.snap.players[hurt].name
     assert got["summary"]["auto_set"] is True and ch and ch[0]["week"] == 1 and ch[0]["out"] == name and ch[0]["in"]
     assert hurt not in starters_of(r)
+    assert ch[0]["out_id"] == hurt and ch[0]["in_id"] and r.snap.players[ch[0]["in_id"]].name == ch[0]["in"]  # ids ride along with the names
     # the same run without auto-set stops at the problem instead (it does not fix anything for you)
     r2 = Run()
     r2.state.out[starters_of(r2)[0]] = 10
@@ -451,3 +452,23 @@ def test_api_accepts_stops_and_rejects_bad_ones():
     assert ok.status_code == 200 and ok.json()["weeks_played"] == 1 and "lineup_changes" in ok.json()["summary"]
     bad = client.post(f"/v1/sim/games/{gid}/sim-to", json={"target": "weeks", "stops": {"bogus": True}}, headers=hdr())
     assert bad.status_code == 422
+
+
+def test_summary_claims_and_lineup_changes_carry_player_ids_and_keep_names():
+    r = Run()
+    user = r.snap.user_team.tid
+    free = [p for p in r.snap.pids if p not in r.state.owner_map()][0]
+    r.state.claims.append({"id": "c1", "team": user, "add": free, "drop": None, "start_slot": None})
+    r.state.offers = []
+    got = sim(r, target="weeks", weeks=1, auto_set=True, stops=simto.Stops(**QUIET))
+    for c in got["summary"]["claims"]:
+        assert c["add"]["id"] and c["add"]["name"]
+    assert all({"out", "in", "out_id", "in_id"} <= set(c) for c in got["summary"]["lineup_changes"])
+
+
+def test_lineup_change_ids_are_none_for_empty_slots():
+    r = Run()
+    slot = r.state.lineups[r.snap.user_team.tid][0][0]
+    pid = r.state.lineups[r.snap.user_team.tid][0][1]
+    out = simto._lineup_changes(r.snap, 1, [(slot, None)], [(slot, pid)])
+    assert out == [{"week": 1, "slot": slot, "out": None, "in": r.snap.players[pid].name, "out_id": None, "in_id": pid}]

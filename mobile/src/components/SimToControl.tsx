@@ -215,7 +215,8 @@ export function SimToResultView({
             <SimCollapse title="Lineup changes" summary={`${s.lineup_changes?.length} auto-set`} testID="sim-to-lineup-changes">
               {(s.lineup_changes ?? []).map((c, k) => (
                 <AppText key={k} style={common.small}>
-                  Week {c.week}: {c.slot} {c.out ?? 'empty'} to {c.in ?? 'empty'}
+                  Week {c.week}: {c.slot} {c.out ? <SimPlayerNameTap player={{ id: c.out_id ?? '', name: c.out }} /> : 'empty'} to{' '}
+                  {c.in ? <SimPlayerNameTap player={{ id: c.in_id ?? '', name: c.in }} /> : 'empty'}
                 </AppText>
               ))}
             </SimCollapse>
@@ -235,8 +236,13 @@ export function SimToResultView({
               <AppText style={common.bodyStrong}>Waiver claims</AppText>
               {s.claims.map((c, k) => (
                 <AppText key={k} style={common.small}>
-                  Week {c.week}: {c.ok === false ? 'missed' : 'added'} {c.add?.name ?? 'a player'}
-                  {c.drop ? `, dropped ${c.drop.name}` : ''}
+                  Week {c.week}: {c.ok === false ? 'missed' : 'added'}{' '}
+                  {c.add ? <SimPlayerNameTap player={{ id: c.add.id ?? '', name: c.add.name, pos: c.add.pos }} /> : 'a player'}
+                  {c.drop ? (
+                    <>
+                      , dropped <SimPlayerNameTap player={{ id: c.drop.id ?? '', name: c.drop.name, pos: c.drop.pos }} />
+                    </>
+                  ) : null}
                 </AppText>
               ))}
             </AccentCard>
