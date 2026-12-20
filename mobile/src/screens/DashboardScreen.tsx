@@ -18,6 +18,8 @@ import Button from '../components/Button';
 import SkeletonBlock, { SkeletonCard, SkeletonTodayHero } from '../components/Skeleton';
 import ErrorState from '../components/ErrorState';
 import StaleNote from '../components/StaleNote';
+import TodayOfflinePill from '../components/TodayOfflinePill';
+import { setTodayShownAt } from '../lib/offlineToday';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import CollegeFootballInterestPrompt from '../components/CollegeFootballInterestPrompt';
@@ -282,6 +284,12 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const rosterAlerts = useRosterAlerts(leagueId, { enabled: firstPaintDone });
 
   const dashboardData = dashboardQuery.data;
+  // The shared OfflineBanner's "Last updated X ago" reads this stamp: when the Today on screen was last current.
+  const dashboardUpdatedAt = dashboardData ? dashboardQuery.dataUpdatedAt : null;
+  useEffect(() => {
+    setTodayShownAt(dashboardUpdatedAt);
+  }, [dashboardUpdatedAt]);
+  useEffect(() => () => setTodayShownAt(null), []);
   const items: DashboardItem[] | null = dashboardData?.items ?? null;
   const teamSnapshot: TeamSnapshot | null = dashboardData?.team_snapshot ?? null;
   const quiet = dashboardData?.quiet ?? false;
@@ -725,6 +733,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <CollegeFootballInterestPrompt />
       <PushPermissionPrompt leagueLoaded={!!session?.user?.id && !!dashboardData} />
       </ScrollView>
+      <TodayOfflinePill bottom={orbClearance} />
     </View>
   );
 }
