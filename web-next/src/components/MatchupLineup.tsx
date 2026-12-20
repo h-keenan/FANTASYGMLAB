@@ -5,7 +5,7 @@ import { WeatherNoteLine } from "@/components/ui/CaveatChip";
 import { weatherNote } from "@/lib/computedSurface";
 import { probabilityColorVar } from "@/lib/verdictToneCss";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { EmptySlotCard, PlayerCard } from "@/components/PlayerCardKit";
@@ -308,11 +308,22 @@ function CompactSide({
   const primary = chips[0];
   const flag = chips.find((chip) => chip.kind === "questionable" || chip.kind === "doubtful");
   const dir = mirror ? " flex-row-reverse text-right" : "";
+  // While editing, the whole row is the swap button (an overlay), but the photo and the name sit above it and still open the
+  // Player Quick View: a player's identity never does nothing, and never nests a button in a button.
+  const identity = { ...cell.source, sourceLabel: "Matchup" };
+  const zone = (node: ReactNode, cls: string) =>
+    onEdit ? (
+      <PlayerIdentityTrigger identity={identity} className={`relative z-10 pointer-events-auto ${cls}`}>
+        {node}
+      </PlayerIdentityTrigger>
+    ) : (
+      node
+    );
   const body = (
     <>
-      <PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />
+      {zone(<PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />, "shrink-0")}
       <span className={`flex flex-col min-w-0 flex-1 gap-0.5${mirror ? " items-end" : ""}`}>
-        <PlayerName short name={card.name} className="text-caption font-bold leading-tight w-full" style={{ color: "var(--color-text-primary)" }} />
+        {zone(<PlayerName short name={card.name} className="text-caption font-bold leading-tight w-full" style={{ color: "var(--color-text-primary)" }} />, `w-full${mirror ? " items-end" : ""}`)}
         <span className={`flex items-center gap-1 text-caption font-bold leading-tight${mirror ? " flex-row-reverse text-right" : ""}`} style={{ color: "var(--color-text-secondary)" }} data-testid="compact-game-line">
           {primary ? (
             <span className="inline-flex items-center" data-testid={`compact-status-${primary.kind}`} title={primary.label}>
@@ -369,9 +380,10 @@ function CompactSide({
     >
       {pulseKey > 0 ? <span key={pulseKey} className="player-card-pulse" aria-hidden="true" /> : null}
       {onEdit ? (
-        <button type="button" onClick={onEdit} aria-label={`Swap ${card.name}`} className={`${cls} text-left`}>
-          {body}
-        </button>
+        <>
+          <button type="button" onClick={onEdit} aria-label={`Swap ${card.name}`} className="absolute inset-0 w-full rounded-lg" data-testid="compact-swap" />
+          <div className={`${cls} relative pointer-events-none`}>{body}</div>
+        </>
       ) : (
         <PlayerIdentityTrigger identity={{ ...cell.source, sourceLabel: "Matchup" }} className={cls}>
           {body}

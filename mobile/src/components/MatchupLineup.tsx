@@ -152,9 +152,12 @@ function CompactSide({
   emphasis,
   pulseKey,
   onPress,
+  onOpenPlayer,
   expanded = false,
 }: {
   cell: SlotComparison['mine'];
+  /** Set while the row's own tap is the swap: the photo and the name still open the Player Quick View. */
+  onOpenPlayer?: () => void;
   expanded?: boolean;
   mirror: boolean;
   emphasis: 'win' | 'lose' | 'even';
@@ -180,6 +183,19 @@ function CompactSide({
   const primary = chips[0];
   const flag = chips.find((chip) => chip.kind === 'questionable' || chip.kind === 'doubtful');
   const align = mirror ? 'flex-end' : 'flex-start';
+  const identityZone = (node: React.ReactNode, fill = false) =>
+    onOpenPlayer ? (
+      <PressableScale
+        onPress={onOpenPlayer}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${card.name}`}
+        style={fill ? { alignSelf: mirror ? 'flex-end' : 'flex-start' } : undefined}
+      >
+        {node}
+      </PressableScale>
+    ) : (
+      node
+    );
   // verdict-color-ok: live-scoring projected-final move, not a usage state; below projection stays muted, never red
   const trendColor = trend && trend.dir === 'up' ? colors.successBright : colors.textTertiary;
   return (
@@ -197,9 +213,9 @@ function CompactSide({
       accessibilityLabel={playerCardAriaLabel(card)}
     >
       {pulseKey > 0 ? <PulseRing pulseKey={pulseKey} /> : null}
-      <PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />
+      {identityZone(<PlayerAvatar playerId={card.playerId} tier={card.tier} size={36} name={card.name} position={card.position} team={card.team} />)}
       <View style={[styles.flex, { alignItems: align, gap: 1 }]}>
-        <PlayerName short name={card.name} style={[styles.sideName, mirror && { textAlign: 'right' }]} />
+        {identityZone(<PlayerName short name={card.name} style={[styles.sideName, mirror && { textAlign: 'right' }]} />, true)}
         <View style={[styles.statusRow, mirror && { flexDirection: 'row-reverse' }]}>
           {primary ? (
             primary.kind === 'bye' ? (
@@ -304,6 +320,7 @@ export function SlotRow({
           pulseKey={pulse(slot.mine)}
           expanded={open}
           onPress={onEditMine ?? (slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined)}
+          onOpenPlayer={onEditMine && slot.mine.kind === 'player' ? () => onPressPlayer((slot.mine as { source: LineupPlayer }).source) : undefined}
         />
         <PressableScale
           style={styles.compactCenter}

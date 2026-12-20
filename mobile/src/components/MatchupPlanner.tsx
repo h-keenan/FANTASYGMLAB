@@ -7,6 +7,8 @@ import Icon from './Icon';
 import AppText from './AppText';
 import Button from './Button';
 import PlayerIdentityRow from './PlayerIdentityRow';
+import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { stubPlayer } from '../lib/playerQuickView';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissSheet';
 import RangeCompare from './RangeCompare';
 import { rangeDisplayRows } from '../lib/startSitRange';
@@ -175,28 +177,64 @@ function toneColor(colors: ThemeColors, tone: 'pro' | 'con' | 'neutral'): string
   return colors.textTertiary;
 }
 
-function CandidateRow({ candidate, onPick }: { candidate: MatchupWhatIfCandidate; onPick: () => void }) {
+function CandidateRow({
+  candidate,
+  onPick,
+  leagueId,
+  leagueName,
+}: {
+  candidate: MatchupWhatIfCandidate;
+  onPick: () => void;
+  leagueId?: string | null;
+  leagueName?: string | null;
+}) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const { openPlayer } = usePlayerQuickView();
   const { player } = candidate;
   const blocked = blockedLabel(candidate.blocked_reason);
   const delta = candidate.points_delta;
   return (
     <View style={[styles.candidate, !candidate.selectable && styles.candidateDisabled]}>
-      <PlayerIdentityRow
-        playerId={player.player_id}
-        name={player.name}
-        position={player.position}
-        team={player.team}
-        tier={player.tier}
-        injuryLabel={player.injury_label}
-        trailingValue={
-          blocked || delta == null ? null : `${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta).toFixed(1)}`
-        }
-        trailingCaption={blocked || delta == null ? null : 'Proj pts'}
-        onPress={candidate.selectable ? onPick : undefined}
-        showDivider={false}
-      />
+      {/* The photo and name open the Player Quick View (the shared opener); the swap is its own button, so a tap on a player is never swallowed by the pick action. */}
+      <View style={styles.candidateTop}>
+        <View style={styles.candidateIdentity}>
+          <PlayerIdentityRow
+            playerId={player.player_id}
+            name={player.name}
+            position={player.position}
+            team={player.team}
+            tier={player.tier}
+            injuryLabel={player.injury_label}
+            onPress={
+              player.player_id
+                ? () =>
+                    openPlayer(stubPlayer({ player_id: player.player_id!, name: player.name, position: player.position, team: player.team }), {
+                      leagueId,
+                      leagueName,
+                      sourceLabel: 'Matchup',
+                    })
+                : undefined
+            }
+            showDivider={false}
+          />
+        </View>
+        {blocked ? null : (
+          <PressableScale
+            onPress={onPick}
+            disabled={!candidate.selectable}
+            accessibilityRole="button"
+            accessibilityLabel={`Swap in ${player.name ?? 'this player'}`}
+            style={styles.pickButton}
+            testID="candidate-pick"
+          >
+            {delta != null ? (
+              <AppText style={styles.pickDelta}>{`${delta > 0 ? '+' : delta < 0 ? '−' : ''}${Math.abs(delta).toFixed(1)}`}</AppText>
+            ) : null}
+            <AppText style={styles.pickLabel}>Swap in</AppText>
+          </PressableScale>
+        )}
+      </View>
       {blocked ? (
         <View style={styles.blockedRow}>
           <ToneBadge label={blocked} color={colors.premium} />
@@ -230,12 +268,16 @@ export function SwapSheet({
   onPick,
   onClose,
   onRetry,
+  leagueId,
+  leagueName,
 }: {
   sheet: SheetState;
   slot: string;
   onPick: (candidate: MatchupWhatIfCandidate) => void;
   onClose: () => void;
   onRetry?: () => void;
+  leagueId?: string | null;
+  leagueName?: string | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -271,7 +313,7 @@ export function SwapSheet({
                         Swap with another starter
                       </AppText>
                     ) : null}
-                    <CandidateRow candidate={candidate} onPick={() => onPick(candidate)} />
+                    <CandidateRow candidate={candidate} onPick={() => onPick(candidate)} leagueId={leagueId} leagueName={leagueName} />
                   </View>
                 );
               })
@@ -338,6 +380,11 @@ export function PlannerBar({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    candidateTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    candidateIdentity: { flex: 1, minWidth: 0 },
+    pickButton: { alignItems: 'flex-end', justifyContent: 'center', minHeight: 44, paddingHorizontal: spacing.xs },
+    pickDelta: { color: colors.textPrimary, fontSize: FS.body, fontWeight: '800' },
+    pickLabel: { color: colors.accent, fontSize: FS.caption, fontWeight: '700' },
     backdrop: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
     sheet: {
       backgroundColor: colors.glass,

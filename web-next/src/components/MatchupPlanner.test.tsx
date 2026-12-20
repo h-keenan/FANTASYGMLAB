@@ -8,6 +8,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), prefetch: vi.fn() }),
 }));
 
+const openPlayer = vi.fn();
+vi.mock("@/context/PlayerQuickViewContext", async () => {
+  const actual = await vi.importActual<typeof import("@/context/PlayerQuickViewContext")>("@/context/PlayerQuickViewContext");
+  return { ...actual, usePlayerQuickView: () => ({ openPlayer, closePlayer: vi.fn() }) };
+});
+
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
   return { ...actual, api: { ...actual.api, postMatchupWhatIf: vi.fn() } };
@@ -106,6 +112,7 @@ const post = vi.mocked(api.postMatchupWhatIf);
 
 beforeEach(() => {
   post.mockReset();
+  openPlayer.mockReset();
 });
 
 describe("Matchup lineup planner", () => {
@@ -161,10 +168,11 @@ describe("Matchup lineup planner", () => {
     fireEvent.click(screen.getByRole("button", { name: "Swap Wes Receiver" }));
     await screen.findByText("+4.0 projected pts");
     expect(screen.getByText("On a bye")).toBeTruthy();
-    expect((screen.getByText("Bye Guy").closest("button") as HTMLButtonElement).disabled).toBe(true);
+    // A blocked option cannot be swapped in: no swap button, only the reason.
+    expect(screen.queryByRole("button", { name: "Swap in Bye Guy" })).toBeNull();
 
     post.mockResolvedValueOnce(whatIf(66));
-    fireEvent.click(screen.getByText("Ben Chwarmer").closest("button")!);
+    fireEvent.click(screen.getByRole("button", { name: "Swap in Ben Chwarmer" }));
     await waitFor(() => expect(post).toHaveBeenCalledTimes(3));
     expect(post.mock.calls[2][1].lineup).toEqual([
       { slot: "QB", player_id: "qb" },
@@ -216,5 +224,45 @@ describe("Matchup lineup planner", () => {
     } finally {
       window.history.pushState({}, "", "/");
     }
+  });
+
+  it("every player on the swap sheet and in the edited lineup opens the quick view", async () => {
+    post.mockResolvedValueOnce(whatIf(60));
+    render(<MatchupContent leagueName="L" leagueId="9" matchup={matchup()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit lineup" }));
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+
+    // Editing: the photo and name of my own row still open the quick view; the swap is its own control.
+    const mineName = screen.getAllByText(/Wes Receiver|W\. Receiver/)[0];
+    fireEvent.click(mineName.closest("button")!);
+    expect(openPlayer).toHaveBeenCalledWith(expect.objectContaining({ player_id: "wr1" }));
+    expect(screen.getByRole("button", { name: "Swap Wes Receiver" })).toBeTruthy();
+
+    post.mockResolvedValueOnce(
+      whatIf(60, {
+        candidates: {
+          slot: "WR",
+          slot_locked: false,
+          current_player_id: "wr1",
+          candidates: [
+            {
+              player: row("bench", "Ben Chwarmer", "WR", 15) as never,
+              selectable: true,
+              blocked_reason: null,
+              points_delta: 4,
+              win_probability_delta: 5,
+              win_probability_after: null,
+              bullets: [],
+            },
+          ],
+        },
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Swap Wes Receiver" }));
+    await screen.findByRole("button", { name: "Swap in Ben Chwarmer" });
+    openPlayer.mockReset();
+    fireEvent.click(screen.getByText("Ben Chwarmer").closest("button")!);
+    expect(openPlayer).toHaveBeenCalledWith(expect.objectContaining({ player_id: "bench" }));
+    expect(post).toHaveBeenCalledTimes(2); // opening a player never picks the swap
   });
 });

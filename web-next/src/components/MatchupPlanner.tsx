@@ -200,65 +200,76 @@ function Bullet({ tone, text }: { tone: keyof typeof TONE_COLOR; text: string })
 function CandidateRow({ candidate, onPick }: { candidate: MatchupWhatIfCandidate; onPick: () => void }) {
   const { player } = candidate;
   const blocked = blockedLabel(candidate.blocked_reason);
-  return (
-    <li style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
-      <button
-        type="button"
-        disabled={!candidate.selectable}
-        onClick={onPick}
-        className="w-full text-left py-2.5 flex flex-col gap-1.5"
-        style={{ opacity: candidate.selectable ? 1 : 0.6, cursor: candidate.selectable ? "pointer" : "not-allowed" }}
+  const delta = candidate.points_delta;
+  const deltaNode =
+    delta != null ? (
+      <span
+        className="text-base font-extrabold tabular-nums"
+        style={{
+          color: Math.abs(delta) < 0.05 ? "var(--color-text-muted)" : delta > 0 ? "var(--color-success)" : "var(--color-danger)",
+        }}
       >
-        <PlayerRow
-          identity={null}
-          playerId={player.player_id}
-          name={player.name ?? "Unknown player"}
-          position={player.position}
-          tier={player.tier}
-          injuryStatus={player.injury_label || null}
-          disableQuickView
-          className="py-0"
-          trailing={
-            blocked ? (
-              <ToneBadge label={blocked} color="var(--color-warning)" />
-            ) : candidate.points_delta != null ? (
-              <span
-                className="text-base font-extrabold tabular-nums"
-                style={{
-                  color:
-                    Math.abs(candidate.points_delta) < 0.05
-                      ? "var(--color-text-muted)"
-                      : candidate.points_delta > 0
-                        ? "var(--color-success)"
-                        : "var(--color-danger)",
-                }}
-              >
-                {candidate.points_delta > 0 ? "+" : candidate.points_delta < 0 ? "−" : ""}
-                {Math.abs(candidate.points_delta).toFixed(1)}
-              </span>
-            ) : null
-          }
-        >
-          {player.team || "FA"}
-        </PlayerRow>
-        {candidate.bullets.length ? (
-          <ul className="flex flex-col gap-0.5 pl-1">
-            {candidate.bullets.map((bullet) => (
-              <Bullet key={bullet.text} tone={bullet.tone} text={bullet.text} />
-            ))}
-          </ul>
-        ) : null}
-        <RangeCompare
-          rows={rangeDisplayRows(
-            [
-              { key: "candidate", label: "Option", range: candidate.compare?.candidate ?? null },
-              { key: "current", label: "Current", range: candidate.compare?.current ?? null },
-            ],
-            candidate.compare?.lean?.favors ?? null,
-          )}
-          lean={candidate.compare?.lean ?? null}
-        />
-      </button>
+        {delta > 0 ? "+" : delta < 0 ? "−" : ""}
+        {Math.abs(delta).toFixed(1)}
+      </span>
+    ) : null;
+  return (
+    <li className="py-2.5 flex flex-col gap-1.5" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)", opacity: candidate.selectable ? 1 : 0.6 }}>
+      {/* The photo and name open the Player Quick View (the shared opener); the swap is its own button on the right, so
+          a tap on a player is never swallowed by the pick action. */}
+      <PlayerRow
+        identity={{
+          player_id: player.player_id ?? "",
+          name: player.name,
+          position: player.position,
+          team: player.team,
+          tier: player.tier,
+          sourceLabel: "Matchup",
+        }}
+        playerId={player.player_id}
+        name={player.name ?? "Unknown player"}
+        position={player.position}
+        tier={player.tier}
+        injuryStatus={player.injury_label || null}
+        className="py-0"
+        trailing={
+          blocked ? (
+            <ToneBadge label={blocked} color="var(--color-warning)" />
+          ) : (
+            <button
+              type="button"
+              disabled={!candidate.selectable}
+              onClick={onPick}
+              aria-label={`Swap in ${player.name ?? "this player"}`}
+              className="flex flex-col items-end min-h-[var(--touch-target-min)] justify-center text-right"
+              style={{ cursor: candidate.selectable ? "pointer" : "not-allowed" }}
+              data-testid="candidate-pick"
+            >
+              {deltaNode}
+              <span className="text-caption font-bold" style={{ color: "var(--color-accent)" }}>Swap in</span>
+            </button>
+          )
+        }
+      >
+        {player.team || "FA"}
+      </PlayerRow>
+      {candidate.bullets.length ? (
+        <ul className="flex flex-col gap-0.5 pl-1">
+          {candidate.bullets.map((bullet) => (
+            <Bullet key={bullet.text} tone={bullet.tone} text={bullet.text} />
+          ))}
+        </ul>
+      ) : null}
+      <RangeCompare
+        rows={rangeDisplayRows(
+          [
+            { key: "candidate", label: "Option", range: candidate.compare?.candidate ?? null },
+            { key: "current", label: "Current", range: candidate.compare?.current ?? null },
+          ],
+          candidate.compare?.lean?.favors ?? null,
+        )}
+        lean={candidate.compare?.lean ?? null}
+      />
     </li>
   );
 }

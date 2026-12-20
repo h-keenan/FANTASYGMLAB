@@ -410,7 +410,8 @@ describe("MatchupContent", () => {
     expect(screen.queryByText("Bench Back 4")).not.toBeInTheDocument();
     openTab("Moves");
     expect(screen.getByTestId("matchup-moves")).toHaveTextContent("Aaron Jones Sr.");
-    expect(screen.getAllByText("Over Tyrone Tracy Jr. (Proj 7.4)").length).toBeGreaterThan(0);
+    // The benched player's name is its own tap target (opens the quick view), so match the line by its whole text.
+    expect(within(screen.getByTestId("matchup-moves")).getAllByText((_, el) => el?.tagName === "SPAN" && el.textContent === "Over Tyrone Tracy Jr. (Proj 7.4)").length).toBeGreaterThan(0);
     expect(screen.getByText("+8.3")).toBeInTheDocument();
     // Tyrone Tracy is the second RB in the actual lineup.
     expect(screen.getAllByText("RB2").length).toBeGreaterThan(0);

@@ -135,13 +135,8 @@ function Wrap({
   className,
   children,
 }: Pick<PlayerCardProps, "identity" | "onEdit" | "editLabel" | "model"> & { className: string; children: ReactNode }) {
-  if (onEdit) {
-    return (
-      <button type="button" onClick={onEdit} aria-label={editLabel ?? `Swap ${model.name}`} className={`${className} text-left`}>
-        {children}
-      </button>
-    );
-  }
+  // A player's photo and name ALWAYS open the Player Quick View when the card has an identity, even while editing: the
+  // edit (swap) action then lives on its own control (see EditShell), never on top of the identity.
   if (identity) {
     return (
       <PlayerIdentityTrigger identity={identity} className={className}>
@@ -149,7 +144,26 @@ function Wrap({
       </PlayerIdentityTrigger>
     );
   }
+  if (onEdit) {
+    return (
+      <button type="button" onClick={onEdit} aria-label={editLabel ?? `Swap ${model.name}`} className={`${className} text-left`}>
+        {children}
+      </button>
+    );
+  }
   return <div className={className}>{children}</div>;
+}
+
+/** The swap control of a card that also opens the quick view: wraps the card's points column when `onEdit` is set, so
+ * the identity side and the edit side never share one tap target. Plain pass-through otherwise. */
+function EditShell({ onEdit, label, children }: { onEdit?: () => void; label: string; children: ReactNode }) {
+  if (!onEdit) return <>{children}</>;
+  return (
+    <button type="button" onClick={onEdit} aria-label={label} className="shrink-0 min-h-[var(--touch-target-min)] text-right" data-testid="player-card-edit">
+      {children}
+      <span className="block text-caption font-bold" style={{ color: "var(--color-accent)" }}>Swap</span>
+    </button>
+  );
 }
 
 function NameBlock({ model, size }: { model: PlayerCardModel; size: PlayerCardVariant }) {
@@ -322,6 +336,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
             </span>
           </span>
         </Wrap>
+        <EditShell onEdit={identity ? onEdit : undefined} label={editLabel ?? `Swap ${model.name}`}>
         <span className={`flex flex-col items-end shrink-0 text-right gap-0.5${mirror ? " sm:items-start sm:text-left" : ""}`}>
           {head.value != null ? (
             <TickNumber
@@ -356,6 +371,7 @@ function MatchupCard({ model, identity, onEdit, editLabel, mirror = false, empha
             </span>
           ) : null}
         </span>
+        </EditShell>
       </div>
       {model.gameStatus ? (
         <span
