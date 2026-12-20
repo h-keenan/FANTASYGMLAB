@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { Button } from "@/components/Button";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
+import type { WaiverBoardPlayerRef } from "@/lib/waiverBoard";
 import { PositionBadge } from "@/components/PositionBadge";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { Tag } from "@/components/ui/Tag";
@@ -53,16 +55,25 @@ function money(n: number): string {
   return Math.round(n).toLocaleString("en-US");
 }
 
+/** One add or drop player on the shared compact player card: avatar, "J. Surname", position, opens the quick view. */
+function PairPlayer({ p, testId }: { p: WaiverBoardPlayerRef; testId: string }) {
+  return (
+    <span className="min-w-0 flex-1 basis-40">
+      <CompactPlayerCard player={{ id: p.player_id, name: p.name ?? "Unknown player", position: p.position }} shortName testId={testId} />
+    </span>
+  );
+}
+
 function PairLine({ item }: { item: WaiverBoardItem }) {
   const { add, drop } = item.add_drop;
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs min-w-0" data-testid="board-add-drop" aria-label={addDropLine(item)}>
       <span className="font-bold" style={{ color: "var(--color-success)" }}>Add</span>
-      <span className="font-semibold min-w-0">{add.name}</span>
+      <PairPlayer p={add} testId="board-add-player" />
       {drop ? (
         <>
           <span className="font-bold" style={{ color: "var(--color-warning)" }}>Drop</span>
-          <span className="font-semibold min-w-0">{drop.name}</span>
+          <PairPlayer p={drop} testId="board-drop-player" />
         </>
       ) : (
         <span style={{ color: "var(--color-text-muted)" }}>{item.add_drop.open_spot ? "open roster spot, no cut" : "No good drop: hold your spot"}</span>
