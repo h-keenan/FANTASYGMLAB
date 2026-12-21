@@ -1,18 +1,29 @@
 {
   "cfbd_usage": {
-    "calls": 161,
+    "calls": 311,
     "month": "2026-12"
   },
   "classes": {
-    "status": "skipped_not_monday"
+    "extended_columns": true,
+    "fetched": 907,
+    "status": "ok",
+    "upserted": 907
   },
   "ok": true,
-  "ran_at": "2026-12-15T06:13:29+00:00",
+  "ran_at": "2026-12-21T18:40:51+00:00",
   "retire": {
     "picks_seen": 514,
     "retired": 0,
     "status": "ok"
   },
   "season": 2026,
-  "stats": {}
+  "stats": {
+    "calls": 3,
+    "errors": [
+      "game_log:HTTPError"
+    ],
+    "rows": 907,
+    "slow": false,
+    "status": "ok"
+  }
 }
