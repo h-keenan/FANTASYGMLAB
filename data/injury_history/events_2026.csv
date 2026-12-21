@@ -1611,3 +1611,13 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-20T20:39:19Z,2026,15,8219,NYJ,TE,Active,Out,Coach's Decision,,,sleeper_live
 2026-12-20T20:39:19Z,2026,15,8227,ARI,TE,Active,Out,Hamstring,,,sleeper_live
 2026-12-20T20:39:19Z,2026,15,8917,DAL,WR,Active,,,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,11648,ARI,QB,Active,Out,Abdomen,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,11911,MIN,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,11994,TB,WR,Active,Questionable,Leg,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,12775,MIN,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,3161,MIN,QB,Active,Out,Back,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,5844,MIN,TE,Active,,,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,5850,GB,RB,Active,Questionable,Illness,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,5995,BAL,RB,Active,Questionable,Concussion,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,9224,CIN,RB,Active,Questionable,Ankle,,,sleeper_live
+2026-12-21T00:18:36Z,2026,15,9509,ATL,RB,Active,Questionable,Knee,,,sleeper_live
