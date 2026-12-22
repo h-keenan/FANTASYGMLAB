@@ -1,6 +1,7 @@
 "use client";
 
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import type { AvatarTier } from "@/lib/playerAnatomy";
 import { PlayerName } from "@/components/PlayerName";
 
 /**
@@ -15,7 +16,7 @@ export function PlayerLine({
   team,
   value,
   valueTone = "neutral",
-  avatarSize = 32,
+  tier = "row",
 }: {
   playerId?: string | null;
   name: string;
@@ -23,14 +24,18 @@ export function PlayerLine({
   team?: string | null;
   value?: string | null;
   valueTone?: "neutral" | "positive" | "caution";
-  avatarSize?: number;
+  tier?: AvatarTier;
 }) {
   const meta = [position, team].filter(Boolean).join(" · ");
   const valueColor =
     valueTone === "positive" ? "var(--color-success)" : valueTone === "caution" ? "var(--color-warning)" : "var(--color-text-secondary)";
   return (
     <div className="flex items-center gap-2" data-testid="player-line">
-      <PlayerAvatar playerId={playerId} size={avatarSize} name={name} position={position} team={team} />
+      <PlayerAvatarSlot
+        player={{ id: playerId, name, position, team }}
+        tier={tier}
+        nonInteractive={!playerId ? "an asset without a player id (a pick or a name only row) has no quick view to open" : undefined}
+      />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
           <PlayerName name={name} short />

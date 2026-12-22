@@ -2,7 +2,8 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import PlayerAvatar from './PlayerAvatar';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
+import type { AvatarTier } from '../lib/playerAnatomy';
 import PlayerName from './PlayerName';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { FS, spacing, type ThemeColors } from '../theme';
@@ -19,7 +20,7 @@ export default function PlayerLine({
   team,
   value,
   valueTone = 'neutral',
-  avatarSize = 32,
+  tier = 'row',
 }: {
   playerId?: string | null;
   name: string;
@@ -27,7 +28,7 @@ export default function PlayerLine({
   team?: string | null;
   value?: string | null;
   valueTone?: 'neutral' | 'positive' | 'caution';
-  avatarSize?: number;
+  tier?: AvatarTier;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -35,7 +36,11 @@ export default function PlayerLine({
   const valueColor = valueTone === 'positive' ? colors.success : valueTone === 'caution' ? colors.warning : colors.textSecondary;
   return (
     <View style={styles.row} testID="player-line">
-      <PlayerAvatar playerId={playerId} size={avatarSize} name={name} position={position} team={team} />
+      <PlayerAvatarSlot
+        player={{ id: playerId, name, position, team }}
+        tier={tier}
+        nonInteractive={!playerId ? 'an asset without a player id (a pick or a name only row) has no quick view to open' : undefined}
+      />
       <View style={styles.text}>
         <PlayerName name={name} short style={styles.name} />
         {meta ? <AppText style={styles.meta}>{meta}</AppText> : null}

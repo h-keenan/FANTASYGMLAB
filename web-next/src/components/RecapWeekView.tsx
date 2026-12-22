@@ -356,7 +356,7 @@ function StoryBody({
         <div className="flex flex-col gap-1.5">
           {story.players.map((name) => {
             const asset = story.player_assets?.find((a) => a.name === name);
-            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} avatarSize={28} />;
+            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} tier="dense" />;
           })}
         </div>
       ) : null}

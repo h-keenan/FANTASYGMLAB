@@ -539,7 +539,7 @@ function StoryBody({
         <View style={styles.playerLines}>
           {story.players.map((name) => {
             const asset = story.player_assets?.find((a) => a.name === name);
-            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} avatarSize={28} />;
+            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} tier="dense" />;
           })}
         </View>
       ) : null}
