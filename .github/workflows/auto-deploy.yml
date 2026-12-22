@@ -73,11 +73,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Require deploy secrets
+        env:
+          FGL_RELEASER_SSH_KEY: ${{ secrets.FGL_RELEASER_SSH_KEY }}
+          FGL_RELEASER_HOST: ${{ secrets.FGL_RELEASER_HOST }}
+          FGL_RELEASER_KNOWN_HOSTS: ${{ secrets.FGL_RELEASER_KNOWN_HOSTS }}
         run: |
           missing=()
-          [ -z "${{ secrets.FGL_RELEASER_SSH_KEY }}" ] && missing+=("FGL_RELEASER_SSH_KEY")
-          [ -z "${{ secrets.FGL_RELEASER_HOST }}" ] && missing+=("FGL_RELEASER_HOST")
-          [ -z "${{ secrets.FGL_RELEASER_KNOWN_HOSTS }}" ] && missing+=("FGL_RELEASER_KNOWN_HOSTS")
+          [ -z "$FGL_RELEASER_SSH_KEY" ] && missing+=("FGL_RELEASER_SSH_KEY")
+          [ -z "$FGL_RELEASER_HOST" ] && missing+=("FGL_RELEASER_HOST")
+          [ -z "$FGL_RELEASER_KNOWN_HOSTS" ] && missing+=("FGL_RELEASER_KNOWN_HOSTS")
           if [ "${#missing[@]}" -gt 0 ]; then
             echo "::error::Missing required repository secret(s): ${missing[*]}. See docs/SELF_HOSTED_MIGRATION.md section 5.7 for how to provision each one. This workflow intentionally fails closed rather than skipping the deploy silently or weakening host-key verification to work around a missing secret."
             exit 1

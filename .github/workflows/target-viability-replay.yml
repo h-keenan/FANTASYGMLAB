@@ -51,8 +51,8 @@ jobs:
       matrix:
         flag: ["0", "1"]
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
           cache: pip
@@ -84,7 +84,7 @@ jobs:
           export REPLAY_OUT="$RUNNER_TEMP/out"
           export PYTHONPATH="$GITHUB_WORKSPACE:$GITHUB_WORKSPACE/docs/audits/historical-replay/code"
           python docs/audits/historical-replay/code/analyze_ideas.py > "$RUNNER_TEMP/out/summary.txt" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: target-viability-replay-flag-${{ matrix.flag }}
           path: ${{ runner.temp }}/out

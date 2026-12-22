@@ -40,9 +40,10 @@ venv/
 # Secrets — never copied into an image layer.
 local_secrets/
 .streamlit/secrets.toml
-.env
-.env.*
+**/.env
+**/.env.*
 !.env.example
+!**/.env.example
 
 # Self-hosted deployment artifacts that reference, but don't need to be
 # inside, the image itself.
