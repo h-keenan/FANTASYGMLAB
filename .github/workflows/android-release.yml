@@ -41,20 +41,29 @@ jobs:
           java-version: "17"
 
       - name: Recreate mobile/.env from secrets
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
+          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY }}
+          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY }}
         run: |
           cat > .env <<EOF
-          EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          EXPO_PUBLIC_API_BASE_URL=${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
-          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY=${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY }}
-          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY=${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY }}
+          EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL
+          EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
+          EXPO_PUBLIC_API_BASE_URL=$EXPO_PUBLIC_API_BASE_URL
+          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY=$EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY
+          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY=$EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY
           EOF
 
       - name: Write Android keystore + Play service account key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          GOOGLE_PLAY_JSON_KEY: ${{ secrets.GOOGLE_PLAY_JSON_KEY }}
         run: |
           mkdir -p "$RUNNER_TEMP/android"
-          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 --decode > "$RUNNER_TEMP/android/upload-keystore.jks"
-          printf '%s' "${{ secrets.GOOGLE_PLAY_JSON_KEY }}" > "$RUNNER_TEMP/android/play-publisher-key.json"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android/upload-keystore.jks"
+          printf '%s' "$GOOGLE_PLAY_JSON_KEY" > "$RUNNER_TEMP/android/play-publisher-key.json"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/android/upload-keystore.jks" >> "$GITHUB_ENV"
           echo "GOOGLE_PLAY_JSON_KEY_PATH=$RUNNER_TEMP/android/play-publisher-key.json" >> "$GITHUB_ENV"
 

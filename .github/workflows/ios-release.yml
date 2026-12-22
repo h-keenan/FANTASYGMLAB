@@ -36,19 +36,27 @@ jobs:
           working-directory: mobile
 
       - name: Recreate mobile/.env from secrets
+        env:
+          EXPO_PUBLIC_SUPABASE_URL: ${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+          EXPO_PUBLIC_API_BASE_URL: ${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
+          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY }}
+          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY: ${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY }}
         run: |
           cat > .env <<EOF
-          EXPO_PUBLIC_SUPABASE_URL=${{ secrets.EXPO_PUBLIC_SUPABASE_URL }}
-          EXPO_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
-          EXPO_PUBLIC_API_BASE_URL=${{ secrets.EXPO_PUBLIC_API_BASE_URL }}
-          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY=${{ secrets.EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY }}
-          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY=${{ secrets.EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY }}
+          EXPO_PUBLIC_SUPABASE_URL=$EXPO_PUBLIC_SUPABASE_URL
+          EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
+          EXPO_PUBLIC_API_BASE_URL=$EXPO_PUBLIC_API_BASE_URL
+          EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY=$EXPO_PUBLIC_REVENUECAT_IOS_SDK_KEY
+          EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY=$EXPO_PUBLIC_REVENUECAT_ANDROID_SDK_KEY
           EOF
 
       - name: Write App Store Connect API key
+        env:
+          ASC_KEY_CONTENT: ${{ secrets.ASC_KEY_CONTENT }}
         run: |
           mkdir -p "$RUNNER_TEMP/asc"
-          printf '%s' "${{ secrets.ASC_KEY_CONTENT }}" > "$RUNNER_TEMP/asc/AuthKey.p8"
+          printf '%s' "$ASC_KEY_CONTENT" > "$RUNNER_TEMP/asc/AuthKey.p8"
           echo "ASC_KEY_PATH=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
 
       - name: Run fastlane ios beta
