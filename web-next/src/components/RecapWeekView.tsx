@@ -12,6 +12,7 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { ModuleMore } from "@/components/ui/ModuleMore";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
+import { PlayerLine } from "@/components/ui/PlayerLine";
 import { PresenceSwap } from "@/components/ui/Presence";
 import { StatusHeader } from "@/components/ui/StatusHeader";
 import { TradeAssetCard, TradeCompactCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
@@ -352,10 +353,11 @@ function StoryBody({
         }
       />
       {story.players.length > 0 && story.story_type !== "trade" ? (
-        <div className="flex flex-wrap gap-1.5">
-          {story.players.map((name) => (
-            <Chip key={name}>{name}</Chip>
-          ))}
+        <div className="flex flex-col gap-1.5">
+          {story.players.map((name) => {
+            const asset = story.player_assets?.find((a) => a.name === name);
+            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} tier="dense" />;
+          })}
         </div>
       ) : null}
     </StoryFrame>

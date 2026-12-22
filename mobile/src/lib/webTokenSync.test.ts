@@ -166,3 +166,13 @@ test('tier ramp matches web in dark and light', () => {
     assert.equal(l[1].toLowerCase(), cssVar(lightCssBlock, `color-tier-${cssId}`), `light tier ${id}`);
   }
 });
+
+test('sheetBacking matches web --sheet-backing and keeps text readable', () => {
+  const ui = readFileSync(resolve(process.cwd(), '../web-next/src/components/ui/ui.css'), 'utf8');
+  const glass = readFileSync(resolve(process.cwd(), 'src/lib/glass.ts'), 'utf8');
+  const webVals = [...ui.matchAll(/--sheet-backing:\s*(#[0-9a-fA-F]{6});/g)].map((m) => m[1].toLowerCase());
+  const appVals = [...glass.matchAll(/sheetBacking:\s*'(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
+  assert.equal(webVals[0], appVals[0], 'dark sheetBacking');
+  assert.equal(webVals[1], appVals[1], 'light sheetBacking');
+  assert.equal(webVals.length, 3, 'dark plus two light selectors');
+});

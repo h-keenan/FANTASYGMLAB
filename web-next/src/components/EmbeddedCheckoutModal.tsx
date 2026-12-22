@@ -113,7 +113,7 @@ export function EmbeddedCheckoutModal({
               <EmbeddedCheckout />
             </EmbeddedCheckoutProvider>
           ) : (
-            <p className="text-sm p-4" style={{ color: "var(--color-danger)" }}>
+            <p className="text-sm p-4" style={{ color: "var(--color-warning)" }}>
               Checkout isn&apos;t configured in this environment.
             </p>
           )}

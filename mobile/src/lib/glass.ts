@@ -27,6 +27,8 @@ export interface GlassTokens {
   glassGlowBorder: string;
   /** Soft accent shadow of that primary module (web `--glass-glow-shadow`). */
   glassGlowShadow: string;
+  /** The ONE solid-enough backing for every overlay (sheet, modal, floating prompt, popover). Web `--sheet-backing`. */
+  sheetBacking: string;
 }
 
 export const darkGlass: GlassTokens = {
@@ -40,6 +42,7 @@ export const darkGlass: GlassTokens = {
   glassHighlight: 'rgba(255,255,255,0.08)',
   glassGlowBorder: 'rgba(103,232,249,0.45)',
   glassGlowShadow: '#22d3ee',
+  sheetBacking: '#23262b',
 };
 
 export const lightGlass: GlassTokens = {
@@ -51,6 +54,7 @@ export const lightGlass: GlassTokens = {
   glassHighlight: 'rgba(255,255,255,0.7)',
   glassGlowBorder: 'rgba(0,118,140,0.55)',
   glassGlowShadow: '#00768c',
+  sheetBacking: '#f8fbfd',
 };
 
 export function parseRgba(value: string): { r: number; g: number; b: number; a: number } {

@@ -8,6 +8,7 @@ import { trackUse } from '../lib/analytics';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
+import PlayerLine from './PlayerLine';
 
 /**
  * "Did this trade happen?" — the follow-up half of Trade Outcomes.
@@ -70,8 +71,6 @@ export default function TradeOutcomePrompt() {
   if (!current) return null;
 
   const summary = current.trade_summary;
-  const sendNames = summary.send.map((a) => a.name).join(', ') || 'Nothing';
-  const receiveNames = summary.receive.map((a) => a.name).join(', ') || 'Nothing';
   const partner = current.partner_team_name || summary.partner_team_name || 'your trade partner';
 
   return (
@@ -81,10 +80,21 @@ export default function TradeOutcomePrompt() {
           <AppText style={styles.title}>Did this trade happen?</AppText>
           <AppText style={styles.subtitle}>You shared a trade with {partner}</AppText>
           <View style={styles.summaryCard}>
-            <AppText style={styles.summaryLabel}>You sent</AppText>
-            <AppText style={styles.summaryValue}>{sendNames}</AppText>
-            <AppText style={styles.summaryLabel}>You received</AppText>
-            <AppText style={styles.summaryValue}>{receiveNames}</AppText>
+            {[
+              { label: 'You send', assets: summary.send },
+              { label: 'You get', assets: summary.receive },
+            ].map(({ label, assets }) => (
+              <View key={label} style={styles.side}>
+                <AppText style={styles.summaryLabel}>{label}</AppText>
+                {assets.length === 0 ? (
+                  <AppText style={styles.summaryValue}>Nothing</AppText>
+                ) : (
+                  assets.map((asset, i) => (
+                    <PlayerLine key={`${asset.player_id ?? asset.name}-${i}`} playerId={asset.player_id} name={asset.name} position={asset.position} />
+                  ))
+                )}
+              </View>
+            ))}
           </View>
 
           {answering ? (
@@ -95,8 +105,8 @@ export default function TradeOutcomePrompt() {
                 <PressableScale style={[styles.button, styles.yesButton]} onPress={() => void answer('yes')}>
                   <AppText style={styles.yesButtonText}>Yes, it happened</AppText>
                 </PressableScale>
-                <PressableScale style={[styles.button, styles.noButton]} onPress={() => void answer('no')}>
-                  <AppText style={styles.noButtonText}>No</AppText>
+                <PressableScale style={[styles.button, styles.secondaryButton]} onPress={() => void answer('no')}>
+                  <AppText style={styles.secondaryButtonText}>No</AppText>
                 </PressableScale>
               </View>
               <View style={styles.row}>
@@ -131,7 +141,7 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.lg,
   },
   sheet: {
-    backgroundColor: colors.glass,
+    backgroundColor: colors.sheetBacking,
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.glassBorder,
@@ -154,9 +164,10 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.glassBorder,
     padding: spacing.md,
     marginBottom: spacing.md,
-    gap: 2,
+    gap: spacing.sm,
   },
-  summaryLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.xs },
+  side: { gap: spacing.xs },
+  summaryLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
   summaryValue: { fontSize: FS.body, color: colors.textPrimary },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   button: {
@@ -168,8 +179,6 @@ function createStyles(colors: ThemeColors) {
   },
   yesButton: { backgroundColor: colors.success },
   yesButtonText: { color: colors.onAccent, fontSize: FS.body, fontWeight: '700' },
-  noButton: { backgroundColor: colors.danger },
-  noButtonText: { color: colors.onAccent, fontSize: FS.body, fontWeight: '700' },
   secondaryButton: { backgroundColor: colors.surfaceSolid, borderWidth: 1, borderColor: colors.border },
   secondaryButtonText: { color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' },
   spinner: { marginVertical: spacing.md },

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 
 import { Button, ButtonLink } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { SheetCloseButton } from "@/components/ui/SheetChrome";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
 import {
@@ -27,7 +28,7 @@ import {
 const toneColor = (tone: WrappedTone): string => (tone === "good" ? "var(--color-success)" : tone === "warm" ? "var(--color-warning)" : "var(--color-text-secondary)");
 
 const panel: CSSProperties = {
-  background: "linear-gradient(165deg, rgba(50, 54, 60, 0.55), rgba(10, 12, 14, 0.9))",
+  background: "var(--sheet-glass-bg)",
   border: "1px solid var(--color-border)",
   borderRadius: "var(--radius-panel)",
   padding: 16,
@@ -416,9 +417,7 @@ export function SeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFoote
               <span key={c.id} className="h-1 flex-1 rounded-full" style={{ background: i <= index ? "var(--color-accent)" : "var(--color-surface-raised)" }} />
             ))}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="flex h-9 w-9 items-center justify-center rounded-full" style={{ border: "1px solid var(--color-border)", background: "var(--color-surface-primary)" }}>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg>
-          </button>
+          <SheetCloseButton label="Close" onClose={onClose} placement="inline" />
         </div>
         <div className="relative flex flex-1 flex-col gap-5 overflow-y-auto pt-6" style={{ minHeight: 0 }}>
           <button type="button" className="absolute inset-y-0 left-0 z-10 w-1/4" aria-label="Previous card" onClick={() => go(-1)} disabled={index === 0} />

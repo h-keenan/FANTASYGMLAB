@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import { trackUse } from "@/lib/analytics";
-import { api, type PendingTradeOutcome, type TradeOutcomeAnswer } from "@/lib/api";
+import { api, type PendingTradeOutcome, type TradeOutcomeAnswer, type TradeOutcomeAssetSummary } from "@/lib/api";
 import {
   isTradeOutcomePromptDismissed,
   setTradeOutcomePromptDismissed,
@@ -13,7 +13,8 @@ import {
 import { emitTradeOutcomeAnswered } from "@/lib/tradeOutcomeEvents";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { SheetHandle } from "@/components/SheetHandle";
-import { Icon } from "@/components/ui/Icon";
+import { PlayerLine } from "@/components/ui/PlayerLine";
+import { SheetCloseButton } from "@/components/ui/SheetChrome";
 
 // "/" is the signed-out landing page and the signup/Sleeper-import/paywall
 // flow (same rule GmOrb.tsx uses); "/premium" is the standalone paywall.
@@ -123,8 +124,6 @@ export function TradeOutcomePrompt() {
   if (!visible || !current) return null;
 
   const summary = current.trade_summary ?? { send: [], receive: [], partner_team_name: "", value_edge_label: "" };
-  const sendNames = (summary.send ?? []).map((a) => a.name).join(", ") || "Nothing";
-  const receiveNames = (summary.receive ?? []).map((a) => a.name).join(", ") || "Nothing";
   const partner = current.partner_team_name || summary.partner_team_name || "your trade partner";
 
   const buttonBase = "flex-1 text-sm font-bold py-2 px-3 disabled:opacity-60";
@@ -138,7 +137,7 @@ export function TradeOutcomePrompt() {
       // Bottom-right on desktop; on phone-width it sits above the GM orb
       // (bottom-3, 3.25rem tall) so the two never overlap. z-30 keeps it
       // under the orb (40) and every sheet/modal (50).
-      className="glass-surface fixed right-4 left-4 bottom-20 md:left-auto md:bottom-6 md:right-6 md:w-96 flex flex-col gap-3 p-4"
+      className="sheet-backing fixed right-4 left-4 bottom-20 md:left-auto md:bottom-6 md:right-6 md:w-96 flex flex-col gap-3 p-4"
       style={{ zIndex: 30, maxWidth: "24rem", marginLeft: "auto", ...sheetStyle }}
     >
       <SheetHandle className="-mt-2 -mb-1" />
@@ -149,37 +148,19 @@ export function TradeOutcomePrompt() {
             You shared a trade with {partner}
           </p>
         </div>
-        <button
-          type="button"
-          aria-label="Dismiss trade follow-up"
-          onClick={dismiss}
-          className="shrink-0 text-sm"
-          style={{ color: "var(--color-text-muted)" }}
-        >
-          <Icon name="close" size="sm" />
-        </button>
+        <SheetCloseButton label="Dismiss trade follow-up" onClose={dismiss} placement="inline" />
       </div>
 
       <div
-        className="flex flex-col gap-0.5 p-3"
+        className="flex flex-col gap-2 p-3"
         style={{
           background: "var(--surface-1)",
           border: "var(--border-width-default) solid var(--border-subtle)",
           borderRadius: "var(--radius-md)",
         }}
       >
-        <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
-          You sent
-        </span>
-        <span className="text-sm" style={{ color: "var(--color-text-primary)" }}>
-          {sendNames}
-        </span>
-        <span className="text-xs font-bold uppercase mt-1" style={{ color: "var(--color-text-muted)" }}>
-          You received
-        </span>
-        <span className="text-sm" style={{ color: "var(--color-text-primary)" }}>
-          {receiveNames}
-        </span>
+        <TradeSide label="You send" assets={summary.send ?? []} />
+        <TradeSide label="You get" assets={summary.receive ?? []} />
       </div>
 
       <div className="flex flex-col gap-2" aria-busy={answering}>
@@ -189,7 +170,7 @@ export function TradeOutcomePrompt() {
             disabled={answering}
             onClick={() => void answer("yes")}
             className={buttonBase}
-            style={{ background: "var(--color-success)", color: "#fff", borderRadius: "var(--radius-control)" }}
+            style={{ background: "var(--color-success)", color: "var(--color-on-accent)", borderRadius: "var(--radius-control)" }}
           >
             Yes, it happened
           </button>
@@ -198,7 +179,12 @@ export function TradeOutcomePrompt() {
             disabled={answering}
             onClick={() => void answer("no")}
             className={buttonBase}
-            style={{ background: "var(--color-danger)", color: "#fff", borderRadius: "var(--radius-control)" }}
+            style={{
+              background: "var(--surface-raised)",
+              color: "var(--color-text-secondary)",
+              border: "var(--border-width-default) solid var(--border-standard)",
+              borderRadius: "var(--radius-control)",
+            }}
           >
             No
           </button>
@@ -235,5 +221,29 @@ export function TradeOutcomePrompt() {
         </div>
       </div>
     </section>
+  );
+}
+
+function TradeSide({ label, assets }: { label: string; assets: TradeOutcomeAssetSummary[] }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+        {label}
+      </span>
+      {assets.length === 0 ? (
+        <span className="text-sm" style={{ color: "var(--color-text-primary)" }}>
+          Nothing
+        </span>
+      ) : (
+        assets.map((asset, i) => (
+          <PlayerLine
+            key={`${asset.player_id ?? asset.name}-${i}`}
+            playerId={asset.player_id}
+            name={asset.name}
+            position={asset.position}
+          />
+        ))
+      )}
+    </div>
   );
 }

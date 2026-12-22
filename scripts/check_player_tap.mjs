@@ -37,6 +37,8 @@ const TEMPLATE_FILES = [
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
 export const RAW_ALLOWLIST = {
+  "web-next/src/components/ui/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
+  "mobile/src/components/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
   "web-next/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
   "mobile/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",
   "web-next/src/components/ui/PhotoRow.tsx": "the whole row is the tap target (href / onPress to the surface the row summarises, e.g. waivers); the photo is a non-interactive part of that row, so a nested player tap would fight the row link",

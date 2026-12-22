@@ -42,15 +42,15 @@ function SimPlayerChip({ player, size, className, hidePosition }: { player: Revi
 
 const ROLE_BADGE: Record<string, { label: string; tone: ReviewTone }> = {
   get: { label: "Got", tone: "success" },
-  give: { label: "Sent", tone: "danger" },
+  give: { label: "Sent", tone: "warning" },
   add: { label: "Added", tone: "success" },
-  drop: { label: "Dropped", tone: "danger" },
+  drop: { label: "Dropped", tone: "warning" },
   pick: { label: "Pick", tone: "accent" },
   hurt: { label: "Hurt", tone: "danger" },
   bench: { label: "Benched", tone: "warning" },
   started: { label: "Started", tone: "muted" },
   boom: { label: "Boom", tone: "success" },
-  bust: { label: "Bust", tone: "danger" },
+  bust: { label: "Bust", tone: "warning" },
 };
 
 export function ReviewDeltaText({ text, tone, size = "lg" }: { text: string; tone: ReviewTone; size?: "lg" | "sm" }) {
@@ -115,7 +115,7 @@ function ReviewStatCards({ section }: { section: Extract<ReviewSection, { kind: 
   );
 }
 
-const STEP_TONE: Record<ReviewPathStep["result"], ReviewTone> = { win: "success", loss: "danger", bye: "warning" };
+const STEP_TONE: Record<ReviewPathStep["result"], ReviewTone> = { win: "success", loss: "warning", bye: "warning" };
 
 function PathView({ steps, caption }: { steps: ReviewPathStep[]; caption?: string }) {
   return (
@@ -165,12 +165,12 @@ function JourneyView({ points, teams }: { points: { label: string; rank: number;
         yDomain={[1, Math.max(2, teams)]}
         invertY
         height={120}
-        pointColor={(pt) => (pt.y === best ? "var(--color-success)" : pt.y === worst ? "var(--color-danger)" : undefined)}
+        pointColor={(pt) => (pt.y === best ? "var(--color-success)" : pt.y === worst ? "var(--color-warning)" : undefined)}
         testId="review-journey-chart"
       />
       <div className="flex items-center justify-between text-xs" style={{ color: "var(--color-text-muted)" }}>
         <span>{points[0].label}: #{points[0].rank}</span>
-        <span><span style={{ color: "var(--color-success)" }}>Peak #{best}</span> · <span style={{ color: "var(--color-danger)" }}>Low #{worst}</span></span>
+        <span><span style={{ color: "var(--color-success)" }}>Peak #{best}</span> · <span style={{ color: "var(--color-warning)" }}>Low #{worst}</span></span>
         <span>{last.label}: #{last.rank}</span>
       </div>
     </div>

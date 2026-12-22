@@ -730,11 +730,22 @@
      buttons; the frosted look comes from the blur, the lit rim and the texture, not from see-through. */
   --sheet-glass-bg: linear-gradient(165deg, rgba(48, 52, 58, 0.995), rgba(22, 24, 28, 0.995));
   --sheet-glass-blur: blur(28px) saturate(180%);
+  /* Solid base of the sheet glass. Mirrors mobile colors.sheetBacking; mobile/src/lib/webTokenSync.test.ts pins the pair. */
+  --sheet-backing: #23262b;
 }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); }
+  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
 }
-:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); }
+:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
+/* A floating prompt that is not a full Sheet (trade check-in): the same solid-enough sheet glass, rim and blur, so page text never reads through it. */
+.sheet-backing {
+  background: var(--sheet-glass-bg), var(--sheet-backing);
+  backdrop-filter: var(--sheet-glass-blur);
+  -webkit-backdrop-filter: var(--sheet-glass-blur);
+  border: var(--border-width-default, 1px) solid var(--border-standard);
+  border-radius: var(--radius-lg, 16px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
 /* Phone content clearance under the fixed dock: its measured height (--bottom-clearance, published by BottomDock; 0 when no dock is
    mounted) plus breathing room, so the last row is never cut by the pill. The ONE rule: the app shell and the game column use it. */
 @media (max-width: 767px) {
