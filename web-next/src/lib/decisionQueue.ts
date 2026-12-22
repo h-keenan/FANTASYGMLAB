@@ -141,6 +141,7 @@ export interface DecisionInput<T extends DecisionItem = DecisionItem> {
     week: number | null;
     rows: ReadonlyArray<DecisionWeekRow>;
     next_action: { headline: string; why: string; cta_label: string; route: string } | null;
+    waiver_day_of_week?: number | null;
   } | null | undefined;
   items: ReadonlyArray<T>;
   tradeWindow: DecisionTradeWindow | null | undefined;
@@ -288,9 +289,12 @@ function normTitle(title: string | null | undefined): string {
 const round1 = (n: number): number => Math.round(n * 10) / 10;
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Tuesday and Wednesday: the week's games are over and waivers clear (same rule as lib/todayPlan.ts). */
-export function isWaiverDay(now: Date): boolean {
+/** The league's waiver day (Sleeper numbering, Monday = 0) and the day before it; Tuesday and Wednesday when unknown (same rule as lib/todayPlan.ts). */
+export function isWaiverDay(now: Date, leagueWaiverDay?: number | null): boolean {
   const day = now.getDay();
+  if (typeof leagueWaiverDay === "number" && Number.isInteger(leagueWaiverDay) && leagueWaiverDay >= 0 && leagueWaiverDay <= 6) {
+    return day === leagueWaiverDay || day === (leagueWaiverDay + 1) % 7;
+  }
   return day === 2 || day === 3;
 }
 
@@ -463,7 +467,7 @@ function waiverDecision(input: DecisionInput, taken: Set<string>): Decision | nu
   }
   const named = players.filter((p) => p.name);
   for (const item of waiverItems) taken.add(normTitle(item.headline));
-  const day = isWaiverDay(input.now);
+  const day = isWaiverDay(input.now, input.thisWeek?.waiver_day_of_week);
   const impact = Math.max(0, ...waiverItems.map((i) => i.route_player_score ?? 0));
   const title = top ? top.headline : (row?.headline ?? "Waiver opportunity");
   const first = named[0] ?? null;

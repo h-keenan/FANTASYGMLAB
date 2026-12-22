@@ -23,7 +23,7 @@ describe("bridgeMilestone", () => {
     expect(bridgeMilestone({})).toBeNull();
   });
   it("treats playoffs as past week 3 and a finished season as done", () => {
-    expect(bridgeMilestone({ phase: "playoffs", week: 15 })).toBe("week3");
+    expect(bridgeMilestone({ phase: "playoffs", week: 15 })).toBe("playoffs");
     for (const phase of ["complete", "offseason", "draft"]) expect(bridgeMilestone({ phase, week: 1 })).toBe("season_done");
   });
 });
@@ -56,6 +56,8 @@ describe("copy", () => {
     const all = JSON.stringify([BRIDGE_CARD, SWITCH_PROMPT]);
     expect(all).not.toContain("—");
     expect(bridgeCardSummary("week3")).toBe(BRIDGE_CARD.summaryWeek3);
+    expect(bridgeCardSummary("playoffs")).toBe(BRIDGE_CARD.summaryPlayoffs);
+    expect(BRIDGE_CARD.summaryPlayoffs).not.toMatch(/3 weeks/);
     expect(bridgeCardSummary("season_done")).toBe(BRIDGE_CARD.summaryDone);
   });
 });

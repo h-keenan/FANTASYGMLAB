@@ -199,3 +199,28 @@ def test_a_top_starter_or_young_dynasty_asset_is_never_the_suggested_drop():
     assert result["drop"] is not None
     assert result["drop"]["player_id"] not in protected
     assert all(a["player_id"] not in protected for a in result["alternatives"])
+
+
+def test_played_playoff_weeks_are_not_counted():
+    tiers = {t: {"RB": {"tier": "weak"}} for t in ("SOFT1", "SOFT2", "SOFT3")}
+    sched = _sched(opps={15: "SOFT1", 16: "SOFT2", 17: "SOFT3"})
+    # Week 16: week 15 is already played, so only two weeks remain.
+    s = waiver_context.schedule_facts(sched, week=16, playoff_start=15, position="RB", defense_strength=tiers)
+    assert s["playoff_edge"] == 2
+    assert "SOFT1" not in s["schedule_note"]
+    # Week 17: a single week left is not enough for a "soft run" note.
+    last = waiver_context.schedule_facts(sched, week=17, playoff_start=15, position="RB", defense_strength=tiers)
+    assert last["playoff_edge"] == 1 and last["schedule_note"] == ""
+
+
+def test_playoff_window_follows_the_leagues_playoff_teams():
+    count = waiver_context.playoff_week_count
+    assert count({"settings": {"playoff_teams": 4}}) == 2
+    assert count({"settings": {"playoff_teams": 6}}) == 3
+    assert count({"settings": {"playoff_teams": 8}}) == 3
+    assert count({"settings": {"playoff_teams": 12}}) == 4
+    assert count({"settings": {}}) == 3
+    tiers = {t: {"RB": {"tier": "weak"}} for t in ("S1", "S2", "S3")}
+    sched = _sched(opps={15: "S1", 16: "S2", 17: "S3"})
+    two = waiver_context.schedule_facts(sched, week=12, playoff_start=15, playoff_weeks=2, position="RB", defense_strength=tiers)
+    assert two["playoff_edge"] == 2 and "S3" not in two["schedule_note"]

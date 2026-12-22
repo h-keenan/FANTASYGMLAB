@@ -161,3 +161,24 @@ def test_lineup_problem_names_the_player_as_initial_and_surname():
     rows["1"] = {"name": "Josh Allen", "position": "QB", "status": "Out", "injury_status": "Out"}
     row = _by_key(_build(roster_rows=rows))["lineup"]
     assert "J. Allen" in row["headline"] and "Josh Allen" not in row["headline"]
+
+
+def test_availability_golden_one_rule_for_every_status():
+    import pandas as pd
+    from modules import waivers_logic
+
+    # (injury designation, flagged as unable to start / fill a hole)
+    golden = [("", False), ("Probable", False), ("Questionable", False), ("Doubtful", True), ("Out", True), ("IR", True)]
+    for designation, flagged in golden:
+        rows = _rows()
+        rows["2"]["injury_status"] = designation
+        row = _by_key(_build(roster_rows=rows))["lineup"]
+        assert (row["status"] == "Check") is flagged, designation
+        out_now, _p, _label = waivers_logic.candidate_availability(pd.Series({"status": "Active", "injury_status": designation}))
+        assert out_now is flagged, designation
+
+
+def test_doubtful_starter_is_named_as_doubtful_not_out():
+    rows = _rows()
+    rows["2"]["injury_status"] = "Doubtful"
+    assert _by_key(_build(roster_rows=rows))["lineup"]["headline"] == "Check Matchup: S. RB is doubtful"
