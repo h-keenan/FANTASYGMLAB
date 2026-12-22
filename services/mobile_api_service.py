@@ -12725,8 +12725,14 @@ def get_scouting_prospects(user: dict[str, Any] = Depends(require_user)) -> dict
         my_report_rows, _my_reports_error = account_store.fetch_rows(
             config, access_token, college_scouting.SCOUTING_REPORTS_TABLE, user_id=user_id
         )
+    stats_by_prospect, _stats_error = college_scouting.get_cached_all_prospect_stats(config, access_token)
     rows = college_scouting.build_prospect_views(
-        prospects, reports, my_user_id=user_id, my_reports=my_report_rows, watchlist_prospect_ids=watchlist_ids
+        prospects,
+        reports,
+        my_user_id=user_id,
+        my_reports=my_report_rows,
+        watchlist_prospect_ids=watchlist_ids,
+        stats_by_prospect=stats_by_prospect,
     )
     return {
         "ok": True,

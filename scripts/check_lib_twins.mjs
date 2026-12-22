@@ -216,6 +216,7 @@ export const MIRRORED = [
   "usePresence.ts",
   "waiverGroups.ts", // imports ./money (mobile needs the .ts extension for node strip-types tests)
   "pickBadge.ts",
+  "collegeScoutingPresentation.ts", // projected-rating label helpers + scouting presentation; only the api import path differs
   "waiversHeader.ts",
   "playerNameFit.ts",
   "bottomNav.ts",

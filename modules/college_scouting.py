@@ -36,7 +36,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
 import requests
 from urllib.parse import quote
 
-from modules import auth_supabase
+from modules import auth_supabase, prospect_rating
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +175,7 @@ def build_prospect_views(
     my_user_id: str = "",
     my_reports: Sequence[Mapping[str, Any]] | None = None,
     watchlist_prospect_ids: Iterable[str] = (),
+    stats_by_prospect: Mapping[str, Mapping[str, Any]] | None = None,
 ) -> List[Dict[str, Any]]:
     """One row per prospect for the mobile scouting/watchlist screen: the
     shared aggregate, the caller's own report (if any), and whether it's on
@@ -225,6 +226,8 @@ def build_prospect_views(
                     else None
                 ),
                 "on_watchlist": pid in watchlist_ids,
+                # Automated, always-"Projected" rating (modules/prospect_rating.py); None = not enough real data.
+                "projected_rating": prospect_rating.rate_prospect(prospect, (stats_by_prospect or {}).get(pid)),
                 # Post-draft hand-off: once drafted and mapped, the card opens the normal NFL player card.
                 "sleeper_player_id": _safe_text(prospect.get("sleeper_player_id")) or None,
             }
@@ -405,6 +408,8 @@ def _reset_cache_for_tests() -> None:
     _prospects_cache["fetched_at"] = 0.0
     _reports_cache["data"] = None
     _reports_cache["fetched_at"] = 0.0
+    _stats_cache["data"] = None
+    _stats_cache["fetched_at"] = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -468,6 +473,46 @@ def fetch_prospect_row(config: dict, access_token: str, prospect_id: str, *, tim
             return None
         return rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else None
     return None
+
+
+def fetch_all_prospect_stats(config: dict, access_token: str, *, timeout: float = 15) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Every stats row keyed by prospect_id (rating inputs only; no game log). ``({}, reason)`` on failure."""
+
+    if not auth_supabase.is_configured(config):
+        return {}, "not_configured"
+    select = "select=prospect_id,class_year,seasons,advanced,recruiting&limit=5000"
+    try:
+        response = requests.get(
+            auth_supabase.rest_api_url(config, STATS_TABLE, select),
+            headers=auth_supabase.auth_headers(config, access_token),
+            timeout=timeout,
+        )
+        if response.status_code >= 400:
+            return {}, "not_available"
+        rows = response.json()
+    except Exception:
+        return {}, "not_available"
+    if not isinstance(rows, list):
+        return {}, "not_available"
+    return {str(r["prospect_id"]): r for r in rows if isinstance(r, dict) and r.get("prospect_id")}, ""
+
+
+_stats_cache: Dict[str, Any] = {"data": None, "fetched_at": 0.0}
+
+
+def get_cached_all_prospect_stats(config: dict, access_token: str, *, now: float | None = None) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Cached like the prospect catalog: identical for every caller; failures are never cached."""
+
+    current_time = time.time() if now is None else now
+    cached = _stats_cache.get("data")
+    if cached is not None and (current_time - float(_stats_cache.get("fetched_at") or 0.0)) < CACHE_TTL_SECONDS:
+        return cached, ""
+    rows, error = fetch_all_prospect_stats(config, access_token)
+    if error:
+        return rows, error
+    _stats_cache["data"] = rows
+    _stats_cache["fetched_at"] = current_time
+    return rows, ""
 
 
 def fetch_prospect_stats_row(config: dict, access_token: str, prospect_id: str, *, timeout: float = 10) -> Dict[str, Any] | None:

@@ -4442,6 +4442,17 @@ export interface ExportMyDataResponse {
 // any single grade) is what can influence draft-class strength. Types mirror
 // mobile/src/lib/api.ts's CollegeProspect/CollegeProspectsResponse exactly —
 // same shared backend, same shape, no new fields invented here.
+export interface ProjectedRating {
+  /** 0-100. Always a projection from public data (see modules/prospect_rating.py), never a verified grade. */
+  value: number;
+  projected: true;
+  label: string;
+  basis: "draft_capital" | "college_production";
+  confidence: "low" | "medium" | "high";
+  components: Record<string, number>;
+  formula_version: number;
+}
+
 export interface ProspectScoutingAggregate {
   /** null when nobody has scouted this prospect yet — never a fabricated 0. */
   avg_grade: number | null;
@@ -4464,6 +4475,8 @@ export interface CollegeProspect {
   school: string;
   draft_year: number | null;
   aggregate: ProspectScoutingAggregate;
+  /** Automated projection; null when there is not enough real data to rate him. */
+  projected_rating?: ProjectedRating | null;
   my_report: MyScoutingReport | null;
   on_watchlist: boolean;
   /** Set once he is drafted and mapped: the card hands off to the normal NFL player card. */

@@ -15,6 +15,7 @@ import FilterDropdownButton from './FilterDropdownButton';
 import PageControlRow from './PageControlRow';
 import ToneBadge from './ToneBadge';
 import { api, type CollegeProspect } from '../lib/api';
+import { projectedRatingLabel } from '../lib/collegeScoutingPresentation';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { prospectFit, rankByFit, type ProspectFit, type ScoutingLens } from '../lib/scoutingLens';
 import { usePlayerListViewMode } from '../lib/viewModePreference';
@@ -113,6 +114,9 @@ function ProspectRow({
           <AppText style={styles.aggregate} numberOfLines={1}>
             {aggregateLabel(prospect)}
           </AppText>
+          {prospect.projected_rating ? (
+            <ToneBadge label={projectedRatingLabel(prospect.projected_rating) ?? ''} color={colors.accent} size="xs" />
+          ) : null}
           {prospect.my_report ? (
             <AppText style={styles.myGrade} numberOfLines={1}>
               Your grade: {prospect.my_report.grade}/5
@@ -140,6 +144,9 @@ function ProspectRow({
         <AppText style={styles.aggregate} numberOfLines={1}>
           {aggregateLabel(prospect)}
         </AppText>
+        {prospect.projected_rating ? (
+          <ToneBadge label={projectedRatingLabel(prospect.projected_rating) ?? ''} color={colors.accent} size="xs" />
+        ) : null}
         {prospect.my_report ? (
           <AppText style={styles.myGrade}>Your grade: {prospect.my_report.grade}/5</AppText>
         ) : null}
