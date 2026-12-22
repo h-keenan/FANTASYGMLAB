@@ -112,3 +112,22 @@ def test_dockerignore_excludes_env_files_at_any_depth():
     lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
     assert "**/.env" in lines and "**/.env.*" in lines
     assert "!.env.example" in lines
+
+
+def test_release_workflows_never_interpolate_secrets_into_run_scripts():
+    for name in ("ios-release.yml", "android-release.yml"):
+        lines = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8").splitlines()
+        in_run = False
+        run_indent = 0
+        for line in lines:
+            stripped = line.strip()
+            indent = len(line) - len(line.lstrip())
+            if in_run and stripped and indent <= run_indent:
+                in_run = False
+            if not in_run and stripped.lstrip("- ").startswith("run:"):
+                run_indent = indent
+                in_run = True
+                assert "${{ secrets." not in line, (name, line)
+                continue
+            if in_run:
+                assert "${{ secrets." not in line, (name, line)
