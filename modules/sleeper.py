@@ -1196,7 +1196,7 @@ def _provider_category(label: str) -> str:
         return "provider_transactions"
     if "players" in text:
         return "provider_players"
-    if "league" in text or "draft" in text or "matchup" in text or "traded" in text:
+    if "league" in text or "draft" in text or "matchup" in text or "traded" in text or "bracket" in text:
         return "provider_leagues"
     return "provider_other"
 
@@ -2279,6 +2279,38 @@ def _matchups_url(league_id: str, round_num: Any) -> str | None:
     if round_i <= 0:
         return None
     return f"{SLEEPER_BASE}/league/{league_id}/matchups/{round_i}"
+
+
+def _bracket_url(league_id: str, kind: str) -> str | None:
+    if not league_id or _is_espn_league(league_id):
+        return None
+    return f"{SLEEPER_BASE}/league/{league_id}/{kind}"
+
+
+def _get_bracket(league_id: str, kind: str) -> List[Dict[str, Any]] | None:
+    """Sleeper's ``winners_bracket`` / ``losers_bracket`` list; ``None`` when it could not be read (never a guess)."""
+
+    url = _bracket_url(league_id, kind)
+    if url is None:
+        return None
+    try:
+        payload = sleeper_cache.shared_json(
+            url,
+            ttl=300,
+            fetch=lambda: _request_json(f"sleeper_{kind}", url, timeout=5),
+        )
+        return payload if isinstance(payload, list) else None
+    except Exception as exc:
+        _log_failure(f"sleeper_{kind}", type(exc).__name__, league_id=league_id)
+        return None
+
+
+def get_winners_bracket(league_id: str) -> List[Dict[str, Any]] | None:
+    return _get_bracket(league_id, "winners_bracket")
+
+
+def get_losers_bracket(league_id: str) -> List[Dict[str, Any]] | None:
+    return _get_bracket(league_id, "losers_bracket")
 
 
 def get_matchups(league_id: str, round_num: int) -> List[Dict[str, Any]]:

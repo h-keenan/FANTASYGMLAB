@@ -1,0 +1,162 @@
+"""Where a roster stands in the league's real playoff bracket.
+
+Sleeper publishes ``winners_bracket`` and ``losers_bracket`` per league: a flat list of matches
+``{"r": round, "m": match, "t1": roster_id|None, "t2": roster_id|None, "w": winner|None, "l": loser|None,
+"p": placement|None}``. A later-round slot stays ``None`` until the feeding match is decided. ``p`` marks a
+placement game (1 = championship, 3 = third place, 5 = fifth place).
+
+This module reads those two lists and says, per roster: ``alive`` (still playing for the title), ``bye``
+(seeded straight into a later round that has not started), ``champion``, ``eliminated`` (out of title
+contention with nothing left to play, including teams that missed the field), ``consolation`` (out of title
+contention but still has a placement or consolation game), or ``unknown``. Unknown is the honest answer when
+the playoffs have not started, the bracket could not be read, or it is empty: callers then keep their
+existing behavior and never guess.
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Mapping
+
+from modules import league_calendar
+
+logger = logging.getLogger(__name__)
+
+ALIVE = "alive"
+BYE = "bye"
+CHAMPION = "champion"
+ELIMINATED = "eliminated"
+CONSOLATION = "consolation"
+UNKNOWN = "unknown"
+
+STATUSES = (ALIVE, BYE, CHAMPION, ELIMINATED, CONSOLATION, UNKNOWN)
+# Out of title contention: playoff-run urgency and "enjoy the bye" copy never apply to these.
+OUT_STATUSES = frozenset({ELIMINATED, CONSOLATION})
+
+BRACKET_TTL_SECONDS = 300
+
+
+def unknown() -> dict[str, Any]:
+    return {"status": UNKNOWN, "round": None, "rounds": None}
+
+
+def is_out(status: Any) -> bool:
+    return str(status or "") in OUT_STATUSES
+
+
+def _rid(value: Any) -> int | None:
+    # Sleeper sometimes nests an unresolved slot as a dict; only a plain roster id counts.
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    return value
+
+
+def _matches(raw: Any) -> list[dict[str, Any]]:
+    if not isinstance(raw, list):
+        return []
+    return [m for m in raw if isinstance(m, dict) and _rid(m.get("r")) is not None]
+
+
+def _has(match: Mapping[str, Any], rid: int) -> bool:
+    return rid in (_rid(match.get("t1")), _rid(match.get("t2")))
+
+
+def _decided(match: Mapping[str, Any]) -> bool:
+    return _rid(match.get("w")) is not None
+
+
+def derive_roster_status(winners: Any, losers: Any, roster_id: Any) -> dict[str, Any]:
+    """Pure: ``{"status", "round", "rounds"}`` for one roster from the two raw bracket lists."""
+
+    try:
+        rid = int(roster_id)
+    except (TypeError, ValueError):
+        return unknown()
+    wins = _matches(winners)
+    if not any(_rid(m.get("t1")) is not None or _rid(m.get("t2")) is not None for m in wins):
+        return unknown()
+    rounds = max(int(m["r"]) for m in wins)
+    mine = [m for m in wins if _has(m, rid)]
+
+    def result(status: str, rnd: int | None) -> dict[str, Any]:
+        return {"status": status, "round": rnd, "rounds": rounds}
+
+    if any(m.get("p") == 1 and _rid(m.get("w")) == rid for m in mine):
+        return result(CHAMPION, rounds)
+
+    if not mine:
+        lost = [m for m in _matches(losers) if _has(m, rid)]
+        if lost:
+            pending = [int(m["r"]) for m in lost if not _decided(m)]
+            return result(CONSOLATION, min(pending)) if pending else result(ELIMINATED, None)
+        # A bracket exists and this roster is not in it: it missed the field.
+        return result(ELIMINATED, None)
+
+    title_losses = [m for m in mine if _decided(m) and _rid(m.get("l")) == rid and m.get("p") in (None, 1)]
+    if title_losses:
+        placement_open = [int(m["r"]) for m in mine if not _decided(m) and (m.get("p") or 0) > 1]
+        if placement_open:
+            return result(CONSOLATION, min(placement_open))
+        return result(ELIMINATED, max(int(m["r"]) for m in title_losses))
+
+    open_rounds = [int(m["r"]) for m in mine if not _decided(m)]
+    first_round = min(int(m["r"]) for m in mine)
+    current_round = min((int(m["r"]) for m in wins if not _decided(m)), default=None)
+    if current_round is not None and first_round > current_round and not any(_decided(m) for m in mine):
+        return result(BYE, first_round)
+    if open_rounds:
+        return result(ALIVE, min(open_rounds))
+    # Won everything on the board so far; the next slot is not filled in yet.
+    return result(ALIVE, min(max(int(m["r"]) for m in mine) + 1, rounds))
+
+
+def playoffs_started(league: Mapping[str, Any] | None) -> bool:
+    if not isinstance(league, Mapping):
+        return False
+    if not (league_calendar.is_in_season(league) or str(league.get("status") or "").lower() == "complete"):
+        return False
+    settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
+    week = league_calendar.current_league_week(league)
+    try:
+        start = int(settings.get("playoff_week_start") or 0)
+    except (TypeError, ValueError):
+        start = 0
+    return bool(week and start > 0 and week >= start)
+
+
+def league_bracket_statuses(
+    league_id: str, roster_ids: Any, league: Mapping[str, Any] | None
+) -> dict[str, dict[str, Any]]:
+    """``{roster_id: status}`` for many rosters off one (cached) bracket read. Unknown for all on any gap."""
+
+    ids = [str(r) for r in roster_ids]
+    try:
+        if not league_id or not str(league_id).isdigit() or not playoffs_started(league):
+            return {rid: unknown() for rid in ids}
+        from modules import sleeper
+
+        winners = sleeper.get_winners_bracket(str(league_id))
+        if not winners:
+            return {rid: unknown() for rid in ids}
+        losers = sleeper.get_losers_bracket(str(league_id))
+        return {rid: derive_roster_status(winners, losers, rid) for rid in ids}
+    except Exception:
+        logger.warning("playoff bracket statuses unavailable (league=%s)", league_id, exc_info=True)
+        return {rid: unknown() for rid in ids}
+
+
+def roster_bracket_status(league_id: str, roster_id: Any, league: Mapping[str, Any] | None) -> dict[str, Any]:
+    """Live: fetch (cached) both brackets and derive the roster's status. Never raises; unknown on any gap."""
+
+    try:
+        if not league_id or not str(league_id).isdigit() or not playoffs_started(league):
+            return unknown()
+        from modules import sleeper
+
+        winners = sleeper.get_winners_bracket(str(league_id))
+        if not winners:
+            return unknown()
+        return derive_roster_status(winners, sleeper.get_losers_bracket(str(league_id)), roster_id)
+    except Exception:
+        logger.warning("playoff bracket status unavailable (league=%s)", league_id, exc_info=True)
+        return unknown()

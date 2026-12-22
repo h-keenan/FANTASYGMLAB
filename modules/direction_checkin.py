@@ -309,9 +309,15 @@ def season_over_window_open(season: Any, today: date) -> bool:
     return start <= today <= end
 
 
-def calendar_block(league: Mapping[str, Any] | None, handled: Mapping[str, Any] | None, today: date) -> dict[str, Any]:
+def calendar_block(
+    league: Mapping[str, Any] | None,
+    handled: Mapping[str, Any] | None,
+    today: date,
+    bracket: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
     """Real calendar facts the clients decide season moments from. Weeks only
-    (Sleeper gives no dates); ``trade_deadline`` is None for "no deadline"."""
+    (Sleeper gives no dates); ``trade_deadline`` is None for "no deadline".
+    ``playoff_bracket`` is the asker's real bracket status (modules.playoff_bracket) or None when not known."""
 
     league = league if isinstance(league, Mapping) else {}
     settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
@@ -326,6 +332,7 @@ def calendar_block(league: Mapping[str, Any] | None, handled: Mapping[str, Any] 
         "trade_deadline": league_calendar.trade_deadline_week(league),
         "season_over_window_open": season_over_window_open(season, today),
         "handled": sorted((handled or {}).keys()),
+        "playoff_bracket": dict(bracket) if bracket else None,
     }
 
 

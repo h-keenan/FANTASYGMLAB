@@ -194,8 +194,12 @@ def schedule_facts(
     playoff_weeks: int = 0,
     position: str = "",
     defense_strength: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
+    bracket_out: bool = False,
 ) -> dict[str, Any]:
     """Bye and playoff-stretch facts for one NFL team's real schedule rows.
+
+    ``bracket_out`` (the roster is out of its league's real playoff bracket) turns off the late-season framing and the
+    playoff-stretch notes: a team that is not in the run gets no "playoff run" copy.
 
     Returns ``bye_week`` (int|None), ``on_bye_now``, ``playoff_edge`` (soft minus
     tough opponents at the position across the fantasy playoff weeks, 0 when no
@@ -212,7 +216,7 @@ def schedule_facts(
 
     playoff_end = playoff_start + (playoff_weeks if playoff_weeks > 0 else DEFAULT_PLAYOFF_WEEKS) - 1
     edge = 0
-    if week > 0 and late_season(week, playoff_start) and defense_strength:
+    if week > 0 and not bracket_out and late_season(week, playoff_start) and defense_strength:
         soft = tough = 0
         weeks_seen: list[str] = []
         for r in schedule:
@@ -236,7 +240,7 @@ def schedule_facts(
         "bye_week": bye_week,
         "on_bye_now": on_bye_now,
         "playoff_edge": edge,
-        "late_season": late_season(week, playoff_start),
+        "late_season": late_season(week, playoff_start) and not bracket_out,
         "schedule_note": "; ".join(notes),
     }
 
@@ -248,6 +252,7 @@ def annotate_schedule(
     season: int,
     games: pd.DataFrame | None = None,
     defense_strength: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
+    bracket_out: bool = False,
 ) -> pd.DataFrame:
     """Add ``bye_week`` / ``on_bye_now`` / ``playoff_edge`` / ``schedule_note``.
 
@@ -272,7 +277,8 @@ def annotate_schedule(
         if key not in cache:
             schedule = nfl_schedule.team_schedule(team, season, games=games_df) if team else []
             cache[key] = schedule_facts(
-                schedule, week=week, playoff_start=playoff_start, playoff_weeks=playoff_weeks, position=pos, defense_strength=defense_strength
+                schedule, week=week, playoff_start=playoff_start, playoff_weeks=playoff_weeks, position=pos, defense_strength=defense_strength,
+                bracket_out=bracket_out,
             )
         rows.append(cache[key])
     facts = pd.DataFrame(rows, index=out.index)

@@ -104,7 +104,7 @@ from typing import Any, Mapping, Sequence
 
 import numpy as np
 
-from modules import league_calendar, league_rankings, league_recaps, league_standings, projection_calibration, redis_cache, sleeper
+from modules import league_calendar, league_rankings, league_recaps, league_standings, playoff_bracket, projection_calibration, redis_cache, sleeper
 
 # Logistic-regression (no intercept) fit of win probability on z-scored
 # power_score differential needs enough same-season games to be more
@@ -904,6 +904,10 @@ def build_league_playoff_odds(
             }
         )
     teams.sort(key=lambda t: (-t["playoff_probability"], t["median_seed"]))
+    # Additive: the real bracket's word on each team once the playoffs are underway ("unknown" otherwise or on any gap).
+    brackets = playoff_bracket.league_bracket_statuses(league_id, [t["roster_id"] for t in teams], league)
+    for t in teams:
+        t["bracket"] = brackets.get(t["roster_id"]) or playoff_bracket.unknown()
 
     return {
         "ok": True,

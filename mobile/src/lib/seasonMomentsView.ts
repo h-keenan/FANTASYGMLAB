@@ -5,6 +5,7 @@
 // moment is due, what it says and the key that remembers it. A missing fact is left out, never invented. Colour rule:
 // positive is green, the deadline eyebrow is amber, nothing is red. Sentence case, middle dots, no em-dashes.
 import { OPEN_HEADLINE } from "./gmPlanView.ts";
+import { readPlayoffBracket, type PlayoffBracketStatus } from "./playoffBracket.ts";
 import { tradeGainLabel, type TodayTradeIdea } from "./todayView.ts";
 import { normalizeWrappedDeck, wrappedShortName } from "./wrapped.ts";
 
@@ -35,6 +36,8 @@ export interface SeasonCalendar {
   season_over_window_open: boolean;
   /** Stored moment keys ("2026:season_over") already answered or dismissed. */
   handled: string[];
+  /** The asker's real playoff bracket status (lib/playoffBracket); absent or "unknown" when it could not be read. */
+  bracket?: PlayoffBracketStatus;
 }
 
 const IN_SEASON = new Set(["in_season", "post_season"]);
@@ -60,6 +63,7 @@ export function seasonCalendar(raw: unknown): SeasonCalendar | null {
     trade_deadline: deadline !== null && deadline < NO_DEADLINE_WEEK ? deadline : null,
     season_over_window_open: c.season_over_window_open === true,
     handled: Array.isArray(c.handled) ? c.handled.filter((k): k is string => typeof k === "string") : [],
+    bracket: readPlayoffBracket(c.playoff_bracket).status,
   };
 }
 
@@ -78,6 +82,13 @@ function handled(cal: SeasonCalendar, kind: SeasonMomentKind): boolean {
  */
 export function isPlayoffWeek(cal: SeasonCalendar): boolean {
   return IN_SEASON.has(cal.status) && cal.playoff_week_start !== null && cal.week === cal.playoff_week_start;
+}
+
+/** In the bracket (alive, bye) / out of it (eliminated, consolation) per the real bracket; null when unknown or the champion. */
+function bracketField(cal: SeasonCalendar): boolean | null {
+  if (cal.bracket === "alive" || cal.bracket === "bye") return true;
+  if (cal.bracket === "eliminated" || cal.bracket === "consolation") return false;
+  return null;
 }
 
 /** True when the standings are needed to decide the playoffs-start / regular-season-end splash (so a host fetches them only then). */
@@ -102,7 +113,10 @@ export interface SplashInput {
  * gets the regular-season-complete recap instead (same week, so one splash either way).
  */
 export function detectSeasonSplash(input: SplashInput): SeasonSplashKind | null {
-  const { calendar: cal, halfwayDue, inPlayoffField } = input;
+  const { calendar: cal, halfwayDue } = input;
+  // The league's real bracket outranks a seed guessed from the standings: out teams never get the playoffs-start splash.
+  const fromBracket = bracketField(cal);
+  const inPlayoffField = input.inPlayoffField !== null && fromBracket !== null ? fromBracket : input.inPlayoffField;
   if (cal.status === "complete" && cal.season_over_window_open && !handled(cal, "season_over")) return "season_over";
   if (isPlayoffWeek(cal) && inPlayoffField !== null) {
     if (inPlayoffField && !handled(cal, "playoffs_start")) return "playoffs_start";

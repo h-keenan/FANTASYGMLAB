@@ -37,6 +37,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from modules import gm_plan_outlook
+from modules import playoff_bracket
 from modules import team_stance as team_stance_module
 from modules.compact_fantasy_assets import presentation_asset
 from modules.rankings import injury_display_label
@@ -94,6 +95,21 @@ def _safe_week_int(value: Any) -> int:
 
 
 def derive_season_phase(
+    current_week: Any,
+    playoff_week_start: Any = None,
+    trade_deadline_week: Any = None,
+    bracket_status: Any = None,
+) -> str:
+    """Season-arc phase; a roster the real playoff bracket has knocked out never reads as "Playoff Push"
+    (``bracket_status`` is a ``modules.playoff_bracket`` status, None or "unknown" changes nothing)."""
+
+    phase = _derive_season_phase(current_week, playoff_week_start, trade_deadline_week)
+    if phase == PHASE_PLAYOFF_PUSH and playoff_bracket.is_out(bracket_status):
+        return PHASE_POST_DEADLINE
+    return phase
+
+
+def _derive_season_phase(
     current_week: Any,
     playoff_week_start: Any = None,
     trade_deadline_week: Any = None,
