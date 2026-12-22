@@ -5,9 +5,12 @@ in at Yahoo and we receive a refresh token (long lived) and an access token
 (1 hour). Both are live credentials for that user's Yahoo account, so:
 
 * Both are encrypted (Fernet) before they leave this process. Supabase only
-  ever holds ciphertext. The key is ``YAHOO_CREDENTIAL_KEY`` or, when that is
-  unset, the existing ``ESPN_CREDENTIAL_KEY`` (one Fernet key for per-user
-  third-party secrets; rotating it just asks users to reconnect).
+  ever holds ciphertext. New values are encrypted with ``YAHOO_CREDENTIAL_KEY``
+  or, while that is unset, the existing ``ESPN_CREDENTIAL_KEY``. Decryption
+  uses a MultiFernet over: the primary key, any ``YAHOO_CREDENTIAL_KEY_PREVIOUS``
+  keys (comma separated), and the ``ESPN_CREDENTIAL_KEY`` fallback, so tokens
+  written under an older key keep working and nobody has to reconnect. See
+  docs/yahoo_credential_key_rotation.md.
 * The table (docs/supabase_yahoo_credentials.sql) is row-level secured to the
   owner; with SUPABASE_SERVICE_ROLE_KEY set, only the server reads it.
 * This module never returns a token to any client and never logs one. Errors
@@ -29,6 +32,7 @@ from modules import account_store, auth_supabase
 TABLE = "yahoo_credentials"
 KEY_ENV = "YAHOO_CREDENTIAL_KEY"
 FALLBACK_KEY_ENV = "ESPN_CREDENTIAL_KEY"
+PREVIOUS_KEYS_ENV = "YAHOO_CREDENTIAL_KEY_PREVIOUS"
 
 
 @dataclass(frozen=True)
@@ -52,15 +56,31 @@ class YahooCredentialError(RuntimeError):
 
 
 def _fernet():
-    key = os.environ.get(KEY_ENV, "").strip() or os.environ.get(FALLBACK_KEY_ENV, "").strip()
-    if not key:
-        return None
-    try:
-        from cryptography.fernet import Fernet
+    """MultiFernet: encrypts with the first valid key, decrypts with any of them (older keys stay readable)."""
 
-        return Fernet(key.encode("utf-8"))
+    primary = os.environ.get(KEY_ENV, "").strip() or os.environ.get(FALLBACK_KEY_ENV, "").strip()
+    if not primary:
+        return None
+    candidates = [primary]
+    candidates += [k.strip() for k in os.environ.get(PREVIOUS_KEYS_ENV, "").split(",") if k.strip()]
+    candidates.append(os.environ.get(FALLBACK_KEY_ENV, "").strip())
+    try:
+        from cryptography.fernet import Fernet, MultiFernet
     except Exception:
         return None
+    fernets = []
+    seen: set[str] = set()
+    for index, key in enumerate(candidates):
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        try:
+            fernets.append(Fernet(key.encode("utf-8")))
+        except Exception:
+            if index == 0:
+                return None  # an unusable primary key must not silently fall through to an older one
+            continue
+    return MultiFernet(fernets) if fernets else None
 
 
 def is_configured() -> bool:

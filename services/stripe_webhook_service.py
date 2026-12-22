@@ -23,7 +23,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from modules import stripe_billing, stripe_webhook
+from modules import request_limits, stripe_billing, stripe_webhook
 
 
 SERVICE_NAME = "stripe-webhook"
@@ -159,7 +159,7 @@ async def stripe_webhook_endpoint(
     if not stripe_signature:
         raise HTTPException(status_code=400, detail="Missing Stripe signature.")
 
-    payload = await request.body()
+    payload = await request_limits.read_body_limited(request)
     stripe_config = stripe_billing.load_stripe_config()
     supabase_config = stripe_webhook.load_supabase_webhook_config()
     _assert_billing_runtime(stripe_config)

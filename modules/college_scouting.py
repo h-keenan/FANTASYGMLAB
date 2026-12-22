@@ -172,6 +172,7 @@ def build_prospect_views(
     prospects: Sequence[Mapping[str, Any]],
     reports: Sequence[Mapping[str, Any]],
     *,
+    aggregate: Mapping[str, Mapping[str, Any]] | None = None,
     my_user_id: str = "",
     my_reports: Sequence[Mapping[str, Any]] | None = None,
     watchlist_prospect_ids: Iterable[str] = (),
@@ -183,7 +184,9 @@ def build_prospect_views(
     position, then name for a stable, predictable list.
     """
 
-    aggregate = aggregate_prospect_scouting(reports)
+    # A precomputed aggregate (the server-side RPC path) wins; otherwise pool the raw reports.
+    if aggregate is None:
+        aggregate = aggregate_prospect_scouting(reports)
     my_reports_by_prospect: Dict[str, Dict[str, Any]] = {}
     # The caller's own rows come from their own RLS-scoped read (``my_reports``); the shared list carries no user_id.
     own_rows = my_reports if my_reports is not None else (reports if my_user_id else ())
@@ -401,6 +404,95 @@ def get_cached_all_scouting_reports(
     return reports, error
 
 
+SCOUTING_AGGREGATES_RPC = "scouting_report_aggregates"
+_aggregate_cache: Dict[str, Any] = {"data": None, "fetched_at": 0.0}
+
+
+def aggregate_from_rpc_rows(rows: Sequence[Any]) -> Dict[str, Dict[str, Any]]:
+    """Convert ``rpc/scouting_report_aggregates`` rows to the shape ``aggregate_prospect_scouting`` returns
+    (minus the grade distribution, which the screen never reads). Rows without a valid count are skipped."""
+
+    result: Dict[str, Dict[str, Any]] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        prospect_id = _safe_text(row.get("prospect_id"))
+        try:
+            count = int(row.get("report_count"))
+            avg_grade = float(row.get("avg_grade"))
+        except (TypeError, ValueError):
+            continue
+        if not prospect_id or count <= 0:
+            continue
+        try:
+            avg_round = float(row.get("avg_round")) if row.get("avg_round") is not None else None
+        except (TypeError, ValueError):
+            avg_round = None
+        result[prospect_id] = {
+            "avg_grade": round(avg_grade, 2),
+            "scout_count": count,
+            "avg_round_projection": round(avg_round, 2) if avg_round is not None else None,
+        }
+    return result
+
+
+def fetch_scouting_aggregates_rpc(
+    config: dict, access_token: str, *, timeout: float = 15
+) -> Tuple[Dict[str, Dict[str, Any]] | None, str]:
+    """Per-prospect aggregate from the SECURITY DEFINER function, so the API no longer needs to read every
+    user's raw rows. Returns ``(None, reason)`` when the function is missing, errors, or answers with
+    anything unexpected, so the caller can fall back to the table read."""
+
+    if not auth_supabase.is_configured(config):
+        return None, "not_configured"
+    try:
+        response = requests.post(
+            auth_supabase.rest_api_url(config, f"rpc/{SCOUTING_AGGREGATES_RPC}"),
+            headers=auth_supabase.auth_headers(config, access_token),
+            json={},
+            timeout=timeout,
+        )
+    except Exception:
+        return None, "rpc_unreachable"
+    if response.status_code >= 400:
+        return None, "rpc_unavailable"
+    try:
+        rows = response.json()
+    except Exception:
+        return None, "rpc_unavailable"
+    if not isinstance(rows, list):
+        return None, "rpc_unavailable"
+    return aggregate_from_rpc_rows(rows), ""
+
+
+def get_cached_scouting_aggregate(
+    config: dict,
+    access_token: str,
+    *,
+    now: float | None = None,
+) -> Tuple[Dict[str, Dict[str, Any]], str]:
+    """Shared per-prospect aggregate: the RPC when it works, else the previous read of the reports table
+    pooled in Python, so the College Prospects screen never goes empty because the function is missing.
+    Only a successful RPC is cached here (the fallback has its own cache)."""
+
+    current_time = time.time() if now is None else now
+    cached = _aggregate_cache.get("data")
+    fetched_at = float(_aggregate_cache.get("fetched_at") or 0.0)
+    if cached is not None and (current_time - fetched_at) < CACHE_TTL_SECONDS:
+        return cached, ""
+
+    aggregate, rpc_error = fetch_scouting_aggregates_rpc(config, access_token)
+    if aggregate is not None:
+        _aggregate_cache["data"] = aggregate
+        _aggregate_cache["fetched_at"] = current_time
+        return aggregate, ""
+
+    reports, error = get_cached_all_scouting_reports(config, access_token, now=now)
+    if error:
+        return {}, error
+    return aggregate_prospect_scouting(reports), ""
+
+
 def _reset_cache_for_tests() -> None:
     """Test-only helper — production code never calls this."""
 
@@ -408,6 +500,8 @@ def _reset_cache_for_tests() -> None:
     _prospects_cache["fetched_at"] = 0.0
     _reports_cache["data"] = None
     _reports_cache["fetched_at"] = 0.0
+    _aggregate_cache["data"] = None
+    _aggregate_cache["fetched_at"] = 0.0
     _stats_cache["data"] = None
     _stats_cache["fetched_at"] = 0.0
 

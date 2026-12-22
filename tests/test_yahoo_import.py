@@ -302,6 +302,39 @@ def test_yahoo_specific_key_wins(monkeypatch):
     assert Fernet(specific.encode()).decrypt(row["refresh_token_enc"].encode()) == b"r"
 
 
+def test_old_fallback_key_tokens_still_decrypt_after_a_yahoo_key_is_added(monkeypatch):
+    legacy = Fernet.generate_key().decode()
+    monkeypatch.delenv("YAHOO_CREDENTIAL_KEY", raising=False)
+    monkeypatch.setenv("ESPN_CREDENTIAL_KEY", legacy)
+    creds = yahoo_credentials.YahooCredentials("REFRESH", "ACCESS", 99.0, "G")
+    old_row = yahoo_credentials.encrypt(creds)
+    dedicated = Fernet.generate_key().decode()
+    monkeypatch.setenv("YAHOO_CREDENTIAL_KEY", dedicated)
+    assert yahoo_credentials.decrypt(old_row) == creds  # no forced re-auth
+    new_row = yahoo_credentials.encrypt(creds)
+    assert Fernet(dedicated.encode()).decrypt(new_row["refresh_token_enc"].encode()) == b"REFRESH"
+    assert yahoo_credentials.decrypt(new_row) == creds
+
+
+def test_previous_yahoo_keys_decrypt_but_never_encrypt(monkeypatch):
+    old, new = Fernet.generate_key().decode(), Fernet.generate_key().decode()
+    monkeypatch.delenv("ESPN_CREDENTIAL_KEY", raising=False)
+    monkeypatch.setenv("YAHOO_CREDENTIAL_KEY", old)
+    row = yahoo_credentials.encrypt(yahoo_credentials.YahooCredentials("R"))
+    monkeypatch.setenv("YAHOO_CREDENTIAL_KEY", new)
+    assert yahoo_credentials.decrypt(row) is None  # rotated out and not listed: unreadable
+    monkeypatch.setenv("YAHOO_CREDENTIAL_KEY_PREVIOUS", f"junk, {old}")
+    assert yahoo_credentials.decrypt(row).refresh_token == "R"
+    fresh = yahoo_credentials.encrypt(yahoo_credentials.YahooCredentials("R2"))
+    assert Fernet(new.encode()).decrypt(fresh["refresh_token_enc"].encode()) == b"R2"
+
+
+def test_unusable_primary_key_disables_instead_of_using_an_older_key(monkeypatch):
+    monkeypatch.setenv("ESPN_CREDENTIAL_KEY", Fernet.generate_key().decode())
+    monkeypatch.setenv("YAHOO_CREDENTIAL_KEY", "not-a-fernet-key")
+    assert not yahoo_credentials.is_configured()
+
+
 # --- OAuth state, start, callback, refresh ------------------------------------------------
 
 
@@ -487,3 +520,23 @@ def test_save_and_my_roster_use_the_callers_yahoo_login(api):
     yahoo_leagues.clear_snapshot_cache()
     other = api.client.post("/v1/leagues/save", json={"league_id": KEY, "roster_id": "2"}, headers=auth).json()
     assert other["ok"] is False and other["reason"] == "league_not_found"
+
+
+def test_state_key_is_not_derived_from_the_client_secret(yahoo_env, monkeypatch):
+    state = yahoo_connect.sign_state("user-1", "app")
+    monkeypatch.setenv("YAHOO_CLIENT_SECRET", "a-different-client-secret")
+    assert yahoo_connect.verify_state(state) == {"user_id": "user-1", "return_to": "app"}
+
+
+def test_dedicated_state_key_wins_and_changes_signatures(yahoo_env, monkeypatch):
+    state = yahoo_connect.sign_state("user-1", "app")
+    monkeypatch.setenv("YAHOO_STATE_KEY", "dedicated-state-secret")
+    assert yahoo_connect.verify_state(state) is None
+    assert yahoo_connect.verify_state(yahoo_connect.sign_state("user-1", "app")) is not None
+
+
+def test_state_still_works_with_only_a_client_secret(monkeypatch):
+    for name in ("YAHOO_CREDENTIAL_KEY", "ESPN_CREDENTIAL_KEY", "YAHOO_STATE_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("YAHOO_CLIENT_SECRET", "s")
+    assert yahoo_connect.verify_state(yahoo_connect.sign_state("u", "web")) == {"user_id": "u", "return_to": "web"}

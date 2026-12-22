@@ -74,7 +74,23 @@ def _unb64(text: str) -> bytes:
     return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
 
 
+STATE_KEY_ENV = "YAHOO_STATE_KEY"
+
+
 def _state_key() -> bytes:
+    """HMAC key for the OAuth state. Not derived from the Yahoo client secret (which also leaves our process in
+    token exchanges): a dedicated ``YAHOO_STATE_KEY`` wins, else it is derived, with domain separation, from the
+    Yahoo credential encryption key. Only a server with neither falls back to the client secret."""
+
+    dedicated = os.environ.get(STATE_KEY_ENV, "").strip()
+    if dedicated:
+        return hashlib.sha256(b"yahoo-oauth-state-v2:" + dedicated.encode("utf-8")).digest()
+    credential_key = (
+        os.environ.get(yahoo_credentials.KEY_ENV, "").strip()
+        or os.environ.get(yahoo_credentials.FALLBACK_KEY_ENV, "").strip()
+    )
+    if credential_key:
+        return hashlib.sha256(b"yahoo-oauth-state-v2:cred:" + credential_key.encode("utf-8")).digest()
     secret = os.environ.get("YAHOO_CLIENT_SECRET", "").strip()
     return hashlib.sha256(b"yahoo-oauth-state-v1:" + secret.encode("utf-8")).digest()
 

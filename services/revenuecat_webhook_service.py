@@ -23,7 +23,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from modules import revenuecat_billing, revenuecat_webhook
+from modules import request_limits, revenuecat_billing, revenuecat_webhook
 
 
 SERVICE_NAME = "revenuecat-webhook"
@@ -137,7 +137,7 @@ async def revenuecat_webhook_endpoint(
     if not authorization:
         raise HTTPException(status_code=400, detail="Missing Authorization header.")
 
-    payload = await request.body()
+    payload = await request_limits.read_body_limited(request)
     revenuecat_config = revenuecat_billing.load_revenuecat_config()
     supabase_config = revenuecat_webhook.load_supabase_webhook_config()
     if not revenuecat_config.webhook_configured:

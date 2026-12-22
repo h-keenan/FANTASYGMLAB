@@ -357,3 +357,112 @@ def test_profile_hand_off_fields_for_a_drafted_prospect():
     drafted = {**_PROSPECT, "drafted": True, "nfl_team": "NYG", "draft_round": 1, "draft_pick": 3, "sleeper_player_id": "12345"}
     p = cs.build_prospect_profile(drafted, None, is_pro=False)["prospect"]
     assert p["drafted"] is True and p["sleeper_player_id"] == "12345" and p["nfl_team"] == "NYG"
+
+
+# ---------------------------------------------------------------------------
+# Server-side aggregate (rpc/scouting_report_aggregates) with fallback to the table read.
+# ---------------------------------------------------------------------------
+
+
+def _rpc_rows():
+    return [
+        {"prospect_id": "p1", "report_count": 3, "avg_grade": 4.3, "avg_round": 2.0},
+        {"prospect_id": "p2", "report_count": 1, "avg_grade": 3.0, "avg_round": None},
+        {"prospect_id": "", "report_count": 2, "avg_grade": 3.0, "avg_round": 1.0},
+        {"prospect_id": "p3", "report_count": "bad", "avg_grade": 3.0, "avg_round": 1.0},
+    ]
+
+
+def test_aggregate_from_rpc_rows_maps_and_skips_bad_rows():
+    agg = cs.aggregate_from_rpc_rows(_rpc_rows())
+    assert set(agg) == {"p1", "p2"}
+    assert agg["p1"] == {"avg_grade": 4.3, "scout_count": 3, "avg_round_projection": 2.0}
+    assert agg["p2"]["avg_round_projection"] is None
+
+
+def test_scouting_aggregate_uses_rpc_and_never_reads_the_reports_table(monkeypatch):
+    cs._reset_cache_for_tests()
+    monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
+    posted = []
+
+    def _post(url, **kwargs):
+        posted.append(url)
+        return _fake_response(_rpc_rows())
+
+    def _get(*args, **kwargs):
+        raise AssertionError("table read must not happen when the RPC works")
+
+    monkeypatch.setattr(cs.requests, "post", _post)
+    monkeypatch.setattr(cs.requests, "get", _get)
+
+    agg, error = cs.get_cached_scouting_aggregate({}, "token", now=1000.0)
+    again, _ = cs.get_cached_scouting_aggregate({}, "token", now=1001.0)
+
+    assert error == ""
+    assert agg["p1"]["scout_count"] == 3
+    assert again == agg
+    assert len(posted) == 1 and posted[0].endswith("/rest/v1/rpc/scouting_report_aggregates")
+    cs._reset_cache_for_tests()
+
+
+def _failing_rpc_cases():
+    class _Err:
+        status_code = 404
+
+        def json(self):
+            return {"message": "function not found"}
+
+    class _NotList:
+        status_code = 200
+
+        def json(self):
+            return {"unexpected": True}
+
+    def _raise(*args, **kwargs):
+        raise ConnectionError("boom")
+
+    return [lambda *a, **k: _Err(), lambda *a, **k: _NotList(), _raise]
+
+
+def test_scouting_aggregate_falls_back_to_table_read_when_rpc_is_missing_or_errors(monkeypatch):
+    for failing_post in _failing_rpc_cases():
+        cs._reset_cache_for_tests()
+        monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
+        monkeypatch.setattr(cs.requests, "post", failing_post)
+        monkeypatch.setattr(
+            cs.requests,
+            "get",
+            lambda *a, **k: _fake_response(
+                [
+                    {"prospect_id": "p1", "grade": 4, "round_projection": 2},
+                    {"prospect_id": "p1", "grade": 5, "round_projection": 1},
+                ]
+            ),
+        )
+        agg, error = cs.get_cached_scouting_aggregate({}, "token", now=1000.0)
+        assert error == ""
+        assert agg["p1"]["scout_count"] == 2
+        assert agg["p1"]["avg_grade"] == 4.5
+    cs._reset_cache_for_tests()
+
+
+def test_scouting_aggregate_reports_error_when_both_paths_fail(monkeypatch):
+    cs._reset_cache_for_tests()
+    monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
+
+    def _raise(*args, **kwargs):
+        raise ConnectionError("boom")
+
+    monkeypatch.setattr(cs.requests, "post", _raise)
+    monkeypatch.setattr(cs.requests, "get", _raise)
+    agg, error = cs.get_cached_scouting_aggregate({}, "token", now=1000.0)
+    assert agg == {} and error == "not_available"
+    cs._reset_cache_for_tests()
+
+
+def test_build_prospect_views_prefers_a_precomputed_aggregate():
+    prospects = [{"id": "p1", "name": "A", "position": "QB", "school": "X", "draft_year": 2027}]
+    rows = cs.build_prospect_views(
+        prospects, (), aggregate={"p1": {"avg_grade": 4.2, "scout_count": 7, "avg_round_projection": 1.5}}
+    )
+    assert rows[0]["aggregate"] == {"avg_grade": 4.2, "scout_count": 7, "avg_round_projection": 1.5}

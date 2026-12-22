@@ -2334,8 +2334,9 @@ def create_billing_checkout(
             success_url=app_config.stripe_return_url(f"{return_path}?billing=success", base_url=config.app_base_url),
             cancel_url=app_config.stripe_return_url(f"{return_path}?billing=cancel", base_url=config.app_base_url),
         )
-    except stripe_billing.BillingConfigurationError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except stripe_billing.BillingConfigurationError:
+        logger.exception("billing configuration error")
+        raise HTTPException(status_code=503, detail="Billing is temporarily unavailable.") from None
     except Exception:
         # Zach, 2026-10-19: "502 stripe?" — this previously swallowed the
         # real exception entirely (`from None`, no logging), so a live
@@ -2391,8 +2392,9 @@ def create_billing_portal(user: dict[str, Any] = Depends(require_user)) -> dict[
             stripe_customer_id=stripe_customer_id,
             return_url=app_config.stripe_return_url("/premium", base_url=config.app_base_url),
         )
-    except stripe_billing.BillingConfigurationError as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except stripe_billing.BillingConfigurationError:
+        logger.exception("billing configuration error")
+        raise HTTPException(status_code=503, detail="Billing is temporarily unavailable.") from None
     except Exception:
         raise HTTPException(status_code=502, detail="Could not open billing portal.") from None
     portal_url = str(getattr(portal, "url", "") or "")
@@ -11302,7 +11304,12 @@ def require_external_api_key(authorization: str | None = Header(default=None)) -
         raise HTTPException(status_code=503, detail="External API is not configured.")
     scheme, _, token = (authorization or "").partition(" ")
     token = token.strip()
-    if scheme.lower() != "bearer" or not token or not secrets.compare_digest(token, expected):
+    # Compare bytes: secrets.compare_digest raises TypeError (a 500) on non-ASCII str input.
+    if (
+        scheme.lower() != "bearer"
+        or not token
+        or not secrets.compare_digest(token.encode("utf-8"), expected.encode("utf-8"))
+    ):
         raise HTTPException(status_code=401, detail="Invalid API key.")
 
 
@@ -12006,7 +12013,8 @@ def get_external_player_week_result(
     try:
         return weekly_box_scores.build_player_week_result(str(player_id), int(week), season)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        logger.warning("external request rejected: %s", exc)
+        raise HTTPException(status_code=422, detail="Invalid request parameters.") from exc
 
 
 @app.get(
@@ -12036,7 +12044,8 @@ def get_external_week_recap(
             limit=int(limit),
         )
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        logger.warning("external request rejected: %s", exc)
+        raise HTTPException(status_code=422, detail="Invalid request parameters.") from exc
 
 
 # ---------------------------------------------------------------------------
@@ -12052,7 +12061,8 @@ def _external_ad(call: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
     try:
         return call(*args, **kwargs)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        logger.warning("external request rejected: %s", exc)
+        raise HTTPException(status_code=422, detail="Invalid request parameters.") from exc
 
 
 @app.get("/v1/external/promo/plan", dependencies=[Depends(require_external_api_key)])
@@ -12199,7 +12209,8 @@ def get_external_interesting_trades(
     try:
         since_at = external_interesting_trades.parse_since(since, now)
     except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
+        logger.warning("external request rejected: %s", exc)
+        raise HTTPException(status_code=422, detail="Invalid request parameters.") from exc
     excluded = [x.strip() for x in (exclude_ids or "").split(",") if x.strip()][:500]
 
     pool, mtime = external_interesting_trades.get_pool(PLAYERS_DB_PATH, fmt, lens_key, now)
@@ -12712,7 +12723,7 @@ def get_scouting_prospects(user: dict[str, Any] = Depends(require_user)) -> dict
     access_token = str(user.get("_access_token") or "")
 
     prospects, prospects_error = college_scouting.get_cached_all_prospects(config, access_token)
-    reports, reports_error = college_scouting.get_cached_all_scouting_reports(config, access_token)
+    aggregate, reports_error = college_scouting.get_cached_scouting_aggregate(config, access_token)
     watchlist_ids: list[str] = []
     if user_id:
         watchlist_rows, _watchlist_error = account_store.fetch_rows(
@@ -12728,7 +12739,8 @@ def get_scouting_prospects(user: dict[str, Any] = Depends(require_user)) -> dict
     stats_by_prospect, _stats_error = college_scouting.get_cached_all_prospect_stats(config, access_token)
     rows = college_scouting.build_prospect_views(
         prospects,
-        reports,
+        (),
+        aggregate=aggregate,
         my_user_id=user_id,
         my_reports=my_report_rows,
         watchlist_prospect_ids=watchlist_ids,
