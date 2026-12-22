@@ -27,15 +27,22 @@ export interface TodayPlan {
   isEmpty: boolean;
 }
 
-/** Tuesday (2) and Wednesday (3): the week's games are over and waivers clear. */
-export function isWaiverDay(now: Date): boolean {
+/**
+ * Waivers clear the day after the league's waiver day number (Sleeper numbers
+ * Monday as 0, so the default Wednesday is 2), and the day before is 'today' for
+ * claims. Without a league day it is Tuesday and Wednesday. Device-local time.
+ */
+export function isWaiverDay(now: Date, leagueWaiverDay?: number | null): boolean {
   const day = now.getDay();
+  if (typeof leagueWaiverDay === 'number' && Number.isInteger(leagueWaiverDay) && leagueWaiverDay >= 0 && leagueWaiverDay <= 6) {
+    return day === leagueWaiverDay || day === (leagueWaiverDay + 1) % 7;
+  }
   return day === 2 || day === 3;
 }
 
-function rowIsToday(row: ThisWeekRow, now: Date): boolean {
-  if (row.key === 'lineup') return row.tone === 'risk' || !isWaiverDay(now);
-  if (row.key === 'waiver') return isWaiverDay(now);
+function rowIsToday(row: ThisWeekRow, now: Date, waiverDay?: number | null): boolean {
+  if (row.key === 'lineup') return row.tone === 'risk' || !isWaiverDay(now, waiverDay);
+  if (row.key === 'waiver') return isWaiverDay(now, waiverDay);
   return false;
 }
 
@@ -60,8 +67,8 @@ export function buildTodayPlan(
   const droppedRows = rows.filter((row) => row.key === 'waiver' && row.player_id && cardWaiverIds.has(row.player_id));
   const keptRows = rows.filter((row) => !droppedRows.includes(row));
 
-  const todayRows = keptRows.filter((row) => rowIsToday(row, now));
-  const later = keptRows.filter((row) => !rowIsToday(row, now));
+  const todayRows = keptRows.filter((row) => rowIsToday(row, now, thisWeek?.waiver_day_of_week));
+  const later = keptRows.filter((row) => !rowIsToday(row, now, thisWeek?.waiver_day_of_week));
   const urgent = todayRows.filter((row) => row.tone === 'risk');
   const ordinary = todayRows.filter((row) => row.tone !== 'risk');
 

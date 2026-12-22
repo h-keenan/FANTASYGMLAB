@@ -572,6 +572,8 @@ export interface ThisWeek {
   mode: "in_season" | "next_action";
   week: number | null;
   rows: ThisWeekRow[];
+  /** The league's waiver day (Sleeper numbering, Monday = 0). Additive; absent on older servers or for daily waivers, clients then assume Tue/Wed. */
+  waiver_day_of_week?: number | null;
   next_action: {
     headline: string;
     why: string;

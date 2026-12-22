@@ -30,6 +30,7 @@ _STUD_TOP_N = 2
 # How many weeks before the fantasy playoffs the "playoff push" framing starts.
 PLAYOFF_PUSH_LEAD_WEEKS = 4
 DEFAULT_PLAYOFF_WEEK_START = 15
+DEFAULT_PLAYOFF_WEEKS = 3
 _BYE_LOOKAHEAD_WEEKS = 2
 
 
@@ -161,6 +162,24 @@ def playoff_week_start(league: Mapping[str, Any] | None) -> int:
     return value if value > 0 else DEFAULT_PLAYOFF_WEEK_START
 
 
+def playoff_week_count(league: Mapping[str, Any] | None) -> int:
+    """Fantasy playoff rounds from the league's ``playoff_teams`` (2-4: 2 rounds,
+    5-8: 3, 9-16: 4); 3 when the league does not say."""
+
+    try:
+        teams = int(((league or {}).get("settings") or {}).get("playoff_teams") or 0)
+    except (TypeError, ValueError):
+        teams = 0
+    if teams <= 0:
+        return DEFAULT_PLAYOFF_WEEKS
+    size = 2
+    rounds = 1
+    while size < teams:
+        size *= 2
+        rounds += 1
+    return rounds
+
+
 def late_season(week: int, playoff_start: int) -> bool:
     """True from a few weeks before the fantasy playoffs through the bracket."""
 
@@ -172,6 +191,7 @@ def schedule_facts(
     *,
     week: int,
     playoff_start: int,
+    playoff_weeks: int = 0,
     position: str = "",
     defense_strength: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> dict[str, Any]:
@@ -190,13 +210,15 @@ def schedule_facts(
     elif bye_week is not None and week > 0 and week < bye_week <= week + _BYE_LOOKAHEAD_WEEKS:
         notes.append(f"bye in week {bye_week}")
 
+    playoff_end = playoff_start + (playoff_weeks if playoff_weeks > 0 else DEFAULT_PLAYOFF_WEEKS) - 1
     edge = 0
     if week > 0 and late_season(week, playoff_start) and defense_strength:
         soft = tough = 0
         weeks_seen: list[str] = []
         for r in schedule:
             w = int(r.get("week") or 0)
-            if r.get("bye") or w < playoff_start or w > playoff_start + 2:
+            # Weeks already played cannot help a claim, and the window is the league's real bracket length.
+            if r.get("bye") or w < max(playoff_start, week) or w > playoff_end:
                 continue
             opp = _text(r.get("opponent")).upper()
             tier = _text(((defense_strength.get(opp) or {}).get(position.upper()) or {}).get("tier")).casefold()
@@ -241,6 +263,7 @@ def annotate_schedule(
     if week <= 0 or league_calendar.is_offseason(league) or "team" not in out.columns:
         return out
     playoff_start = playoff_week_start(league)
+    playoff_weeks = playoff_week_count(league)
     games_df = games if games is not None else nfl_schedule.load_games()
     cache: dict[tuple[str, str], dict[str, Any]] = {}
     rows = []
@@ -249,7 +272,7 @@ def annotate_schedule(
         if key not in cache:
             schedule = nfl_schedule.team_schedule(team, season, games=games_df) if team else []
             cache[key] = schedule_facts(
-                schedule, week=week, playoff_start=playoff_start, position=pos, defense_strength=defense_strength
+                schedule, week=week, playoff_start=playoff_start, playoff_weeks=playoff_weeks, position=pos, defense_strength=defense_strength
             )
         rows.append(cache[key])
     facts = pd.DataFrame(rows, index=out.index)

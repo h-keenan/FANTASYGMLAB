@@ -9,7 +9,7 @@
  *      "advanced" through the existing setter. Dismissing is remembered, so it is never asked twice.
  */
 
-export type BridgeMilestone = "week3" | "season_done";
+export type BridgeMilestone = "week3" | "playoffs" | "season_done";
 
 /** The practice-season week count after which the card appears (weeks finished, so Home is on week 4 or later). */
 export const BRIDGE_WEEKS_FINISHED = 3;
@@ -27,7 +27,7 @@ export function bridgeMilestone(game: { phase?: string | null; week?: number | n
   if (!game) return null;
   const phase = game.phase ?? "";
   if (phase === "complete" || phase === "offseason" || phase === "draft") return "season_done";
-  if (phase === "playoffs") return "week3";
+  if (phase === "playoffs") return "playoffs";
   if (typeof game.week === "number" && game.week > BRIDGE_WEEKS_FINISHED) return "week3";
   return null;
 }
@@ -39,13 +39,15 @@ export function showsBridgeCard(level: string | null | undefined, milestone: Bri
 export const BRIDGE_CARD = {
   title: "Ready for a real league?",
   summaryWeek3: "You finished 3 weeks. Join a real one when you want to.",
+  summaryPlayoffs: "Your practice regular season is over and the playoffs are on. Join a real league when you want to.",
   summaryDone: "Your practice season is done. Join a real league when you want to.",
   body: "A real league is a group of friends picking real players. Our short guide walks you through setting one up on Sleeper, ESPN or Yahoo.",
   cta: "Open the guide",
 } as const;
 
 export function bridgeCardSummary(milestone: BridgeMilestone): string {
-  return milestone === "season_done" ? BRIDGE_CARD.summaryDone : BRIDGE_CARD.summaryWeek3;
+  if (milestone === "season_done") return BRIDGE_CARD.summaryDone;
+  return milestone === "playoffs" ? BRIDGE_CARD.summaryPlayoffs : BRIDGE_CARD.summaryWeek3;
 }
 
 export const SWITCH_PROMPT = {

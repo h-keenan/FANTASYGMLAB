@@ -2,7 +2,7 @@
  * Bridge analytics: `feature_use` with fixed ids only (no names, no league). Twin of mobile/src/lib/beginnerBridgeAnalytics.ts.
  * Pure factory so it is testable; lib/beginnerAnalytics.ts binds it to trackUse. Rides the existing `feature_use` event and the
  * already-allowlisted `item_kind` prop, so no TRACKED_EVENTS / ALLOWED_PROP_KEYS change is needed.
- *   bridge_card viewed | tapped        item_kind = week3 | season_done  (viewed once per milestone per session)
+ *   bridge_card viewed | tapped        item_kind = week3 | playoffs | season_done  (viewed once per milestone per session)
  *   experience_switch offered | accepted | dismissed   item_kind = the level the account had (new_to_fantasy | beginner)
  */
 export type BridgeTrack = (feature: string, action: string, options?: { props: Record<string, unknown> }) => void;

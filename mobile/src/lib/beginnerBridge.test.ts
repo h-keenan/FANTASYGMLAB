@@ -9,7 +9,7 @@ import { BRIDGE_CARD, SWITCH_PROMPT, bridgeMilestone, showsBridgeCard, showsSwit
 test('bridge milestone: week 4 or later, playoffs, or a finished season', () => {
   assert.equal(bridgeMilestone({ phase: 'regular_season', week: 3 }), null);
   assert.equal(bridgeMilestone({ phase: 'regular_season', week: 4 }), 'week3');
-  assert.equal(bridgeMilestone({ phase: 'playoffs', week: 15 }), 'week3');
+  assert.equal(bridgeMilestone({ phase: 'playoffs', week: 15 }), 'playoffs');
   assert.equal(bridgeMilestone({ phase: 'complete', week: 1 }), 'season_done');
   assert.equal(bridgeMilestone(null), null);
 });

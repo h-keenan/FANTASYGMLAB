@@ -306,7 +306,7 @@ def candidate_availability(row) -> tuple[bool, float, str]:
     designation = _safe_text(row.get("injury_status")).strip()
     cls = injury_status.classify(status, designation)
     label = designation if designation and designation.lower() not in {"nan", "none"} else status
-    out_now = bool(cls.ruled_out or cls.p_play <= injury_status.LIKELY_OUT_P_PLAY)
+    out_now = injury_status.is_unavailable(status, designation)
     return out_now, float(cls.p_play), label
 
 

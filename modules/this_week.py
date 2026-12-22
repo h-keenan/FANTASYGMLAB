@@ -22,7 +22,7 @@ from typing import Any, Iterable, Mapping
 from modules import league_calendar
 from modules.canonical_recommendation_narrative import complete_sentence_text
 from modules.player_names import short_player_name
-from modules.rankings import is_ruled_out
+from modules.injury_status import classify as _classify_injury, is_unavailable
 
 _WHY_MAX = 140  # soft width for the one-sentence why; a complete sentence is never cut to fit
 _POSTURE_PHRASE = {
@@ -124,7 +124,14 @@ def _starter_ids(roster: Mapping[str, Any] | None) -> list[str] | None:
 
 
 def _healthy(row: Mapping[str, Any]) -> bool:
-    return not is_ruled_out(str(row.get("status") or ""), str(row.get("injury_status") or ""))
+    # One availability rule shared with the waiver engine (injury_status.is_unavailable):
+    # Out, IR and Doubtful all flag a starter; Questionable and Probable do not.
+    return not is_unavailable(str(row.get("status") or ""), str(row.get("injury_status") or ""))
+
+
+def _problem_reason(row: Mapping[str, Any]) -> str:
+    cls = _classify_injury(str(row.get("status") or ""), str(row.get("injury_status") or ""))
+    return "is out" if cls.ruled_out else "is doubtful"
 
 
 def _lineup_row(
@@ -165,7 +172,7 @@ def _lineup_row(
         name = short_player_name(row.get("name")) or "A starter"
         position = str(row.get("position") or "")
         if not _healthy(row):
-            problems.append((pid, name, position, "is out"))
+            problems.append((pid, name, position, _problem_reason(row)))
         elif pid in byes:
             problems.append((pid, name, position, "is on a bye"))
 
@@ -180,7 +187,7 @@ def _lineup_row(
                 f"{locked_out} starter{'s' if locked_out != 1 else ''} left a game that already started. "
                 "Started games are locked, so there is nothing to change."
                 if locked_out
-                else f"None of your {len(starter_set)} starters is out or on a bye{suffix}."
+                else f"None of your {len(starter_set)} starters is out, doubtful or on a bye{suffix}."
             ),
             "Review lineup",
             "matchup",
@@ -291,6 +298,21 @@ def _trade_row(
     return None
 
 
+def _waiver_day_of_week(league: Mapping[str, Any]) -> int | None:
+    """The league's own waiver-clear weekday (Sleeper numbering, Monday=0, so the
+    default Wednesday is 2; same assumption as push_triggers), or None when the
+    league has daily waivers or does not say. Clients fall back to Tue/Wed."""
+
+    settings = league.get("settings") if isinstance(league.get("settings"), Mapping) else {}
+    if settings.get("daily_waivers"):
+        return None
+    try:
+        day = int(settings.get("waiver_day_of_week"))
+    except (TypeError, ValueError):
+        return None
+    return day if 0 <= day <= 6 else None
+
+
 def build_this_week(
     *,
     league: Mapping[str, Any] | None,
@@ -317,4 +339,10 @@ def build_this_week(
     rows = [row for row in rows if row]
     if not rows:
         return None
-    return {"mode": "in_season", "week": week, "rows": rows, "next_action": None}
+    return {
+        "mode": "in_season",
+        "week": week,
+        "rows": rows,
+        "next_action": None,
+        "waiver_day_of_week": _waiver_day_of_week(league),
+    }

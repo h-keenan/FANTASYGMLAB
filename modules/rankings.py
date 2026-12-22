@@ -2639,6 +2639,10 @@ def is_ruled_out(status: str, injury_status: str = "") -> bool:
     uncertain, and auto-benching them would take a real judgement call away
     from the GM.
 
+    "Doubtful" is flagged as unavailable for lineup-check and waiver
+    purposes by ``injury_status.is_unavailable`` (the one shared rule);
+    this function stays the stricter lineup-engine auto-bench rule.
+
     This is the availability question ("can they play at all this week?"),
     deliberately separate from the value question every score column
     answers.

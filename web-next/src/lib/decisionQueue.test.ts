@@ -331,3 +331,11 @@ function overviewInput(): TodayOverviewInput {
     decisions: [],
   };
 }
+
+describe("isWaiverDay league day", () => {
+  it("honours the league's waiver day and defaults to Tue/Wed", () => {
+    expect(isWaiverDay(new Date(2026, 9, 22, 12), 3)).toBe(true);
+    expect(isWaiverDay(new Date(2026, 9, 20, 12), 3)).toBe(false);
+    expect(isWaiverDay(new Date(2026, 9, 20, 12))).toBe(true);
+  });
+});

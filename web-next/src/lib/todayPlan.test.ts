@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BriefingItem, ThisWeek, ThisWeekRow } from "@/lib/api";
-import { buildTodayPlan, todayTitle } from "./todayPlan";
+import { buildTodayPlan, isWaiverDay, todayTitle } from "./todayPlan";
 
 const row = (key: ThisWeekRow["key"], over: Partial<ThisWeekRow> = {}): ThisWeekRow => ({
   key, status: "S", tone: "neutral", headline: key, why: "w", cta_label: "go", route: "matchup", player_id: "", ...over,
@@ -42,5 +42,27 @@ describe("buildTodayPlan", () => {
     expect(buildTodayPlan(null, [], SUN).isEmpty).toBe(true);
     expect(todayTitle(wk([]))).toBe("This week · Wk 3");
     expect(todayTitle(null)).toBe("This week");
+  });
+});
+
+describe("league-aware waiver day", () => {
+  const MON = new Date(2026, 9, 26, 12);
+  const THU = new Date(2026, 9, 22, 12);
+  it("falls back to Tuesday and Wednesday without a league day", () => {
+    expect([SUN, MON, WED].map((d) => isWaiverDay(d))).toEqual([false, false, true]);
+    expect(isWaiverDay(new Date(2026, 9, 20, 12), null)).toBe(true);
+  });
+  it("uses the league's waiver day (Sleeper Monday = 0) and the day before it", () => {
+    expect(isWaiverDay(THU, 3)).toBe(true); // clears Thursday
+    expect(isWaiverDay(WED, 3)).toBe(true); // eve of the clear
+    expect(isWaiverDay(new Date(2026, 9, 20, 12), 3)).toBe(false); // Tuesday is no longer a waiver day
+    expect(isWaiverDay(SUN, 6)).toBe(true); // Sunday clear wraps from Saturday
+    expect(isWaiverDay(MON, 6)).toBe(false);
+    expect(isWaiverDay(WED, 9)).toBe(true); // out of range falls back to Tue/Wed
+  });
+  it("moves the waiver row into today on the league's day", () => {
+    const week: ThisWeek = { ...wk([row("lineup"), row("waiver")]), waiver_day_of_week: 3 };
+    expect(keys(buildTodayPlan(week, [], THU))).toEqual(["waiver"]);
+    expect(keys(buildTodayPlan({ ...week, waiver_day_of_week: 0 }, [], THU))).toEqual(["lineup"]);
   });
 });
