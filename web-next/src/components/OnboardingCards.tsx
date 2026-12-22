@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
+import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
@@ -19,14 +20,16 @@ import {
   BACK_LABEL,
   CONNECT_CTA,
   FINISH_LABEL,
-  HOW_STEP_KEYS,
+  HOW_POINTS,
   LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
+  NO_LEAGUE_PRACTICE_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   ONBOARDING_VISUALS,
-  PRACTICE_CTA,
+  PLAY_LABEL,
+  SIM_LABEL,
   PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
   REAL_POINTS,
@@ -200,7 +203,6 @@ export function OnboardingCards({
   if (!portalRoot) return null;
 
   const card = ONBOARDING_CARDS[key];
-  const howIndex = HOW_STEP_KEYS.indexOf(key);
   const primaryLabel = key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
   const connectCard = key === "connect";
 
@@ -325,35 +327,50 @@ export function OnboardingCards({
               </div>
             ) : null}
 
-            {howIndex >= 0 ? (
-              <div className="onboarding-cards">
-                {HOW_STEP_KEYS.map((k, i) => (
-                  <div
-                    key={k}
-                    className="onboarding-glass onboarding-point"
-                    style={{ opacity: i === howIndex ? 1 : 0.6 }}
-                    aria-current={i === howIndex ? "step" : undefined}
-                  >
-                    <span className="onboarding-tag" aria-hidden="true">
-                      {i + 1}
-                    </span>
-                    <div>
-                      <div className="onboarding-row-title">{ONBOARDING_CARDS[k].title}</div>
+            {key === "how" ? (
+              <>
+                <div className="onboarding-glass onboarding-how" data-testid="onboarding-how">
+                  {HOW_POINTS.map((p, i) => (
+                    <div key={p.title} className="onboarding-how-row">
+                      <span className="onboarding-tag" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <div>
+                        <div className="onboarding-row-title">{p.title}</div>
+                        <div className="onboarding-row-body">{p.body}</div>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+                <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={startPractice} data-testid="onboarding-how-practice">
+                  {NO_LEAGUE_PRACTICE_LABEL}
+                </ButtonLink>
+              </>
             ) : null}
 
             {key === "practice" ? (
               <>
-                <div className="onboarding-cards">
+                <div className="onboarding-glass onboarding-game" data-testid="onboarding-game-card">
+                  <div className="onboarding-game-head">
+                    <span className="onboarding-pick-icon">
+                      <NavDestinationGlyph name="fantasySim" size={24} />
+                    </span>
+                    <span className="onboarding-game-label">{SIM_LABEL}</span>
+                  </div>
                   {PRACTICE_POINTS.map((p, i) => (
-                    <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
+                    <div key={p.title} className="onboarding-how-row">
+                      <span className="onboarding-tag" aria-hidden="true">
+                        {i + 1}
+                      </span>
+                      <div>
+                        <div className="onboarding-row-title">{p.title}</div>
+                        <div className="onboarding-row-body">{p.body}</div>
+                      </div>
+                    </div>
                   ))}
                 </div>
                 <ButtonLink href={PRACTICE_WEB_PATH} variant="primary" fullWidth onClick={startPractice} data-testid="onboarding-practice-cta">
-                  {PRACTICE_CTA}
+                  {PLAY_LABEL}
                 </ButtonLink>
               </>
             ) : null}
@@ -380,6 +397,16 @@ export function OnboardingCards({
                     </Button>
                   )}
                 </ConnectModeTabs>
+                <ButtonLink
+                  href={PRACTICE_WEB_PATH}
+                  variant="secondary"
+                  fullWidth
+                  onClick={startPractice}
+                  data-testid="onboarding-connect-practice"
+                  className="onboarding-no-league"
+                >
+                  {NO_LEAGUE_PRACTICE_LABEL}
+                </ButtonLink>
               </div>
             ) : null}
           </div>

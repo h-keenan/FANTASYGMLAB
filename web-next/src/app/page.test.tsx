@@ -350,7 +350,7 @@ describe("LandingPage simplified content", () => {
       screen.getByRole("heading", { level: 1, name: /Fantasy football advice for your exact roster\./ }),
     ).toBeInTheDocument();
     expect(screen.getByText(/Connect your league from Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague/)).toBeInTheDocument();
-    expect(screen.getByTestId("landing-create")).toHaveTextContent("Create free account");
+    expect(screen.getByTestId("landing-create")).toHaveTextContent("Get started free");
     expect(screen.getByTestId("landing-create")).toHaveAttribute("href", "#get-started");
     expect(screen.queryByText(/Paste your Sleeper username/)).not.toBeInTheDocument();
   });
@@ -413,7 +413,7 @@ describe("LandingPage simplified content", () => {
     expect(alts).toHaveLength(9);
     expect(new Set(alts).size).toBe(alts.length);
     expect(screen.getAllByText(/drawn illustrations, not live data/)).toHaveLength(1);
-    expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Create free account");
+    expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Get started free");
   });
 
   it("links Privacy, Terms, Refunds, Support and Methodology in the footer", () => {
@@ -581,7 +581,7 @@ describe("LandingPage product-first hero", () => {
     expect(scroll).toHaveBeenCalled();
   });
 
-  it("the quiz also opens from the Create free account button, then scrolls to the form", () => {
+  it("the quiz also opens from the Get started free button, then scrolls to the form", () => {
     Element.prototype.scrollIntoView = vi.fn();
     render(<LandingPage />);
     fireEvent.click(screen.getByTestId("landing-create"));

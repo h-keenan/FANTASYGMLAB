@@ -3212,8 +3212,41 @@ body:has(.fd-landing-dark) .brand-mark-icon {
 }
 .onboarding-row > svg { flex: 0 0 auto; }
 .onboarding-row-title {
-  font-size: var(--font-size-body);
+  font-size: var(--text-title-sm);
   font-weight: 700;
+  line-height: 1.25;
+}
+.onboarding-how,
+.onboarding-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+.onboarding-how-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+.onboarding-game {
+  border-color: var(--color-accent-strong);
+}
+.onboarding-game-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.onboarding-game-label {
+  font-size: var(--text-title);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.onboarding-game + a,
+.onboarding-how + a {
+  margin-top: var(--space-sm);
+}
+.onboarding-no-league {
+  margin-top: var(--space-md);
 }
 .onboarding-row-body {
   font-size: var(--font-size-caption);
@@ -3245,7 +3278,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   font-weight: 600;
   cursor: pointer;
 }
-.onboarding-pick--big {
+.onboarding-pick.onboarding-pick--big {
   min-height: 5rem;
   flex-direction: row;
   align-items: center;
@@ -5979,8 +6012,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-h2 {
   margin: 0;
-  font-size: clamp(1.65rem, 6.6vw, 2.6rem);
-  font-weight: 700;
+  font-size: clamp(1.9rem, 7.6vw, 2.6rem);
+  font-weight: 800;
   line-height: 1.12;
   letter-spacing: -0.022em;
   color: var(--color-text-primary);
@@ -5988,13 +6021,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-h3 {
   margin: 0;
-  font-size: var(--text-title-sm);
-  font-weight: 650;
+  font-size: var(--text-title);
+  font-weight: 700;
   line-height: 1.2;
   color: var(--color-text-primary);
 }
 .lv2-h3--sm {
-  font-size: var(--text-title-sm);
+  font-size: var(--text-title);
 }
 .lv2-lede,
 .lv2-body {
@@ -6003,6 +6036,43 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   font-size: var(--text-title-sm);
   line-height: 1.5;
   color: var(--color-text-secondary);
+}
+.lv2-h2--icon {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lv2-sim-glyph {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.lv2-game {
+  margin-top: 18px;
+  padding: 18px 16px 20px;
+  border-color: var(--color-accent-strong);
+}
+.lv2-game-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lv2-game-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--text-title);
+  font-weight: 800;
+  color: var(--color-accent);
+}
+.lv2-game .lv2-lede--sec {
+  margin-top: 12px;
 }
 .lv2-lede--sec {
   margin-top: 14px;
@@ -6320,6 +6390,12 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-sticky .lv2-btn {
   width: 100%;
+}
+/* Reserve room so the fixed bar (about 76px) never sits over the last content or the footer links. */
+@media (max-width: 899px) {
+  .lp-footer {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
+  }
 }
 [data-landing-signed-in] .lv2-sticky,
 [data-landing-pending] .lv2-sticky {

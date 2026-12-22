@@ -31,6 +31,7 @@ import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs
 import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
+import TabIcon from '../components/TabIcon';
 import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -40,7 +41,10 @@ import {
   BACK_LABEL,
   CONNECT_CTA,
   FINISH_LABEL,
-  HOW_STEP_KEYS,
+  HOW_POINTS,
+  NO_LEAGUE_PRACTICE_LABEL,
+  PLAY_LABEL,
+  SIM_LABEL,
   LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
@@ -48,7 +52,6 @@ import {
   ONBOARDING_CARDS,
   ONBOARDING_VISUALS,
   PRACTICE_APP_URL,
-  PRACTICE_CTA,
   PRACTICE_POINTS,
   REAL_POINTS,
   ROLES,
@@ -276,6 +279,12 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     trackOnboarding('path_selected', { step: 'level', step_index: 0, experience: bucketForPath(value) });
   };
 
+  const startPractice = () => {
+    trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
+    noteSimStartSource('onboarding_practice');
+    finishAndOpen(PRACTICE_APP_URL);
+  };
+
   const pickTeam = (code: string) => {
     setTeam(code);
     void writeFavoriteTeam(code);
@@ -307,8 +316,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const chosenTeam = findTeam(team);
   const chosenLogo = chosenTeam && !failedLogos.includes(chosenTeam.code) ? teamLogoUrl(chosenTeam.code) : null;
 
-  const pointRow = (mark: string, title: string, body: string, dim = false) => (
-    <GlassPanel key={title} style={dim ? [styles.pointRow, styles.dim] : styles.pointRow}>
+  const pointRow = (mark: string, title: string, body: string) => (
+    <GlassPanel key={title} style={styles.pointRow}>
       <View style={styles.tag}>
         <AppText style={styles.tagText}>{mark}</AppText>
       </View>
@@ -464,31 +473,50 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <View style={styles.cards}>{ROLES.map((r) => pointRow(r.tag, r.title, r.body))}</View>
           </>
         );
-      case 'how_picks':
-      case 'how_points':
-      case 'how_friends':
+      case 'how':
         return (
           <>
             {header}
-            <View style={styles.cards}>
-              {HOW_STEP_KEYS.map((hk, i) => pointRow(String(i + 1), ONBOARDING_CARDS[hk].title, '', hk !== k))}
-            </View>
+            <GlassPanel style={styles.groupCard}>
+              {HOW_POINTS.map((p, i) => (
+                <View key={p.title} style={styles.groupRow}>
+                  <View style={styles.tag}>
+                    <AppText style={styles.tagText}>{String(i + 1)}</AppText>
+                  </View>
+                  <View style={styles.pointText}>
+                    <AppText style={styles.rowTitle}>{p.title}</AppText>
+                    <AppText style={styles.rowBody}>{p.body}</AppText>
+                  </View>
+                </View>
+              ))}
+            </GlassPanel>
+            <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
           </>
         );
       case 'practice':
         return (
           <>
             {header}
-            <View style={styles.cards}>{PRACTICE_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
-            <Button
-              label={PRACTICE_CTA}
-              onPress={() => {
-                trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
-                noteSimStartSource('onboarding_practice');
-                finishAndOpen(PRACTICE_APP_URL);
-              }}
-              style={styles.fullWidth}
-            />
+            <GlassPanel style={[styles.groupCard, styles.gameCard]}>
+              <View style={styles.gameHead}>
+                <View style={styles.pickIcon}>
+                  <TabIcon name="fantasySim" color={colors.accent} size={24} />
+                </View>
+                <AppText style={styles.gameLabel}>{SIM_LABEL}</AppText>
+              </View>
+              {PRACTICE_POINTS.map((p, i) => (
+                <View key={p.title} style={styles.groupRow}>
+                  <View style={styles.tag}>
+                    <AppText style={styles.tagText}>{String(i + 1)}</AppText>
+                  </View>
+                  <View style={styles.pointText}>
+                    <AppText style={styles.rowTitle}>{p.title}</AppText>
+                    <AppText style={styles.rowBody}>{p.body}</AppText>
+                  </View>
+                </View>
+              ))}
+            </GlassPanel>
+            <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
           </>
         );
       case 'real':
@@ -518,6 +546,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   }}
                 />
               )}
+              <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
             </View>
           </>
         );
@@ -677,7 +706,7 @@ function createStyles(colors: ThemeColors) {
       overflow: 'hidden',
     },
     phoneImage: { width: '100%', height: '100%' },
-    rowTitle: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
+    rowTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
     rowBody: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary, marginTop: spacing.xs },
     pickCard: { padding: spacing.md, borderWidth: 1.5, borderColor: 'transparent' },
     pickCardSelected: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
@@ -685,7 +714,11 @@ function createStyles(colors: ThemeColors) {
     pickIcon: { width: 44, height: 44, borderRadius: radii.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
     pickHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     fullWidth: { alignSelf: 'stretch', marginTop: spacing.md },
-    dim: { opacity: 0.6 },
+    groupCard: { padding: spacing.md, gap: spacing.md },
+    groupRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+    gameCard: { borderWidth: 1.5, borderColor: colors.accent },
+    gameHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    gameLabel: { fontSize: FS.title, lineHeight: 26, fontWeight: '800', color: colors.textPrimary },
     pointRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, minHeight: 64 },
     pointText: { flex: 1 },
     tag: {
