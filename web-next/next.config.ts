@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Do not advertise the framework in an X-Powered-By header.
+  poweredByHeader: false,
   /* config options here */
   // Launch-readiness pass, 2026-10-18: the checked-in Caddyfile only sets
   // X-Content-Type-Options/Referrer-Policy on the Streamlit route block,

@@ -49,4 +49,35 @@ describe("POST /api/csp-report", () => {
     expect((await post("x".repeat(9000))).status).toBe(204);
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it("rejects on the declared Content-Length without reading the body", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const request = new Request("https://app.fantasygmlab.com/api/csp-report", {
+      method: "POST",
+      body: JSON.stringify(legacy),
+      headers: { "content-length": "999999" },
+    });
+    const text = vi.spyOn(request, "text");
+    expect((await POST(request)).status).toBe(204);
+    expect(text).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("stops reading a chunked body once it passes the cap", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    let pulled = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        controller.enqueue(new Uint8Array(4096));
+        if (pulled > 50) controller.close();
+      },
+    });
+    const request = new Request("https://app.fantasygmlab.com/api/csp-report", { method: "POST", body: stream, duplex: "half" } as RequestInit);
+    expect((await POST(request)).status).toBe(204);
+    expect(pulled).toBeLessThan(10);
+    expect(warn).not.toHaveBeenCalled();
+  });
 });
