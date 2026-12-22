@@ -62,6 +62,8 @@ from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Seque
 
 import requests
 
+from modules import prospect_rating
+
 PROSPECTS_TABLE = "college_prospects"
 STATS_TABLE = "college_prospect_stats"
 CFBD_BASE = "https://api.collegefootballdata.com"
@@ -938,7 +940,13 @@ def run_stats_step(
             now_iso=now_iso,
         )
         sent = upsert_stats(supa_url, supa_key, rows) if rows else 0
-        return {"status": "ok", "rows": sent, "calls": budget.used, "slow": slow, "errors": bundle["errors"]}
+        # Projected ratings are derived from these rows at read time (modules/prospect_rating.py), so they
+        # recompute with every refresh; report coverage so the freshness status shows it.
+        by_id = {str(p["id"]): p for p in prospects}
+        rated = sum(
+            1 for r in rows if prospect_rating.rate_prospect(by_id.get(str(r["prospect_id"]), {}), {**(existing.get(r["prospect_id"]) or {}), **r})
+        )
+        return {"status": "ok", "rows": sent, "calls": budget.used, "slow": slow, "errors": bundle["errors"], "projected_ratings": {"rated": rated, "of": len(rows)}}
     except Exception as exc:
         return {"status": "error", "error": type(exc).__name__, "calls": 0}
 

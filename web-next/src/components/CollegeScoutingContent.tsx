@@ -19,7 +19,7 @@ import { prospectFit, rankByFit, type ScoutingLens } from "@/lib/scoutingLens";
 import { TERMS } from "@/lib/terms";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { confidenceColor } from "@/lib/waiversPresentation";
-import { aggregateText, classLabel, scoutingConfidenceLabel } from "@/lib/collegeScoutingPresentation";
+import { aggregateText, classLabel, projectedRatingLabel, projectedRatingNote, scoutingConfidenceLabel } from "@/lib/collegeScoutingPresentation";
 
 // The prospect sheet is the shared player quick view: load it on demand, not with the board.
 const ProspectSheet = dynamic(() => import("@/components/ProspectSheet").then((m) => m.ProspectSheet), { ssr: false });
@@ -102,6 +102,14 @@ function ProspectCard({
         <span className="text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>
           {aggregateText(aggregate)}
         </span>
+        {prospect.projected_rating ? (
+          <ToneBadge
+            label={projectedRatingLabel(prospect.projected_rating) ?? ""}
+            color="var(--color-information)"
+            title={projectedRatingNote(prospect.projected_rating)}
+            testId="prospect-projected-rating"
+          />
+        ) : null}
       </div>
 
       {prospect.my_report?.grade != null ? (
