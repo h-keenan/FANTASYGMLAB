@@ -70,3 +70,45 @@ def test_ci_scopes_full_python_suite_but_never_on_main_pushes():
     assert "github.event_name != 'pull_request' || needs.classify.outputs.backend_changed != 'false'" in workflow
     assert "github.event_name == 'pull_request' && needs.classify.outputs.backend_changed == 'false'" in workflow
     assert "python -m pytest -q -n auto --dist worksteal $(grep -rlE" in workflow
+
+
+def _workflows():
+    return sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def test_every_action_is_pinned_to_a_full_commit_sha():
+    import re
+
+    for path in _workflows():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            match = re.match(r"\s*-?\s*uses:\s*(\S+)", line)
+            if match and not match.group(1).startswith("./"):
+                assert re.search(r"@[0-9a-f]{40}$", match.group(1)), f"{path.name}: {line.strip()}"
+                assert "#" in line, f"{path.name}: pin needs a version comment: {line.strip()}"
+
+
+def test_release_workflows_declare_least_privilege_permissions():
+    for name in ("ios-release.yml", "android-release.yml"):
+        text = (ROOT / ".github" / "workflows" / name).read_text(encoding="utf-8")
+        assert "\npermissions:\n  contents: read\n" in text, name
+
+
+def test_auto_deploy_never_interpolates_secrets_into_shell():
+    text = (ROOT / ".github" / "workflows" / "auto-deploy.yml").read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if "secrets." in line:
+            assert line.strip().startswith(("FGL_RELEASER_", "#")), line
+
+
+def test_auto_merge_skips_fork_pull_requests_but_keeps_the_same_repo_path():
+    text = (ROOT / ".github" / "workflows" / "auto-merge.yml").read_text(encoding="utf-8")
+    assert "github.event.workflow_run.head_repository.full_name == github.repository" in text
+    assert "github.event.workflow_run.event == 'pull_request'" in text
+    assert "workflow_run.conclusion == 'success'" in text
+    assert "--match-head-commit" in text
+
+
+def test_dockerignore_excludes_env_files_at_any_depth():
+    lines = (ROOT / ".dockerignore").read_text(encoding="utf-8").splitlines()
+    assert "**/.env" in lines and "**/.env.*" in lines
+    assert "!.env.example" in lines
