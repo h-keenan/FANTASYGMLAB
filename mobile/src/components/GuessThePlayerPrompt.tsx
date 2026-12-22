@@ -205,7 +205,7 @@ export default function GuessThePlayerPrompt() {
                 backgroundColor = `${colors.success}26`;
                 borderColor = colors.success;
               } else if (isWrongSelection) {
-                borderColor = colors.danger;
+                borderColor = colors.warning;
               } else if (isSelected) {
                 borderColor = colors.accent;
               }
@@ -228,7 +228,7 @@ export default function GuessThePlayerPrompt() {
           {submitting ? <ActivityIndicator color={colors.accent} style={styles.spinner} /> : null}
 
           {reveal ? (
-            <AppText style={[styles.resultText, { color: reveal.correct ? colors.success : colors.danger }]}>
+            <AppText style={[styles.resultText, { color: reveal.correct ? colors.success : colors.warning }]}>
               {reveal.correct ? 'Correct!' : `Not quite. It was ${reveal.correctPlayer.name}.`}
             </AppText>
           ) : null}
@@ -252,7 +252,7 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.lg,
     },
     sheet: {
-      backgroundColor: colors.glass,
+      backgroundColor: colors.sheetBacking,
       borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.glassBorder,
@@ -284,7 +284,7 @@ function createStyles(colors: ThemeColors) {
     optionText: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
     spinner: { marginVertical: spacing.xs },
     resultText: { ...typography.body, fontWeight: '700' },
-    errorText: { ...typography.caption, color: colors.danger },
+    errorText: { ...typography.caption, color: colors.warning },
     streakText: { ...typography.caption, color: colors.textTertiary },
   });
 }

@@ -11,6 +11,7 @@ import EmptyState from './EmptyState';
 import ManagerProfileModal from './ManagerProfileModal';
 import ModuleMore from './ModuleMore';
 import PlayerAccordionRow, { usePlayerAccordion } from './PlayerAccordionRow';
+import PlayerLine from './PlayerLine';
 import { PresenceSwap } from './Presence';
 import RoundupPanel from './RoundupPanel';
 import LeagueHistoryPanel from './LeagueHistoryPanel';
@@ -535,10 +536,11 @@ function StoryBody({
         trailing={metric || undefined}
       />
       {story.players.length > 0 ? (
-        <View style={styles.chipRow}>
-          {story.players.map((name) => (
-            <Chip key={name}>{name}</Chip>
-          ))}
+        <View style={styles.playerLines}>
+          {story.players.map((name) => {
+            const asset = story.player_assets?.find((a) => a.name === name);
+            return <PlayerLine key={name} playerId={asset?.player_id} name={name} position={asset?.position} team={asset?.team} avatarSize={28} />;
+          })}
         </View>
       ) : null}
     </StoryFrame>
@@ -547,6 +549,7 @@ function StoryBody({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    playerLines: { gap: spacing.xs },
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { gap: spacing.md },

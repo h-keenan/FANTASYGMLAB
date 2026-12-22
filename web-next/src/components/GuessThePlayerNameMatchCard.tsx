@@ -195,7 +195,7 @@ export function GuessThePlayerNameMatchCard({
             background = "var(--color-success-soft)";
             borderColor = "var(--color-success)";
           } else if (isWrongSelection) {
-            borderColor = "var(--color-danger)";
+            borderColor = "var(--color-warning)";
           } else if (isSelected) {
             borderColor = "var(--color-accent)";
           }
@@ -234,13 +234,13 @@ export function GuessThePlayerNameMatchCard({
       </div>
 
       {reveal ? (
-        <p className="text-sm font-bold" style={{ color: reveal.correct ? "var(--color-success)" : "var(--color-danger)" }}>
+        <p className="text-sm font-bold" style={{ color: reveal.correct ? "var(--color-success)" : "var(--color-warning)" }}>
           {reveal.correct ? "Correct!" : "Not quite."} The lesser-known name actually had the better week!
         </p>
       ) : null}
 
       {error ? (
-        <p className="text-sm" style={{ color: "var(--color-danger)" }}>
+        <p className="text-sm" style={{ color: "var(--color-warning)" }}>
           {error}
         </p>
       ) : null}

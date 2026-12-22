@@ -25,7 +25,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
- * The one "couldn't load" state: danger icon, headline, the human-readable
+ * The one "couldn't load" state: warning icon, headline, the human-readable
  * reason, and a Retry button. Mirrors web-next's ErrorState. Screens used to
  * borrow `EmptyState` (no semantic error treatment) or print a bare red
  * line; `EmptyState` stays for true empty lists.
@@ -71,7 +71,7 @@ export default function ErrorState({
   }
   return (
     <View style={[styles.container, compact && styles.compact]} accessibilityRole="alert">
-      <IconCircle name={icon} color={colors.danger} size={compact ? 40 : 56} iconSize={compact ? 20 : 26} />
+      <IconCircle name={icon} color={colors.warning} size={compact ? 40 : 56} iconSize={compact ? 20 : 26} />
       <AppText style={styles.title}>{title}</AppText>
       {message ? <AppText style={styles.message}>{message}</AppText> : null}
       {onRetry ? <Button label={retryLabel} onPress={onRetry} style={styles.button} /> : null}

@@ -1,9 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
-import Icon from './Icon';
 import Svg, { Circle, Line, Polyline, Text as SvgText } from 'react-native-svg';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -11,6 +10,8 @@ import * as Sharing from 'expo-sharing';
 import AppText from './AppText';
 import Button from './Button';
 import PlayerAvatar from './PlayerAvatar';
+import { SheetCloseButton } from './SheetChrome';
+import { SheetModal } from './SwipeDismissSheet';
 import { CARD_WIDTH } from './ShareCardChrome';
 import WrappedShareCard, { WRAPPED_SHARE_HEIGHT } from './WrappedShareCard';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -215,7 +216,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
                 <AppText style={styles.muted}>{bar.label}</AppText>
                 <AppText style={styles.rowValue}>{Number.isInteger(bar.value) ? String(bar.value) : bar.value.toFixed(1)}</AppText>
               </View>
-              <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${Math.min(100, (bar.value / view.max) * 100)}%`, backgroundColor: bar.color }} /></View>
+              <View style={styles.track}><View style={{ height: 8, borderRadius: radii.pill, width: `${Math.min(100, (bar.value / view.max) * 100)}%`, backgroundColor: bar.color }} /></View>
             </View>
           ))}
           <View style={styles.center}><Chip label={view.chip} tone="neutral" colors={colors} /></View>
@@ -279,7 +280,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
                   <AppText style={styles.nameSmall}>{r.label}</AppText>
                   <AppText style={[styles.rowValue, { color: up ? colors.success : colors.textSecondary }]}>{`${Math.round(r.actual)} vs ${Math.round(r.expected)} expected`}</AppText>
                 </View>
-                <View style={styles.track}><View style={{ height: 8, borderRadius: 4, width: `${Math.min(100, (r.actual / r.max) * 100)}%`, backgroundColor: up ? colors.success : colors.borderStrong }} /></View>
+                <View style={styles.track}><View style={{ height: 8, borderRadius: radii.pill, width: `${Math.min(100, (r.actual / r.max) * 100)}%`, backgroundColor: up ? colors.success : colors.borderStrong }} /></View>
               </View>
             );
           })}
@@ -364,7 +365,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
     }
   };
   return (
-    <Modal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <SheetModal visible={visible} animationType="fade" onRequestClose={onClose} statusBarTranslucent overlayTitle="Season Wrapped">
       <View style={styles.screen} testID="season-wrapped">
         <View style={styles.top}>
           <View style={styles.segments}>
@@ -372,9 +373,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
               <View key={c.id} style={[styles.segment, { backgroundColor: i <= index ? colors.accent : colors.backgroundElevated }]} />
             ))}
           </View>
-          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" style={styles.close}>
-            <Icon name="close" size="md" color={colors.textPrimary} />
-          </Pressable>
+          <SheetCloseButton label="Close" onClose={onClose} />
         </View>
         <ScrollView contentContainerStyle={styles.body}>
           <View style={{ gap: 4 }}>
@@ -394,7 +393,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
         </View>
         {locked ? null : <WrappedShareCard model={model} shareRef={shareRef} />}
       </View>
-    </Modal>
+    </SheetModal>
   );
 }
 
@@ -432,19 +431,18 @@ function createStyles(colors: ThemeColors) {
     screen: { flex: 1, backgroundColor: colors.background, paddingTop: 54 },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg },
     segments: { flex: 1, flexDirection: 'row', gap: 4 },
-    segment: { flex: 1, height: 4, borderRadius: 2 },
-    close: { width: 36, height: 36, borderRadius: 18, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
+    segment: { flex: 1, height: 4, borderRadius: radii.pill },
     body: { flexGrow: 1, padding: spacing.lg, paddingTop: spacing.xl, justifyContent: 'flex-start' },
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
     title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 34 },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
     tap: { position: 'absolute', top: 110, bottom: 90, width: '25%' },
     footer: { padding: spacing.lg, paddingBottom: 34 },
-    panel: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
+    panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
-    lockDisc: { width: 56, height: 56, borderRadius: 28, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
+    lockDisc: { width: 56, height: 56, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
     proTag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
-    bar: { height: 8, borderRadius: 4, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
+    bar: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     center: { alignItems: 'center', gap: spacing.sm },
     hero: { fontWeight: '800', color: colors.textPrimary },
     heroSmall: { fontWeight: '800', color: colors.textPrimary },
@@ -459,10 +457,10 @@ function createStyles(colors: ThemeColors) {
     rowLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
     rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    dot: { width: 12, height: 12, borderRadius: 6, borderWidth: 2, borderColor: colors.accent },
+    dot: { width: 12, height: 12, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent },
     netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', backgroundColor: colors.backgroundElevated, borderRadius: radii.pill, paddingVertical: 4, overflow: 'hidden' },
-    track: { height: 8, borderRadius: 4, backgroundColor: colors.backgroundElevated },
-    gradeDisc: { width: 68, height: 68, borderRadius: 34, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated },
+    gradeDisc: { width: 68, height: 68, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
     gradeLetter: { fontSize: FS.display, fontWeight: '800' },
     personaName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   });

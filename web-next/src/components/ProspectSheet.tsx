@@ -114,7 +114,7 @@ export function ProspectSheet({
       ),
       heroGrade: (
         <div className="pqv-stat-tile" data-testid="prospect-grade-tile">
-          <span className={`pqv-stat-tile-value${aggregate.avg_grade == null ? " pqv-stat-tile-value--empty" : ""}`}>{aggregate.avg_grade != null ? aggregate.avg_grade.toFixed(1) : "—"}</span>
+          <span className={`pqv-stat-tile-value${aggregate.avg_grade == null ? " pqv-stat-tile-value--empty" : ""}`}>{aggregate.avg_grade != null ? aggregate.avg_grade.toFixed(1) : "N/A"}</span>
           <span className="pqv-stat-tile-caption">Crowd grade</span>
           <span className="pqv-stat-tile-note">{aggregate.scout_count > 0 ? `${aggregate.scout_count} ${aggregate.scout_count === 1 ? "scout" : "scouts"}` : "Not yet scouted"}</span>
         </div>

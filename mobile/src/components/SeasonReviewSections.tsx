@@ -54,15 +54,15 @@ export const REVIEW_ICON: Record<ReviewGlyph, IconName> = {
 
 const ROLE_BADGE: Record<string, { label: string; tone: ReviewTone }> = {
   get: { label: 'Got', tone: 'success' },
-  give: { label: 'Sent', tone: 'danger' },
+  give: { label: 'Sent', tone: 'warning' },
   add: { label: 'Added', tone: 'success' },
-  drop: { label: 'Dropped', tone: 'danger' },
+  drop: { label: 'Dropped', tone: 'warning' },
   pick: { label: 'Pick', tone: 'accent' },
   hurt: { label: 'Hurt', tone: 'danger' },
   bench: { label: 'Benched', tone: 'warning' },
   started: { label: 'Started', tone: 'muted' },
   boom: { label: 'Boom', tone: 'success' },
-  bust: { label: 'Bust', tone: 'danger' },
+  bust: { label: 'Bust', tone: 'warning' },
 };
 
 function SimPlayerChip({ player, size, hidePosition }: { player: ReviewPlayer; size?: number; hidePosition?: boolean }) {
@@ -121,7 +121,7 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
   );
 }
 
-const STEP_TONE: Record<ReviewPathStep['result'], ReviewTone> = { win: 'success', loss: 'danger', bye: 'warning' };
+const STEP_TONE: Record<ReviewPathStep['result'], ReviewTone> = { win: 'success', loss: 'warning', bye: 'warning' };
 
 function PathView({ steps, caption }: { steps: ReviewPathStep[]; caption?: string }) {
   const { colors } = useThemeMode();
@@ -172,13 +172,13 @@ function JourneyView({ points, teams }: { points: { label: string; rank: number;
         yDomain={[1, Math.max(2, teams)]}
         invertY
         height={120}
-        pointColor={(pt, _ctx, c) => (pt.y === best ? c.success : pt.y === worst ? c.danger : undefined)}
+        pointColor={(pt, _ctx, c) => (pt.y === best ? c.success : pt.y === worst ? c.warning : undefined)}
         testID="review-journey-chart"
       />
       <View style={styles.journeyLabels}>
         <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{points[0].label}: #{points[0].rank}</AppText>
         <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>
-          <AppText style={{ fontSize: FS.caption, color: colors.success }}>Peak #{best}</AppText> · <AppText style={{ fontSize: FS.caption, color: colors.danger }}>Low #{worst}</AppText>
+          <AppText style={{ fontSize: FS.caption, color: colors.success }}>Peak #{best}</AppText> · <AppText style={{ fontSize: FS.caption, color: colors.warning }}>Low #{worst}</AppText>
         </AppText>
         <AppText style={{ fontSize: FS.caption, color: colors.textTertiary }}>{last.label}: #{last.rank}</AppText>
       </View>
