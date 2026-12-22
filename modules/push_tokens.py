@@ -9,7 +9,13 @@ own the "what to send and when" decision.
 
 from __future__ import annotations
 
-from typing import Any, Iterable, Mapping
+import hashlib
+import logging
+import threading
+import time
+from collections import defaultdict, deque
+from typing import Any, Deque, Iterable, Mapping
+from urllib.parse import quote
 
 import requests
 
@@ -27,6 +33,61 @@ EXPO_RECEIPTS_CHUNK_SIZE = 300
 # another account's row) and senders drop a token whose owner is ambiguous.
 # OFF restores the previous user-JWT-only behaviour exactly.
 HANDOFF_FLAG = "DYNASTYGM_PUSH_TOKEN_HANDOFF_V1"
+
+logger = logging.getLogger("fantasygm.push_tokens")
+
+# Taking a token over from a different account is legitimate (two accounts on one phone) but rare. A caller who
+# keeps taking tokens from other accounts is probing for someone else's token, so reassignments are logged and
+# capped per caller. First registrations and re-registering your own token are never counted or limited.
+REOWN_LIMIT = 6
+REOWN_WINDOW_SECONDS = 3600.0
+_reown_lock = threading.Lock()
+_reown_log: dict[str, Deque[float]] = defaultdict(deque)
+
+
+def _ref(value: str) -> str:
+    """Short stable hash for logs: never the raw token or user id."""
+
+    return hashlib.sha256(value.encode("utf-8")).hexdigest()[:10]
+
+
+def _reown_allowed(caller_id: str, *, now: float | None = None) -> bool:
+    """Sliding-window cap on token takeovers per caller. In-process, so per worker (a soft cap)."""
+
+    stamp = time.time() if now is None else now
+    with _reown_lock:
+        window = _reown_log[caller_id]
+        while window and window[0] <= stamp - REOWN_WINDOW_SECONDS:
+            window.popleft()
+        if len(window) >= REOWN_LIMIT:
+            return False
+        window.append(stamp)
+        return True
+
+
+def _reset_reown_limits_for_tests() -> None:
+    with _reown_lock:
+        _reown_log.clear()
+
+
+def _current_owner(config: Mapping[str, Any], key: str, token: str) -> str | None:
+    """Service-role lookup of who owns `token` now. None = no row or lookup failed (never blocks registering)."""
+
+    try:
+        response = requests.get(
+            auth_supabase.rest_api_url(dict(config), TOKENS_TABLE, f"select=user_id&expo_push_token=eq.{quote(token, safe='')}&limit=1"),
+            headers={"apikey": key, "Authorization": f"Bearer {key}"},
+            timeout=8,
+        )
+        if response.status_code >= 400:
+            return None
+        rows = response.json()
+    except Exception:
+        return None
+    if isinstance(rows, list) and rows and isinstance(rows[0], dict):
+        owner = _safe_text(rows[0].get("user_id"))
+        return owner or None
+    return None
 
 
 def handoff_enabled() -> bool:
@@ -123,6 +184,19 @@ def _service_reown(config: Mapping[str, Any], payload: dict[str, Any], tz_name: 
     if not key or not auth_supabase.is_configured(dict(config)):
         return False, "", False
     from datetime import datetime, timezone as _tz
+
+    previous_owner = _current_owner(config, key, payload["expo_push_token"])
+    if previous_owner and previous_owner != payload["user_id"]:
+        if not _reown_allowed(payload["user_id"]):
+            logger.warning(
+                "push token reassignment blocked (rate limit) token=%s caller=%s owner=%s",
+                _ref(payload["expo_push_token"]), _ref(payload["user_id"]), _ref(previous_owner),
+            )
+            return False, "Too many device changes. Try again later.", True
+        logger.info(
+            "push token reassigned token=%s from=%s to=%s",
+            _ref(payload["expo_push_token"]), _ref(previous_owner), _ref(payload["user_id"]),
+        )
 
     body = {**payload, "updated_at": datetime.now(_tz.utc).isoformat()}
     attempts = ([{"timezone": tz_name}] if tz_name else []) + [{}]

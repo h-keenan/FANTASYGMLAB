@@ -4,11 +4,26 @@ from __future__ import annotations
 
 from unittest.mock import Mock, patch
 
+import pytest
+
 from modules import experimental_graduation as eg
 from modules import push_tokens
 
 CFG = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
 TOKEN = "ExponentPushToken[device1]"
+
+
+_REAL_CURRENT_OWNER = push_tokens._current_owner
+
+
+@pytest.fixture(autouse=True)
+def _no_owner_lookup_and_fresh_limits(monkeypatch):
+    """Keep the owner lookup off the network; tests that care patch it themselves."""
+
+    monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: None)
+    push_tokens._reset_reown_limits_for_tests()
+    yield
+    push_tokens._reset_reown_limits_for_tests()
 
 
 def test_flag_registered_with_owner():
@@ -96,3 +111,59 @@ def test_owner_filter_off_passes_rows_through(monkeypatch):
         {"user_id": "user-b", "expo_push_token": TOKEN},
     ]
     assert push_tokens.owned_recipients(rows) == {"user-a": [TOKEN], "user-b": [TOKEN]}
+
+
+def test_switching_accounts_on_one_device_still_works(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
+    monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "user-a")
+    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+        ok, _ = push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
+    assert ok and post.call_args.kwargs["json"]["user_id"] == "user-b"
+
+
+def test_reassignment_is_logged_without_raw_ids(monkeypatch, caplog):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
+    monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "user-a")
+    with caplog.at_level("INFO", logger="fantasygm.push_tokens"), patch("requests.post", return_value=Mock(status_code=201)):
+        push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
+    text = " ".join(r.getMessage() for r in caplog.records)
+    assert "push token reassigned" in text
+    assert TOKEN not in text and "user-a" not in text and "user-b" not in text
+
+
+def test_a_caller_cannot_take_over_tokens_in_bulk(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
+    monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "victim")
+    results = []
+    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+        for i in range(push_tokens.REOWN_LIMIT + 2):
+            results.append(
+                push_tokens.register_token(CFG, "jwt", user_id="attacker", expo_push_token=f"ExponentPushToken[t{i}]")[0]
+            )
+    assert results[: push_tokens.REOWN_LIMIT] == [True] * push_tokens.REOWN_LIMIT
+    assert results[push_tokens.REOWN_LIMIT:] == [False, False]
+    assert post.call_count == push_tokens.REOWN_LIMIT  # blocked attempts never reach the upsert
+
+
+def test_own_token_and_first_registration_are_never_limited(monkeypatch):
+    monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
+    with patch("requests.post", return_value=Mock(status_code=201)):
+        for owner in (None, "user-b"):
+            monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token, o=owner: o)
+            for i in range(push_tokens.REOWN_LIMIT * 2):
+                ok, _ = push_tokens.register_token(CFG, "jwt", user_id="user-b", expo_push_token=f"ExponentPushToken[t{i}]")
+                assert ok
+
+
+def test_reassignment_limit_window_expires():
+    assert all(push_tokens._reown_allowed("c", now=100.0) for _ in range(push_tokens.REOWN_LIMIT))
+    assert not push_tokens._reown_allowed("c", now=101.0)
+    assert push_tokens._reown_allowed("c", now=100.0 + push_tokens.REOWN_WINDOW_SECONDS + 1)
+
+
+def test_current_owner_lookup_fails_open():
+    with patch("requests.get", side_effect=Exception("down")):
+        assert _REAL_CURRENT_OWNER(CFG, "svc", TOKEN) is None
+    with patch("requests.get", return_value=Mock(status_code=200, json=lambda: [{"user_id": "user-a"}])) as get:
+        assert _REAL_CURRENT_OWNER(CFG, "svc", TOKEN) == "user-a"
+    assert "expo_push_token=eq." in get.call_args.args[0]

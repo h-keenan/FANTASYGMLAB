@@ -1474,7 +1474,9 @@ def test_billing_checkout_surfaces_a_configuration_error_cleanly(monkeypatch):
         )
 
     assert response.status_code == 503
-    assert "Front Office annual price is not configured." in response.json()["error"]
+    # Generic message only: the configuration detail is logged server-side, never returned.
+    assert "price is not configured" not in response.text
+    assert "temporarily unavailable" in response.json()["error"]
 
 
 def test_billing_portal_requires_auth(monkeypatch):
@@ -17569,3 +17571,46 @@ def test_matchup_player_identity_fields_carry_position_rank():
     plain = svc._matchup_player_identity_fields(pd.Series({**base, "position_rank": 9}), "score")
     assert plain["position_rank"] == 9
     assert svc._matchup_player_identity_fields(pd.Series(base), "score")["position_rank"] is None
+
+
+def test_external_api_key_non_ascii_bearer_is_401_not_500(monkeypatch):
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from services import mobile_api_service
+
+    monkeypatch.setenv("FANTASYDESK_EXTERNAL_API_KEY", "the-real-secret-key")
+    client = TestClient(mobile_api_service.app, raise_server_exceptions=False)
+    response = client.get(
+        "/v1/external/players/9001/projections",
+        params={"week": 7, "season": 2026},
+        headers={"Authorization": "Bearer caf\u00e9-\u2603".encode("utf-8")},
+    )
+    assert response.status_code == 401
+
+
+def test_billing_configuration_error_does_not_leak_its_message():
+    import inspect
+    from services import mobile_api_service
+
+    source = inspect.getsource(mobile_api_service)
+    assert "BillingConfigurationError as exc" not in source
+    assert source.count('detail="Invalid request parameters."') >= 4
+
+
+def test_external_value_error_returns_generic_422(monkeypatch):
+    pytest.importorskip("httpx")
+    from fastapi.testclient import TestClient
+    from services import mobile_api_service
+
+    monkeypatch.setenv("FANTASYDESK_EXTERNAL_API_KEY", "k")
+    client = TestClient(mobile_api_service.app)
+    with patch(
+        "modules.weekly_box_scores.build_player_week_result", side_effect=ValueError("secret internal detail /srv/x")
+    ):
+        response = client.get(
+            "/v1/external/players/9001/week-result",
+            params={"week": 7, "season": 2026},
+            headers={"Authorization": "Bearer k"},
+        )
+    assert response.status_code == 422
+    assert "secret internal detail" not in response.text

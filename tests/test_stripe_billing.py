@@ -12,6 +12,13 @@ from modules import stripe_webhook
 from services import stripe_webhook_service
 
 
+def _fake_request(payload: bytes):
+    async def _stream():
+        yield payload
+
+    return SimpleNamespace(headers={}, stream=_stream)
+
+
 class _DurableSupabaseStub:
     """Minimal stateful model of the PostgREST conditional PATCH contract."""
 
@@ -904,7 +911,7 @@ class TestStripeBilling(unittest.TestCase):
     def test_webhook_endpoint_rejects_missing_signature(self):
         import asyncio
 
-        request = SimpleNamespace(body=AsyncMock(return_value=b"{}"))
+        request = _fake_request(b"{}")
 
         with self.assertRaises(Exception) as ctx:
             asyncio.run(stripe_webhook_service.stripe_webhook_endpoint(request, stripe_signature=None))
@@ -914,7 +921,7 @@ class TestStripeBilling(unittest.TestCase):
     def test_webhook_endpoint_processes_verified_event(self):
         import asyncio
 
-        request = SimpleNamespace(body=AsyncMock(return_value=b"{}"))
+        request = _fake_request(b"{}")
         with (
             patch.object(stripe_webhook_service.stripe_billing, "load_stripe_config", return_value=stripe_billing.StripeBillingConfig(secret_key="sk_test_123", webhook_secret="whsec_123")),
             patch.object(stripe_webhook_service.stripe_webhook, "load_supabase_webhook_config", return_value=stripe_webhook.SupabaseWebhookConfig(url="https://example.supabase.co", service_role_key="service-key")),
