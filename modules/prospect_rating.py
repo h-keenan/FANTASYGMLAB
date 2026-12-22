@@ -24,6 +24,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Mapping, Optional
 
+from modules.coerce import float_nan_to_none as _num
+
 FORMULA_VERSION = 1
 LABEL = "Projected"
 
@@ -41,14 +43,6 @@ DRAFTED_WEIGHTS = {"draft_capital": 0.80, "production": 0.10, "efficiency": 0.05
 _STAR_SCORE = {5: 100.0, 4: 80.0, 3: 55.0, 2: 30.0, 1: 15.0}
 _CLASS_YEAR_SCORE = {1: 90.0, 2: 90.0, 3: 75.0, 4: 55.0}
 _LAST_PICK = 260
-
-
-def _num(value: Any) -> Optional[float]:
-    try:
-        out = float(value)
-    except (TypeError, ValueError):
-        return None
-    return out if out == out else None
 
 
 def _clamp(value: float) -> float:
