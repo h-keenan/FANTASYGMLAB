@@ -112,6 +112,18 @@ describe("OnboardingCards", () => {
     expect(screen.getByTestId("connect-mode-tabs")).toBeInTheDocument();
     expect(screen.getByText("REAL FORM")).toBeInTheDocument();
     expect(calls().find((c) => c.action === "path_selected")).toMatchObject({ experience: "expert" });
+    // People with no league get an explicit way in.
+    expect(screen.getByTestId("onboarding-connect-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
+  });
+
+  it("merges the three how-fantasy-works ideas into one card that also offers the practice season", () => {
+    render(<OnboardingCards onDone={vi.fn()} />);
+    chooseNew();
+    next();
+    next();
+    expect(heading()).toBe(ONBOARDING_CARDS.how.title);
+    expect(screen.getByTestId("onboarding-how").children).toHaveLength(3);
+    expect(screen.getByTestId("onboarding-how-practice")).toHaveAttribute("href", "/gm-game?quickstart=1");
   });
 
   it("league path without a slot finishes through a Connect my league button", () => {

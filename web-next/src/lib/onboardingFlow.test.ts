@@ -16,7 +16,6 @@ import {
   SKIP_LABEL,
   bucketForPath,
   continueWithTeamLabel,
-  eyebrowFor,
   featureAnchor,
   findTeam,
   levelForPath,
@@ -47,7 +46,7 @@ describe("onboardingFlow (shared by web and mobile)", () => {
       expect(JSON.stringify(card)).not.toContain("—");
     }
     expect(SKIP_LABEL).toBe("Skip");
-    expect(eyebrowFor("how_points")).toBe("How fantasy works · 2 of 3");
+    expect(NEW_PATH_STEPS.filter((k) => k === "how")).toHaveLength(1);
   });
 
   it("lists the 32 NFL teams from the server vocabulary (modules/nfl_teams.py)", () => {

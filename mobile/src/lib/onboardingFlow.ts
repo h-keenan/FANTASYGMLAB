@@ -17,9 +17,7 @@ export type OnboardingStepKey =
   | "level"
   | "team"
   | "roles"
-  | "how_picks"
-  | "how_points"
-  | "how_friends"
+  | "how"
   | "practice"
   | "real"
   | "connect";
@@ -28,9 +26,7 @@ export const NEW_PATH_STEPS: readonly OnboardingStepKey[] = [
   "level",
   "team",
   "roles",
-  "how_picks",
-  "how_points",
-  "how_friends",
+  "how",
   "practice",
   "real",
 ];
@@ -68,27 +64,17 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   team: {
     eyebrow: "Step 1",
     title: "Pick a team you like",
-    body: "We will use them to show you how fantasy works.",
+    body: "A place to start. We use them as the example on the next card.",
   },
   roles: {
     eyebrow: "Meet your players",
     title: "Every team has the same roles",
     body: "Here are the positions you will pick.",
   },
-  how_picks: {
+  how: {
     eyebrow: "How fantasy works",
-    title: "You pick real players",
-    body: "You build your own team from players across the league. Your favorite team is just a place to start.",
-  },
-  how_points: {
-    eyebrow: "How fantasy works",
-    title: "Their real games score points",
-    body: "Yards and touchdowns turn into your points.",
-  },
-  how_friends: {
-    eyebrow: "How fantasy works",
-    title: "You compete with friends",
-    body: "Whoever scores more that week wins.",
+    title: "How fantasy works",
+    body: "Three ideas are all you need to start.",
   },
   practice: {
     eyebrow: "Practice season",
@@ -115,7 +101,12 @@ export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body
   { path: "league", title: "I play in a league", body: "Connect your league from any platform, or look at a sample.", icon: "people" },
 ];
 
-export const HOW_STEP_KEYS: readonly OnboardingStepKey[] = ["how_picks", "how_points", "how_friends"];
+/** The one "How fantasy works" card: three numbered ideas in one list (replaces three near-identical cards). */
+export const HOW_POINTS: readonly { title: string; body: string }[] = [
+  { title: "You pick real players", body: "You build your own team from players across the league. Your favorite team is just a place to start." },
+  { title: "Their real games score points", body: "Yards and touchdowns turn into your points." },
+  { title: "You compete with friends", body: "Whoever scores more that week wins." },
+];
 
 export const ROLES: readonly { tag: string; title: string; body: string }[] = [
   { tag: "QB", title: "Quarterback", body: "Throws the ball. Usually scores the most points." },
@@ -176,6 +167,13 @@ export const BACK_LABEL = "Back";
 export const NEXT_LABEL = "Next";
 export const FINISH_LABEL = "Finish";
 export const PRACTICE_CTA = "Start practice season";
+/** The Fantasy Sim game card button (landing section and practice card). */
+export const PLAY_LABEL = "Play";
+export const SIM_LABEL = "Fantasy Sim";
+/** Landing hero button: opens the short quiz first, so it must not promise an account form. */
+export const GET_STARTED_LABEL = "Get started free";
+/** Row for people with no league (connect card, how card). Goes to PRACTICE_WEB_PATH / PRACTICE_APP_URL. */
+export const NO_LEAGUE_PRACTICE_LABEL = "No league yet? Try a practice season";
 export const CONNECT_CTA = "Connect my league";
 export const SPORT_ACTIVE = "Football";
 export const SPORT_SOON = "More sports soon";
@@ -243,13 +241,6 @@ export function continueWithTeamLabel(code: string | null | undefined): string {
 export function rolesBody(code: string | null | undefined): string {
   const team = findTeam(code);
   return team ? `Here are the positions you will pick, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
-}
-
-/** "How fantasy works · 1 of 3" for the three teaching cards, else just the card's own eyebrow. */
-export function eyebrowFor(key: OnboardingStepKey): string {
-  const at = HOW_STEP_KEYS.indexOf(key);
-  const base = ONBOARDING_CARDS[key].eyebrow;
-  return at < 0 ? base : `${base} · ${at + 1} of ${HOW_STEP_KEYS.length}`;
 }
 
 /** The one sentence-case anchor line beside Skip: "Step 2 of 8" (replaces the caps eyebrow). */

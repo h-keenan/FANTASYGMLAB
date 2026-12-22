@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { LandingCreateLink } from "@/components/LandingCreateLink";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
@@ -11,6 +12,7 @@ import {
   LANDING_STEPS,
   LANDING_TERMS,
 } from "@/lib/landingContent";
+import { PLAY_LABEL, SIM_LABEL } from "@/lib/onboardingFlow";
 import { SIM_QUICKSTART_PATH } from "@/lib/connectFlow";
 import { SAMPLE_ROUTE } from "@/lib/sampleLeague";
 
@@ -106,25 +108,35 @@ export function LandingNewToFantasy() {
 export function LandingSim() {
   return (
     <section aria-labelledby="lv2-sim-h" className="lv2-sec">
-      <div className="lv2-eyebrow">Fantasy Sim</div>
-      <h2 id="lv2-sim-h" className="lv2-h2">
+      <div className="lv2-eyebrow">{SIM_LABEL}</div>
+      <h2 id="lv2-sim-h" className="lv2-h2 lv2-h2--icon">
+        <span className="lv2-sim-glyph" aria-hidden="true">
+          <NavDestinationGlyph name="fantasySim" size={28} />
+        </span>
         Practice season. Your first one is free.
       </h2>
-      <p className="lv2-lede lv2-lede--sec">
-        Draft a team, run your lineup, make trades and play every week to a final grade. A safe way to learn before you play for real.
-      </p>
-      <LandingSimCarousel />
-      <div className="lv2-chips">
-        <span className="lv2-chip lv2-chip--gold">1 free season</span>
-        <span className="lv2-chip">Draft, every week, playoffs, final grade</span>
-        <span className="lv2-chip">Pro adds more seasons and dynasty</span>
+      <div className="onboarding-glass lv2-game" data-testid="landing-sim-card">
+        <div className="lv2-game-head">
+          <span className="lv2-game-label">
+            <NavDestinationGlyph name="fantasySim" size={20} /> {SIM_LABEL}
+          </span>
+          <span className="lv2-chip lv2-chip--gold">1 free season</span>
+        </div>
+        <p className="lv2-lede lv2-lede--sec">
+          Draft a team, run your lineup, make trades and play every week to a final grade. A safe way to learn before you play for real.
+        </p>
+        <LandingSimCarousel />
+        <div className="lv2-chips">
+          <span className="lv2-chip">Draft, every week, playoffs, final grade</span>
+          <span className="lv2-chip">Pro adds more seasons and dynasty</span>
+        </div>
+        <div className="lv2-cta-row">
+          <Link href={SIM_QUICKSTART_PATH} className="lv2-btn lv2-btn-primary" data-testid="practice-season-link">
+            {PLAY_LABEL}
+          </Link>
+        </div>
+        <p className="lv2-fine">Fantasy Sim uses generated players, not real NFL players.</p>
       </div>
-      <div className="lv2-cta-row">
-        <Link href={SIM_QUICKSTART_PATH} className="lv2-btn lv2-btn-primary" data-testid="practice-season-link">
-          Start a practice season
-        </Link>
-      </div>
-      <p className="lv2-fine">Fantasy Sim uses generated players, not real NFL players.</p>
     </section>
   );
 }
