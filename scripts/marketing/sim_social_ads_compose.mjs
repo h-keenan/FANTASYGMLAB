@@ -12,6 +12,10 @@ const dataUri = (file) => `data:image/png;base64,${fs.readFileSync(file).toStrin
 export function creativeHtml(scene, kind, shot, logo) {
   const feed = kind === "feed";
   const phone = feed ? { w: 500, top: 70, left: 540 } : { w: 640, top: 820, left: 220 };
+  // A scene captured in a shorter viewport (shotH) gets a shorter phone, centred in the free space.
+  const shotH = scene.shotH || 844;
+  const phoneH = (phone.w - 28) * (shotH / 390) + 28;
+  if (scene.shotH) phone.top = feed ? Math.round((1080 - phoneH) / 2) : Math.round(820 + (1920 - 820 - phoneH) / 2 - 40);
   const head = scene.headline.map((l) => `<span>${l}</span>`).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><style>
   :root{--bg:#04070d;--cyan:#22d3ee;--ink:#f5f8fc;--muted:#9fb0c6}
@@ -31,7 +35,7 @@ export function creativeHtml(scene, kind, shot, logo) {
   p.sub{margin-top:${feed ? 26 : 30}px;font-size:${feed ? 30 : 36}px;line-height:1.3;color:var(--muted);font-weight:500;${feed ? "" : "max-width:820px;margin-left:auto;margin-right:auto"}}
   .phone{position:absolute;left:${phone.left}px;top:${phone.top}px;width:${phone.w}px;padding:14px;border-radius:${phone.w * 0.13}px;
     background:linear-gradient(145deg,#3a4458,#10141c 40%,#2a3344);box-shadow:0 0 0 2px #05070b,0 50px 120px rgba(0,0,0,.65),0 0 160px rgba(34,211,238,.18)}
-  .screen{position:relative;width:100%;aspect-ratio:390/844;border-radius:${phone.w * 0.105}px;overflow:hidden;background:#000}
+  .screen{position:relative;width:100%;aspect-ratio:390/${shotH};border-radius:${phone.w * 0.105}px;overflow:hidden;background:#000}
   .screen img{display:block;width:100%;height:100%}
   .notch{position:absolute;top:14px;left:50%;transform:translateX(-50%);width:${phone.w * 0.27}px;height:${phone.w * 0.07}px;border-radius:99px;background:#000}
   </style></head><body>

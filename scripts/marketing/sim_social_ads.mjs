@@ -48,15 +48,15 @@ function chromePath() {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const session = { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 99999, expires_at: Math.floor(Date.now() / 1000) + 99999, user: { id: "u1", aud: "authenticated", role: "authenticated", email: "demo@example.com", app_metadata: {}, user_metadata: {}, created_at: "2026-01-01T00:00:00Z" } };
 
+// (No depth-chart entry: the collapsed Story summary lists latest line, depth moves and injuries and would truncate with "...".)
 // A fictional season story for the player card (GET /players/{id}/history `story`, see SimStoryEntry in web-next/src/lib/simGame.ts).
 const STORY = [
   { kind: "drafted", season: 1, year: 2026, season_label: "Season 1", week: 0, text: "Drafted in round 3 (pick 31) by Dynasty Dogs.", tone: "neutral" },
-  { kind: "depth", season: 1, year: 2026, season_label: "Season 1", week: 4, text: "Moved up to WR1 after an injury ahead of him.", tone: "good" },
   { kind: "traded", season: 1, year: 2026, season_label: "Season 1", week: 6, text: "Traded to Zach's Squad for Ace Receiver.", tone: "neutral" },
-  { kind: "season", season: 1, year: 2026, season_label: "Season 1", week: 99, text: "WR1 for 8 games: 121.4 points, 15.2 a game (WR9).", tone: "good", games: 8, points: 121.4, ppg: 15.2, pos_rank: 9 },
+  { kind: "season", season: 1, year: 2026, season_label: "Season 1", week: 99, text: "WR1: 121.4 points in 8 games.", tone: "good", games: 8, points: 121.4, ppg: 15.2, pos_rank: 9 },
   { kind: "injury", season: 2, year: 2027, season_label: "Season 2", week: 5, text: "Hamstring strain, out 2 weeks.", tone: "bad" },
   { kind: "started", season: 2, year: 2027, season_label: "Season 2", week: 7, text: "Back in the lineup and scored 24.6.", tone: "good" },
-  { kind: "season", season: 2, year: 2027, season_label: "Season 2", week: 99, text: "WR1 for 3 games so far: 52.9 points, 17.6 a game.", tone: "good", games: 3, points: 52.9, ppg: 17.6, pos_rank: 4 },
+  { kind: "season", season: 2, year: 2027, season_label: "Season 2", week: 99, text: "WR1: 17.6 a game.", tone: "good", games: 3, points: 52.9, ppg: 17.6, pos_rank: 4 },
 ];
 
 const FRANCHISE = "Capitol Kings";
@@ -71,12 +71,16 @@ function fixup(node, opts) {
   if (node.team_id === "3" && typeof node.wins === "number" && typeof node.losses === "number") {
     if (opts.status === "complete") { node.wins = 11; node.losses = 3; } else { node.wins = 3; node.losses = 1; }
   }
+  // The matchup card carries its own copy of "you" without a team id; keep it on the same record as the header.
+  if (node.you_record && typeof node.you_record.wins === "number") {
+    if (opts.status === "complete") { node.you_record.wins = 11; node.you_record.losses = 3; } else { node.you_record.wins = 3; node.you_record.losses = 1; }
+  }
   for (const v of Object.values(node)) fixup(v, opts);
 }
 
-async function openGame(browser, mockOpts, fn) {
+async function openGame(browser, mockOpts, fn, height = 844) {
   const mock = createMock(mockOpts);
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, reducedMotion: "reduce", colorScheme: "dark" });
+  const ctx = await browser.newContext({ viewport: { width: 390, height }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, reducedMotion: "reduce", colorScheme: "dark" });
   await ctx.addInitScript(([s]) => {
     try { localStorage.setItem("fgl:theme-mode", "dark"); localStorage.setItem("sb-dummy-auth-token", JSON.stringify(s)); localStorage.setItem("fgl:onboarding-complete", "1"); } catch (e) {}
   }, [session]);
@@ -122,7 +126,13 @@ export const SCENES = [
   {
     id: "draft", headline: ["Draft like", "a GM."], sub: "Best available, your needs and every pick, live.",
     mock: { status: "drafting", pickStart: 14 },
-    steps: async () => {},
+    // The "Just drafted" carousel always clips its second card at the phone edge, so start the frame at Your roster.
+    steps: async (page) => {
+      await page.evaluate(() => {
+        const el = [...document.querySelectorAll("*")].find((e) => e.children.length === 0 && /^your roster$/i.test((e.textContent || "").trim()));
+        if (el) window.scrollTo(0, el.getBoundingClientRect().top + scrollY - 66);
+      });
+    },
   },
   {
     id: "week", headline: ["Every week", "is a story."], sub: "Live matchups, projections and a win chance.",
@@ -130,7 +140,7 @@ export const SCENES = [
     steps: async () => {},
   },
   {
-    id: "trade", headline: ["Win the", "trade."], sub: "Every offer gets an honest verdict.",
+    id: "trade", shotH: 470, headline: ["Win the", "trade."], sub: "Every offer gets an honest verdict.",
     mock: { status: "in_season", week: 4, pro: true },
     steps: async (page) => {
       await tab(page, "Trades"); await tab(page, "Make an offer");
@@ -143,12 +153,17 @@ export const SCENES = [
       await click(page.getByLabel("Add Devin Carter", { exact: true }));
       await apply();
       await page.getByTestId("trade-verdict").waitFor({ timeout: 8000 });
-      // Put the offer (send / receive / verdict) at the top of the frame.
-      await page.evaluate(() => window.scrollTo(0, Math.max(0, [...document.querySelectorAll("*")].find((e) => /^You send/i.test(e.textContent || "") && e.children.length < 4)?.getBoundingClientRect().top + scrollY - 190)));
+      // The partner card above carries red NEEDS tags. Start the frame at "Change partner" (the sticky header hides the tags
+      // row just above it); the short viewport (shotH) crops the empty page below the offer.
+      await page.evaluate(() => { const d = document.createElement("div"); d.style.height = "900px"; document.body.appendChild(d); });
+      await page.evaluate(() => {
+        const b = [...document.querySelectorAll("button")].find((x) => /^change partner$/i.test((x.textContent || "").trim()));
+        if (b) window.scrollTo(0, b.getBoundingClientRect().top + scrollY - 66);
+      });
     },
   },
   {
-    id: "player", headline: ["Every player", "has a story."], sub: "Season history, depth moves and injuries.",
+    id: "player", headline: ["Every player", "has a story."], sub: "Season history, trades and injuries.",
     mock: { status: "in_season", week: 4, pro: true },
     steps: async (page) => {
       await tab(page, "Team");
@@ -162,18 +177,21 @@ export const SCENES = [
     },
   },
   {
-    id: "team", headline: ["Scout every", "roster."], sub: "Strengths, needs and who to target.",
+    id: "team", headline: ["Scout every", "roster."], sub: "Lineups, ages, byes and projections.",
     mock: { status: "in_season", week: 4, pro: true },
     steps: async (page) => {
       await tab(page, "League"); await tab(page, "Teams");
       await click(page.getByRole("button", { name: /Gridiron Goats.*Open roster/ }));
       await page.getByTestId("team-sheet-name").waitFor({ timeout: 8000 });
+      // Overview shows a red "L" streak and red Need cards; the Roster tab has neither.
+      await click(page.getByRole("tab", { name: "Roster" }));
     },
   },
   {
-    id: "recap", headline: ["Build a", "dynasty."], sub: "Season grade, awards and the decisions that mattered.",
+    id: "recap", headline: ["Build a", "dynasty."], sub: "Season grade, awards and the key calls.",
     mock: { status: "complete", week: 17, pro: true },
-    steps: async () => {},
+    // The Overview module summaries truncate with "..."; the Awards tab does not.
+    steps: async (page) => { await click(page.getByRole("tab", { name: "Awards" })); },
   },
 ];
 
@@ -185,7 +203,7 @@ async function capture(browser) {
       await sleep(1200);
       await page.screenshot({ path: path.join(RAW, `${s.id}.png`) });
       console.log("captured", s.id);
-    });
+    }, s.shotH);
   }
 }
 
