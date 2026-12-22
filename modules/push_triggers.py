@@ -38,6 +38,7 @@ from contextlib import contextmanager
 from modules import injury_status as injury_table
 from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
+from modules import playoff_bracket
 from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
@@ -1221,8 +1222,12 @@ def lineup_lock_push_items(
     players_df: pd.DataFrame,
     games: pd.DataFrame | None,
     now: datetime,
+    bracket_status: str | None = None,
 ) -> list[dict[str, Any]]:
     """Lineup-lock reminders for one league, from real data only.
+
+    A roster the real playoff bracket has eliminated (``modules.playoff_bracket``, "eliminated") has no game left to set a
+    lineup for, so it gets none; an unknown status changes nothing.
 
     Flags (a) a starter carrying an unavailable status (Out/IR/...) whose own
     game kicks off inside LINEUP_LOCK_WINDOW and has not started, and (b) an
@@ -1233,6 +1238,8 @@ def lineup_lock_push_items(
     """
 
     if games is None or not league_calendar.is_in_season(league) or league_calendar.is_best_ball(league):
+        return []
+    if bracket_status == playoff_bracket.ELIMINATED:
         return []
     week = league_calendar.current_league_week(league)
     try:
@@ -1810,6 +1817,9 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                                 players_df=players_df,
                                 games=games_holder["games"],
                                 now=now,
+                                bracket_status=playoff_bracket.roster_bracket_status(
+                                    league_id, my_roster.get("roster_id"), league_payload
+                                )["status"],
                             )
                         )
                     if push_item_allowed(preferences, user_id=user_id, category="waiver_reminder"):

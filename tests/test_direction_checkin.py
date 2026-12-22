@@ -236,3 +236,11 @@ def test_handled_for_league_drops_malformed_records():
 ])
 def test_validate_action(action, key, ok):
     assert (dc.validate_action(action, key) == "") is ok
+
+
+def test_calendar_block_carries_the_real_bracket_status_or_null():
+    from datetime import date
+    league = {"status": "post_season", "season": "2026", "settings": {"leg": 16, "playoff_week_start": 15}}
+    bracket = {"status": "eliminated", "round": 1, "rounds": 3}
+    assert dc.calendar_block(league, None, date(2026, 12, 21), bracket)["playoff_bracket"] == bracket
+    assert dc.calendar_block(league, None, date(2026, 12, 21))["playoff_bracket"] is None

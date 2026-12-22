@@ -1,4 +1,5 @@
 import type { DraftSignalRow } from "./draftSignals";
+import type { PlayoffBracket } from "./playoffBracket";
 import type { WaiverBoard } from "./waiverBoard";
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError, OFFLINE_ERROR_MESSAGE } from "./badDayCopy";
 import { normalizeProspectProfile, type ProspectProfileResponse } from "./prospectProfile";
@@ -1049,6 +1050,8 @@ export interface PlayoffOddsTeam {
   remaining_games: number;
   clinched: boolean;
   eliminated: boolean;
+  /** The league's real playoff bracket status for this team once the playoffs are underway ("unknown" otherwise). */
+  bracket?: PlayoffBracket;
 }
 
 export interface PlayoffOddsResponse {
@@ -2138,6 +2141,8 @@ export interface MatchupWinProbability {
 export interface MatchupResponse {
   /** ISO time of last-known provider data served after a failed refresh; absent on live data. */
   sleeper_data_as_of?: string;
+  /** Where this team stands in the league's real playoff bracket; null on not-ready states, "unknown" when unreadable. */
+  playoff_bracket?: PlayoffBracket | null;
   ok: boolean;
   /** Sleeper's current week (league settings.leg) — null when the league
    * hasn't started one. */

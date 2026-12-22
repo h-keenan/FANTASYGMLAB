@@ -111,6 +111,23 @@ describe("splash detection", () => {
     assert.equal(detectSeasonSplash({ calendar: cal({ week: 15 }), halfwayDue: false, inPlayoffField: true }), "playoffs_start");
     assert.equal(detectSeasonSplash({ calendar: cal({ week: 15 }), halfwayDue: false, inPlayoffField: false }), "regular_season_end");
   });
+  it("the real bracket outranks a seed guessed from the standings", () => {
+    const at = (bracket: SeasonCalendar["bracket"], inField: boolean | null) =>
+      detectSeasonSplash({ calendar: cal({ week: 15, bracket }), halfwayDue: false, inPlayoffField: inField });
+    assert.equal(at("eliminated", true), "regular_season_end");
+    assert.equal(at("consolation", true), "regular_season_end");
+    assert.equal(at("alive", false), "playoffs_start");
+    assert.equal(at("bye", false), "playoffs_start");
+    assert.equal(at("unknown", true), "playoffs_start");
+    assert.equal(at("champion", false), "regular_season_end");
+    assert.equal(at(undefined, false), "regular_season_end");
+    assert.equal(at("alive", null), null);
+  });
+  it("reads the bracket from the server calendar, unknown when absent", () => {
+    assert.equal(seasonCalendar({ season: 2026, playoff_bracket: { status: "eliminated", round: 1, rounds: 3 } })?.bracket, "eliminated");
+    assert.equal(seasonCalendar({ season: 2026 })?.bracket, "unknown");
+    assert.equal(seasonCalendar({ season: 2026, playoff_bracket: null })?.bracket, "unknown");
+  });
   it("only the exact playoff-start week, not the week before or later rounds", () => {
     assert.equal(detectSeasonSplash({ calendar: cal({ week: 14 }), halfwayDue: false, inPlayoffField: true }), null);
     assert.equal(detectSeasonSplash({ calendar: cal({ week: 16 }), halfwayDue: false, inPlayoffField: true }), null);

@@ -530,6 +530,8 @@ def now_weight(
         weight = min(weight, base)  # eliminated: only the posture is left
     weight = round(max(0.0, min(1.0, weight)), 3)
     if weight >= 0.7:
+        if in_playoffs and race <= 0.02:
+            return weight, "eliminated", "Your team is out of the playoffs: your posture sets the weighting."
         if in_playoffs and race > 0.02:
             return weight, "playoffs", "It's the playoffs: this week's points come first."
         if race >= 0.5 and (start is None or week >= start - 5):

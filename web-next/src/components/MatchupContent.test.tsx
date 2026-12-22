@@ -451,7 +451,29 @@ describe("MatchupContent", () => {
     render(<MatchupContent leagueName="My League" matchup={byeWeek} />);
 
     expect(screen.getByText("Week 7")).toBeInTheDocument();
-    expect(screen.getByText(/enjoy the bye/i)).toBeInTheDocument();
+    // No bracket on the payload: never says "bye", never guesses.
+    expect(screen.getByText("You're not paired against anyone this week.")).toBeInTheDocument();
+    expect(screen.queryByText(/bye/i)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ status: "bye", round: 2, rounds: 3 }, "Your seed earned a bye this round. Your first game is round 2."],
+    [{ status: "eliminated", round: 1, rounds: 3 }, "Your team is out of the playoff bracket, so there's no game for it this week."],
+    [{ status: "consolation", round: null, rounds: 3 }, "Your team is out of the playoff bracket, so there's no game for it this week."],
+    [{ status: "champion", round: 3, rounds: 3 }, "Your team won the championship. There's no game left to play."],
+    [{ status: "alive", round: 2, rounds: 3 }, "You're not paired against anyone this week."],
+    [{ status: "unknown", round: null, rounds: null }, "You're not paired against anyone this week."],
+  ] as const)("bye week with bracket %j", (bracket, message) => {
+    const byeWeek: MatchupResponse = {
+      ...PREGAME,
+      my_team: null,
+      opponent: null,
+      comparison: null,
+      reason: "bye_week",
+      playoff_bracket: { ...bracket },
+    };
+    render(<MatchupContent leagueName="My League" matchup={byeWeek} />);
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 
   it("offseason: no current week", () => {

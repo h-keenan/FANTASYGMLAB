@@ -565,6 +565,7 @@ def shared_waiver_adds(
     valued: pd.DataFrame | None = None,
     max_items: int = 6,
     defense_strength: Mapping[str, Any] | None = None,
+    bracket_out: bool = False,
 ) -> pd.DataFrame:
     """THE waiver recommendation source: every screen that names a waiver add
     (Waivers page, Today tile, league glance, push reminder, trade-idea
@@ -607,6 +608,7 @@ def shared_waiver_adds(
         played_ids=played_ids,
         posture=posture,
         defense_strength=defense_strength,
+        bracket_out=bracket_out,
     )
 
 
@@ -775,6 +777,7 @@ def rank_priority_add_candidates(
     played_ids: set[str] | None = None,
     posture: str = "",
     defense_strength: Mapping[str, Any] | None = None,
+    bracket_out: bool = False,
 ) -> pd.DataFrame:
     """Order Priority Adds for THIS roster — not bare dynasty-score tops.
 
@@ -840,7 +843,8 @@ def rank_priority_add_candidates(
     if league is not None:
         try:
             candidates = waiver_context.annotate_schedule(
-                candidates, league, season=sleeper.default_player_stats_season(), defense_strength=defense_strength
+                candidates, league, season=sleeper.default_player_stats_season(), defense_strength=defense_strength,
+                bracket_out=bracket_out,
             )
         except Exception:
             pass

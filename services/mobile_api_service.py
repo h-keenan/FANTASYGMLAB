@@ -253,6 +253,7 @@ from modules import (
     player_value_trend,
     player_state_authority,
     players_refresh_flight,
+    playoff_bracket,
     playoff_simulator,
     premium,
     premium_benefits,
@@ -13693,7 +13694,16 @@ def _direction_checkin_response(
             settings = dict(fetched.get("settings") or {})
         league_settings = (league or {}).get("settings") if isinstance((league or {}).get("settings"), dict) else {}
         handled = direction_checkin.handled_for_league(settings, league_id)
-        calendar = direction_checkin.calendar_block(league, handled, datetime.now(timezone.utc).date())
+        bracket_now: dict[str, Any] | None = None
+        if playoff_bracket.playoffs_started(league):
+            # Only once the playoffs are underway (one extra roster lookup then, none before).
+            try:
+                mine, _why = _resolve_my_roster(user, league_id, profile=_fetch_profile_fields(config, user_id, access_token))
+                if mine is not None:
+                    bracket_now = playoff_bracket.roster_bracket_status(league_id, mine.get("roster_id"), league)
+            except Exception:
+                bracket_now = None
+        calendar = direction_checkin.calendar_block(league, handled, datetime.now(timezone.utc).date(), bracket_now)
         quiet["calendar"] = calendar
         decision = direction_checkin.decide(
             league_status=(league or {}).get("status"),
@@ -15526,6 +15536,7 @@ def get_gm_plan(
         current_week,
         playoff_week_start,
         league_calendar.trade_deadline_week(league) if league_calendar.is_in_season(league) else None,
+        playoff_bracket.roster_bracket_status(league_id, my_roster.get("roster_id"), league)["status"],
     )
 
     declared_team_stance = _fetch_team_stance(config, user_id, access_token, league_id)
@@ -18197,8 +18208,12 @@ def get_league_live_activity(
     return live_activity.build_live_activity_snapshot(_build_matchup(league_id, "Dynasty", user))
 
 
-def _empty_matchup(reason: str, week: int | None = None) -> dict[str, Any]:
+def _empty_matchup(
+    reason: str, week: int | None = None, bracket: dict[str, Any] | None = None
+) -> dict[str, Any]:
     return {
+        # Additive: where this roster stands in the league's real playoff bracket (modules.playoff_bracket).
+        "playoff_bracket": bracket,
         "ok": True,
         "week": week,
         "my_team": None,
@@ -18326,7 +18341,9 @@ def _build_matchup(
         current_week = int(external_state["week"])
         pair = external_matchups.matchup_entries(league_id, int(my_roster_id), external_state)
         if pair is None:
-            return _empty_matchup("bye_week", week=current_week)
+            return _empty_matchup(
+                "bye_week", week=current_week, bracket=playoff_bracket.roster_bracket_status(league_id, my_roster_id, league)
+            )
         my_entry, opponent_entry = pair
     else:
         league_settings = league.get("settings") if isinstance(league.get("settings"), dict) else {}
@@ -18363,7 +18380,9 @@ def _build_matchup(
             else None
         )
         if opponent_entry is None:
-            return _empty_matchup("bye_week", week=current_week)
+            return _empty_matchup(
+                "bye_week", week=current_week, bracket=playoff_bracket.roster_bracket_status(league_id, my_roster_id, league)
+            )
 
     # Same (league_id, lens)-scoped cache /rankings and friends share — see
     # league_value_settings.build_valued_players_frame_cached's docstring.
@@ -18564,6 +18583,7 @@ def _build_matchup(
         "basis": SEASON_VALUE_BASIS,
         "basis_label": SEASON_VALUE_BASIS_LABEL,
         "reason": "",
+        "playoff_bracket": playoff_bracket.roster_bracket_status(league_id, my_roster_id, league),
         # Best ball: Sleeper sets lineups itself, so clients hide the
         # suggested-lineup/start-sit sections (modules.league_calendar).
         "best_ball": league_calendar.is_best_ball(league),
@@ -19006,7 +19026,7 @@ def _waiver_usage_guard(
 
 
 def _waiver_board_opponents(
-    *, league_id: str, lens: str, roster_id: str, current_week: int
+    *, league_id: str, lens: str, roster_id: str, current_week: int, bracket_out: bool = False
 ) -> tuple[list[dict[str, Any]], str, float | None]:
     """The board's playoff-odds slice: (likely opponents, why none, my own odds as 0-1). Read before the cache lookup because it is
     a time-varying input of the board (the shared odds are themselves cached)."""
@@ -19025,6 +19045,9 @@ def _waiver_board_opponents(
             # The team's own odds decide how much of the calendar's pull toward this week applies to it (Best move weighting).
             my_playoff_odds = max(0.0, min(1.0, float(mine["playoff_probability"]) / 100.0))
         opponents, opponents_reason = waiver_board.likely_opponents(odds, roster_id)
+        if bracket_out:
+            # The real bracket says this team is out: its own odds are zero whatever the pre-playoff simulation last said.
+            my_playoff_odds = 0.0
     return opponents, opponents_reason, my_playoff_odds
 
 
@@ -19346,11 +19369,13 @@ def _league_waivers_payload(
     # Today, the league glance, the waiver push and the trade-card guardrail rank
     # through the same function with the same stance, format, need model and
     # has-played gate. The Waivers page passes its richer projection-based model.
+    bracket_status = playoff_bracket.roster_bracket_status(league_id, roster_id, league)
     priority_df = waivers_logic.shared_waiver_adds(
         free_agents,
         roster_df,
         settings,
         score_field,
+        bracket_out=playoff_bracket.is_out(bracket_status["status"]),
         needed_positions=needed_positions,
         needs_model=needs_model,
         played_ids=played_ids,
@@ -19484,7 +19509,8 @@ def _league_waivers_payload(
                 droppable["roster"] = rvc.limits.to_public()
                 try:
                     opponents, opponents_reason, my_playoff_odds = _waiver_board_opponents(
-                        league_id=league_id, lens=lens, roster_id=roster_id, current_week=current_week
+                        league_id=league_id, lens=lens, roster_id=roster_id, current_week=current_week,
+                        bracket_out=playoff_bracket.is_out(bracket_status["status"]),
                     )
                     faab_ctx = dict(
                         score_field=score_field, league_settings=settings, waiver_mode=waiver_mode, market=faab_market,

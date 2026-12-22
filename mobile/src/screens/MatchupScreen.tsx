@@ -86,6 +86,7 @@ import { queryKeys } from '../lib/queryKeys';
 import { dataAgeSeconds, freshnessLabel, nextPollDelayMs } from '../lib/liveScores';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { toUserErrorMessage } from '../lib/errorMessages';
+import { matchupByeMessage } from '../lib/playoffBracket';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -114,7 +115,7 @@ const NOT_READY_MESSAGES: Record<string, string> = {
   no_current_week: "This league hasn't started a week yet.",
   no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
-  bye_week: "You're not paired against anyone this week. Enjoy the bye.",
+  bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
 };
 
@@ -293,7 +294,11 @@ export default function MatchupScreen({ route, navigation }: Props) {
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState
           icon="calendar-outline"
-          title={NOT_READY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet."}
+          title={
+            reason === 'bye_week'
+              ? matchupByeMessage(matchup?.playoff_bracket)
+              : (NOT_READY_MESSAGES[reason] ?? "Couldn't build this week's matchup for this league yet.")
+          }
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
           onPressAction={onNext}

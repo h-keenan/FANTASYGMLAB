@@ -12966,6 +12966,37 @@ def test_matchup_reports_bye_week_when_roster_is_unpaired(monkeypatch):
     assert body["my_team"] is None
 
 
+def test_matchup_bye_carries_the_real_bracket_status_additively(monkeypatch):
+    client = _client(monkeypatch)
+    seen = {}
+
+    def fake_status(league_id, roster_id, league):
+        seen["args"] = (league_id, str(roster_id))
+        return {"status": "eliminated", "round": 1, "rounds": 3}
+
+    monkeypatch.setattr("modules.playoff_bracket.roster_bracket_status", fake_status)
+    with _matchup_world([{"roster_id": 1, "matchup_id": None}, {"roster_id": 2, "matchup_id": 4}]):
+        body = client.get("/v1/leagues/abc/matchup", headers={"Authorization": "Bearer good-token"}).json()
+
+    assert body["reason"] == "bye_week"
+    assert body["playoff_bracket"] == {"status": "eliminated", "round": 1, "rounds": 3}
+    assert seen["args"] == ("abc", "1")
+
+
+def test_matchup_bye_without_a_readable_bracket_says_unknown_never_a_guess(monkeypatch):
+    client = _client(monkeypatch)
+    with _matchup_world([{"roster_id": 1, "matchup_id": None}, {"roster_id": 2, "matchup_id": 4}]):
+        body = client.get("/v1/leagues/abc/matchup", headers={"Authorization": "Bearer good-token"}).json()
+    assert body["reason"] == "bye_week"
+    assert body["playoff_bracket"]["status"] == "unknown"
+
+
+def test_matchup_not_ready_states_keep_the_bracket_key_null():
+    from services import mobile_api_service as svc
+
+    assert svc._empty_matchup("no_matchup_data", week=3)["playoff_bracket"] is None
+
+
 def test_matchup_reports_missing_week_when_league_has_no_leg(monkeypatch):
     client = _client(monkeypatch)
     league = {**_MATCHUP_LEAGUE, "settings": {"type": 2}}

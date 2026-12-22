@@ -11,6 +11,7 @@
 
 import { notReadyReasonMessage } from "./notReadyMessages";
 import { PLAIN_COPY } from "./experienceCopy";
+import { matchupByeMessage } from "./playoffBracket";
 import type {
   MatchupPositionEdge,
   MatchupRealStarter,
@@ -40,7 +41,7 @@ const MATCHUP_REASON_MESSAGES: Record<string, string> = {
   no_current_week: "This league hasn't started a week yet.",
   no_matchup_data: "Sleeper doesn't have matchups posted for this week yet.",
   roster_not_in_matchups: "Your roster isn't in this week's matchup list.",
-  bye_week: "You're not paired against anyone this week. Enjoy the bye.",
+  bye_week: "You're not paired against anyone this week.",
   opponent_roster_missing: "Couldn't load your opponent's roster right now. Try again in a bit.",
 };
 
@@ -49,7 +50,9 @@ const DEFAULT_MATCHUP_MESSAGE = "Couldn't build this week's matchup for this lea
 /** `no_sleeper_username_linked` / `sleeper_user_not_found` / `no_player_data`
  * still resolve through the shared classification (same copy every other
  * page already uses for those three) — only the reasons above diverge. */
-export function matchupReasonMessage(reason: string): string {
+export function matchupReasonMessage(reason: string, playoffBracket?: unknown): string {
+  // "Bye" is only said when the league's real playoff bracket says bye (lib/playoffBracket).
+  if (reason === "bye_week") return matchupByeMessage(playoffBracket);
   const specific = MATCHUP_REASON_MESSAGES[reason];
   if (specific) return specific;
   const shared = notReadyReasonMessage(reason, {

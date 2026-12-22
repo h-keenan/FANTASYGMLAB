@@ -919,7 +919,7 @@ export function MatchupContent({
       <main className="page-shell">
         <MatchupHeader week={matchup.week} live={false} leagueName={leagueName} />
         <EmptyState
-          title={matchupReasonMessage(matchup.reason)}
+          title={matchupReasonMessage(matchup.reason, matchup.playoff_bracket)}
           subtitle={next.subtitle}
           actionLabel={matchupActionLabel(next.action)}
           onAction={onNext}

@@ -110,6 +110,25 @@ describe("splash detection", () => {
     expect(detectSeasonSplash({ calendar: cal({ week: 15 }), halfwayDue: false, inPlayoffField: true })).toBe("playoffs_start");
     expect(detectSeasonSplash({ calendar: cal({ week: 15 }), halfwayDue: false, inPlayoffField: false })).toBe("regular_season_end");
   });
+  it("the real bracket outranks a seed guessed from the standings", () => {
+    const at = (bracket: SeasonCalendar["bracket"], inField: boolean | null) =>
+      detectSeasonSplash({ calendar: cal({ week: 15, bracket }), halfwayDue: false, inPlayoffField: inField });
+    // Standings say in the field, bracket says out (or the reverse): the bracket wins.
+    expect(at("eliminated", true)).toBe("regular_season_end");
+    expect(at("consolation", true)).toBe("regular_season_end");
+    expect(at("alive", false)).toBe("playoffs_start");
+    expect(at("bye", false)).toBe("playoffs_start");
+    // Unknown or champion: the standings answer stands, and without standings nothing is guessed.
+    expect(at("unknown", true)).toBe("playoffs_start");
+    expect(at("champion", false)).toBe("regular_season_end");
+    expect(at(undefined, false)).toBe("regular_season_end");
+    expect(at("alive", null)).toBeNull();
+  });
+  it("reads the bracket from the server calendar, unknown when absent", () => {
+    expect(seasonCalendar({ season: 2026, playoff_bracket: { status: "eliminated", round: 1, rounds: 3 } })?.bracket).toBe("eliminated");
+    expect(seasonCalendar({ season: 2026 })?.bracket).toBe("unknown");
+    expect(seasonCalendar({ season: 2026, playoff_bracket: null })?.bracket).toBe("unknown");
+  });
   it("only the exact playoff-start week, not the week before or later rounds", () => {
     expect(detectSeasonSplash({ calendar: cal({ week: 14 }), halfwayDue: false, inPlayoffField: true })).toBeNull();
     expect(detectSeasonSplash({ calendar: cal({ week: 16 }), halfwayDue: false, inPlayoffField: true })).toBeNull();
