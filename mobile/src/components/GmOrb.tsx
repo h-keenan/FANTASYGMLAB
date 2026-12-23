@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { DeviceEventEmitter } from 'react-native';
 import PressableScale from './PressableScale';
@@ -596,10 +597,9 @@ export default function GmOrb() {
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    supabase
-      .from('saved_leagues')
-      .select('id, league_id, league_name')
-      .then(({ data }) => {
+    readSavedLeagues((withArchivedAt) =>
+      supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)),
+    ).then(({ data }) => {
         // Straight from Supabase, so authorizedRequest's showcase masking
         // never sees these — mask the league switcher's names here too.
         if (!cancelled && data) setSavedLeagues(maskShowcaseFields(data as SavedLeagueRow[]));

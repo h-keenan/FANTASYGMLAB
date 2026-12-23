@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/Button";
@@ -29,7 +30,9 @@ export function SavedLeaguesSection() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.resolve(supabase.from("saved_leagues").select("league_id, league_name").order("is_default", { ascending: false }))
+    readSavedLeagues<SavedLeague>((withArchivedAt) =>
+      Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt)).order("is_default", { ascending: false })),
+    )
       .then(({ data, error: readError }) => {
         if (cancelled) return;
         if (readError || !data) {

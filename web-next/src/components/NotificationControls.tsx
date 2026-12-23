@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useCallback, useEffect, useState } from "react";
 
 import { Select } from "@/components/Input";
@@ -63,7 +64,9 @@ export function NotificationControls() {
         if (!cancelled && result.ok) setData(result);
       })
       .catch(() => {});
-    Promise.resolve(supabase.from("saved_leagues").select("league_id, league_name").order("is_default", { ascending: false }))
+    readSavedLeagues<SavedLeague>((withArchivedAt) =>
+      Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt)).order("is_default", { ascending: false })),
+    )
       .then(({ data: rows }) => {
         if (!cancelled && rows) setLeagues(rows as SavedLeague[]);
       })

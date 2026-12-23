@@ -33,6 +33,7 @@ export default function Button({
   size = 'md',
   style,
   haptic,
+  accessibilityLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -50,6 +51,8 @@ export default function Button({
   style?: StyleProp<ViewStyle>;
   /** Override the press haptic. Default: a light impact on primary actions (primary, premium, danger, accented secondary), none on quiet variants; use 'success' for a claim / save. */
   haptic?: HapticIntent | false;
+  /** Screen-reader name when the visible label alone is ambiguous ("Restore" on every row of a list). */
+  accessibilityLabel?: string;
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -76,6 +79,7 @@ export default function Button({
   const button = (
     <PressableScale
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       style={[
         styles.base,
         size === 'sm' && styles.baseSm,

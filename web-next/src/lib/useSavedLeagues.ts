@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { shareSavedLeaguesRead } from "@/lib/savedLeaguesShare";
 import { maskSavedLeagueRows } from "@/lib/privacy";
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 
 export interface SavedLeagueRow {
   league_id: string;
@@ -16,7 +17,9 @@ export type SavedLeaguesStatus = "idle" | "loading" | "ready" | "error";
 type RawRows = SavedLeagueRow[];
 
 const fetchRows = (): Promise<RawRows> =>
-  Promise.resolve(supabase.from("saved_leagues").select("league_id, league_name")).then(({ data, error }) => {
+  readSavedLeagues<SavedLeagueRow>((withArchivedAt) =>
+    Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
+  ).then(({ data, error }) => {
     if (error) throw error;
     return (data ?? []) as RawRows;
   });

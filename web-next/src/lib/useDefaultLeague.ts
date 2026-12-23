@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
@@ -25,10 +26,9 @@ export function useDefaultLeague(): DefaultLeague | null {
   const [state, setState] = useState<DefaultLeague | null>(null);
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from("saved_leagues")
-      .select("league_id, league_name")
-      .then(async ({ data, error }) => {
+    readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+      Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
+    ).then(async ({ data, error }) => {
         if (cancelled || error) return;
         const rows = maskSavedLeagueRows((data ?? []) as Array<{ league_id: string; league_name: string | null }>);
         const nameOf = (row: { league_id: string; league_name: string | null }) => row.league_name || row.league_id;

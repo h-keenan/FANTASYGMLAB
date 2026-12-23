@@ -193,6 +193,49 @@ def fetch_push_recipients(config: PushTriggerConfig) -> dict[str, list[str]]:
     return push_tokens.owned_recipients(rows if isinstance(rows, list) else [])
 
 
+def fetch_archived_league_ids(config: PushTriggerConfig, user_ids: list[str]) -> dict[str, set[str]]:
+    """user_id -> league ids that account has ARCHIVED (service-role).
+
+    The push loop walks the live provider league list, not saved_leagues, so
+    an archived league has to be skipped explicitly. Filters on archived_at
+    only (never a mute override), so the user's own notification prefs survive
+    a restore. Any failure, including the column not existing yet, returns {}:
+    alerts keep flowing exactly as before the feature.
+    """
+
+    ids = [uid for uid in (_safe_text(u) for u in user_ids) if uid]
+    if not config.configured or not ids:
+        return {}
+    try:
+        response = requests.get(
+            f"{config.url}/rest/v1/saved_leagues",
+            headers=_headers(config),
+            params={
+                "select": "user_id,league_id",
+                "archived_at": "not.is.null",
+                "user_id": f"in.({','.join(ids)})",
+            },
+            timeout=15,
+        )
+    except Exception:
+        return {}
+    if response.status_code >= 400:
+        return {}
+    try:
+        rows = response.json()
+    except Exception:
+        return {}
+    archived: dict[str, set[str]] = {}
+    for row in rows if isinstance(rows, list) else []:
+        if not isinstance(row, Mapping):
+            continue
+        user_id = _safe_text(row.get("user_id"))
+        league_id = _safe_text(row.get("league_id"))
+        if user_id and league_id:
+            archived.setdefault(user_id, set()).add(league_id)
+    return archived
+
+
 def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> dict[str, str]:
     """user_id -> linked sleeper_username, for the given ids (service-role)."""
 
@@ -1657,6 +1700,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         return stats
 
     usernames = fetch_sleeper_usernames(config, list(recipients.keys()))
+    archived_leagues = fetch_archived_league_ids(config, list(recipients.keys()))
     fetched_settings = fetch_push_settings(config, list(recipients.keys()))
     if fetched_settings is None:
         # Fail closed: without readable opt-outs, send nothing this run.
@@ -1728,6 +1772,10 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         for league in leagues:
             league_id = _safe_text(league.get("league_id"))
             if not league_id:
+                continue
+            # An archived league is paused entirely (until restored), by
+            # archived_at, never by rewriting the user's own mute prefs.
+            if league_id in archived_leagues.get(user_id, ()):
                 continue
             # A fully muted league needs no detector work at all.
             if (user_prefs.get("league_overrides") or {}).get(league_id) == "mute":

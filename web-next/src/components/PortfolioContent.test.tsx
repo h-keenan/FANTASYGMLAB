@@ -12,6 +12,8 @@ vi.mock("@/lib/api", async () => {
     api: {
       ...actual.api,
       removeSavedLeague: vi.fn(),
+      archiveSavedLeague: vi.fn(),
+      restoreSavedLeague: vi.fn(),
     },
   };
 });
@@ -540,5 +542,89 @@ describe("PortfolioContent surfaced fields", () => {
     render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 5, roster_value_rank: null, top_asset: null })] }} />);
     expect(screen.queryByTestId("portfolio-value-rank")).toBeNull();
     expect(screen.queryByTestId("portfolio-top-asset")).toBeNull();
+  });
+});
+
+describe("PortfolioContent league archive", () => {
+  const TWO: PortfolioResponse = {
+    ...BASE_RESPONSE,
+    leagues: [league({}), league({ league_id: "league-2", league_name: "Gridiron Bandits", team_name: "Bandits" })],
+  };
+
+  beforeEach(() => {
+    vi.mocked(api.archiveSavedLeague).mockReset().mockResolvedValue({ ok: true, reason: "", archived: true, changed: true });
+    vi.mocked(api.restoreSavedLeague).mockReset().mockResolvedValue({ ok: true, reason: "", archived: false, changed: true });
+  });
+
+  async function archiveFirst() {
+    fireEvent.click(screen.getAllByRole("button", { name: /League options for Dynasty Overlords/ })[0]);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Archive league" }));
+    expect(screen.getByRole("dialog", { name: "Archive Dynasty Overlords?" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+  }
+
+  it("the row menu holds only Archive league, and a confirm sheet names the provider", () => {
+    render(<PortfolioContent data={TWO} />);
+    fireEvent.click(screen.getAllByRole("button", { name: /League options for Dynasty Overlords/ })[0]);
+    expect(screen.getAllByRole("menuitem")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Archive league" }));
+    expect(screen.getByText(/nothing changes on your league account/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+    expect(api.archiveSavedLeague).not.toHaveBeenCalled();
+  });
+
+  it("archiving removes the card at once, shows the Undo toast and files it under Archived (1)", async () => {
+    render(<PortfolioContent data={TWO} />);
+    await archiveFirst();
+    await waitFor(() => expect(api.archiveSavedLeague).toHaveBeenCalledWith("league-1"));
+    await waitFor(() => expect(screen.queryByText(/The Contenders in Dynasty Overlords/)).not.toBeInTheDocument());
+    expect(screen.getByRole("status")).toHaveTextContent("League archived");
+    expect(screen.getByText("Archived (1)")).toBeInTheDocument();
+  });
+
+  it("Undo restores the league and brings its card back", async () => {
+    render(<PortfolioContent data={TWO} />);
+    await archiveFirst();
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(api.restoreSavedLeague).toHaveBeenCalledWith("league-1"));
+    expect(await screen.findByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.queryByText(/Archived \(/)).not.toBeInTheDocument();
+  });
+
+  it("the Archived section is hidden at zero, collapsed by default, and Restore reloads the index", async () => {
+    const onArchiveChange = vi.fn();
+    const { rerender } = render(<PortfolioContent data={TWO} archivedLeagues={[]} />);
+    expect(screen.queryByText(/Archived \(/)).not.toBeInTheDocument();
+    rerender(
+      <PortfolioContent
+        data={TWO}
+        archivedLeagues={[{ league_id: "espn:5:2026", league_name: "Old ESPN League" }]}
+        onArchiveChange={onArchiveChange}
+      />,
+    );
+    const header = screen.getByRole("button", { name: /Archived \(1\)/ });
+    expect(header).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(header);
+    expect(within(screen.getByTestId("archived-league-row")).getByText("Old ESPN League")).toBeInTheDocument();
+    expect(screen.getByText(/Your ESPN account is untouched/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Restore Old ESPN League" }));
+    await waitFor(() => expect(api.restoreSavedLeague).toHaveBeenCalledWith("espn:5:2026"));
+    await waitFor(() => expect(onArchiveChange).toHaveBeenCalledWith({ kind: "restored", leagueId: "espn:5:2026", needsReload: true }));
+    expect(screen.queryByText(/Archived \(/)).not.toBeInTheDocument();
+  });
+
+  it("archiving the last league leaves the empty state with the archived section under it", async () => {
+    render(<PortfolioContent data={BASE_RESPONSE} />);
+    await archiveFirst();
+    expect(await screen.findByText("No saved leagues yet")).toBeInTheDocument();
+    expect(screen.getByText("Archived (1)")).toBeInTheDocument();
+  });
+
+  it("a failed archive keeps the league and says so in the sheet", async () => {
+    vi.mocked(api.archiveSavedLeague).mockRejectedValue(new Error("archive not ready"));
+    render(<PortfolioContent data={TWO} />);
+    await archiveFirst();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Archiving is not available yet");
+    expect(screen.getAllByText(/The Contenders in Dynasty Overlords/).length).toBeGreaterThan(0);
   });
 });

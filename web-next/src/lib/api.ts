@@ -2435,6 +2435,8 @@ export interface PortfolioSavedLeague {
  * here — each league's row comes from getPortfolioLeague. */
 export interface PortfolioIndexResponse extends PortfolioResponse {
   saved_leagues: PortfolioSavedLeague[];
+  /** Archived leagues (only when asked with include_archived; the Leagues page's "Archived (N)" section). */
+  archived_leagues?: PortfolioSavedLeague[];
 }
 
 /** One player across the caller's leagues (GET /v1/portfolio/exposure). */
@@ -4903,6 +4905,20 @@ export const api = {
       method: "DELETE",
     }),
 
+  // Archive hides a saved league from Today, lists and the switcher (history kept; the provider account is never touched).
+  // Both are idempotent. 409 "archive not ready" until the database column exists.
+  archiveSavedLeague: (leagueId: string) =>
+    authorizedRequest<{ ok: boolean; reason: string; archived?: boolean; changed?: boolean }>(
+      `/v1/leagues/${encodeURIComponent(leagueId)}/archive`,
+      { method: "POST" },
+    ),
+
+  restoreSavedLeague: (leagueId: string) =>
+    authorizedRequest<{ ok: boolean; reason: string; archived?: boolean; changed?: boolean }>(
+      `/v1/leagues/${encodeURIComponent(leagueId)}/restore`,
+      { method: "POST" },
+    ),
+
   linkSleeperUsername: (sleeperUsername: string) =>
     authorizedRequest<{ ok: boolean; sleeper_username?: string; reason?: string }>("/v1/me/link-sleeper", {
       method: "POST",
@@ -5208,7 +5224,7 @@ export const api = {
   // league (fired concurrently) so each card paints as soon as its own
   // summary is ready instead of after the slowest league's.
   getPortfolioIndex: (lens: string = "Dynasty", signal?: AbortSignal) =>
-    authorizedRequest<PortfolioIndexResponse>(`/v1/portfolio/leagues?lens=${encodeURIComponent(lens)}`, { signal }),
+    authorizedRequest<PortfolioIndexResponse>(`/v1/portfolio/leagues?lens=${encodeURIComponent(lens)}&include_archived=1`, { signal }),
 
   getPortfolioExposure: (lens: string = "Dynasty") =>
     authorizedRequest<PortfolioExposureResponse>(`/v1/portfolio/exposure?lens=${encodeURIComponent(lens)}`),

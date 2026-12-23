@@ -51,7 +51,7 @@ import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
-import { getLastLeague } from '../lib/lastLeague';
+import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { queryClient } from '../lib/queryClient';
 import { queryKeys } from '../lib/queryKeys';
@@ -78,6 +78,9 @@ import { joinSubParts } from '../lib/uiPrimitives';
 import HeroCard from '../components/HeroCard';
 import { RowEnter } from '../components/Enter';
 import LeagueCrest from '../components/LeagueCrest';
+import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from '../components/LeagueArchive';
+import { useUndoableRemoval } from '../components/UndoToast';
+import { ARCHIVE_COPY, activeLeagues, archivedLeagues as pickArchivedLeagues, readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import PhotoRow from '../components/PhotoRow';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
 import { glanceCache } from '../lib/glanceStore';
@@ -130,6 +133,9 @@ export default function HomeScreen({ navigation, route }: Props) {
   const { consumeFirstLeagueTeamStanceRouting } = useOnboarding();
   const [me, setMe] = useState<MeResponse['user'] | null>(null);
   const [leagues, setLeagues] = useState<SavedLeague[] | null>(null);
+  // Archived leagues (saved_leagues.archived_at set): hidden from every list but still counted toward the plan cap.
+  const [archivedLeagues, setArchivedLeagues] = useState<SavedLeague[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [meError, setMeError] = useState<string | null>(null);
   const [leaguesError, setLeaguesError] = useState<string | null>(null);
@@ -187,7 +193,7 @@ export default function HomeScreen({ navigation, route }: Props) {
   const atLeagueCap =
     leagueCap > 0 &&
     planOf(me) === 'free' &&
-    (leagues?.length ?? 0) >= leagueCap;
+    (leagues?.length ?? 0) + archivedLeagues.length >= leagueCap;
 
   // Cross-league glance cards: Premium with 2+ saved leagues gets the real
   // section above the league list; Free gets a locked teaser below it
@@ -267,10 +273,10 @@ export default function HomeScreen({ navigation, route }: Props) {
       // Same cache entry the GM orb and PRO tags read (queryKeys.mePlan), so /me
       // is fetched once. staleTime 0: Home's load is an explicit refresh.
       queryClient.fetchQuery({ queryKey: queryKeys.mePlan(), queryFn: () => api.getMe(), staleTime: 0 }),
-      supabase
-        .from('saved_leagues')
-        .select('id, league_id, league_name, is_default')
-        .order('is_default', { ascending: false }),
+      readSavedLeagues((withArchivedAt) =>
+        supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name, is_default', withArchivedAt)).order('is_default', { ascending: false }),
+        'all',
+      ),
     ]);
 
     let liveMe: MeResponse['user'] | null = null;
@@ -288,11 +294,13 @@ export default function HomeScreen({ navigation, route }: Props) {
 
     if (leaguesResult.status === 'fulfilled') {
       if (leaguesResult.value.error) {
-        setLeaguesError(leaguesResult.value.error.message);
+        setLeaguesError((leaguesResult.value.error as { message?: string }).message ?? 'Could not load your saved leagues.');
       } else {
         // Saved leagues come straight from Supabase, not the API client, so
         // they miss authorizedRequest's showcase masking — apply it here.
-        const rawLeagues = (leaguesResult.value.data as SavedLeague[]) ?? [];
+        const everyLeague = (leaguesResult.value.data as SavedLeague[]) ?? [];
+        const rawLeagues = activeLeagues(everyLeague);
+        setArchivedLeagues(maskShowcaseFields(pickArchivedLeagues(everyLeague)));
         liveLeagues = rawLeagues;
         setLeagues(maskShowcaseFields(rawLeagues));
       }
@@ -338,6 +346,52 @@ export default function HomeScreen({ navigation, route }: Props) {
   // platform data supports (lib/leaguePlatform.ts).
   const openLeague = (leagueId: string, leagueName: string) => {
     navigation.navigate('Dashboard', { leagueId, leagueName });
+  };
+
+  // Archive hides a saved league from Today, lists and the switcher; it keeps its history, still counts toward the plan cap,
+  // and never touches the provider account. The list updates at once; Undo (the toast) restores it.
+  const restoreLeague = async (leagueId: string): Promise<boolean> => {
+    try {
+      const result = await api.restoreSavedLeague(leagueId);
+      if (!result.ok) return false;
+    } catch {
+      return false;
+    }
+    setGlanceReloadToken((token) => token + 1);
+    await load();
+    return true;
+  };
+
+  const { schedule: showArchivedToast, toast: archivedToast } = useUndoableRemoval<string>({
+    message: () => ARCHIVE_COPY.toast,
+    // The archive is already saved when the toast appears; Undo restores it.
+    commit: () => {},
+    restore: (leagueId) => void restoreLeague(leagueId),
+  });
+
+  const archiveLeague = async (leagueId: string): Promise<ArchiveResult> => {
+    try {
+      const result = await api.archiveSavedLeague(leagueId);
+      if (!result.ok) return { ok: false, message: ARCHIVE_COPY.failed };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error && /archive not ready/i.test(err.message) ? ARCHIVE_COPY.notReady : ARCHIVE_COPY.failed };
+    }
+    const moved = (leagues ?? []).find((league) => league.league_id === leagueId);
+    setLeagues((prev) => (prev ?? []).filter((league) => league.league_id !== leagueId));
+    if (moved) setArchivedLeagues((prev) => [...prev, moved]);
+    setGlanceReloadToken((token) => token + 1);
+    void getLastLeague().then((last) => (last?.leagueId === leagueId ? clearLastLeague() : undefined));
+    showArchivedToast(leagueId);
+    return { ok: true };
+  };
+
+  const handleRestore = async (leagueId: string) => {
+    setRestoringId(leagueId);
+    try {
+      await restoreLeague(leagueId);
+    } finally {
+      setRestoringId(null);
+    }
   };
 
   const finishSave = async (leagueId: string, leagueName: string | undefined, routeToTeamStance: boolean) => {
@@ -752,6 +806,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         }
         ListFooterComponent={
           <>
+            <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}
             {leagues && leagues.length > 0 ? (
@@ -869,6 +924,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                   <Ionicons name="pencil-outline" size={16} color={colors.textSecondary} />
                 </PressableScale>
               )}
+              <LeagueArchiveMenu leagueId={item.league_id} leagueName={item.league_name || 'League'} onArchive={archiveLeague} />
               <Icon name="chevron-right" size="md" color={colors.textTertiary} />
             </PressableScale>
             </RowEnter>
@@ -1073,6 +1129,7 @@ export default function HomeScreen({ navigation, route }: Props) {
           confirmLoading={renameBusy}
         />
       </ModalFormCard>
+      {archivedToast}
     </View>
   );
 }

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
 import {
   ActivityIndicator,
@@ -234,10 +235,9 @@ export default function MoreScreen({ navigation, route }: Props) {
   useEffect(() => {
     let cancelled = false;
     Promise.resolve(
-      supabase
-        .from('saved_leagues')
-        .select('id, league_id, league_name')
-        .order('is_default', { ascending: false }),
+      readSavedLeagues((withArchivedAt) =>
+        supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)).order('is_default', { ascending: false }),
+      ),
     )
       .then(({ data, error }) => {
         if (cancelled) return;

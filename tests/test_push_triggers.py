@@ -30,6 +30,8 @@ def _daytime_no_history(monkeypatch):
     monkeypatch.setattr(push_triggers, "league_team_profiles_for_sweep", lambda *a, **k: None)
 
     monkeypatch.setattr(push_triggers, "fetch_push_timezones", lambda config: {})
+    # The archived-league lookup is its own request; default it to "none archived" so the mocked sequence is unchanged.
+    monkeypatch.setattr(push_triggers, "fetch_archived_league_ids", lambda config, user_ids: {})
     monkeypatch.setattr(push_triggers, "count_recent_pushes", lambda config, user_id, now=None: 0)
     monkeypatch.setattr(push_triggers, "count_pushes_today", lambda config, user_id, now=None: 0)
     monkeypatch.setattr(
@@ -650,6 +652,35 @@ def test_run_push_trigger_sweep_skips_a_disabled_category(monkeypatch):
                                     with patch("requests.post") as mock_post:
                                         stats = push_triggers.run_push_trigger_sweep(environ=config_env)
 
+    assert stats["pushes_sent"] == 0
+    mock_post.assert_not_called()
+
+
+def test_run_push_trigger_sweep_skips_an_archived_league_without_touching_prefs(monkeypatch):
+    config_env = {"SUPABASE_URL": "https://x.supabase.co", "SUPABASE_SERVICE_ROLE_KEY": "srk"}
+    monkeypatch.setattr(push_triggers, "fetch_archived_league_ids", lambda config, user_ids: {"u1": {"league-1"}})
+    players_df = pd.DataFrame([{"player_id": "p1", "name": "Hurt Guy", "position": "RB", "dynasty_score": 50, "injury_status": "Out"}])
+    push_tokens_response = Mock(status_code=200)
+    push_tokens_response.json.return_value = [{"user_id": "u1", "expo_push_token": "ExponentPushToken[a]"}]
+    profiles_response = Mock(status_code=200)
+    profiles_response.json.return_value = [{"user_id": "u1", "sleeper_username": "gm_dynasty"}]
+    preferences_response = Mock(status_code=200)
+    preferences_response.json.return_value = []
+
+    with patch("modules.push_triggers.load_valued_players", return_value=(players_df, "dynasty_score")):
+        with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
+            with patch(
+                "modules.sleeper_leagues.get_user_leagues",
+                return_value=[{"league_id": "league-1", "name": "Test League"}],
+            ):
+                with patch(
+                    "requests.get",
+                    side_effect=[push_tokens_response, profiles_response, preferences_response],
+                ):
+                    with patch("requests.post") as mock_post:
+                        stats = push_triggers.run_push_trigger_sweep(environ=config_env)
+
+    assert stats["leagues_checked"] == 0
     assert stats["pushes_sent"] == 0
     mock_post.assert_not_called()
 
