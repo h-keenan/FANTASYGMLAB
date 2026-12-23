@@ -20,6 +20,7 @@ is the thing under test, not request plumbing already covered elsewhere.
 """
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 from services import mobile_api_service
 
@@ -360,7 +361,7 @@ def test_my_roster_endpoint_resolves_a_stale_rolled_over_league_id_in_the_url(mo
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": USERNAME}]
 
     with patch("modules.sleeper.get_league", return_value={"status": "complete"}):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             with patch(
                 "services.mobile_api_service.sleeper_leagues.resolve_saved_league_rollover",
                 return_value=REVIVALRY_2026_ID,
@@ -408,7 +409,7 @@ def test_my_roster_endpoint_leaves_a_current_season_league_id_untouched(monkeypa
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": USERNAME}]
 
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             with patch(
                 "services.mobile_api_service.sleeper_leagues.resolve_saved_league_rollover"
             ) as resolve_mock:

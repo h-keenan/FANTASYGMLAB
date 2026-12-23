@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 import requests
@@ -62,7 +63,7 @@ def test_weekly_stats_says_unavailable_instead_of_no_games(monkeypatch, caplog):
     log.addHandler(caplog.handler)  # that logger does not propagate to root
     caplog.set_level(logging.WARNING, logger="fantasygm.mobile_api")
     try:
-        with patch("requests.get", return_value=auth):
+        with patch_http("get", return_value=auth):
             with patch("modules.sleeper.default_player_stats_season", return_value=2026):
                 with patch("modules.sleeper.get_season_player_stats", return_value={}):
                     body = client.get("/v1/players/9001/weekly-stats", headers={"Authorization": "Bearer good-token"}).json()
@@ -99,7 +100,7 @@ def test_decision_log_write_failure_is_logged_and_surfaced(monkeypatch, caplog):
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     log = _capture(caplog)
     try:
-        with patch("requests.get", return_value=auth), patch("requests.post", return_value=Mock(status_code=500)):
+        with patch_http("get", return_value=auth), patch_http("post", return_value=Mock(status_code=500)):
             body = client.post("/v1/decisions", headers={"Authorization": "Bearer good-token"}, json={"kind": "waiver_add", "rec_key": "w:1"}).json()
     finally:
         log.removeHandler(caplog.handler)

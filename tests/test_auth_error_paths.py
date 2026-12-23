@@ -35,9 +35,9 @@ def _resp(status, payload=None, raises=False):
 
 def _get_me(gotrue):
     if isinstance(gotrue, Exception):
-        patcher = patch.object(auth_supabase.requests, "get", side_effect=gotrue)
+        patcher = patch.object(auth_supabase.supabase_http, "get", side_effect=gotrue)
     else:
-        patcher = patch.object(auth_supabase.requests, "get", return_value=gotrue)
+        patcher = patch.object(auth_supabase.supabase_http, "get", return_value=gotrue)
     with patcher:
         return TestClient(api.app).get("/v1/me", headers=HEADERS)
 
@@ -90,7 +90,7 @@ def test_missing_header_stays_401():
 
 
 def test_outage_is_not_cached_so_recovery_is_immediate():
-    # ``auth_supabase.requests`` is the process-global ``requests`` module, so patching ``get`` also
+    # ``auth_supabase.supabase_http`` is the process-global ``requests`` module, so patching ``get`` also
     # intercepts any other thread's HTTP call (leaked background threads from earlier tests under
     # xdist).  Only GoTrue calls may consume the scripted sequence; everything else fails on its own.
     seq = [requests.ConnectionError("x"), _resp(200, {"id": "u1", "email": "a@b.c"})]
@@ -103,7 +103,7 @@ def test_outage_is_not_cached_so_recovery_is_immediate():
             raise item
         return item
 
-    with patch.object(auth_supabase.requests, "get", side_effect=gotrue_only), patch.object(
+    with patch.object(auth_supabase.supabase_http, "get", side_effect=gotrue_only), patch.object(
         api, "_fetch_profile_fields", return_value={"entitlement": "free", "sleeper_username": "", "status": "ok"}
     ):
         c = TestClient(api.app)
@@ -119,7 +119,7 @@ def test_kill_switch_restores_legacy_401(monkeypatch):
 
 def test_unhandled_error_is_json_not_html():
     with patch.object(api, "_fetch_profile_fields", side_effect=RuntimeError("x")), patch.object(
-        auth_supabase.requests, "get", return_value=_resp(200, {"id": "u1"})
+        auth_supabase.supabase_http, "get", return_value=_resp(200, {"id": "u1"})
     ):
         res = TestClient(api.app, raise_server_exceptions=False).get("/v1/me", headers=HEADERS)
     assert res.status_code == 500 and res.headers["content-type"].startswith("application/json")

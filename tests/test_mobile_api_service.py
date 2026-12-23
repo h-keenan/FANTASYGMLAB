@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -424,7 +425,7 @@ def test_me_rejects_invalid_session(monkeypatch):
 
     error_response = Mock(status_code=401)
     error_response.json.return_value = {"error": "invalid token"}
-    with patch("requests.get", return_value=error_response):
+    with patch_http("get", return_value=error_response):
         response = client.get("/v1/me", headers={"Authorization": "Bearer bad-token"})
 
     assert response.status_code == 401
@@ -439,7 +440,7 @@ def test_me_returns_user_and_entitlement(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -461,7 +462,7 @@ def test_me_includes_canonical_premium_benefits(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -485,7 +486,7 @@ def test_me_falls_back_to_hardcoded_benefits_if_canonical_lookup_breaks(monkeypa
     profile_response.json.return_value = [{"entitlement": "free"}]
 
     with (
-        patch("requests.get", side_effect=[auth_user_response, profile_response]),
+        patch_http("get", side_effect=[auth_user_response, profile_response]),
         patch.object(
             mobile_api_service.premium_benefits,
             "mobile_premium_benefit_lines",
@@ -510,7 +511,7 @@ def test_me_returns_linked_sleeper_username(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -525,7 +526,7 @@ def test_me_defaults_to_free_when_profile_lookup_fails(monkeypatch):
 
     profile_response = Mock(status_code=500)
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -553,7 +554,7 @@ def test_founder_analytics_rejects_caller_without_founder_ops_claim(monkeypatch)
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/founder/analytics",
             headers={"Authorization": "Bearer good-token"},
@@ -574,7 +575,7 @@ def test_founder_analytics_ignores_client_editable_user_metadata_impersonation(m
         "user_metadata": {"founder_ops": True},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/founder/analytics",
             headers={"Authorization": "Bearer good-token"},
@@ -604,7 +605,7 @@ def test_founder_analytics_returns_report_for_founder_capable_caller(monkeypatch
     }
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch.object(
             mobile_api_service.founder_analytics,
             "build_report",
@@ -635,7 +636,7 @@ def test_founder_analytics_accepts_window_query_param(monkeypatch):
     }
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch.object(
             mobile_api_service.founder_analytics, "build_report", return_value={}
         ) as mock_build_report,
@@ -661,7 +662,7 @@ def test_founder_analytics_falls_back_to_default_window_for_unknown_value(monkey
     }
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch.object(
             mobile_api_service.founder_analytics, "build_report", return_value={}
         ) as mock_build_report,
@@ -742,7 +743,7 @@ def test_analytics_event_derives_user_id_from_a_valid_bearer_token(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch.object(mobile_api_service.launch_analytics, "track_event") as mock_track,
     ):
         response = client.post(
@@ -767,7 +768,7 @@ def test_analytics_event_with_an_invalid_bearer_token_degrades_to_anonymous(monk
     auth_user_response.json.return_value = {"error": "invalid token"}
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch.object(mobile_api_service.launch_analytics, "track_event") as mock_track,
     ):
         response = client.post(
@@ -972,7 +973,7 @@ def test_analytics_event_resolves_the_caller_real_entitlement_for_an_authenticat
     profile_response.json.return_value = [{"entitlement": "pro", "sleeper_username": "", "trial_ends_at": None}]
 
     with (
-        patch("requests.get", side_effect=[auth_user_response, profile_response]),
+        patch_http("get", side_effect=[auth_user_response, profile_response]),
         patch.object(mobile_api_service.launch_analytics, "track_event") as mock_track,
     ):
         response = client.post(
@@ -1010,7 +1011,7 @@ def test_me_reports_ok_status_for_a_new_user_with_no_profile_row_yet(monkeypatch
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -1035,7 +1036,7 @@ def test_export_my_data_returns_every_table(monkeypatch):
     table_response.json.return_value = [{"user_id": "user-123"}]
 
     # auth fetch, then one requests.get per table in _EXPORTABLE_USER_TABLES.
-    with patch("requests.get", side_effect=[auth_user_response] + [table_response] * 16):
+    with patch_http("get", side_effect=[auth_user_response] + [table_response] * 16):
         response = client.get("/v1/me/export", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -1079,7 +1080,7 @@ def test_export_my_data_reports_a_per_table_error_instead_of_failing_the_whole_r
     # First table lookup (profiles) fails; the rest succeed — the request
     # as a whole must still return 200 with the failure isolated to its
     # own table key.
-    with patch("requests.get", side_effect=[auth_user_response, failing_response] + [ok_response] * 12):
+    with patch_http("get", side_effect=[auth_user_response, failing_response] + [ok_response] * 12):
         response = client.get("/v1/me/export", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -1100,7 +1101,7 @@ def test_link_sleeper_username_rejects_empty_value(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/me/link-sleeper",
             json={"sleeper_username": "   "},
@@ -1123,8 +1124,8 @@ def test_link_sleeper_username_upserts_the_profile(monkeypatch):
     write_response = Mock(status_code=201)
     write_response.json.return_value = [{"user_id": "user-123", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=write_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=write_response) as mock_post:
             response = client.post(
                 "/v1/me/link-sleeper",
                 json={"sleeper_username": "gm_dynasty"},
@@ -1148,8 +1149,8 @@ def test_link_sleeper_username_fails_closed_when_supabase_rejects_the_write(monk
     failing_response = Mock(status_code=500)
     failing_response.json.return_value = {"error": "boom"}
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=failing_response):
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=failing_response):
             response = client.post(
                 "/v1/me/link-sleeper",
                 json={"sleeper_username": "gm_dynasty"},
@@ -1190,7 +1191,7 @@ def test_billing_plans_returns_only_pro(monkeypatch):
     }
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.plan_display_details", return_value=fake_details),
     ):
         response = client.get("/v1/billing/plans", headers={"Authorization": "Bearer good-token"})
@@ -1213,7 +1214,7 @@ def test_billing_plans_includes_the_publishable_key(monkeypatch):
     from modules import stripe_billing
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch(
             "modules.stripe_billing.load_stripe_config",
             return_value=stripe_billing.StripeBillingConfig(publishable_key="pk_test_abc123"),
@@ -1231,7 +1232,7 @@ def test_billing_plans_feature_list_is_the_shared_premium_benefit_copy(monkeypat
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get("/v1/billing/plans", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -1257,7 +1258,7 @@ def test_billing_checkout_returns_the_real_checkout_url(monkeypatch):
     fake_session = SimpleNamespace(url="https://checkout.stripe.com/pay/cs_test_123")
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
         response = client.post(
@@ -1288,7 +1289,7 @@ def test_billing_checkout_embedded_mode_returns_a_client_secret(monkeypatch):
     fake_session = SimpleNamespace(client_secret="cs_test_embedded_secret_123", url=None)
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
         response = client.post(
@@ -1310,7 +1311,7 @@ def _checkout_email_kwargs(monkeypatch, auth_json, profile=None, body_extra=None
     auth_user_response.json.return_value = auth_json
     fake_session = SimpleNamespace(client_secret="cs_test_x", url=None)
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("services.mobile_api_service._fetch_trial_profile", return_value=(profile or {}, True)),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
@@ -1364,7 +1365,7 @@ def test_billing_checkout_embedded_mode_fails_closed_without_a_client_secret(mon
     fake_session = SimpleNamespace(client_secret=None, url=None)
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session),
     ):
         response = client.post(
@@ -1385,7 +1386,7 @@ def test_billing_checkout_defaults_to_hosted_mode(monkeypatch):
     fake_session = SimpleNamespace(url="https://checkout.stripe.com/pay/cs_test_hosted")
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
         response = client.post(
@@ -1410,7 +1411,7 @@ def test_billing_checkout_honors_a_caller_supplied_return_path(monkeypatch):
     fake_session = SimpleNamespace(url="https://checkout.stripe.com/pay/cs_test_456")
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
         response = client.post(
@@ -1438,7 +1439,7 @@ def test_billing_checkout_rejects_an_unsafe_return_path(monkeypatch):
     fake_session = SimpleNamespace(url="https://checkout.stripe.com/pay/cs_test_789")
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch("modules.stripe_billing.create_checkout_session", return_value=fake_session) as create_session,
     ):
         response = client.post(
@@ -1461,7 +1462,7 @@ def test_billing_checkout_surfaces_a_configuration_error_cleanly(monkeypatch):
     from modules import stripe_billing
 
     with (
-        patch("requests.get", return_value=auth_user_response),
+        patch_http("get", return_value=auth_user_response),
         patch(
             "modules.stripe_billing.create_checkout_session",
             side_effect=stripe_billing.BillingConfigurationError("Front Office annual price is not configured."),
@@ -1493,7 +1494,7 @@ def test_billing_portal_requires_a_stripe_customer_id_on_file(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"stripe_customer_id": None}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.post("/v1/billing/portal", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 404
@@ -1510,7 +1511,7 @@ def test_billing_portal_returns_the_real_portal_url(monkeypatch):
     fake_portal = SimpleNamespace(url="https://billing.stripe.com/p/session_abc")
 
     with (
-        patch("requests.get", side_effect=[auth_user_response, profile_response]),
+        patch_http("get", side_effect=[auth_user_response, profile_response]),
         patch("modules.stripe_billing.create_customer_portal_session", return_value=fake_portal) as create_portal,
     ):
         response = client.post("/v1/billing/portal", headers={"Authorization": "Bearer good-token"})
@@ -1528,7 +1529,7 @@ def test_league_endpoints_wrap_sleeper_module(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={"name": "Dynasty League"}):
             league = client.get("/v1/leagues/abc", headers={"Authorization": "Bearer good-token"})
         assert league.status_code == 200
@@ -1583,7 +1584,7 @@ def test_my_roster_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/leagues/abc/my-roster", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -1601,7 +1602,7 @@ def test_my_roster_reports_sleeper_user_not_found(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "ghost_gm"}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value=None):
             response = client.get("/v1/leagues/abc/my-roster", headers={"Authorization": "Bearer good-token"})
 
@@ -1620,7 +1621,7 @@ def test_my_roster_reports_not_a_member(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "owner_id": "someone-else"}]):
                 response = client.get("/v1/leagues/abc/my-roster", headers={"Authorization": "Bearer good-token"})
@@ -1667,8 +1668,7 @@ def test_my_roster_prefers_the_leagues_own_saved_sleeper_username(monkeypatch):
     # different mocked payloads -- a real, if currently harmless, fragility
     # a fork review of this change flagged explicitly).
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch(
-            "requests.get", side_effect=[auth_user_response, profile_response, saved_leagues_response]
+        with patch_http("get", side_effect=[auth_user_response, profile_response, saved_leagues_response]
         ):
             with patch("modules.sleeper_leagues.resolve_sleeper_user_id", side_effect=resolve_user_id):
                 with patch(
@@ -1705,8 +1705,7 @@ def test_me_caches_profile_fields_across_requests_for_the_same_user(monkeypatch)
     # ONE profile fetch -- if the cache failed to hit, the second request's
     # profile call would exhaust this list and the request would 401/error
     # instead of returning a clean 200.
-    with patch(
-        "requests.get",
+    with patch_http("get",
         side_effect=[auth_user_response, profile_response, auth_user_response],
     ):
         first = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
@@ -1727,7 +1726,7 @@ def test_my_roster_returns_matching_roster(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -1757,7 +1756,7 @@ def test_live_draft_discovery_returns_404_for_unknown_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get(
                 "/v1/leagues/abc/live-draft", headers={"Authorization": "Bearer good-token"}
@@ -1786,7 +1785,7 @@ def test_live_draft_discovery_lists_supported_drafts_and_flags_the_active_one(mo
         },
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.sleeper.get_league_drafts", return_value=draft_stubs):
                 with patch("modules.sleeper.get_draft", side_effect=lambda draft_id: draft_details[draft_id]):
@@ -1817,7 +1816,7 @@ def test_live_draft_discovery_reports_is_premium_for_a_free_caller(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "abc"}):
             with patch("modules.sleeper.get_league_drafts", return_value=[]):
                 response = client.get(
@@ -1842,7 +1841,7 @@ def test_live_draft_state_is_locked_for_a_free_caller_after_a_real_404_409_check
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "abc"}):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 response = client.get(
@@ -1859,7 +1858,7 @@ def test_live_draft_state_is_locked_for_a_free_caller_after_a_real_404_409_check
 
     # A bogus draft still 404s for the same Free caller — the gate never
     # short-circuits a real error state.
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={"league_id": "abc"}):
             with patch("modules.sleeper.get_draft", return_value=None):
                 not_found = client.get(
@@ -1926,7 +1925,7 @@ def test_live_draft_state_rejects_unknown_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/live-draft/draft-live?lens=Nonsense",
             headers={"Authorization": "Bearer good-token"},
@@ -1941,7 +1940,7 @@ def test_live_draft_state_404s_when_the_draft_is_not_found(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={"league_id": "abc"}):
             with patch("modules.sleeper.get_draft", return_value={}):
                 response = client.get(
@@ -1958,7 +1957,7 @@ def test_live_draft_state_409s_for_an_unsupported_draft_status(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={"league_id": "abc"}):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft(status="cancelled")):
                 response = client.get(
@@ -2005,7 +2004,7 @@ def test_live_draft_state_returns_a_real_built_snapshot(monkeypatch):
     }
     fake_pool = _fake_live_draft_player_pool()
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 with patch("modules.live_draft.fetch_sleeper_draft_picks", return_value=([], "")):
@@ -2121,7 +2120,7 @@ def test_live_draft_trade_evaluator_options_lists_only_remaining_picks(monkeypat
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 with patch(
@@ -2153,7 +2152,7 @@ def test_live_draft_trade_evaluator_rejects_empty_sides(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 response = client.post(
@@ -2172,7 +2171,7 @@ def test_live_draft_trade_evaluator_rejects_overlapping_selections(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 response = client.post(
@@ -2191,7 +2190,7 @@ def test_live_draft_trade_evaluator_rejects_unknown_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 response = client.post(
@@ -2217,7 +2216,7 @@ def test_live_draft_trade_evaluator_flags_a_stale_pick_selection(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 with patch(
@@ -2257,7 +2256,7 @@ def test_live_draft_trade_evaluator_returns_a_real_verdict_for_a_lopsided_packag
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 with patch(
@@ -2314,7 +2313,7 @@ def test_live_draft_trade_evaluator_prices_a_remaining_pick_through_the_real_eng
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=league):
             with patch("modules.sleeper.get_draft", return_value=_fake_live_draft()):
                 with patch(
@@ -2433,7 +2432,7 @@ def test_trade_analyzer_rejects_empty_package(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/leagues/abc/trade-analyzer",
             json={},
@@ -2450,7 +2449,7 @@ def test_trade_analyzer_reports_no_linked_username(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.post(
             "/v1/leagues/abc/trade-analyzer",
             json={"send_player_ids": ["my_bench_rb"], "receive_player_ids": ["target_rb"]},
@@ -2473,7 +2472,7 @@ def test_trade_analyzer_returns_real_verdict_for_lopsided_upgrade(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -2535,7 +2534,7 @@ def test_trade_analyzer_returns_lineup_model_numbers_in_season(monkeypatch):
     )
 
     with patch("modules.season_clock.nfl_week", return_value=8):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
                 with patch(
                     "modules.sleeper.get_rosters",
@@ -2590,7 +2589,7 @@ def test_trade_analyzer_passes_partner_roster_assets_when_given(monkeypatch):
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
     fake_verdict = SimpleNamespace(to_public_dict=lambda: {"ok": "stub"})
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -2659,7 +2658,7 @@ def test_draft_picks_returns_real_pick_assets(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     fake_rosters, fake_users = _draft_picks_fixture_context()
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -2725,8 +2724,7 @@ def test_draft_center_and_draft_picks_share_one_cached_league_summary(monkeypatc
     saved_leagues_response.json.return_value = []
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch(
-            "requests.get",
+        stack.enter_context(patch_http("get",
             side_effect=[auth_user_response, profile_response, saved_leagues_response, auth_user_response],
         ))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
@@ -2772,7 +2770,7 @@ def test_draft_picks_make_no_scouting_reports_call(monkeypatch):
     fake_rosters, fake_users = _draft_picks_fixture_context()
 
     def _fetch_picks():
-        with patch("requests.get", return_value=auth_user_response):
+        with patch_http("get", return_value=auth_user_response):
             with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
                 with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                     with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -2815,7 +2813,7 @@ def test_draft_picks_forward_the_full_valuation_breakdown(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     fake_rosters, fake_users = _draft_picks_fixture_context()
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -2880,7 +2878,7 @@ def test_draft_picks_degrade_confidence_for_further_out_seasons(monkeypatch):
     fake_rosters, fake_users = _draft_picks_fixture_context()
     far_future_league = {**_TRADE_ANALYZER_LEAGUE, "season": "2035"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=far_future_league):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -2920,7 +2918,7 @@ def test_trade_analyzer_includes_a_real_pick_asset_when_pick_ids_given(monkeypat
     fake_rosters, fake_users = _draft_picks_fixture_context()
     fake_get = _routed_requests_get(profile=[{"entitlement": "free", "sleeper_username": "gm_dynasty"}])
 
-    with patch("requests.get", side_effect=fake_get):
+    with patch_http("get", side_effect=fake_get):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
                 with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
@@ -2968,7 +2966,7 @@ def test_trade_analyzer_reports_assets_not_found_for_an_unknown_pick_id(monkeypa
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     fake_rosters, fake_users = _draft_picks_fixture_context()
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -3011,7 +3009,7 @@ def _post_trade_analyzer_as_free_user(monkeypatch, payload, *, frame=None):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -3126,7 +3124,7 @@ def test_players_endpoint_projects_minimal_fields(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_players", return_value=_fake_players_dataset()):
             response = client.get(
                 "/v1/players?ids=1001,9999",
@@ -3149,7 +3147,7 @@ def test_players_endpoint_rejects_empty_or_oversized_id_list(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         empty = client.get("/v1/players?ids=", headers={"Authorization": "Bearer good-token"})
         assert empty.status_code == 422
 
@@ -3218,7 +3216,7 @@ def test_rankings_endpoint_rejects_unknown_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/rankings?lens=Nonsense",
             headers={"Authorization": "Bearer good-token"},
@@ -3238,7 +3236,7 @@ def test_rankings_endpoint_returns_ranked_players_for_real_league_settings(monke
         "total_rosters": 12,
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=_fake_players_frame()):
                 with patch(
@@ -3284,7 +3282,7 @@ def test_player_search_endpoint_finds_low_ranked_player_outside_rankings_window(
     frame = _fake_players_frame()
     # Backup Runner is rank 2 of 2; a rankings page of limit=1 omits him.
     headers = {"Authorization": "Bearer good-token"}
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=frame):
                 with patch(
@@ -3320,7 +3318,7 @@ def test_player_search_ids_lookup_resolves_player_outside_rankings_window(monkey
     frame = _fake_players_frame()
     ids = [str(pid) for pid in frame["player_id"]]
     headers = {"Authorization": "Bearer good-token"}
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=frame):
                 with patch(
@@ -3358,7 +3356,7 @@ def test_player_search_available_only_excludes_rostered_players(monkeypatch):
     headers = {"Authorization": "Bearer good-token"}
     ids = [str(pid) for pid in frame["player_id"]]
     rosters = [{"roster_id": 1, "players": [ids[0]]}]
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.sleeper.get_rosters", return_value=rosters):
                 with patch("modules.rankings.load_players", return_value=frame):
@@ -3382,7 +3380,7 @@ def test_rankings_endpoint_returns_404_for_missing_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get(
                 "/v1/leagues/missing/rankings",
@@ -3397,7 +3395,7 @@ def test_rankings_endpoint_rejects_bad_limit(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/rankings?limit=0",
             headers={"Authorization": "Bearer good-token"},
@@ -3423,7 +3421,7 @@ def test_player_rank_in_league_returns_404_for_missing_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get(
                 "/v1/leagues/missing/players/9001/rank",
@@ -3444,7 +3442,7 @@ def test_player_rank_in_league_returns_the_players_real_rank(monkeypatch):
         "total_rosters": 12,
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=_fake_players_frame()):
                 with patch(
@@ -3494,7 +3492,7 @@ def test_rankings_and_player_rank_share_one_cached_valued_players_frame(monkeypa
         call_count["n"] += 1
         return real_apply(*args, **kwargs)
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=_fake_players_frame()):
                 with patch(
@@ -3531,7 +3529,7 @@ def test_player_rank_in_league_returns_none_for_unknown_player(monkeypatch):
         "total_rosters": 12,
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=_fake_players_frame()):
                 with patch(
@@ -3559,7 +3557,7 @@ def test_news_endpoint_rejects_bad_limit(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/news?limit=0",
             headers={"Authorization": "Bearer good-token"},
@@ -3618,7 +3616,7 @@ def test_news_endpoint_filters_to_actionable_signal_and_dedupes(monkeypatch, iso
     from modules import news as news_module
 
     news_module.clear_enriched_news_pool_cache()
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.news.schedule_news_cache_refresh", return_value=False):
             with patch("modules.news.load_cached_news_pool", return_value=fake_pool):
                 response = client.get(
@@ -3673,7 +3671,7 @@ def test_news_endpoint_drops_articles_older_than_the_max_age(monkeypatch, isolat
     from modules import news as news_module
 
     news_module.clear_enriched_news_pool_cache()
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.news.schedule_news_cache_refresh", return_value=False):
             with patch("modules.news.load_cached_news_pool", return_value=stale_pool):
                 response = client.get("/v1/news", headers={"Authorization": "Bearer good-token"})
@@ -3774,7 +3772,7 @@ def test_player_news_matches_articles_mentioning_the_player_by_name(monkeypatch)
     from modules import news as news_module
 
     news_module.clear_enriched_news_pool_cache()
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_frame):
             with patch("modules.news.schedule_news_cache_refresh", return_value=False):
                 with patch("modules.news.load_cached_news_pool", return_value=fake_pool):
@@ -3798,7 +3796,7 @@ def test_player_news_returns_empty_for_unknown_player(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     players_frame = pd.DataFrame([{"player_id": "9001", "name": "Nico Collins"}])
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_frame):
             response = client.get(
                 "/v1/players/does-not-exist/news",
@@ -3838,7 +3836,7 @@ def _get_player_news(client, query: str, pool: list[dict]):
     from modules import news as news_module
 
     news_module.clear_enriched_news_pool_cache()
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_frame):
             with patch("modules.news.schedule_news_cache_refresh", return_value=False):
                 with patch("modules.news.load_cached_news_pool", return_value=pool):
@@ -3911,7 +3909,7 @@ def test_player_news_rejects_bad_limit(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/players/9001/news?limit=0",
             headers={"Authorization": "Bearer good-token"},
@@ -3969,7 +3967,7 @@ def test_recap_returns_404_for_missing_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get("/v1/leagues/missing/recap", headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 404
@@ -3981,7 +3979,7 @@ def test_recap_reports_no_completed_week(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_matchups", return_value=[]):
                 response = client.get("/v1/leagues/abc/recap", headers={"Authorization": "Bearer good-token"})
@@ -4004,7 +4002,7 @@ def test_recap_returns_real_weekly_recap(monkeypatch):
         "2": {"team_name": "Away Team", "owner_name": "Bob", "username": "bob"},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_matchups", side_effect=_recap_matchups):
                 with patch("modules.sleeper.get_transactions", side_effect=_recap_transactions):
@@ -4050,7 +4048,7 @@ def test_recap_accepts_an_explicit_past_week(monkeypatch):
         "2": {"team_name": "Away Team", "owner_name": "Bob", "username": "bob"},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_matchups", side_effect=_recap_matchups):
                 with patch("modules.sleeper.get_transactions", side_effect=_recap_transactions):
@@ -4082,7 +4080,7 @@ def test_recap_rejects_a_week_outside_the_completed_range(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_matchups", side_effect=_recap_matchups):
                 response = client.get(
@@ -4105,7 +4103,7 @@ def test_history_returns_404_for_missing_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get("/v1/leagues/missing/history", headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 404
@@ -4122,7 +4120,7 @@ def test_history_returns_real_transaction_timeline(monkeypatch):
         "2": {"team_name": "Away Team", "owner_name": "Bob", "username": "bob"},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_transactions", side_effect=_recap_transactions):
                 with patch("modules.sleeper.get_league_roster_profiles", return_value=fake_profiles):
@@ -4166,7 +4164,7 @@ def test_storylines_returns_404_for_missing_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get(
                 "/v1/leagues/missing/storylines", headers={"Authorization": "Bearer good-token"}
@@ -4185,7 +4183,7 @@ def test_storylines_returns_real_storyline_report(monkeypatch):
         "2": {"team_name": "Away Team", "owner_name": "Bob", "username": "bob"},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_RECAP_LEAGUE):
             with patch("modules.sleeper.get_transactions", side_effect=_recap_transactions):
                 with patch("modules.sleeper.get_league_roster_profiles", return_value=fake_profiles):
@@ -4264,7 +4262,7 @@ def test_alerts_rejects_bad_limit(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/alerts?limit=0",
             headers={"Authorization": "Bearer good-token"},
@@ -4281,7 +4279,7 @@ def test_alerts_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/leagues/abc/alerts", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -4319,7 +4317,7 @@ def test_alerts_returns_real_roster_relevant_news(monkeypatch):
     read_keys_response.json.return_value = []
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, read_keys_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, read_keys_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -4378,7 +4376,7 @@ def test_alerts_reports_the_real_roster_relationship_for_each_slot(monkeypatch):
     read_keys_response.json.return_value = []
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, read_keys_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, read_keys_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -4437,8 +4435,7 @@ def test_alerts_marks_items_already_read(monkeypatch):
     saved_leagues_response.json.return_value = []
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch(
-        "requests.get",
+    with patch_http("get",
         side_effect=[auth_user_response, profile_response, saved_leagues_response, read_keys_response],
     ):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
@@ -4472,7 +4469,7 @@ def test_mark_alert_read_rejects_empty_key(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/leagues/abc/alerts/read",
             json={"alert_key": ""},
@@ -4489,8 +4486,8 @@ def test_mark_alert_read_writes_with_callers_own_token(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/alerts/read",
                 json={"alert_key": "abc123"},
@@ -4512,8 +4509,8 @@ def test_mark_alert_read_fails_closed_when_table_missing(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=404)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response):
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response):
             response = client.post(
                 "/v1/leagues/abc/alerts/read",
                 json={"alert_key": "abc123"},
@@ -4538,8 +4535,8 @@ def test_mark_alert_read_also_writes_rolled_over_league_id(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response) as mock_post:
             response = client.post(
                 "/v1/leagues/old-league/alerts/read",
                 json={"alert_key": "abc123"},
@@ -4559,7 +4556,7 @@ def test_fetch_read_alert_keys_reads_every_league_id_alias(monkeypatch):
     rows_response = Mock(status_code=200)
     rows_response.json.return_value = [{"alert_key": "k1"}, {"alert_key": "k2"}]
     config = {"url": "https://example.supabase.co", "anon_key": "anon-key-for-tests"}
-    with patch("requests.get", return_value=rows_response) as mock_get:
+    with patch_http("get", return_value=rows_response) as mock_get:
         keys = mobile_api_service._fetch_read_alert_keys(
             config, "user-123", "token", ["new-league", "old-league", "new-league"]
         )
@@ -4568,7 +4565,7 @@ def test_fetch_read_alert_keys_reads_every_league_id_alias(monkeypatch):
     assert 'league_id=in.("new-league","old-league")' in url
     assert "user_id=eq.user-123" in url
 
-    with patch("requests.get", return_value=rows_response) as mock_get:
+    with patch_http("get", return_value=rows_response) as mock_get:
         mobile_api_service._fetch_read_alert_keys(config, "user-123", "token", "only-league")
     assert "league_id=eq.only-league" in mock_get.call_args.args[0]
 
@@ -4579,7 +4576,7 @@ def test_fetch_read_alert_keys_fails_soft_when_table_missing():
     missing = Mock(status_code=404)
     missing.json.return_value = {"message": "relation does not exist"}
     config = {"url": "https://example.supabase.co", "anon_key": "anon-key-for-tests"}
-    with patch("requests.get", return_value=missing):
+    with patch_http("get", return_value=missing):
         assert mobile_api_service._fetch_read_alert_keys(config, "user-123", "token", ["a", "b"]) == set()
 
 
@@ -4643,7 +4640,7 @@ def test_quick_view_reports_not_found_for_unknown_player(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_quick_view_frame()):
             response = client.get(
                 "/v1/players/does-not-exist/quick-view",
@@ -4713,7 +4710,7 @@ def test_quick_view_returns_real_season_stats_and_bio(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_quick_view_frame()):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4759,7 +4756,7 @@ def test_quick_view_names_a_real_depth_chart_promotion(monkeypatch):
     frame = _fake_quick_view_frame()
     frame["depth_chart_order_delta"] = 2
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4779,7 +4776,7 @@ def test_quick_view_names_a_real_depth_chart_demotion(monkeypatch):
     frame = _fake_quick_view_frame()
     frame["depth_chart_order_delta"] = -1
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4799,7 +4796,7 @@ def test_quick_view_stays_quiet_when_there_is_no_real_depth_chart_move(monkeypat
     frame = _fake_quick_view_frame()
     frame["depth_chart_order_delta"] = 0
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4863,7 +4860,7 @@ def test_quick_view_sends_the_overall_rating_for_a_real_pool(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_rated_quick_view_frame()):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4885,7 +4882,7 @@ def test_quick_view_omits_the_overall_rating_when_the_pool_is_too_thin(monkeypat
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
     thin = _rated_quick_view_frame(player_quick_view.PERCENTILE_MIN_POOL - 2)
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=thin):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4957,7 +4954,7 @@ def test_quick_view_sends_sub_ratings_for_a_real_pool(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_sub_rated_quick_view_frame()):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -4988,7 +4985,7 @@ def test_quick_view_omits_sub_ratings_when_the_pool_is_too_thin(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
     thin = _sub_rated_quick_view_frame(player_quick_view.PERCENTILE_MIN_POOL - 2)
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=thin):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -5017,7 +5014,7 @@ def test_quick_view_sends_a_real_prime_window_for_the_players_position_and_age(m
     frame = _rated_quick_view_frame()
     frame.loc[frame["player_id"] == "9001", "age"] = 32  # well past a WR's prime window
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -5043,7 +5040,7 @@ def test_quick_view_omits_the_prime_window_when_age_is_missing(monkeypatch):
 
     # _rated_quick_view_frame's rows carry no `age` column at all — never
     # guess a window without a real age to place on the curve.
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_rated_quick_view_frame()):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -5060,7 +5057,7 @@ def test_quick_view_reports_no_seasons_when_stats_unavailable(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_quick_view_frame()):
             response = client.get(
                 "/v1/players/9002/quick-view",
@@ -5098,7 +5095,7 @@ def test_quick_view_model_projects_real_score_columns(monkeypatch):
         ]
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9003/quick-view",
@@ -5135,7 +5132,7 @@ def test_quick_view_model_sends_a_real_decision_fit_narrative_for_a_real_pool(mo
     frame.loc[subject, "market_score"] = 1000.0
     frame.loc[subject, "scarcity_score"] = -1.0
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9001/quick-view",
@@ -5167,7 +5164,7 @@ def test_quick_view_model_falls_back_to_age_lens_when_age_score_missing(monkeypa
         ]
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9004/quick-view",
@@ -5214,7 +5211,7 @@ def test_quick_view_model_exposes_the_usage_trend_read(monkeypatch):
         recency_baseline_rate=14.3,
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             response = client.get(
                 "/v1/players/9005/quick-view",
@@ -5250,7 +5247,7 @@ def test_quick_view_model_sends_no_usage_trend_below_the_display_gate(monkeypatc
     bare = _usage_trend_frame("9007")
 
     for player_id, frame in (("9006", thin), ("9007", bare)):
-        with patch("requests.get", return_value=auth_user_response):
+        with patch_http("get", return_value=auth_user_response):
             with patch("modules.rankings.load_players", return_value=frame):
                 response = client.get(
                     f"/v1/players/{player_id}/quick-view",
@@ -5276,7 +5273,7 @@ def test_quick_view_model_carries_the_usage_profile_with_explicit_states(monkeyp
     frame = _usage_trend_frame("9008")
 
     def fetch(profile_player_id):
-        with patch("requests.get", return_value=auth_user_response):
+        with patch_http("get", return_value=auth_user_response):
             with patch("modules.rankings.load_players", return_value=frame):
                 with patch("modules.sleeper.cached_season_player_weekly", return_value=weeks):
                     with patch("modules.nflverse_advanced_stats.load_season", return_value=None):
@@ -5304,7 +5301,7 @@ def test_quick_view_usage_profile_failure_is_reported_not_hidden(monkeypatch):
     client = _client(monkeypatch)
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_usage_trend_frame("9009")):
             with patch("modules.usage_trends.profile_for_player", side_effect=OSError("disk gone")):
                 response = client.get("/v1/players/9009/quick-view", headers={"Authorization": "Bearer good-token"})
@@ -5335,7 +5332,7 @@ def test_rankings_rows_carry_the_usage_trend_beside_opportunity_label(monkeypatc
     frame["recency_usage_rate"] = [9.1, 6.0]
     frame["recency_baseline_rate"] = [7.6, 4.6]
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=frame):
                 with patch(
@@ -5415,7 +5412,7 @@ def test_rankings_rows_carry_overall_rating_percentiled_within_position(monkeypa
         "total_rosters": 12,
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.rankings.load_players", return_value=_fake_wide_position_pool_frame()):
                 with patch(
@@ -5484,7 +5481,7 @@ def test_rankings_rows_carry_position_relevant_stats_with_percentiles(monkeypatc
         "total_rosters": 12,
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch(
                 "modules.rankings.load_players",
@@ -5550,7 +5547,7 @@ def test_weekly_stats_defaults_to_current_season(monkeypatch):
         }
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.default_player_stats_season", return_value=2026):
             with patch("modules.sleeper.get_season_player_stats", return_value=fake_weekly) as mock_stats:
                 response = client.get(
@@ -5576,7 +5573,7 @@ def test_weekly_stats_accepts_an_explicit_prior_season(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     fake_weekly = {"9001": {"stats_season": 2025, "weekly": [{"week": 1, "fantasy_points_ppr": 5.0, "snap_share": 0.3}]}}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.default_player_stats_season", return_value=2026):
             with patch("modules.sleeper.get_season_player_stats", return_value=fake_weekly) as mock_stats:
                 response = client.get(
@@ -5595,7 +5592,7 @@ def test_weekly_stats_rejects_a_season_too_far_in_the_past(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.default_player_stats_season", return_value=2026):
             response = client.get(
                 "/v1/players/9001/weekly-stats?season=2000",
@@ -5610,7 +5607,7 @@ def test_weekly_stats_returns_empty_for_a_player_with_no_weekly_rows(monkeypatch
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.default_player_stats_season", return_value=2026):
             with patch("modules.sleeper.get_season_player_stats", return_value={}):
                 response = client.get(
@@ -5654,7 +5651,7 @@ def test_schedule_returns_the_players_real_team_schedule(monkeypatch):
         }
     ]
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             with patch.object(nfl_schedule, "team_schedule", return_value=fake_weeks) as mock_schedule:
                 with patch.object(
@@ -5703,7 +5700,7 @@ def test_schedule_leaves_opponent_defense_tier_null_when_unranked(monkeypatch):
         }
     ]
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             with patch.object(nfl_schedule, "team_schedule", return_value=fake_weeks):
                 with patch.object(nfl_schedule, "team_defense_strength", return_value={}):
@@ -5725,7 +5722,7 @@ def test_schedule_returns_empty_for_a_player_with_no_team(monkeypatch):
 
     players_df = pd.DataFrame([{"player_id": "9002", "name": "Free Agent", "position": "RB", "team": ""}])
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             response = client.get(
                 "/v1/players/9002/schedule",
@@ -5805,7 +5802,7 @@ def test_schedule_attaches_a_projection_to_each_unplayed_non_bye_week(monkeypatc
         "basis": {"recent_games_played": 3},
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             with patch.object(nfl_schedule, "team_schedule", return_value=fake_weeks):
                 with patch.object(nfl_schedule, "team_defense_strength", return_value={}):
@@ -5880,7 +5877,7 @@ def test_schedule_projection_honors_an_edge_case_status_without_a_fabricated_num
         }
     ]
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             with patch.object(nfl_schedule, "team_schedule", return_value=fake_weeks):
                 with patch.object(nfl_schedule, "team_defense_strength", return_value={}):
@@ -5919,7 +5916,7 @@ def test_schedule_returns_empty_for_an_unknown_player(monkeypatch):
 
     players_df = pd.DataFrame([{"player_id": "9001", "name": "Test Runner", "position": "RB", "team": "KC"}])
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             response = client.get(
                 "/v1/players/does-not-exist/schedule",
@@ -7211,7 +7208,7 @@ def test_career_returns_every_verified_season_not_just_current(monkeypatch):
         historical_cache_loaded=True,
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             with patch(
                 "modules.player_history.load_cached_career_resume", return_value=fake_resume
@@ -7241,7 +7238,7 @@ def test_career_returns_empty_seasons_for_an_unknown_player(monkeypatch):
 
     players_df = pd.DataFrame([{"player_id": "9001", "name": "Test Runner", "position": "RB"}])
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_df):
             response = client.get(
                 "/v1/players/does-not-exist/career",
@@ -7282,7 +7279,7 @@ def test_get_gm_targets_returns_watchlist(monkeypatch):
     # process-level lru_cache entry for "abc" (observed under CI's
     # parallel xdist workers, each with independent cache state).
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch("requests.get", side_effect=[auth_user_response, targets_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, targets_response, profile_response]):
             response = client.get("/v1/leagues/abc/gm-targets", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -7309,7 +7306,7 @@ def test_get_gm_targets_fails_soft_when_table_unreachable(monkeypatch):
     error_response.json.return_value = {"message": "relation does not exist"}
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, error_response]):
+    with patch_http("get", side_effect=[auth_user_response, error_response]):
         response = client.get("/v1/leagues/abc/gm-targets", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -7322,7 +7319,7 @@ def test_add_gm_target_rejects_empty_player_id(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/leagues/abc/gm-targets",
             json={"player_id": ""},
@@ -7343,7 +7340,7 @@ def test_add_gm_target_enforces_free_tier_cap(monkeypatch):
         {"player_id": "1"}, {"player_id": "2"}, {"player_id": "3"},
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         response = client.post(
             "/v1/leagues/abc/gm-targets",
             json={"player_id": "9999"},
@@ -7368,8 +7365,8 @@ def test_add_gm_target_upserts_when_under_cap(monkeypatch):
     existing_response.json.return_value = []
     upsert_response = Mock(status_code=201)
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/gm-targets",
                 json={"player_id": "9001", "source_surface": "player_quick_view"},
@@ -7394,8 +7391,8 @@ def test_remove_gm_target_deletes_row(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     delete_response = Mock(status_code=200)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.delete", return_value=delete_response) as mock_delete:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("delete", return_value=delete_response) as mock_delete:
             response = client.delete(
                 "/v1/leagues/abc/gm-targets/9001",
                 headers={"Authorization": "Bearer good-token"},
@@ -7423,7 +7420,7 @@ def test_set_gm_target_untouchable_rejects_a_player_not_already_targeted(monkeyp
     existing_response = Mock(status_code=200)
     existing_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, existing_response]):
         response = client.patch(
             "/v1/leagues/abc/gm-targets/9001/untouchable",
             json={"untouchable": True},
@@ -7443,8 +7440,8 @@ def test_set_gm_target_untouchable_upserts_the_flag_on_an_existing_target(monkey
     existing_response.json.return_value = [{"player_id": "9001"}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, existing_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, existing_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.patch(
                 "/v1/leagues/abc/gm-targets/9001/untouchable",
                 json={"untouchable": True},
@@ -7488,7 +7485,7 @@ def test_get_scouting_prospects_returns_empty_not_fabricated_when_table_unreacha
     not_found = Mock(status_code=404)
     not_found.json.return_value = {"message": "relation does not exist"}
 
-    with patch("requests.get", side_effect=[auth_user_response, not_found, not_found, not_found]):
+    with patch_http("get", side_effect=[auth_user_response, not_found, not_found, not_found]):
         response = client.get("/v1/scouting/prospects", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -7524,8 +7521,7 @@ def test_get_scouting_prospects_reflects_shared_aggregate_and_my_report(monkeypa
         {"user_id": "user-123", "prospect_id": "p1", "grade": 4, "round_projection": 1, "note": "sleeper"}
     ]
 
-    with patch(
-        "requests.get",
+    with patch_http("get",
         side_effect=[auth_user_response, prospects_response, reports_response, watchlist_response, my_reports_response],
     ):
         response = client.get("/v1/scouting/prospects", headers={"Authorization": "Bearer good-token"})
@@ -7546,7 +7542,7 @@ def test_submit_scouting_report_rejects_invalid_grade(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/scouting/prospects/2026-qb-01/report",
             json={"grade": 9},
@@ -7567,8 +7563,8 @@ def test_submit_scouting_report_upserts_my_grade(monkeypatch):
     upsert_response = Mock(status_code=200)
     upsert_response.json.return_value = [{}]
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/scouting/prospects/2026-qb-01/report",
                 json={"grade": 5, "round_projection": 1, "note": "big arm"},
@@ -7596,8 +7592,8 @@ def test_submit_scouting_report_can_opt_out_of_anonymity(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = Mock(status_code=200)
     upsert_response.json.return_value = [{}]
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             client.post(
                 "/v1/scouting/prospects/2026-qb-01/report",
                 json={"grade": 4, "anonymous": False},
@@ -7615,8 +7611,8 @@ def test_lookup_sleeper_leagues_referral_is_not_credited_to_a_guest_account(monk
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "11111111-1111-4111-8111-111111111111", "is_anonymous": True}
     lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
-    with patch("requests.get", side_effect=[auth_user_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response]):
+        with patch_http("post") as mock_post:
             with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
                 response = client.get(
                     f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
@@ -7640,13 +7636,13 @@ def test_add_and_remove_prospect_watchlist(monkeypatch):
     upsert_response.json.return_value = [{}]
     delete_response = Mock(status_code=200)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             add_response = client.post(
                 "/v1/scouting/watchlist/2026-qb-01",
                 headers={"Authorization": "Bearer good-token"},
             )
-        with patch("requests.delete", return_value=delete_response) as mock_delete:
+        with patch_http("delete", return_value=delete_response) as mock_delete:
             remove_response = client.delete(
                 "/v1/scouting/watchlist/2026-qb-01",
                 headers={"Authorization": "Bearer good-token"},
@@ -7674,7 +7670,7 @@ def test_player_awards_reports_not_found_for_unknown_player(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_quick_view_frame()):
             response = client.get(
                 "/v1/players/does-not-exist/awards",
@@ -7710,7 +7706,7 @@ def test_player_awards_returns_real_badges_for_a_qualifying_season(monkeypatch):
         },
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_frame):
             with patch("modules.player_awards.build_season_cache_index", return_value=fake_index):
                 response = client.get(
@@ -7745,7 +7741,7 @@ def test_register_push_token_rejects_malformed_token(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/push/register",
             json={"expo_push_token": "not-a-real-token"},
@@ -7763,8 +7759,8 @@ def test_register_push_token_upserts_with_callers_own_token(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/push/register",
                 json={
@@ -7795,8 +7791,8 @@ def test_unregister_push_token_deletes_callers_own_row(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     delete_response = Mock(status_code=204)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.delete", return_value=delete_response) as mock_delete:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("delete", return_value=delete_response) as mock_delete:
             response = client.post(
                 "/v1/push/unregister",
                 json={"expo_push_token": "ExponentPushToken[abc123]"},
@@ -7817,7 +7813,7 @@ def test_send_test_push_reports_no_registered_tokens(monkeypatch):
     empty_tokens_response = Mock(status_code=200)
     empty_tokens_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, empty_tokens_response]):
+    with patch_http("get", side_effect=[auth_user_response, empty_tokens_response]):
         response = client.post(
             "/v1/push/test",
             headers={"Authorization": "Bearer good-token"},
@@ -7837,8 +7833,8 @@ def test_send_test_push_delivers_via_expo_for_registered_tokens(monkeypatch):
     expo_response = Mock(status_code=200)
     expo_response.json.return_value = {"data": [{"status": "ok"}]}
 
-    with patch("requests.get", side_effect=[auth_user_response, tokens_response]):
-        with patch("requests.post", return_value=expo_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, tokens_response]):
+        with patch_http("post", return_value=expo_response) as mock_post:
             response = client.post(
                 "/v1/push/test",
                 headers={"Authorization": "Bearer good-token"},
@@ -7869,7 +7865,7 @@ def test_get_push_preferences_defaults_all_categories_enabled(monkeypatch):
     settings_response = Mock(status_code=200)
     settings_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/push/preferences", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -7888,7 +7884,7 @@ def test_get_push_preferences_reflects_stored_overrides(monkeypatch):
         {"user_id": "user-123", "settings": {"push_categories": {"injury": False}}}
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/push/preferences", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -7902,7 +7898,7 @@ def test_update_push_preference_rejects_unknown_category(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/push/preferences",
             json={"category": "not_a_real_category", "enabled": False},
@@ -7923,8 +7919,8 @@ def test_update_push_preference_upserts_merged_settings(monkeypatch):
     ]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/push/preferences",
                 json={"category": "injury", "enabled": False},
@@ -7981,7 +7977,7 @@ def test_get_device_preferences_defaults_to_guided_with_no_league(monkeypatch):
     settings_response = Mock(status_code=200)
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {}}]
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/preferences", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8015,7 +8011,7 @@ def test_get_device_preferences_reflects_stored_values(monkeypatch):
         }
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/preferences", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8036,7 +8032,7 @@ def test_update_device_preferences_rejects_an_invalid_density(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/preferences",
             json={"ui_density": "extra_compact"},
@@ -8051,7 +8047,7 @@ def test_update_device_preferences_rejects_an_invalid_theme_mode(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/preferences",
             json={"theme_mode": "midnight"},
@@ -8069,8 +8065,8 @@ def test_update_device_preferences_stores_theme_mode(monkeypatch):
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {}}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"theme_mode": "light"},
@@ -8089,7 +8085,7 @@ def test_update_device_preferences_rejects_an_invalid_experience_level(monkeypat
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/preferences",
             json={"experience_level": "expert"},
@@ -8107,8 +8103,8 @@ def test_update_device_preferences_stores_experience_level(monkeypatch):
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {}}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"experience_level": "beginner"},
@@ -8133,8 +8129,8 @@ def test_update_device_preferences_accepts_the_additive_new_to_fantasy_level(mon
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {}}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"experience_level": "new_to_fantasy"},
@@ -8153,7 +8149,7 @@ def test_update_device_preferences_rejects_an_invalid_experience_goal(monkeypatc
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/preferences",
             json={"experience_goal": "championship"},
@@ -8171,8 +8167,8 @@ def test_update_device_preferences_stores_experience_goal(monkeypatch):
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {}}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"experience_goal": "rebuilding"},
@@ -8199,8 +8195,8 @@ def test_update_device_preferences_clears_experience_goal_with_empty_string(monk
     ]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"experience_goal": ""},
@@ -8224,8 +8220,8 @@ def test_update_device_preferences_merges_without_clobbering_push_categories(mon
     ]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/preferences",
                 json={"ui_density": "compact", "last_league_id": "abc", "last_league_name": "Dynasty Warriors"},
@@ -8262,8 +8258,8 @@ def test_update_device_preferences_partial_update_only_touches_sent_fields(monke
     ]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response):
             response = client.post(
                 "/v1/preferences",
                 json={"last_league_id": "xyz", "last_league_name": "New League"},
@@ -8297,7 +8293,7 @@ def test_get_team_stance_includes_the_backend_computed_strategy(monkeypatch):
     team_stance_response.json.return_value = [{"stance": "rebuilding"}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
         response = client.get("/v1/leagues/abc/team-stance", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8315,7 +8311,7 @@ def test_draft_order_rule_reads_saved_value_and_defaults_to_unknown(monkeypatch)
     row_response = Mock(status_code=200)
     row_response.json.return_value = [{"draft_order_rule": "lottery"}]
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, row_response]):
+    with patch_http("get", side_effect=[auth_user_response, row_response]):
         body = client.get("/v1/leagues/abc/commissioner/draft-order", headers={"Authorization": "Bearer good-token"}).json()
     assert body["ok"] is True and body["draft_order"] == "lottery"
 
@@ -8323,7 +8319,7 @@ def test_draft_order_rule_reads_saved_value_and_defaults_to_unknown(monkeypatch)
     auth_user_response2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     empty_response = Mock(status_code=200)
     empty_response.json.return_value = []
-    with patch("requests.get", side_effect=[auth_user_response2, empty_response]):
+    with patch_http("get", side_effect=[auth_user_response2, empty_response]):
         body = client.get("/v1/leagues/abc/commissioner/draft-order", headers={"Authorization": "Bearer good-token"}).json()
     assert body["draft_order"] == "unknown"
 
@@ -8339,7 +8335,7 @@ def test_set_draft_order_rule_upserts_only_the_rule_and_validates(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     monkeypatch.setattr("modules.account_store.upsert_row", fake_upsert)
-    with patch("requests.get", side_effect=[auth_user_response]):
+    with patch_http("get", side_effect=[auth_user_response]):
         body = client.post("/v1/leagues/abc/commissioner/draft-order", json={"draft_order": "record"}, headers={"Authorization": "Bearer good-token"}).json()
     assert body == {"ok": True, "draft_order": "record"}
     assert captured["table"] == "team_stance"
@@ -8348,7 +8344,7 @@ def test_set_draft_order_rule_upserts_only_the_rule_and_validates(monkeypatch):
 
     auth_user_response2 = Mock(status_code=200)
     auth_user_response2.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", side_effect=[auth_user_response2]):
+    with patch_http("get", side_effect=[auth_user_response2]):
         bad = client.post("/v1/leagues/abc/commissioner/draft-order", json={"draft_order": "coinflip"}, headers={"Authorization": "Bearer good-token"})
     assert bad.status_code == 422
 
@@ -8373,8 +8369,7 @@ def test_team_stance_caches_across_requests_for_the_same_user_and_league(monkeyp
     # is pinned separately below so it can't eat one of these via a cold
     # process-level lru_cache entry for "cache-league".
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch(
-            "requests.get",
+        with patch_http("get",
             side_effect=[auth_user_response, team_stance_response, auth_user_response],
         ):
             first = client.get("/v1/leagues/cache-league/team-stance", headers={"Authorization": "Bearer good-token"})
@@ -8422,7 +8417,7 @@ def test_get_team_stance_defaults_to_retool_strategy_when_nothing_stored(monkeyp
     team_stance_response.json.return_value = []
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
         response = client.get("/v1/leagues/abc/team-stance", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8438,8 +8433,8 @@ def test_set_team_stance_returns_the_backend_computed_strategy(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response):
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response):
             response = client.post(
                 "/v1/leagues/abc/team-stance",
                 json={"stance": "competing"},
@@ -8468,7 +8463,7 @@ def test_get_gm_stance_defaults_to_retool_when_nothing_stored(monkeypatch):
     team_stance_response.json.return_value = []
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
         response = client.get("/v1/leagues/abc/gm-stance", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8484,7 +8479,7 @@ def test_get_gm_stance_reads_the_declared_team_stance_through_the_mapping(monkey
     team_stance_response.json.return_value = [{"stance": "rebuilding"}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
         response = client.get("/v1/leagues/abc/gm-stance", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -8498,7 +8493,7 @@ def test_update_gm_stance_rejects_an_invalid_strategy(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/leagues/abc/gm-stance",
             json={"strategy": "yolo"},
@@ -8522,8 +8517,8 @@ def test_update_gm_stance_writes_through_to_team_stance(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/gm-stance",
                 json={"strategy": "rebuild"},
@@ -8550,8 +8545,8 @@ def test_update_gm_stance_collapses_the_retired_extreme_strategies(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/gm-stance",
                 json={"strategy": "tank"},
@@ -8575,8 +8570,8 @@ def test_update_gm_stance_with_a_null_strategy_is_a_no_op_when_declared(monkeypa
     team_stance_response = Mock(status_code=200)
     team_stance_response.json.return_value = [{"stance": "competing"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
+        with patch_http("post") as mock_post:
             response = client.post(
                 "/v1/leagues/abc/gm-stance",
                 json={"strategy": None},
@@ -8596,8 +8591,8 @@ def test_update_gm_stance_clearing_an_unset_league_is_a_no_op(monkeypatch):
     team_stance_response = Mock(status_code=200)
     team_stance_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, team_stance_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, team_stance_response]):
+        with patch_http("post") as mock_post:
             response = client.post(
                 "/v1/leagues/abc/gm-stance",
                 json={"strategy": None},
@@ -8630,8 +8625,7 @@ def test_dashboard_uses_the_stored_gm_stance(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch(
-        "requests.get",
+    with patch_http("get",
         side_effect=[auth_user_response, profile_response, saved_leagues_response, team_stance_response],
     ):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
@@ -8681,7 +8675,7 @@ def test_dashboard_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/dashboard",
             headers={"Authorization": "Bearer good-token"},
@@ -8741,7 +8735,7 @@ def test_dashboard_empty_roster_never_pays_for_the_full_valuation_pipeline(monke
         side_effect=AssertionError("build_valued_players_frame_cached must not run for an empty roster")
     )
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -8781,7 +8775,7 @@ def test_dashboard_early_return_entitlement_reflects_a_real_premium_caller(monke
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/dashboard",
             headers={"Authorization": "Bearer good-token"},
@@ -8823,7 +8817,7 @@ def test_dashboard_and_trade_hub_share_one_cached_idea_search(monkeypatch, offli
     headers = {"Authorization": "Bearer good-token"}
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=fake_get))
+        stack.enter_context(patch_http("get", side_effect=fake_get))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch(
             "modules.sleeper.get_rosters",
@@ -8971,7 +8965,7 @@ def _dashboard_request_with_mocked_briefing(monkeypatch, entitlement: str, item_
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -9029,7 +9023,7 @@ def test_dashboard_includes_team_snapshot(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -9112,7 +9106,7 @@ def test_dashboard_team_snapshot_explains_the_health_flag(monkeypatch):
     injured_frame.loc[injured_frame["player_id"] == "my2", "injury_status"] = "Out"
     injured_frame.loc[injured_frame["player_id"] == "my2", "status"] = "Injured Reserve"
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -9184,7 +9178,7 @@ def test_dashboard_team_snapshot_is_none_without_a_resolved_roster(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/dashboard",
             headers={"Authorization": "Bearer good-token"},
@@ -9218,7 +9212,7 @@ def test_portfolio_rejects_an_invalid_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/portfolio?lens=NotARealLens",
             headers={"Authorization": "Bearer good-token"},
@@ -9244,7 +9238,7 @@ def test_portfolio_free_user_gets_an_upsell_and_never_builds_summaries(monkeypat
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9273,7 +9267,7 @@ def test_portfolio_premium_user_with_no_saved_leagues_is_empty_not_broken(monkey
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9310,7 +9304,7 @@ def test_front_office_tier_is_treated_as_premium_not_silently_downgraded_to_free
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "front_office", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9390,7 +9384,7 @@ def test_portfolio_aggregates_across_saved_leagues_and_isolates_one_failure(monk
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9480,7 +9474,7 @@ def test_portfolio_carries_the_full_quick_glance_signal_list(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/portfolio", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -9571,7 +9565,7 @@ def test_portfolio_fanout_preserves_saved_league_order_despite_uneven_completion
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9641,7 +9635,7 @@ def test_portfolio_fanout_times_out_a_hung_league_instead_of_the_whole_request(m
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
     started = time.monotonic()
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/portfolio",
             headers={"Authorization": "Bearer good-token"},
@@ -9721,7 +9715,7 @@ def test_portfolio_fanout_runs_concurrently_and_is_faster_than_sequential(monkey
     sequential_baseline_s = NUM_LEAGUES * 3 * DELAY_S
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         started = time.perf_counter()
         response = client.get(
             "/v1/portfolio",
@@ -9766,7 +9760,7 @@ def test_gm_plan_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/gm-plan",
             headers={"Authorization": "Bearer good-token"},
@@ -9785,7 +9779,7 @@ def test_gm_plan_rejects_an_invalid_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/gm-plan?lens=NotARealLens",
             headers={"Authorization": "Bearer good-token"},
@@ -9847,7 +9841,7 @@ def test_gm_plan_combines_declared_stance_real_week_and_real_signals(monkeypatch
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=[auth_user_response, profile_response]))
+        stack.enter_context(patch_http("get", side_effect=[auth_user_response, profile_response]))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(
             patch(
@@ -9944,7 +9938,7 @@ def test_gm_plan_flags_an_uncovered_starter_injury(monkeypatch):
     injured_frame.loc[injured_frame["player_id"] == "my7", "status"] = "Injured Reserve"
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=[auth_user_response, profile_response]))
+        stack.enter_context(patch_http("get", side_effect=[auth_user_response, profile_response]))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(
             patch(
@@ -10067,7 +10061,7 @@ def test_gm_plan_surfaces_playoff_odds_for_the_callers_own_roster(monkeypatch, i
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=[auth_user_response, profile_response]))
+        stack.enter_context(patch_http("get", side_effect=[auth_user_response, profile_response]))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(
             patch(
@@ -10146,7 +10140,7 @@ def test_gm_plan_omits_playoff_odds_when_simulation_not_ready(monkeypatch, isola
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=[auth_user_response, profile_response]))
+        stack.enter_context(patch_http("get", side_effect=[auth_user_response, profile_response]))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(
             patch(
@@ -10202,7 +10196,7 @@ def test_trade_hub_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/trade-hub",
             headers={"Authorization": "Bearer good-token"},
@@ -10235,7 +10229,7 @@ def test_trade_hub_resolves_roster_and_projects_generated_ideas(monkeypatch):
         "receive_assets": [],
     }
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10289,7 +10283,7 @@ def test_trade_hub_auto_strategy_is_derived_from_the_declared_stance(monkeypatch
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10344,7 +10338,7 @@ def test_trade_hub_resolves_partner_avatar_by_team_name(monkeypatch):
         "2": {"team_name": "Rival GM", "avatar_url": "https://example.com/rival.png"},
     }
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10401,7 +10395,7 @@ def test_trade_hub_resolves_partner_archetype_by_team_name(monkeypatch):
         ]
     )
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10456,7 +10450,7 @@ def test_trade_hub_gates_free_entitlement_to_two_ideas_and_reveals_via_ads(monke
     # real generate_trade_idea_records_cached internals make is not what this
     # test is about, so it must not decide which mock a request gets.
     fake_get = _routed_requests_get(profile=[{"entitlement": "free", "sleeper_username": "gm_dynasty"}])
-    with patch("requests.get", side_effect=fake_get):
+    with patch_http("get", side_effect=fake_get):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10515,7 +10509,7 @@ def test_trade_hub_premium_entitlement_sees_full_board_ignoring_ad_unlocks(monke
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
     fake_cards = [_fake_idea_record(f"Rival {i}", gain=10 - i) for i in range(3)]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10755,7 +10749,7 @@ def test_trade_finder_returns_empty_without_a_player_selection(monkeypatch):
     # can't eat one of this test's own exact-ordered requests.get
     # responses via a cold process-level lru_cache entry.
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             response = client.get(
                 "/v1/leagues/abc/trade-finder",
                 headers={"Authorization": "Bearer good-token"},
@@ -10774,7 +10768,7 @@ def test_trade_finder_rejects_an_invalid_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/trade-finder?player_ids=p1&lens=NotReal",
             headers={"Authorization": "Bearer good-token"},
@@ -10803,7 +10797,7 @@ def test_trade_finder_passes_the_selected_players_to_the_engine(monkeypatch):
         "receive_assets": [],
     }
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10866,7 +10860,7 @@ def test_trade_finder_accepts_a_picks_only_selection_and_return_picks(monkeypatc
         ],
     }
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -10905,7 +10899,7 @@ def _trade_finder_call(client, query, generate):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11023,7 +11017,7 @@ def test_all_trades_paginates_by_roster_and_reports_has_more(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
     fake_cards = [_fake_idea_record("Rival GM", gain=25)]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=_all_trades_rosters(3)):
                 with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
@@ -11063,7 +11057,7 @@ def test_all_trades_last_page_reports_no_more(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
     fake_cards = [_fake_idea_record("Rival GM", gain=25)]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=_all_trades_rosters(3)):
                 with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
@@ -11099,7 +11093,7 @@ def test_all_trades_free_entitlement_stops_once_shown_count_hits_the_cap(monkeyp
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     fake_cards = [_fake_idea_record("Rival GM", gain=25)]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=_all_trades_rosters(3)):
                 with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
@@ -11148,7 +11142,7 @@ def test_waivers_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/waivers",
             headers={"Authorization": "Bearer good-token"},
@@ -11179,7 +11173,7 @@ def test_waivers_attaches_this_weeks_real_opponent_context_only(monkeypatch):
     roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
     league_with_week = {**_TRADE_ANALYZER_LEAGUE, "settings": {"type": 2, "leg": 3}}
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11237,7 +11231,7 @@ def test_waivers_stamps_acquisition_status_from_kickoff(monkeypatch):
     roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
     league_with_week = {**_TRADE_ANALYZER_LEAGUE, "settings": {"type": 2, "leg": 3}}
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11308,7 +11302,7 @@ def test_waivers_attaches_opponent_matchup_difficulty_tier_context_only(monkeypa
     # on exactly this free agent's row.
     fake_defense_strength = {"BUF": {"RB": {"tier": "tough", "games_sampled": 5, "rank": 1}}}
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11375,7 +11369,7 @@ def test_waivers_excludes_rostered_players_and_ranks_free_agents(monkeypatch):
     roster_frame = _fake_roster_frame()
     roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11561,7 +11555,7 @@ def test_waivers_endpoint_repeated_requests_hit_cache_with_correct_data(monkeypa
             call_count += 1
         return real_pool(valued, roster_player_map, **kwargs)
 
-    with patch("requests.get", side_effect=fake_get):
+    with patch_http("get", side_effect=fake_get):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11735,7 +11729,7 @@ def test_waivers_overall_rating_uses_the_full_league_pool_not_just_free_agents(m
     )
     roster_frame = pd.concat([roster_frame, filler], ignore_index=True)
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11830,7 +11824,7 @@ def _waivers_secondary_board_request(monkeypatch, entitlement: str):
     ]
     roster_frame = pd.concat([roster_frame, pd.DataFrame(extra_free_agents)], ignore_index=True)
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -11955,7 +11949,7 @@ def test_team_rankings_returns_power_and_franchise_ranks(monkeypatch):
     # require_user is the only auth check here (no _resolve_my_roster / no
     # profile fetch — team-rankings is public league-wide data, same as
     # /team-profiles and /rosters), so exactly one requests.get call fires.
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -12082,7 +12076,7 @@ def test_playoff_odds_returns_real_standings_based_simulation(monkeypatch):
     # "zero weeks left" case covered directly in
     # tests/test_playoff_simulator.py, exercised here through the real
     # endpoint/caching wiring instead of the pure function.
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value=fake_league):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -12154,7 +12148,7 @@ def test_draft_center_returns_league_wide_cards_and_resolved_posture(monkeypatch
 
     fake_rosters, fake_users = _draft_center_rosters_and_users()
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
                 with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
@@ -12218,7 +12212,7 @@ def test_draft_center_posture_is_null_without_a_resolved_roster(monkeypatch):
 
     fake_rosters, fake_users = _draft_center_rosters_and_users()
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
             with patch("modules.sleeper.get_rosters", return_value=fake_rosters):
                 with patch("modules.sleeper.get_users", return_value=fake_users):
@@ -12259,7 +12253,7 @@ def test_my_team_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/leagues/abc/my-team", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -12280,7 +12274,7 @@ def test_my_team_returns_the_real_suggested_lineup_split(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -12374,7 +12368,7 @@ def test_my_team_reinstates_rostered_inactive_player_instead_of_hiding_them(monk
         }
     }
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -12495,7 +12489,7 @@ def test_my_team_bench_distinguishes_ir_and_taxi_from_plain_bench(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -12648,7 +12642,7 @@ def test_my_team_ir_player_gets_a_real_value_score(monkeypatch):
 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_ir_player"]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -12736,7 +12730,7 @@ def test_my_team_overall_rating_is_percentiled_against_the_full_league_pool(monk
     )
     frame = pd.concat([frame, filler], ignore_index=True)
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -12793,7 +12787,7 @@ def test_my_team_needs_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get(
             "/v1/leagues/abc/my-team-needs",
             headers={"Authorization": "Bearer good-token"},
@@ -12878,7 +12872,7 @@ def _matchup_world(matchups, league=None, rosters=None, players=None):
     """Every Sleeper/player-data seam the matchup endpoint touches, mocked."""
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_matchup_auth_mocks()))
+        stack.enter_context(patch_http("get", side_effect=_matchup_auth_mocks()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(
             patch("modules.sleeper.get_rosters", return_value=rosters if rosters is not None else _MATCHUP_ROSTERS)
@@ -12922,7 +12916,7 @@ def test_matchup_rejects_unknown_lens(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get(
             "/v1/leagues/abc/matchup?lens=Vibes", headers={"Authorization": "Bearer good-token"}
         )
@@ -12939,7 +12933,7 @@ def test_matchup_reports_no_linked_username(monkeypatch):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": ""}]
 
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: {"status": "in_season"})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         response = client.get("/v1/leagues/abc/matchup", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14102,8 +14096,8 @@ def test_record_trade_share_writes_a_snapshot_with_callers_own_token(monkeypatch
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/trade-outcomes",
                 json={
@@ -14135,8 +14129,8 @@ def test_record_trade_share_fails_closed_when_table_missing(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=404)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response):
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response):
             response = client.post(
                 "/v1/leagues/abc/trade-outcomes",
                 json={"partner_team_name": "Team Rocket"},
@@ -14158,8 +14152,8 @@ def test_verdict_feedback_stores_an_anonymous_hashed_row(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=Mock(status_code=201)) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=Mock(status_code=201)) as mock_post:
             response = client.post(
                 "/v1/feedback/verdict",
                 json={
@@ -14198,12 +14192,12 @@ def test_verdict_feedback_rejects_unknown_reason_and_fails_closed(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         bad = client.post(
             "/v1/feedback/verdict", json={"reason": "free text here"}, headers={"Authorization": "Bearer good-token"}
         )
         assert bad.status_code == 422
-        with patch("requests.post", return_value=Mock(status_code=404)):
+        with patch_http("post", return_value=Mock(status_code=404)):
             down = client.post(
                 "/v1/feedback/verdict", json={"reason": "values_off"}, headers={"Authorization": "Bearer good-token"}
             )
@@ -14226,7 +14220,7 @@ def test_pending_trade_outcomes_returns_real_rows(monkeypatch):
         }
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, pending_response]) as mock_get:
+    with patch_http("get", side_effect=[auth_user_response, pending_response]) as mock_get:
         response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14258,7 +14252,7 @@ def test_pending_trade_outcomes_fails_soft_when_table_unreachable(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     error_response = Mock(status_code=404)
 
-    with patch("requests.get", side_effect=[auth_user_response, error_response]):
+    with patch_http("get", side_effect=[auth_user_response, error_response]):
         response = client.get("/v1/trade-outcomes/pending", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14271,7 +14265,7 @@ def test_answer_trade_outcome_rejects_an_invalid_outcome(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/trade-outcomes/outcome-1/answer",
             json={"outcome": "maybe"},
@@ -14287,8 +14281,8 @@ def test_answer_trade_outcome_records_yes_with_callers_own_token(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     patch_response = Mock(status_code=204)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.patch", return_value=patch_response) as mock_patch:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("patch", return_value=patch_response) as mock_patch:
             response = client.post(
                 "/v1/trade-outcomes/outcome-1/answer",
                 json={"outcome": "yes"},
@@ -14313,8 +14307,8 @@ def test_answer_trade_outcome_still_pending_only_snoozes(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     patch_response = Mock(status_code=204)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.patch", return_value=patch_response) as mock_patch:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("patch", return_value=patch_response) as mock_patch:
             response = client.post(
                 "/v1/trade-outcomes/outcome-1/answer",
                 json={"outcome": "still_pending"},
@@ -14336,8 +14330,8 @@ def test_record_trade_share_stores_player_id_value_score_and_lens(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     post_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=post_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=post_response) as mock_post:
             response = client.post(
                 "/v1/leagues/abc/trade-outcomes",
                 json={
@@ -14397,7 +14391,7 @@ def test_trade_outcome_history_returns_answered_trades_with_results(monkeypatch)
         },
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, history_response]) as mock_get:
+    with patch_http("get", side_effect=[auth_user_response, history_response]) as mock_get:
         response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14420,7 +14414,7 @@ def test_trade_outcome_history_fails_soft_when_table_unreachable(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     error_response = Mock(status_code=404)
 
-    with patch("requests.get", side_effect=[auth_user_response, error_response]):
+    with patch_http("get", side_effect=[auth_user_response, error_response]):
         response = client.get("/v1/trade-outcomes/history", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14441,7 +14435,7 @@ def test_community_trades_returns_empty_feed_when_service_role_not_configured(mo
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get("/v1/community/trades", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14496,8 +14490,7 @@ def test_community_trades_feed_is_anonymized_and_excludes_opted_out_users(monkey
         {"outcome_id": "outcome-visible", "user_id": "viewer-user", "emoji": "\U0001f525"},
     ]
 
-    with patch(
-        "requests.get",
+    with patch_http("get",
         side_effect=[auth_user_response, trade_outcomes_response, user_settings_response, reactions_response],
     ):
         response = client.get("/v1/community/trades", headers={"Authorization": "Bearer good-token"})
@@ -14524,7 +14517,7 @@ def test_react_to_community_trade_rejects_unknown_emoji(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/community/trades/outcome-1/react",
             json={"emoji": "not-a-real-emoji"},
@@ -14539,7 +14532,7 @@ def test_react_to_community_trade_rejects_unknown_action(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/community/trades/outcome-1/react",
             json={"emoji": "\U0001f525", "action": "explode"},
@@ -14555,8 +14548,8 @@ def test_react_to_community_trade_add_posts_own_reaction_row(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     insert_response = Mock(status_code=201)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.post", return_value=insert_response) as mock_post:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("post", return_value=insert_response) as mock_post:
             response = client.post(
                 "/v1/community/trades/outcome-1/react",
                 json={"emoji": "\U0001f525", "action": "add"},
@@ -14575,8 +14568,8 @@ def test_react_to_community_trade_remove_deletes_own_reaction_row(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     delete_response = Mock(status_code=204)
 
-    with patch("requests.get", return_value=auth_user_response):
-        with patch("requests.delete", return_value=delete_response) as mock_delete:
+    with patch_http("get", return_value=auth_user_response):
+        with patch_http("delete", return_value=delete_response) as mock_delete:
             response = client.post(
                 "/v1/community/trades/outcome-1/react",
                 json={"emoji": "\U0001f525", "action": "remove"},
@@ -14600,7 +14593,7 @@ def test_guess_the_player_leaderboard_404s_for_unknown_league(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
             response = client.get(
                 "/v1/leagues/league-123/guess-the-player/leaderboard",
@@ -14615,7 +14608,7 @@ def test_guess_the_player_leaderboard_returns_empty_when_service_role_not_config
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={"league_id": "league-123"}):
             response = client.get(
                 "/v1/leagues/league-123/guess-the-player/leaderboard",
@@ -14658,7 +14651,7 @@ def test_guess_the_player_leaderboard_ranks_leaguemates_and_handles_no_streak_hi
         {"user_id": "viewer-user", "current_streak": 1, "best_streak": 1},
     ]
 
-    with patch("requests.get", side_effect=[
+    with patch_http("get", side_effect=[
         auth_user_response,
         saved_leagues_response,
         profiles_response,
@@ -14715,7 +14708,7 @@ def test_guess_the_player_leaderboard_empty_when_no_leaguemates_have_accounts(mo
     empty_saved_leagues_response = Mock(status_code=200)
     empty_saved_leagues_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, empty_saved_leagues_response]):
+    with patch_http("get", side_effect=[auth_user_response, empty_saved_leagues_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "league-123"}):
             response = client.get(
                 "/v1/leagues/league-123/guess-the-player/leaderboard",
@@ -14745,7 +14738,7 @@ def test_get_community_preferences_defaults_to_opted_in(monkeypatch):
     settings_response = Mock(status_code=200)
     settings_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/community/preferences", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -14760,8 +14753,8 @@ def test_update_community_preferences_upserts_opt_out_flag(monkeypatch):
     settings_response.json.return_value = [{"user_id": "user-123", "settings": {"push_categories": {"watch": False}}}]
     upsert_response = Mock(status_code=200)
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             response = client.post(
                 "/v1/community/preferences",
                 json={"opted_out": True},
@@ -14800,9 +14793,9 @@ def test_me_reports_the_saved_league_cap_for_the_plan(monkeypatch):
     premium_profile = Mock(status_code=200)
     premium_profile.json.return_value = [{"entitlement": "premium"}]
 
-    with patch("requests.get", side_effect=[free_auth_response, free_profile]):
+    with patch_http("get", side_effect=[free_auth_response, free_profile]):
         free = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
-    with patch("requests.get", side_effect=[paid_auth_response, premium_profile]):
+    with patch_http("get", side_effect=[paid_auth_response, premium_profile]):
         # Different token too: the GoTrue user lookup is memoised per token.
         paid = client.get("/v1/me", headers={"Authorization": "Bearer good-token-paid"})
 
@@ -14820,7 +14813,7 @@ def test_save_league_rejects_empty_league_id(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/leagues/save",
             json={"league_id": "   "},
@@ -14837,9 +14830,9 @@ def test_save_league_rejects_a_league_sleeper_does_not_have(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.get_league", return_value={}):
-            with patch("requests.post") as mock_post:
+            with patch_http("post") as mock_post:
                 response = client.post(
                     "/v1/leagues/save",
                     json={"league_id": "999999999999999999"},
@@ -14862,9 +14855,9 @@ def test_save_league_enforces_the_free_tier_cap(monkeypatch):
     existing_response = Mock(status_code=200)
     existing_response.json.return_value = [{"league_id": "already-saved"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "new-league", "name": "Second"}):
-            with patch("requests.post") as mock_post:
+            with patch_http("post") as mock_post:
                 response = client.post(
                     "/v1/leagues/save",
                     json={"league_id": "new-league"},
@@ -14892,10 +14885,10 @@ def test_save_league_lets_premium_past_the_free_cap(monkeypatch):
     write_response = Mock(status_code=201)
     write_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "new-league", "name": "Second"}):
             with patch("modules.sleeper.get_user_roster_id", return_value=4):
-                with patch("requests.post", return_value=write_response) as mock_post:
+                with patch_http("post", return_value=write_response) as mock_post:
                     response = client.post(
                         "/v1/leagues/save",
                         json={"league_id": "new-league"},
@@ -14926,10 +14919,10 @@ def test_save_league_makes_a_first_league_the_default(monkeypatch):
     write_response = Mock(status_code=201)
     write_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "first", "name": "Dynasty"}):
-            with patch("requests.patch", return_value=clear_default_response):
-                with patch("requests.post", return_value=write_response) as mock_post:
+            with patch_http("patch", return_value=clear_default_response):
+                with patch_http("post", return_value=write_response) as mock_post:
                     response = client.post(
                         "/v1/leagues/save",
                         json={"league_id": "first", "sleeper_username": "gm_dynasty"},
@@ -14958,9 +14951,9 @@ def test_save_league_allows_resaving_a_league_already_on_the_account(monkeypatch
     write_response = Mock(status_code=201)
     write_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "already-saved", "name": "Dynasty"}):
-            with patch("requests.post", return_value=write_response):
+            with patch_http("post", return_value=write_response):
                 response = client.post(
                     "/v1/leagues/save",
                     json={"league_id": "already-saved"},
@@ -14981,9 +14974,9 @@ def test_save_league_fails_closed_when_the_saved_league_count_is_unreadable(monk
     error_response = Mock(status_code=500)
     error_response.json.return_value = {"message": "boom"}
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, error_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, error_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": "new", "name": "Dynasty"}):
-            with patch("requests.post") as mock_post:
+            with patch_http("post") as mock_post:
                 response = client.post(
                     "/v1/leagues/save",
                     json={"league_id": "new"},
@@ -15018,9 +15011,9 @@ def test_remove_saved_league_deletes_the_row(monkeypatch):
     ]
     delete_response = Mock(status_code=204)
 
-    with patch("requests.get", side_effect=[auth_user_response, existing_response]):
-        with patch("requests.delete", return_value=delete_response) as mock_delete:
-            with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, existing_response]):
+        with patch_http("delete", return_value=delete_response) as mock_delete:
+            with patch_http("post") as mock_post:
                 response = client.delete(
                     "/v1/leagues/drop-me/save",
                     headers={"Authorization": "Bearer good-token"},
@@ -15050,10 +15043,10 @@ def test_remove_saved_league_promotes_a_new_default_when_the_default_is_removed(
     write_response = Mock(status_code=201)
     write_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, existing_response]):
-        with patch("requests.delete", return_value=delete_response):
-            with patch("requests.patch", return_value=clear_default_response):
-                with patch("requests.post", return_value=write_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, existing_response]):
+        with patch_http("delete", return_value=delete_response):
+            with patch_http("patch", return_value=clear_default_response):
+                with patch_http("post", return_value=write_response) as mock_post:
                     response = client.delete(
                         "/v1/leagues/old-default/save",
                         headers={"Authorization": "Bearer good-token"},
@@ -15077,7 +15070,7 @@ def test_lookup_sleeper_leagues_returns_the_picker_options(monkeypatch):
         "ok",
     )
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup) as mock_lookup:
             response = client.get(
                 "/v1/sleeper/leagues?username=gm_dynasty",
@@ -15104,7 +15097,7 @@ def test_lookup_sleeper_leagues_returns_the_league_avatar_thumbnail(monkeypatch)
         [{"league_id": "abc", "name": "Dynasty", "season": "2026", "total_rosters": 12, "avatar": " av123 "}],
         "ok",
     )
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
             response = client.get("/v1/sleeper/leagues?username=gm_dynasty", headers={"Authorization": "Bearer good-token"})
     assert response.json()["leagues"][0]["avatar_url"] == "https://sleepercdn.com/avatars/thumbs/av123"
@@ -15119,7 +15112,7 @@ def test_lookup_sleeper_leagues_falls_back_to_the_linked_username(monkeypatch):
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "linked_gm"}]
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch(
             "modules.sleeper_leagues.lookup_user_leagues",
             return_value=sleeper_leagues.LeagueLookupResult([], "no_leagues"),
@@ -15141,7 +15134,7 @@ def test_lookup_sleeper_leagues_without_referral_code_never_touches_referrals(mo
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
             response = client.get(
                 "/v1/sleeper/leagues?username=gm_dynasty",
@@ -15180,8 +15173,8 @@ def test_lookup_sleeper_leagues_with_referral_code_records_attribution_and_fails
     upsert_response = Mock(status_code=200)
     lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
                 response = client.get(
                     f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
@@ -15214,8 +15207,8 @@ def test_lookup_sleeper_leagues_ignores_self_referral_code(monkeypatch):
     settings_response.json.return_value = []
     lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post") as mock_post:
             with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
                 response = client.get(
                     f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
@@ -15245,8 +15238,8 @@ def test_lookup_sleeper_leagues_referral_redemption_is_idempotent_once_already_a
     settings_response.json.return_value = [{"user_id": referred_id, "settings": already_attributed}]
     lookup = sleeper_leagues.LeagueLookupResult([], "no_leagues")
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
+        with patch_http("post") as mock_post:
             with patch("modules.sleeper_leagues.lookup_user_leagues", return_value=lookup):
                 response = client.get(
                     f"/v1/sleeper/leagues?username=gm_dynasty&referral_code={code}",
@@ -15275,7 +15268,7 @@ def test_get_my_referral_code_returns_code_link_and_default_reward_status(monkey
     settings_response = Mock(status_code=200)
     settings_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/referrals/my-code", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -15310,7 +15303,7 @@ def test_get_my_referral_code_reflects_existing_program_state(monkeypatch):
     settings_response = Mock(status_code=200)
     settings_response.json.return_value = [{"user_id": user_id, "settings": existing_settings}]
 
-    with patch("requests.get", side_effect=[auth_user_response, settings_response]):
+    with patch_http("get", side_effect=[auth_user_response, settings_response]):
         response = client.get("/v1/referrals/my-code", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200
@@ -15408,7 +15401,7 @@ def test_guess_the_player_returns_real_pick_with_zero_streak_for_a_new_user(monk
     streak_rows_response = Mock(status_code=200)
     streak_rows_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15460,7 +15453,7 @@ def test_guess_the_player_reports_already_answered_when_streak_matches_todays_pi
         }
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15495,7 +15488,7 @@ def test_guess_the_player_reports_unavailable_when_no_surprising_player_exists(m
         }
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch("modules.sleeper.get_season_player_stats", return_value=flat_stats):
                 response = client.get("/v1/guess-the-player", headers={"Authorization": "Bearer good-token"})
@@ -15518,7 +15511,7 @@ def test_answer_guess_the_player_rejects_missing_fields(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/guess-the-player/answer",
             json={"pick_id": "", "player_id": ""},
@@ -15533,7 +15526,7 @@ def test_answer_guess_the_player_rejects_a_stale_pick_id(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15558,8 +15551,8 @@ def test_answer_guess_the_player_correct_increments_the_real_streak(monkeypatch)
     ]
     upsert_response = Mock(status_code=201)
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
                 with patch(
                     "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15599,8 +15592,8 @@ def test_answer_guess_the_player_incorrect_resets_the_streak(monkeypatch):
     ]
     upsert_response = Mock(status_code=201)
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
-        with patch("requests.post", return_value=upsert_response):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
+        with patch_http("post", return_value=upsert_response):
             with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
                 with patch(
                     "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15629,8 +15622,8 @@ def test_answer_guess_the_player_replays_the_stored_result_for_a_repeat_submissi
         {"user_id": "user-123", "current_streak": 1, "best_streak": 3, "last_pick_id": pick_id, "last_result": "correct"}
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
+        with patch_http("post") as mock_post:
             with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
                 with patch(
                     "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15661,8 +15654,8 @@ def test_answer_guess_the_player_fails_closed_when_table_missing(monkeypatch):
     streak_rows_response.json.return_value = {}
     upsert_response = Mock(status_code=404)
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
-        with patch("requests.post", return_value=upsert_response):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
+        with patch_http("post", return_value=upsert_response):
             with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
                 with patch(
                     "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15717,7 +15710,7 @@ def test_guess_the_player_name_match_returns_real_pairing_with_zero_streak_for_a
     streak_rows_response = Mock(status_code=200)
     streak_rows_response.json.return_value = []
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15770,7 +15763,7 @@ def test_guess_the_player_name_match_reports_already_answered_when_streak_matche
         }
     ]
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15803,7 +15796,7 @@ def test_guess_the_player_name_match_reports_unavailable_when_no_pairing_exists(
         }
     }
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch("modules.sleeper.get_season_player_stats", return_value=flat_stats):
                 response = client.get(
@@ -15828,7 +15821,7 @@ def test_answer_guess_the_player_name_match_rejects_invalid_slot(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.post(
             "/v1/guess-the-player/name-match/answer",
             json={"pick_id": "abc", "famous_slot": "C"},
@@ -15843,7 +15836,7 @@ def test_answer_guess_the_player_name_match_rejects_a_stale_pick_id(monkeypatch)
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
             with patch(
                 "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -15862,8 +15855,8 @@ def _answer_name_match(client, *, famous_slot, streak_rows_response, mock_post_r
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     upsert_response = mock_post_response or Mock(status_code=201)
 
-    with patch("requests.get", side_effect=[auth_user_response, streak_rows_response]):
-        with patch("requests.post", return_value=upsert_response) as mock_post:
+    with patch_http("get", side_effect=[auth_user_response, streak_rows_response]):
+        with patch_http("post", return_value=upsert_response) as mock_post:
             with patch("modules.rankings.load_players", return_value=_fake_guess_the_player_frame()):
                 with patch(
                     "modules.sleeper.get_season_player_stats", return_value=_fake_guess_the_player_season_stats()
@@ -16011,7 +16004,7 @@ def _run_waivers_for_league(monkeypatch, league_payload, roster_settings=None):
     roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
     settings = roster_settings or {}
 
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -16127,7 +16120,7 @@ def _deadline_rosters():
 def test_trade_hub_stops_pushing_trades_after_the_deadline(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses("free")))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses("free")))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_PAST_DEADLINE_LEAGUE))
@@ -16150,7 +16143,7 @@ def test_trade_hub_stops_pushing_trades_after_the_deadline(monkeypatch):
 def test_trade_finder_stops_searching_after_the_deadline(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses()))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_PAST_DEADLINE_LEAGUE))
@@ -16174,7 +16167,7 @@ def test_trade_finder_stops_searching_after_the_deadline(monkeypatch):
 def test_all_trades_stops_after_the_deadline(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses()))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_PAST_DEADLINE_LEAGUE))
         generate = stack.enter_context(
             patch("services.mobile_api_service.trade_hub_engine.generate_trade_idea_records_cached")
@@ -16193,7 +16186,7 @@ def test_trade_hub_keeps_ideas_through_the_deadline_week(monkeypatch, isolated_p
     client = _client(monkeypatch)
     league = {**_PAST_DEADLINE_LEAGUE, "settings": {"type": 2, "leg": 11, "trade_deadline": 11}}
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses()))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=league))
@@ -16223,7 +16216,7 @@ def test_trade_hub_keeps_ideas_through_the_deadline_week(monkeypatch, isolated_p
 def test_gm_plan_uses_the_real_deadline_and_stops_pushing_trades_after_it(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses()))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_PAST_DEADLINE_LEAGUE))
@@ -16257,7 +16250,7 @@ def test_gm_plan_uses_the_real_deadline_and_stops_pushing_trades_after_it(monkey
 def test_my_team_flags_best_ball_and_carries_the_trade_window(monkeypatch):
     client = _client(monkeypatch)
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses("free")))
+        stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses("free")))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=_deadline_rosters()))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_BEST_BALL_LEAGUE))
@@ -16289,7 +16282,7 @@ def test_waivers_in_best_ball_drops_lineup_slot_injury_replacement_needs(monkeyp
     def _waivers(league, league_id):
         client = _client(monkeypatch)
         with contextlib.ExitStack() as stack:
-            stack.enter_context(patch("requests.get", side_effect=_deadline_auth_responses("free")))
+            stack.enter_context(patch_http("get", side_effect=_deadline_auth_responses("free")))
             stack.enter_context(
                 patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1")
             )
@@ -16461,7 +16454,7 @@ def _explorer_get(monkeypatch, frame, query):
     client = _client(monkeypatch)
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=frame):
             return client.get(
                 f"/v1/players/fixture-player/percentile-explorer?{query}",
@@ -16505,12 +16498,11 @@ def _save_with_profile(client, league_id="new-league", entitlement="premium", ex
     existing_response.json.return_value = existing if existing is not None else []
     write_response = Mock(status_code=201)
     write_response.json.return_value = []
-    with patch("requests.get", side_effect=[auth_user_response, profile_response, existing_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response, existing_response]):
         with patch("modules.sleeper.get_league", return_value={"league_id": league_id, "name": "L"}):
-            with patch("modules.sleeper.get_user_roster_id", return_value=4), patch(
-                "requests.patch", return_value=Mock(status_code=204)
+            with patch("modules.sleeper.get_user_roster_id", return_value=4), patch_http("patch", return_value=Mock(status_code=204)
             ):
-                with patch("requests.post", return_value=write_response):
+                with patch_http("post", return_value=write_response):
                     return client.post(
                         "/v1/leagues/save",
                         json={"league_id": league_id, **extra},
@@ -16562,7 +16554,7 @@ def test_warmup_status_endpoint_reports_stages(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     league_warmup._write_state("user-123", "lg1", "running", ["roster", "values"])
-    with patch("requests.get", side_effect=[auth_user_response]):
+    with patch_http("get", side_effect=[auth_user_response]):
         with patch("services.mobile_api_service.resolve_league_path_id", return_value="lg1"):
             response = client.get(
                 "/v1/leagues/lg1/warmup-status", headers={"Authorization": "Bearer good-token"}
@@ -16669,7 +16661,7 @@ def _my_team_with_defense(monkeypatch, positions):
     profile_response.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb", "SF"]
     league = {**_TRADE_ANALYZER_LEAGUE, "roster_positions": positions}
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -17002,7 +16994,7 @@ def test_player_news_exposes_injury_item_from_full_matched_pool(monkeypatch):
     from modules import news as news_module
 
     news_module.clear_enriched_news_pool_cache()
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.rankings.load_players", return_value=players_frame):
             with patch("modules.news.schedule_news_cache_refresh", return_value=False):
                 with patch("modules.news.load_cached_news_pool", return_value=fake_pool):
@@ -17121,7 +17113,7 @@ def test_team_profile_composes_rooms_picks_direction_and_angle(monkeypatch):
         {"roster_id": 2, "owner_id": "sleeper-user-2", "players": [f"opp{i}" for i in range(1, 11)], "settings": {"wins": 2, "losses": 2}},
     ]
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_matchup_auth_mocks()))
+        stack.enter_context(patch_http("get", side_effect=_matchup_auth_mocks()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_rosters", return_value=rosters))
         stack.enter_context(patch("modules.sleeper.get_league", return_value=_MATCHUP_LEAGUE))
@@ -17198,7 +17190,7 @@ def test_team_sheet_composes_record_needs_injuries_roster_and_history(monkeypatc
         return prev_league if league_id == "prev" else league
 
     with contextlib.ExitStack() as stack:
-        stack.enter_context(patch("requests.get", side_effect=_matchup_auth_mocks()))
+        stack.enter_context(patch_http("get", side_effect=_matchup_auth_mocks()))
         stack.enter_context(patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"))
         stack.enter_context(patch("modules.sleeper.get_league", side_effect=fake_league))
         stack.enter_context(patch("modules.sleeper.get_rosters", side_effect=lambda lid: past if lid == "prev" else rosters))
@@ -17244,7 +17236,7 @@ def test_all_trades_reports_a_team_it_had_to_skip(monkeypatch):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": "premium", "sleeper_username": "gm_dynasty"}]
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch("modules.sleeper.get_rosters", return_value=_all_trades_rosters(3)):
                 with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
@@ -17289,7 +17281,7 @@ def _get_waivers_for_drop_tests(monkeypatch, *, bundle_error=None, gm_error="", 
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
     roster_frame = _fake_roster_frame()
     roster_frame.loc[roster_frame["player_id"] == "target_rb", "stats_season"] = 2025
-    with patch("requests.get", side_effect=fake_get):
+    with patch_http("get", side_effect=fake_get):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -17398,7 +17390,7 @@ def test_trade_analyzer_flags_a_roster_full_trade_and_prices_the_cut(monkeypatch
     full_league = {**_TRADE_ANALYZER_LEAGUE, "roster_positions": ["BN"] * len(my_roster_ids)}
 
     def post(send):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
                 with patch(
                     "modules.sleeper.get_rosters",
@@ -17440,7 +17432,7 @@ def test_weekly_stats_reports_inactive_weeks_bye_and_through_week(monkeypatch):
             "inactive_weeks": [5, 6, 7, 8],
         }
     }
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         with patch("modules.sleeper.default_player_stats_season", return_value=2026):
             with patch("modules.sleeper.get_season_player_stats", return_value=fake_weekly):
                 with patch("modules.sleeper.get_players", return_value={"9001": {"team": "DEN"}}):
@@ -17482,7 +17474,7 @@ def test_track_record_requires_auth_and_gates_advanced_on_pro(monkeypatch):
                 return Mock(status_code=404)
             return auth_user_response
 
-        with patch("requests.get", side_effect=_get):
+        with patch_http("get", side_effect=_get):
             response = client.get("/v1/decisions/track-record", headers={"Authorization": "Bearer good-token"})
         body = response.json()
         assert body["basic"]["net_points_total"] == 34.0
@@ -17494,10 +17486,10 @@ def test_record_decision_rejects_bad_kind_and_fails_soft(monkeypatch):
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     headers = {"Authorization": "Bearer good-token"}
-    with patch("requests.get", side_effect=[auth_user_response]):
+    with patch_http("get", side_effect=[auth_user_response]):
         bad = client.post("/v1/decisions", json={"kind": "nope", "rec_key": "k"}, headers=headers)
     assert bad.status_code == 422
-    with patch("requests.get", side_effect=[auth_user_response]), patch("requests.post", return_value=Mock(status_code=404)):
+    with patch_http("get", side_effect=[auth_user_response]), patch_http("post", return_value=Mock(status_code=404)):
         soft = client.post("/v1/decisions", json={"kind": "waiver_add", "rec_key": "w:1"}, headers=headers)
     assert soft.json() == {"ok": False, "reason": "not_available"}
 
@@ -17533,7 +17525,7 @@ def _my_team_needs_with_model(monkeypatch, team_needs):
     monkeypatch.setattr(trade_analyzer_fit, "build_team_needs_assessment", lambda *a, **k: assessment)
     monkeypatch.setattr(trade_analyzer_fit, "get_needed_positions", lambda *a, **k: [])
     monkeypatch.setattr(roster_needs, "select_need_headline", lambda a: {"label": "Biggest Team Need", "value": "WR", "note": ""})
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         return client.get("/v1/leagues/abc/my-team-needs", headers={"Authorization": "Bearer good-token"})
 
 

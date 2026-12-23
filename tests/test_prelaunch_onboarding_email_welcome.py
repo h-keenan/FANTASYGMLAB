@@ -62,7 +62,7 @@ def test_signup_posts_email_redirect_to(monkeypatch):
     mock_response.json.return_value = {
         "user": {"id": "u1", "email": "new@example.com", "email_confirmed_at": None},
     }
-    with patch("modules.auth_supabase.requests.post", return_value=mock_response) as post:
+    with patch("modules.auth_supabase.supabase_http.post", return_value=mock_response) as post:
         with patch(
             "modules.auth_supabase.email_redirect_to",
             return_value="https://app.fantasygmlab.com",

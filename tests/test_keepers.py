@@ -1,4 +1,5 @@
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -76,7 +77,7 @@ def test_keepers_endpoint_non_keeper_league(monkeypatch):
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     prof = Mock(status_code=200)
     prof.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
-    with patch("requests.get", side_effect=[auth, prof]):
+    with patch_http("get", side_effect=[auth, prof]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="u1"):
             with patch(
                 "modules.sleeper.get_rosters",
@@ -105,7 +106,7 @@ def _get_keepers_with_settings(monkeypatch, settings_result):
     roster = {"roster_id": 1, "owner_id": "u1", "players": ["my1", "my2", "my3"], "keepers": ["my1"]}
     drafts = {"abc": [], "prev": [{"draft_id": "d1", "season": "2025"}]}
     picks = [{"player_id": "my1", "round": 9, "roster_id": 1}, {"player_id": "my2", "round": 1, "roster_id": 1}]
-    with patch("requests.get", side_effect=[auth, prof]):
+    with patch_http("get", side_effect=[auth, prof]):
         with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="u1"):
             with patch("modules.sleeper.get_rosters", return_value=[roster]):
                 with patch("modules.sleeper.get_league", return_value=league):

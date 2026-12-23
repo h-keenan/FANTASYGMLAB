@@ -152,7 +152,7 @@ def test_malformed_email_and_weak_password_do_not_enter_pending():
         "msg": "Password should be at least 6 characters.",
     }
 
-    with patch("modules.auth_supabase.requests.post", return_value=bad_email), patch(
+    with patch("modules.auth_supabase.supabase_http.post", return_value=bad_email), patch(
         "modules.auth_supabase.email_redirect_to",
         return_value="https://app.fantasygmlab.com",
     ):
@@ -161,7 +161,7 @@ def test_malformed_email_and_weak_password_do_not_enter_pending():
     assert error
     assert auth_supabase.signup_requires_email_confirmation(payload) is False
 
-    with patch("modules.auth_supabase.requests.post", return_value=weak), patch(
+    with patch("modules.auth_supabase.supabase_http.post", return_value=weak), patch(
         "modules.auth_supabase.email_redirect_to",
         return_value="https://app.fantasygmlab.com",
     ):
@@ -177,7 +177,7 @@ def test_provider_error_does_not_claim_email_sent():
     boom.status_code = 500
     boom.text = '{"msg":"unexpected_failure"}'
     boom.json.return_value = {"msg": "unexpected_failure"}
-    with patch("modules.auth_supabase.requests.post", return_value=boom), patch(
+    with patch("modules.auth_supabase.supabase_http.post", return_value=boom), patch(
         "modules.auth_supabase.email_redirect_to",
         return_value="https://app.fantasygmlab.com",
     ):
@@ -213,7 +213,7 @@ def test_signup_http_obfuscated_existing_enters_ambiguous_pending():
     mock_response = MagicMock()
     mock_response.status_code = 200
     mock_response.json.return_value = _obfuscated_existing_confirmed_payload()
-    with patch("modules.auth_supabase.requests.post", return_value=mock_response), patch(
+    with patch("modules.auth_supabase.supabase_http.post", return_value=mock_response), patch(
         "modules.auth_supabase.email_redirect_to",
         return_value="https://app.fantasygmlab.com",
     ):

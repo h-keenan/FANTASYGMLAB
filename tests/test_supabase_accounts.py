@@ -94,7 +94,7 @@ class TestSupabaseAccounts(unittest.TestCase):
             "expires_in": 3600,
             "user": {"id": "user-1", "email": "user@example.com"},
         }
-        with patch.object(auth_supabase.requests, "post", return_value=response) as post:
+        with patch.object(auth_supabase.supabase_http, "post", return_value=response) as post:
             restored, error, refreshed = auth_supabase.restore_auth_payload(
                 config,
                 session_state,
@@ -116,7 +116,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         session_state = {}
         response = Mock(status_code=401)
         response.json.return_value = {"message": "Invalid refresh token"}
-        with patch.object(auth_supabase.requests, "post", return_value=response):
+        with patch.object(auth_supabase.supabase_http, "post", return_value=response):
             restored, error, refreshed = auth_supabase.restore_auth_payload(
                 config,
                 session_state,
@@ -144,7 +144,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         # the stored refresh token intact for the next rerun to retry.
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         session_state = {}
-        with patch.object(auth_supabase.requests, "post", side_effect=OSError("network unreachable")):
+        with patch.object(auth_supabase.supabase_http, "post", side_effect=OSError("network unreachable")):
             restored, error, refreshed = auth_supabase.restore_auth_payload(
                 config,
                 session_state,
@@ -250,7 +250,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         response = Mock(status_code=200)
         response.json.return_value = [{"user_id": "user-1", "entitlement": "premium"}]
-        with patch.object(account_store.requests, "get", return_value=response) as get:
+        with patch.object(account_store.supabase_http, "get", return_value=response) as get:
             profile, error = account_store.fetch_profile(config, "access-token", user_id="user-1")
 
         self.assertFalse(error)
@@ -264,7 +264,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response.json.return_value = [
             {"user_id": "user-1", "settings": {"dashboard_orientation_dismissed": True}}
         ]
-        with patch.object(account_store.requests, "get", return_value=response) as get:
+        with patch.object(account_store.supabase_http, "get", return_value=response) as get:
             settings, error = account_store.fetch_user_settings(
                 config, "access-token", user_id="user-1"
             )
@@ -280,7 +280,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         base_response = Mock(status_code=200)
         base_response.json.return_value = [{"user_id": "user-1", "entitlement": "premium"}]
 
-        with patch.object(account_store.requests, "get", side_effect=[missing_column_response, base_response]) as get:
+        with patch.object(account_store.supabase_http, "get", side_effect=[missing_column_response, base_response]) as get:
             profile, error = account_store.fetch_profile(
                 config, "access-token", user_id="user-1", include_billing=True
             )
@@ -295,7 +295,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         response = Mock(status_code=200)
         response.json.return_value = {"user_id": "user-1", "entitlement": "premium"}
-        with patch.object(account_store.requests, "get", return_value=response):
+        with patch.object(account_store.supabase_http, "get", return_value=response):
             profile, error = account_store.fetch_profile(config, "access-token", user_id="user-1")
 
         self.assertFalse(error)
@@ -305,7 +305,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         response = Mock(status_code=403)
         response.json.return_value = {"message": "permission denied for table profiles"}
-        with patch.object(account_store.requests, "get", return_value=response):
+        with patch.object(account_store.supabase_http, "get", return_value=response):
             profile, error = account_store.fetch_profile(config, "access-token", user_id="user-1")
 
         self.assertEqual(profile, {})
@@ -332,8 +332,8 @@ class TestSupabaseAccounts(unittest.TestCase):
         patch_response.json.return_value = []
         post_response = Mock(status_code=201)
         post_response.json.return_value = []
-        with patch.object(account_store.requests, "patch", return_value=patch_response) as patch_request, patch.object(
-            account_store.requests,
+        with patch.object(account_store.supabase_http, "patch", return_value=patch_response) as patch_request, patch.object(
+            account_store.supabase_http,
             "post",
             return_value=post_response,
         ) as post:
@@ -367,11 +367,11 @@ class TestSupabaseAccounts(unittest.TestCase):
         delete_response = Mock(status_code=204)
         delete_response.json.return_value = []
         with patch.object(
-            account_store.requests, "patch", return_value=patch_response
+            account_store.supabase_http, "patch", return_value=patch_response
         ), patch.object(
-            account_store.requests, "post", return_value=post_response
+            account_store.supabase_http, "post", return_value=post_response
         ) as post, patch.object(
-            account_store.requests, "delete", return_value=delete_response
+            account_store.supabase_http, "delete", return_value=delete_response
         ) as delete:
             ok, error = account_store.migrate_saved_league(
                 config,
@@ -396,8 +396,8 @@ class TestSupabaseAccounts(unittest.TestCase):
         post_response = Mock(status_code=500)
         post_response.json.return_value = {"message": "boom"}
         with patch.object(
-            account_store.requests, "post", return_value=post_response
-        ), patch.object(account_store.requests, "delete") as delete:
+            account_store.supabase_http, "post", return_value=post_response
+        ), patch.object(account_store.supabase_http, "delete") as delete:
             ok, error = account_store.migrate_saved_league(
                 config,
                 "access-token",
@@ -416,7 +416,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response.json.return_value = {
             "message": "Could not find the table 'public.profiles' in the schema cache"
         }
-        with patch.object(account_store.requests, "post", return_value=response):
+        with patch.object(account_store.supabase_http, "post", return_value=response):
             saved, error = account_store.upsert_profile(
                 config,
                 "access-token",
@@ -437,7 +437,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response.json.return_value = {
             "message": "Could not find the table 'public.mobile_alert_reads' in the schema cache"
         }
-        with patch.object(account_store.requests, "get", return_value=response):
+        with patch.object(account_store.supabase_http, "get", return_value=response):
             rows, error = account_store.fetch_rows(
                 config, "access-token", "mobile_alert_reads", user_id="user-1"
             )
@@ -450,7 +450,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         response = Mock(status_code=404)
         response.json.return_value = {"message": "Could not find the table 'public.some_new_table'"}
-        with patch.object(account_store.requests, "get", return_value=response):
+        with patch.object(account_store.supabase_http, "get", return_value=response):
             rows, error = account_store.fetch_rows(
                 config, "access-token", "some_new_table", user_id="user-1"
             )
@@ -462,7 +462,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
         response = Mock(status_code=200)
         response.json.return_value = [{"user_id": "user-1", "league_id": "league-1"}]
-        with patch.object(account_store.requests, "get", return_value=response) as get:
+        with patch.object(account_store.supabase_http, "get", return_value=response) as get:
             rows, error = account_store.fetch_saved_leagues(config, "access-token", user_id="user-1")
 
         self.assertFalse(error)
@@ -511,7 +511,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {}
 
-        with patch.object(auth_supabase.requests, "post", return_value=response) as post:
+        with patch.object(auth_supabase.supabase_http, "post", return_value=response) as post:
             sent, error = auth_supabase.resend_signup_confirmation(config, "user@example.com")
 
         self.assertTrue(sent, error)
@@ -528,7 +528,7 @@ class TestSupabaseAccounts(unittest.TestCase):
 
         response = Mock(status_code=429)
         response.json.return_value = {"message": "For security purposes, you can only request this after 60 seconds"}
-        with patch.object(auth_supabase.requests, "post", return_value=response):
+        with patch.object(auth_supabase.supabase_http, "post", return_value=response):
             sent, error = auth_supabase.resend_signup_confirmation(config, "user@example.com")
 
         self.assertFalse(sent)
@@ -539,7 +539,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {}
 
-        with patch.object(auth_supabase.requests, "post", return_value=response) as post:
+        with patch.object(auth_supabase.supabase_http, "post", return_value=response) as post:
             sent, error = auth_supabase.request_password_reset(config, "user@example.com")
 
         self.assertTrue(sent, error)
@@ -550,7 +550,7 @@ class TestSupabaseAccounts(unittest.TestCase):
     def test_request_password_reset_rejects_invalid_email_without_network_call(self):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
 
-        with patch.object(auth_supabase.requests, "post") as post:
+        with patch.object(auth_supabase.supabase_http, "post") as post:
             sent, error = auth_supabase.request_password_reset(config, "not-an-email")
 
         post.assert_not_called()
@@ -581,7 +581,7 @@ class TestSupabaseAccounts(unittest.TestCase):
     def test_update_user_password_requires_minimum_length_without_network_call(self):
         config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
 
-        with patch.object(auth_supabase.requests, "put") as put:
+        with patch.object(auth_supabase.supabase_http, "put") as put:
             payload, error = auth_supabase.update_user_password(config, "access-token", "short")
 
         put.assert_not_called()
@@ -593,7 +593,7 @@ class TestSupabaseAccounts(unittest.TestCase):
         response = Mock(status_code=200)
         response.json.return_value = {"id": "user-1", "email": "user@example.com"}
 
-        with patch.object(auth_supabase.requests, "put", return_value=response) as put:
+        with patch.object(auth_supabase.supabase_http, "put", return_value=response) as put:
             payload, error = auth_supabase.update_user_password(
                 config, "recovery-access-token", "newpassword123"
             )
@@ -697,11 +697,11 @@ class TestSavedLeagueCap(unittest.TestCase):
         clear_default = Mock(status_code=204)
         clear_default.json.return_value = []
         with patch.object(
-            account_store.requests, "get", return_value=self._saved_rows_response(existing_rows)
+            account_store.supabase_http, "get", return_value=self._saved_rows_response(existing_rows)
         ), patch.object(
-            account_store.requests, "post", side_effect=[profile_write, league_write]
+            account_store.supabase_http, "post", side_effect=[profile_write, league_write]
         ) as post, patch.object(
-            account_store.requests, "patch", return_value=clear_default
+            account_store.supabase_http, "patch", return_value=clear_default
         ):
             saved, error = account_ui.save_current_context(
                 config=self.config,

@@ -52,7 +52,7 @@ def test_signup_does_not_echo_raw_password_provider_errors():
 
 def test_signup_unreachable_host_returns_safe_error_and_diagnostic(capsys):
     config = {"enabled": True, "url": "https://otsbideskqceaojfzgbt.supabase.co", "anon_key": "anon"}
-    with patch("modules.auth_supabase.requests.post", side_effect=ConnectionError("DNS")):
+    with patch("modules.auth_supabase.supabase_http.post", side_effect=ConnectionError("DNS")):
         payload, error = auth_supabase.sign_up(config, "user@example.com", "TestPass123!")
     assert payload is None
     assert error == "Could not reach Supabase Auth."
@@ -86,7 +86,7 @@ def test_signup_classifies_smtp_captcha_and_unavailable_5xx():
 
 def test_signup_client_validation_before_network():
     config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
-    with patch("modules.auth_supabase.requests.post") as post:
+    with patch("modules.auth_supabase.supabase_http.post") as post:
         payload, error = auth_supabase.sign_up(config, "not-an-email", "x")
     assert payload is None
     assert "email" in error.casefold()

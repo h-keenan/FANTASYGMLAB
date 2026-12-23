@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -342,7 +343,7 @@ def test_admission_puts_the_ideas_route_on_the_heavy_lane():
 def test_endpoint_requires_auth_and_a_known_lens(monkeypatch):
     client = _client(monkeypatch)
     assert client.get("/v1/leagues/abc/trade-ideas/multi").status_code == 401
-    with patch("requests.get", side_effect=_auth()):
+    with patch_http("get", side_effect=_auth()):
         r = client.get("/v1/leagues/abc/trade-ideas/multi?lens=Nope", headers={"Authorization": "Bearer t"})
     assert r.status_code == 422
 
@@ -369,7 +370,7 @@ def _wire(monkeypatch, ideas):
 
 
 def _get(client, entitlement):
-    with patch("requests.get", side_effect=_auth(entitlement)):
+    with patch_http("get", side_effect=_auth(entitlement)):
         return client.get("/v1/leagues/abc/trade-ideas/multi", headers={"Authorization": "Bearer t"})
 
 
