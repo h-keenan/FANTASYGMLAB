@@ -104,7 +104,7 @@
   "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
  },
  "mobile/src/components/TodayOverview.tsx": {
-  "max": 5,
+  "max": 4,
   "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"
  },
  "mobile/src/components/TradeIdeaCard.tsx": {
