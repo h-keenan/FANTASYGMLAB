@@ -675,7 +675,7 @@ export function AccountContent({
           {[
             <SettingsRow key="community" icon="people" label="Community Trade Feed" copy="I don't want MY trades to appear in this feed">
               <Toggle
-               
+
                 checked={communityOptedOut}
                 disabled={togglingCommunity}
                 stateLabel={communityOptedOut ? "Opted out" : "Opted in"}
