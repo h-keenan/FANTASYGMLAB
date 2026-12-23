@@ -100,7 +100,7 @@ describe("SimNotice toast", () => {
       const [notice, setNotice] = useState<{ message: string; tone: "success" } | null>(null);
       return (
         <>
-          <button type="button" onClick={() => setNotice({ message: "Trade done.", tone: "success" })}>trigger</button>
+          <button type="button" onClick={() => setNotice({ message: "Trade completed.", tone: "success" })}>trigger</button>
           <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
         </>
       );
@@ -114,7 +114,7 @@ describe("SimNotice toast", () => {
     act(() => vi.advanceTimersByTime(4000));
     // Timed out: still on screen, but leaving, with its text intact.
     expect(screen.getByTestId("sim-notice")).toHaveAttribute("data-presence", "exiting");
-    expect(screen.getByText("Trade done.")).toBeInTheDocument();
+    expect(screen.getByText("Trade completed.")).toBeInTheDocument();
     act(() => vi.advanceTimersByTime(200));
     expect(screen.queryByTestId("sim-notice")).toBeNull();
     vi.useRealTimers();

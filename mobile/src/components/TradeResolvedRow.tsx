@@ -15,7 +15,7 @@ export default function TradeResolvedRow({ kind, label, testID = 'trade-resolved
   const { colors } = useThemeMode();
   return (
     <View style={styles.row} testID={testID} accessibilityRole="text" accessibilityLiveRegion="polite">
-      {kind === 'accepted' ? <SuccessCheck size={24} label="Trade done" /> : <Ionicons name="close-circle-outline" size={24} color={colors.textTertiary} />}
+      {kind === 'accepted' ? <SuccessCheck size={24} label="Trade completed" /> : <Ionicons name="close-circle-outline" size={24} color={colors.textTertiary} />}
       <AppText style={[styles.label, { color: kind === 'accepted' ? colors.success : colors.textSecondary }]}>{label}</AppText>
     </View>
   );

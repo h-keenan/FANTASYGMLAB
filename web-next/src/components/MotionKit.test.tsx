@@ -136,7 +136,7 @@ describe("PulseChip and the resolved trade card", () => {
     const get = [{ key: "r", pickLabel: "2028 R2" }];
     const { rerender } = render(<TradeCompactCard title="Offer" give={give} get={get} mode="sim" />);
     expect(screen.queryByTestId("trade-resolved")).toBeNull();
-    rerender(<TradeCompactCard title="Offer" give={give} get={get} mode="sim" resolved={{ kind: "accepted", label: "Trade done" }} />);
+    rerender(<TradeCompactCard title="Offer" give={give} get={get} mode="sim" resolved={{ kind: "accepted", label: "Trade completed" }} />);
     act(() => {
       vi.advanceTimersByTime(600);
     });

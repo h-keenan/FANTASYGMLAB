@@ -89,7 +89,7 @@ function tradeAsset(p: SimTradeAsset): TradeCardAsset {
   return { key: a.key, player: a.player, pickLabel: a.pickLabel, detail: a.detail, pickId: a.pickLabel ? p.id : undefined };
 }
 
-/** How long an answered offer stays as its "Trade done" / "Declined" row before it collapses away. */
+/** How long an answered offer stays as its "Trade completed" / "Declined" row before it collapses away. */
 const SIM_RESOLVED_LINGER_MS = 2000;
 
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
@@ -101,7 +101,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
   const [failed, setFailed] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Answered offers stay in the list a beat so the card can collapse into a "Trade done" / "Declined" row (motion audit).
+  // Answered offers stay in the list a beat so the card can collapse into a "Trade completed" / "Declined" row (motion audit).
   const [resolved, setResolved] = useState<Record<string, SimResolvedOffer<SimInboxItem>>>({});
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach((t) => clearTimeout(t)), []);
@@ -150,7 +150,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
     if (body) {
       if (action === 'accept') settleOffer(item, body.executed ? 'accepted' : 'declined', at);
       setItems(body.items ?? []);
-      ctx.notify(action === 'accept' && body.executed ? `Trade done with ${item.from.name}.` : `Declined ${item.from.name}'s offer.`, action === 'accept' ? 'success' : 'muted');
+      ctx.notify(action === 'accept' && body.executed ? `Trade completed with ${item.from.name}.` : `Declined ${item.from.name}'s offer.`, action === 'accept' ? 'success' : 'muted');
       ctx.bump();
       void ctx.reloadGame();
     } else {
@@ -200,7 +200,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
   );
 }
 
-/** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade done" / "Declined" row. */
+/** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade completed" / "Declined" row. */
 function OfferCard({ item, busy, canTrade, resolved, onRespond, ctx, me, partner }: { item: SimInboxItem; busy: boolean; canTrade: boolean; resolved: 'accepted' | 'declined' | null; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   const { colors } = useThemeMode();
   return (
@@ -208,7 +208,7 @@ function OfferCard({ item, busy, canTrade, resolved, onRespond, ctx, me, partner
       <PresenceSwap swapKey={resolved ?? 'open'}>
       {resolved ? (
         <AccentCard accent={resolved === 'accepted' ? colors.success : colors.glassBorder} compact>
-          <TradeResolvedRow kind={resolved} label={resolved === 'accepted' ? `Trade done with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
+          <TradeResolvedRow kind={resolved} label={resolved === 'accepted' ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
         <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} onRespond={onRespond} onOpenPlayer={ctx.openPlayer} />
@@ -358,7 +358,7 @@ function Builder({ ctx, seed, onSeedUsed, rosters, onRetryTeams }: { ctx: SimCtx
     setSending(false);
     if (!body) return;
     if (body.executed) {
-      ctx.notify('Trade done. The players are on their new rosters.', 'success');
+      ctx.notify('Trade completed. The players are on their new rosters.', 'success');
       dispatch({ type: 'clear' });
       ctx.bump();
       void ctx.reloadGame();
