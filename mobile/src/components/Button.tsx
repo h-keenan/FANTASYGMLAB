@@ -34,6 +34,8 @@ export default function Button({
   style,
   haptic,
   accessibilityLabel,
+  testID,
+  expanded,
 }: {
   label: string;
   onPress: () => void;
@@ -53,6 +55,9 @@ export default function Button({
   haptic?: HapticIntent | false;
   /** Screen-reader name when the visible label alone is ambiguous ("Restore" on every row of a list). */
   accessibilityLabel?: string;
+  testID?: string;
+  /** A disclosure button ("See all", "Why"): reports expanded / collapsed to the screen reader. */
+  expanded?: boolean;
 }) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
@@ -80,6 +85,8 @@ export default function Button({
     <PressableScale
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      testID={testID}
       style={[
         styles.base,
         size === 'sm' && styles.baseSm,

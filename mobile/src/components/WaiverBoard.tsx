@@ -15,7 +15,6 @@ import { heroPickView, maxPickGain, moreCountLabel, pickDetailChips, pickRowView
 import CompactPlayerCard from './CompactPlayerCard';
 import GlassCard from './GlassCard';
 import PlayerIdentityRow from './PlayerIdentityRow';
-import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
 import ToneBadge from './ToneBadge';
 import { SurfaceChipPill } from './SurfaceChips';
@@ -46,7 +45,6 @@ import {
   type WaiverBoardPlayerRef,
 } from '../lib/waiverBoard';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
-import Icon from './Icon';
 
 /**
  * The Waiver Board (modules/waiver_board.py), app twin of web-next's components/WaiverBoard.tsx: hero, "Best move
@@ -98,9 +96,7 @@ function BoardDataChips({ item, chips, styles }: { item: WaiverBoardItem; chips:
       <View style={styles.badgeRow} testID="board-data-chips">
         {chips.map((chip) =>
           chip.key === 'injury_gap' && note ? (
-            <PressableScale key={chip.key} accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((o) => !o)}>
-              <SurfaceChipPill chip={{ ...chip, label: `${chip.label} ${open ? '\u25B4' : '\u25BE'}` }} testID="board-injury-chip" />
-            </PressableScale>
+            <Button key={chip.key} label={`${chip.label} ${open ? '\u25B4' : '\u25BE'}`} variant="ghost" size="sm" expanded={open} testID="board-injury-chip" onPress={() => setOpen((o) => !o)} />
           ) : (
             <SurfaceChipPill key={chip.key} chip={chip} testID={`board-chip-${chip.key}`} />
           ),
@@ -164,10 +160,7 @@ function BestAddHero({ item, reason, onOpen, styles, colors }: { item: WaiverBoa
           </View>
         </View>
       ) : null}
-      <PressableScale onPress={() => setWhy((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: why }} style={styles.toggleRow} testID="best-add-why-toggle">
-        <AppText style={styles.expandLabel}>{why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle}</AppText>
-        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
-      </PressableScale>
+      <Button label={why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle} variant="ghost" expanded={why} testID="best-add-why-toggle" onPress={() => setWhy((o) => !o)} />
       <Collapse open={why}>
         <WhyBlock item={item} reason={reason} styles={styles} colors={colors} />
       </Collapse>
@@ -223,10 +216,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
           <DropCost item={item} styles={styles} />
         </View>
       </Collapse>
-      <PressableScale onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint} style={styles.hintRow} testID="board-item-toggle">
-        <AppText style={styles.muted}>{open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint}</AppText>
-        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
-      </PressableScale>
+      <Button label={open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint} variant="ghost" size="sm" expanded={open} testID="board-item-toggle" onPress={() => setOpen((o) => !o)} />
     </GlassCard>
   );
 }
@@ -242,6 +232,7 @@ function PickList({ category, label, items, count, onOpen, styles, colors }: { c
   const rest = canExpand ? items.slice(WAIVER_LIST_SHOWN) : [];
   const top = topCountLabel(total);
   const expandText = seeAllLabel(label.toLowerCase(), total, WAIVER_LIST_SHOWN, open);
+  const buttonLabel = [expandText, moreCountLabel(total)].filter((part) => part && !open).join('  ') || (expandText ?? '');
   return (
     <View style={{ gap: spacing.sm }} testID={`board-card-${category}`}>
       <SectionTitle right={<AppText style={styles.count}>{open && canExpand ? `all ${total}` : (top ?? String(count))}</AppText>}>{label}</SectionTitle>
@@ -255,14 +246,7 @@ function PickList({ category, label, items, count, onOpen, styles, colors }: { c
         </Collapse>
       ) : null}
       {canExpand ? (
-        <PressableScale onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={expandText ?? undefined} testID={`board-card-${category}-expand`}>
-          <GlassCard padding="sm">
-            <View style={styles.expandRow}>
-              <AppText style={styles.expandLabel}>{expandText}</AppText>
-              <AppText style={styles.muted}>{open ? null : `${moreCountLabel(total)}  `}<Icon name="chevron-right" size="sm" color={colors.textSecondary} /></AppText>
-            </View>
-          </GlassCard>
-        </PressableScale>
+        <Button label={buttonLabel} variant="ghost" expanded={open} accessibilityLabel={expandText ?? undefined} testID={`board-card-${category}-expand`} onPress={() => setOpen((o) => !o)} />
       ) : null}
     </View>
   );
@@ -395,10 +379,6 @@ function createStyles(colors: ThemeColors) {
     splitTrack: { flexDirection: 'row', height: 10, gap: 3 },
     splitDrop: { height: 10, borderTopLeftRadius: 5, borderBottomLeftRadius: 5, borderTopRightRadius: 3, borderBottomRightRadius: 3 },
     splitAdd: { flex: 1, height: 10, borderTopLeftRadius: 3, borderBottomLeftRadius: 3, borderTopRightRadius: 5, borderBottomRightRadius: 5 },
-    toggleRow: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    expandRow: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    expandLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
-    hintRow: { minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
     pickHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     pickText: { flex: 1, minWidth: 0, gap: 2 },
     pickNameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },

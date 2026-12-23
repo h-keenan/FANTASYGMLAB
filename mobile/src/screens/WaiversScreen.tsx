@@ -12,6 +12,7 @@ import {
   View,
 } from 'react-native';
 import PressableScale from '../components/PressableScale';
+import Button from '../components/Button';
 import AppText from '../components/AppText';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PlayerName from '../components/PlayerName';
@@ -23,7 +24,7 @@ import { sharedBidNote, sharedDropCandidate } from '../lib/waiverGroups';
 import SectionHeading from '../components/SectionHeading';
 import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
-import { WAIVER_COPY, WAIVER_TAB_LABELS } from '../lib/waiverHeroView';
+import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverPositionChipLabel } from '../lib/waiverHeroView';
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from '../lib/waiverPickView';
 import { Collapse } from '../components/Presence';
 import { useFocusEffect } from '@react-navigation/native';
@@ -35,10 +36,9 @@ import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
 import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import FilterSheet from '../components/FilterSheet';
+import Chip from '../components/Chip';
 import { ViewTabs } from '../components/PageControlRow';
 import PageFamilyTabs from '../components/PageFamilyTabs';
-import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
@@ -269,21 +269,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
       .filter((p) => !query || (p.name ?? '').toLowerCase().includes(query));
   }, [freeAgents, idpAgents, idpTab, position, search, searchMatches]);
   const positionOptions = useMemo(() => withIdpPositionOptions(POSITIONS, idpAgents), [idpAgents]);
-  // The position dropdown is a one-group FilterSheet now (count badge, Apply with a live result count).
-  const freeAgentFilterGroups = useMemo<FilterGroup[]>(
-    () => [{ id: 'position', label: 'Position', anyValue: 'ALL', options: positionOptions.map((pos) => ({ value: pos, label: pos === 'ALL' ? 'Any' : pos })) }],
-    [positionOptions],
-  );
-  const freeAgentFilterValues = useMemo(() => valuesFromSingles(freeAgentFilterGroups, { position }), [freeAgentFilterGroups, position]);
-  const freeAgentResultCount = (draft: FilterValues): number | null => {
-    if (!freeAgents) return null;
-    const draftPosition = singleValue(freeAgentFilterGroups[0], draft);
-    const query = search.trim().toLowerCase();
-    return (isIdpPositionFilter(draftPosition) ? idpAgents : freeAgents)
-      .filter((p) => draftPosition === 'ALL' || p.position === draftPosition)
-      .filter((p) => !query || (p.name ?? '').toLowerCase().includes(query)).length;
-  };
-
   // Mirrors modules/waivers_ui.py's render_free_agent_summary_cards: prefer
   // non-stale players with a real score as the pool, falling back to the
   // full free-agent list only if nothing qualifies league-wide (not a
@@ -555,12 +540,11 @@ export default function WaiversScreen({ route, navigation }: Props) {
         ) : null}
         {tab === 'explore' ? (
           <>
-            <FilterSheet
-              groups={freeAgentFilterGroups}
-              values={freeAgentFilterValues}
-              resultCount={freeAgentResultCount}
-              onApply={(next) => setPosition(singleValue(freeAgentFilterGroups[0], next))}
-            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.positionChips} accessibilityLabel={WAIVER_ROW_COPY.positionFilter} testID="waiver-position-chips" {...swipeLockProps}>
+              {positionOptions.map((pos) => (
+                <Chip key={pos} label={waiverPositionChipLabel(pos)} selected={position === pos} onPress={() => setPosition(pos)} testID="waiver-position-chip" />
+              ))}
+            </ScrollView>
             <ViewModeToggle value={viewMode} onChange={setViewMode} />
           </>
         ) : null}
@@ -641,17 +625,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
                         {visibleSecondary.length > WAIVER_LIST_SHOWN ? (
                           <>
                             <Collapse open={moreOpen}>{renderSecondary(visibleSecondary.slice(WAIVER_LIST_SHOWN), WAIVER_LIST_SHOWN, true)}</Collapse>
-                            <PressableScale
-                              onPress={() => setMoreOpen((o) => !o)}
-                              accessibilityRole="button"
-                              accessibilityState={{ expanded: moreOpen }}
+                            <Button
+                              label={moreOpen ? (seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, true) ?? '') : `${seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, false) ?? ''}  ${moreCountLabel(visibleSecondary.length)}`}
+                              variant="ghost"
+                              expanded={moreOpen}
                               accessibilityLabel={seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen) ?? undefined}
-                              style={styles.moreExpandRow}
                               testID="more-adds-expand"
-                            >
-                              <AppText style={styles.moreExpandLabel}>{seeAllLabel('adds on the wire', visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</AppText>
-                              <AppText style={styles.moreCount}>{moreOpen ? '\u203A' : `${moreCountLabel(visibleSecondary.length)}  \u203A`}</AppText>
-                            </PressableScale>
+                              onPress={() => setMoreOpen((o) => !o)}
+                            />
                           </>
                         ) : null}
                       </AnimatedCard>
@@ -1124,8 +1105,7 @@ function createStyles(colors: ThemeColors) {
   secondaryLockWrap: { marginTop: 0, marginBottom: spacing.lg },
   secondaryBoard: { marginTop: 0 },
   moreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
-  moreExpandRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  moreExpandLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },
+  positionChips: { gap: spacing.sm, paddingVertical: spacing.xs },
   secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names
   // never truncate to "Ja…" on phones.

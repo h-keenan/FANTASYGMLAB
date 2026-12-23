@@ -46,6 +46,8 @@ Apple-style cleanup, PR 1. Web `web-next/src/components/ui/kit.ts` and app `mobi
 | `SegmentedControl` | `ui/SegmentedControl` | `SegmentedControl` | THE preferred tab control for two to four options. `Tabs` (lazy panels) and `PillRow` / `SegmentedTabBar` (long scrolling strips) stay for their own jobs; the kit re-exports `SegmentedControl` and `Tabs`. |
 | `Button` | `Button` | `Button` | unchanged; five variants. `danger` is untouched pending an owner decision. |
 
+**Waivers (PR 2, first screen on the kit)**: "More on the wire" rows are one `ListRow` (avatar, "J. Surname", position and team, the suggested bid in money green) that opens the existing `Sheet` for value, why, the cut and the actions (one primary: Add now in Sleeper for a free agent, else Player details). Explore filters by position with the `Chip` row; disclosure toggles are ghost `Button`s (mobile `Button` takes `expanded` and `testID`). Copy and helpers live in the `waiverHeroView.ts` twin.
+
 Tokens: two font weights, `--font-weight-semibold` (600) and `--font-weight-bold` (700) on web, `fontWeights.semibold|bold` (`theme.ts`) in the app, both mirrored by `FONT_WEIGHT` in `lib/designTokens.ts` (the check fails on drift). The type floor is 12 (`TYPE_FLOOR`, equal to `caption`); new text is never smaller. Existing 600/700/800/900 literals and the remaining 9-11px sizes are migrated per screen. `scripts/check_design_tokens.mjs` also WARNS (never fails) when the count of off-scale motion durations rises above `MOTION_BASELINE`: use `var(--motion-*)` / `MOTION_MS`.
 
 ## Type scale (one ramp, web + app, design plan step 4, 2026-12-03)

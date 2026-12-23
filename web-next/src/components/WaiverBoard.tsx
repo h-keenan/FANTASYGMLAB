@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Button } from "@/components/Button";
+import { Button, Surface } from "@/components/ui/kit";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
@@ -101,9 +101,9 @@ function BoardDataChips({ item, chips }: { item: WaiverBoardItem; chips: Surface
       <div className="flex flex-wrap items-center gap-1.5" data-testid="board-data-chips">
         {chips.map((chip) =>
           chip.key === "injury_gap" && note ? (
-            <button key={chip.key} type="button" className="tap-link" aria-expanded={open} onClick={() => setOpen((o) => !o)} style={{ background: "none", border: 0, padding: 0 }}>
+            <Button key={chip.key} variant="ghost" size="sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
               <SurfaceChipPill chip={{ ...chip, label: `${chip.label} ${open ? "\u25B4" : "\u25BE"}` }} testId="board-injury-chip" />
-            </button>
+            </Button>
           ) : (
             <SurfaceChipPill key={chip.key} chip={chip} testId={`board-chip-${chip.key}`} />
           ),
@@ -175,17 +175,17 @@ function BestAddHero({ item, reason }: { item: WaiverBoardItem; reason: string |
             </div>
           </div>
         ) : null}
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          fullWidth
           aria-expanded={why}
           onClick={() => setWhy((o) => !o)}
           data-testid="best-add-why-toggle"
-          className="flex w-full items-center justify-between text-body-sm font-semibold"
-          style={{ minHeight: 44, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
+          className="justify-between"
         >
           <span>{why ? WAIVER_PICK_COPY.whyHide : WAIVER_PICK_COPY.whyToggle}</span>
           <span aria-hidden="true" style={{ display: "inline-block", color: "var(--color-text-secondary)", transition: "transform var(--motion-base) var(--ease-out)", transform: why ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
-        </button>
+        </Button>
         <Collapse open={why}><WhyBlock item={item} reason={reason} /></Collapse>
       </HeroCard>
     </div>
@@ -202,7 +202,8 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
   const rest = chips.filter((c) => c.key !== "matchup");
   const detail = pickDetailChips(item);
   return (
-    <div className="glass-surface flex flex-col gap-3 p-4" data-testid="board-item" data-category={item.category}>
+    <div data-testid="board-item" data-category={item.category}>
+    <Surface padding="lg" className="flex flex-col gap-3">
       <div className="flex items-center gap-3">
         <PlayerAvatarSlot player={{ id: item.player_id, name: item.name ?? "Player", position: item.position, team: item.team, age: item.age, tier: item.tier }} tier="card" />
         <div className="min-w-0 flex-1">
@@ -241,17 +242,18 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
           <DropCost item={item} />
         </div>
       </Collapse>
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         data-testid="board-item-toggle"
-        className="flex items-center justify-end gap-1 text-label"
-        style={{ minHeight: 32, background: "none", border: "none", color: "var(--color-text-secondary)", cursor: "pointer" }}
+        className="gap-1 self-end"
       >
         {open ? WAIVER_PICK_COPY.showFewer : WAIVER_PICK_COPY.expandHint}
         <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
-      </button>
+      </Button>
+    </Surface>
     </div>
   );
 }
@@ -279,20 +281,20 @@ function PickList({ category, label, items, count }: { category: BoardCategory; 
           </Collapse>
         ) : null}
         {canExpand ? (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            fullWidth
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
             data-testid={`board-card-${category}-expand`}
-            className="glass-surface flex w-full items-center justify-between px-4 text-body-sm font-semibold"
-            style={{ minHeight: 48, color: "var(--color-accent)", cursor: "pointer" }}
+            className="justify-between"
           >
             <span>{seeAllLabel(noun, total, WAIVER_LIST_SHOWN, open)}</span>
             <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
               {open ? null : moreCountLabel(total)}
               <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: open ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
             </span>
-          </button>
+          </Button>
         ) : null}
       </div>
     </section>

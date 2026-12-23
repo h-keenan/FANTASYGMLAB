@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverWhyText } from "./waiverHeroView";
+import { WAIVER_ROW_COPY, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverPositionChipLabel, waiverRowSub, waiverSheetTitle, waiverWhyText } from "./waiverHeroView";
 
 describe("waiverHeroView", () => {
   it("builds the sub line with age and no em-dash", () => {
@@ -21,5 +21,19 @@ describe("waiverHeroView", () => {
   it("kicker switches for steals", () => {
     expect(waiverHeroKicker(true)).toBe("Steal available now");
     expect(waiverHeroKicker(false)).toBe("Best add for your roster");
+  });
+});
+
+describe("waiver row copy", () => {
+  it("builds the row sub line with injury and context, defaults the team, and never uses an em-dash", () => {
+    expect(waiverRowSub({ position: "WR", team: "CIN", injuryLabel: "Questionable", context: "vs DAL" })).toBe("WR · CIN · Questionable · vs DAL");
+    expect(waiverRowSub({ position: "RB", team: null })).toBe("RB · FA");
+    for (const text of [...Object.values(WAIVER_ROW_COPY), waiverRowSub({ position: "WR", team: "CIN" })]) expect(text).not.toContain("\u2014");
+  });
+  it("labels the Any position chip and names the sheet", () => {
+    expect(waiverPositionChipLabel("ALL")).toBe("Any");
+    expect(waiverPositionChipLabel("TE")).toBe("TE");
+    expect(waiverSheetTitle("  ")).toBe("Player");
+    expect(waiverSheetTitle("J. Chase")).toBe("J. Chase");
   });
 });
