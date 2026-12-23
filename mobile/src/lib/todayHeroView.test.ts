@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { buildDecisionQueue, type DecisionItem } from './decisionQueue.ts';
-import { TODAY_COPY, nextLockLine, todayAlsoRows, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from './todayHeroView.ts';
+import { TODAY_COPY, nextLockLine, todayAlsoRows, todayAlsoSub, todayHandledSub, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from './todayHeroView.ts';
 
 const player = (id: string, name: string) => ({ id, name, position: 'WR', team: 'TM', tier: null });
 
@@ -51,5 +51,14 @@ describe('do this first hero', () => {
     assert.equal(todayAlsoRows(q.all, 3)[0].title, 'Claim Q. Ismail');
     assert.equal(nextLockLine(null), null);
     assert.match(nextLockLine(Date.parse('2026-12-20T18:00:00Z')) ?? '', /^Next lock: /);
+  });
+});
+
+describe('today row sublines', () => {
+  it('joins the kind tag and the reason, and the label and note, with a middle dot', () => {
+    assert.equal(todayAlsoSub({ tag: 'Lineup', detail: '2 starters questionable' }), 'Lineup · 2 starters questionable');
+    assert.equal(todayAlsoSub({ tag: 'Waivers', detail: null }), 'Waivers');
+    assert.equal(todayHandledSub({ label: 'Lineup', note: '6 of 6 active' }), 'Lineup · 6 of 6 active');
+    assert.equal(todayHandledSub({ label: 'Lineup' }), 'Lineup');
   });
 });

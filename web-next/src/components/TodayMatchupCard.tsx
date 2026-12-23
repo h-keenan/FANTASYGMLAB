@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { SwingPlayers } from "@/components/ui/MatchupModule";
 import { Collapse } from "@/components/ui/Presence";
-import { ButtonLink } from "@/components/Button";
+import { Surface, ButtonLink } from "@/components/ui/kit";
 import { TickNumber } from "@/components/TickNumber";
 import { ToneBadge } from "@/components/ToneBadge";
 import type { MatchupResponse } from "@/lib/api";
@@ -51,9 +51,9 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
   const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(" · ");
   return (
-    <section className="glass-surface glass-surface--primary today-hero flex flex-col gap-2 p-3.5" style={{ minHeight: BENTO_HERO_HEIGHT }} data-testid="today-matchup">
+    <Surface className="today-hero flex flex-col gap-2" padding="lg" style={{ minHeight: BENTO_HERO_HEIGHT }} testId="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
-        <span className="truncate text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
+        <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
         </span>
         {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}
@@ -72,9 +72,9 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         >
           {ring.mine != null ? (
             <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="today-matchup-score">
-              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl" />
+              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-extrabold leading-none min-[420px]:text-3xl" />
+              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
             </span>
           ) : (
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>
@@ -89,7 +89,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
       </span>
       {move ? (
         <Link href={move.href} aria-label={`Best move: ${move.text}. Open the lineup`} className="flex items-center gap-2 text-sm lg:hidden" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)", textDecoration: "none" }} data-testid="today-matchup-move">
-          <span className="line-clamp-2 min-w-0 flex-1">
+          <span className="min-w-0 flex-1">
             Best move: <strong style={{ color: "var(--color-text-primary)" }}>{move.text}</strong>
           </span>
           <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}><Icon name="arrow-right" size="md" /></span>
@@ -127,11 +127,11 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
       <Collapse open={open} id={bodyId}>
         <div className="flex flex-col gap-2 pt-1">
           <SwingPlayers swing={swing} />
-          <Link href={href} className="tap-link self-start text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)", display: "inline-flex", alignItems: "center", textDecoration: "none" }}>
+          <ButtonLink href={href} variant="ghost" data-testid="today-matchup-open">
             Open matchup <Icon name="arrow-right" size="sm" />
-          </Link>
+          </ButtonLink>
         </div>
       </Collapse>
-    </section>
+    </Surface>
   );
 }

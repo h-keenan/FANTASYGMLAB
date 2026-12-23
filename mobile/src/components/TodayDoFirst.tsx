@@ -5,12 +5,13 @@ import AppText from './AppText';
 import CompactModule from './CompactModule';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
-import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
+import { ListRow, Surface } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { Decision } from '../lib/decisionQueue';
-import { TODAY_COPY, todayAlsoRows, todayDoFirstView, type TodayHeroPlayer } from '../lib/todayHeroView';
+import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from '../lib/todayHeroView';
 import type { OverviewRow } from '../lib/todayOverview';
+import { listRowDivider } from '../lib/uiPrimitives';
 import { spacing, type ThemeColors, FS } from '../theme';
 import { Icon } from './Icon';
 
@@ -74,19 +75,20 @@ export function TodayAlsoSection({ decisions, onOpen }: { decisions: ReadonlyArr
   return (
     <View style={styles.also} testID="today-also">
       <SectionHeading title={TODAY_COPY.alsoToday} />
-      {rows.map((row, i) => (
-        <PressableScale key={row.key} accessibilityRole="button" accessibilityLabel={`${row.title}. ${row.tag}`} onPress={() => onOpen(decisions[i])} style={styles.alsoRow} testID="today-also-row">
-          {row.lead ? <PlayerAvatarSlot player={ref(row.lead)} tier="row" nonInteractive="the row is the tap target" /> : null}
-          <View style={styles.alsoText}>
-            <AppText style={styles.alsoTitle}>{row.title}</AppText>
-            <AppText style={styles.alsoDetail}>
-              {row.tag}
-              {row.detail ? ` · ${row.detail}` : ''}
-            </AppText>
-          </View>
-          <Icon name="arrow-right" size="md" color={colors.accent} />
-        </PressableScale>
-      ))}
+      <Surface padding="none">
+        {rows.map((row, i) => (
+          <ListRow
+            key={row.key}
+            avatar={row.lead ? <PlayerAvatarSlot player={ref(row.lead)} tier="row" nonInteractive="the row is the tap target" /> : undefined}
+            title={row.title}
+            subtitle={todayAlsoSub(row)}
+            onPress={() => onOpen(decisions[i])}
+            divider={listRowDivider(i, rows.length)}
+            accessibilityLabel={`${row.title}. ${row.tag}`}
+            testID="today-also-row"
+          />
+        ))}
+      </Surface>
     </View>
   );
 }
@@ -114,13 +116,7 @@ export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
     >
       <View>
         {handled.map((r, i) => (
-          <View key={r.key} style={[styles.clearRow, i > 0 ? styles.divider : null]} testID="today-all-clear-row">
-            <AppText style={styles.alsoTitle}>{r.status}</AppText>
-            <AppText style={styles.alsoDetail}>
-              {r.label}
-              {r.note ? ` · ${r.note}` : ''}
-            </AppText>
-          </View>
+          <ListRow key={r.key} title={r.status} subtitle={todayHandledSub(r)} divider={listRowDivider(i, handled.length)} testID="today-all-clear-row" />
         ))}
       </View>
     </CompactModule>
@@ -133,11 +129,5 @@ function createStyles(colors: ThemeColors) {
     covers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: 14, backgroundColor: colors.backgroundElevated },
     coversText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textSecondary },
     also: { gap: spacing.sm },
-    alsoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, padding: spacing.md, borderRadius: 14, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.glassBorder },
-    alsoText: { flex: 1, minWidth: 0 },
-    alsoTitle: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-    alsoDetail: { fontSize: FS.bodySm, color: colors.textSecondary },
-    clearRow: { paddingVertical: spacing.sm },
-    divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   });
 }
