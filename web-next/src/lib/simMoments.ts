@@ -50,6 +50,69 @@ export function simBoardRows<T extends { pick_no: number }>(board: T[], current:
   return visible.slice(-3).reverse();
 }
 
+/** The draft-pick banner (your pick only): shown 6s after it arrives, never longer than 8s in total without interaction. */
+export const SIM_BANNER_AUTO_MS = 6000;
+export const SIM_BANNER_MAX_MS = 8000;
+/** The cross-fade when a newer pick replaces the visible one (opacity only, also under reduced motion). */
+export const SIM_BANNER_FADE_MS = 140;
+/** How far up (px) a drag has to travel to count as a swipe-up dismiss. */
+export const SIM_BANNER_SWIPE_PX = 40;
+
+/** A new pick joins the banner queue: newest first, and the same pick number never appears twice. */
+export function simBannerPush<T extends { pick_no: number }>(queue: T[], pick: T): T[] {
+  return [pick, ...queue.filter((p) => p.pick_no !== pick.pick_no)];
+}
+
+/** The X clears only the visible (newest) pick; older ones then surface in turn. */
+export function simBannerDismissVisible<T>(queue: T[]): T[] {
+  return queue.slice(1);
+}
+
+/** The "+N more" chip: how many older picks are waiting behind the visible one, shown only when 2 or more are (else 0 = no chip). */
+export function simBannerMoreCount(queueLength: number): number {
+  const waiting = Math.max(0, queueLength - 1);
+  return waiting >= 2 ? waiting : 0;
+}
+
+/**
+ * Milliseconds left before the banner dismisses itself. `restartedAt` is when the 6s clock last started (a pick arrived, or the
+ * player let go after touching / collapsing); `shownAt` is when the banner went up with nobody interacting. The 8s ceiling
+ * stops a run of fresh picks from keeping it up forever.
+ */
+export function simBannerRemainingMs(now: number, restartedAt: number, shownAt: number): number {
+  return Math.max(0, Math.min(restartedAt + SIM_BANNER_AUTO_MS, shownAt + SIM_BANNER_MAX_MS) - now);
+}
+
+/** Whether a drag of `dy` px (negative = up) is a swipe-up dismiss. */
+export function simBannerSwipedUp(dy: number): boolean {
+  return dy <= -SIM_BANNER_SWIPE_PX;
+}
+
+/** "YOUR PICK · RD 2, #18" */
+export function simBannerEyebrow(pick: { round: number; pick_no: number }): string {
+  return `YOUR PICK · RD ${pick.round}, #${pick.pick_no}`;
+}
+
+const POSITION_WORDS: Record<string, string> = {
+  QB: "quarterback",
+  RB: "running back",
+  WR: "wide receiver",
+  TE: "tight end",
+  K: "kicker",
+  DEF: "defense",
+  DST: "defense",
+  DL: "defensive lineman",
+  LB: "linebacker",
+  DB: "defensive back",
+};
+
+/** The polite screen-reader line: "Your pick, round 2, number 18, J. Chase, wide receiver, grade A minus". */
+export function simBannerAnnouncement(pick: { round: number; pick_no: number; value_over_adp?: number | null; player: { name: string; pos?: string | null } }): string {
+  const grade = simPickMomentGrade(pick.value_over_adp).letter.replace("+", " plus").replace("-", " minus");
+  const pos = pick.player.pos ? (POSITION_WORDS[pick.player.pos.toUpperCase()] ?? pick.player.pos) : "";
+  return ["Your pick", `round ${pick.round}`, `number ${pick.pick_no}`, simMomentShortName(pick.player.name), pos, `grade ${grade}`].filter(Boolean).join(", ");
+}
+
 interface StandingRowLike {
   is_you?: boolean;
   wins?: number;

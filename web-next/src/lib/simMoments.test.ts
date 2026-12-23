@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simStreakNumber, simWeekStamp } from "./simMoments";
+import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simMomentShortName, simPickBoardNote, simPickMomentGrade, simStreakNumber, simWeekStamp } from "./simMoments";
 
 const starter = (name: string, pts: number) => ({ player: { name }, pts, flag: null });
 
@@ -57,5 +57,41 @@ describe("simBoardRows", () => {
     expect(simBoardRows(board, current, false)).toEqual([{ pick_no: 12 }, { pick_no: 7 }, { pick_no: 3 }]);
     expect(simBoardRows(board, current, true)).toEqual([{ pick_no: 15 }, { pick_no: 12 }, { pick_no: 7 }]);
     expect(simBoardRows([{ pick_no: 15 }], current, false)).toEqual([]);
+  });
+});
+
+describe("Draft-pick banner lib", () => {
+  const p = (n: number) => ({ pick_no: n, round: 2, value_over_adp: 6, player: { name: "Ja'Marr Chase", pos: "WR" } });
+
+  it("queue: newest first, no duplicates, X clears only the visible one", () => {
+    const q = simBannerPush(simBannerPush([], p(7)), p(18));
+    expect(q.map((x) => x.pick_no)).toEqual([18, 7]);
+    expect(simBannerPush(q, p(7)).map((x) => x.pick_no)).toEqual([7, 18]);
+    expect(simBannerDismissVisible(q).map((x) => x.pick_no)).toEqual([7]);
+    expect(simBannerDismissVisible([])).toEqual([]);
+  });
+
+  it("the +N more chip only shows when 2 or more are waiting", () => {
+    expect([0, 1, 2, 3, 4].map(simBannerMoreCount)).toEqual([0, 0, 0, 2, 3]);
+  });
+
+  it("auto-dismiss is 6s after the last arrival and never past 8s total", () => {
+    expect(simBannerRemainingMs(0, 0, 0)).toBe(6000);
+    expect(simBannerRemainingMs(4000, 0, 0)).toBe(2000);
+    // A new pick at 5s restarts the 6s clock, but the 8s ceiling still wins.
+    expect(simBannerRemainingMs(5000, 5000, 0)).toBe(3000);
+    expect(simBannerRemainingMs(9000, 9000, 0)).toBe(0);
+  });
+
+  it("swipe up needs 40px", () => {
+    expect(simBannerSwipedUp(-39)).toBe(false);
+    expect(simBannerSwipedUp(-40)).toBe(true);
+    expect(simBannerSwipedUp(30)).toBe(false);
+  });
+
+  it("eyebrow and announcement text", () => {
+    expect(simBannerEyebrow({ round: 2, pick_no: 18 })).toBe("YOUR PICK · RD 2, #18");
+    expect(simBannerAnnouncement(p(18))).toBe("Your pick, round 2, number 18, J. Chase, wide receiver, grade A minus");
+    expect(simBannerAnnouncement({ ...p(3), value_over_adp: 2 })).toContain("grade B plus");
   });
 });

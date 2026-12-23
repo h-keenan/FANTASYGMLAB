@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { simBoardRows, simCelebrationsParse, simCelebrationsSerialize, simPickMomentGrade, simStreakNumber, simWeekStamp } from './simMoments.ts';
+import { simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simCelebrationsParse, simCelebrationsSerialize, simPickMomentGrade, simStreakNumber, simWeekStamp } from './simMoments.ts';
 
 test('Celebrations defaults to on', () => {
   assert.equal(simCelebrationsParse(null), true);
@@ -30,4 +30,31 @@ test('simBoardRows holds back the pick being revealed until it is revealed', () 
   assert.deepEqual(simBoardRows(board, current, false), [{ pick_no: 12 }, { pick_no: 7 }, { pick_no: 3 }]);
   assert.deepEqual(simBoardRows(board, current, true), [{ pick_no: 15 }, { pick_no: 12 }, { pick_no: 7 }]);
   assert.deepEqual(simBoardRows([{ pick_no: 15 }], current, false), []);
+});
+
+const bp = (n: number) => ({ pick_no: n, round: 2, value_over_adp: 6, player: { name: "Ja'Marr Chase", pos: 'WR' } });
+
+test('banner queue: newest first, no duplicates, X clears only the visible one', () => {
+  const q = simBannerPush(simBannerPush([], bp(7)), bp(18));
+  assert.deepEqual(q.map((x) => x.pick_no), [18, 7]);
+  assert.deepEqual(simBannerPush(q, bp(7)).map((x) => x.pick_no), [7, 18]);
+  assert.deepEqual(simBannerDismissVisible(q).map((x) => x.pick_no), [7]);
+});
+
+test('banner +N more chip only shows when 2 or more are waiting', () => {
+  assert.deepEqual([0, 1, 2, 3, 4].map(simBannerMoreCount), [0, 0, 0, 2, 3]);
+});
+
+test('banner auto-dismiss is 6s after the last arrival and never past 8s total', () => {
+  assert.equal(simBannerRemainingMs(0, 0, 0), 6000);
+  assert.equal(simBannerRemainingMs(4000, 0, 0), 2000);
+  assert.equal(simBannerRemainingMs(5000, 5000, 0), 3000);
+  assert.equal(simBannerRemainingMs(9000, 9000, 0), 0);
+});
+
+test('banner swipe, eyebrow and announcement', () => {
+  assert.equal(simBannerSwipedUp(-39), false);
+  assert.equal(simBannerSwipedUp(-40), true);
+  assert.equal(simBannerEyebrow({ round: 2, pick_no: 18 }), 'YOUR PICK · RD 2, #18');
+  assert.equal(simBannerAnnouncement(bp(18)), 'Your pick, round 2, number 18, J. Chase, wide receiver, grade A minus');
 });
