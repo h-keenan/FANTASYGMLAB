@@ -1,13 +1,16 @@
 import React, { useEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { useThemeMode } from '../context/ThemeModeContext';
+import { highlightOverlayStyle, highlightWrapperStyle } from '../lib/highlightFrameStyle';
 import { radii } from '../theme';
 
 /**
  * App equivalent of web-next's HighlightTarget: marks the one row a deep link
  * (Waivers `playerId`) named with an accent outline. Renders children
- * untouched when `active` is false. `onReveal` gets the frame's window-space
+ * untouched when `active` is false. The outline is an overlay inside the
+ * row's own bounds (no border/padding), so toggling never shifts layout.
+ * `onReveal` gets the frame's window-space
  * top so the owning list can scroll it into view.
  */
 export default function HighlightFrame({
@@ -28,17 +31,11 @@ export default function HighlightFrame({
     }, 300);
     return () => clearTimeout(t);
   }, [active, onReveal]);
+  const overlay = highlightOverlayStyle(active, colors.accent, radii.lg);
   return (
-    <View
-      ref={ref}
-      collapsable={false}
-      style={active ? [styles.frame, { borderColor: colors.accent }] : undefined}
-    >
+    <View ref={ref} collapsable={false} style={highlightWrapperStyle(active)}>
       {children}
+      {overlay ? <View pointerEvents="none" style={overlay} /> : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  frame: { borderWidth: 2, borderRadius: radii.lg, padding: 2 },
-});
