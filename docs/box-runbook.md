@@ -66,6 +66,32 @@ contents anywhere without redacting values (it holds service keys).
 - Caddy's `depends_on` should list `mobile-api` and `web-next`, each
   `condition: service_healthy`. There is no `web` service any more.
 
+## Reading API latency (`api_timing`)
+
+The API times itself, so no Caddy logs are needed. Each of the 4 uvicorn workers
+logs one line per route per 60 s (only routes that saw traffic), plus an
+immediate line for any request slower than 1500 ms or any 5xx (max 5 per route
+per window per worker). Only method, route template, status and duration are
+recorded: never query strings, headers, ids, IPs or tokens. Unknown paths show as
+`<unmatched>`.
+
+```
+docker logs --since 1h <api container> 2>&1 | grep api_timing
+docker logs --since 1h <api container> 2>&1 | grep 'api_timing_event'          # slow / 5xx moments
+docker logs --since 1h <api container> 2>&1 | grep 'api_timing pid' | grep 'c5xx=[1-9]'
+```
+
+Window line: `api_timing pid=7 window_s=60 method=GET route=/v1/dashboard/{league_id} n=120 p50=84.1 p95=910.4 p99=1480.2 max=1622.0 c4xx=3 c5xx=1 suppressed=0`.
+`n` = requests in the window (that worker), `p50/p95/p99/max` = wall ms (percentiles
+over the newest 1024), `c4xx`/`c5xx` = status counts, `suppressed` = event lines
+dropped by the rate limit. `pid` separates workers; add the 4 workers for totals
+(do not average percentiles). Event line: `api_timing_event method=GET route=... status=500 dur_ms=2210.4 reason=5xx|slow`.
+`/health` is counted but never produces event lines.
+
+Env (all optional): `API_REQUEST_TIMING=0` turns it off; `API_TIMING_SLOW_MS`
+(1500; 0 disables slow events), `API_TIMING_WINDOW_S` (60),
+`API_TIMING_MAX_EVENTS_PER_WINDOW` (5).
+
 ## Common problems
 
 | Symptom | Likely cause | Fix |
