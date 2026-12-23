@@ -1,5 +1,5 @@
-import React, { forwardRef, useState } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import React, { forwardRef } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
@@ -13,7 +13,6 @@ export const SIM_REVIEW_CARD_HEIGHT = 670;
 
 const GOLD = colors.premium;
 const GOLD_SOFT = '#FDE68A';
-const HEADSHOT_BASE = 'https://sleepercdn.com/content/nfl/players/thumb';
 
 /** Fixed dark palette: a captured share PNG never follows the viewer's theme. */
 function toneColor(tone: ReviewTone): string {
@@ -30,22 +29,10 @@ function initials(name: string): string {
   return name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]?.toUpperCase() ?? '').join('');
 }
 
-/** Sleeper headshot in a position-colored ring; initials when there is no photo or it fails to load. */
+/** Initials in a position-colored ring. Share images never embed a real player photo. */
 function Headshot({ player, size }: { player: NonNullable<ReviewShareHighlight['player']>; size: number }) {
-  const [failed, setFailed] = useState(false);
   const ring = positionColor(player.pos);
   const frame = { width: size, height: size, borderRadius: size / 2, borderColor: ring, borderWidth: 2 };
-  if (player.headshotId && !failed) {
-    return (
-      <Image
-        source={{ uri: `${HEADSHOT_BASE}/${encodeURIComponent(player.headshotId)}.jpg` }}
-        style={[frame, styles.photo]}
-        resizeMode="cover"
-        onError={() => setFailed(true)}
-        accessibilityIgnoresInvertColors
-      />
-    );
-  }
   return (
     <View style={[frame, styles.initials, { backgroundColor: `${ring}29` }]}>
       <AppText style={[styles.initialsText, { color: ring, fontSize: size * 0.34 }]}>{initials(player.name)}</AppText>

@@ -277,6 +277,16 @@
             "Player values in FantasyDesk are informed by market values from FantasyCalc (fantasycalc.com), combined with our own model and league settings. FantasyCalc does not endorse or sponsor FantasyDesk."
           ],
           "bullets": []
+        },
+        {
+          "title": "Image sources and credits",
+          "paragraphs": [
+            "Player photos and team logos are provided through Sleeper's public image service and remain the property of their owners. FantasyDesk is not affiliated with the NFL, NFLPA, any team, or any college.",
+            "College football data provided by CollegeFootballData.com.",
+            "Inter typeface: SIL Open Font License 1.1.",
+            "Icons: Ionicons (MIT License) and Material Design Icons via MaterialCommunityIcons (Apache License 2.0)."
+          ],
+          "bullets": []
         }
       ]
     }

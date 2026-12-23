@@ -84,7 +84,8 @@ describe("renderAnalyzerCardSvg (what the browser draws on Share)", () => {
       },
     });
     expect(calls).toContain("https://sleepercdn.com/avatars/x");
-    expect(calls).toContain("https://sleepercdn.com/content/nfl/players/thumb/4881.jpg");
+    // Image-rights policy: share cards never fetch or embed real player photos or team logos.
+    expect(calls.filter((u) => /\/content\/nfl\/players\/|team_logos/.test(u ?? ""))).toEqual([]);
   }, 60_000);
 });
 

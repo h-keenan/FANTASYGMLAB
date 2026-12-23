@@ -77,7 +77,6 @@ export function loadStaticAssets() {
 
 // ---------------------------------------------------------------- remote images
 
-const SLEEPER_HEADSHOT_BASE = "https://sleepercdn.com/content/nfl/players/thumb";
 const IMAGE_TIMEOUT_MS = 2500;
 const IMAGE_TTL_MS = 6 * 60 * 60 * 1000;
 const IMAGE_CACHE_MAX = 400;
@@ -124,10 +123,6 @@ export async function fetchImageDataUri(url: string | null | undefined): Promise
   if (imageCache.size >= IMAGE_CACHE_MAX) imageCache.delete(imageCache.keys().next().value as string);
   imageCache.set(url, { at: Date.now(), value });
   return value;
-}
-
-export function headshotUrl(playerId: string): string {
-  return `${SLEEPER_HEADSHOT_BASE}/${encodeURIComponent(playerId)}.jpg`;
 }
 
 // ---------------------------------------------------------------- render cache
@@ -208,15 +203,12 @@ export interface TradeCardOptions {
 export async function renderTradeCardPng(idea: TradeIdea, lens: string, options: TradeCardOptions = {}): Promise<ArrayBuffer> {
   const format = options.format ?? "story";
   const brand = await brandFor(format);
-  const playerIds = [...(idea.package.send ?? []), ...(idea.package.receive ?? [])]
-    .filter((asset) => asset.asset_type !== "pick" && asset.player_id)
-    .map((asset) => asset.player_id as string);
-  const [partnerAvatar, myAvatar, ...shots] = await Promise.all([
+  // Player photos are never embedded in a share image: the card draws initials on the position colour.
+  const [partnerAvatar, myAvatar] = await Promise.all([
     fetchImageDataUri(idea.partner_team_avatar_url),
     fetchImageDataUri(options.myAvatarUrl),
-    ...playerIds.map((id) => fetchImageDataUri(headshotUrl(id))),
   ]);
-  const headshots = Object.fromEntries(playerIds.map((id, index) => [id, shots[index]]));
+  const headshots: Record<string, string | null> = {};
   return renderPng(
     <TradeShareCard
       idea={idea}
@@ -238,7 +230,7 @@ export async function renderPlayerCardPng(
 ): Promise<ArrayBuffer> {
   const format = options.format ?? "story";
   const brand = await brandFor(format);
-  const headshot = await fetchImageDataUri(headshotUrl(player.player_id));
+  const headshot: string | null = null; // never embed a real photo in a share image
   return renderPng(
     <PlayerShareCard
       player={player}

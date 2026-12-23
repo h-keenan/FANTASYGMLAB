@@ -21,6 +21,11 @@ test('team defense: logo (never a headshot), then monogram', () => {
   assert.equal(pickAvatarSource(input, [first.key]).kind, 'monogram');
 });
 
+test('monogramOnly (share cards): no headshot or team logo, ever', () => {
+  assert.deepEqual(avatarChain({ playerId: '4046', name: 'Patrick Mahomes', position: 'QB', monogramOnly: true }).map((s) => s.kind), ['monogram']);
+  assert.deepEqual(avatarChain({ playerId: 'SF', name: '49ers D/ST', position: 'DEF', team: 'SF', monogramOnly: true }).map((s) => s.kind), ['monogram']);
+});
+
 test('made-up sim player (no id) gets the monogram straight away', () => {
   const s = pickAvatarSource({ playerId: null, name: 'Ranked Player 0', position: 'WR' }, []);
   assert.equal(s.kind, 'monogram');

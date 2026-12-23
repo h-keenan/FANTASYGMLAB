@@ -43,8 +43,11 @@ function IdentityColumn({
     <View style={styles.identityColumn}>
       <PlayerAvatar
         playerId={side.playerId}
+        name={side.name}
+        position={side.position}
         size={64}
         tier={side.tier}
+        monogramOnly
         onLoadSettle={() => onAvatarSettle(trackKey)}
       />
       {side.overallRating !== null ? (

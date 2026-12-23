@@ -83,6 +83,8 @@ interface PlayerAvatarProps {
   position?: string | null;
   team?: string | null;
   style?: StyleProp<ViewStyle>;
+  /** Exported share images: draw initials on the position colour, never a real photo or team logo. */
+  monogramOnly?: boolean;
   /**
    * Fires once this avatar has "settled" — the headshot finished loading,
    * failed to load, or there was never an id to load in the first place.
@@ -111,7 +113,7 @@ interface PlayerAvatarProps {
  * list screen, so `expo-image`'s disk cache (persists across app restarts,
  * unlike RN's own `Image`) avoids re-fetching the same photo every time.
  */
-export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, onLoadSettle }: PlayerAvatarProps) {
+export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, monogramOnly, onLoadSettle }: PlayerAvatarProps) {
   const { colors, isDark } = useThemeMode();
   const { reduced } = useMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -119,7 +121,7 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
   // its photo instead of inheriting the previous player's failure.
   const [failed, setFailed] = useState<{ id: string | null | undefined; keys: string[] }>({ id: playerId, keys: [] });
   const failedKeys = failed.id === playerId ? failed.keys : [];
-  const source = pickAvatarSource({ playerId, name, label: fallbackLabel, position, team }, failedKeys);
+  const source = pickAvatarSource({ playerId, name, label: fallbackLabel, position, team, monogramOnly }, failedKeys);
   const dimension = { width: size, height: size, borderRadius: size / 2 };
   // Colour with meaning: the ring is the player's POSITION colour (the "who"). Tier is a separate cue (gem pips / the ice ramp); it only
   // colours the ring for a player whose position is unknown.

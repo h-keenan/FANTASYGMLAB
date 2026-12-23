@@ -12,6 +12,11 @@ NO_AFFILIATION_TEXT = (
     "marks, and data belong to their respective owners."
 )
 
+IMAGE_SOURCE_TEXT = (
+    "Player photos and team logos are provided through Sleeper's public image service and remain the "
+    "property of their owners. FantasyDesk is not affiliated with the NFL, NFLPA, any team, or any college."
+)
+
 
 # FantasyDesk rebrand, 2026-10-17 — moved off support@fantasygmlab.com to
 # match the new product domain. The new mailbox needs to actually exist
@@ -347,6 +352,15 @@ LEGAL_PAGES: dict[str, LegalPage] = {
                     # wherever advanced usage figures are shown (docs/advanced-stats-licensing-2026-11.md).
                     f"Usage statistics in {brand_identity.PRODUCT_NAME} (target share, air-yards share, red-zone looks, opportunity share) are aggregated from nflverse (nflverse.com) data, licensed CC BY 4.0 (creativecommons.org/licenses/by/4.0), and combined with Sleeper data. We compute rolling averages and role flags from those figures. nflverse does not endorse or sponsor {brand_identity.PRODUCT_NAME}.",
                     f"Player values in {brand_identity.PRODUCT_NAME} are informed by market values from FantasyCalc (fantasycalc.com), combined with our own model and league settings. FantasyCalc does not endorse or sponsor {brand_identity.PRODUCT_NAME}.",
+                ),
+            ),
+            LegalSection(
+                "Image sources and credits",
+                (
+                    IMAGE_SOURCE_TEXT,
+                    "College football data provided by CollegeFootballData.com.",
+                    "Inter typeface: SIL Open Font License 1.1.",
+                    "Icons: Ionicons (MIT License) and Material Design Icons via MaterialCommunityIcons (Apache License 2.0).",
                 ),
             ),
         ),

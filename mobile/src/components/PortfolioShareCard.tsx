@@ -158,8 +158,11 @@ const PortfolioShareCard = forwardRef<View, {
           <View style={styles.standoutRow}>
             <PlayerAvatar
               playerId={standout.player_id}
+              name={standout.name}
+              position={standout.position}
               size={36}
               tier={standout.tier}
+              monogramOnly
               onLoadSettle={() => setAvatarSettled(true)}
             />
             <View style={styles.standoutTextGroup}>

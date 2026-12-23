@@ -86,8 +86,12 @@ const PlayerShareCard = forwardRef<View, {
           <View style={[styles.glow, { backgroundColor: tierIdentity.color }]} />
           <PlayerAvatar
             playerId={playerId}
+            name={name}
+            position={position}
+            team={team}
             size={128}
             tier={tier}
+            monogramOnly
             style={styles.avatar}
             onLoadSettle={() => setAvatarSettled(true)}
           />
