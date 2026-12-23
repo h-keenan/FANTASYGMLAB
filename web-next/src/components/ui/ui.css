@@ -1580,3 +1580,100 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .league-archived-row:first-child {
   border-top: 0;
 }
+
+/* Kit primitives (Surface, ListRow, Chip). Colors and sizes are tokens only; press and focus come from the global rules. */
+.kit-surface-tap {
+  display: block;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.kit-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  min-height: var(--touch-target-min);
+  padding: 0 var(--space-lg);
+  border-radius: var(--radius-pill);
+  border: var(--border-width-default) solid var(--color-border-strong);
+  background: var(--glass-input-bg);
+  color: var(--color-text-primary);
+  font-size: var(--text-body-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+.kit-chip[aria-pressed="true"] {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+.kit-chip:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+.kit-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: var(--touch-target-min);
+  padding: var(--space-sm) var(--space-lg);
+  color: var(--color-text-primary);
+  font: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: var(--border-width-default) solid var(--color-border);
+}
+.kit-row[data-divider="false"],
+.kit-row:last-child[data-divider="auto"] {
+  border-bottom-color: transparent;
+}
+.kit-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kit-row-title {
+  display: block;
+  font-size: var(--text-body-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.kit-row-subtitle {
+  display: block;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+.kit-row-trailing {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex: 0 0 auto;
+}
+.kit-row-value {
+  font-size: var(--text-title-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+.kit-row-value[data-tone="money"] {
+  color: var(--color-success);
+}
+.kit-row-value-label {
+  font-size: var(--text-caption);
+  color: var(--color-text-secondary);
+}
+.kit-row-chevron {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-chip,
+  .kit-row {
+    transition: none;
+    scale: none;
+  }
+}

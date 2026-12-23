@@ -11,3 +11,8 @@ test("tokens agree across web CSS, app theme and the shared file; off-scale lite
   assert.deepEqual(out.drift, []);
   for (const kind of ["spacing", "radius", "motion"]) assert.equal(typeof out.counts.web[kind], "number");
 });
+
+test("motion baseline guard is warn-only and the baseline is not exceeded by the current tree", () => {
+  const out = JSON.parse(execFileSync("node", [script, "--json"], { encoding: "utf8" }));
+  assert.deepEqual(out.motionWarnings, []);
+});

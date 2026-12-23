@@ -2,7 +2,9 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { normalizeSurfacePadding, normalizeSurfaceVariant, PRIMITIVE_TEST_IDS, type SurfacePadding, type SurfaceVariant } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors } from '../theme';
 
 /**
@@ -23,6 +25,10 @@ import { radii, spacing, type ThemeColors } from '../theme';
  * `spacing.sm` padding (grid cells); `padding` picks sm/md/lg explicitly and
  * `radius` picks `radii.md` (14) for the denser in-page cards that never took
  * the web panel radius, so those migrate here with no visual change.
+ *
+ * Kit props (twin of web-next/src/components/ui/Surface.tsx, same names): `variant` ('default' | 'primary', same as
+ * `primary`), `padding` ('none' | 'sm' | 'md' | 'lg') and `onPress` (the whole card becomes one 44pt button). The legacy
+ * `compact`, `primary` and `radius` props keep working; a card with none of the new props renders exactly as before.
  */
 export default function GlassCard({
   children,
@@ -30,13 +36,22 @@ export default function GlassCard({
   padding,
   radius = 'lg',
   primary,
+  variant,
+  onPress,
+  accessibilityLabel,
   style,
   testID,
 }: {
   children: React.ReactNode;
   compact?: boolean;
-  /** Overrides `compact`. Default md. */
-  padding?: 'sm' | 'md' | 'lg';
+  /** Overrides `compact`. Default md. `none` for a card that holds a ListRow group. */
+  padding?: SurfacePadding;
+  /** Kit name for `primary`: 'primary' is the one accent-glow module. */
+  variant?: SurfaceVariant;
+  /** Makes the whole card one button (min 44pt). Without it the card is a plain View. */
+  onPress?: () => void;
+  /** Spoken name when the card is a button. */
+  accessibilityLabel?: string;
   radius?: 'md' | 'lg';
   /** The ONE accent-glow module of the screen (web `.glass-surface--primary`). Never on tiles, rows or lists. */
   primary?: boolean;
@@ -45,9 +60,11 @@ export default function GlassCard({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const pad = padding ?? (compact ? 'sm' : 'md');
-  return (
-    <View testID={testID} style={[styles.card, radius === 'md' && styles.radiusMd, primary && styles.primary, styles[pad], style]}>
+  const pad = padding ? normalizeSurfacePadding(padding) : compact ? 'sm' : 'md';
+  const isPrimary = primary || (variant !== undefined && normalizeSurfaceVariant(variant) === 'primary');
+  const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
+  const inner = (
+    <>
       {/* Top-edge catch-light: the first layer of web's --glass-bg (white 8% fading out by 34% of the height). */}
       <LinearGradient
         pointerEvents="none"
@@ -56,6 +73,18 @@ export default function GlassCard({
         style={[styles.highlight, radius === 'md' && styles.radiusMd]}
       />
       {children}
+    </>
+  );
+  if (onPress) {
+    return (
+      <PressableScale testID={testID ?? PRIMITIVE_TEST_IDS.surface} style={cardStyle} onPress={onPress} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
+        {inner}
+      </PressableScale>
+    );
+  }
+  return (
+    <View testID={testID} style={cardStyle}>
+      {inner}
     </View>
   );
 }
@@ -78,6 +107,8 @@ function createStyles(colors: ThemeColors) {
       shadowOffset: { width: 0, height: 0 },
       elevation: 6,
     },
+    tap: { minHeight: 44 },
+    none: { padding: 0 },
     sm: { padding: spacing.sm },
     md: { padding: spacing.md },
     lg: { padding: spacing.lg },

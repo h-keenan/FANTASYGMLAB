@@ -33,6 +33,8 @@ function objectOf(src, name) {
 const SPACE = objectOf(tokenSrc, "SPACE");
 const RADIUS = objectOf(tokenSrc, "RADIUS");
 const TYPE = objectOf(tokenSrc, "TYPE_SIZE");
+const WEIGHT = objectOf(tokenSrc, "FONT_WEIGHT");
+const TYPE_FLOOR = Number(/export const TYPE_FLOOR = (\d+)/.exec(tokenSrc)?.[1] ?? 0);
 const GRID = Number(/export const GRID = (\d+)/.exec(tokenSrc)?.[1] ?? 4);
 const MOTION = objectOf(read("web-next/src/lib/motion.ts"), "MOTION_MS");
 if (!Object.keys(SPACE).length || !Object.keys(RADIUS).length || !Object.keys(TYPE).length || !Object.keys(MOTION).length) drift.push("could not parse the token files");
@@ -62,6 +64,14 @@ const appSpaceNames = { xs: "xs", sm: "sm", md: "md", lg: "lg", xl: "xl", xxl: "
 for (const [k, n] of Object.entries(appSpaceNames)) if (appSpace[k] !== SPACE[n]) drift.push(`app spacing.${k} is ${appSpace[k]}, token ${n} says ${SPACE[n]}`);
 for (const k of ["sm", "md", "lg", "pill"]) if (appRadii[k] !== RADIUS[k]) drift.push(`app radii.${k} is ${appRadii[k]}, token says ${RADIUS[k]}`);
 for (const [k, v] of Object.entries(TYPE)) if (appType[k] !== v) drift.push(`app TYPE_RAMP.${k} is ${appType[k]}, token says ${v}`);
+for (const [k, v] of Object.entries(WEIGHT)) {
+  const m = new RegExp(`^\\s*--font-weight-${k}:\\s*(\\d+);`, "m").exec(css);
+  if (Number(m?.[1]) !== v) drift.push(`web --font-weight-${k} is ${m?.[1]}, token says ${v}`);
+  const a = new RegExp(`export const fontWeights = \\{[^}]*\\b${k}:\\s*'(\\d+)'`).exec(theme);
+  if (Number(a?.[1]) !== v) drift.push(`app fontWeights.${k} is ${a?.[1]}, token says ${v}`);
+}
+if (!Object.keys(WEIGHT).length) drift.push("could not parse FONT_WEIGHT");
+if (TYPE_FLOOR !== Math.min(...Object.values(TYPE))) drift.push(`TYPE_FLOOR ${TYPE_FLOOR} is not the smallest TYPE_SIZE step`);
 const motionCss = { instant: "motion-instant", fast: "motion-standard", base: "motion-base", emphasized: "motion-emphasized", slow: "motion-slow" };
 for (const [k, n] of Object.entries(motionCss)) {
   const m = new RegExp(`^\\s*--${n}:\\s*(\\d+)ms;`, "m").exec(css);
@@ -128,13 +138,22 @@ for (const file of walk(path.join(root, "mobile/src"))) {
   scanApp(fs.readFileSync(file, "utf8"));
 }
 
+// WARN-only ratchet: off-scale motion durations may only go down. A count above the baseline means NEW code added a duration
+// that is not a MOTION_MS value (use var(--motion-*) on web, MOTION_MS / TRANSITION_MS from lib/motion in the app). Lower the
+// baseline when you migrate literals. This never fails the build.
+export const MOTION_BASELINE = { web: 55, app: 11 };
+const motionWarnings = [];
+for (const side of ["web", "app"]) {
+  if (counts[side].motion > MOTION_BASELINE[side]) motionWarnings.push(`${side}: ${counts[side].motion} off-scale motion durations, baseline ${MOTION_BASELINE[side]}: new code must use the motion tokens`);
+}
 const top = (kind) => Object.entries(samples[kind]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([v, n]) => `${v}x${n}`).join(" ");
 const total = (k) => counts.web[k] + counts.app[k];
-if (asJson) console.log(JSON.stringify({ drift, counts, top: { spacing: top("spacing"), radius: top("radius"), motion: top("motion") } }, null, 2));
+if (asJson) console.log(JSON.stringify({ drift, counts, motionWarnings, top: { spacing: top("spacing"), radius: top("radius"), motion: top("motion") } }, null, 2));
 else {
   console.log("Design-token baseline (WARN only: off-scale literals do not fail the build)");
   for (const k of ["spacing", "radius", "motion"]) console.log(`  off-scale ${k}: web ${counts.web[k]}, app ${counts.app[k]}, total ${total(k)}   top: ${top(k)}`);
 }
+for (const w of motionWarnings) console.warn(`::warning title=Off-scale motion literal::${w}`);
 if (drift.length) {
   console.error(`Design-token DRIFT (${drift.length}):\n${drift.slice(0, 40).map((d) => `  - ${d}`).join("\n")}`);
   process.exit(1);
