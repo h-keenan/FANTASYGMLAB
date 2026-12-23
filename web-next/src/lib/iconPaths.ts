@@ -37,4 +37,9 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
     { tag: "circle", attrs: { cx: 12, cy: 12, r: 1.7 }, filled: true },
     { tag: "circle", attrs: { cx: 19, cy: 12, r: 1.7 }, filled: true },
   ],
+  search: [
+    { tag: "circle", attrs: { cx: 11, cy: 11, r: 6.5 } },
+    { tag: "path", attrs: { d: "M20 20l-4.2-4.2" } },
+  ],
+  sort: [{ tag: "path", attrs: { d: "M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" } }],
 };

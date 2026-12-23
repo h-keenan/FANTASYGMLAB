@@ -68,6 +68,8 @@ export function normalizeCollegeProspects(raw: unknown): CollegeProspectsRespons
     prospects: rows<Rec>(r.prospects).map(normalizeProspect),
     catalog_available: r.catalog_available === true,
     reason: typeof r.reason === "string" ? r.reason : "",
+    total: typeof r.total === "number" ? r.total : undefined,
+    total_all: typeof r.total_all === "number" ? r.total_all : undefined,
   } as CollegeProspectsResponse;
 }
 

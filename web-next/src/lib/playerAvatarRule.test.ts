@@ -45,7 +45,8 @@ export function rendersBareName(src: string): boolean {
   return /<PlayerName\b/.test(stripped) || BARE_NAME.test(stripped);
 }
 
-const AVATAR = /PlayerAvatar|CompactPlayerCard|PlayerAccordionRow|PlayerListRow|PlayerIdentity(?!Trigger)|PlayerCardKit|PlayerCard/;
+// ProspectAvatar is the avatar slot for college prospects (school logo, never a wrong photo).
+const AVATAR = /PlayerAvatar|ProspectAvatar|CompactPlayerCard|PlayerAccordionRow|PlayerListRow|PlayerIdentity(?!Trigger)|PlayerCardKit|PlayerCard/;
 
 function check(root: string, allow: Record<string, string>) {
   const offenders: string[] = [];

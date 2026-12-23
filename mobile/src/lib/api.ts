@@ -1,7 +1,7 @@
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
 import type { WaiverBoard } from './waiverBoard';
 import { reportRequestOutcome } from './connectivity';
-import { normalizeProspectProfile, type ProspectProfileResponse } from './prospectProfile';
+import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfileResponse } from './prospectProfile';
 import type { DraftSignalRow } from './draftSignals';
 import type { PlayoffBracket } from './playoffBracket';
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from './apiDefaults';
@@ -3219,6 +3219,8 @@ export interface ProjectedRating {
   basis: "draft_capital" | "college_production";
   confidence: "low" | "medium" | "high";
   components: Record<string, number>;
+  /** Nominal weights in percent (production 45, efficiency 20, pedigree 20, class_year 15 pre-draft). */
+  weights?: Record<string, number>;
   formula_version: number;
 }
 
@@ -3246,6 +3248,14 @@ export interface CollegeProspect {
   aggregate: ProspectScoutingAggregate;
   /** Automated projection; null when there is not enough real data to rate him. */
   projected_rating?: ProjectedRating | null;
+  /** List-row stats (additive; absent from older servers). Last season's line for his own position, or null. */
+  last_season?: ProspectLastSeason | null;
+  class_year?: number | null;
+  height_in?: number | null;
+  weight_lb?: number | null;
+  school_logo_url?: string | null;
+  /** Pro only: his PPA per play. */
+  ppa_avg?: number | null;
   my_report: MyScoutingReport | null;
   on_watchlist: boolean;
   /** Set once he is drafted and mapped: the card hands off to the normal NFL player card. */
@@ -3261,9 +3271,35 @@ export interface CollegeProspectsResponse {
   // yet" empty state covers it.
   catalog_available: boolean;
   reason: string;
-  /** Pro-only feature: false (with `upsell`) when the server withheld the data. */
+  /** The list is free; `false` only means grading and following are Pro. */
   is_premium?: boolean;
   upsell?: { title: string; body: string } | null;
+  /** Rows matching the query before paging, and the whole catalog. Absent from older servers. */
+  total?: number;
+  total_all?: number;
+}
+
+export interface CollegeProspectsQuery {
+  q?: string;
+  position?: string;
+  sort?: string;
+  watchlist?: boolean;
+  draft_year?: number;
+  limit?: number;
+  offset?: number;
+}
+
+export function collegeProspectsPath(query: CollegeProspectsQuery = {}): string {
+  const params = new URLSearchParams();
+  if (query.q?.trim()) params.set("q", query.q.trim());
+  if (query.position && query.position !== "All") params.set("position", query.position);
+  if (query.sort) params.set("sort", query.sort);
+  if (query.watchlist) params.set("watchlist", "true");
+  if (query.draft_year) params.set("draft_year", String(query.draft_year));
+  if (query.limit) params.set("limit", String(query.limit));
+  if (query.offset) params.set("offset", String(query.offset));
+  const qs = params.toString();
+  return qs ? `/v1/scouting/prospects?${qs}` : "/v1/scouting/prospects";
 }
 
 export interface ScoutingMutationResponse {
@@ -5064,7 +5100,7 @@ export const api = {
       `/v1/leagues/${encodeURIComponent(leagueId)}/gm-targets/${encodeURIComponent(playerId)}/untouchable`,
       { untouchable },
     ),
-  getCollegeProspects: () => authorizedFetch<CollegeProspectsResponse>('/v1/scouting/prospects').then(normalizeCollegeProspects),
+  getCollegeProspects: (query: CollegeProspectsQuery = {}) => authorizedFetch<CollegeProspectsResponse>(collegeProspectsPath(query)).then(normalizeCollegeProspects),
   /** The prospect detail sheet: CFBD stats, weekly log, recruiting, rookie ADP (advanced metrics are Pro, withheld server-side). */
   getProspectProfile: (prospectId: string) =>
     authorizedFetch<ProspectProfileResponse>(`/v1/scouting/prospects/${encodeURIComponent(prospectId)}/profile`).then(normalizeProspectProfile),

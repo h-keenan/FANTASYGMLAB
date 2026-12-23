@@ -159,7 +159,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -8596,9 +8596,9 @@ _DRAFT_CENTER_UPSELL = {
 _COLLEGE_SCOUTING_UPSELL = {
     "title": "Scout the next rookie class",
     "body": (
-        "College Scouting is a Pro feature: the shared prospect board, "
-        "community grades, your own scouting reports and watchlist. "
-        "Start your free trial to unlock it."
+        "Grading prospects and following them are Pro features: your own scouting "
+        "reports and watchlist. The prospect list, stats and projected scores are free. "
+        "Start your free trial to unlock grading and following."
     ),
 }
 
@@ -12692,32 +12692,39 @@ def set_gm_target_untouchable(
 
 
 @app.get("/v1/scouting/prospects")
-def get_scouting_prospects(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+def get_scouting_prospects(
+    user: dict[str, Any] = Depends(require_user),
+    q: str = Query("", max_length=80),
+    position: str = Query("", max_length=4),
+    sort: str = Query("", max_length=16),
+    watchlist: bool = False,
+    draft_year: int | None = Query(None, ge=2000, le=2100),
+    limit: int | None = Query(None, ge=1, le=college_scouting.MAX_LIST_LIMIT),
+    offset: int = Query(0, ge=0, le=5000),
+) -> dict[str, Any]:
     """Shared prospect catalog + shared scouting aggregate + the caller's own
-    report and watchlist status, in one round trip (powers the mobile
-    College Prospects list screen).
+    report and watchlist status, in one round trip (powers the College
+    Prospects list on web and app).
+
+    Free for every signed-in user (basic season line, projected score, search,
+    filter, sort). Pro keeps: grading a prospect, following one, and the raw
+    PPA/usage detail (``ppa_avg`` here, ``advanced`` on the profile). ``is_premium``
+    tells the client which actions to offer.
+
+    Optional query parameters (all additive; omitting them returns every row in
+    the legacy order, which older app builds rely on): ``q`` (name or school),
+    ``position``, ``sort`` (projected, class, yards, pass_yds, rush_yds, rec_yds, td,
+    ppa, school), ``watchlist``, ``draft_year``, ``limit``/``offset``. ``total`` is the match
+    count before paging, ``total_all`` the whole catalog.
 
     Fails soft: if the catalog or scouting_reports/prospect_watchlist aren't
     reachable yet (migration not applied), this still returns 200 with an
-    empty/partial result rather than erroring the whole screen — same
-    posture as every other Supabase-backed mobile feature in this file.
-    There is no fabricated-data fallback: if the real catalog isn't
-    available, ``prospects`` is simply empty (see
-    modules/college_scouting.py's "NO FABRICATED DATA" docstring section),
-    and the mobile screen's existing empty state ("No prospects yet") covers
-    that honestly rather than inventing players.
+    empty/partial result rather than erroring the whole screen. There is no
+    fabricated-data fallback (see modules/college_scouting.py's "NO FABRICATED
+    DATA" docstring section).
     """
 
-    if not _is_pro_caller(user):
-        return {
-            "ok": True,
-            "prospects": [],
-            "catalog_available": True,
-            "reason": "premium_required",
-            "is_premium": False,
-            "upsell": _COLLEGE_SCOUTING_UPSELL,
-        }
-
+    is_pro = _is_pro_caller(user)
     config = auth_supabase.get_supabase_config()
     user_id = str(user.get("id") or "")
     access_token = str(user.get("_access_token") or "")
@@ -12745,14 +12752,28 @@ def get_scouting_prospects(user: dict[str, Any] = Depends(require_user)) -> dict
         my_reports=my_report_rows,
         watchlist_prospect_ids=watchlist_ids,
         stats_by_prospect=stats_by_prospect,
+        include_advanced=is_pro,
+    )
+    page, total = college_scouting.query_prospect_rows(
+        rows,
+        stats_by_prospect=stats_by_prospect,
+        q=q,
+        position=position,
+        sort=sort if sort in college_scouting.PROSPECT_SORTS else "",
+        watchlist_only=watchlist,
+        draft_year=draft_year,
+        limit=limit,
+        offset=offset,
     )
     return {
         "ok": True,
-        "prospects": rows,
+        "prospects": page,
+        "total": total,
+        "total_all": len(rows),
         "catalog_available": not bool(prospects_error),
         "reason": "scouting_reports_not_available" if reports_error else "",
-        "is_premium": True,
-        "upsell": None,
+        "is_premium": is_pro,
+        "upsell": None if is_pro else _COLLEGE_SCOUTING_UPSELL,
     }
 
 

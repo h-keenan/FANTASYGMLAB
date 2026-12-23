@@ -11,6 +11,7 @@ import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { useDefaultLeague } from "@/lib/useDefaultLeague";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { prospectsHref } from "@/lib/retiredRoutes";
+import { PROSPECT_PAGE_SIZE } from "@/lib/prospectProfile";
 
 // Like Portfolio/News/Trade History, College Scouting has no [leagueId]
 // segment — the real current page (modules/college_scouting_ui.py) and GET
@@ -44,7 +45,7 @@ export default function CollegeScoutingPage() {
     let cancelled = false;
 
     api
-      .getCollegeProspects()
+      .getCollegeProspects({ sort: "projected", limit: PROSPECT_PAGE_SIZE })
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -69,13 +70,14 @@ export default function CollegeScoutingPage() {
     );
   }
 
-  if (data.is_premium === false) {
+  // An older server walls the whole list for free accounts; a current one only reports is_premium=false for grading and following.
+  if (data.is_premium === false && data.reason === "premium_required" && data.prospects.length === 0) {
     return (
       <PremiumUpsellCard
         kicker="College Scouting"
         upsell={data.upsell ?? null}
         fallbackTitle="Scout the next rookie class"
-        fallbackBody="College Scouting is a Pro feature: the shared prospect board, community grades, your own scouting reports and the prospects you follow. Start your free trial to unlock it."
+        fallbackBody="Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Start your free trial to unlock grading and following."
       />
     );
   }

@@ -31,6 +31,9 @@ import { hasLiveDraft, resolveDraftTab } from '../lib/liveDraft';
 import { pickProvenance } from '../lib/pickGroups';
 import ValuesCredit from '../components/ValuesCredit';
 import RookieAdpBoard from '../components/RookieAdpBoard';
+import CollegeScoutingPanel from '../components/CollegeScoutingPanel';
+import TopProspectsAtPick from '../components/TopProspectsAtPick';
+import { needPositionsFrom, type ScoutingLens } from '../lib/scoutingLens';
 import { api, type RookieAdpBoard as RookieAdpBoardData, type DraftCard, type DraftPickAsset, type DraftPosture } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
@@ -45,7 +48,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 type Props = NativeStackScreenProps<RootStackParamList, 'DraftCenter'>;
 
 type PickScope = 'mine' | 'league';
-type DraftTab = 'overview' | 'picks' | 'live';
+type DraftTab = 'overview' | 'picks' | 'prospects' | 'live';
 
 function toneColorMap(colors: ThemeColors): Record<string, string> {
   return {
@@ -100,6 +103,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
   const [myRosterId, setMyRosterId] = useState('');
   const [pickScope, setPickScope] = useState<PickScope>('mine');
+  const [needPositions, setNeedPositions] = useState<ReadonlySet<string> | null>(null);
 
   useScreenHeaderTitle(navigation, 'Draft', leagueName);
 
@@ -139,6 +143,13 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             return;
           }
           setLiveDraft(hasLiveDraft(discovery?.drafts));
+          // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
+          void api
+            .getLeagueMyTeamNeeds(leagueId)
+            .then((r) => {
+              if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
+            })
+            .catch(() => {});
           setPosture(result.posture);
           setPostureReason(result.posture_reason);
           setDecisionCards(result.decision_cards);
@@ -162,6 +173,12 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
       };
     }, [leagueId]),
   );
+
+  // The Prospects tab's league overlay: your needs (when loaded) and your own pick slots.
+  const prospectsLens = useMemo<ScoutingLens | null>(() => {
+    const mine = myRosterId ? picks.filter((pick) => pick.owner_roster_id === myRosterId) : [];
+    return needPositions || mine.length ? { needPositions: needPositions ?? new Set<string>(), myPicks: mine } : null;
+  }, [needPositions, picks, myRosterId]);
 
   const visiblePicks = useMemo(() => {
     const scoped =
@@ -235,12 +252,29 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
               { key: 'picks', label: 'Picks', glyph: 'picks' },
+              { key: 'prospects', label: 'Prospects', glyph: 'prospects' },
               ...(liveDraft ? [{ key: 'live' as const, label: 'Live room', glyph: 'board' as const }] : []),
             ]}
             active={tab}
             onChange={setTab}
           />
         </View>
+        {tab === 'overview' ? (
+          <View style={styles.prospectsModule}>
+            <TopProspectsAtPick
+              myPicks={myRosterId ? picks.filter((pick) => pick.owner_roster_id === myRosterId) : []}
+              needPositions={needPositions}
+              onSeeAll={() => setTab('prospects')}
+            />
+          </View>
+        ) : null}
+
+        {tab === 'prospects' ? (
+          <View style={styles.prospectsModule}>
+            <CollegeScoutingPanel lens={prospectsLens} />
+          </View>
+        ) : null}
+
         {tab === 'overview' ? (
           <>
         <SectionHeading title="Your draft stance" topGap={16} />
@@ -572,6 +606,7 @@ function createStyles(colors: ThemeColors) {
   postureChips: { flexDirection: 'row', gap: spacing.xs, marginLeft: 'auto' },
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
+  prospectsModule: { marginTop: spacing.sm },
   pickSeasonLabel: {
     fontSize: FS.caption,
     fontWeight: '700',

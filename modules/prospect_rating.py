@@ -146,5 +146,7 @@ def rate_prospect(prospect: Mapping[str, Any], stats_row: Optional[Mapping[str, 
         "basis": "draft_capital" if drafted else "college_production",
         "confidence": confidence,
         "components": {k: int(round(v)) for k, v in used.items()},
+        # The nominal weights of this formula (percent). When an input is missing the rest are renormalised.
+        "weights": {k: int(round(w * 100)) for k, w in weights.items()},
         "formula_version": FORMULA_VERSION,
     }

@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
-from typing import Any, Dict, Iterable, List, Mapping, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence, Tuple
 
 import requests
 from urllib.parse import quote
@@ -177,6 +177,7 @@ def build_prospect_views(
     my_reports: Sequence[Mapping[str, Any]] | None = None,
     watchlist_prospect_ids: Iterable[str] = (),
     stats_by_prospect: Mapping[str, Mapping[str, Any]] | None = None,
+    include_advanced: bool = True,
 ) -> List[Dict[str, Any]]:
     """One row per prospect for the mobile scouting/watchlist screen: the
     shared aggregate, the caller's own report (if any), and whether it's on
@@ -205,8 +206,10 @@ def build_prospect_views(
             continue
         my_report = my_reports_by_prospect.get(pid)
         agg = aggregate.get(pid)
+        stats_row = (stats_by_prospect or {}).get(pid) or {}
         rows.append(
             {
+                **list_stat_fields(prospect, stats_row, include_advanced=include_advanced),
                 "id": pid,
                 "name": _safe_text(prospect.get("name")),
                 "position": _safe_text(prospect.get("position")),
@@ -230,13 +233,148 @@ def build_prospect_views(
                 ),
                 "on_watchlist": pid in watchlist_ids,
                 # Automated, always-"Projected" rating (modules/prospect_rating.py); None = not enough real data.
-                "projected_rating": prospect_rating.rate_prospect(prospect, (stats_by_prospect or {}).get(pid)),
+                "projected_rating": prospect_rating.rate_prospect(prospect, stats_row or None),
                 # Post-draft hand-off: once drafted and mapped, the card opens the normal NFL player card.
                 "sleeper_player_id": _safe_text(prospect.get("sleeper_player_id")) or None,
             }
         )
     rows.sort(key=lambda row: (-(row["draft_year"] or 0), row["position"], row["name"]))
     return rows
+
+# ---------------------------------------------------------------------------
+# List-row stat fields + server-side search / filter / sort (additive: older app
+# builds ignore the new keys and never send the new query parameters).
+# ---------------------------------------------------------------------------
+
+_LIST_STAT_KEYS = {
+    "passing": ("cmp", "att", "yds", "td", "int", "pct", "ypa"),
+    "rushing": ("car", "yds", "td", "ypc"),
+    "receiving": ("rec", "yds", "td", "ypr"),
+}
+_PRIMARY_CATEGORY = {"QB": "passing", "RB": "rushing", "WR": "receiving", "TE": "receiving"}
+
+PROSPECT_SORTS = ("projected", "class", "yards", "pass_yds", "rush_yds", "rec_yds", "td", "ppa", "school")
+MAX_LIST_LIMIT = 200
+
+
+def _compact_season(entry: Mapping[str, Any]) -> Dict[str, Any]:
+    out: Dict[str, Any] = {"season": entry.get("season")}
+    for category, keys in _LIST_STAT_KEYS.items():
+        part = entry.get(category)
+        if isinstance(part, Mapping):
+            kept = {k: part[k] for k in keys if isinstance(part.get(k), (int, float)) and not isinstance(part.get(k), bool)}
+            if kept:
+                out[category] = kept
+    return out
+
+
+def last_season_line(position: str, seasons: Any) -> Dict[str, Any] | None:
+    """The newest stored season that has the position's own stat line (QB passing, RB rushing, WR/TE receiving)."""
+
+    if not isinstance(seasons, (list, tuple)):
+        return None
+    primary = _PRIMARY_CATEGORY.get(position.upper())
+    dated = [s for s in seasons if isinstance(s, Mapping) and str(s.get("season") or "").isdigit()]
+    dated.sort(key=lambda s: -int(s["season"]))
+    for entry in dated:
+        compact = _compact_season(entry)
+        if primary and primary in compact:
+            compact["season"] = int(entry["season"])
+            return compact
+    return None
+
+
+def _ppa_avg(stats_row: Mapping[str, Any]) -> float | None:
+    advanced = stats_row.get("advanced")
+    ppa = advanced.get("ppa") if isinstance(advanced, Mapping) else None
+    avg = ppa.get("avg") if isinstance(ppa, Mapping) else None
+    value = avg.get("all") if isinstance(avg, Mapping) else None
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def list_stat_fields(prospect: Mapping[str, Any], stats_row: Mapping[str, Any], *, include_advanced: bool = True) -> Dict[str, Any]:
+    """Additive list-row fields: last-season line, class year, size, school logo. ``ppa_avg`` is Pro-only."""
+
+    position = _safe_text(prospect.get("position")).upper()
+    fields: Dict[str, Any] = {
+        "class_year": stats_row.get("class_year"),
+        "height_in": stats_row.get("height_in"),
+        "weight_lb": stats_row.get("weight_lb"),
+        "school_logo_url": stats_row.get("school_logo_url") or None,
+        "last_season": last_season_line(position, stats_row.get("seasons")),
+    }
+    if include_advanced:
+        fields["ppa_avg"] = _ppa_avg(stats_row)
+    return fields
+
+
+def _stat(row: Mapping[str, Any], category: str, key: str) -> float | None:
+    part = (row.get("last_season") or {}).get(category) or {}
+    value = part.get(key)
+    return float(value) if isinstance(value, (int, float)) else None
+
+
+def _total_td(row: Mapping[str, Any]) -> float | None:
+    values = [_stat(row, c, "td") for c in ("passing", "rushing", "receiving")]
+    values = [v for v in values if v is not None]
+    return sum(values) if values else None
+
+
+def query_prospect_rows(
+    rows: Sequence[Dict[str, Any]],
+    *,
+    stats_by_prospect: Mapping[str, Mapping[str, Any]] | None = None,
+    q: str = "",
+    position: str = "",
+    sort: str = "",
+    watchlist_only: bool = False,
+    draft_year: int | None = None,
+    limit: int | None = None,
+    offset: int = 0,
+) -> Tuple[List[Dict[str, Any]], int]:
+    """Search (name or school), position filter, watchlist filter, sort, page. Returns ``(page, matching_total)``.
+
+    An unknown/empty ``sort`` keeps the legacy order (draft year, position, name). Rows missing the sort field go last.
+    """
+
+    needle = " ".join(q.lower().split())
+    pos = position.strip().upper()
+    out = [
+        r
+        for r in rows
+        if (not pos or pos == "ALL" or r["position"].upper() == pos)
+        and (not watchlist_only or r.get("on_watchlist"))
+        and (draft_year is None or r.get("draft_year") == draft_year)
+        and (not needle or needle in r["name"].lower() or needle in r["school"].lower())
+    ]
+    stats = stats_by_prospect or {}
+
+    def projected(r: Mapping[str, Any]) -> float | None:
+        rating = r.get("projected_rating")
+        return float(rating["value"]) if isinstance(rating, Mapping) and rating.get("value") is not None else None
+
+    descending: Dict[str, Callable[[Mapping[str, Any]], float | None]] = {
+        "projected": projected,
+        "yards": lambda r: _stat(r, _PRIMARY_CATEGORY.get(r["position"].upper(), "receiving"), "yds"),
+        "pass_yds": lambda r: _stat(r, "passing", "yds"),
+        "rush_yds": lambda r: _stat(r, "rushing", "yds"),
+        "rec_yds": lambda r: _stat(r, "receiving", "yds"),
+        "td": _total_td,
+        "ppa": lambda r: _ppa_avg(stats.get(r["id"]) or {}),
+    }
+    if sort in descending:
+        getter = descending[sort]
+        out = sorted(out, key=lambda r: (getter(r) is None, -(getter(r) or 0.0), r["name"]))
+    elif sort == "class":
+        # Closest to the draft first: earliest draft year, then oldest class year.
+        out = sorted(out, key=lambda r: (r.get("draft_year") is None, r.get("draft_year") or 0, -(r.get("class_year") or 0), r["name"]))
+    elif sort == "school":
+        out = sorted(out, key=lambda r: (r["school"].lower(), r["name"]))
+    total = len(out)
+    start = max(0, int(offset))
+    if limit is not None:
+        out = out[start : start + max(1, min(int(limit), MAX_LIST_LIMIT))]
+    return out, total
 
 
 # ---------------------------------------------------------------------------
@@ -574,7 +712,7 @@ def fetch_all_prospect_stats(config: dict, access_token: str, *, timeout: float 
 
     if not auth_supabase.is_configured(config):
         return {}, "not_configured"
-    select = "select=prospect_id,class_year,seasons,advanced,recruiting&limit=5000"
+    select = "select=prospect_id,class_year,height_in,weight_lb,school_logo_url,seasons,advanced,recruiting&limit=5000"
     try:
         response = requests.get(
             auth_supabase.rest_api_url(config, STATS_TABLE, select),
@@ -698,6 +836,8 @@ def build_prospect_profile(
         "advanced_locked": bool(has_advanced and not is_pro),
         "recruiting": row.get("recruiting") if isinstance(row.get("recruiting"), Mapping) else None,
         "adp": dict(adp) if adp else None,
+        # Same estimate as the list (modules/prospect_rating.py); the sheet explains it input by input.
+        "projected_rating": prospect_rating.rate_prospect(prospect, row or None),
         "source": {
             "name": STATS_SOURCE_NAME,
             "url": row.get("source_url") or STATS_SOURCE_URL,

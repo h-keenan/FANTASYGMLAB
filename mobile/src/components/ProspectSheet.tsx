@@ -8,7 +8,6 @@ import Button from './Button';
 import EmptyState from './EmptyState';
 import MetricCard from './MetricCard';
 import MeterRow, { confidenceLevelFor } from './ConfidenceMeter';
-import { ViewTabs } from './PageControlRow';
 import PlayerQuickViewSheet, { Section, type SimPqvSections } from './PlayerQuickViewSheet';
 import ProspectReportForm, { type ReportDraft, type ReportFlash } from './ProspectReportForm';
 import { SkeletonBlock } from './Skeleton';
@@ -19,21 +18,30 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { api, type CollegeProspect } from '../lib/api';
 import { stubPlayer } from '../lib/playerQuickView';
 import {
-  PROSPECT_NO_STATS,
+  ADP_EMPTY_REASON,
+  CROWD_EMPTY_REASON,
+  NO_STATS_REASON,
+  PPA_MEANS,
+  PROJECTED_EMPTY_REASON,
   PROSPECT_SOURCE_NAME,
   PROSPECT_SOURCE_URL,
   adpHeroTile,
   advancedTiles,
+  classShort,
   classYearLabel,
   gameStatLine,
   handOffPlayerId,
+  heightLabel,
   hometownLine,
-  lineTiles,
-  prospectMetaLine,
+  lastSeasonHeroTile,
   prospectWeeklySeries,
   recruitingTiles,
   roundHeroTile,
+  seasonTables,
+  whyScoreNote,
+  whyScoreRows,
   type ProspectProfileResponse,
+  type ProspectProjectedRating,
   type ProspectTile,
 } from '../lib/prospectProfile';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -68,6 +76,7 @@ export default function ProspectSheet({
   draft,
   flash,
   busy,
+  canScout,
   onDraftChange,
   onSubmit,
   onRemove,
@@ -78,6 +87,8 @@ export default function ProspectSheet({
   draft: ReportDraft;
   flash: ReportFlash | null;
   busy: boolean;
+  /** Grading and following are Pro; a free viewer sees a Pro note in their place. */
+  canScout: boolean;
   onDraftChange: (next: ReportDraft) => void;
   onSubmit: () => void;
   onRemove: () => Promise<boolean>;
@@ -89,7 +100,6 @@ export default function ProspectSheet({
   const { openPlayer } = usePlayerQuickView();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [state, setState] = useState<LoadState>({ profile: null, failed: false, done: false });
-  const [season, setSeason] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,25 +140,69 @@ export default function ProspectSheet({
     </AppText>
   );
 
+  const rating: ProspectProjectedRating | null = profile?.projected_rating ?? prospect.projected_rating ?? null;
+  const classYear = profile?.bio?.class_year ?? prospect.class_year ?? null;
+  const crowdGrade = aggregate.avg_grade != null && aggregate.scout_count > 0;
+  const round = roundHeroTile(aggregate.avg_round_projection, aggregate.scout_count);
+  const adp = state.done ? profile?.adp ?? null : null;
+  const adpTile = adpHeroTile(adp);
+  const whyRows = whyScoreRows(rating);
+
   const overview = (
     <View style={styles.stack} testID="prospect-overview">
+      <Section title="Why this score">
+        {rating && whyRows.length > 0 ? (
+          <View style={styles.stack} testID="prospect-why-score">
+            <View style={styles.rowBetween}>
+              <ToneBadge label={`${rating.confidence} confidence`} color={colors.accent} size="xs" />
+            </View>
+            <AppText style={styles.muted}>{whyScoreNote(rating)}</AppText>
+            {whyRows.map((row) => (
+              <View key={row.key} style={styles.why} testID={`why-${row.key}`}>
+                <View style={styles.rowBetween}>
+                  <AppText style={styles.strong}>
+                    {row.label} <AppText style={styles.muted}>{`weight ${row.weight}%`}</AppText>
+                  </AppText>
+                  <AppText style={[styles.score, row.value == null && { color: colors.textTertiary }]}>{row.value ?? 'N/A'}</AppText>
+                </View>
+                <View style={styles.barTrack} accessibilityElementsHidden>
+                  <View style={[styles.barFill, { width: `${row.value ?? 0}%` }]} />
+                </View>
+                <AppText style={styles.line}>{row.value == null ? 'No data for him yet, so this input is left out.' : row.line}</AppText>
+              </View>
+            ))}
+          </View>
+        ) : (
+          <AppText style={styles.line} testID="prospect-no-rating">No projected score yet. It needs a season of college stats; we will add it as soon as his are in.</AppText>
+        )}
+      </Section>
       <Section title="Crowd scouting">
         {aggregate.scout_count > 0 ? (
           <MeterRow label="Signal" value={aggregate.scout_count >= 8 ? 'high' : aggregate.scout_count >= 3 ? 'medium' : 'low'} level={confidenceLevelFor(aggregate.scout_count >= 8 ? 'high' : aggregate.scout_count >= 3 ? 'medium' : 'low')} color={colors.accent} />
         ) : null}
+        <View style={styles.tiles} testID="prospect-crowd-tiles">
+          <MetricCard label="Crowd grade" value={crowdGrade ? aggregate.avg_grade!.toFixed(1) : 'N/A'} note={crowdGrade ? `${aggregate.scout_count} ${aggregate.scout_count === 1 ? 'scout' : 'scouts'}` : CROWD_EMPTY_REASON} centered />
+          <MetricCard label="Avg round" value={round.value === '—' ? 'N/A' : round.value} note={round.value === '—' ? CROWD_EMPTY_REASON : round.note} centered />
+          <MetricCard label="Rookie ADP" value={adp ? adpTile.value : 'N/A'} note={adp ? adpTile.note : ADP_EMPTY_REASON} centered />
+        </View>
         <AppText style={styles.strong}>
-          {aggregate.avg_grade != null && aggregate.scout_count > 0
-            ? `${aggregate.avg_grade.toFixed(1)} avg · ${aggregate.scout_count} ${aggregate.scout_count === 1 ? 'scout' : 'scouts'}`
-            : 'Not yet scouted'}
-          {aggregate.avg_round_projection != null && aggregate.scout_count > 0 ? ` · projected round ${aggregate.avg_round_projection.toFixed(1)}` : ''}
+          {crowdGrade ? `${aggregate.avg_grade!.toFixed(1)} avg · ${aggregate.scout_count} ${aggregate.scout_count === 1 ? 'scout' : 'scouts'}` : 'Not yet scouted'}
         </AppText>
         {prospect.my_report?.grade != null ? <AppText style={styles.accent}>Your grade: {prospect.my_report.grade}/5</AppText> : null}
         {state.done && profile?.adp?.source ? <AppText style={styles.muted}>Rookie ADP from {profile.adp.source.source}.</AppText> : null}
-        <Button label={prospect.on_watchlist ? 'Unfollow' : 'Follow'} variant="secondary" size="sm" onPress={onToggleWatchlist} />
+        {canScout ? <Button label={prospect.on_watchlist ? 'Unfollow' : 'Follow'} variant="secondary" size="sm" onPress={onToggleWatchlist} /> : null}
       </Section>
-      <Section title={hasReport ? 'Your report' : `Scout ${prospect.name}`}>
-        <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />
-      </Section>
+      {canScout ? (
+        <Section title={hasReport ? 'Your report' : `Scout ${prospect.name}`}>
+          <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />
+        </Section>
+      ) : (
+        <View style={styles.lock} testID="prospect-scout-lock">
+          <ToneBadge label="Pro" color={colors.premium} />
+          <AppText style={styles.lockText}>Grading prospects and following them is part of Pro.</AppText>
+          <Button label="See Pro" variant="premium" size="sm" onPress={() => navigation.navigate('Paywall')} />
+        </View>
+      )}
     </View>
   );
 
@@ -160,29 +214,49 @@ export default function ProspectSheet({
     if (seasons.length === 0 && !series) {
       return (
         <View style={styles.stack}>
-          <EmptyState icon="stats-chart-outline" title="No college stats yet" subtitle={PROSPECT_NO_STATS} />
+          <EmptyState icon="stats-chart-outline" title="No college stats yet" subtitle={NO_STATS_REASON} />
           {source}
         </View>
       );
     }
-    const active = seasons.find((s) => String(s.season) === season) ?? seasons[0];
     const adv = advancedTiles(profile?.advanced, prospect.position);
     const games = (profile?.weekly?.games ?? []).filter((g) => g.fantasy_points != null).slice(-5).reverse();
+    const tables = seasonTables(seasons, prospect.position);
+    const newest = seasons[0];
     return (
       <View style={styles.stack} testID="prospect-stats">
-        {active ? (
-          <Section title={`${active.season} season${active.team ? ` · ${active.team}` : ''}`}>
-            {seasons.length > 1 ? (
-              <ViewTabs label="Season" options={seasons.map((s) => String(s.season))} value={String(active.season)} onChange={setSeason} />
-            ) : null}
-            <Tiles tiles={lineTiles(active, prospect.position)} />
-            {active.fantasy_points != null ? <AppText style={styles.muted}>College fantasy points (derived): {active.fantasy_points.toFixed(1)}</AppText> : null}
+        {tables.length > 0 ? (
+          <Section title="Season by season">
+            {tables.map((table) => (
+              <View key={table.title} style={styles.table} testID={`season-table-${table.title.toLowerCase()}`}>
+                <AppText style={styles.tableTitle}>{table.title}</AppText>
+                <View style={styles.tableRow}>
+                  {table.columns.map((col, i) => (
+                    <AppText key={col} style={[styles.th, i === 0 ? styles.cellFirst : styles.cell]}>{col}</AppText>
+                  ))}
+                </View>
+                {table.rows.map((row) => (
+                  <View key={row.season} style={[styles.tableRow, styles.tableRowBorder]}>
+                    <AppText style={[styles.td, styles.cellFirst, styles.strong]}>{row.season}</AppText>
+                    {row.cells.map((c, i) => (
+                      <AppText key={i} style={[styles.td, styles.cell, c === 'N/A' && { color: colors.textTertiary }]}>{c}</AppText>
+                    ))}
+                  </View>
+                ))}
+              </View>
+            ))}
+            {newest?.fantasy_points != null ? <AppText style={styles.muted}>College fantasy points, {newest.season} (derived): {newest.fantasy_points.toFixed(1)}</AppText> : null}
           </Section>
         ) : null}
         {adv.length > 0 ? (
-          <Section title="Advanced">
+          <Section title="How efficient is he">
             <Tiles tiles={adv} />
-            <AppText style={styles.muted}>PPA is predicted points added per play. Usage is his share of his team&apos;s plays.</AppText>
+            <View style={styles.callout} testID="prospect-what-this-means">
+              <AppText style={styles.line}>
+                <AppText style={styles.strong}>What this means: </AppText>
+                {PPA_MEANS}
+              </AppText>
+            </View>
           </Section>
         ) : profile?.advanced_locked ? (
           <View style={styles.lock} testID="prospect-advanced-lock">
@@ -232,18 +306,20 @@ export default function ProspectSheet({
     );
   })();
 
+  const metaBits = [classYearLabel(classYear), heightLabel(profile?.bio?.height_in ?? prospect.height_in), (profile?.bio?.weight_lb ?? prospect.weight_lb) ? `${profile?.bio?.weight_lb ?? prospect.weight_lb} lb` : null].filter((b): b is string => Boolean(b));
   const sections: SimPqvSections = {
     overview,
     heroGrade: (
       <MetricCard
-        label="Crowd grade"
-        value={aggregate.avg_grade != null ? aggregate.avg_grade.toFixed(1) : null}
-        note={aggregate.scout_count > 0 ? `${aggregate.scout_count} ${aggregate.scout_count === 1 ? 'scout' : 'scouts'}` : 'Not yet scouted'}
+        label="Projected score"
+        value={rating ? String(rating.value) : 'N/A'}
+        valueColor={rating ? colors.accent : undefined}
+        note={rating ? 'Projected' : PROJECTED_EMPTY_REASON}
         centered
       />
     ),
-    heroTiles: [roundHeroTile(aggregate.avg_round_projection, aggregate.scout_count), adpHeroTile(state.done ? profile?.adp : null)],
-    headerMeta: { line: prospectMetaLine(prospect.draft_year, profile?.bio) || `${prospect.draft_year ?? ''} class`, logo: profile?.bio?.school_logo_url ?? null },
+    heroTiles: [lastSeasonHeroTile(prospect.position, prospect.last_season ?? (profile?.seasons?.[0] ? { ...profile.seasons[0] } : null)) ?? { label: 'Last season', value: 'N/A', note: 'No stats yet' }, { label: 'Class', value: classShort(classYear) ?? 'N/A', note: prospect.draft_year ? `Eligible ${prospect.draft_year}` : '' }],
+    headerMeta: { line: metaBits.join(' · ') || `${prospect.draft_year ?? ''} class`, logo: profile?.bio?.school_logo_url ?? prospect.school_logo_url ?? null },
     stats,
     profile: profileTab,
   };
@@ -268,5 +344,20 @@ function createStyles(colors: ThemeColors) {
     line: { fontSize: FS.bodySm, color: colors.textSecondary },
     lock: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     lockText: { flex: 1, fontSize: FS.bodySm, color: colors.textSecondary, minWidth: 140 },
+    tiles: { flexDirection: 'row', gap: spacing.sm },
+    rowBetween: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.sm },
+    why: { gap: 4 },
+    score: { fontSize: FS.body, fontWeight: '800', color: colors.accent },
+    barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
+    barFill: { height: 6, borderRadius: 3, backgroundColor: colors.accent },
+    table: { gap: 2 },
+    tableTitle: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+    tableRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 6 },
+    tableRowBorder: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    th: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
+    td: { fontSize: FS.bodySm, color: colors.textPrimary },
+    cellFirst: { width: 52 },
+    cell: { flex: 1, textAlign: 'right' },
+    callout: { padding: spacing.sm, borderRadius: 12, backgroundColor: colors.accentMuted },
   });
 }

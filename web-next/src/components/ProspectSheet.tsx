@@ -9,27 +9,35 @@ import { PlayerQuickView, StatGroup, type SimPqvSections } from "@/components/Pl
 import { ProspectReportForm, type ReportDraft, type ReportFlash } from "@/components/ProspectReportForm";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { ToneBadge } from "@/components/ToneBadge";
-import { ViewTabs } from "@/components/ui/ViewTabs";
 import { WeeklyPointsPanel } from "@/components/WeeklyPointsChartLazy";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import { api, type CollegeProspect } from "@/lib/api";
 import { aggregateText, scoutingConfidenceLabel } from "@/lib/collegeScoutingPresentation";
 import {
-  PROSPECT_NO_STATS,
+  ADP_EMPTY_REASON,
+  CROWD_EMPTY_REASON,
+  NO_STATS_REASON,
+  PPA_MEANS,
+  PROJECTED_EMPTY_REASON,
   PROSPECT_SOURCE_NAME,
   PROSPECT_SOURCE_URL,
   adpHeroTile,
   advancedTiles,
+  classShort,
   classYearLabel,
   gameStatLine,
   handOffPlayerId,
+  heightLabel,
   hometownLine,
-  lineTiles,
-  prospectMetaLine,
+  lastSeasonHeroTile,
   prospectWeeklySeries,
   recruitingTiles,
   roundHeroTile,
+  seasonTables,
+  whyScoreNote,
+  whyScoreRows,
   type ProspectProfileResponse,
+  type ProspectProjectedRating,
 } from "@/lib/prospectProfile";
 import { confidenceColor } from "@/lib/waiversPresentation";
 
@@ -51,6 +59,7 @@ export function ProspectSheet({
   draft,
   flash,
   busy,
+  canScout,
   onDraftChange,
   onSubmit,
   onRemove,
@@ -61,6 +70,8 @@ export function ProspectSheet({
   draft: ReportDraft;
   flash: ReportFlash | null;
   busy: boolean;
+  /** Grading and following are Pro; a free viewer sees a Pro note in their place. */
+  canScout: boolean;
   onDraftChange: (next: ReportDraft) => void;
   onSubmit: () => void;
   onRemove: () => Promise<boolean>;
@@ -94,15 +105,20 @@ export function ProspectSheet({
   }, [handOffId]);
 
   const { profile } = state;
-  const aggregate = prospect.aggregate;
   const sections: SimPqvSections = useMemo(() => {
-    const round = roundHeroTile(aggregate.avg_round_projection, aggregate.scout_count);
-    const metaLine = prospectMetaLine(prospect.draft_year, profile?.bio) || `${prospect.draft_year ?? ""} class`;
+    const rating: ProspectProjectedRating | null = profile?.projected_rating ?? prospect.projected_rating ?? null;
+    const classYear = profile?.bio?.class_year ?? prospect.class_year ?? null;
+    const lastSeason = prospect.last_season ?? (profile?.seasons?.[0] ? { ...profile.seasons[0] } : null);
+    const lastTile = lastSeasonHeroTile(prospect.position, lastSeason) ?? { label: "Last season", value: "N/A", note: "No stats yet" };
+    const metaBits = [classYearLabel(classYear), heightLabel(profile?.bio?.height_in ?? prospect.height_in), (profile?.bio?.weight_lb ?? prospect.weight_lb) ? `${profile?.bio?.weight_lb ?? prospect.weight_lb} lb` : null].filter((b): b is string => Boolean(b));
     return {
       overview: (
         <ProspectOverview
           prospect={prospect}
+          rating={rating}
           adpNote={state.done ? (profile?.adp?.source?.source ?? null) : null}
+          adp={state.done ? profile?.adp ?? null : null}
+          canScout={canScout}
           draft={draft}
           flash={flash}
           busy={busy}
@@ -113,19 +129,19 @@ export function ProspectSheet({
         />
       ),
       heroGrade: (
-        <div className="pqv-stat-tile" data-testid="prospect-grade-tile">
-          <span className={`pqv-stat-tile-value${aggregate.avg_grade == null ? " pqv-stat-tile-value--empty" : ""}`}>{aggregate.avg_grade != null ? aggregate.avg_grade.toFixed(1) : "N/A"}</span>
-          <span className="pqv-stat-tile-caption">Crowd grade</span>
-          <span className="pqv-stat-tile-note">{aggregate.scout_count > 0 ? `${aggregate.scout_count} ${aggregate.scout_count === 1 ? "scout" : "scouts"}` : "Not yet scouted"}</span>
+        <div className="pqv-stat-tile" data-testid="prospect-projected-tile">
+          <span className={`pqv-stat-tile-value${rating ? "" : " pqv-stat-tile-value--empty"}`} style={rating ? { color: "var(--color-accent)" } : undefined}>{rating ? rating.value : "N/A"}</span>
+          <span className="pqv-stat-tile-caption">Projected score</span>
+          {rating ? <ToneBadge label="Projected" color="var(--color-information)" size="xs" /> : <span className="pqv-stat-tile-note">{PROJECTED_EMPTY_REASON}</span>}
         </div>
       ),
-      heroTiles: [round, adpHeroTile(state.done ? profile?.adp : null)],
-      headerMeta: { line: metaLine, logo: profile?.bio?.school_logo_url ?? null },
+      heroTiles: [lastTile, { label: "Class", value: classShort(classYear) ?? "N/A", note: prospect.draft_year ? `Eligible ${prospect.draft_year}` : "" }],
+      headerMeta: { line: metaBits.join(" · ") || `${prospect.draft_year ?? ""} class`, logo: profile?.bio?.school_logo_url ?? prospect.school_logo_url ?? null },
       stats: <ProspectStats prospect={prospect} state={state} />,
       profile: <ProspectProfile prospect={prospect} state={state} />,
     };
     // The form props change on every keystroke; the sheet re-renders with them.
-  }, [prospect, profile, state, aggregate, draft, flash, busy, onDraftChange, onSubmit, onRemove, onToggleWatchlist]);
+  }, [prospect, profile, state, canScout, draft, flash, busy, onDraftChange, onSubmit, onRemove, onToggleWatchlist]);
 
   if (handOffId) return null;
   return (
@@ -138,9 +154,42 @@ export function ProspectSheet({
   );
 }
 
+function WhyThisScore({ rating }: { rating: ProspectProjectedRating }) {
+  const rows = whyScoreRows(rating);
+  if (rows.length === 0) return null;
+  return (
+    <section className="pqv-stat-season" data-testid="prospect-why-score">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3>Why this score</h3>
+        <ToneBadge label={`${rating.confidence} confidence`} color="var(--color-information)" size="xs" />
+      </div>
+      <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>{whyScoreNote(rating)}</p>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0 pt-1">
+        {rows.map((row) => (
+          <li key={row.key} className="flex flex-col gap-1" data-testid={`why-${row.key}`}>
+            <span className="flex items-baseline justify-between gap-2">
+              <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+                {row.label} <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>weight {row.weight}%</span>
+              </span>
+              <span className="text-base font-extrabold tabular-nums" style={{ color: row.value == null ? "var(--color-text-muted)" : "var(--color-accent)" }}>{row.value ?? "N/A"}</span>
+            </span>
+            <span className="block h-1.5 w-full overflow-hidden rounded-full" style={{ background: "var(--color-border)" }} aria-hidden="true">
+              <span className="block h-full rounded-full" style={{ width: `${row.value ?? 0}%`, background: "var(--color-accent)" }} />
+            </span>
+            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{row.value == null ? "No data for him yet, so this input is left out." : row.line}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ProspectOverview({
   prospect,
+  rating,
+  adp,
   adpNote,
+  canScout,
   draft,
   flash,
   busy,
@@ -150,7 +199,10 @@ function ProspectOverview({
   onToggleWatchlist,
 }: {
   prospect: CollegeProspect;
+  rating: ProspectProjectedRating | null;
+  adp: ProspectProfileResponse["adp"] | null;
   adpNote: string | null;
+  canScout: boolean;
   draft: ReportDraft;
   flash: ReportFlash | null;
   busy: boolean;
@@ -161,8 +213,24 @@ function ProspectOverview({
 }) {
   const aggregate = prospect.aggregate;
   const hasReport = prospect.my_report != null;
+  const crowdGrade = aggregate.avg_grade != null && aggregate.scout_count > 0;
+  const round = roundHeroTile(aggregate.avg_round_projection, aggregate.scout_count);
+  const adpTile = adpHeroTile(adp);
+  const tiles = [
+    { label: "Crowd grade", value: crowdGrade ? aggregate.avg_grade!.toFixed(1) : "N/A", note: crowdGrade ? `${aggregate.scout_count} ${aggregate.scout_count === 1 ? "scout" : "scouts"}` : CROWD_EMPTY_REASON, percentile: null },
+    { label: "Avg round", value: round.value === "—" ? "N/A" : round.value, note: round.value === "—" ? CROWD_EMPTY_REASON : round.note, percentile: null },
+    { label: "Rookie ADP", value: adp ? adpTile.value : "N/A", note: adp ? adpTile.note : ADP_EMPTY_REASON, percentile: null },
+  ];
   return (
     <div className="flex flex-col gap-3 pt-2" data-testid="prospect-overview">
+      {rating ? (
+        <WhyThisScore rating={rating} />
+      ) : (
+        <section className="pqv-stat-season" data-testid="prospect-no-rating">
+          <h3>Why this score</h3>
+          <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>No projected score yet. It needs a season of college stats; we will add it as soon as his are in.</p>
+        </section>
+      )}
       <section className="pqv-stat-season">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <h3>Crowd scouting</h3>
@@ -170,9 +238,17 @@ function ProspectOverview({
             <ConfidenceMeter label="Signal" value={scoutingConfidenceLabel(aggregate.scout_count)} color={confidenceColor(scoutingConfidenceLabel(aggregate.scout_count))} />
           ) : null}
         </div>
+        <div className="grid grid-cols-3 gap-2" data-testid="prospect-crowd-tiles">
+          {tiles.map((tile) => (
+            <div key={tile.label} className="pqv-stat-tile">
+              <span className={`pqv-stat-tile-value${tile.value === "N/A" ? " pqv-stat-tile-value--empty" : ""}`}>{tile.value}</span>
+              <span className="pqv-stat-tile-caption">{tile.label}</span>
+              <span className="pqv-stat-tile-note">{tile.note}</span>
+            </div>
+          ))}
+        </div>
         <p className="m-0 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>
           {aggregateText(aggregate)}
-          {aggregate.avg_round_projection != null && aggregate.scout_count > 0 ? ` · projected round ${aggregate.avg_round_projection.toFixed(1)}` : ""}
         </p>
         {prospect.my_report?.grade != null ? (
           <p className="m-0 text-xs font-bold" style={{ color: "var(--color-accent)" }}>
@@ -184,21 +260,37 @@ function ProspectOverview({
             Rookie ADP from {adpNote}.
           </p>
         ) : null}
-        <div className="pt-1">
-          <button
-            type="button"
-            onClick={onToggleWatchlist}
-            className="px-2 py-1 text-xs font-bold"
-            style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
-          >
-            {prospect.on_watchlist ? "Unfollow" : "Follow"}
-          </button>
-        </div>
+        {canScout ? (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={onToggleWatchlist}
+              className="px-2 py-1 text-xs font-bold"
+              style={{ color: "var(--color-text-secondary)", border: "var(--border-width-default) solid var(--color-border)" }}
+            >
+              {prospect.on_watchlist ? "Unfollow" : "Follow"}
+            </button>
+          </div>
+        ) : null}
       </section>
-      <section className="pqv-stat-season">
-        <h3>{hasReport ? "Your report" : `Scout ${prospect.name}`}</h3>
-        <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />
-      </section>
+      {canScout ? (
+        <section className="pqv-stat-season">
+          <h3>{hasReport ? "Your report" : `Scout ${prospect.name}`}</h3>
+          <ProspectReportForm hasReport={hasReport} draft={draft} flash={flash} busy={busy} onDraftChange={onDraftChange} onSubmit={onSubmit} onRemove={onRemove} />
+        </section>
+      ) : (
+        <section className="pqv-stat-season" data-testid="prospect-scout-lock">
+          <div className="flex flex-wrap items-center gap-2">
+            <ToneBadge label="Pro" color="var(--color-premium)" />
+            <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              Grading prospects and following them is part of Pro.
+            </span>
+            <ButtonLink href="/premium" variant="premium" size="sm">
+              See Pro
+            </ButtonLink>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -219,40 +311,55 @@ function SourceLine({ profile }: { profile: ProspectProfileResponse | null }) {
 function ProspectStats({ prospect, state }: { prospect: CollegeProspect; state: LoadState }) {
   const { profile } = state;
   const seasons = profile?.seasons ?? [];
-  const [picked, setPicked] = useState<string | null>(null);
   if (!state.done) return <SkeletonBlock height="10rem" />;
   if (state.failed) return <EmptyState title="Could not load stats" subtitle="Close the sheet and open him again." />;
   const series = prospectWeeklySeries(profile?.weekly ?? null);
   if (seasons.length === 0 && !series) {
     return (
       <div className="flex flex-col gap-2">
-        <EmptyState title="No college stats yet" subtitle={PROSPECT_NO_STATS} />
+        <EmptyState title="No college stats yet" subtitle={NO_STATS_REASON} />
         <SourceLine profile={profile} />
       </div>
     );
   }
-  const active = seasons.find((s) => String(s.season) === picked) ?? seasons[0];
   const advanced = advancedTiles(profile?.advanced, prospect.position);
   const games = (profile?.weekly?.games ?? []).filter((g) => g.fantasy_points != null).slice(-5).reverse();
+  const tables = seasonTables(seasons, prospect.position);
+  const newest = seasons[0];
   return (
     <div className="flex flex-col gap-3 pt-2" data-testid="prospect-stats">
-      {active ? (
+      {tables.length > 0 ? (
         <section className="pqv-stat-season" data-testid="prospect-season-stats">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h3>{active.season} season{active.team ? ` · ${active.team}` : ""}</h3>
-            {seasons.length > 1 ? (
-              <ViewTabs
-                label="Season"
-                value={String(active.season)}
-                options={seasons.map((s) => ({ value: String(s.season), label: String(s.season) }))}
-                onChange={setPicked}
-              />
-            ) : null}
-          </div>
-          <StatGroup title="Season stats" items={lineTiles(active, prospect.position)} hideTitle />
-          {active.fantasy_points != null ? (
+          <h3>Season by season</h3>
+          {tables.map((table) => (
+            <div key={table.title} className="flex flex-col gap-1">
+              <h4 className="m-0 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }}>{table.title}</h4>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-sm tabular-nums" data-testid={`season-table-${table.title.toLowerCase()}`}>
+                  <thead>
+                    <tr>
+                      {table.columns.map((col, i) => (
+                        <th key={col} scope="col" className="px-1 py-1 text-xs font-bold" style={{ textAlign: i === 0 ? "left" : "right", color: "var(--color-text-muted)", borderBottom: "var(--border-width-default) solid var(--color-border)" }}>{col}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {table.rows.map((row) => (
+                      <tr key={row.season}>
+                        <th scope="row" className="px-1 py-1.5 text-left font-bold" style={{ color: "var(--color-text-primary)" }}>{row.season}</th>
+                        {row.cells.map((c, i) => (
+                          <td key={i} className="px-1 py-1.5 text-right" style={{ color: c === "N/A" ? "var(--color-text-muted)" : "var(--color-text-primary)" }}>{c}</td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+          {newest?.fantasy_points != null ? (
             <p className="m-0 pt-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
-              College fantasy points (derived): <strong>{active.fantasy_points.toFixed(1)}</strong>
+              College fantasy points, {newest.season} (derived): <strong>{newest.fantasy_points.toFixed(1)}</strong>
             </p>
           ) : null}
         </section>
@@ -260,10 +367,10 @@ function ProspectStats({ prospect, state }: { prospect: CollegeProspect; state: 
 
       {advanced.length > 0 ? (
         <section className="pqv-stat-season" data-testid="prospect-advanced">
-          <h3>Advanced</h3>
+          <h3>How efficient is he</h3>
           <StatGroup title="Advanced" items={advanced} hideTitle />
-          <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
-            PPA is predicted points added per play. Usage is his share of his team&apos;s plays.
+          <p className="m-0 rounded-xl p-3 text-sm" style={{ background: "color-mix(in srgb, var(--color-information) 12%, transparent)", color: "var(--color-text-secondary)" }} data-testid="prospect-what-this-means">
+            <strong>What this means:</strong> {PPA_MEANS}
           </p>
         </section>
       ) : profile?.advanced_locked ? (
