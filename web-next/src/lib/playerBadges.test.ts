@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BADGES, badgeFromInjury, badgeFromTag, badgeLegend, badgesAriaLabel, contextSuppressed, resolveBadges } from "./playerBadges";
+import { BADGES, BADGE_KEY_POSITION, badgeKeyAnchor, badgeKeyEntries, badgeKeyFocus, badgeKeyTapLabel, badgeFromInjury, badgeFromTag, badgeLegend, badgesAriaLabel, contextSuppressed, resolveBadges } from "./playerBadges";
 
 describe("playerBadges", () => {
   it("every badge is a glyph of at most two characters on an existing tone", () => {
@@ -37,5 +37,25 @@ describe("playerBadges", () => {
   it("lists the legend in severity order", () => {
     expect(badgeLegend()[0].kind).toBe("out");
     expect(badgeLegend(["bench", "rookie"]).map((b) => b.kind)).toEqual(["rookie", "bench"]);
+  });
+  it("the key lists every badge (Fill-in starter included) plus the position pill, in display order", () => {
+    const entries = badgeKeyEntries();
+    expect(entries.map((e) => e.id)).toEqual(expect.arrayContaining(Object.keys(BADGES)));
+    expect(entries.at(-1)).toBe(BADGE_KEY_POSITION);
+    const fill = entries.find((e) => e.id === "fillin");
+    expect(fill).toMatchObject({ glyph: "F", label: "Fill-in starter" });
+    expect([...entries].sort((a, b) => a.order - b.order)).toEqual(entries);
+    expect(badgeKeyEntries(["bench", "rookie"]).map((e) => e.id)).toEqual(["rookie", "bench"]);
+  });
+  it("points a tapped symbol at its key entry", () => {
+    expect(badgeKeyAnchor("fillin")).toBe("badge-key-fillin");
+    expect(badgeKeyFocus("rookie", badgeKeyEntries())).toBe("rookie");
+    expect(badgeKeyFocus("position", badgeKeyEntries(["rookie"]))).toBeNull();
+    expect(badgeKeyFocus(null, badgeKeyEntries())).toBeNull();
+    expect(badgeKeyTapLabel("Rookie")).toBe("Rookie. What this symbol means");
+  });
+  it("maps the sim's fill-in role label to the F badge", () => {
+    expect(badgeFromTag({ key: "role", label: "Starting while Hurts is out" })?.kind).toBe("fillin");
+    expect(badgeFromTag({ key: "role", label: "Backup" })?.kind).toBe("backup");
   });
 });

@@ -54,7 +54,7 @@ import {
   opportunityLabelTone,
 } from "@/lib/playerQuickViewPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
-import { BadgeLegendSheet, PlayerBadges } from "@/components/ui/PlayerBadge";
+import { PlayerBadges } from "@/components/ui/PlayerBadge";
 import { badgeFromInjury, badgeFromTag } from "@/lib/playerBadges";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { SheetCloseButton } from "@/components/ui/SheetChrome";
@@ -192,7 +192,6 @@ export function PlayerQuickView({
     ro.observe(scroll);
     return () => ro.disconnect();
   });
-  const [legendOpen, setLegendOpen] = useState(false);
   // Peek sheet (coridian_ pick 1b): opens half height with the header and pills, drag the handle up for full.
   const [snap, setSnap] = useState<SheetSnap>("peek");
   const [detail, setDetail] = useState<QuickViewResponse | null>(null);
@@ -478,7 +477,7 @@ export function PlayerQuickView({
             {identity.opportunity_label ? <ToneBadge label={identity.opportunity_label} color={TAG_TONE_COLOR[opportunityLabelTone(identity.opportunity_label)]} size="xs" testId="pqv-opportunity-chip" /> : null}
             {identity.tags?.length ? (
               <>
-                <PlayerBadges badges={identity.tags.map((tag) => headerBadge(tag))} max={6} showDetail onLegend={() => setLegendOpen(true)} testId="pqv-badges" />
+                <PlayerBadges badges={identity.tags.map((tag) => headerBadge(tag))} max={6} showDetail testId="pqv-badges" />
                 {identity.tags.filter((tag) => !headerBadge(tag)).map((tag) =>
                   tag.key === "owner" ? (
                     // The owning fantasy team: a small "Owner" cue ahead of the (unaltered) team name so it never reads as a stray tag.
@@ -493,12 +492,11 @@ export function PlayerQuickView({
               </>
             ) : injury.label && !chip ? (
               badgeFromInjury(injury.label) ? (
-                <PlayerBadges badges={[{ kind: badgeFromInjury(injury.label)!, detail: injury.label }]} showDetail onLegend={() => setLegendOpen(true)} testId="pqv-badges" />
+                <PlayerBadges badges={[{ kind: badgeFromInjury(injury.label)!, detail: injury.label }]} showDetail testId="pqv-badges" />
               ) : (
                 <span className={`pqv-chip pqv-chip--${injury.tone}`}>Health: {injury.label}</span>
               )
             ) : null}
-            <BadgeLegendSheet open={legendOpen} onClose={() => setLegendOpen(false)} />
             {/* Beginner-only "?" for the hero's Value / Overall / Tier labels (lib/experienceCopy.ts); renders nothing for advanced/unset. Inline at the end of the chip row with its text in a popover, so it never takes a row of its own. */}
             <InfoMark
               beginnerOnly
