@@ -8,10 +8,12 @@ import Icon from './Icon';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
 import { Collapse } from './Presence';
-import { SimPlayerChip } from './SimGameParts';
+import { NOTICE_ICON, SimPlayerChip, simToneColor } from './SimGameParts';
+import { SuccessCheck } from './Motion';
+import { Ionicons } from '@expo/vector-icons';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimDraftPick } from '../lib/simGame';
-import { SIM_BANNER_FADE_MS, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from '../lib/simMoments';
+import { SIM_BANNER_FADE_MS, simNoticeAnnouncement, simNoticeStore, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimBannerNotice, type SimMomentTone } from '../lib/simMoments';
 import { useReducedMotion } from '../lib/useMotion';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -54,6 +56,144 @@ export function SimPickBanner(props: BannerProps) {
 export function SimPickBannerHost() {
   const props = useSyncExternalStore(subscribeBanner, () => bannerProps, () => null);
   return props ? <SimPickBannerCard {...props} /> : null;
+}
+
+/** Mounted once at the app root: draws the pinned notice banner (every Sim action notice and waiver result) from the shared store. */
+export function SimNoticeBannerHost() {
+  const queue = useSyncExternalStore(simNoticeStore.subscribe, simNoticeStore.get, () => simNoticeStore.get());
+  const pickUp = useSyncExternalStore(subscribeBanner, () => bannerProps !== null, () => false);
+  return queue.length ? <SimNoticeBannerCard queue={queue} onQueue={(next) => simNoticeStore.set(next)} belowPick={pickUp} /> : null;
+}
+
+/**
+ * The notice banner card (web twin: SimNoticeBanner in web-next/src/components/SimMoments.tsx): the same pinned frosted card as the
+ * pick, for a notice (title, one line, optional player face and action). Not a Modal, no scroll lock, no focus move, polite live
+ * region. `queue` is newest first with the "+N more" chip; X clears the visible one, swipe up all; it dismisses itself 6s after the
+ * last notice arrived (paused while touched, never past 8s).
+ */
+function SimNoticeBannerCard({ queue, onQueue, belowPick }: { queue: readonly SimBannerNotice[]; onQueue: (next: SimBannerNotice[]) => void; belowPick: boolean }) {
+  const { colors } = useThemeMode();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const visible = queue[0] ?? null;
+  const id = visible?.id ?? null;
+  const [touched, setTouched] = useState(false);
+  const shownAt = useRef<number | null>(null);
+  const wasPaused = useRef(true);
+  const fade = useRef(new Animated.Value(1)).current;
+  const clearAllRef = useRef(() => onQueue([]));
+  useEffect(() => {
+    clearAllRef.current = () => {
+      setTouched(false);
+      onQueue([]);
+    };
+  });
+
+  useEffect(() => {
+    if (id === null) {
+      shownAt.current = null;
+      wasPaused.current = true;
+      return undefined;
+    }
+    if (touched) {
+      wasPaused.current = true;
+      return undefined;
+    }
+    const now = Date.now();
+    if (shownAt.current === null || wasPaused.current) shownAt.current = now;
+    wasPaused.current = false;
+    const timer = setTimeout(() => clearAllRef.current(), simBannerRemainingMs(now, now, shownAt.current));
+    return () => clearTimeout(timer);
+  }, [id, touched]);
+
+  useEffect(() => {
+    if (id === null) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: SIM_BANNER_FADE_MS, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [id, fade]);
+
+  useEffect(() => {
+    if (visible) AccessibilityInfo.announceForAccessibility(simNoticeAnnouncement(visible));
+  }, [visible]);
+
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderGrant: () => setTouched(true),
+        onPanResponderRelease: (_e, g) => {
+          setTouched(false);
+          if (simBannerSwipedUp(g.dy)) clearAllRef.current();
+        },
+        onPanResponderTerminate: () => setTouched(false),
+      }),
+    [],
+  );
+
+  if (!visible) return null;
+  const more = simBannerMoreCount(queue.length);
+  const tint = simToneColor(visible.tone, colors);
+  const face = visible.player ? (
+    <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos ?? null} team={visible.player.team ?? null} size={40} />
+  ) : visible.tone === 'success' ? (
+    <SuccessCheck key={visible.id} size={24} />
+  ) : (
+    <Ionicons name={NOTICE_ICON[visible.tone]} size={22} color={tint} />
+  );
+  const body = (
+    <>
+      {face}
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <AppText style={styles.noticeTitle}>{visible.title}</AppText>
+        {visible.line ? <AppText style={styles.muted}>{visible.line}</AppText> : null}
+      </View>
+    </>
+  );
+  const dismissVisible = () => onQueue(simBannerDismissVisible(queue));
+  return (
+    <View style={[styles.bannerWrap, { top: insets.top + spacing.sm + (belowPick ? 96 : 0) }]} pointerEvents="box-none">
+      <View style={[styles.banner, { borderColor: tint }]} testID="notice-banner" accessibilityLiveRegion="polite" role="status" {...swipe.panHandlers}>
+        <Animated.View style={[styles.bannerRow, { opacity: fade }]}>
+          {visible.onOpen ? (
+            <Pressable
+              onPress={() => {
+                visible.onOpen?.();
+                dismissVisible();
+              }}
+              onPressIn={() => setTouched(true)}
+              onPressOut={() => setTouched(false)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${visible.player?.name ?? 'details'}: ${simNoticeAnnouncement(visible)}`}
+              style={styles.bannerMain}
+            >
+              {body}
+            </Pressable>
+          ) : (
+            <View style={styles.bannerMain}>{body}</View>
+          )}
+          {more ? (
+            <View style={styles.moreChip} testID="notice-banner-more">
+              <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '700' }}>{`+${more} more`}</AppText>
+            </View>
+          ) : null}
+          {visible.action ? (
+            <Button
+              label={visible.action.label}
+              size="sm"
+              variant="secondary"
+              onPress={() => {
+                visible.action?.run();
+                dismissVisible();
+              }}
+            />
+          ) : null}
+          <Pressable onPress={dismissVisible} accessibilityRole="button" accessibilityLabel="Dismiss notice" style={styles.dismiss}>
+            <Icon name="close" size="md" />
+          </Pressable>
+        </Animated.View>
+      </View>
+    </View>
+  );
 }
 
 function SimPickBannerCard({ queue, board, onQueue }: BannerProps) {
@@ -244,6 +384,7 @@ function createStyles(colors: ThemeColors) {
     bannerGrade: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     moreChip: { borderWidth: 1, borderColor: colors.accent, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
     dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    noticeTitle: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     bannerBoard: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
     boardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },

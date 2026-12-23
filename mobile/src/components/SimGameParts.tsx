@@ -13,7 +13,8 @@ import AppText from './AppText';
 import PlayerName from './PlayerName';
 import Button from './Button';
 import CompactModule from './CompactModule';
-import { noticeDismissMs, type CompactPart, type NoticeToastTone } from '../lib/compactModule';
+import type { CompactPart } from '../lib/compactModule';
+import { simNoticeStore } from '../lib/simMoments';
 import SimGlyph from './SimGlyph';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
@@ -45,7 +46,7 @@ import {
 } from '../lib/simGame';
 import { simSeeAllLabel } from '../lib/simLayout';
 import { radii, scrim, sheetHeight, spacing, type ThemeColors, FS } from '../theme';
-import { ProgressFill, SuccessCheck } from './Motion';
+import { ProgressFill } from './Motion';
 import { SheetCloseButton } from './SheetChrome';
 
 /** Semantic theme color for a presentation tone (never a raw hex). */
@@ -459,7 +460,7 @@ export function SimPreviewBanner({ preview }: { preview: SimGamePreview | null |
   );
 }
 
-const NOTICE_ICON: Record<SimGameTone, React.ComponentProps<typeof Ionicons>['name']> = {
+export const NOTICE_ICON: Record<SimGameTone, React.ComponentProps<typeof Ionicons>['name']> = {
   success: 'trending-up',
   danger: 'medkit-outline',
   warning: 'clipboard-outline',
@@ -467,45 +468,23 @@ const NOTICE_ICON: Record<SimGameTone, React.ComponentProps<typeof Ionicons>['na
   muted: 'stats-chart-outline',
 };
 
-/** A transient or blocking one-line message inside a game. */
 /**
- * The shared notice toast rule (lib/compactModule noticeDismissMs): a confirmation the player caused ("Trade
- * completed") removes itself after a few seconds, a warning a little later, an error never. A new message restarts the timer.
+ * The Sim's one notice entry point. Every `ctx.notify` message (a roster-limit refusal, "Trade completed", a failed action) used
+ * to draw as a card at the top of the screen's scroll, out of sight once you had scrolled. It now goes to the pinned banner
+ * (SimNoticeBannerHost in components/SimMoments, mounted at the app root) and this component draws nothing: it hands each new
+ * message over and clears the owner's state, so the same words twice in a row banner twice. The banner owns dismissal and timing.
  */
-function useNoticeAutoDismiss(message: string, tone: SimGameTone, onDismiss?: () => void) {
-  const latest = useRef(onDismiss);
+export function SimNotice({ message, tone = 'warning', onDismiss }: { message: string; tone?: SimGameTone; onDismiss?: () => void }) {
+  const clear = useRef(onDismiss);
   useEffect(() => {
-    latest.current = onDismiss;
+    clear.current = onDismiss;
   }, [onDismiss]);
   useEffect(() => {
     if (!message) return;
-    const ms = noticeDismissMs(tone as NoticeToastTone);
-    if (ms == null) return;
-    const id = setTimeout(() => latest.current?.(), ms);
-    return () => clearTimeout(id);
+    simNoticeStore.push({ tone, title: message });
+    clear.current?.();
   }, [message, tone]);
-}
-
-export function SimNotice({ message, tone = 'warning', onDismiss }: { message: string; tone?: SimGameTone; onDismiss?: () => void }) {
-  useNoticeAutoDismiss(message, tone, onDismiss);
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  // Always mounted: an empty message is the hidden state, so a notice grows in and a dismissed / timed-out one collapses away.
-  return (
-    <Presence show={Boolean(message)} variant="collapse" testID="sim-notice">
-    <AccentCard accent={simToneColor(tone, colors)} compact>
-      <View style={styles.noticeRow} accessibilityRole={tone === 'danger' ? 'alert' : undefined} accessibilityLiveRegion="polite">
-        {tone === 'success' ? <SuccessCheck key={message} size={20} /> : <Ionicons name={NOTICE_ICON[tone]} size={18} color={simToneColor(tone, colors)} style={styles.noticeIcon} />}
-        <AppText style={styles.noticeText}>{message}</AppText>
-        {onDismiss ? (
-          <Pressable onPress={onDismiss} hitSlop={10} accessibilityRole="button" accessibilityLabel="Dismiss message">
-            <AppText style={styles.noticeDismiss}>Dismiss</AppText>
-          </Pressable>
-        ) : null}
-      </View>
-    </AccentCard>
-    </Presence>
-  );
+  return null;
 }
 
 /** "You give" / "You get" label: fixed semantic color (muted out, green in) with a small swap glyph. */
@@ -609,12 +588,8 @@ function createStyles(colors: ThemeColors) {
     },
     previewRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     previewText: { flex: 1, minWidth: 0, fontSize: FS.label, color: colors.textSecondary },
-    noticeIcon: { width: 18, marginTop: 1 },
     sideLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     sideLabelText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
-    noticeRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-    noticeText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, lineHeight: 20, color: colors.textPrimary },
-    noticeDismiss: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     mini: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minWidth: 0, flexShrink: 1 },
     miniRight: { flexDirection: 'row-reverse' },
     miniText: { flexShrink: 1, minWidth: 0, gap: 1 },

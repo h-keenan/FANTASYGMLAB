@@ -182,3 +182,54 @@ def test_old_save_cannot_start_the_season_while_over_the_limit():
     with pytest.raises(GameError) as e:
         dyn.start_next_season(r.em, r.sd)
     assert e.value.code == "roster_over_limit" and e.value.detail["cuts_needed"] == 4
+
+
+def _full_roster_offer(r):
+    """A user at the limit and an AI offer that gives 2 players for 1 of the user's (adds one): refused without room."""
+
+    user = r.snap.user_team.tid
+    partner = next(t for t in r.snap.tids if t != user)
+    while len(r.state.rosters[user]) > r.snap.settings.roster_limit:
+        act.cut_player(r.em, next(p for p in r.state.rosters[user] if p not in {x for _, x in r.state.lineups[user]}))
+    free = [p for p in r.snap.pids if p not in r.state.owner_map()]
+    while len(r.state.rosters[user]) < r.snap.settings.roster_limit:
+        r.state.rosters[user].append(free.pop())
+    theirs = [p for p in r.state.rosters[partner] if r.snap.players[p].pos in ("QB", "RB", "WR", "TE")][:2]
+    bench = [p for p in r.state.rosters[user] if p not in {x for _, x in r.state.lineups[user]}]
+    mine = [bench[0]]
+    r.state.offers.append({"id": "off-room", "team": partner, "give": list(theirs), "get": list(mine), "expires_week": r.state.week + 1})
+    return user, partner, theirs, mine, bench
+
+
+def test_accepting_an_offer_that_overfills_the_roster_names_who_to_cut_and_does_both_together():
+    r = Run()
+    user, _partner, theirs, mine, bench = _full_roster_offer(r)
+    desk = TradeDesk(Evaluator(r.snap, r.state), r.sd)
+    with pytest.raises(GameError) as e:
+        act.respond_offer(r.em, desk, "off-room", "accept")  # unchanged: no make_room still answers roster_full
+    assert e.value.code == "roster_full"
+    assert all(p not in r.state.rosters[user] for p in theirs)  # nothing was written
+    with pytest.raises(ValueError):
+        act.respond_offer(r.em, desk, "off-room", "accept", "not-a-player")
+    with pytest.raises(ValueError):
+        act.respond_offer(r.em, desk, "off-room", "accept", mine[0])  # a player the trade already takes is not "room"
+    assert all(p not in r.state.rosters[user] for p in theirs)
+    trade = act.respond_offer(r.em, desk, "off-room", "accept", bench[1], "cut")
+    assert trade["made_room"] == {"pid": bench[1], "to": "cut"}
+    assert bench[1] not in r.state.rosters[user] and all(p in r.state.rosters[user] for p in theirs)
+    assert len(r.state.rosters[user]) <= r.snap.settings.roster_limit
+
+
+def test_an_unneeded_make_room_is_ignored_and_one_cut_cannot_cover_a_bigger_overage():
+    r = Run()
+    user, _partner, theirs, mine, bench = _full_roster_offer(r)
+    r.state.offers[-1]["get"] = list(bench[:2])  # even swap 2-for-2: room not needed
+    keeper = bench[2]
+    trade = act.respond_offer(r.em, TradeDesk(Evaluator(r.snap, r.state), r.sd), "off-room", "accept", keeper, "cut")
+    assert "made_room" not in trade and keeper in r.state.rosters[user]
+    r2 = Run()
+    user2, _p, theirs2, mine2, bench2 = _full_roster_offer(r2)
+    r2.state.offers[-1]["get"] = []  # they give 2 for nothing: needs 2 spots, one cut only makes one
+    with pytest.raises(GameError) as e:
+        act.respond_offer(r2.em, TradeDesk(Evaluator(r2.snap, r2.state), r2.sd), "off-room", "accept", bench2[1], "cut")
+    assert e.value.code == "roster_full" and bench2[1] in r2.state.rosters[user2]

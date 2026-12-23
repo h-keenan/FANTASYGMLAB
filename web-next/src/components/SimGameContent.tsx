@@ -33,6 +33,7 @@ import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { simMenuHero, simRulesParts } from "@/lib/simSummaries";
 import { Hero } from "@/components/ui/ModuleTemplates";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { SimNoticeBannerHost } from "@/components/SimMoments";
 import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, SimTeamLink, type SimCtx } from "@/components/SimGameParts";
 import type { SimToRequest } from "@/components/SimToControl";
 import {
@@ -631,6 +632,7 @@ function Shell({ children, wide = false, game = false }: { children: React.React
     <main className={`sim-root flex-auto flex flex-col gap-3 px-4 py-3 w-full mx-auto ${game ? "max-md:min-h-dvh max-md:pt-0 max-md:pb-0 max-md:gap-0" : ""} ${wide ? "max-w-5xl xl:max-w-[1200px]" : "max-w-3xl"}`}>
       {game ? null : <SimExitBar />}
       <PageTitle page="Fantasy Sim" />
+      <SimNoticeBannerHost />
       {children}
     </main>
   );

@@ -15,7 +15,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim.game_actions import lineup_warnings
 from modules.sim.game_eval import Evaluator
 from modules.sim.game_state import GameState
-from modules.sim.game_types import GameSnapshot
+from modules.sim.game_types import GameSnapshot, headshot_id
 from modules.sim.season_label import season_label, season_label_for_year
 from modules.sim.types import is_pick_id
 
@@ -43,6 +43,15 @@ def _names(snap: GameSnapshot, pids: Sequence[str]) -> str:
     shown = [_asset(snap, p) for p in pids[:2]]
     extra = len(pids) - 2
     return ", ".join(shown) + (f" +{extra}" if extra > 0 else "")
+
+
+def _player_brief(snap: GameSnapshot, pid: str) -> dict[str, Any] | None:
+    """What a banner needs to draw the face: id, name, position, NFL team, headshot (None for a player the snapshot lost)."""
+
+    p = snap.players.get(pid)
+    if p is None or is_pick_id(pid):
+        return None
+    return {"id": pid, "name": p.name, "pos": p.pos, "team": p.nfl_team, "headshot_id": headshot_id(pid)}
 
 
 def _team(snap: GameSnapshot, tid: str) -> str:
@@ -78,11 +87,13 @@ def derive(
             items.append(_item(seq, 0, week, "trade", "trade", f"Trade completed with {_team(snap, other)}", "team"))
         elif typ == "waiver_result" and p.get("team") == user:
             name = _asset(snap, p["add"])
+            who = {"player": brief} if (brief := _player_brief(snap, p["add"])) else {}
             if p.get("ok"):
-                items.append(_item(seq, 0, week, "claim_won", "waiver", f"Claim won: {name}", "team", player_id=p["add"]))
+                items.append({**_item(seq, 0, week, "claim_won", "waiver", f"Claim won: {name}", "team", player_id=p["add"]), **who})
             else:
                 why = str(p.get("reason") or "").replace("_", " ")
-                items.append(_item(seq, 0, week, "claim_lost", "waiver", f"Claim lost: {name}" + (f" ({why})" if why else ""), "players", player_id=p["add"]))
+                lost = _item(seq, 0, week, "claim_lost", "waiver", f"Claim lost: {name}" + (f" ({why})" if why else ""), "players", player_id=p["add"])
+                items.append({**lost, **who, "reason": str(p.get("reason") or "")})
         elif typ == "injury":
             kinds = p.get("kinds") or {}  # injury_v 1+: "Torn ACL: X is out 9 weeks"
             for n, (pid, weeks) in enumerate(p.get("items", ())):

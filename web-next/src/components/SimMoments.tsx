@@ -1,16 +1,18 @@
 "use client";
 
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 
 import { Button } from "@/components/Button";
-import { SimPlayerChip } from "@/components/SimGameParts";
+import { SimPlayerChip, simToneColor } from "@/components/SimGameParts";
+import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
+import { SuccessCheck } from "@/components/Motion";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PositionBadge } from "@/components/PositionBadge";
 import { Icon } from "@/components/ui/Icon";
 import { Collapse } from "@/components/ui/Presence";
-import type { SimDraftPick } from "@/lib/simGame";
-import { SIM_BANNER_FADE_MS, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from "@/lib/simMoments";
+import { simNoticeGlyph, type SimDraftPick } from "@/lib/simGame";
+import { SIM_BANNER_FADE_MS, simNoticeAnnouncement, simNoticeStore, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimBannerNotice, type SimMomentTone } from "@/lib/simMoments";
 import { useReducedMotion } from "@/lib/useMotion";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
 
@@ -28,6 +30,20 @@ function GradeDisc({ letter, tone, size = 56, pop = false }: { letter: string; t
     </span>
   );
 }
+
+let pickBannerOpen = false;
+const pickOpenListeners = new Set<() => void>();
+const setPickOpen = (open: boolean) => {
+  if (pickBannerOpen === open) return;
+  pickBannerOpen = open;
+  pickOpenListeners.forEach((l) => l());
+};
+const subscribePickOpen = (l: () => void) => {
+  pickOpenListeners.add(l);
+  return () => {
+    pickOpenListeners.delete(l);
+  };
+};
 
 /**
  * The draft-pick banner (Celebrations on, your pick only): a slim frosted card pinned under the top edge with the pick already
@@ -47,6 +63,12 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
   const has = visible !== null;
   const pickNo = visible?.pick_no ?? null;
   const paused = expanded || touched;
+
+  // A notice banner sits just below this card while it is up.
+  useEffect(() => {
+    setPickOpen(has);
+    return () => setPickOpen(false);
+  }, [has]);
 
   const clearAll = () => {
     setExpanded(false);
@@ -178,6 +200,145 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
       </div>
     </OverlayPortal>
   );
+}
+
+const NOTICE_BELOW_PICK = "calc(env(safe-area-inset-top, 0px) + var(--space-2, 8px) + 96px)";
+
+/**
+ * The notice banner: every Sim action notice and error ("Your roster is full", "Trade completed", a waiver claim won or lost)
+ * on the same pinned card as the draft pick, so it is seen wherever the page is scrolled. Same rules as the pick banner: no
+ * scrim, no scroll lock, no focus move (role=status, polite); `queue` is newest first with the "+N more" chip; X clears the
+ * visible one, swipe up or Escape all; it dismisses itself 6s after the last notice arrived (paused while touched, never past 8s).
+ */
+export function SimNoticeBanner({ queue, onQueue, belowPick = false }: { queue: readonly SimBannerNotice[]; onQueue: (next: SimBannerNotice[]) => void; belowPick?: boolean }) {
+  const visible = queue[0] ?? null;
+  const id = visible?.id ?? null;
+  const [touched, setTouched] = useState(false);
+  const shownAt = useRef<number | null>(null);
+  const wasPaused = useRef(true);
+  const dragY = useRef<number | null>(null);
+  const clearAllRef = useRef(() => onQueue([]));
+  useEffect(() => {
+    clearAllRef.current = () => {
+      setTouched(false);
+      onQueue([]);
+    };
+  });
+
+  useEffect(() => {
+    if (id === null) {
+      shownAt.current = null;
+      wasPaused.current = true;
+      return;
+    }
+    if (touched) {
+      wasPaused.current = true;
+      return;
+    }
+    const now = Date.now();
+    if (shownAt.current === null || wasPaused.current) shownAt.current = now;
+    wasPaused.current = false;
+    const timer = setTimeout(() => clearAllRef.current(), simBannerRemainingMs(now, now, shownAt.current));
+    return () => clearTimeout(timer);
+  }, [id, touched]);
+
+  useEffect(() => {
+    if (id === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearAllRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [id]);
+
+  if (!visible) return null;
+  const more = simBannerMoreCount(queue.length);
+  const color = simToneColor(visible.tone);
+  const face = visible.player ? <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos ?? null} team={visible.player.team ?? null} size={40} /> : visible.tone === "success" ? <SuccessCheck key={visible.id} size={28} /> : <ReviewGlyphChip glyph={simNoticeGlyph(visible.tone)} tone={visible.tone} size={28} />;
+  const body = (
+    <>
+      <span className="shrink-0">{face}</span>
+      <span className="flex min-w-0 flex-1 flex-col text-left">
+        <span className="break-words text-sm font-extrabold">{visible.title}</span>
+        {visible.line ? <span className="break-words text-xs" style={{ color: "var(--color-text-muted)" }}>{visible.line}</span> : null}
+      </span>
+    </>
+  );
+  return (
+    <OverlayPortal>
+      <div className="pointer-events-none fixed inset-x-2 z-[70] flex justify-center" style={{ top: belowPick ? NOTICE_BELOW_PICK : "calc(env(safe-area-inset-top, 0px) + var(--space-2, 8px))" }}>
+        <div
+          className="glass-surface pointer-events-auto relative w-full max-w-md overflow-hidden"
+          style={{ border: `1px solid ${color}`, boxShadow: "0 8px 24px rgba(0, 0, 0, 0.35)", touchAction: "pan-x" }}
+          data-testid="notice-banner"
+          onPointerDown={(e) => {
+            dragY.current = e.clientY;
+            setTouched(true);
+          }}
+          onPointerUp={(e) => {
+            const dy = dragY.current === null ? 0 : e.clientY - dragY.current;
+            dragY.current = null;
+            setTouched(false);
+            if (simBannerSwipedUp(dy)) clearAllRef.current();
+          }}
+          onPointerCancel={() => {
+            dragY.current = null;
+            setTouched(false);
+          }}
+        >
+          <div key={visible.id} role="status" aria-live="polite" aria-atomic="true" className="flex items-center gap-2 py-2 pl-3" style={{ animation: `sim-banner-fade ${SIM_BANNER_FADE_MS}ms linear` }}>
+            {visible.onOpen ? (
+              <button
+                type="button"
+                className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 text-left"
+                aria-label={`Open ${visible.player?.name ?? "details"}: ${simNoticeAnnouncement(visible)}`}
+                onClick={() => {
+                  visible.onOpen?.();
+                  onQueue(simBannerDismissVisible(queue));
+                }}
+              >
+                {body}
+              </button>
+            ) : (
+              <div className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3">{body}</div>
+            )}
+            {more ? (
+              <span className="shrink-0 rounded-full px-2 py-0.5 text-caption font-bold" style={{ border: "1px solid var(--color-accent)", color: "var(--color-accent)" }} data-testid="notice-banner-more">+{more} more</span>
+            ) : null}
+            {visible.action ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => {
+                  visible.action?.run();
+                  onQueue(simBannerDismissVisible(queue));
+                }}
+              >
+                {visible.action.label}
+              </Button>
+            ) : null}
+            <button
+              type="button"
+              aria-label="Dismiss notice"
+              onClick={() => onQueue(simBannerDismissVisible(queue))}
+              className="flex h-11 w-11 shrink-0 items-center justify-center"
+              style={{ color: "var(--color-text-secondary)" }}
+            >
+              <Icon name="close" size="md" />
+            </button>
+          </div>
+        </div>
+      </div>
+    </OverlayPortal>
+  );
+}
+
+/** Mounted once by the Fantasy Sim: draws whatever the shared notice store holds, and empties it when the Sim closes. */
+export function SimNoticeBannerHost() {
+  const queue = useSyncExternalStore(simNoticeStore.subscribe, simNoticeStore.get, () => simNoticeStore.get());
+  const belowPick = useSyncExternalStore(subscribePickOpen, () => pickBannerOpen, () => false);
+  useEffect(() => () => simNoticeStore.clear(), []);
+  return <SimNoticeBanner queue={queue} onQueue={(next) => simNoticeStore.set(next)} belowPick={belowPick} />;
 }
 
 const ROLL_MS = 900;

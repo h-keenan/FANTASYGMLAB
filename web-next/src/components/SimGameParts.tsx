@@ -8,7 +8,8 @@ import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { Presence } from "@/components/ui/Presence";
-import { noticeDismissMs, type CompactPart, type NoticeToastTone } from "@/lib/compactModule";
+import type { CompactPart } from "@/lib/compactModule";
+import { simNoticeStore } from "@/lib/simMoments";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
 import { SimMoveButton, SimMoveStrip, type SimMoveHandle } from "@/components/SimMoveStrip";
@@ -16,7 +17,6 @@ import { simAccordionRowModel, simHasMove } from "@/lib/simMove";
 import { PlayerIdentity } from "@/components/PlayerRow";
 import type { PlayerListStat, PlayerListTag } from "@/lib/playerListRow";
 import type { BadgeKind } from "@/lib/playerBadges";
-import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SheetHandle } from "@/components/SheetHandle";
 import { PickOpenContext, PlayerOpenContext, TapScopeContext, type PickTapRef } from "@/components/ui/PlayerOpenContext";
@@ -31,7 +31,6 @@ import {
   simTrendText,
   simPlayerSubline,
   simGamePreviewLine,
-  simNoticeGlyph,
   simHeadshotId,
   simPlayerInitials,
   simSlotRepeatsPosition,
@@ -49,7 +48,7 @@ import { overlayStack } from "@/lib/overlayStack";
 import { useOverlay } from "@/lib/useOverlay";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { simSeeAllLabel } from "@/lib/simLayout";
-import { ProgressFill, SuccessCheck } from "@/components/Motion";
+import { ProgressFill } from "@/components/Motion";
 import { SheetCloseButton } from "@/components/ui/SheetChrome";
 
 /** Semantic color token for a presentation tone (never a raw hex). */
@@ -588,44 +587,22 @@ export function SimPreviewBanner({ preview }: { preview: SimGamePreview | null |
 }
 
 /**
- * The shared notice toast rule (lib/compactModule noticeDismissMs): a confirmation the player caused ("Trade
- * completed") removes itself after a few seconds, a warning a little later, an error never (it needs a decision).
- * A new message restarts the timer.
+ * The Sim's one notice entry point. Every `ctx.notify` message (a roster-limit refusal, "Trade completed", a failed action) used
+ * to draw as a card at the top of the page, out of sight once you had scrolled. It now goes to the pinned banner
+ * (SimNoticeBannerHost, components/SimMoments) and this component draws nothing: it hands each new message over and clears the
+ * owner's state, so the same words twice in a row banner twice. The banner owns dismissal and the 6s / 8s timing.
  */
-function useNoticeAutoDismiss(message: string, tone: SimGameTone, onDismiss?: () => void) {
-  const latest = useRef(onDismiss);
+export function SimNotice({ message, tone = "warning", onDismiss }: { message: string; tone?: SimGameTone; onDismiss?: () => void }) {
+  const clear = useRef(onDismiss);
   useEffect(() => {
-    latest.current = onDismiss;
+    clear.current = onDismiss;
   }, [onDismiss]);
   useEffect(() => {
     if (!message) return;
-    const ms = noticeDismissMs(tone as NoticeToastTone);
-    if (ms == null) return;
-    const id = setTimeout(() => latest.current?.(), ms);
-    return () => clearTimeout(id);
+    simNoticeStore.push({ tone, title: message });
+    clear.current?.();
   }, [message, tone]);
-}
-
-/** A transient or blocking one-line message inside a game (role=status/alert). */
-export function SimNotice({ message, tone = "warning", onDismiss }: { message: string; tone?: SimGameTone; onDismiss?: () => void }) {
-  useNoticeAutoDismiss(message, tone, onDismiss);
-  // Always mounted: an empty message is the hidden state, so a notice that arrives grows in and one that is dismissed (or times
-  // out, e.g. "Trade completed") collapses away instead of popping.
-  return (
-    <Presence show={Boolean(message)} variant="collapse" testId="sim-notice">
-      <AccentCard accent={simToneColor(tone)} compact as="div">
-        <div className="flex items-start gap-2" role={tone === "danger" ? "alert" : "status"}>
-          {tone === "success" ? <SuccessCheck key={message} size={24} /> : <ReviewGlyphChip glyph={simNoticeGlyph(tone)} tone={tone} size={24} />}
-          <p className="text-sm flex-1 min-w-0">{message}</p>
-          {onDismiss ? (
-            <button type="button" className="tap-link text-xs font-bold" style={{ color: "var(--color-accent)" }} onClick={onDismiss}>
-              Dismiss
-            </button>
-          ) : null}
-        </div>
-      </AccentCard>
-    </Presence>
-  );
+  return null;
 }
 
 /** "You give" / "You get" label: fixed semantic color (muted out, green in) with a small swap glyph. */

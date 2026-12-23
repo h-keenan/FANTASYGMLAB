@@ -11,6 +11,8 @@ export interface SimNotificationTarget {
   offer_id?: string;
 }
 
+import { simMomentShortName, type SimBannerNotice } from "./simMoments.ts";
+
 export interface SimNotification {
   id: string;
   /** The event-log sequence it came from (or a stable synthetic one for state-derived items); newest first. */
@@ -21,6 +23,10 @@ export interface SimNotification {
   icon: string;
   headline: string;
   target: SimNotificationTarget;
+  /** claim_won / claim_lost: the player, for the banner's face (absent on an older server). */
+  player?: { id: string; name: string; pos?: string | null; team?: string | null; headshot_id?: string | null };
+  /** claim_lost: the engine's reason code ("taken", "roster_full", "drop_not_owned"). */
+  reason?: string;
 }
 
 export interface SimNotificationsResponse {
@@ -116,4 +122,46 @@ export function simNotifCursorKey(gameId: string): string {
 export function simNotifParseCursor(raw: string | null | undefined): number {
   const n = Number(raw);
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Waiver results on the pinned banner. A claim resolves when the week advances; the result is already a notification item
+// (claim_won / claim_lost). The banner shows each one once: a per-game cursor (the highest seq already bannered) is kept apart
+// from the bell's read cursor, so opening the bell never swallows a banner and a reload never repeats one.
+
+/** localStorage / AsyncStorage key of a game's waiver-banner cursor. */
+export function simBannerCursorKey(gameId: string): string {
+  return `fgl:sim-banner-seen:${gameId}`;
+}
+
+/** The waiver results newer than the banner cursor, oldest first (the newest ends up on top of the queue). */
+export function simWaiverBannerItems(items: readonly SimNotification[], cursor: number): SimNotification[] {
+  return items
+    .filter((i) => (i.kind === "claim_won" || i.kind === "claim_lost") && i.seq > cursor)
+    .sort((a, b) => a.seq - b.seq);
+}
+
+/** The new banner cursor: the newest seq the server reported (never backwards). The first load of a game starts here, silently. */
+export function simBannerAdvanceCursor(cursor: number, latestSeq: number): number {
+  return Math.max(cursor, latestSeq);
+}
+
+const CLAIM_LOST_WHY: Record<string, string> = {
+  taken: "Another team got him first",
+  roster_full: "Your roster was full",
+  drop_not_owned: "The player you were dropping is gone",
+};
+
+/** The banner's words for one waiver result: "Claim won: J. Chase" / "Claim lost: J. Chase" plus the real reason. */
+export function simWaiverNotice(item: SimNotification): Pick<SimBannerNotice, "id" | "tone" | "title" | "line" | "player"> {
+  const won = item.kind === "claim_won";
+  const name = item.player ? simMomentShortName(item.player.name) : item.headline.replace(/^Claim (won|lost): /, "").replace(/ \(.*\)$/, "");
+  const why = item.reason ? (CLAIM_LOST_WHY[item.reason] ?? item.reason.replace(/_/g, " ")) : "";
+  return {
+    id: `waiver:${item.id}`,
+    tone: won ? "success" : "muted",
+    title: `${won ? "Claim won" : "Claim lost"}: ${name}`,
+    line: won ? "Added to your roster" : why || undefined,
+    player: item.player,
+  };
 }

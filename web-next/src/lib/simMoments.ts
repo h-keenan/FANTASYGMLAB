@@ -64,7 +64,7 @@ export function simBannerPush<T extends { pick_no: number }>(queue: T[], pick: T
 }
 
 /** The X clears only the visible (newest) pick; older ones then surface in turn. */
-export function simBannerDismissVisible<T>(queue: T[]): T[] {
+export function simBannerDismissVisible<T>(queue: readonly T[]): T[] {
   return queue.slice(1);
 }
 
@@ -112,6 +112,80 @@ export function simBannerAnnouncement(pick: { round: number; pick_no: number; va
   const pos = pick.player.pos ? (POSITION_WORDS[pick.player.pos.toUpperCase()] ?? pick.player.pos) : "";
   return ["Your pick", `round ${pick.round}`, `number ${pick.pick_no}`, simMomentShortName(pick.player.name), pos, `grade ${grade}`].filter(Boolean).join(", ");
 }
+
+// ---------------------------------------------------------------------------
+// Notices on the pinned banner: every action notice / error of the Sim (roster is full, trade completed, a waiver claim won or
+// lost) shows in the same top banner as the draft pick, so it is visible wherever the page is scrolled. The queue, the "+N more"
+// chip and the 6s / 8s clock are the pick banner's own rules (simBannerMoreCount, simBannerDismissVisible, simBannerRemainingMs).
+
+export type SimNoticeTone = "success" | "accent" | "warning" | "danger" | "muted";
+
+/** The player a notice is about (a waiver result): his face on the banner, a tap opens his quick view. */
+export interface SimNoticePlayer {
+  id: string;
+  name: string;
+  pos?: string | null;
+  team?: string | null;
+  headshot_id?: string | null;
+}
+
+export interface SimBannerNotice {
+  /** Unique per notice; the same id replaces the queued one (a repeated waiver result never banners twice). */
+  id: string;
+  tone: SimNoticeTone;
+  /** The one line that matters ("Your roster is full"). */
+  title: string;
+  /** An optional second, smaller line ("Another team claimed him first"). */
+  line?: string;
+  player?: SimNoticePlayer;
+  /** Tap on the banner body: opens the player quick view. */
+  onOpen?: () => void;
+  /** One optional action button ("Make room"). */
+  action?: { label: string; run: () => void };
+}
+
+/** A new notice joins the queue: newest first, and the same id never appears twice. */
+export function simNoticePush(queue: readonly SimBannerNotice[], notice: SimBannerNotice): SimBannerNotice[] {
+  return [notice, ...queue.filter((n) => n.id !== notice.id)];
+}
+
+/** The polite screen-reader line for a notice: "Claim won, J. Chase, Added to your roster". */
+export function simNoticeAnnouncement(notice: Pick<SimBannerNotice, "title" | "line">): string {
+  return [notice.title, notice.line].filter(Boolean).join(". ");
+}
+
+/** The one notice store both the Sim screens (writers) and the banner host (reader) share. Module state: one banner per app. */
+let noticeQueue: readonly SimBannerNotice[] = [];
+let noticeSeq = 0;
+const noticeListeners = new Set<() => void>();
+const emitNotice = () => noticeListeners.forEach((l) => l());
+
+export const simNoticeStore = {
+  get: (): readonly SimBannerNotice[] => noticeQueue,
+  subscribe(listener: () => void): () => void {
+    noticeListeners.add(listener);
+    return () => {
+      noticeListeners.delete(listener);
+    };
+  },
+  /** Show a notice. Without an id a fresh one is made, so the same words twice in a row banner twice. Returns the id. */
+  push(notice: Omit<SimBannerNotice, "id"> & { id?: string }): string {
+    noticeSeq += 1;
+    const id = notice.id ?? `n${noticeSeq}`;
+    noticeQueue = simNoticePush(noticeQueue, { ...notice, id });
+    emitNotice();
+    return id;
+  },
+  /** Replace the whole queue (the banner's X, swipe or timer). */
+  set(next: readonly SimBannerNotice[]): void {
+    noticeQueue = next;
+    emitNotice();
+  },
+  clear(): void {
+    noticeQueue = [];
+    emitNotice();
+  },
+};
 
 interface StandingRowLike {
   is_you?: boolean;

@@ -96,3 +96,26 @@ def test_derivation_from_a_played_season_covers_offers_expiries_injuries_and_the
     capped = notif.derive(snap, state, events, since=0, limit=10)
     assert len(capped["items"]) == 10 and capped["unread"] == 10
     assert notif.derive(snap, state, events, since=out["seq"])["unread"] == 0
+
+
+def test_waiver_results_become_claim_items_with_the_player_and_the_real_reason():
+    from tests.test_sim_dynasty import Run
+
+    run = Run()
+    snap, state = run.snap, run.state
+    user = snap.user_team.tid
+    won, lost = [p for p in snap.pids if p not in state.owner_map()][:2]
+    events = [
+        {"seq": 5, "week": 2, "actor": "user", "type": "waiver_result", "payload": {"team": user, "add": won, "drop": None, "ok": True, "reason": "", "claim_id": "c1"}},
+        {"seq": 6, "week": 2, "actor": "user", "type": "waiver_result", "payload": {"team": user, "add": lost, "drop": None, "ok": False, "reason": "taken", "claim_id": "c2"}},
+        {"seq": 7, "week": 2, "actor": "engine", "type": "waiver_result", "payload": {"team": next(t for t in snap.tids if t != user), "add": lost, "drop": None, "ok": True, "reason": ""}},
+    ]
+    items = {i["kind"]: i for i in notif.derive(snap, state, events, since=0)["items"] if i["kind"].startswith("claim_")}
+    assert set(items) == {"claim_won", "claim_lost"}  # another team's claim never reaches your bell
+    for kind, pid in (("claim_won", won), ("claim_lost", lost)):
+        p = snap.players[pid]
+        assert items[kind]["player"] == {"id": pid, "name": p.name, "pos": p.pos, "team": p.nfl_team, "headshot_id": items[kind]["player"]["headshot_id"]}
+        assert items[kind]["target"]["player_id"] == pid
+    assert items["claim_won"]["headline"] == f"Claim won: {snap.players[won].name}"
+    assert items["claim_lost"]["reason"] == "taken" and items["claim_lost"]["headline"].endswith("(taken)")
+    assert "reason" not in items["claim_won"]

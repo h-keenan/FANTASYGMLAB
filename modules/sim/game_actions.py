@@ -248,6 +248,23 @@ def check_move(snap: GameSnapshot, state: GameState, tid: str, pid: str, dst: st
 MAKE_ROOM_ACTIONS = ("cut", "ir", "taxi")
 
 
+def _make_room(em: Emitter, user: str, make_room: str, make_room_to: str, *, exclude: str | Sequence[str] = ()) -> dict[str, str]:
+    """Validate, then cut or move one active player to open a roster spot (nothing is written when it is refused)."""
+
+    state, snap = em.state, em.snap
+    if make_room_to not in MAKE_ROOM_ACTIONS:
+        raise ValueError("make_room_to must be one of: " + ", ".join(MAKE_ROOM_ACTIONS))
+    banned = {exclude} if isinstance(exclude, str) else set(exclude)
+    if make_room in banned or state.where(user, make_room) != "roster":
+        raise ValueError("Pick a player on your active roster to make room.")
+    if make_room_to == "cut":
+        em.emit(state.week, "user", "cut", team=user, pid=make_room, reason="cut")
+    else:
+        check_move(snap, state, user, make_room, make_room_to)  # validated before anything is written
+        em.emit(state.week, "user", "slot_move", team=user, pid=make_room, src="roster", dst=make_room_to)
+    return {"pid": make_room, "to": make_room_to}
+
+
 def move_player(em: Emitter, pid: str, dst: str, make_room: str | None = None, make_room_to: str = "cut") -> dict[str, Any]:
     """The user moves one of their players between roster, IR and taxi.
 
@@ -266,16 +283,7 @@ def move_player(em: Emitter, pid: str, dst: str, make_room: str | None = None, m
         over = over_by(snap, state, user)
         raise GameError("roster_full", over_limit_message(over) if over else "Your roster is full: pick a player to cut or move to make room.", over_by=over)
     if full:
-        if make_room_to not in MAKE_ROOM_ACTIONS:
-            raise ValueError("make_room_to must be one of: " + ", ".join(MAKE_ROOM_ACTIONS))
-        if make_room == pid or state.where(user, make_room) != "roster":
-            raise ValueError("Pick a player on your active roster to make room.")
-        if make_room_to == "cut":
-            em.emit(state.week, "user", "cut", team=user, pid=make_room, reason="cut")
-        else:
-            check_move(snap, state, user, make_room, make_room_to)  # validated before anything is written
-            em.emit(state.week, "user", "slot_move", team=user, pid=make_room, src="roster", dst=make_room_to)
-        out["made_room"] = {"pid": make_room, "to": make_room_to}
+        out["made_room"] = _make_room(em, user, make_room, make_room_to, exclude=pid)
     em.emit(state.week, "user", "slot_move", team=user, pid=pid, src=src, dst=dst)
     return out
 
@@ -434,7 +442,13 @@ def send_trade(
 # -------------------------------------------------------------------- inbox
 
 
-def respond_offer(em: Emitter, desk: TradeDesk, offer_id: str, action: str) -> dict[str, Any] | None:
+def respond_offer(
+    em: Emitter, desk: TradeDesk, offer_id: str, action: str, make_room: str | None = None, make_room_to: str = "cut"
+) -> dict[str, Any] | None:
+    """Answer an AI offer. Accepting one that would push the roster past the limit is not a dead end: name a ``make_room``
+    player (cut, or IR / taxi via ``make_room_to``, as in ``move_player``) and the room is made and the trade done together;
+    with no ``make_room`` it still answers ``roster_full``. A ``make_room`` that is not needed is ignored."""
+
     state, snap = em.state, em.snap
     if action not in ("accept", "decline"):
         raise ValueError("action must be 'accept' or 'decline'.")
@@ -456,9 +470,22 @@ def respond_offer(em: Emitter, desk: TradeDesk, offer_id: str, action: str) -> d
 
     if not all(owns(ai, p) for p in ai_gives) or not all(owns(user, p) for p in ai_gets):
         raise GameError("offer_invalid", "Those players have moved, so the offer is off.")
-    check_roster_room(snap, state, user, ai_gets, ai_gives)
+    try:
+        check_roster_room(snap, state, user, ai_gets, ai_gives)
+        room = None
+    except GameError as err:
+        if make_room is None or err.code != "roster_full":
+            raise
+        # One extra spot is enough: the player made room must stay on the roster side of the check, so re-run it as if he had left.
+        if make_room in ai_gets or state.where(user, make_room) != "roster":
+            raise ValueError("Pick a player on your active roster to make room.") from err
+        check_roster_room(snap, state, user, [*ai_gets, make_room], ai_gives)
+        room = _make_room(em, user, make_room, make_room_to, exclude=ai_gets)
     em.emit(state.week, "user", "inbox_response", id=offer_id, action="accept")
-    return execute_trade(em, ai, user, ai_gives, ai_gets, key="", source="ai_offer")
+    trade = execute_trade(em, ai, user, ai_gives, ai_gets, key="", source="ai_offer")
+    if room:
+        trade = {**trade, "made_room": room}
+    return trade
 
 
 __all__ = [

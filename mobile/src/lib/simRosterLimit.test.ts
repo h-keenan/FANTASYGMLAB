@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { simAdvanceBlockers, simGameReasonMessage, simLimitBlocks, simOffseasonCta, simOverLimitNote } from './simGame.ts';
+import { simAdvanceBlockers, simGameReasonMessage, simLimitBlocks, simOffseasonCta, simOfferRoomSpots, simOverLimitNote } from './simGame.ts';
 import { simAdvanceState, simTradeFit } from './simLayout.ts';
 
 const game = (pending: Record<string, unknown>) => ({ pending: { claims: 0, inbox: 0, lineup_warnings: 0, roster_size: 23, roster_limit: 18, cuts_needed: 5, ...pending } }) as never;
@@ -37,4 +37,19 @@ test('trade builder count agrees with the server rule (active only, blocked only
   assert.equal(simTradeFit(23, 18, 1, 2, true).blocked, true);
   assert.deepEqual(simTradeFit(16, 18, 1, 3, true), { after: 18, room: 0, over: 0, blocked: false });
   assert.equal(simTradeFit(18, 18, 1, 2).blocked, false);
+});
+
+const rp = (id: string, squad?: string) => ({ id, squad });
+const pickAsset = { id: 'pick:2027:1:t1', kind: 'pick' };
+
+test('an AI offer that would overfill the roster is flagged before Accept (server rule)', () => {
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a')], you_get: [rp('x'), rp('y')] }, 18, 18, true), 1);
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a')], you_get: [rp('x'), rp('y'), rp('z')] }, 18, 18, true), 2);
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a'), rp('b')], you_get: [rp('x'), rp('y')] }, 18, 18, true), 0);
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a')], you_get: [rp('x'), pickAsset] }, 17, 18, true), 0);
+  assert.equal(simOfferRoomSpots({ you_give: [pickAsset], you_get: [rp('x')] }, 18, 18, true), 1);
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a', 'ir')], you_get: [rp('x')] }, 18, 18, true), 1);
+  assert.equal(simOfferRoomSpots({ you_give: [rp('a')], you_get: [rp('x')] }, 23, 18, true), 0);
+  assert.equal(simOfferRoomSpots({ you_give: [], you_get: [rp('x')] }, 18, 18, false), 0);
+  assert.equal(simOfferRoomSpots({ you_give: [], you_get: [rp('x')] }, undefined, 18, true), 0);
 });

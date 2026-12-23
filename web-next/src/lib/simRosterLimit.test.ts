@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simAdvanceBlockers, simGameReasonMessage, simLimitBlocks, simOffseasonCta, simOverLimitNote } from "./simGame";
+import { simAdvanceBlockers, simGameReasonMessage, simLimitBlocks, simOffseasonCta, simOfferRoomSpots, simOverLimitNote } from "./simGame";
 import { simAdvanceState, simTradeFit } from "./simLayout";
 
 const game = (pending: Record<string, unknown>) => ({ pending: { claims: 0, inbox: 0, lineup_warnings: 0, roster_size: 23, roster_limit: 18, cuts_needed: 5, ...pending } }) as never;
@@ -40,5 +40,23 @@ describe("trade builder roster count agrees with the server rule", () => {
     expect(simTradeFit(23, 18, 1, 2, true).blocked).toBe(true); // over, adding: blocked
     expect(simTradeFit(16, 18, 1, 3, true)).toMatchObject({ after: 18, room: 0, blocked: false }); // lands exactly at the limit
     expect(simTradeFit(18, 18, 1, 2).blocked).toBe(false); // an old save never blocks the trade
+  });
+});
+
+describe("an AI offer that would overfill the roster is flagged before Accept", () => {
+  const p = (id: string, squad?: string) => ({ id, squad });
+  const pick = { id: "pick:2027:1:t1", kind: "pick" };
+  it("counts the open spots needed, with the server's rule (soft limit saves, active roster, picks never count)", () => {
+    expect(simOfferRoomSpots({ you_give: [p("a")], you_get: [p("x"), p("y")] }, 18, 18, true)).toBe(1);
+    expect(simOfferRoomSpots({ you_give: [p("a")], you_get: [p("x"), p("y"), p("z")] }, 18, 18, true)).toBe(2);
+    expect(simOfferRoomSpots({ you_give: [p("a"), p("b")], you_get: [p("x"), p("y")] }, 18, 18, true)).toBe(0); // even swap
+    expect(simOfferRoomSpots({ you_give: [p("a")], you_get: [p("x"), pick] }, 17, 18, true)).toBe(0); // lands exactly at the limit
+    expect(simOfferRoomSpots({ you_give: [pick], you_get: [p("x")] }, 18, 18, true)).toBe(1); // a pick leaving frees nothing
+    expect(simOfferRoomSpots({ you_give: [p("a", "ir")], you_get: [p("x")] }, 18, 18, true)).toBe(1); // IR leaving frees nothing
+    expect(simOfferRoomSpots({ you_give: [p("a")], you_get: [p("x")] }, 23, 18, true)).toBe(0); // over already, but no growth
+  });
+  it("an old save (hard limit), or missing roster numbers, never warns", () => {
+    expect(simOfferRoomSpots({ you_give: [], you_get: [p("x")] }, 18, 18, false)).toBe(0);
+    expect(simOfferRoomSpots({ you_give: [], you_get: [p("x")] }, undefined, 18, true)).toBe(0);
   });
 });

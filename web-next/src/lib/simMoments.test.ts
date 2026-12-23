@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simMomentShortName, simPickBoardNote, simPickMomentGrade, simStreakNumber, simWeekStamp } from "./simMoments";
+import { SIM_CELEBRATIONS_KEY, simCelebrationsParse, simCelebrationsSerialize, simBoardRows, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerPush, simBannerRemainingMs, simBannerSwipedUp, simMomentShortName, simPickBoardNote, simPickMomentGrade, simStreakNumber, simWeekStamp, simNoticePush, simNoticeAnnouncement, simNoticeStore } from "./simMoments";
 
 const starter = (name: string, pts: number) => ({ player: { name }, pts, flag: null });
 
@@ -93,5 +93,50 @@ describe("Draft-pick banner lib", () => {
     expect(simBannerEyebrow({ round: 2, pick_no: 18 })).toBe("YOUR PICK · RD 2, #18");
     expect(simBannerAnnouncement(p(18))).toBe("Your pick, round 2, number 18, J. Chase, wide receiver, grade A minus");
     expect(simBannerAnnouncement({ ...p(3), value_over_adp: 2 })).toContain("grade B plus");
+  });
+});
+
+describe("Notice banner lib", () => {
+  const n = (id: string, title = id) => ({ id, tone: "warning" as const, title });
+
+  it("queue: newest first, the same id replaces instead of stacking, and the pick rules (X, +N more) apply to it", () => {
+    const q = simNoticePush(simNoticePush([], n("a")), n("b"));
+    expect(q.map((x) => x.id)).toEqual(["b", "a"]);
+    expect(simNoticePush(q, n("a", "again")).map((x) => x.title)).toEqual(["again", "b"]);
+    expect(simBannerDismissVisible(q).map((x) => x.id)).toEqual(["a"]);
+    expect([1, 2, 3, 4].map((len) => simBannerMoreCount(len))).toEqual([0, 0, 2, 3]);
+  });
+
+  it("uses the pick banner's 6s / 8s clock", () => {
+    expect(simBannerRemainingMs(0, 0, 0)).toBe(6000);
+    expect(simBannerRemainingMs(5000, 5000, 0)).toBe(3000);
+  });
+
+  it("announces the title and the line", () => {
+    expect(simNoticeAnnouncement({ title: "Claim lost: J. Chase", line: "Another team got him first" })).toBe("Claim lost: J. Chase. Another team got him first");
+    expect(simNoticeAnnouncement({ title: "Your roster is full" })).toBe("Your roster is full");
+  });
+
+  it("the store pushes, notifies subscribers, never stacks one id twice, and clears", () => {
+    simNoticeStore.clear();
+    let calls = 0;
+    const off = simNoticeStore.subscribe(() => {
+      calls += 1;
+    });
+    simNoticeStore.push({ tone: "danger", title: "Roster is full" });
+    simNoticeStore.push({ tone: "danger", title: "Roster is full" }); // the same words twice banner twice
+    expect(simNoticeStore.get().map((x) => x.title)).toEqual(["Roster is full", "Roster is full"]);
+    simNoticeStore.push({ id: "waiver:1", tone: "success", title: "Claim won: J. Chase" });
+    simNoticeStore.push({ id: "waiver:1", tone: "success", title: "Claim won: J. Chase" });
+    expect(simNoticeStore.get().filter((x) => x.id === "waiver:1")).toHaveLength(1);
+    simNoticeStore.set(simBannerDismissVisible(simNoticeStore.get()));
+    expect(simNoticeStore.get()).toHaveLength(2);
+    simNoticeStore.clear();
+    expect(simNoticeStore.get()).toEqual([]);
+    expect(calls).toBe(6);
+    off();
+    simNoticeStore.push({ tone: "muted", title: "x" });
+    expect(calls).toBe(6);
+    simNoticeStore.clear();
   });
 });

@@ -53,6 +53,7 @@ export function SimOfferCard({
   partner,
   busy,
   canTrade,
+  roomSpots = 0,
   onRespond,
   onOpenPlayer,
 }: {
@@ -62,6 +63,8 @@ export function SimOfferCard({
   partner?: SimLeagueRosterTeam;
   busy: boolean;
   canTrade: boolean;
+  /** Open roster spots accepting needs and you lack (simOfferRoomSpots): warns here, before Accept, and Accept then asks who to cut. */
+  roomSpots?: number;
   onRespond: (item: SimInboxItem, action: "accept" | "decline") => void;
   onOpenPlayer: (p: SimGamePlayer) => void;
 }) {
@@ -92,6 +95,11 @@ export function SimOfferCard({
             c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testId="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone)} size="sm" />,
           )}
         </div>
+      ) : null}
+      {roomSpots > 0 ? (
+        <p className="text-xs font-bold" style={{ color: "var(--color-warning)" }} data-testid="sim-offer-room">
+          {roomSpots === 1 ? "Your roster is full. Accepting means cutting or moving one player." : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
+        </p>
       ) : null}
       <div className="grid grid-cols-2 gap-2">
         <Button size="sm" fullWidth loading={busy} disabled={!canTrade} onClick={() => onRespond(item, "accept")}>Accept</Button>
