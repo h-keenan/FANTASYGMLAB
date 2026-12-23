@@ -389,7 +389,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
         <Pressable style={[styles.tap, { right: 0 }]} onPress={() => go(1)} accessibilityLabel="Next card" />
         <View style={styles.footer}>
           {index === last && lastFooter ? <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>{lastFooter}</View> : null}
-          {locked ? null : <Button label="Share this card" variant="accentOutline" onPress={onShare} loading={sharing} />}
+          {locked ? null : <Button label="Share this card" variant="secondary" accent onPress={onShare} loading={sharing} />}
         </View>
         {locked ? null : <WrappedShareCard model={model} shareRef={shareRef} />}
       </View>
@@ -398,7 +398,7 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */
-export function SeasonWrappedLauncher({ label, load, variant = 'accentOutline' }: { label: string; load: () => Promise<unknown>; variant?: 'primary' | 'secondary' | 'accentOutline' }) {
+export function SeasonWrappedLauncher({ label, load, variant = 'secondary', accent = variant === 'secondary' }: { label: string; load: () => Promise<unknown>; variant?: 'primary' | 'secondary'; accent?: boolean }) {
   const { colors } = useThemeMode();
   const [deck, setDeck] = useState<WrappedDeck | null>(null);
   const [busy, setBusy] = useState(false);
@@ -419,7 +419,7 @@ export function SeasonWrappedLauncher({ label, load, variant = 'accentOutline' }
   const close = useCallback(() => setDeck(null), []);
   return (
     <View style={{ gap: 4 }}>
-      <Button label={label} variant={variant} onPress={open} loading={busy} />
+      <Button label={label} variant={variant} accent={accent} onPress={open} loading={busy} />
       {note ? <AppText style={{ color: colors.textTertiary, fontSize: FS.caption }}>{note}</AppText> : null}
       {deck ? <SeasonWrapped deck={deck} visible onClose={close} /> : null}
     </View>

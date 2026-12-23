@@ -64,7 +64,7 @@ export function LeagueSwitcherSheet({
         {status === "error" ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="league-switcher-error">
             <span>Couldn&apos;t load your other leagues.</span>
-            <Button variant="accentOutline" size="sm" onClick={onRetry}>
+            <Button variant="secondary" accent size="sm" onClick={onRetry}>
               Try again
             </Button>
           </div>

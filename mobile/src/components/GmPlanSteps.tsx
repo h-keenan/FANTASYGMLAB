@@ -85,7 +85,7 @@ export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onVie
           ) : null}
           <View style={s.detailFoot}>
             <AppText style={s.why}>{item.rationale || item.trade_confidence_label}</AppText>
-            <Button variant="accentOutline" size="sm" label="View details" onPress={onViewDetails} />
+            <Button variant="secondary" accent size="sm" label="View details" onPress={onViewDetails} />
           </View>
         </View>
       </Collapse>

@@ -99,11 +99,11 @@ export function ShareTradeButton({
     <>
     <Button
       ref={observe}
-      variant="accentOutline"
+      variant="secondary" accent
       onClick={onShare}
       disabled={preparingImage}
       // coridian_, 2026-10-18: "The share trade button is still just text": it is a real bordered button now,
-      // and since the UI consistency audit 4 it is the shared accentOutline Button, not a hand-rolled copy.
+      // and since the UI consistency audit 4 it is the shared secondary accent Button, not a hand-rolled copy.
       className="flex-1 gap-1.5"
     >
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

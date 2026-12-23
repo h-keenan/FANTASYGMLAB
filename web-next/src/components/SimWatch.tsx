@@ -250,7 +250,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
         <>
           <ButtonLink href="/premium" variant="premium" fullWidth>Run it back · Pro</ButtonLink>
           <p className="text-center text-xs" style={{ color: "var(--color-text-muted)" }}>Same draft, new luck</p>
-          <ButtonLink href="/premium" variant="premiumOutline" fullWidth>Draft again · Pro</ButtonLink>
+          <ButtonLink href="/premium" variant="premium" outline fullWidth>Draft again · Pro</ButtonLink>
         </>
       )}
     </>
@@ -283,7 +283,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
           {report.draft.then ? <span aria-hidden style={{ color: move === "up" ? "var(--color-success)" : "var(--color-text-muted)" }}>{move === "up" ? "↗" : move === "down" ? "↘" : "→"}</span> : null}
           <div className="flex flex-col items-center gap-1"><GradeChip grade={report.draft.now.grade} /><span className="text-xs" style={{ color: "var(--color-text-muted)" }}>After the season</span></div>
         </div>
-        {deck ? <Button variant="accentOutline" onClick={() => setStory(true)}>Open your report card</Button> : null}
+        {deck ? <Button variant="secondary" accent onClick={() => setStory(true)}>Open your report card</Button> : null}
       </AccentCard>
 
       {report.best_value?.player ? (

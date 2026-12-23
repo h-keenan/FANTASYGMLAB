@@ -47,13 +47,13 @@ describe("ui consistency guard (audit 4)", () => {
     expect(hits).toEqual([]);
   });
 
-  it("no hand-rolled accent-outline button: use Button variant=\"accentOutline\"", () => {
+  it("no hand-rolled accent-outline button: use Button variant=\"secondary\" accent", () => {
     const re = /color:\s*"var\(--color-accent\)"[^}]*border:\s*"1px solid var\(--color-accent\)"/;
     const hits = scan(WEB_ROOT, re, /components\/Button\.tsx$/);
     expect(hits).toEqual([]);
     // The twin variant exists on both platforms.
-    expect(readFileSync(path.join(WEB_ROOT, "components/Button.tsx"), "utf8")).toContain('"accentOutline"');
-    expect(readFileSync(path.join(APP_ROOT, "components/Button.tsx"), "utf8")).toContain("'accentOutline'");
+    expect(readFileSync(path.join(WEB_ROOT, "components/Button.tsx"), "utf8")).toContain("accent?: boolean");
+    expect(readFileSync(path.join(APP_ROOT, "components/Button.tsx"), "utf8")).toContain("accent?: boolean");
   });
 
   it(".filter-input and .filter-select use the control radius", () => {

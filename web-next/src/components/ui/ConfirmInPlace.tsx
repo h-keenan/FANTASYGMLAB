@@ -172,7 +172,8 @@ export function ConfirmInPlace({
     else if (resolvedMode === "tap-again" && phase === "armed") void run();
   }
 
-  const destructive = buttonVariant ?? (variant === "button" ? "dangerOutline" : "dangerOutline");
+  const destructive = buttonVariant ?? "danger";
+  const destructiveOutline = !buttonVariant;
   const armedTapAgain = resolvedMode === "tap-again" && phase === "armed";
   const showPanel = (resolvedMode === "ask" && phase !== "idle") || phase === "error";
   const busy = phase === "busy";
@@ -231,6 +232,7 @@ export function ConfirmInPlace({
     ) : (
       <Button
         variant={destructive}
+        outline={destructiveOutline}
         size={size}
         fullWidth={variant === "row"}
         disabled={disabled}
@@ -265,6 +267,7 @@ export function ConfirmInPlace({
     ) : (
       <Button
         variant={destructive}
+        outline={destructiveOutline}
         size={size}
         fullWidth={variant === "row"}
         disabled={disabled}

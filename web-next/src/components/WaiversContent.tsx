@@ -229,7 +229,7 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
 function ViewDetailsButton({ player }: { player: WaiverPlayer }) {
   const { openPlayer } = usePlayerQuickView();
   return (
-    <Button variant="accentOutline" size="sm" className="shrink-0 gap-1" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
+    <Button variant="secondary" accent size="sm" className="shrink-0 gap-1" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
       View details <span aria-hidden="true"><Icon name="arrow-right" size="md" /></span>
     </Button>
   );
@@ -279,7 +279,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         {acquisition.addNow && addNowHref ? (
           <>
             <AddNowLink href={addNowHref} steal={player.steal_available === true} />
-            <Button fullWidth variant="accentOutline" onClick={review}>
+            <Button fullWidth variant="secondary" accent onClick={review}>
               {WAIVER_COPY.reviewAdd}
             </Button>
           </>

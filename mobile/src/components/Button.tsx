@@ -10,17 +10,23 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
- * The one button. `primary` is `onAccent` ink on the accent fill (dark ink on
- * dark-theme cyan; never a hard-coded white), `secondary` is outlined,
- * `ghost` is a text action, `premium` is dark ink on the gold fill with a soft
- * pulsing gold glow (EVERY premium-related control), `premiumOutline` its
- * gold-outline sibling (Restore purchases), `accentOutline` the cyan-outline secondary call to action ("View details", "Compare"), `danger` / `dangerOutline` are the destructive
- * fill and outline, `loading` swaps the label for a spinner. Mirrors web-next's components/Button.tsx.
+ * The one button, five variants. `primary` is `onAccent` ink on the accent fill (dark ink on dark-theme cyan; never a
+ * hard-coded white), `secondary` is outlined (`accent` turns the outline cyan: "View details", "Compare"), `ghost` is a text
+ * action, `danger` is the destructive fill, `premium` is dark ink on the gold fill with a soft pulsing gold glow (EVERY
+ * premium-related control). `outline` draws `danger` / `premium` as a quiet outlined sibling (Restore purchases) instead of
+ * the fill. Replaces the old accentOutline, dangerOutline and premiumOutline variants. `loading` swaps the label for a
+ * spinner. Pressed feedback is PressableScale's. Mirrors web-next's components/Button.tsx.
  */
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'premium';
+/** Internal style key: the five variants plus their outlined / accented forms. */
+type LookKey = ButtonVariant | 'dangerOutline' | 'premiumOutline' | 'accentOutline';
+
 export default function Button({
   label,
   onPress,
   variant = 'primary',
+  outline = false,
+  accent = false,
   disabled = false,
   loading = false,
   disabledReason,
@@ -30,7 +36,11 @@ export default function Button({
 }: {
   label: string;
   onPress: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerOutline' | 'premium' | 'premiumOutline' | 'accentOutline';
+  variant?: ButtonVariant;
+  /** Outlined form of `danger` / `premium`. Ignored by the other variants. */
+  outline?: boolean;
+  /** Cyan outline for `secondary`. Ignored by the other variants. */
+  accent?: boolean;
   disabled?: boolean;
   loading?: boolean;
   /** Why the button is disabled ("Pick one to continue"). Shown as a short line under it while disabled. Mirrors web. */
@@ -38,7 +48,7 @@ export default function Button({
   /** `sm` mirrors web's size="sm" (compact padding, 12px label). */
   size?: 'sm' | 'md';
   style?: StyleProp<ViewStyle>;
-  /** Override the press haptic. Default: a light impact on primary actions (primary, premium, danger, accentOutline), none on quiet variants; use 'success' for a claim / save. */
+  /** Override the press haptic. Default: a light impact on primary actions (primary, premium, danger, accented secondary), none on quiet variants; use 'success' for a claim / save. */
   haptic?: HapticIntent | false;
 }) {
   const { colors, isDark } = useThemeMode();
@@ -47,18 +57,21 @@ export default function Button({
   // fill + muted ink (filled variants) or muted ink + strong border
   // (outline/ghost) instead of fading; loading keeps the opacity fade.
   const showDisabled = disabled && !loading;
+  // The variantLook key: one of the five variants, or its outlined / accented form.
+  const variantLook: LookKey =
+    variant === 'danger' && outline ? 'dangerOutline' : variant === 'premium' && outline ? 'premiumOutline' : variant === 'secondary' && accent ? 'accentOutline' : variant;
   const liveInk =
-    variant === 'primary' || variant === 'danger'
+    variantLook === 'primary' || variantLook === 'danger'
       ? colors.onAccent
-      : variant === 'premium'
+      : variantLook === 'premium'
         ? colors.onPremium
-        : variant === 'premiumOutline'
+        : variantLook === 'premiumOutline'
           ? colors.premium
-          : variant === 'secondary'
-        ? colors.textPrimary
-        : variant === 'dangerOutline'
-          ? colors.danger
-          : colors.accent;
+          : variantLook === 'secondary'
+            ? colors.textPrimary
+            : variantLook === 'dangerOutline'
+              ? colors.danger
+              : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
   const button = (
     <PressableScale
@@ -66,12 +79,12 @@ export default function Button({
       style={[
         styles.base,
         size === 'sm' && styles.baseSm,
-        styles[variant],
-        showDisabled && styles[`${variant}Disabled` as const],
+        styles[variantLook],
+        showDisabled && styles[`${variantLook}Disabled` as const],
         loading && styles.disabled,
-        variant !== 'premium' && style]}
+        variantLook !== 'premium' && style]}
       onPress={onPress}
-      haptic={buttonHaptic(variant, haptic)}
+      haptic={buttonHaptic(variantLook, haptic)}
       disabled={disabled || loading}
     >
       {loading ? (
@@ -89,7 +102,7 @@ export default function Button({
       </View>
     );
   }
-  if (variant !== 'premium') return button;
+  if (variantLook !== 'premium') return button;
   // The glow wraps the button; layout props (alignSelf/margin/flex) go on the wrapper so it sizes the same.
   return (
     <PremiumGlow radius={radii.md} active={!(disabled || loading)} style={style}>

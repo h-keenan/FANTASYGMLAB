@@ -292,7 +292,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     <>
       {bestBall && myTeamData?.lineup_advice_message ? <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText> : null}
       {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
-      {flaggedStarters > 0 ? <Button label="Fix lineup" size="sm" variant="accentOutline" onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null}
+      {flaggedStarters > 0 ? <Button label="Fix lineup" size="sm" variant="secondary" accent onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null}
     </>
   );
 

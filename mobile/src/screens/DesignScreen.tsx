@@ -172,12 +172,12 @@ export default function DesignScreen() {
             <Button label="Secondary" variant="secondary" onPress={noop} />
             <Button label="Ghost" variant="ghost" onPress={noop} />
             <Button label="Danger" variant="danger" onPress={noop} />
-            <Button label="Danger outline" variant="dangerOutline" onPress={noop} />
+            <Button label="Danger outline" variant="danger" outline onPress={noop} />
             <Button label="Disabled" disabled onPress={noop} />
             <Button label="Loading" loading onPress={noop} />
             <Button label="Pro (Manage / Upgrade)" variant="premium" onPress={noop} />
             <Button label="Pro disabled" variant="premium" disabled onPress={noop} />
-            <Button label="Restore purchases" variant="premiumOutline" onPress={noop} />
+            <Button label="Restore purchases" variant="premium" outline onPress={noop} />
           </Spec>
         </Family>
 

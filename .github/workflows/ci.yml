@@ -137,6 +137,10 @@ jobs:
         run: node scripts/check_app_a11y_labels.mjs
       - name: One type ramp (no arbitrary text sizes; web and app ramps identical)
         run: node scripts/check_type_scale.mjs
+      - name: Design tokens (token drift fails; off-scale spacing/radius/motion literals only WARN, baseline printed)
+        run: |
+          node --test scripts/check_design_tokens.test.mjs
+          node scripts/check_design_tokens.mjs
       - name: Typed glyphs as icons ratchet (fails when a new typed glyph site appears; baseline only shrinks)
         run: |
           node --test scripts/check_glyph_icons.test.mjs
