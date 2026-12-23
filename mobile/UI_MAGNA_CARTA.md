@@ -72,12 +72,12 @@ Sticky player tabs must never occupy the iOS status-bar region.
 These elements are canonical application-wide components and should not be reinvented screen-by-screen:
 
 - **Global header** — back button, page title, league context, league-format selector, Dynasty/Keeper/Redraft context, strategy controls (Auto/Retool), favorite/overflow controls when relevant.
-- **GM Orb** — a core product identity and navigation/intelligence element. It must remain globally consistent. Do not redesign it per page. Do not replace it with a footer. There is no generic persistent bottom navigation bar — do not introduce one because a concept image happens to contain one.
+- **GM Orb** — a core product identity and navigation/intelligence element. It must remain globally consistent. Do not redesign it per page. Do not replace it with a footer. The one persistent bottom control is the smart footer pill (`components/AppFooter.tsx`, owner-approved 2026-12-22, twin of web's AppShellBar): the GM orb leads it and stays the where-to-go menu, and the section tabs sit next to it. It is the only bottom navigation; do not introduce a second or a generic tab bar because a concept image happens to contain one.
 - **"Where to Go" navigation sheet** — the canonical expanded application navigation. Should use one implementation globally.
 
 ## 8. GM orb rule
 
-The GM orb is permanent application chrome. It should: use one canonical size, use one canonical visual treatment, remain within safe areas, avoid covering important content, retain consistent placement behavior, open the canonical navigation/intelligence experience.
+The GM orb is permanent application chrome. On phones it lives inside the smart footer pill (same disc, same look, 44 instead of 48; it floats on tablets). It should: use one canonical size, use one canonical visual treatment, remain within safe areas, avoid covering important content, retain consistent placement behavior, open the canonical navigation/intelligence experience.
 
 Page designs must accommodate the orb. The orb should not be moved simply because a page has a card in its usual location — the page should adapt around it.
 
@@ -254,7 +254,7 @@ Concept images are not data sources. The production app remains authoritative fo
 
 ## 43. Concept image rule
 
-Page-specific concept images define: visual hierarchy, composition, grouping, density, intended polish. However: **global FantasyDesk components override generic elements accidentally depicted in concept images.** Example: if a generated concept contains a footer, ignore it — FantasyDesk uses the GM orb/navigation system.
+Page-specific concept images define: visual hierarchy, composition, grouping, density, intended polish. However: **global FantasyDesk components override generic elements accidentally depicted in concept images.** Example: if a generated concept contains a footer, ignore it — FantasyDesk uses the GM orb + smart footer pill navigation system (section 7).
 
 ## 44. Shared component first
 
@@ -296,4 +296,4 @@ A UI task is not complete simply because the screen renders. Before finishing: i
 
 Every FantasyDesk screen should answer: **what does the user need to understand or decide here?** Make that obvious first. Everything else supports it. The UI should feel sophisticated because it knows what matters — not because it contains more boxes, more neon, or more decoration.
 
-**One app. One design language. One component system. No generic footer. Keep the GM orb. Actionable intelligence before raw information.**
+**One app. One design language. One component system. One footer (the smart pill, orb inside). Keep the GM orb. Actionable intelligence before raw information.**

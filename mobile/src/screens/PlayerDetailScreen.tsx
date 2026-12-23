@@ -79,6 +79,7 @@ import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/Swi
 import GlassCard from '../components/GlassCard';
 import { Collapse } from '../components/Presence';
 import { toneColor } from '../lib/verdictToneTheme';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 export type DetailTab = 'stats' | 'trends' | 'schedule' | 'career' | 'model' | 'news';
 const TABS: Array<{ key: DetailTab; label: string; glyph: TabIconName }> = [
@@ -1710,7 +1711,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
     <>
     <View style={styles.root}>
     <GridBackground />
-    <ScrollView
+    <ScrollView {...FOOTER_SCROLL}
       // headerTransparent (RootNavigator) floats the native header above
       // this screen instead of reserving layout space for it, so the
       // ScrollView's own frame has to be pushed down by `useHeaderHeight()`

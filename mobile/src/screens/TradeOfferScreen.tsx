@@ -26,6 +26,7 @@ import { offerPrefillFrom } from '../lib/tradeOffer';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TradeOffer'>;
 
@@ -121,7 +122,7 @@ export default function TradeOfferScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance + spacing.lg }]}
       >
         {result.offers.length > 0 ? (

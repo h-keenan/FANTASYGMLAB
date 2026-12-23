@@ -59,6 +59,7 @@ import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PlayerCompare'>;
 
@@ -430,7 +431,7 @@ export default function PlayerCompareScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]} keyboardShouldPersistTaps="handled">
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]} keyboardShouldPersistTaps="handled">
         <View style={styles.slotsRow}>
           <CompareSlot
             testID="compare-slot-a"

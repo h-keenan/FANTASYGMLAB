@@ -11,6 +11,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CollegeProspects'>;
 
@@ -48,7 +49,7 @@ export default function CollegeProspectsScreen({ navigation }: Props) {
   return (
     <View style={[styles.container, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
         <CollegeScoutingPanel />
       </ScrollView>
     </View>

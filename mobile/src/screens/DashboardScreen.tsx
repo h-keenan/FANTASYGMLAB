@@ -29,7 +29,6 @@ import { clearLastLeague } from '../lib/lastLeague';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
-import IconCircle from '../components/IconCircle';
 import InsightRow from '../components/InsightRow';
 import PlayerInsightRow from '../components/PlayerInsightRow';
 import ExchangeSide from '../components/ExchangeSide';
@@ -72,7 +71,6 @@ import { todayQueryGates } from '../lib/todayQueryGates';
 import type { SignalPlayer } from '../lib/portfolioSignals';
 import { categoryMeta } from '../lib/dashboardItemPresentation';
 import MetricCard from '../components/MetricCard';
-import QuickActionsGrid, { type QuickAction } from '../components/QuickActionsGrid';
 import FreeLimitNote from '../components/FreeLimitNote';
 import AlertsSection from '../components/AlertsSection';
 import SectionHeading from '../components/SectionHeading';
@@ -101,16 +99,15 @@ import { diffAndRecordSeen } from '../lib/sinceLastCheckIn';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { toneColor } from '../lib/verdictToneTheme';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { isInSeason } from '../lib/seasonPhase';
 import { useDensity } from '../context/DensityContext';
 import { DashboardMore } from '../components/DashboardBlocks';
 import { buildDecisionQueue, waiverCutFor, waiverLeadId } from '../lib/decisionQueue';
 import { isTradeItem } from '../lib/dashboardLayout';
-import InfoMark from '../components/InfoMark';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Dashboard'>;
 export type DashboardNavigation = Props['navigation'];
@@ -434,7 +431,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
     return (
       <View style={styles.root}>
         <GridBackground />
-        <ScrollView
+        <ScrollView {...FOOTER_SCROLL}
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
           scrollEnabled={false}
@@ -554,7 +551,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       <View style={styles.titleRow}>
         <LargeTitle>{TODAY_COPY.title}</LargeTitle>
@@ -707,28 +704,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
             onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })}
           />
         ) : null}
-        <View>
-          <SectionHeading
-            title="Quick Actions"
-            icon="apps-outline"
-            info={
-              <InfoMark
-                label="this screen"
-                beginnerOnly
-                lines={[`Home base for ${leagueName}: your trades, this week's moves, your team and waiver suggestions, plus quick access to everything else.`]}
-              />
-            }
-          />
-          <DashboardQuickActions
-            leagueId={leagueId}
-            leagueName={leagueName}
-            navigation={navigation}
-            // Sleeper's current week off the matchup this screen already
-            // loads, bucketed by the same rule as the server's
-            // gm_plan.derive_season_phase (lib/seasonPhase.ts) — no dates.
-            inSeason={isInSeason(matchup?.week)}
-          />
-        </View>
         <LeagueStandingStrips leagueId={leagueId} onNavigate={navigate} />
       </DashboardMore>
 
@@ -748,75 +723,6 @@ const NOT_READY_MESSAGES: Record<string, string> = {
   not_a_member_of_league: "You don't appear to own a team in this league.",
   empty_roster: "This roster doesn't have any players yet.",
 };
-
-// Same icon/color per destination GmOrb's own menu already uses (Trade Hub
-// 'shuffle-outline'/premium, Players 'people-outline'/violet, Waivers
-// 'swap-horizontal-outline'/success, Draft Center 'albums-outline'/premium)
-// — IconCircle's own docstring is "a list of rows scans by color before it
-// scans by label," which only holds if the same destination always gets
-// the same color everywhere, not a fresh one invented per screen.
-//
-// Season-aware 4th slot (tap-depth audit #8): during the NFL regular season
-// and playoffs it's My Team (lineup / start-sit is the weekly job; shirt
-// icon + success green, same as the orb's My Team row) instead of Draft
-// Picks, which keeps its orb row and My Team's own draft link. Offseason
-// (or no current week known yet) keeps Draft Picks. Same 4 slots either way.
-function quickActions(
-  colors: ThemeColors,
-  inSeason: boolean,
-): Array<{
-  label: string;
-  route: 'Trades' | 'Players' | 'Waivers' | 'DraftCenter' | 'MyTeam' | 'Matchup' | 'News' | 'Teams' | 'GmPlan';
-  icon: React.ComponentProps<typeof IconCircle>['name'];
-  color: string;
-}> {
-  return [
-    { label: 'Trade Hub', route: 'Trades', icon: 'shuffle-outline', color: colors.accent },
-    { label: 'Players', route: 'Players', icon: 'people-outline', color: colors.violet },
-    { label: 'Waivers', route: 'Waivers', icon: 'swap-horizontal-outline', color: colors.success },
-    inSeason
-      ? { label: 'My Team', route: 'MyTeam', icon: 'shirt-outline', color: colors.success }
-      : { label: 'Draft Picks', route: 'DraftCenter', icon: 'albums-outline', color: colors.accent },
-    // Second row: the League Overview shortcuts (Matchup, News, Teams) now
-    // live here, plus the one GM Plan entry. Same icon/color per destination
-    // as GmOrb.
-    { label: 'Matchup', route: 'Matchup', icon: 'american-football-outline', color: colors.success },
-    { label: 'News', route: 'News', icon: 'newspaper-outline', color: colors.accent },
-    { label: 'League Rankings', route: 'Teams', icon: 'people-circle-outline', color: colors.violet },
-    { label: 'GM Plan', route: 'GmPlan', icon: 'map-outline', color: colors.accent },
-  ];
-}
-
-/** Navigation shortcuts to the app's other hubs — secondary context, not
- * the answer to "what should I do next," so it lives below the actionable
- * feed. Renders through the shared QuickActionsGrid component so any other
- * hub-style screen (League Detail) gets the exact same tile affordance
- * rather than a page-specific reimplementation. */
-function DashboardQuickActions({
-  leagueId,
-  leagueName,
-  navigation,
-  inSeason,
-}: {
-  leagueId: string;
-  leagueName: string;
-  navigation: DashboardNavigation;
-  inSeason: boolean;
-}) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const actions: QuickAction[] = quickActions(colors, inSeason).map((action) => ({
-    key: action.route,
-    label: action.label,
-    icon: action.icon,
-    color: action.color,
-    onPress: () =>
-      action.route === 'News'
-        ? navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })
-        : navigation.navigate(action.route, { leagueId, leagueName }),
-  }));
-  return <QuickActionsGrid actions={actions} style={styles.quickActionsGrid} />;
-}
 
 function DestinationButton({
   item,
@@ -1288,14 +1194,7 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.xl,
   },
   disclaimer: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.lg, lineHeight: 18, textAlign: 'center' },
-  // Dashboard's content container has no `gap` (everything else here relies
-  // on manual marginBottom), so the shared grid's own spacing is overridden
-  // here rather than the grid inventing an opinion about screen spacing —
-  // the wrapping `quickActionsSection` (below) now owns that spacing since
-  // the grid sits under its own SectionHeading in secondary context.
-  quickActionsGrid: { marginBottom: 0 },
   standingStrips: { gap: spacing.md, marginTop: spacing.md },
-  quickActionsSection: { marginTop: spacing.lg, marginBottom: spacing.md },
   // Shared "grouped surface" wrapper for the Needs Attention / Opportunities
   // tiers — one AnimatedCard containing several InsightRows with internal
   // dividers, per Magna Carta §12, instead of a full card per item.

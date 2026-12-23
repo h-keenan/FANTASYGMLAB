@@ -1,6 +1,8 @@
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { spacing } from '../theme';
+import { footerClearance } from './appFooter';
+import { useAppFooterOwnsOrb } from './appFooterChrome';
 
 // Single source of truth for GmOrb's footprint, shared with every scrollable
 // screen so their bottom padding can actually clear it. Duplicated here
@@ -36,5 +38,8 @@ export const ORB_SCRIM_BASE_HEIGHT = 112;
 export function useOrbClearance(extraBreathingRoom: number = spacing.xl): number {
   const insets = useSafeAreaInsets();
   const safeBottom = Math.max(insets.bottom, 0);
+  // The footer pill (orb inside) replaces the floating orb and its scrim: clear the pill stack only.
+  const footerOn = useAppFooterOwnsOrb();
+  if (footerOn) return footerClearance(safeBottom, extraBreathingRoom);
   return ORB_SCRIM_BASE_HEIGHT + safeBottom + extraBreathingRoom;
 }

@@ -37,6 +37,7 @@ import {
 import { useOrbClearance } from '../lib/orbLayout';
 import { queryKeys } from '../lib/queryKeys';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 const WINDOW_LABELS: Record<string, string> = { '24h': '24h', '7d': '7 days', '30d': '30 days', all: 'All' };
 
@@ -211,7 +212,7 @@ export default function FounderAnalyticsScreen() {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
         <AppText style={styles.muted}>
           {`Internal product usage${report ? ` for ${report.window_label.toLowerCase()}` : ''}. Visible only to founder accounts.`}
         </AppText>

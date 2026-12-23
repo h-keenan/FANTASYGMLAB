@@ -18,6 +18,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from '../components/ErrorState';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Community'>;
 
@@ -62,7 +63,7 @@ export default function CommunityScreen({ navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}

@@ -30,6 +30,7 @@ import TabIcon from '../components/TabIcon';
 import { useOrbClearance } from '../lib/orbLayout';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FirstLeagueGuide'>;
 
@@ -172,7 +173,7 @@ export default function FirstLeagueGuideScreen({ navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.xl, paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.xl, paddingBottom: orbClearance }]}>
         <AppText style={styles.eyebrow}>{GUIDE_COPY.eyebrow}</AppText>
         <AppText style={styles.title} accessibilityRole="header">{GUIDE_COPY.title}</AppText>
         <AppText style={styles.body}>{GUIDE_COPY.intro}</AppText>

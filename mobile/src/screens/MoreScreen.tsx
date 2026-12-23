@@ -66,6 +66,7 @@ import {
 import Icon from '../components/Icon';
 import ReportProblemSheet from '../components/ReportProblemSheet';
 import { REPORT_COPY } from '../lib/reportProblem';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -508,7 +509,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >

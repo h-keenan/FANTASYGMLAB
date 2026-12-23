@@ -54,6 +54,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { valueEdgeBandColor } from '../lib/valueBandColor';
 import ErrorState from '../components/ErrorState';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Prop-driven now (TradesScreen owns the single `Trades` route and hosts
 // this screen as one of its tabs) — leagueId/leagueName/navigation arrive as
@@ -593,7 +594,7 @@ export default function TradeFinderScreen({ leagueId, leagueName, navigation, pr
   return (
     <View style={styles.container}>
       <GridBackground />
-      <FlatList
+      <FlatList {...FOOTER_SCROLL}
         data={roster}
         keyExtractor={(item) => item.player_id}
         contentContainerStyle={[

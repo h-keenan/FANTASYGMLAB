@@ -50,6 +50,7 @@ import {
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { TERMS } from '../lib/terms';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FantasySim'>;
 
@@ -134,7 +135,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   const shell = (children: React.ReactNode) => (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         {children}
       </ScrollView>
     </View>

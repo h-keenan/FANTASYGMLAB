@@ -31,7 +31,7 @@ import { useIsRestoring, useQuery } from '@tanstack/react-query';
 import AnimatedCard from './AnimatedCard';
 import IconCircle from './IconCircle';
 import ToneBadge from './ToneBadge';
-import BrandMark from './BrandMark';
+import GmOrbDisc from './GmOrbDisc';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import { SheetModal, SheetScrollProvider, SheetScrollView, useSheetDismissGesture } from './SwipeDismissSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -58,8 +58,9 @@ import { ORB_SCRIM_BASE_HEIGHT, ORB_SIZE } from '../lib/orbLayout';
 const COACH_WIDTH = ORB_SIZE + 160;
 import { useOrbHorizontalFraction } from '../lib/orbPosition';
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
-import { OPEN_ORB_SEARCH_EVENT } from '../lib/orbEvents';
+import { OPEN_ORB_MENU_EVENT, OPEN_ORB_SEARCH_EVENT } from '../lib/orbEvents';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
+import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
 import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -443,7 +444,11 @@ export default function GmOrb() {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   // The Fantasy Sim game draws its own orb (SimGameOrb); this one keeps only its sheet (search) mounted.
-  const gameOwnsOrb = useSimGameOwnsOrb();
+  const simOwnsOrb = useSimGameOwnsOrb();
+  // On a phone the orb lives inside the footer pill (AppFooter.tsx): no floating orb or scrim, the pill opens this sheet.
+  // The floating orb (and its drag) remains where the footer does not draw: tablets.
+  const footerOwnsOrb = useAppFooterOwnsOrb();
+  const gameOwnsOrb = simOwnsOrb || footerOwnsOrb;
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -671,7 +676,11 @@ export default function GmOrb() {
       focusSearchOnOpen.current = true;
       openSheetRef.current();
     });
-    return () => subscription.remove();
+    const menuSubscription = DeviceEventEmitter.addListener(OPEN_ORB_MENU_EVENT, () => openSheetRef.current());
+    return () => {
+      subscription.remove();
+      menuSubscription.remove();
+    };
   }, []);
   useEffect(() => {
     if (visible && focusSearchOnOpen.current) {
@@ -699,10 +708,11 @@ export default function GmOrb() {
     AsyncStorage.setItem(ORB_COACHMARK_SEEN_KEY, '1').catch(() => {});
   };
   useEffect(() => {
-    if (!coachOpen) return;
+    // The coachmark points at the floating orb: it neither shows nor counts down while the orb is inside the footer.
+    if (!coachOpen || gameOwnsOrb) return;
     const timer = setTimeout(dismissCoach, 12000);
     return () => clearTimeout(timer);
-  }, [coachOpen]);
+  }, [coachOpen, gameOwnsOrb]);
 
   const openSheet = () => {
     if (coachOpen) dismissCoach();
@@ -802,24 +812,15 @@ export default function GmOrb() {
       <View style={[styles.orbWrap, { bottom: insets.bottom }]}>
         <GestureDetector gesture={dragGesture}>
           <Animated.View style={orbAnimatedStyle}>
-            <PressableScale
-              style={styles.orb}
+            <GmOrbDisc
+              size={ORB_SIZE}
               onPress={openSheet}
               accessibilityLabel="Open GM menu"
               accessibilityHint="Double tap to open the menu."
-              // ORB_SIZE (48) already meets both platforms' stated minimum
-              // touch target (44pt iOS, 48dp Android) with zero margin —
-              // hitSlop gives real headroom above the bare minimum rather
-              // than sitting exactly on the line.
+              // ORB_SIZE (48) already meets both platforms' stated minimum touch target with zero margin;
+              // hitSlop gives real headroom above the bare minimum rather than sitting exactly on the line.
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              {/* BrandMark is the transparent, theme-tinted FD mark, so the
-                  disc's own backgroundColor shows through around it. */}
-              <BrandMark width={28} height={19} />
-              {/* A logo is not a menu: the persistent menu cue (same glyph as the web PillOrb rim cue)
-                  replaces the old "GM" caption. */}
-              <Ionicons name="menu" size={13} color={colors.accent} style={styles.orbCue} />
-            </PressableScale>
+            />
             {coachOpen ? (
               <View pointerEvents="none" style={[styles.coach, { left: coachLeft }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <AppText style={styles.coachText}>{ORB_COACHMARK_TEXT}</AppText>
@@ -993,27 +994,6 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.caption,
     fontFamily: 'Courier',
     textAlign: 'center',
-  },
-  orb: {
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    borderRadius: ORB_SIZE / 2,
-    overflow: 'hidden',
-    borderWidth: 1.5,
-    borderColor: 'rgba(103,232,249,0.55)',
-    // `background`, not `surface` — the orb sits right where the screen's
-    // GridBackground wash ends (bottom of the screen), which is
-    // `background`'s own tone (true OLED black in dark mode). `surface` is
-    // one step lighter, and now that `background` is pure black (it used to
-    // equal `surface`), that one-step difference reads as a visibly grey
-    // disc against the black backdrop instead of blending into it.
-    backgroundColor: colors.background,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...shadows.orbGlow,
-  },
-  orbCue: {
-    marginTop: 1,
   },
   // One-time coachmark above the orb. Frosted like the rest of the orb's glass; centred on the orb, never taps.
   coach: {

@@ -108,6 +108,7 @@ import HelpLink from '../components/HelpLink';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import ErrorState from '../components/ErrorState';
 import { ESPN_SAVE_FAILURE_COPY } from '../lib/leaguePlatform';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -629,7 +630,7 @@ export default function HomeScreen({ navigation, route }: Props) {
     <View style={styles.container}>
       <GridBackground />
 
-      <FlatList
+      <FlatList {...FOOTER_SCROLL}
         ref={listRef}
         onEndReached={() => standingRef.current?.unlock()}
         onEndReachedThreshold={1.5}
@@ -1000,7 +1001,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                     legitimately appear here twice (once per season). A flat
                     list made it easy to tap the wrong year's row. Grouped
                     by season, current season first, under a visible header. */}
-                <SectionList
+                <SectionList {...FOOTER_SCROLL}
                   sections={groupLeagueOptionsBySeason(addOptions)}
                   keyExtractor={(item) => item.league_id}
                   style={styles.addOptionsList}
