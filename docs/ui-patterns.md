@@ -34,6 +34,20 @@ Ground rules for every pattern here:
 
 `web-next/src/lib/designTokens.ts` (byte-identical twin in `mobile/src/lib`) is the source of truth for the 4-pt spacing scale, corner radii and type sizes; durations and easings are `lib/motion.ts` (`MOTION_MS`, `EASE`). Web mirrors them in `globals.css`, the app in `theme.ts`. `scripts/check_design_tokens.mjs` fails on drift between the three and only WARNS (prints a baseline) on off-scale literals: spacing off the 4-pt grid, radii off 10/14/20/pill, durations not in `MOTION_MS`. Button has five variants (`primary`, `secondary`, `ghost`, `danger`, `premium`) with `accent` (cyan outline on secondary) and `outline` (outlined danger / premium) modifiers.
 
+## UI kit (foundations, 2026-12-23): new screens use these
+
+Apple-style cleanup, PR 1. Web `web-next/src/components/ui/kit.ts` and app `mobile/src/components/kit.ts` export the same names from one place. **New screens and new modules are built from these primitives; do not add a per-feature card, row, chip or tab control.** Existing screens migrate one at a time in later PRs, not in bulk.
+
+| Primitive | Web | App | Notes |
+| --- | --- | --- | --- |
+| `Surface` | `ui/Surface` | `GlassCard` | glass fill, radius 20; `variant` (`default`, `primary` = the one glow module), `padding` (`none`, `sm`, `md`, `lg`), `onPress` (one 44 button). The app's legacy `compact` / `primary` / `radius` props still work. |
+| `ListRow` | `ui/ListRow` | `ListRow` | avatar slot, title, subtitle, value (+ label) or a trailing chip, chevron, 44 min height, hairline divider. Put a list's rows in ONE `Surface padding="none"`. Player rows keep `PlayerRow` / `PlayerListRow`; `ListRow` is for everything else. `valueTone="money"` is the one green. |
+| `Chip` | `ui/Chip` | `Chip` | filter chip, 44 target, selected (`aria-pressed`), disabled, focus ring. |
+| `SegmentedControl` | `ui/SegmentedControl` | `SegmentedControl` | THE preferred tab control for two to four options. `Tabs` (lazy panels) and `PillRow` / `SegmentedTabBar` (long scrolling strips) stay for their own jobs; the kit re-exports `SegmentedControl` and `Tabs`. |
+| `Button` | `Button` | `Button` | unchanged; five variants. `danger` is untouched pending an owner decision. |
+
+Tokens: two font weights, `--font-weight-semibold` (600) and `--font-weight-bold` (700) on web, `fontWeights.semibold|bold` (`theme.ts`) in the app, both mirrored by `FONT_WEIGHT` in `lib/designTokens.ts` (the check fails on drift). The type floor is 12 (`TYPE_FLOOR`, equal to `caption`); new text is never smaller. Existing 600/700/800/900 literals and the remaining 9-11px sizes are migrated per screen. `scripts/check_design_tokens.mjs` also WARNS (never fails) when the count of off-scale motion durations rises above `MOTION_BASELINE`: use `var(--motion-*)` / `MOTION_MS`.
+
 ## Type scale (one ramp, web + app, design plan step 4, 2026-12-03)
 
 ONE semantic ramp. Web reads `--text-*` in `globals.css` (`@theme static`, which also generates the Tailwind utilities); the app reads `TYPE_RAMP` / `FS` in `mobile/src/theme.ts`. The two are identical and `scripts/check_type_scale.mjs` fails on drift. **12 is the floor everywhere.**

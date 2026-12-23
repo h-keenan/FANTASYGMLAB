@@ -239,6 +239,9 @@
   --font-size-caption: var(--text-caption);
   --font-size-badge: var(--text-caption);
   --font-size-numeric: var(--text-title);
+  /* THE two weights for new code (lib/designTokens.ts FONT_WEIGHT; check_design_tokens fails on drift). The legacy weights below stay for existing call sites. */
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
   --font-weight-body: 500;
   --font-weight-metadata: 650;
   --font-weight-button: 750;

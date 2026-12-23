@@ -52,4 +52,37 @@ export const PRIMITIVE_TEST_IDS = {
   segmented: "segmented-control",
   largeTitle: "large-title",
   sectionTitle: "section-title",
+  surface: "surface",
+  listRow: "list-row",
+  chip: "chip",
 } as const;
+
+/** Minimum touch target in px for every tappable kit primitive (Chip, a tappable ListRow, Button). Web `--touch-target-min`. */
+export const KIT_MIN_TARGET = 44;
+
+export type SurfaceVariant = "default" | "primary";
+export type SurfacePadding = "none" | "sm" | "md" | "lg";
+
+/** Surface padding in px (spacing scale: none 0, sm 8, md 12, lg 16). `md` is the default on both platforms. */
+export const SURFACE_PADDING: Record<SurfacePadding, number> = { none: 0, sm: 8, md: 12, lg: 16 };
+
+/** Unknown variant or padding falls back to the default instead of rendering a broken surface. */
+export function normalizeSurfaceVariant(variant: string | null | undefined): SurfaceVariant {
+  return variant === "primary" ? "primary" : "default";
+}
+export function normalizeSurfacePadding(padding: string | null | undefined): SurfacePadding {
+  return padding === "none" || padding === "sm" || padding === "lg" ? padding : "md";
+}
+
+/** True when row `index` of `count` draws a divider below it: every row but the last. */
+export function listRowDivider(index: number, count: number): boolean {
+  return count > 1 && index >= 0 && index < count - 1;
+}
+
+/** One spoken label for a tappable row: "J. Chase, WR, CIN, 91 OVR". Empty parts are skipped. */
+export function listRowSpoken(parts: ReadonlyArray<string | null | undefined>): string {
+  return parts
+    .map((part) => (part ?? "").trim())
+    .filter(Boolean)
+    .join(", ");
+}

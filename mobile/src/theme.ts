@@ -623,6 +623,15 @@ export const TYPE_RAMP = {
   display: { size: 34, lineHeight: 40 },
   hero: { size: 44, lineHeight: 48 },
 } as const;
+/**
+ * The two font weights for new code (twin of web --font-weight-semibold / --font-weight-bold and lib/designTokens.ts
+ * FONT_WEIGHT; scripts/check_design_tokens.mjs fails on drift). Existing 600/700/800/900 literals are migrated per screen.
+ */
+export const fontWeights = {
+  semibold: '600',
+  bold: '700',
+} as const;
+
 export const FS = {
   caption: TYPE_RAMP.caption.size,
   label: TYPE_RAMP.label.size,

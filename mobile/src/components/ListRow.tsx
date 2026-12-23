@@ -1,0 +1,118 @@
+import React, { useMemo, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+
+import AppText from './AppText';
+import Icon from './Icon';
+import PressableScale from './PressableScale';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { KIT_MIN_TARGET, listRowSpoken, PRIMITIVE_TEST_IDS } from '../lib/uiPrimitives';
+import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
+
+/**
+ * THE list row (kit foundation; twin of web-next/src/components/ui/ListRow.tsx, same props). Avatar slot, title, subtitle, a
+ * trailing value (with a small label under it) or any trailing node such as a Tag or InjuryChip, an optional chevron, 44pt
+ * minimum height, and a hairline divider.
+ *
+ * Usage: put the rows of one list inside ONE `<GlassCard padding="none">` and pass `divider={listRowDivider(i, rows.length)}`
+ * (from lib/uiPrimitives) so the last row has none. Give a row `onPress` to make it tappable; a tappable row shows the
+ * chevron unless `chevron={false}`. `valueTone="money"` is the one green (bids, salary, FAAB). Player rows keep using
+ * `PlayerListRow`, which carries the player anatomy; ListRow is for everything else and takes a player avatar through
+ * `avatar` when a list only needs a face.
+ */
+export interface ListRowProps {
+  /** Crest, avatar or icon (40pt box). Decorative: the title names the row. */
+  avatar?: ReactNode;
+  title: string;
+  subtitle?: string;
+  /** Trailing value ("91", "$9"). Ignored when `trailing` is given. */
+  value?: string;
+  /** Small caption under the value ("OVR", "bid"). */
+  valueLabel?: string;
+  valueTone?: 'default' | 'money';
+  /** Replaces the value: a chip, tag or any short node. */
+  trailing?: ReactNode;
+  chevron?: boolean;
+  onPress?: () => void;
+  /** Hairline below the row. Default true. */
+  divider?: boolean;
+  /** One spoken label for the whole tappable row. Defaults to title, subtitle, value. */
+  accessibilityLabel?: string;
+  testID?: string;
+}
+
+export default function ListRow({
+  avatar,
+  title,
+  subtitle,
+  value,
+  valueLabel,
+  valueTone = 'default',
+  trailing,
+  chevron,
+  onPress,
+  divider = true,
+  accessibilityLabel,
+  testID = PRIMITIVE_TEST_IDS.listRow,
+}: ListRowProps) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const showChevron = chevron ?? Boolean(onPress);
+  const body = (
+    <>
+      {avatar ? (
+        <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {avatar}
+        </View>
+      ) : null}
+      <View style={styles.main}>
+        <AppText style={styles.title}>{title}</AppText>
+        {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
+      </View>
+      {trailing || value ? (
+        <View style={styles.trailing}>
+          {trailing ?? (
+            <>
+              <AppText style={[styles.value, valueTone === 'money' && styles.money]}>{value}</AppText>
+              {valueLabel ? <AppText style={styles.valueLabel}>{valueLabel}</AppText> : null}
+            </>
+          )}
+        </View>
+      ) : null}
+      {showChevron ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
+    </>
+  );
+  const rowStyle = [styles.row, divider && styles.divider];
+  if (onPress) {
+    return (
+      <PressableScale
+        testID={testID}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={accessibilityLabel ?? listRowSpoken([title, subtitle, value, valueLabel])}
+        style={rowStyle}
+      >
+        {body}
+      </PressableScale>
+    );
+  }
+  return (
+    <View testID={testID} style={rowStyle}>
+      {body}
+    </View>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    row: { minHeight: KIT_MIN_TARGET, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.lg },
+    divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    avatar: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    main: { flex: 1, minWidth: 0 },
+    title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
+    subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
+    trailing: { alignItems: 'flex-end' },
+    value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },
+    money: { color: colors.success },
+    valueLabel: { fontSize: FS.caption, color: colors.textSecondary },
+  });
+}
