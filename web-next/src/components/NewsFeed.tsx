@@ -1,5 +1,6 @@
 import { HeroCard } from "@/components/ui/HeroCard";
 import { PhotoRow, type PhotoRowPlayer } from "@/components/ui/PhotoRow";
+import { Surface } from "@/components/ui/kit";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { NEWS_COPY, type NewsFeedView, type NewsStoryPlayer, type NewsStoryView } from "@/lib/newsFeedView";
@@ -52,7 +53,7 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <section key={section.label} className="flex flex-col gap-2" data-testid="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <div className="enter-list glass-surface px-3">
+          <Surface padding="none" className="enter-list px-3" testId="news-section-surface">
             {section.stories.map((story, index) => {
               const tags = [...story.tags, ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: "accent" as const }] : [])];
               return (
@@ -71,7 +72,7 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
                 />
               );
             })}
-          </div>
+          </Surface>
         </section>
       ))}
     </div>
