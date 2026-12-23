@@ -534,7 +534,7 @@ this is still the actual box before relying on the exact numbers below; an
 older "4-core/8-thread" figure was used for the original single-worker
 sizing and is now stale):
 `web`: 4GB RAM / 2 CPUs; `mobile-api`: 7GB RAM / 4 CPUs (see below for why
-this grew); `redis`: 256MB / 0.25 CPUs; `stripe-webhook`/
+this grew); `redis`: 1.5GB / 0.5 CPUs (was 256MB / 0.25 until 2026-12-23, when it was found full and evicting); `stripe-webhook`/
 `revenuecat-webhook`: 512MB / 0.5 CPUs each; `caddy`: 256MB / 0.5 CPUs —
 leaving real headroom (~3.5GB RAM, ~4.25 logical threads) for the host and
 Docker itself. On Render, one service leaking memory or pegging CPU
@@ -573,7 +573,7 @@ and holds its own copy of that in memory — this is why `mobile-api`'s
 `mem_limit` grew substantially (not just to cover Redis-related changes)
 when `--workers` went from 1 to 4.
 
-**Redis itself** (`redis:7-alpine`, `--maxmemory 200mb --maxmemory-policy
+**Redis itself** (`redis:7-alpine`, `--maxmemory 1gb --maxmemory-policy
 allkeys-lru`) is a simple, disposable state store here, not a database: no
 persistence volume is configured on purpose, since every single thing
 cached in it (rate-limit counters, the three ~30s-TTL single-flight cache
