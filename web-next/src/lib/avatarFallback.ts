@@ -22,6 +22,8 @@ export interface AvatarFallbackInput {
   label?: string | null;
   position?: string | null;
   team?: string | null;
+  /** Share cards and other exported images: never draw a real photo or team logo, only the monogram. */
+  monogramOnly?: boolean;
 }
 
 /** Sleeper's real player ids are numeric. Sample / generated players use made-up ids ("s1", "w1") that can only 404 on the CDN. */
@@ -63,6 +65,10 @@ export function teamLogoUrl(team: string | null | undefined): string | null {
 /** Every source this player can try, best first. Always ends with the monogram. */
 export function avatarChain(input: AvatarFallbackInput): AvatarSource[] {
   const chain: AvatarSource[] = [];
+  if (input.monogramOnly) {
+    chain.push({ kind: "monogram", key: "monogram", label: avatarMonogram(input), position: input.position ?? null });
+    return chain;
+  }
   const id = input.playerId?.trim() || null;
   const defense = isDefensePosition(input.position);
   // A defense's Sleeper id is its team code, which has no headshot, so it goes straight to the logo.

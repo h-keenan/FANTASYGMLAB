@@ -22,7 +22,6 @@ from typing import Any, Mapping, MutableMapping, Sequence
 from modules import brand_identity
 from modules import canonical_recommendation_narrative as narrative_mod
 from modules import experimental_graduation
-from modules import player_images
 
 
 EXPERIMENT_ENV_KEY = "DYNASTYGM_EXPERIMENTAL_SHARE_CARDS"
@@ -801,15 +800,10 @@ def cleanup_temp_files(*, max_age_seconds: float = CACHE_TTL_SECONDS) -> None:
 
 
 def fetch_portrait_bytes(player_id: str, *, timeout: float = 2.5) -> bytes | None:
-    """Best-effort headshot bytes; never blocks sharing on failure."""
+    """Share cards never embed real NFL player photos (image-rights policy).
 
-    clean = _safe_text(player_id)
-    if not clean:
-        return None
-    try:
-        buffer = player_images.fetch_player_headshot_bytes(clean)
-        if buffer is None:
-            return None
-        return buffer.getvalue()
-    except Exception:
-        return None
+    Always returns None so the renderer draws its neutral placeholder. Photos
+    stay hotlinked in-app only and are never fetched or copied server-side.
+    """
+
+    return None

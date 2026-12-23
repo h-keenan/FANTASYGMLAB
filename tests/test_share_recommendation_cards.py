@@ -618,3 +618,10 @@ def test_analyzer_multi_asset_share_partner_edge_is_named_unambiguously():
     assert int(card.acquire_total) - int(card.send_total) == verdict.value_delta
     assert "Balance:" not in card.edge_summary
     assert not card.edge_summary.startswith("+")
+
+
+def test_share_cards_never_fetch_player_headshots():
+    # Image-rights policy: no real NFL photos are downloaded into generated share images.
+    with patch("modules.player_images.fetch_player_headshot_bytes") as fetch:
+        assert share.fetch_portrait_bytes("4046") is None
+    fetch.assert_not_called()

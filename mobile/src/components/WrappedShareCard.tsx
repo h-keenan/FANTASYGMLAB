@@ -20,7 +20,7 @@ export default function WrappedShareCard({ model, shareRef }: { model: WrappedSh
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
             {model.players.slice(0, 2).map((p) => (
               <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                <PlayerAvatar playerId={p.headshot_id} name={p.name} position={p.pos} team={p.team} size={32} />
+                <PlayerAvatar playerId={p.headshot_id} name={p.name} position={p.pos} team={p.team} size={32} monogramOnly />
                 <AppText style={{ color: '#f7f8fa', fontWeight: '800', fontSize: 13 }}>{wrappedShortName(p.name)}</AppText>
               </View>
             ))}

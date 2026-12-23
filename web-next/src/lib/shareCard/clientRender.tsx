@@ -166,15 +166,12 @@ export async function renderAnalyzerCardSvg(
   });
   // Privacy mode masks names on screen, so real photos/avatars stay off the card too.
   const fetchImage = options.fetchImage ?? (isPrivacyMode() ? async () => null : fetchImageDataUri);
-  const playerIds = [...params.sendAssets, ...params.receiveAssets]
-    .filter((asset) => asset.asset_type !== "pick" && asset.player_id)
-    .map((asset) => asset.player_id as string);
-  const [partnerAvatar, myAvatar, ...shots] = await Promise.all([
+  // Player photos are never embedded in a share image: the card draws initials on the position colour.
+  const [partnerAvatar, myAvatar] = await Promise.all([
     fetchImage(idea.partner_team_avatar_url),
     fetchImage(params.myAvatarUrl),
-    ...playerIds.map((id) => fetchImage(`https://sleepercdn.com/content/nfl/players/thumb/${encodeURIComponent(id)}.jpg`)),
   ]);
-  const headshots = Object.fromEntries(playerIds.map((id, index) => [id, shots[index]]));
+  const headshots: Record<string, string | null> = {};
 
   const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
   const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
@@ -297,11 +294,7 @@ export async function renderSeasonReviewCardSvg(
 ): Promise<string> {
   const satori = await loadSatori(assets.yoga);
   const { width, height } = SEASON_REVIEW_SIZES[options.size ?? "feed"];
-  // Privacy mode masks names on screen, so real photos stay off the card too.
-  const fetchImage = options.fetchImage ?? (isPrivacyMode() ? async () => null : fetchImageDataUri);
-  const ids = Array.from(new Set(model.highlights.map((h) => h.player?.headshotId).filter((id): id is string => Boolean(id))));
-  const shots = await Promise.all(ids.map((id) => fetchImage(`https://sleepercdn.com/content/nfl/players/thumb/${encodeURIComponent(id)}.jpg`)));
-  const headshots = Object.fromEntries(ids.map((id, index) => [id, shots[index]]));
+  const headshots: Record<string, string | null> = {}; // no real photos in share images
   const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
   const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
   return satori(<SeasonReviewShareCard model={model} brand={brand} width={width} height={height} images={{ headshots }} />, { width, height, fonts: assets.fonts });
@@ -314,15 +307,12 @@ export async function renderSeasonReviewCardBlob(model: ReviewShareModel, size: 
   return svgToPngBlob(svg, width, height);
 }
 
-/** One Season Wrapped card: player photos (Sleeper CDN only) are embedded, a failed one draws initials. */
+/** One Season Wrapped card: players draw initials on the position colour; no real photos are embedded. */
 export async function renderWrappedCardBlob(model: WrappedShareModel): Promise<Blob> {
   const assets = await loadBrowserAssets();
   const satori = await loadSatori(assets.yoga);
   const { width, height } = STORY_SIZE;
-  const fetchImage = isPrivacyMode() ? async () => null : fetchImageDataUri;
-  const ids = Array.from(new Set(model.players.map((p) => p.headshot_id).filter((id): id is string => Boolean(id))));
-  const shots = await Promise.all(ids.map((id) => fetchImage(`https://sleepercdn.com/content/nfl/players/thumb/${encodeURIComponent(id)}.jpg`)));
-  const headshots = Object.fromEntries(ids.map((id, index) => [id, shots[index]]));
+  const headshots: Record<string, string | null> = {}; // no real photos in share images
   const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
   const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
   const svg = await satori(<WrappedShareCard model={model} brand={brand} width={width} height={height} images={{ headshots }} />, { width, height, fonts: assets.fonts });

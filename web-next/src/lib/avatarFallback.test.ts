@@ -17,6 +17,11 @@ describe("avatar fallback chain", () => {
     expect(pickAvatarSource(input, [first.key]).kind).toBe("monogram");
   });
 
+  it("monogramOnly (share cards): no headshot or team logo, ever", () => {
+    expect(avatarChain({ playerId: "4046", name: "Patrick Mahomes", position: "QB", monogramOnly: true }).map((s) => s.kind)).toEqual(["monogram"]);
+    expect(avatarChain({ playerId: "SF", name: "49ers D/ST", position: "DEF", team: "SF", monogramOnly: true }).map((s) => s.kind)).toEqual(["monogram"]);
+  });
+
   it("made-up sim player (no id): monogram straight away", () => {
     expect(pickAvatarSource({ playerId: null, name: "Ranked Player 0", position: "WR" }, [])).toMatchObject({ kind: "monogram", label: "R0", position: "WR" });
   });
