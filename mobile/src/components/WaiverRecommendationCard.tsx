@@ -1,12 +1,12 @@
 import React, { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
-import Icon from './Icon';
 
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
-import { WAIVER_COPY, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverWhyText } from '../lib/waiverHeroView';
+import { WAIVER_COPY, WAIVER_ROW_COPY, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverRowSub, waiverSheetTitle, waiverWhyText } from '../lib/waiverHeroView';
+import ListRow from './ListRow';
+import { Sheet } from './Sheet';
 import Button from './Button';
 import CompactModule from './CompactModule';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
@@ -17,17 +17,15 @@ import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import MeterRow, { confidenceLevelFor } from './ConfidenceMeter';
 import FAABGuidance from './FAABGuidance';
 import OverallRatingBadge from './OverallRatingBadge';
-import PlayerIdentityRow from './PlayerIdentityRow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { WaiverPriorityAdd } from '../lib/api';
 import { SuggestedDrop, SuggestedDropPair } from './SuggestedDrop';
-import { acquisitionView, waiverReasonChips, waiverReasonLine } from '../lib/waiverChips';
+import { acquisitionView, waiverReasonChips } from '../lib/waiverChips';
 import { faabDisplayText } from '../lib/faabDisplay';
 import PositionBadge from './PositionBadge';
 import { injuryTone } from '../lib/injuryDisplay';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import Money from './Money';
-import { Collapse } from './Presence';
 import { toneColor } from '../lib/verdictToneTheme';
 import { SurfaceChipRow } from './SurfaceChips';
 import { faabConfidenceHint, waiverContextChips } from '../lib/computedSurface';
@@ -225,29 +223,9 @@ export default function WaiverRecommendationCard({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const injury = waiverInjuryDisplay(player.injury_status);
   const contextLine = player.injury_replacement_fit ? player.injury_replacement_note : waiverOpponentContext(player);
-  const contextLineColor = player.injury_replacement_fit ? undefined : waiverOpponentContextColor(player, colors);
   const isPrimary = variant === 'primary';
   const heroBid = faabDisplayText(player.faab, player.acquisition);
   const heroWhy = waiverWhyText(player);
-
-  const identity = (
-    <PlayerIdentityRow
-      playerId={player.player_id}
-      name={player.name}
-      position={player.position}
-      team={player.team}
-      tier={player.tier}
-      injuryLabel={injury.label}
-      injuryTone={injury.tone}
-      ruledOut={injury.ruledOut}
-      contextLine={contextLine}
-      contextLineColor={contextLineColor}
-      trendingAddLabel={waiverTrendingAddLabel(player)}
-      slot={rank != null ? String(rank) : undefined}
-      nonInteractive="The identity sits inside the card or row press target that already opens or expands the recommendation"
-      showDivider={false}
-    />
-  );
 
   const acquisition = acquisitionView(player);
   const addNow = acquisition.addNow && addNowUrl ? addNowUrl : null;
@@ -361,61 +339,46 @@ export default function WaiverRecommendationCard({
 
   const { isBid, primary, secondary } = faabDisplayText(player.faab, player.acquisition);
   const chips = waiverReasonChips(player, 6);
-  const reasonLine = waiverReasonLine(player);
   const flag = player.usage_flag;
   const ownDrop = player.drop_suggestion?.drop ?? null;
   const pill = (key: string, label: string, tint: string, icon: 'flash' | 'trending-up' | 'trending-down') => (
     <View key={key} style={[chipStyles.chip, compactChip.chip, { backgroundColor: `${tint}1F` }]} testID="waiver-reason">
-      <Ionicons name={icon} size={10} color={tint} />
+      <Ionicons name={icon} size={12} color={tint} />
       <AppText style={[chipStyles.text, { color: tint }]}>
         {label}
       </AppText>
     </View>
   );
-  // Row anatomy (module templates): name/position/team + ONE compact bid at the right; reasons as one line of icon pills;
-  // the row itself expands (no chevron). The value, ring, bid context, why and roster move live in the expanded body.
+  const name = abbreviatePlayerName(player.name) || 'Unknown player';
+  // Row anatomy (kit ListRow, twin of web RecommendedRow): avatar, "J. Surname", position and team, the suggested bid in money
+  // green. The whole row opens the Sheet with the value, bid context, why, usage, the cut and the actions. One primary action there.
   return (
     <View style={[styles.compactRow, showDivider && styles.compactDivider]} testID="waiver-rec-row">
-      <PressableScale
-        style={styles.compactPress}
+      <ListRow
+        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="row" />}
+        title={name}
+        subtitle={waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine })}
+        value={primary}
+        valueLabel={isBid ? WAIVER_ROW_COPY.suggested : undefined}
+        valueTone={isBid ? 'money' : 'default'}
         onPress={onToggle ?? onPress}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        accessibilityLabel={`${player.name ?? 'Player'}, bid ${primary} ${secondary}, ${open ? 'hide' : 'show'} details`}
+        divider={false}
+        accessibilityLabel={`${player.name ?? 'Player'}, bid ${primary} ${secondary}, show details`}
+        testID="waiver-rec-toggle"
+      />
+      <Sheet
+        open={open}
+        onClose={onToggle ?? onPress}
+        title={waiverSheetTitle(name)}
+        description={WAIVER_ROW_COPY.sheetDescription}
+        footer={
+          <View style={styles.sheetFooter}>
+            {addNow ? <Button label={WAIVER_ROW_COPY.addNow} onPress={() => void Linking.openURL(addNow)} /> : null}
+            <Button label={WAIVER_ROW_COPY.playerDetails} variant={addNow ? 'ghost' : 'primary'} onPress={onPress} />
+          </View>
+        }
       >
-        <View style={styles.compactTop}>
-          <View style={styles.compactIdentity}>{identity}</View>
-          <View style={styles.bidChip}>
-            <Money all={isBid} style={[styles.compactBid, !isBid && { color: colors.textSecondary }]} numberOfLines={1} testID="waiver-bid">
-              {primary}
-            </Money>
-          </View>
-        </View>
-        {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
-        {reasonLine.line || contextChips.length > 0 ? (
-          <View style={chipStyles.row}>
-            {reasonLine.line
-              ? flag && reasonLine.line === flag.label
-                ? pill('line', reasonLine.line, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down')
-                : pill('line', reasonLine.line, colors.accent, 'flash')
-              : null}
-            {reasonLine.line && reasonLine.more > 0 ? <AppText style={styles.moreText}>{`+${reasonLine.more} more`}</AppText> : null}
-            <SurfaceChipRow chips={contextChips} inline />
-          </View>
-        ) : null}
-      </PressableScale>
-      <Collapse open={open}>
         <View style={styles.compactDetails} testID="waiver-rec-details">
-          <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />
-          {confidenceHint ? (
-            <AppText style={styles.faabWhy} testID="faab-low-confidence">
-              {confidenceHint}
-            </AppText>
-          ) : null}
-          <View style={chipStyles.row}>
-            {chips.map((chip) => pill(`d-${chip}`, chip, colors.accent, 'flash'))}
-            {flag ? pill('d-flag', flag.label, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down') : null}
-          </View>
           <View style={styles.compactMetaRow}>
             <View style={styles.scoreBlock}>
               <AppText style={styles.scoreLabel}>VALUE</AppText>
@@ -426,6 +389,17 @@ export default function WaiverRecommendationCard({
             <View style={styles.compactSpacer}>
               <FAABGuidance faab={player.faab} acquisition={player.acquisition} size="compact" />
             </View>
+          </View>
+          {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
+          <SurfaceChipRow chips={contextChips} max={contextChips.length} testID="waiver-context-chips" />
+          {confidenceHint ? (
+            <AppText style={styles.faabWhy} testID="faab-low-confidence">
+              {confidenceHint}
+            </AppText>
+          ) : null}
+          <View style={chipStyles.row}>
+            {chips.map((chip) => pill(`d-${chip}`, chip, colors.accent, 'flash'))}
+            {flag ? pill('d-flag', flag.label, flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative'), flag.tone === 'positive' ? 'trending-up' : 'trending-down') : null}
           </View>
           {player.recommendation_reason ? (
             <AppText style={styles.faabWhy} testID="waiver-fit-reason">
@@ -447,18 +421,8 @@ export default function WaiverRecommendationCard({
             </AppText>
           ) : null}
           {player.drop_suggestion && !(sharedDropId != null && ownDrop?.player_id === sharedDropId) ? <SuggestedDrop suggestion={player.drop_suggestion} bare /> : null}
-          {addNowButton}
-          <PressableScale
-            style={styles.detailsButton}
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityLabel={`View details for ${player.name ?? 'player'}`}
-          >
-            <AppText style={styles.detailsButtonText}>Player details</AppText>
-            <Icon name="arrow-right" size="sm" color={colors.accent} />
-          </PressableScale>
         </View>
-      </Collapse>
+      </Sheet>
     </View>
   );
 }
@@ -480,17 +444,6 @@ function createStyles(colors: ThemeColors) {
     },
     confidenceRow: { marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     confidenceMeter: { flex: 1, minWidth: 0 },
-    detailsButton: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      minHeight: 36,
-      paddingHorizontal: spacing.md,
-      borderRadius: radii.md,
-      borderWidth: 1,
-      borderColor: colors.accent,
-    },
-    detailsButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     heroWhy: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     faabWhy: { marginTop: spacing.sm, fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     scoreBlock: { alignItems: 'flex-start', gap: 1 },
@@ -520,10 +473,7 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.md,
       backgroundColor: colors.backgroundElevated,
     },
-    compactTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    compactBid: { fontSize: FS.bodySm, fontWeight: '800' },
-    bidChip: { borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-    moreText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
+    sheetFooter: { gap: spacing.sm },
     compactDetails: { gap: spacing.sm, paddingBottom: spacing.sm },
     compactSpacer: { flex: 1, alignItems: 'flex-end' },
     compactDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },

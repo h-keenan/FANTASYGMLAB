@@ -399,7 +399,7 @@ export function SuggestedDrop({ suggestion, compact = false, bare = false }: { s
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-xs font-extrabold uppercase"
+          className="text-xs font-bold uppercase"
           style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}
         >
           Roster move
@@ -567,7 +567,7 @@ export function RosterOverflowNote({ overflow, compact = false }: { overflow: Ro
       style={{ border: "var(--border-width-default) solid var(--color-warning)" }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-bold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Roster full
         </span>
         <ToneBadge label={`${overflow.active_after}/${overflow.active_limit}`} color="var(--color-warning)" />

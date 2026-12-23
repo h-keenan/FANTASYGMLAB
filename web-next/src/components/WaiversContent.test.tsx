@@ -264,10 +264,9 @@ describe("WaiversContent", () => {
 
     // The row is one tap target with no chevron; expanding reveals value, why and its own roster move.
     const rows = screen.getAllByTestId("waiver-rec-row");
-    expect(rows[0]).not.toHaveTextContent("›");
-    expect(within(rows[0]).queryByTestId("waiver-rec-details")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("waiver-rec-details")).not.toBeInTheDocument();
     fireEvent.click(within(rows[0]).getByRole("button", { name: /show details/ }));
-    const details = within(rows[0]).getByTestId("waiver-rec-details");
+    const details = screen.getByTestId("waiver-rec-details");
     expect(details).toHaveTextContent("Value");
     // The group's cut is said once above the list; the expanded row does not repeat it.
     expect(within(details).queryByTestId("suggested-drop-compact")).not.toBeInTheDocument();
@@ -286,8 +285,10 @@ describe("WaiversContent", () => {
     };
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={data} />);
     const rows = screen.getAllByTestId("waiver-rec-row");
-    expect(within(rows[0]).getByTestId("add-drop-pair")).toHaveTextContent("Dead Weight");
-    expect(within(rows[2]).getByTestId("add-drop-pair")).toHaveTextContent("Drop Other Cut");
+    fireEvent.click(within(rows[0]).getByTestId("waiver-rec-toggle"));
+    expect(within(screen.getByRole("dialog")).getByTestId("add-drop-pair")).toHaveTextContent("Dead Weight");
+    fireEvent.click(within(rows[2]).getByTestId("waiver-rec-toggle"));
+    expect(within(screen.getAllByRole("dialog").at(-1)!).getByTestId("add-drop-pair")).toHaveTextContent("Drop Other Cut");
   });
 
   it("lists the same cut the cards name, with the adds it is the cut for", () => {
@@ -549,15 +550,61 @@ describe("WaiversContent", () => {
     const { unmount } = renderOpen(<WaiversContent leagueName="IDP" data={{ ...BASE_RESPONSE, idp_players: idp }} />);
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
     expect(screen.queryByText("Free Edge")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
-    fireEvent.click(screen.getByRole("radio", { name: "DL" }));
-    fireEvent.click(screen.getByRole("button", { name: /^(Apply|Show \d+ results?)$/ }));
+    fireEvent.click(screen.getByRole("button", { name: "DL" }));
     expect(screen.getByText("Free Edge")).toBeInTheDocument();
     unmount();
 
     renderOpen(<WaiversContent leagueName="Std" data={BASE_RESPONSE} />);
     fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
-    expect(screen.queryByRole("option", { name: "DL" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "DL" })).not.toBeInTheDocument();
+  });
+
+  it("filters Explore with the shared 44px position Chip row (Any selected by default) and keeps search", () => {
+    renderOpen(<WaiversContent leagueName="L" data={BASE_RESPONSE} />);
+    fireEvent.click(screen.getByRole("tab", { name: "Explore" }));
+    const group = screen.getByRole("group", { name: "Position" });
+    const chips = within(group).getAllByTestId("waiver-position-chip");
+    expect(chips.map((c) => c.textContent)).toEqual(["Any", "QB", "RB", "WR", "TE", "K"]);
+    expect(within(group).getByRole("button", { name: "Any" })).toHaveAttribute("aria-pressed", "true");
+    for (const chip of chips) expect(chip).toHaveClass("kit-chip");
+    fireEvent.click(within(group).getByRole("button", { name: "RB" }));
+    expect(within(group).getByRole("button", { name: "RB" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByPlaceholderText("Search free agents")).toBeInTheDocument();
+  });
+});
+
+describe("WaiversContent row sheet", () => {
+  const rows = () => [priorityAdd({ name: "Top Add" }), priorityAdd({ player_id: "p2", name: "Second Add", drop_suggestion: DROP_SUGGESTION })];
+
+  it("shows each row as one kit ListRow with a short name, the green suggested bid and no card nested inside it", () => {
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows() }} />);
+    const row = screen.getByTestId("waiver-rec-row");
+    const toggle = within(row).getByTestId("waiver-rec-toggle");
+    expect(toggle).toHaveClass("kit-row");
+    expect(toggle).toHaveTextContent("S. Add");
+    expect(toggle).toHaveTextContent("suggested");
+    expect(row.querySelector('.kit-row-value[data-tone="money"]')).not.toBeNull();
+    expect(row.querySelector(".glass-surface")).toBeNull();
+    // Details are not on the face.
+    expect(screen.queryByTestId("waiver-rec-details")).not.toBeInTheDocument();
+  });
+
+  it("opens the existing Sheet for why / drop candidate, with exactly one primary action", () => {
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows() }} />);
+    fireEvent.click(screen.getByTestId("waiver-rec-toggle"));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByTestId("waiver-rec-details")).toBeInTheDocument();
+    expect(within(dialog).getByTestId("add-drop-pair")).toBeInTheDocument();
+    // A row that is not a free agent has one action: the primary "Player details" (no second filled button).
+    expect(within(dialog).getAllByText("Player details")).toHaveLength(1);
+    expect(within(dialog).queryByTestId("waiver-add-now")).toBeNull();
+  });
+
+  it("uses no em-dash in the row or sheet copy", () => {
+    renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows() }} />);
+    fireEvent.click(screen.getByTestId("waiver-rec-toggle"));
+    expect(screen.getByRole("dialog").textContent).not.toContain("\u2014");
+    expect(screen.getByTestId("waiver-rec-toggle").textContent).not.toContain("\u2014");
   });
 });
 
@@ -623,12 +670,10 @@ describe("WaiversContent surfaced computed fields", () => {
     const rows = [priorityAdd({ name: "Top Add" }), priorityAdd({ player_id: "p2", name: "Second Add", ...CONTEXT })];
     renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
     const row = screen.getByTestId("waiver-rec-row");
-    const face = within(row).getByTestId("waiver-context-chips");
-    expect(within(face).getAllByTestId("surface-chip").map((c) => c.textContent)).toEqual(["Handcuff: Robinson", "Covers: Loveland"]);
-    expect(face).toHaveTextContent("+2");
+    expect(within(row).queryByTestId("waiver-context-chips")).toBeNull();
     fireEvent.click(within(row).getByRole("button", { name: /show details/ }));
-    const more = within(row).getByTestId("waiver-context-more");
-    expect(within(more).getAllByTestId("surface-chip").map((c) => c.textContent)).toEqual(["Fills RB need", "Bye wk 9"]);
+    const all = within(screen.getByRole("dialog")).getByTestId("waiver-context-chips");
+    expect(within(all).getAllByTestId("surface-chip").map((c) => c.textContent)).toEqual(["Handcuff: Robinson", "Covers: Loveland", "Fills RB need", "Bye wk 9"]);
     // Nothing is said twice: the bare "Injury cover" reason chip gives way to "Covers: Loveland".
     expect(screen.queryByText("Injury cover")).toBeNull();
   });
@@ -644,7 +689,9 @@ describe("WaiversContent surfaced computed fields", () => {
     const until = "2026-12-09T08:00:00Z";
     const rows = [priorityAdd({}), priorityAdd({ player_id: "p2", name: "Second Add", acquisition: "on_waivers", acquisition_until: until }), priorityAdd({ player_id: "p3", name: "Third Add", acquisition: "free_agent_now", acquisition_until: until })];
     renderOpen(<WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: rows }} />);
-    expect(screen.getAllByText("Waivers clear Wed")).toHaveLength(1);
+    const toggles = screen.getAllByTestId("waiver-rec-toggle");
+    fireEvent.click(toggles[0]);
+    expect(within(screen.getByRole("dialog")).getAllByText("Waivers clear Wed")).toHaveLength(1);
   });
 
   it("shows open roster spots or 'Roster full' in the Waivers header, and nothing when the limit is unknown", () => {

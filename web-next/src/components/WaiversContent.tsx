@@ -20,22 +20,19 @@ import { HeroCard } from "@/components/ui/HeroCard";
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from "@/lib/waiverPickView";
 import { SectionTitle, LargeTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { WAIVER_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverWhyText } from "@/lib/waiverHeroView";
+import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverPositionChipLabel, waiverRowSub, waiverSheetTitle, waiverWhyText } from "@/lib/waiverHeroView";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import type { CompactPart } from "@/lib/compactModule";
 import { ConfidenceMeter } from "@/components/ConfidenceMeter";
 import { HighlightTarget } from "@/components/HighlightTarget";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { OvrGauge } from "@/components/OvrGauge";
-import { FilterSheet } from "@/components/ui/FilterSheet";
+import { Chip, ListRow, Surface } from "@/components/ui/kit";
+import { Sheet } from "@/components/ui/Sheet";
 import { ViewTabs } from "@/components/ui/ViewTabs";
-import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from "@/lib/filterSheet";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { PlayerTap } from "@/components/ui/PlayerOpenContext";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
-import { barFractions } from "@/lib/playerAnatomy";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
-import { PlayerMetaLine } from "@/components/PlayerInjuryBadge";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
@@ -43,7 +40,6 @@ import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import {
   confidenceColor,
-  faabIsBid,
   acquisitionView,
   waiverBidPillText,
   filterByRecommendation,
@@ -52,7 +48,6 @@ import {
   trendingAddLabel,
   waiverInjuryDisplay,
   waiverReasonChips,
-  waiverReasonLine,
   waiversReasonMessage,
   type WaiverRecFilter,
 } from "@/lib/waiversPresentation";
@@ -149,7 +144,7 @@ export function StatStrip({ items }: { items: WaiverStatItem[] }) {
           className="flex flex-col items-center justify-center px-3 py-1.5"
           style={index > 0 ? { borderLeft: "var(--border-width-default) solid var(--color-border)" } : undefined}
         >
-          <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+          <span className="text-base font-bold" style={{ color: "var(--color-text-primary)" }}>
             {item.amount !== undefined ? (
               // Money color on the wrapper so the tick's own up/down flash (CSS) can still override it.
               <span style={{ color: MONEY_COLOR }} data-money="true">
@@ -195,7 +190,7 @@ function FaabRange({ player, prominent = false }: { player: WaiverPriorityAdd; p
   return (
     <div className="flex flex-col items-end gap-0.5" title={player.faab?.why || undefined}>
       <span
-        className={prominent ? "text-lg font-extrabold" : "text-sm font-bold"}
+        className={prominent ? "text-lg font-bold" : "text-sm font-bold"}
         style={{ color: "var(--color-text-secondary)" }}
       >
         {isBid ? <Money all>{primary}</Money> : primary}
@@ -215,7 +210,7 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
           Value
         </span>
         <span
-          className={big ? "text-2xl font-black" : "text-base font-extrabold"}
+          className={big ? "text-2xl font-bold" : "text-base font-bold"}
           style={{ color: "var(--color-accent)" }}
         >
           {formatWaiverScore(player.score)}
@@ -223,15 +218,6 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
       </div>
       <OvrGauge rating={player.overall_rating} size={big ? "md" : "sm"} />
     </div>
-  );
-}
-
-function ViewDetailsButton({ player }: { player: WaiverPlayer }) {
-  const { openPlayer } = usePlayerQuickView();
-  return (
-    <Button variant="secondary" accent size="sm" className="shrink-0 gap-1" onClick={() => openPlayer({ ...player, sourceLabel: "Waivers" })}>
-      View details <span aria-hidden="true"><Icon name="arrow-right" size="md" /></span>
-    </Button>
   );
 }
 
@@ -350,113 +336,83 @@ function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind
 }
 
 /**
- * "More recommended adds" row (module templates "Row"): name / position / team on line 1 with ONE compact bid range at
- * the right; reasons as one line of small icon pills; the whole row is the tap target and expands in place (no
- * chevron: the row itself is the control). The big blocks that used to repeat on every row now live in the expanded
- * body: Value + gauge, "of $81 remaining", why, usage, this add's own roster move, and "Player details". A cut that
- * the whole group shares is shown once above the list (SharedDropNote); a row only mentions its cut when it differs.
+ * "More on the wire" row on the shared kit: one ListRow (avatar, "J. Surname", position and team, the suggested bid in
+ * money green). The whole row is the one tap target and opens the Sheet with everything else: value + gauge, the bid
+ * range, why, usage, the cut (this add's own roster move) and the actions. A cut the whole group shares is said once
+ * above the list (SharedDropNote); a row's sheet only names its cut when it differs. One primary action in the sheet:
+ * "Add now in Sleeper" for a free agent, otherwise "Player details".
  */
 function RecommendedRow({
   addNowHref,
   player,
-  rank,
   showDivider,
   sharedDropId,
   open,
   onToggle,
-  barFraction = 0,
 }: {
   addNowHref: string | null;
   player: WaiverPriorityAdd;
-  rank: number;
-  /** Bid (or value) as a 0..1 share of the biggest in the list: the bar row's mini bar. */
-  barFraction?: number;
   showDivider: boolean;
   sharedDropId: string | null;
   open: boolean;
   onToggle: () => void;
 }) {
+  const { openPlayer } = usePlayerQuickView();
   const injury = waiverInjuryDisplay(player.injury_status);
   const contextLine = freeAgentContextLine(player);
   const { primary, secondary, isBid } = waiverBidPillText(player);
   const acquisition = acquisitionView(player);
   const chips = waiverReasonChips(player, 6);
-  const reasonLine = waiverReasonLine(player);
   const contextChips = waiverContextChips(player, chips);
   const confidenceHint = faabConfidenceHint(player.faab);
   const flag = player.usage_flag;
   const ownDrop = player.drop_suggestion?.drop?.player_id;
-  // The group's cut is said once above the list (SharedDropNote); the expanded row never repeats it.
+  // The group's cut is said once above the list (SharedDropNote); the sheet never repeats it.
   const sharesGroupDrop = sharedDropId != null && ownDrop === sharedDropId;
+  const name = abbreviatePlayerName(player.name) || "Unknown player";
+  const showAddNow = acquisition.addNow && Boolean(addNowHref);
+  const details = () => openPlayer({ ...player, sourceLabel: "Waivers" });
   return (
     <div style={showDivider ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined} data-testid="waiver-rec-row">
-      <div className="relative">
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-expanded={open}
-          aria-label={`${player.name || "Player"}, bid ${primary} ${secondary}, ${open ? "hide" : "show"} details`}
-          data-row-toggle="true"
-          className="absolute inset-0 w-full appearance-none bg-transparent border-0 p-0 m-0 cursor-pointer"
-        />
-        <div className="pointer-events-none relative flex flex-col gap-1 py-2 min-h-[var(--touch-target-min)]">
-        <span className="flex items-center gap-2.5 min-w-0 w-full">
-          <span className="text-xs font-bold w-4 text-center shrink-0" style={{ color: "var(--color-text-muted)" }}>
-            {rank}
-          </span>
-          <PositionBadge position={player.position} />
-          <PlayerAvatarSlot player={{ id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier }} tier="row" className="pointer-events-auto" />
-          <span className="flex flex-col min-w-0 flex-1">
-            <PlayerTap player={{ id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier }} className="pointer-events-auto block min-w-0 text-left" minHeight={28}>
-              <PlayerName name={player.name || "Unknown player"} className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
-            </PlayerTap>
-            <PlayerMetaLine injuryStatus={injury.label}>
-              {player.team || "FA"}
-              {contextLine ? ` · ${contextLine}` : ""}
-            </PlayerMetaLine>
-          </span>
-          <span
-            className="shrink-0 text-sm font-extrabold tabular-nums text-right px-2"
-            style={{ color: "var(--color-text-secondary)", borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)", lineHeight: "1.5rem" }}
-            data-testid="waiver-bid"
-          >
-            {isBid ? <Money all>{primary}</Money> : primary}
-          </span>
-        </span>
-        <span className="ml-[3.75rem] block h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} role="img" aria-label={`Bid size ${Math.round(barFraction * 100)}% of the largest`} data-testid="waiver-bid-bar">
-          <span className="block h-full rounded-full" style={{ width: `${Math.round(barFraction * 100)}%`, background: "var(--color-accent-strong, var(--color-accent))" }} />
-        </span>
-        {player.drop_suggestion ? (
-          <span className="block pl-[3.75rem] min-w-0">
-            <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} />
-          </span>
-        ) : null}
-        {reasonLine.line || contextChips.length > 0 ? (
-          <span className="flex flex-wrap items-center gap-1 pl-[3.75rem] w-full min-w-0">
-            {reasonLine.line ? (
-              <span className="flex items-center gap-1 min-w-0 max-w-full" data-testid="waiver-reason-line">
-                <ReasonPill label={reasonLine.line} kind={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "down" : "spark"} tone={flag && reasonLine.line === flag.label && flag.tone !== "positive" ? "warning" : "accent"} />
-                {reasonLine.more > 0 ? (
-                  <span className="text-caption font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>
-                    +{reasonLine.more} more
-                  </span>
-                ) : null}
-              </span>
+      <ListRow
+        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier }} tier="row" />}
+        title={name}
+        subtitle={waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine })}
+        value={primary}
+        valueLabel={isBid ? WAIVER_ROW_COPY.suggested : undefined}
+        valueTone={isBid ? "money" : "default"}
+        onPress={onToggle}
+        divider={false}
+        ariaLabel={`${player.name || "Player"}, bid ${primary} ${secondary}, show details`}
+        testId="waiver-rec-toggle"
+      />
+      <Sheet
+        open={open}
+        onClose={onToggle}
+        title={waiverSheetTitle(name)}
+        description={WAIVER_ROW_COPY.sheetDescription}
+        footer={
+          <div className="flex flex-col gap-2">
+            {showAddNow ? (
+              <ButtonLink fullWidth href={addNowHref!} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now">
+                {WAIVER_ROW_COPY.addNow} <Icon name="arrow-up-right" size="sm" />
+              </ButtonLink>
             ) : null}
-            <SurfaceChipRow chips={contextChips} inline testId="waiver-context-chips" />
-          </span>
-        ) : null}
-        </div>
-      </div>
-      <Collapse open={open}>
-        <div className="flex flex-col gap-2 pb-3 pl-[3.75rem]" data-testid="waiver-rec-details">
+            <Button fullWidth variant={showAddNow ? "ghost" : "primary"} onClick={details}>
+              {WAIVER_ROW_COPY.playerDetails}
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3" data-testid="waiver-rec-details">
           <div className="flex items-center justify-between gap-3">
             <ValueWithRing player={player} />
             <FaabRange player={player} />
           </div>
-          <SurfaceChipRow chips={contextChips} only="hidden" testId="waiver-context-more" />
+          {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
+          <SurfaceChipRow chips={contextChips} max={contextChips.length} testId="waiver-context-chips" />
           {confidenceHint ? (
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="faab-low-confidence">
+            <p className="m-0 text-caption" style={{ color: "var(--color-text-secondary)" }} data-testid="faab-low-confidence">
               {confidenceHint}
             </p>
           ) : null}
@@ -467,40 +423,32 @@ function RecommendedRow({
             {flag ? <ReasonPill label={flag.label} kind={flag.tone === "positive" ? "up" : "down"} tone={flag.tone === "positive" ? "success" : "warning"} /> : null}
           </span>
           {player.recommendation_reason ? (
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-fit-reason">
+            <p className="m-0 text-caption" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-fit-reason">
               <span className="font-bold">Fit: </span>
               {player.recommendation_reason}
             </p>
           ) : null}
           {player.faab?.why ? (
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+            <p className="m-0 text-caption" style={{ color: "var(--color-text-secondary)" }}>
               <span className="font-bold">Why: </span>
               <Money>{player.faab.why}</Money>
             </p>
           ) : null}
           {flag ? (
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+            <p className="m-0 text-caption" style={{ color: "var(--color-text-secondary)" }}>
               <span className="font-bold">Usage: </span>
               {flag.explanation}
             </p>
           ) : null}
           {player.drop_suggestion && !sharesGroupDrop ? <SuggestedDrop suggestion={player.drop_suggestion} bare /> : null}
           {acquisition.reason ? (
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-acquisition-reason">
+            <p className="m-0 text-caption" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-acquisition-reason">
               <span className="font-bold">Availability: </span>
               {acquisition.reason}
             </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            {acquisition.addNow && addNowHref ? (
-              <ButtonLink size="sm" href={addNowHref} target="_blank" rel="noopener noreferrer" data-testid="waiver-add-now">
-                Add now <Icon name="arrow-up-right" size="sm" />
-              </ButtonLink>
-            ) : null}
-            <ViewDetailsButton player={player} />
-          </div>
         </div>
-      </Collapse>
+      </Sheet>
     </div>
   );
 }
@@ -534,7 +482,7 @@ function PlayerTile({ position, player, note }: { position: string; player: Waiv
         <PositionBadge position={position} />
         <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} tier={player.tier} size={40} />
         <OvrGauge rating={player.overall_rating} size="md" />
-        <PlayerName name={player.name || "Unknown"} className="text-label font-extrabold text-center" style={{ color: "var(--color-text-primary)" }} />
+        <PlayerName name={player.name || "Unknown"} className="text-label font-bold text-center" style={{ color: "var(--color-text-primary)" }} />
         <div className="flex flex-col items-center gap-0.5">
           <ValueStat value={formatWaiverScore(player.score)} align="center" />
           {note ? (
@@ -642,7 +590,6 @@ export function WaiversContent({
   const secondaryPriority = priorityAdds.filter((p) => p.player_id !== topPriority?.player_id && p.player_id !== boardHeroId);
   const [moreOpen, setMoreOpen] = useState(false);
   const visibleSecondary = filterByRecommendation(secondaryPriority, recFilter);
-  const secondaryBarFractions = barFractions(visibleSecondary.map((p) => (faabIsBid(p.faab) ? p.faab!.high_bid : p.score ?? 0)));
   const sharedDrop = sharedDropCandidate(visibleSecondary);
   const bidNote = sharedBidNote(visibleSecondary);
 
@@ -668,20 +615,6 @@ export function WaiversContent({
       .filter((p) => !query || (p.name ?? "").toLowerCase().includes(query));
   }, [data.players, idpPlayers, position, search]);
 
-  // The position dropdown is a one-group FilterSheet now (count badge, Apply with a live result count).
-  const freeAgentFilterGroups = useMemo<FilterGroup[]>(
-    () => [{ id: "position", label: "Position", anyValue: "ALL", options: positionFilters.map((pos) => ({ value: pos, label: pos === "ALL" ? "Any" : pos })) }],
-    [positionFilters],
-  );
-  const freeAgentFilterValues = useMemo(() => valuesFromSingles(freeAgentFilterGroups, { position }), [freeAgentFilterGroups, position]);
-  const freeAgentResultCount = (draft: FilterValues) => {
-    const draftPosition = singleValue(freeAgentFilterGroups[0], draft);
-    const query = search.trim().toLowerCase();
-    return (isIdpPositionFilter(draftPosition) ? idpPlayers : data.players)
-      .filter((p) => draftPosition === "ALL" || p.position === draftPosition)
-      .filter((p) => !query || (p.name ?? "").toLowerCase().includes(query)).length;
-  };
-
   const visibleFreeAgents = useMemo(() => {
     const base = filteredFreeAgents.slice(0, FREE_AGENT_LIST_PREVIEW_ROWS);
     // A GM Plan tile's named player can be ranked below this list's preview
@@ -697,16 +630,13 @@ export function WaiversContent({
     return data.players.filter((p) => ids.has(p.player_id));
   }, [data.players, targetIds]);
 
-  const renderSecondary = (rows: WaiverPriorityAdd[], offset: number, lastIsEnd: boolean) =>
+  const renderSecondary = (rows: WaiverPriorityAdd[], lastIsEnd: boolean) =>
     rows.map((player, i) => {
-      const index = offset + i;
       return (
         <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
           <RecommendedRow
             addNowHref={addNowHref}
             player={player}
-            rank={index + (topPriority ? 2 : 1)}
-            barFraction={secondaryBarFractions[index] ?? 0}
             showDivider={!(lastIsEnd && i === rows.length - 1)}
             sharedDropId={sharedDrop?.playerId ?? null}
             open={openRowId === player.player_id}
@@ -874,12 +804,13 @@ export function WaiversContent({
               className="filter-input px-3 text-sm flex-1 min-w-[8rem]"
               style={{ minHeight: "2.75rem" }}
             />
-            <FilterSheet
-              groups={freeAgentFilterGroups}
-              values={freeAgentFilterValues}
-              resultCount={freeAgentResultCount}
-              onApply={(next) => setPosition(singleValue(freeAgentFilterGroups[0], next))}
-            />
+            <div role="group" aria-label={WAIVER_ROW_COPY.positionFilter} className="flex w-full gap-2 overflow-x-auto" data-testid="waiver-position-chips">
+              {positionFilters.map((pos) => (
+                <Chip key={pos} selected={position === pos} onPress={() => setPosition(pos)} testId="waiver-position-chip">
+                  {waiverPositionChipLabel(pos)}
+                </Chip>
+              ))}
+            </div>
           </>
         ) : null}
       </div>
@@ -912,9 +843,9 @@ export function WaiversContent({
               {visibleSecondary.length === 0 ? (
                 <EmptyState title="None in this group." />
               ) : (
-                <div className="glass-surface flex flex-col px-3">
+                <Surface padding="none">
                   {sharedDrop || bidNote ? (
-                    <div className="flex flex-col gap-0.5 py-1" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
+                    <div className="flex flex-col gap-0.5 px-4 py-1" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
                       {sharedDrop ? <SharedDropNote drop={sharedDrop.first.drop_suggestion!.drop!} count={sharedDrop.count} /> : null}
                       {bidNote ? (
                         <p className="m-0 text-xs pb-1" style={{ color: "var(--color-text-muted)" }} data-testid="waiver-bid-note">
@@ -923,27 +854,27 @@ export function WaiversContent({
                       ) : null}
                     </div>
                   ) : null}
-                  {renderSecondary(visibleSecondary.slice(0, WAIVER_LIST_SHOWN), 0, visibleSecondary.length <= WAIVER_LIST_SHOWN)}
+                  {renderSecondary(visibleSecondary.slice(0, WAIVER_LIST_SHOWN), visibleSecondary.length <= WAIVER_LIST_SHOWN)}
                   {visibleSecondary.length > WAIVER_LIST_SHOWN ? (
                     <>
-                      <Collapse open={moreOpen}>{renderSecondary(visibleSecondary.slice(WAIVER_LIST_SHOWN), WAIVER_LIST_SHOWN, true)}</Collapse>
-                      <button
-                        type="button"
+                      <Collapse open={moreOpen}>{renderSecondary(visibleSecondary.slice(WAIVER_LIST_SHOWN), true)}</Collapse>
+                      <Button
+                        variant="ghost"
+                        fullWidth
                         aria-expanded={moreOpen}
                         onClick={() => setMoreOpen((o) => !o)}
                         data-testid="more-adds-expand"
-                        className="flex w-full items-center justify-between text-body-sm font-semibold"
-                        style={{ minHeight: 48, background: "none", border: "none", color: "var(--color-accent)", cursor: "pointer" }}
+                        className="justify-between"
                       >
                         <span>{seeAllLabel("adds on the wire", visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</span>
                         <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
                           {moreOpen ? null : moreCountLabel(visibleSecondary.length)}
                           <span aria-hidden="true" style={{ display: "inline-block", transition: "transform var(--motion-base) var(--ease-out)", transform: moreOpen ? "rotate(90deg)" : "none" }}><Icon name="chevron-right" size="sm" /></span>
                         </span>
-                      </button>
+                      </Button>
                     </>
                   ) : null}
-                </div>
+                </Surface>
               )}
             </section>
           ) : null}

@@ -61,3 +61,36 @@ export function waiverNeedTag(player: {
   if (player.stash_for_need) return { label: "Stash for need", tone: "accent" };
   return null;
 }
+
+/** Copy for the compact "More on the wire" row, its detail sheet and the position chips. Web and app show the same words. */
+export const WAIVER_ROW_COPY = {
+  suggested: "suggested",
+  playerDetails: "Player details",
+  addNow: "Add now in Sleeper",
+  sheetDescription: "Why this add, the bid and the cut",
+  positionFilter: "Position",
+  anyPosition: "Any",
+} as const;
+
+/** "WR · CIN · Questionable · vs DAL": the quiet line under the name on a row. Injury label and context are optional. */
+export function waiverRowSub(parts: {
+  position?: string | null;
+  team?: string | null;
+  injuryLabel?: string | null;
+  context?: string | null;
+}): string {
+  return [parts.position, parts.team || "FA", parts.injuryLabel, parts.context]
+    .map((part) => (part ?? "").trim())
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The chip text for a position filter value ("ALL" reads "Any"). */
+export function waiverPositionChipLabel(position: string): string {
+  return position === "ALL" ? WAIVER_ROW_COPY.anyPosition : position;
+}
+
+/** The sheet title for a row: the player's short name, never ellipsized. */
+export function waiverSheetTitle(name: string | null | undefined): string {
+  return (name ?? "").trim() || "Player";
+}
