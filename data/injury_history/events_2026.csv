@@ -1734,3 +1734,34 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-23T18:06:51Z,2026,16,11994,TB,WR,Inactive,IR,Ankle,,,sleeper_live
 2026-12-23T18:06:51Z,2026,16,7204,NE,RB,Active,Doubtful,Wrist,,,sleeper_live
 2026-12-23T18:06:51Z,2026,16,8110,DAL,TE,Active,IR,Knee - MCL,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,10219,JAX,RB,Active,Questionable,Neck,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11292,NE,QB,Active,Questionable,Chest,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11557,PHI,QB,Inactive,IR,Ankle,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11577,PHI,RB,Active,Out,Oblique,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11604,LV,TE,Active,Questionable,Ankle,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11617,CLE,WR,Active,Questionable,Quadriceps,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11647,LAC,RB,Active,Questionable,Knee - MCL,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11651,SF,RB,Inactive,PUP,Pectoral,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,11762,IND,WR,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,12483,LV,WR,Active,,,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,12490,JAX,RB,Active,Questionable,Ankle,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,12500,JAX,QB,Active,Questionable,Hip,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,12517,CHI,TE,Active,,,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,13150,PHI,WR,Active,Out,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,13281,NO,WR,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,13298,CLE,WR,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,13307,HOU,TE,Active,Out,Concussion,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,13349,PHI,TE,Active,,,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,4033,LAC,TE,Active,Questionable,Foot,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,4866,PHI,RB,Inactive,IR,Neck,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,5844,MIN,TE,Active,,,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,5973,MIN,TE,Active,IR,Biceps,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,6271,ATL,WR,Active,Questionable,Illness,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,7553,ATL,TE,Active,Questionable,Foot,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,7600,PIT,TE,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,7611,NE,RB,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,8110,DAL,TE,Inactive,IR,Knee - MCL,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,8145,NYJ,TE,Active,Questionable,Elbow,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,8489,IND,TE,Active,,,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,9482,LV,TE,Active,Questionable,Knee,,,sleeper_live
+2026-12-23T23:25:26Z,2026,16,9501,NE,WR,Active,Questionable,Achilles,,,sleeper_live
