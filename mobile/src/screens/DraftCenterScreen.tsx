@@ -91,13 +91,17 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     // Draft ended while the room was open: fall back to Overview.
     if (tab === 'live' && !liveDraft) setTab('overview');
   }, [tab, liveDraft]);
+  const [locked, setLocked] = useState<{ title: string; body: string } | null>(null);
+  // Free callers only get Overview and Prospects: a requested Picks or Live room tab lands on Overview.
+  useEffect(() => {
+    if (locked) setTab((current) => resolveDraftTab(current, false, true) as DraftTab);
+  }, [locked, tab]);
   const [posture, setPosture] = useState<DraftPosture | null>(null);
   const [postureReason, setPostureReason] = useState('');
   const [decisionCards, setDecisionCards] = useState<DraftCard[]>([]);
   const [partnerCards, setPartnerCards] = useState<DraftCard[]>([]);
   const [rookieBoard, setRookieBoard] = useState<RookieAdpBoardData | undefined>(undefined);
   const [reason, setReason] = useState('');
-  const [locked, setLocked] = useState<{ title: string; body: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [picks, setPicks] = useState<DraftPickAsset[]>([]);
@@ -138,10 +142,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
             api.getLiveDraftDiscovery(leagueId).catch(() => null),
           ]);
           if (cancelled) return;
-          if (result.is_premium === false) {
-            setLocked(result.upsell ?? { title: '', body: '' });
-            return;
-          }
+          // Free callers: the Prospects tab and the pick module stay free, so keep loading what they need.
+          const isLocked = result.is_premium === false;
+          setLocked(isLocked ? (result.upsell ?? { title: '', body: '' }) : null);
           setLiveDraft(hasLiveDraft(discovery?.drafts));
           // Best-effort roster needs for the Top prospects module's fit tags; no needs just means no tags.
           void api
@@ -150,6 +153,11 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
               if (!cancelled && r?.position_groups) setNeedPositions(needPositionsFrom(r.position_groups));
             })
             .catch(() => {});
+          if (isLocked) {
+            setPicks(picksResult.picks);
+            setMyRosterId(String(myRoster?.roster?.roster_id ?? ''));
+            return;
+          }
           setPosture(result.posture);
           setPostureReason(result.posture_reason);
           setDecisionCards(result.decision_cards);
@@ -216,26 +224,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
     );
   }
 
-  if (locked) {
-    return (
-      <View style={styles.root}>
-        <GridBackground />
-        <View style={{ paddingTop: headerHeight, paddingHorizontal: spacing.lg }}>
-          <PremiumLock
-            feature="draft_center"
-            leagueName={leagueName}
-            title={locked.title || 'Know where you stand on draft capital'}
-            description={
-              locked.body ||
-              'Draft Center is a Pro feature: your draft stance, league-wide pick decision signals and the best trade partners for your picks. Start your free trial to unlock it.'
-            }
-          />
-        </View>
-      </View>
-    );
-  }
-
-  if (reason) {
+  if (reason && !locked) {
     return (
       <View style={[styles.center, { paddingTop: headerHeight }]}>
         <EmptyState icon="time-outline" title="Draft Center isn't ready yet" subtitle="Try again in a bit." />
@@ -251,9 +240,9 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           <SegmentedTabBar<DraftTab>
             options={[
               { key: 'overview', label: 'Overview', glyph: 'overview' },
-              { key: 'picks', label: 'Picks', glyph: 'picks' },
+              ...(locked ? [] : [{ key: 'picks' as const, label: 'Picks', glyph: 'picks' as const }]),
               { key: 'prospects', label: 'Prospects', glyph: 'prospects' },
-              ...(liveDraft ? [{ key: 'live' as const, label: 'Live room', glyph: 'board' as const }] : []),
+              ...(liveDraft && !locked ? [{ key: 'live' as const, label: 'Live room', glyph: 'board' as const }] : []),
             ]}
             active={tab}
             onChange={setTab}
@@ -275,7 +264,21 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </View>
         ) : null}
 
-        {tab === 'overview' ? (
+        {tab === 'overview' && locked ? (
+          <View style={styles.lockedModule}>
+            <PremiumLock
+              feature="draft_center"
+              leagueName={leagueName}
+              title={locked.title || 'Know where you stand on draft capital'}
+              description={
+                locked.body ||
+                'Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Start your free trial to unlock them.'
+              }
+            />
+          </View>
+        ) : null}
+
+        {tab === 'overview' && !locked ? (
           <>
         <SectionHeading title="Your draft stance" topGap={16} />
         {posture ? (
@@ -325,7 +328,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </>
         ) : null}
 
-        {tab === 'picks' ? (
+        {tab === 'picks' && !locked ? (
           <>
             <SectionHeading title="Pick Values" topGap={16} />
             {/* Only worth a toggle once there's a resolved roster to scope
@@ -379,7 +382,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </>
         ) : null}
 
-        {tab === 'overview' ? (
+        {tab === 'overview' && !locked ? (
           <>
             <RookieAdpBoard board={rookieBoard} />
 
@@ -395,7 +398,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
           </>
         ) : null}
 
-        {tab === 'live' ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} /> : null}
+        {tab === 'live' && !locked ? <LiveDraftRoom leagueId={leagueId} leagueName={leagueName} /> : null}
         <ValuesCredit />
       </ScrollView>
     </View>
@@ -607,6 +610,7 @@ function createStyles(colors: ThemeColors) {
   postureNote: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 21 },
   scopeRow: { marginBottom: spacing.sm },
   prospectsModule: { marginTop: spacing.sm },
+  lockedModule: { marginTop: spacing.lg },
   pickSeasonLabel: {
     fontSize: FS.caption,
     fontWeight: '700',

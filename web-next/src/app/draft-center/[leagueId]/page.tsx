@@ -10,7 +10,6 @@ import { trackFeatureUse } from "@/lib/analytics";
 import { api, type DraftCenterResponse,
   type DraftPickAsset, type LiveDraftDiscoveryResponse, type PositionNeedGroup } from "@/lib/api";
 import { DraftCenterContent, parseDraftCenterTab, type DraftCenterTab } from "@/components/DraftCenterContent";
-import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
@@ -132,19 +131,9 @@ export default function DraftCenterPage() {
     );
   }
 
-  // Pro-only: the server returns a locked payload (no cards, no posture) for
-  // Free callers; show the standard locked card instead of empty sections.
-  if (draftCenter.is_premium === false) {
-    return (
-      <PremiumUpsellCard
-        kicker="Draft"
-        leagueName={leagueName}
-        upsell={draftCenter.upsell ?? null}
-        fallbackTitle="Know where you stand on draft capital"
-        fallbackBody="Draft Center is a Pro feature: your draft stance, league-wide pick decision signals and the best trade partners for your picks. Start your free trial to unlock it."
-      />
-    );
-  }
+  // Pro-only except Prospects: the server returns a locked payload (no cards, no posture) for Free callers; the page
+  // still opens with the free Prospects tab and pick module, and the Pro sections show the standard locked card.
+  const proLock = draftCenter.is_premium === false ? { upsell: draftCenter.upsell ?? null } : null;
 
   return (
     <DraftCenterContent
@@ -158,6 +147,7 @@ export default function DraftCenterPage() {
       needGroups={needGroups}
       liveDiscovery={liveDiscovery}
       lens={lens}
+      proLock={proLock}
     />
   );
 }

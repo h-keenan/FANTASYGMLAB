@@ -353,6 +353,9 @@ def test_playoff_odds_trialing_account_counts_as_pro(pro_feature_client, monkeyp
 
 @pytest.mark.parametrize("entitlement,allowed", _PRO_FEATURE_ENTITLEMENTS)
 def test_draft_center_is_pro_only(pro_feature_client, monkeypatch, entitlement, allowed):
+    """GET /draft-center (stance, decision signals, partner cards, rookie board) is the Pro payload and stays locked
+    for Free. The Draft page's free parts need no Pro data: the Prospects tab and "Top prospects at your pick" read
+    the free prospect list (test_college_scouting_list_free_actions_pro) and the free /draft-picks endpoint."""
     _set_profile(monkeypatch, entitlement)
     with (
         patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE),

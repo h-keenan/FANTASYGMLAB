@@ -73,6 +73,14 @@ test('liveDraftsOf / hasLiveDraft: only drafting or paused drafts are live', () 
   assert.equal(hasLiveDraft(null), false);
 });
 
+test('resolveDraftTab: Free callers only get Overview and Prospects', () => {
+  assert.equal(resolveDraftTab('picks', true, true), 'overview');
+  assert.equal(resolveDraftTab('live', true, true), 'overview');
+  assert.equal(resolveDraftTab('prospects', true, true), 'prospects');
+  assert.equal(resolveDraftTab('overview', true, true), 'overview');
+  assert.equal(resolveDraftTab('picks', true), 'picks'); // Pro unchanged
+});
+
 test('resolveDraftTab: live falls back to overview when no draft is live', () => {
   assert.equal(resolveDraftTab('live', true), 'live');
   assert.equal(resolveDraftTab('live', false), 'overview');
