@@ -42,7 +42,7 @@ export function ValueChip({ children, tone }: { children: ReactNode; tone?: Comp
   const { colors } = useThemeMode();
   const color = tone ? expandToneColor(tone, colors) : colors.textPrimary;
   return (
-    <View testID="expand-value" style={{ paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glassInset }}>
+    <View testID="expand-value" style={{ flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glassInset }}>
       {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color }} numberOfLines={1}>{children}</AppText> : children}
     </View>
   );

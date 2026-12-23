@@ -97,7 +97,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
           <View style={styles.coreRow}>
             {core.map((p) => (
               <View key={p.id} style={styles.coreCol}>
-                <SimFaceTile player={p} size={52} onOpen={ctx.openPlayer} meta={simFaceMeta(p)} />
+                <SimFaceTile player={p} size={44} onOpen={ctx.openPlayer} meta={simFaceMeta(p)} row />
               </View>
             ))}
           </View>
@@ -125,7 +125,8 @@ function createStyles(colors: ThemeColors) {
     statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     rival: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     between: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-    coreRow: { flexDirection: 'row', gap: spacing.xs },
-    coreCol: { flex: 1, alignItems: 'center', gap: 2, minWidth: 0 },
+    // Two columns, face beside the name: four narrow columns left a long surname ("Smith-Njigba") no room and it ran into its neighbour.
+    coreRow: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.sm, columnGap: spacing.xs },
+    coreCol: { flexBasis: '48%', flexGrow: 1, flexShrink: 1, minWidth: 0 },
   });
 }

@@ -43,11 +43,11 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
   const { colors } = useThemeMode();
   return (
     <View style={{ flexDirection: row ? 'row' : 'column', alignItems: 'center', gap: spacing.xs, flexShrink: 1, minWidth: 0 }}>
-      <SimFace player={player} size={size} onOpen={onOpen} />
-      <View style={{ alignItems: row ? 'flex-start' : 'center', minWidth: 0, flexShrink: 1 }}>
+      <View style={{ flexShrink: 0 }}><SimFace player={player} size={size} onOpen={onOpen} /></View>
+      <View style={{ alignItems: row ? 'flex-start' : 'center', minWidth: 0, flexShrink: 1, flexGrow: row ? 1 : 0 }}>
         <PlayerName name={player.name} style={{ fontSize: FS.label, fontWeight: '800', color: colors.textPrimary, textAlign: row ? 'left' : 'center' }} />
         {caption ? <AppText style={{ fontSize: FS.caption, textTransform: 'uppercase', color: captionColor ?? colors.textTertiary }}>{caption}</AppText> : null}
-        {meta ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center' }}>{meta}</AppText> : null}
+        {meta ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary, textAlign: row ? 'left' : 'center' }}>{meta}</AppText> : null}
       </View>
     </View>
   );
@@ -121,13 +121,13 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
           <View style={styles.side}>
             <SimTeamLogo name={youName} size="card" />
             <View style={styles.grow}>
-              <AppText style={styles.sideName}>You</AppText>
+              <AppText style={styles.sideName} numberOfLines={1}>You</AppText>
               <AppText style={styles.caption}>{`proj ${(model.youProj ?? 0).toFixed(1)}`}</AppText>
             </View>
           </View>
           <View style={[styles.side, styles.sideRight]}>
             <View style={[styles.grow, { alignItems: 'flex-end' }]}>
-              <AppText style={[styles.sideName, { textAlign: 'right' }]}>{model.opponentName}</AppText>
+              <AppText style={[styles.sideName, { textAlign: 'right' }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{model.opponentName}</AppText>
               <AppText style={styles.caption}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</AppText>
             </View>
             <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />

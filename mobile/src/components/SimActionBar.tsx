@@ -86,7 +86,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
         {plan.simTo && onSimTo ? (
           <Pressable onPress={onSimTo} disabled={advancing} accessibilityRole="button" accessibilityLabel="Sim to..." style={[styles.simTo, advancing && { opacity: 0.5 }]} testID="sim-to-button">
             <Ionicons name="play-forward-outline" size={18} color={colors.textPrimary} />
-            <AppText style={styles.simToLabel}>Sim to</AppText>
+            <AppText style={styles.simToLabel} numberOfLines={1} ellipsizeMode="clip">Sim to</AppText>
           </Pressable>
         ) : null}
         {plan.inlineAction ? (
@@ -135,9 +135,9 @@ function createStyles(colors: ThemeColors) {
     },
     row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.md },
     advance: { flex: 1, minWidth: 0 },
-    simToLabel: { fontSize: FS.caption, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
-    inline: { minWidth: 44, height: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
-    simTo: { minWidth: 52, height: 48, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    simToLabel: { flexShrink: 0, fontSize: FS.caption, lineHeight: 14, fontWeight: '700', color: colors.textSecondary },
+    inline: { minWidth: 44, flexShrink: 0, height: 48, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
+    simTo: { minWidth: 60, flexShrink: 0, height: 48, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border },
     reason: { fontSize: FS.caption, fontWeight: '700', color: colors.warning, textAlign: 'center' },
     srOnly: { height: 0, width: 0, opacity: 0 },
   });

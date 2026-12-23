@@ -49,9 +49,9 @@ export function SimFace({ player, size = 44, onOpen }: { player: Pick<SimGamePla
 /** A face with the player's name (never ellipsized) and a meta line under it; `side` puts a small caption (a role) between them. */
 export function SimFaceTile({ player, size = 52, meta, caption, captionColor, onOpen, row = false }: { player: Pick<SimGamePlayer, "id" | "headshot_id" | "name" | "pos" | "team">; size?: number; meta?: string; caption?: string; captionColor?: string; onOpen?: (player: SimGamePlayer) => void; row?: boolean }) {
   return (
-    <span className={`flex min-w-0 items-center gap-1.5 ${row ? "" : "flex-col text-center"}`}>
+    <span className={`flex min-w-0 items-center gap-1.5 ${row ? "w-full" : "flex-col text-center"}`}>
       <SimFace player={player} size={size} onOpen={onOpen} />
-      <span className={`flex min-w-0 flex-col leading-tight ${row ? "" : "items-center"}`}>
+      <span className={`flex min-w-0 flex-col leading-tight ${row ? "flex-1" : "items-center"}`}>
         <PlayerName name={player.name} className="text-xs font-bold" />
         {caption ? <span className="text-caption uppercase" style={{ color: captionColor }}>{caption}</span> : null}
         {meta ? <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{meta}</span> : null}
@@ -151,7 +151,7 @@ export function SimThisWeekCard({
         <div className="flex min-w-0 flex-row-reverse items-center gap-2 text-right">
           <SimTeamLink teamId={model.opponentId} name={model.opponentName} size="card" hideName />
           <span className="flex min-w-0 flex-col leading-tight">
-            <span className="break-words text-sm font-bold">{model.opponentName}</span>
+            <span className="whitespace-nowrap text-[clamp(0.7rem,3.6vw,0.875rem)] font-bold sm:text-sm">{model.opponentName}</span>
             <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{`proj ${(model.oppProj ?? 0).toFixed(1)}`}</span>
           </span>
         </div>
