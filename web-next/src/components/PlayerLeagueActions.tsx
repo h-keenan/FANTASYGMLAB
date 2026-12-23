@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 
+import { Button, ButtonLink } from "@/components/ui/kit";
 import { api } from "@/lib/api";
+import { leagueActionLayout, type LeagueActionKey } from "@/lib/playerHeroView";
 import { trackFeatureUse } from "@/lib/analytics";
 import { gamePlanTileHref } from "@/lib/gamePlanPresentation";
 import { canBuildOffer, offerBuilderHref } from "@/lib/tradeOffer";
@@ -145,55 +147,60 @@ export function PlayerLeagueActions({
 
   const leagueStatus = ready ? playerLeagueStatus(playerId, ownership, teamNames) : null;
 
+  const showWatch = ready && onMyRoster === false && watching !== null;
+  const available: LeagueActionKey[] = [
+    ...(showBuildOffer ? (["build_offer"] as const) : []),
+    ...(shortcuts.canAddToTrade && !hideAddToTrade ? (["add_to_trade"] as const) : []),
+    ...(ready && shortcuts.canFindTrades ? (["find_trades"] as const) : []),
+    ...(showWatch ? (["watch"] as const) : []),
+  ];
+  const { primary, secondary } = leagueActionLayout(available);
+  const variantFor = (key: LeagueActionKey) => (key === primary ? "primary" : "secondary");
+  // One primary spans the row; the rest sit two to a row in the grid.
+  const slotFor = (key: LeagueActionKey) => (key === primary ? "pqv-action-primary" : "");
+  const order = primary ? [primary, ...secondary] : secondary;
+
   return (
     <>
       {leagueStatus && leagueStatus.kind !== "mine" ? (
         <span
-          className="pqv-action-link"
+          className="pqv-action-status"
           data-testid="player-league-status"
           style={{ color: leagueStatus.kind === "free_agent" ? "var(--color-success)" : "var(--color-accent)" }}
         >
           {playerLeagueStatusLabel(leagueStatus)}
         </span>
       ) : null}
-      {showBuildOffer ? (
-        <a
-          className="pqv-action-link pqv-action-link--primary"
-          href={offerBuilderHref(leagueId, leagueName, playerId)}
-          onClick={() => trackFeatureUse("pqv_build_offer", { leagueId, dedupe: false })}
-        >
-          Build an offer
-        </a>
-      ) : null}
-      {shortcuts.canAddToTrade && !hideAddToTrade ? (
-        <a
-          className="pqv-action-link pqv-action-link--primary"
-          href={gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId)}
-          onClick={() => trackFeatureUse("pqv_add_to_trade", { leagueId, dedupe: false })}
-        >
-          Add to Trade
-        </a>
-      ) : null}
-      {ready && shortcuts.canFindTrades ? (
-        <a
-          className="pqv-action-link pqv-action-link--primary"
-          href={gamePlanTileHref("trade-finder", leagueId, leagueName, playerId)}
-          onClick={() => trackFeatureUse("pqv_find_trades", { leagueId, dedupe: false })}
-        >
-          Find trades
-        </a>
-      ) : null}
-      {ready && onMyRoster === false && watching !== null ? (
-        <button
-          type="button"
-          className={`pqv-action-link${watching ? " pqv-action-link--active" : ""}`}
-          onClick={() => void toggleWatch()}
-          disabled={watchBusy}
-          aria-pressed={watching}
-        >
-          {watching ? "★ Watching" : "☆ Add to Watchlist"}
-        </button>
-      ) : null}
+      {order.map((key) => {
+        const className = slotFor(key);
+        const variant = variantFor(key);
+        if (key === "build_offer") {
+          return (
+            <ButtonLink key={key} variant={variant} fullWidth className={className} href={offerBuilderHref(leagueId, leagueName, playerId)} onClick={() => trackFeatureUse("pqv_build_offer", { leagueId, dedupe: false })}>
+              Build an offer
+            </ButtonLink>
+          );
+        }
+        if (key === "add_to_trade") {
+          return (
+            <ButtonLink key={key} variant={variant} fullWidth className={className} href={gamePlanTileHref("trade-analyzer", leagueId, leagueName, playerId)} onClick={() => trackFeatureUse("pqv_add_to_trade", { leagueId, dedupe: false })}>
+              Add to Trade
+            </ButtonLink>
+          );
+        }
+        if (key === "find_trades") {
+          return (
+            <ButtonLink key={key} variant={variant} fullWidth className={className} href={gamePlanTileHref("trade-finder", leagueId, leagueName, playerId)} onClick={() => trackFeatureUse("pqv_find_trades", { leagueId, dedupe: false })}>
+              Find trades
+            </ButtonLink>
+          );
+        }
+        return (
+          <Button key={key} variant="secondary" accent={Boolean(watching)} fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
+            {watching ? "★ Watching" : "☆ Add to Watchlist"}
+          </Button>
+        );
+      })}
       {watchMessage ? (
         <p className="pqv-action-message" role="status">
           {watchMessage}

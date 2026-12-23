@@ -77,6 +77,9 @@ import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
 import GlassCard from '../components/GlassCard';
+import { ListRow, Surface } from '../components/kit';
+import { bioRows } from '../lib/playerHeroView';
+import { listRowDivider } from '../lib/uiPrimitives';
 import { Collapse } from '../components/Presence';
 import { toneColor } from '../lib/verdictToneTheme';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -444,23 +447,18 @@ function metricGroupCardStyle(count: number): { minWidth: number; flexBasis: `${
 function BioSection({ bio }: { bio: QuickViewBio }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const rows: Array<[string, string]> = [
-    ['Experience', bio.years_in_league],
-    ['Draft capital', bio.draft_capital],
-    ['College', bio.college],
-    ['Height', bio.height],
-    ['Weight', bio.weight],
-    ['Bye week', bio.bye_week],
-    ['Contract', bio.contract_status],
-  ].filter(([, value]) => Boolean(value)) as Array<[string, string]>;
-
+  const rows = bioRows(bio);
   if (rows.length === 0) return null;
 
   return (
-    <GlassCard radius="md" padding="lg" style={[styles.cardSpaced]}>
-      <SectionHeading title="Bio" icon="person-outline" />
-      <StatGrid items={rows.map(([label, value]) => ({ label, value }))} />
-    </GlassCard>
+    <Surface padding="none" style={[styles.cardSpaced]}>
+      <View style={styles.bioHeading}>
+        <SectionHeading title="Bio" icon="person-outline" />
+      </View>
+      {rows.map((row, index) => (
+        <ListRow key={row.label} title={row.label} value={row.value} divider={listRowDivider(index, rows.length)} />
+      ))}
+    </Surface>
   );
 }
 
@@ -1867,6 +1865,7 @@ function createStyles(colors: ThemeColors) {
     marginBottom: 4,
   },
   cardSpaced: { marginTop: spacing.lg },
+  bioHeading: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.xs },
   // Sticky segmented tab bar: an opaque fill (matching the page background)
   // so scrolled-past content doesn't show through once this pins to the
   // top, per the brief's "remain easily accessible as the user scrolls".

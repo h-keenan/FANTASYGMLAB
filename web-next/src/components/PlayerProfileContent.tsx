@@ -13,6 +13,7 @@ import { type UsageProfile,
   type ScheduleResponse,
   type RatingHistoryResponse,
 } from "@/lib/api";
+import { Button, ButtonLink } from "@/components/ui/kit";
 import { AwardsStrip, BioGrid, StatGroup, SubRatingRow } from "@/components/PlayerQuickView";
 import { PillRow } from "@/components/PillRow";
 import { DecisionFitCard } from "@/components/PlayerHeroHeader";
@@ -145,9 +146,9 @@ function SharePlayerButton({ player, leagueId, lens }: { player: RankedPlayer; l
 
   return (
     <>
-      <button ref={observe} type="button" className="pqv-action-link" onClick={onClick} disabled={busy}>
+      <Button ref={observe} variant="secondary" fullWidth onClick={onClick} disabled={busy}>
         {copied ? "Copied!" : label("Share card")}
-      </button>
+      </Button>
       {status ? <span role="status" className="text-xs">{status}</span> : null}
     </>
   );
@@ -319,12 +320,13 @@ export function PlayerProfileContent({
           <div className="pqv-actions pp-order-5" data-testid="player-actions">
             <PlayerLeagueActions leagueId={leagueId} leagueName={leagueName} playerId={player.player_id} sourceSurface="player_profile" />
             <SharePlayerButton player={player} leagueId={leagueId} lens={lens} />
-            <a
-              className="pqv-action-link"
+            <ButtonLink
+              variant="secondary"
+              fullWidth
               href={`/player-compare/${encodeURIComponent(leagueId)}?a=${encodeURIComponent(player.player_id)}&name=${encodeURIComponent(leagueName)}`}
             >
               Compare this player
-            </a>
+            </ButtonLink>
           </div>
         </div>
 

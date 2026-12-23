@@ -37,6 +37,8 @@ import { InjuryPanel } from "@/components/InjuryPanel";
 import { injuryChipView, injuryPanelView } from "@/lib/injuryChip";
 import type { DepthChartData, InjuryRecordData } from "@/lib/playerDepthInjury";
 import { Tabs } from "@/components/Tabs";
+import { ButtonLink, ListRow, Surface } from "@/components/ui/kit";
+import { bioRows } from "@/lib/playerHeroView";
 import { pqvBioForContext, pqvRealWorld } from "@/lib/pqvContext";
 import { rowsAsOf, simAsOfSeason } from "@/lib/simAsOf";
 import { cleanInjuryLabel, playerProfileNewsHref } from "@/lib/playerAvailabilityPresentation";
@@ -639,22 +641,24 @@ export function PlayerQuickView({
                   Schedule/Career/Model tabs, which this condensed modal
                   deliberately never carries (see this file's own header doc
                   comment). */}
-              <a
-                className="pqv-action-link"
+              <ButtonLink
+                variant="secondary"
+                fullWidth
                 href={`/players/${encodeURIComponent(identity.leagueId)}/${encodeURIComponent(
                   identity.player_id,
                 )}?name=${encodeURIComponent(identity.leagueName || "")}`}
               >
                 Open Full Profile
-              </a>
-              <a
-                className="pqv-action-link"
+              </ButtonLink>
+              <ButtonLink
+                variant="secondary"
+                fullWidth
                 href={`/player-compare/${encodeURIComponent(identity.leagueId)}?a=${encodeURIComponent(
                   identity.player_id,
                 )}&name=${encodeURIComponent(identity.leagueName || "")}`}
               >
                 Compare this player
-              </a>
+              </ButtonLink>
             </div>
           ) : null}
           {customSections ? null : <ValuesCredit className="text-center" freshness={["values", "injuries"]} />}
@@ -868,27 +872,16 @@ export function BioGrid({
     contract_status: string;
   };
 }) {
-  const rows: Array<[string, string]> = [
-    ["Experience", bio.years_in_league],
-    ["Draft capital", bio.draft_capital],
-    ["College", bio.college],
-    ["Height", bio.height],
-    ["Weight", bio.weight],
-    ["Bye week", bio.bye_week],
-    ["Contract", bio.contract_status],
-  ].filter(([, value]) => Boolean(value)) as Array<[string, string]>;
+  const rows = bioRows(bio);
   if (rows.length === 0) return null;
   return (
     <section className="pqv-bio" aria-label="Player bio">
       <h3>Bio</h3>
-      <div className="pqv-bio-grid">
-        {rows.map(([label, value]) => (
-          <div key={label} className="pqv-bio-cell">
-            <span>{label}</span>
-            <strong>{value}</strong>
-          </div>
+      <Surface padding="none">
+        {rows.map((row) => (
+          <ListRow key={row.label} title={row.label} value={row.value} />
         ))}
-      </div>
+      </Surface>
     </section>
   );
 }

@@ -2294,21 +2294,6 @@ a {
   border-color: var(--color-position-te);
   color: var(--color-position-te);
 }
-.pqv-bio-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--space-sm);
-}
-.pqv-bio-cell {
-  display: flex;
-  flex-direction: column;
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
-.pqv-bio-cell strong {
-  font-size: var(--text-body-sm);
-  color: var(--color-text-primary);
-}
 .pqv-actions {
   border-top: var(--border-width-default) solid var(--color-border);
   padding-top: var(--space-md);
@@ -2318,8 +2303,17 @@ a {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-sm);
 }
-.pqv-actions > .pqv-action-link:nth-last-child(1):nth-child(odd) {
+.pqv-actions > a:nth-last-child(1):nth-child(odd),
+.pqv-actions > button:nth-last-child(1):nth-child(odd),
+.pqv-actions > .pqv-action-primary,
+.pqv-actions > .pqv-action-status {
   grid-column: 1 / -1;
+}
+/* "On Rival GM" / "Free agent": one plain line above the buttons (the kit Buttons carry the actions). */
+.pqv-action-status {
+  text-align: center;
+  font-size: var(--text-label);
+  font-weight: var(--font-weight-semibold);
 }
 .pqv-action-link {
   display: inline-flex;
@@ -2339,13 +2333,6 @@ a {
 .pqv-action-link:disabled {
   opacity: var(--opacity-disabled);
   cursor: default;
-}
-/* The contextual trade actions (PlayerLeagueActions.tsx) lead the row in
-   the accent's soft fill; profile/compare stay outlined. */
-.pqv-action-link--primary,
-.pqv-action-link--active {
-  background: var(--color-accent-soft);
-  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
 .pqv-action-message {
   grid-column: 1 / -1;

@@ -7,7 +7,9 @@ import { useQuery } from '@tanstack/react-query';
 
 import AppText from './AppText';
 import AwardsStrip from './AwardsStrip';
-import Button from './Button';
+import { Button, ListRow, Surface } from './kit';
+import { bioRows } from '../lib/playerHeroView';
+import { listRowDivider } from '../lib/uiPrimitives';
 import DecisionFitCard from './DecisionFitCard';
 import MetricCard from './MetricCard';
 import ModelRadarChart from './ModelRadarChart';
@@ -336,17 +338,7 @@ export default function PlayerQuickViewSheet({
   };
 
   const shownBio = bio ? pqvBioForContext(bio, isSim) : null;
-  const bioRows = shownBio
-    ? ([
-        ['Experience', shownBio.years_in_league],
-        ['Draft capital', shownBio.draft_capital],
-        ['College', shownBio.college],
-        ['Height', shownBio.height],
-        ['Weight', shownBio.weight],
-        ['Bye week', shownBio.bye_week],
-        ['Contract', shownBio.contract_status],
-      ] as const).filter(([, v]) => Boolean(v))
-    : [];
+  const bioRowList = shownBio ? bioRows(shownBio) : [];
 
   const tierIdentity = resolvePlayerTier(scoped.tier, isDark);
   const mismatch = tierOpportunityMismatchCaption(scoped.tier, scoped.opportunityLabel);
@@ -472,13 +464,13 @@ export default function PlayerQuickViewSheet({
                       {detail.adp.source ? <AdpCredit asOf={detail.adp.source.as_of} style={styles.adpLine} /> : null}
                     </Section>
                   ) : null}
-                  {bioRows.length > 0 ? (
+                  {bioRowList.length > 0 ? (
                     <Section title="Bio">
-                      <View style={styles.tileGrid}>
-                        {bioRows.map(([label, value]) => (
-                          <MetricCard key={label} label={label} value={value} />
+                      <Surface padding="none">
+                        {bioRowList.map((row, index) => (
+                          <ListRow key={row.label} title={row.label} value={row.value} divider={listRowDivider(index, bioRowList.length)} />
                         ))}
-                      </View>
+                      </Surface>
                     </Section>
                   ) : null}
                 </View>
@@ -634,7 +626,7 @@ export default function PlayerQuickViewSheet({
                 {onWaivers ? (
                   <Button label="View on Waivers" variant="secondary" onPress={openWaivers} style={styles.actionButton} />
                 ) : null}
-                {target && remote ? <Button label="Open Full Profile" onPress={openFullProfile} style={styles.actionButton} /> : null}
+                {target && remote ? <Button label="Open Full Profile" variant="secondary" onPress={openFullProfile} style={styles.actionButton} /> : null}
               </View>
             </View>
             {customSections ? null : <ValuesCredit freshness={['values', 'injuries']} />}

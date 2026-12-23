@@ -119,6 +119,15 @@ describe("PlayerLeagueActions", () => {
     );
   });
 
+  it("makes only the first trade action primary and keeps Add to Trade and the Watchlist secondary", async () => {
+    renderActions("other-1");
+    await act(async () => {});
+    const accent = "var(--color-accent-strong)";
+    expect(screen.getByRole("link", { name: "Build an offer" }).style.background).toContain(accent);
+    expect(screen.getByRole("link", { name: "Add to Trade" }).style.background).not.toContain(accent);
+    expect(screen.getByRole("button", { name: "☆ Add to Watchlist" }).style.background).not.toContain(accent);
+  });
+
   it("never offers Build an offer for my own player, a free agent, before ownership is known, or inside the Analyzer", async () => {
     const { unmount } = renderActions("other-1");
     expect(screen.queryByRole("link", { name: "Build an offer" })).toBeNull();
