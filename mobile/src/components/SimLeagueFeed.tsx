@@ -5,13 +5,16 @@ import AppText from './AppText';
 import EmptyState from './EmptyState';
 import GlassCard from './GlassCard';
 import { MotionIn } from './Motion';
-import { SimFace } from './SimHomeParts';
+import { Icon } from './Icon';
+import PressableScale from './PressableScale';
+import { SimFace, SimFeedSheet } from './SimHomeParts';
+import { SimTeamLogo } from './SimTeamIdentity';
 import { SimPlayerChip, SimSeeAll, SimTeamLink, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import ToneBadge, { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimGamePlayer, SimHomeInjury, SimLeagueResponse, SimTransactionPlayer } from '../lib/simGame';
-import { SIM_FEED_FILTERS, simFeedFilter, simFeedItems, type SimFeedFilter, type SimFeedItem } from '../lib/simHomeView';
+import { SIM_FEED_FILTERS, simFeedFilter, simFeedItems, simFeedOpenLabel, simFeedTarget, type SimFeedFilter, type SimFeedItem } from '../lib/simHomeView';
 import { simPreview } from '../lib/simLayout';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
@@ -20,7 +23,7 @@ function asFace(p: SimTransactionPlayer) {
 }
 
 /** The week's biggest upset as a hero: both crests, the score, and how far down the standings the winner was. */
-function UpsetHero({ item, names }: { item: SimFeedItem; names: Record<string, string> }) {
+function UpsetHero({ item, names, onOpen }: { item: SimFeedItem; names: Record<string, string>; onOpen: (item: SimFeedItem) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const s = item.score;
@@ -44,12 +47,15 @@ function UpsetHero({ item, names }: { item: SimFeedItem; names: Record<string, s
           <AppText style={[styles.score, { color: colors.textSecondary }]}>{s.loserPts.toFixed(1)}</AppText>
         </View>
       </View>
-      <AppText style={[styles.small, { textAlign: 'center' }]}>{`${w} (#${s.winnerRank} in the standings) beat ${l} (#${s.loserRank}).`}</AppText>
+      <PressableScale onPress={() => onOpen(item)} accessibilityRole="button" accessibilityLabel={`${w} beat ${l}. Open the upset`} testID="sim-feed-upset-open" style={styles.openRow}>
+        <AppText style={[styles.small, styles.grow, { textAlign: 'center' }]}>{`${w} (#${s.winnerRank} in the standings) beat ${l} (#${s.loserRank}).`}</AppText>
+        <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
+      </PressableScale>
     </GlassCard>
   );
 }
 
-function FeedCard({ item, names, onOpenPlayer }: { item: SimFeedItem; names: Record<string, string>; onOpenPlayer: (p: SimGamePlayer) => void }) {
+function FeedCard({ item, names, onOpen }: { item: SimFeedItem; names: Record<string, string>; onOpen: (item: SimFeedItem) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const first = item.teamIds[0];
@@ -57,15 +63,18 @@ function FeedCard({ item, names, onOpenPlayer }: { item: SimFeedItem; names: Rec
   const title = item.kind === 'upset' ? item.text : item.kind === 'injury' || item.kind === 'streak' ? item.lead : teamName || item.label;
   return (
     <GlassCard testID="sim-feed-card">
-      <View style={styles.head}>
-        {item.kind === 'injury' && item.players[0] ? <SimFace player={asFace(item.players[0])} size={44} onOpen={onOpenPlayer} /> : first ? <SimTeamLink teamId={first} name={teamName} size="card" hideName /> : null}
-        <View style={styles.grow}>
-          <AppText style={styles.title}>{title}</AppText>
-          {item.week != null ? <AppText style={styles.caption}>{`Week ${item.week}`}</AppText> : null}
+      <PressableScale onPress={() => onOpen(item)} accessibilityRole="button" accessibilityLabel={simFeedOpenLabel(item)} testID="sim-feed-card-open" style={styles.openCard}>
+        <View style={styles.head}>
+          {item.kind === 'injury' && item.players[0] ? <SimFace player={asFace(item.players[0])} size={44} /> : first ? <SimTeamLogo name={teamName || 'Team'} size="card" /> : null}
+          <View style={styles.grow}>
+            <AppText style={styles.title}>{title}</AppText>
+            {item.week != null ? <AppText style={styles.caption}>{`Week ${item.week}`}</AppText> : null}
+          </View>
+          <ToneBadge label={item.label} color={simToneColor(item.tone, colors)} />
+          <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
         </View>
-        <ToneBadge label={item.label} color={simToneColor(item.tone, colors)} />
-      </View>
-      {item.kind !== 'upset' ? <AppText style={styles.small}>{item.text}</AppText> : null}
+        {item.kind !== 'upset' ? <AppText style={styles.small}>{item.text}</AppText> : null}
+      </PressableScale>
       {item.kind !== 'injury' && item.players.length > 0 ? (
         <View style={styles.wrap}>
           {item.players.map((p) => (
@@ -109,6 +118,13 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
   const featured = items.find((i) => i.kind === 'upset');
   const shown = simFeedFilter(items, filter).filter((i) => !(filter === 'all' && i === featured));
   const page = simPreview(shown, all, 8);
+  const [story, setStory] = useState<SimFeedItem | null>(null);
+  const openStory = (item: SimFeedItem) => {
+    const t = simFeedTarget(item);
+    if (t.kind === 'player') ctx.openPlayer(t.player as unknown as SimGamePlayer);
+    else if (t.kind === 'team') ctx.openTeam(t.teamId);
+    else setStory(item);
+  };
   const showHero = Boolean(featured) && (filter === 'all' || filter === 'upset');
   return (
     <View style={common.stack} testID="sim-league-feed">
@@ -122,7 +138,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
           );
         })}
       </ScrollView>
-      {showHero && featured ? <UpsetHero item={featured} names={names} /> : null}
+      {showHero && featured ? <UpsetHero item={featured} names={names} onOpen={openStory} /> : null}
       {items.length === 0 ? (
         <EmptyState icon="newspaper-outline" title="Quiet so far" subtitle="Trades, waiver moves, upsets and streaks show up here once the season gets going." />
       ) : shown.length === 0 && !showHero ? (
@@ -130,11 +146,12 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
       ) : (
         page.shown.map((item, i) => (
           <MotionIn key={item.id} index={i} count={page.shown.length}>
-            <FeedCard item={item} names={names} onOpenPlayer={ctx.openPlayer} />
+            <FeedCard item={item} names={names} onOpen={openStory} />
           </MotionIn>
         ))
       )}
       <SimSeeAll hidden={page.hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
+      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={ctx.openPlayer} onClose={() => setStory(null)} /> : null}
     </View>
   );
 }
@@ -143,6 +160,8 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     grow: { flex: 1, minWidth: 0 },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    openRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
+    openCard: { gap: spacing.sm, minHeight: 44 },
     head: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
     playerRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     wrap: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },

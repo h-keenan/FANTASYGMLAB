@@ -86,6 +86,16 @@ describe("page models", () => {
     expect(h.items[0].detail).toBe("Goats beat Brigade by 7.0");
     expect(simLeagueHighlights(recap({ scores: [{ home: "1", away: "2", home_pts: null, away_pts: null, winner: null }] }), facts.names).hero).toBeNull();
   });
+  it("league rows carry what a tap opens: the game, the trade, the claimed player", () => {
+    const add = p("a1", "Add Andy", "WR");
+    const tx = { type: "trade", text: "A traded B to C" } as never;
+    const h = simLeagueHighlights(recap({ transactions: [tx], waivers: [{ team_id: "1", name: "Goats", add, drop: null, ok: true, reason: "" }] }), facts.names);
+    expect(h.items.find((i) => i.key === "closest")?.game).toMatchObject({ home: "1", away: "2" });
+    expect(h.items.find((i) => i.key === "blowout")?.game).toMatchObject({ home: "3", away: "4" });
+    expect(h.items.find((i) => i.key === "trade")?.trade).toBe(tx);
+    const claim = simLeagueHighlights(recap({ scores: [recap().scores[0]], waivers: [{ team_id: "1", name: "Goats", add, drop: null, ok: true, reason: "" }] }), facts.names);
+    expect(claim.items.find((i) => i.key === "claim")?.claim?.add).toBe(add);
+  });
   it("next week: opponent edge and the notes that need attention", () => {
     const m = simNextWeekModel(recap(), { ...facts, lineupWarnings: 1, offers: 2, nextOpponent: "Titans", nextProjection: { yours: 121.4, theirs: 117.9 }, tradeDeadlineWeek: 10 });
     expect(m).toMatchObject({ week: 5, opponent: "Titans", edge: "You are favored by 3.5" });

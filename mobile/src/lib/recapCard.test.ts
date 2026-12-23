@@ -38,4 +38,11 @@ describe("recap card model", () => {
     expect(model.rows).toEqual([{ key: "0-Lineup", label: "Lineup", value: "2 issues", tone: "warning" }]);
     expect(model.badge).toBeNull();
   });
+  it("passes an opener through so a row can be tapped, and leaves other rows untouched", () => {
+    const onOpen = () => undefined;
+    const rows = recapRowsFromItems([{ label: "Closest game", detail: "A beat B by 1.0", onOpen, openLabel: "Open matchup" }, { label: "Plain", detail: "x" }]);
+    expect(rows[0].onOpen).toBe(onOpen);
+    expect(rows[0].openLabel).toBe("Open matchup");
+    expect("onOpen" in rows[1]).toBe(false);
+  });
 });

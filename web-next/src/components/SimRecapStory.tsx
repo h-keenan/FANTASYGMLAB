@@ -14,13 +14,17 @@ import { TrophyIcon } from "@/components/TrophyIcon";
 import { ValueRing } from "@/components/ValueRing";
 import { SimPlayerChip, SimPlayerLine, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
 import { SimTeamIdentity, SimTeamLogo } from "@/components/SimTeamIdentity";
+import { SimFeedSheet } from "@/components/SimHomeParts";
+import { SimMatchupSheet } from "@/components/SimGameLeague";
+import { simTransactionFeedItem, type SimFeedItem } from "@/lib/simHomeView";
 import { SimWeekRecapView } from "@/components/SimGameRecap";
 import { RecapCard } from "@/components/ui/RecapCard";
+import { Icon } from "@/components/ui/Icon";
 import { recapCardModel, recapRowsFromItems } from "@/lib/recapCard";
 import { StoryCarousel, type StoryPage } from "@/components/ui/StoryCarousel";
 import { positionColorVar } from "@/lib/playerPresentation";
 import { simAchievementColor, simAchievementDate, simRecapAchievementModel } from "@/lib/simAchievements";
-import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimGamePlayer, type SimWeekRecap } from "@/lib/simGame";
+import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from "@/lib/simGame";
 import { simGradeOf } from "@/lib/simGrade";
 import {
   STORY_ITEMS,
@@ -110,11 +114,19 @@ const gradeStat = (player: SimGamePlayer | null | undefined) => {
 };
 
 /** One standings row: rank (or seed), logo + name, record, PF and the movement since last week. */
-function StandingsRow({ row }: { row: SimStandingsRow }) {
+function StandingsRow({ row, onOpenTeam }: { row: SimStandingsRow; onOpenTeam: (teamId: string) => void }) {
   const text = simMovementText(row.delta);
   const tone = row.delta == null || row.delta === 0 ? "var(--color-text-muted)" : row.delta > 0 ? "var(--color-success)" : "var(--color-warning)";
   return (
     <li className="ui-recap-standing" data-status={row.status} data-you={row.isYou ? "true" : undefined} data-testid="recap-standing-row">
+      <button
+        type="button"
+        data-story-interactive
+        className="flex w-full items-center gap-2 text-left"
+        style={{ minHeight: "var(--touch-target-min)", background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+        aria-label={`${row.name}${row.isYou ? " (you)" : ""}, rank ${row.rank}, ${row.record}. Open team`}
+        onClick={() => onOpenTeam(row.teamId)}
+      >
       <span className="ui-recap-standing-rank">{row.rank}</span>
       {/* The Bubble badge wraps under a long name instead of overlapping it. */}
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -123,17 +135,19 @@ function StandingsRow({ row }: { row: SimStandingsRow }) {
       </span>
       <span className="ui-recap-standing-rec">{row.record}<small>{simFmtPts(row.pf)} PF</small></span>
       <span className="ui-recap-standing-move" style={{ color: tone }} aria-label={row.delta == null ? undefined : row.delta === 0 ? "No change" : row.delta > 0 ? `Up ${row.delta}` : `Down ${-row.delta}`}>{text}</span>
+        <span className="shrink-0" aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
+      </button>
     </li>
   );
 }
 
 /** Rows in rank order with the playoff cut line drawn after the last seed. */
-function StandingsList({ rows, spots }: { rows: SimStandingsRow[]; spots: number }) {
+function StandingsList({ rows, spots, onOpenTeam }: { rows: SimStandingsRow[]; spots: number; onOpenTeam: (teamId: string) => void }) {
   return (
     <ul className="ui-recap-standings" aria-label="Standings">
       {rows.map((r, i) => (
         <Fragment key={r.teamId}>
-          <StandingsRow row={r} />
+          <StandingsRow row={r} onOpenTeam={onOpenTeam} />
           {spots > 0 && r.rank === spots && rows[i + 1] ? <li className="ui-recap-cut" role="separator" aria-label="Playoff cut line"><span>Playoff cut</span></li> : null}
         </Fragment>
       ))}
@@ -188,6 +202,8 @@ export function SimWeekRecapStory({
 }) {
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
+  // The "Around the league" rows open what they summarize: a game (matchup sheet) or a trade (story sheet); a claim opens the player.
+  const [leagueOpen, setLeagueOpen] = useState<{ kind: "game"; g: SimRecapScore } | { kind: "story"; item: SimFeedItem } | null>(null);
   // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
   const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
   const wantsRivalry = (recap.awards ?? []).length > 0;
@@ -401,7 +417,31 @@ export function SimWeekRecapStory({
             <Hero value={h.hero?.value ? <CountUp value={Number(h.hero.value)} /> : ""} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color="var(--color-success)" />
             {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: "Around the league", rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === "closest" ? ("warning" as const) : it.key === "blowout" ? ("warning" as const) : undefined }))) })} />
+          <RecapCard
+            model={recapCardModel({
+              kicker: "Around the league",
+              rows: recapRowsFromItems(
+                h.items.map((it) => {
+                  const base = { ...it, tone: it.key === "closest" || it.key === "blowout" ? ("warning" as const) : undefined };
+                  if (it.game) {
+                    const g = it.game;
+                    return { ...base, onOpen: () => setLeagueOpen({ kind: "game", g }), openLabel: `${it.label}. ${it.detail}. Open matchup` };
+                  }
+                  if (it.trade) {
+                    const item = simTransactionFeedItem(it.trade, 0, facts.names);
+                    return { ...base, onOpen: () => setLeagueOpen({ kind: "story", item }), openLabel: `${it.label}. ${it.detail}. Open trade` };
+                  }
+                  if (it.claim) {
+                    const player = it.claim.add;
+                    return { ...base, onOpen: () => ctx.openPlayer(player), openLabel: `${it.label}. ${it.detail}. Open ${player.name}` };
+                  }
+                  return base;
+                }),
+              ),
+            })}
+          />
+          {leagueOpen?.kind === "game" ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}
+          {leagueOpen?.kind === "story" ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}
         </Page>
       );
     }
@@ -413,11 +453,11 @@ export function SimWeekRecapStory({
           <HeroZone>
             <Hero value={you ? <CountUp value={you.rank} /> : ""} caption={m.caption || undefined} color={you && you.seed != null ? "var(--color-success)" : undefined} />
           </HeroZone>
-          <StandingsList rows={m.compact} spots={m.spots} />
+          <StandingsList rows={m.compact} spots={m.spots} onOpenTeam={ctx.openTeam} />
           {m.rows.length > m.compact.length ? <Button fullWidth variant="secondary" onClick={() => setFullTable(true)}>Full standings</Button> : null}
           {fullTable ? (
             <SimSheet title="Standings" onClose={() => setFullTable(false)}>
-              <StandingsList rows={m.rows} spots={m.spots} />
+              <StandingsList rows={m.rows} spots={m.spots} onOpenTeam={ctx.openTeam} />
             </SimSheet>
           ) : null}
         </Page>

@@ -16,6 +16,10 @@ export interface RecapCardRow {
   /** A smaller line under the value. */
   sub?: string | null;
   tone?: RecapTone;
+  /** When set the row is a button (pressed state, chevron) that opens what it summarizes. */
+  onOpen?: () => void;
+  /** Screen-reader label for a tappable row ("Closest game. ... Open matchup"). */
+  openLabel?: string;
 }
 
 export interface RecapCardModel {
@@ -32,6 +36,6 @@ export function recapCardModel(input: { kicker: string; badge?: string | null; r
 }
 
 /** The "label detail" pairs the story models already produce (`{ label, detail }` / `{ label, text }`) as rows. */
-export function recapRowsFromItems(items: ReadonlyArray<{ key?: string; label: string; detail?: string; text?: string; tone?: RecapTone }>): RecapCardRow[] {
-  return items.map((it, i) => ({ key: it.key ?? `${i}-${it.label}`, label: it.label, value: it.detail ?? it.text ?? "", tone: it.tone }));
+export function recapRowsFromItems(items: ReadonlyArray<{ key?: string; label: string; detail?: string; text?: string; tone?: RecapTone; onOpen?: () => void; openLabel?: string }>): RecapCardRow[] {
+  return items.map((it, i) => ({ key: it.key ?? `${i}-${it.label}`, label: it.label, value: it.detail ?? it.text ?? "", tone: it.tone, ...(it.onOpen ? { onOpen: it.onOpen, openLabel: it.openLabel } : {}) }));
 }

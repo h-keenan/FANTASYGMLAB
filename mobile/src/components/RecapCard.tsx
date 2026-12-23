@@ -9,6 +9,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { RecapCardModel, RecapCardRow, RecapTone } from '../lib/recapCard';
 import { spacing, type ThemeColors, FS } from '../theme';
 import { Collapse } from './Presence';
+import { Icon } from './Icon';
+import PressableScale from './PressableScale';
 
 /**
  * THE recap card (mirrors web-next/src/components/ui/RecapCard.tsx): a glass card with the page kicker, an optional
@@ -28,13 +30,26 @@ function toneColor(tone: RecapTone | undefined, colors: ThemeColors): string {
 function Row({ row, extra }: { row: RecapCardRow; extra?: ReactNode }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  return (
-    <View style={styles.row} testID="recap-card-row">
+  const body = (
+    <>
       <View style={styles.rowTop}>
         <AppText style={styles.label}>{row.label}</AppText>
         <AppText style={[styles.value, { color: toneColor(row.tone, colors) }]}>{row.value}</AppText>
+        {row.onOpen ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
       </View>
       {row.sub ? <AppText style={styles.sub}>{row.sub}</AppText> : null}
+    </>
+  );
+  // A row with something behind it is one button (pressed state, chevron, 44pt); an `extra` chip stays outside it so it keeps its own tap.
+  return (
+    <View style={styles.row} testID="recap-card-row">
+      {row.onOpen ? (
+        <PressableScale onPress={row.onOpen} accessibilityRole="button" accessibilityLabel={row.openLabel ?? `${row.label}. ${row.value}`} style={styles.openRow} testID="recap-card-row-open">
+          {body}
+        </PressableScale>
+      ) : (
+        body
+      )}
       {extra}
     </View>
   );
@@ -89,6 +104,7 @@ function createStyles(colors: ThemeColors) {
     badge: { minWidth: 36, height: 30, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 15, borderWidth: 1.5, borderColor: colors.accent, backgroundColor: colors.accentMuted },
     badgeText: { fontSize: FS.bodySm, fontWeight: '800', color: colors.accent },
     row: { gap: 4 },
+    openRow: { gap: 4, minHeight: 44, justifyContent: 'center' },
     rowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
     value: { flexShrink: 1, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800' },

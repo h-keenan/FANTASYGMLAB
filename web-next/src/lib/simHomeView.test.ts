@@ -7,7 +7,10 @@ import {
   simCoreScorers,
   simFeedFilter,
   simFeedItems,
+  simFeedOpenLabel,
   simFeedPreview,
+  simFeedTarget,
+  simTransactionFeedItem,
   simHeroModel,
   simMilestoneModel,
   simOfferChips,
@@ -128,6 +131,27 @@ describe("league feed", () => {
     expect(simFeedFilter(items, "trade").every((i) => i.kind === "trade")).toBe(true);
     expect(simFeedFilter(items, "all")).toHaveLength(items.length);
     expect(simFeedPreview([])).toEqual([]);
+  });
+});
+
+describe("feed row targets (what a tap opens)", () => {
+  const base = { label: "X", lead: "", text: "", players: [], teamIds: [] as string[] };
+  const pl = { role: "get" as const, id: "9", name: "Joe Burrow", pos: "QB" as const };
+  it("an injury about one player opens that player; a team-only streak opens the team", () => {
+    expect(simFeedTarget({ ...base, kind: "injury", players: [pl], teamIds: ["me"] })).toEqual({ kind: "player", player: pl });
+    expect(simFeedTarget({ ...base, kind: "streak", teamIds: ["e"] })).toEqual({ kind: "team", teamId: "e" });
+  });
+  it("trades, waiver moves and upsets open the story sheet (both teams, players, score), never nothing", () => {
+    expect(simFeedTarget({ ...base, kind: "trade", players: [pl], teamIds: ["c"] })).toEqual({ kind: "detail" });
+    expect(simFeedTarget({ ...base, kind: "waiver", players: [pl], teamIds: ["d"] })).toEqual({ kind: "detail" });
+    expect(simFeedTarget({ ...base, kind: "upset", teamIds: ["f"] })).toEqual({ kind: "detail" });
+    expect(simFeedTarget({ ...base, kind: "move", teamIds: [] })).toEqual({ kind: "detail" });
+  });
+  it("builds a transaction row the same way the feed does and speaks the story then the action", () => {
+    const item = simTransactionFeedItem({ type: "trade", week: 3, team_id: "c", text: "Charlie sends X to Delta for Y", players: [pl] }, 2, NAMES);
+    expect(item).toMatchObject({ id: "tx:2:3", kind: "trade", label: "Trade", lead: "Charlie", text: "sends X to Delta for Y", week: 3, teamIds: ["c"] });
+    expect(simFeedOpenLabel(item)).toBe("Trade. Charlie sends X to Delta for Y. Open story");
+    expect(simFeedOpenLabel({ ...base, kind: "injury", label: "Injury", lead: "Joe Burrow", text: "out 4 weeks", players: [pl], teamIds: [] })).toBe("Injury. Joe Burrow out 4 weeks. Open Joe Burrow");
   });
 });
 

@@ -2,7 +2,7 @@
 //
 // Which pages the weekly-recap story shows and what goes on each one: pure selection logic, no React.
 // Every page is glanceable by construction: a hero number plus at most STORY_ITEMS supporting items.
-import type { SimGamePlayer, SimRecapScore, SimRecapStarter, SimWeekRecap } from "./simGame";
+import type { SimGamePlayer, SimRecapScore, SimRecapStarter, SimTransaction, SimWeekRecap } from "./simGame";
 
 export const STORY_ITEMS = 3;
 
@@ -267,6 +267,10 @@ export interface SimLeagueHighlight {
   /** For the hero: the number and who scored it. */
   value?: string;
   who?: string;
+  /** What a tap on the row opens: a game (the matchup sheet), a transaction (the story sheet) or a waiver claim (the claimed player). */
+  game?: SimRecapScore;
+  trade?: SimTransaction;
+  claim?: NonNullable<SimWeekRecap["waivers"]>[number];
 }
 
 /** Around the league: the hero is the league's top score; the items are the closest game, the biggest blowout and one move. */
@@ -286,13 +290,13 @@ export function simLeagueHighlights(recap: SimWeekRecap, names: Record<string, s
   const winnerOf = (g: (typeof played)[number]) => (g.home_pts >= g.away_pts ? g.home : g.away);
   const loserOf = (g: (typeof played)[number]) => (g.home_pts >= g.away_pts ? g.away : g.home);
   const items: SimLeagueHighlight[] = [
-    { key: "closest", label: "Closest game", detail: `${name(winnerOf(closest))} beat ${name(loserOf(closest))} by ${fmt(margin(closest))}` },
+    { key: "closest", label: "Closest game", detail: `${name(winnerOf(closest))} beat ${name(loserOf(closest))} by ${fmt(margin(closest))}`, game: closest },
   ];
-  if (blowout !== closest) items.push({ key: "blowout", label: "Biggest blowout", detail: `${name(winnerOf(blowout))} beat ${name(loserOf(blowout))} by ${fmt(margin(blowout))}` });
+  if (blowout !== closest) items.push({ key: "blowout", label: "Biggest blowout", detail: `${name(winnerOf(blowout))} beat ${name(loserOf(blowout))} by ${fmt(margin(blowout))}`, game: blowout });
   const trade = (recap.transactions ?? []).find((t) => t.type === "trade" && typeof t.text === "string");
-  if (trade && items.length < STORY_ITEMS) items.push({ key: "trade", label: "Trade", detail: String(trade.text) });
+  if (trade && items.length < STORY_ITEMS) items.push({ key: "trade", label: "Trade", detail: String(trade.text), trade });
   const claim = (recap.waivers ?? []).find((w) => w.ok);
-  if (claim && items.length < STORY_ITEMS) items.push({ key: "claim", label: "Waiver claim", detail: `${claim.name} added ${claim.add.name}` });
+  if (claim && items.length < STORY_ITEMS) items.push({ key: "claim", label: "Waiver claim", detail: `${claim.name} added ${claim.add.name}`, claim });
   return { hero, items: items.slice(0, STORY_ITEMS) };
 }
 

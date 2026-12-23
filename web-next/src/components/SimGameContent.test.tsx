@@ -847,7 +847,7 @@ describe("SimGameContent", () => {
 
     async function openAndClosePlayer(afterClose: () => Promise<void> | void) {
       await openHome();
-      fireEvent.click(screen.getAllByRole("button", { name: "Hurt Harry. Open player details" })[0]);
+      fireEvent.click(screen.getByRole("button", { name: /^Injury\..*Open Hurt Harry$/ }));
       const close = await screen.findByRole("button", { name: /Close player details/ });
       scrollY = 0; // pinned
       fireEvent.click(close);
@@ -857,7 +857,7 @@ describe("SimGameContent", () => {
 
     it("closing the player card puts the page back at the offset it was opened from", async () => {
       await openHome();
-      fireEvent.click(screen.getAllByRole("button", { name: "Hurt Harry. Open player details" })[0]);
+      fireEvent.click(screen.getByRole("button", { name: /^Injury\..*Open Hurt Harry$/ }));
       const close = await screen.findByRole("button", { name: /Close player details/ });
       scrollY = 0; // pinned
       fireEvent.click(close);
