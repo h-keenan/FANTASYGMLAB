@@ -3001,7 +3001,7 @@ def _candidate_sleeper_username_for_rollover(
     if username or not user_id:
         return username
     try:
-        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id)
+        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
     except Exception as exc:
         logger.warning("saved_leagues_username_lookup_failed error=%s", type(exc).__name__)
         return ""
@@ -3194,7 +3194,7 @@ def _league_access_allowed(user: dict[str, Any], league_id: str) -> bool:
     profile = _fetch_profile_fields(config, user_id, access_token)
     if profile.get("status") == "error" or premium.is_at_least(profile.get("entitlement"), premium.PRO):
         return True
-    saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id)
+    saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
     if saved_error:
         return True
     return _free_league_allowed(user_id, profile, league_id, list(saved_rows or []))
@@ -3292,6 +3292,88 @@ def remove_saved_league(
             )
 
     return {"ok": True, "reason": ""}
+
+
+_ARCHIVE_NOT_READY_DETAIL = "archive not ready"
+
+
+def _set_league_archived(user: dict[str, Any], league_id: str, *, archive: bool) -> dict[str, Any]:
+    """Shared body of POST /v1/leagues/{id}/archive and /restore.
+
+    Archiving only sets saved_leagues.archived_at on the caller's own row: the
+    provider (Sleeper/ESPN/Yahoo) account is never touched, the row and every
+    history keep existing, and the league still counts toward the plan cap.
+    Idempotent: re-archiving an archived league (or restoring an active one) is
+    a no-op that still answers ok. 409 until the archived_at column exists.
+    """
+
+    normalized = saved_leagues.normalize_league_id(league_id)
+    if not normalized:
+        raise HTTPException(status_code=422, detail="league_id is required.")
+    config = auth_supabase.get_supabase_config()
+    user_id = str(user.get("id") or "")
+    access_token = str(user.get("_access_token") or "")
+    if not user_id:
+        return {"ok": False, "reason": "not_available"}
+
+    order = "order=is_default.desc,league_name.asc"
+    rows, error = account_store.fetch_rows(
+        config, access_token, saved_leagues.LEAGUES_TABLE, user_id=user_id,
+        extra_query=f"select=league_id,is_default,archived_at&{order}",
+    )
+    if error:
+        # Is the column missing, or is storage simply unavailable? Probe without it.
+        _probe, probe_error = account_store.fetch_rows(
+            config, access_token, saved_leagues.LEAGUES_TABLE, user_id=user_id,
+            extra_query="select=league_id&limit=1",
+        )
+        if probe_error:
+            return {"ok": False, "reason": "not_available"}
+        raise HTTPException(status_code=409, detail=_ARCHIVE_NOT_READY_DETAIL)
+
+    target = next((row for row in rows if str(row.get("league_id")) == normalized), None)
+    if target is None:
+        raise HTTPException(status_code=404, detail="That league is not saved on this account.")
+    if saved_leagues.is_archived(target) == archive:
+        return {"ok": True, "reason": "", "archived": archive, "changed": False}
+
+    fields: dict[str, Any] = {"archived_at": datetime.now(timezone.utc).isoformat() if archive else None}
+    was_default = bool(target.get("is_default"))
+    if archive and was_default:
+        fields["is_default"] = False
+    ok, _error = account_store.patch_saved_league(
+        config, access_token, user_id=user_id, league_id=normalized, fields=fields
+    )
+    if not ok:
+        return {"ok": False, "reason": "not_available"}
+    _forget_saved_leagues_cache(user_id)
+
+    if archive and was_default:
+        # The next ACTIVE league becomes the default; restore never takes it back.
+        successor = next(
+            (r for r in rows if str(r.get("league_id")) != normalized and not saved_leagues.is_archived(r)), None
+        )
+        if successor is not None:
+            account_store.upsert_saved_league(
+                config, access_token,
+                {"user_id": user_id, "league_id": str(successor.get("league_id")), "is_default": True},
+            )
+            _forget_saved_leagues_cache(user_id)
+    return {"ok": True, "reason": "", "archived": archive, "changed": True}
+
+
+@app.post("/v1/leagues/{league_id}/archive")
+def archive_saved_league(league_id: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Hide a saved league from Today, lists and the switcher (history kept, provider untouched)."""
+
+    return _set_league_archived(user, league_id, archive=True)
+
+
+@app.post("/v1/leagues/{league_id}/restore")
+def restore_saved_league(league_id: str, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Undo archive: the league returns to its old place in every list."""
+
+    return _set_league_archived(user, league_id, archive=False)
 
 
 @app.get("/v1/leagues/{league_id}/warmup-status")
@@ -5179,7 +5261,21 @@ def _forget_saved_leagues_cache(user_id: str) -> None:
         pass
 
 
-def _fetch_saved_leagues_cached(config: dict, access_token: str, user_id: str) -> tuple[list[dict], str]:
+def _fetch_saved_leagues_cached(
+    config: dict, access_token: str, user_id: str, *, include_archived: bool = False
+) -> tuple[list[dict], str]:
+    """The caller's saved leagues. Archived leagues (archived_at set) are left
+    out unless `include_archived`: every list/pick/schedule consumer wants the
+    active set, while access checks and direct league routes pass True so an
+    archived league still opens. The cached rows are always the full set."""
+
+    rows, error = _fetch_all_saved_leagues_cached(config, access_token, user_id)
+    if error or include_archived:
+        return rows, error
+    return saved_leagues.active_rows(rows), error
+
+
+def _fetch_all_saved_leagues_cached(config: dict, access_token: str, user_id: str) -> tuple[list[dict], str]:
     cache_key = redis_cache.build_cache_key("saved_leagues", user_id)
     try:
         rows, error = redis_cache.redis_single_flight_cache(
@@ -5267,7 +5363,7 @@ def _resolve_my_roster(
     sleeper_username = ""
     saved_rows_for_cap: list[Any] | None = None
     if user_id:
-        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id)
+        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
         if not saved_error:
             saved_rows_for_cap = list(saved_rows or [])
             normalized_league_id = saved_leagues.normalize_league_id(league_id)
@@ -5327,7 +5423,7 @@ def _resolve_my_espn_roster(
 
     roster_id = ""
     if user_id:
-        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id)
+        saved_rows, saved_error = _fetch_saved_leagues_cached(config, access_token, user_id, include_archived=True)
         if not saved_error:
             for row in saved_rows:
                 if saved_leagues.normalize_league_id(row.get("league_id")) == league_id:
@@ -14765,7 +14861,7 @@ def _portfolio_context(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any] 
             max_workers=1, thread_name_prefix="dgm-portfolio-saved-leagues"
         )
         saved_rows_future = prefetch_executor.submit(
-            _fetch_saved_leagues_cached, config, access_token, user_id
+            _fetch_saved_leagues_cached, config, access_token, user_id, include_archived=True
         )
         prefetch_executor.shutdown(wait=False)
         profile = _fetch_profile_fields(config, user_id, access_token)
@@ -14803,7 +14899,10 @@ def _portfolio_context(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any] 
         "config": config,
         "user_id": user_id,
         "access_token": access_token,
-        "saved_rows": saved_rows or [],
+        # Archived leagues are never part of a portfolio build; the index route
+        # alone hands them back (archived_rows) for the Leagues page's section.
+        "saved_rows": saved_leagues.active_rows(saved_rows),
+        "archived_rows": saved_leagues.archived_rows(saved_rows),
         "sleeper_username": str(profile.get("sleeper_username") or ""),
         "entitlement": str(profile.get("entitlement") or "free"),
     }
@@ -14857,7 +14956,11 @@ def _portfolio_saved_league_stub(row: dict[str, Any]) -> dict[str, str] | None:
 
 
 @app.get("/v1/portfolio/leagues")
-def get_portfolio_leagues(lens: str = "Dynasty", user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+def get_portfolio_leagues(
+    lens: str = "Dynasty",
+    include_archived: int = 0,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
     """Portfolio's cheap index: the Premium gate plus the caller's saved
     leagues (id + name, already rollover-resolved), with NO per-league
     valuation work.
@@ -14882,7 +14985,7 @@ def get_portfolio_leagues(lens: str = "Dynasty", user: dict[str, Any] = Depends(
         stub = _portfolio_saved_league_stub(row) if isinstance(row, dict) else None
         if stub is not None:
             saved_league_stubs.append(stub)
-    return {
+    response = {
         "ok": True,
         "is_premium": True,
         "lens": lens,
@@ -14891,6 +14994,16 @@ def get_portfolio_leagues(lens: str = "Dynasty", user: dict[str, Any] = Depends(
         "failed_leagues": [],
         "upsell": None,
     }
+    if include_archived:
+        # Only the Leagues page asks: the "Archived (N)" section. Every other
+        # caller (including old builds) never sees an archived league.
+        archived_stubs = []
+        for row in context.get("archived_rows") or []:
+            stub = _portfolio_saved_league_stub(row) if isinstance(row, dict) else None
+            if stub is not None:
+                archived_stubs.append(stub)
+        response["archived_leagues"] = archived_stubs
+    return response
 
 
 @app.get("/v1/portfolio/leagues/{league_id}")

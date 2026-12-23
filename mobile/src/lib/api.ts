@@ -5164,6 +5164,12 @@ export const api = {
    * league regardless of plan (not Pro-gated, unlike Portfolio). */
   removeSavedLeague: (leagueId: string) =>
     authorizedDelete<{ ok: boolean; reason?: string }>(`/v1/leagues/${encodeURIComponent(leagueId)}/save`),
+  /** Twins of web-next's api.archiveSavedLeague / restoreSavedLeague: hide a saved league from Today, lists and the
+   * switcher (history kept, provider untouched); both idempotent; 409 "archive not ready" until the column exists. */
+  archiveSavedLeague: (leagueId: string) =>
+    authorizedPost<{ ok: boolean; reason?: string; archived?: boolean; changed?: boolean }>(`/v1/leagues/${encodeURIComponent(leagueId)}/archive`, {}),
+  restoreSavedLeague: (leagueId: string) =>
+    authorizedPost<{ ok: boolean; reason?: string; archived?: boolean; changed?: boolean }>(`/v1/leagues/${encodeURIComponent(leagueId)}/restore`, {}),
   /** Same endpoint as web-next's api.linkSleeperUsername. */
   linkSleeperUsername: (sleeperUsername: string) =>
     authorizedPost<{ ok: boolean; sleeper_username?: string; reason?: string }>('/v1/me/link-sleeper', {

@@ -274,6 +274,37 @@ def clear_default_saved_leagues(
     return True, ""
 
 
+def patch_saved_league(
+    config: dict,
+    access_token: str,
+    *,
+    user_id: str,
+    league_id: str,
+    fields: dict,
+) -> tuple[bool, str]:
+    """PATCH one of the caller's saved_leagues rows (user_id AND league_id scoped, on top of RLS)."""
+
+    if not auth_supabase.is_configured(config):
+        return False, "Accounts are not configured."
+    try:
+        with performance.time_block("supabase_patch_saved_league", category="supabase"):
+            response = supabase_http.patch(
+                _rest_url(
+                    config,
+                    "saved_leagues",
+                    f"user_id=eq.{pg_eq(user_id)}&league_id=eq.{pg_eq(league_id)}",
+                ),
+                headers={**auth_supabase.auth_headers(config, access_token), "Prefer": "return=minimal"},
+                json=fields,
+                timeout=15,
+            )
+    except Exception:
+        return False, "Could not reach Supabase table storage."
+    if response.status_code >= 400:
+        return False, _safe_error(response, table="saved_leagues")
+    return True, ""
+
+
 def delete_rows(
     config: dict,
     access_token: str,

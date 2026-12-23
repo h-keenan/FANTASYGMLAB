@@ -214,6 +214,7 @@ export const IDENTICAL = [
 
 // Same code, differing only in comments / import specifiers / quote style.
 export const MIRRORED = [
+  "archivedLeagues.ts", // imports ./leaguePlatform (mobile needs the .ts extension for node strip-types tests)
   "useAfterFullDashboard.ts",
   "offlineToday.ts", // Last updated age wording + shown-at stamp (mobile import needs the .ts extension)
   "plan.ts", // the one client Pro answer (planOf)

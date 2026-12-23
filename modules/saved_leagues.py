@@ -107,6 +107,24 @@ def max_leagues_for_session(session: Mapping[str, Any] | None) -> int:
     )
 
 
+def is_archived(row: Mapping[str, Any] | None) -> bool:
+    """True when a saved_leagues row has been archived (archived_at set).
+
+    A row without the key (the column does not exist yet, or an old payload)
+    is active, so every consumer works before and after the migration.
+    """
+
+    return isinstance(row, Mapping) and bool(_safe_text(row.get("archived_at")))
+
+
+def active_rows(rows: Iterable[Mapping[str, Any]] | None) -> list[Mapping[str, Any]]:
+    return [row for row in (rows or []) if isinstance(row, Mapping) and not is_archived(row)]
+
+
+def archived_rows(rows: Iterable[Mapping[str, Any]] | None) -> list[Mapping[str, Any]]:
+    return [row for row in (rows or []) if isinstance(row, Mapping) and is_archived(row)]
+
+
 def saved_league_ids(rows: Iterable[Mapping[str, Any]] | None) -> set[str]:
     return {
         normalize_league_id(row.get("league_id"))

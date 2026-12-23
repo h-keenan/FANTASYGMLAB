@@ -4,7 +4,7 @@ import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
 import Link from "next/link";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   api,
@@ -37,6 +37,11 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
 import { Icon } from "@/components/ui/Icon";
+import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from "@/components/LeagueArchive";
+import { useUndoableRemoval } from "@/components/ui/UndoToast";
+import { ARCHIVE_COPY } from "@/lib/archivedLeagues";
+import { clearLastLeague } from "@/lib/lastLeagueHint";
+import { resetSavedLeaguesCache } from "@/lib/savedLeaguesShare";
 
 /**
  * Ports modules/portfolio_page.py's render_portfolio_page — the cross-
@@ -304,7 +309,7 @@ function ContinueInHero({ league }: { league: PortfolioLeague }) {
   );
 }
 
-function PortfolioLeagueCard({ league, signalsPending = false }: { league: PortfolioLeague; signalsPending?: boolean }) {
+function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league: PortfolioLeague; signalsPending?: boolean; menu?: ReactNode }) {
   // Same fallback as modules/portfolio_page.py / mobile's PortfolioScreen:
   // `top_items` is the already-ranked/deduped signal list, falling back to
   // a one-item list built from `top_item` for a cached/mocked response from
@@ -352,7 +357,10 @@ function PortfolioLeagueCard({ league, signalsPending = false }: { league: Portf
             ) : null}
           </div>
         </div>
-        {showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : null}
+        <div className="flex items-center gap-1 shrink-0">
+          {showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : null}
+          {menu}
+        </div>
       </div>
 
       {topAsset ? (
@@ -528,6 +536,8 @@ export function PortfolioContent({
   onRetryLeague,
   onNearEnd,
   windowSize = Number.MAX_SAFE_INTEGER,
+  archivedLeagues = [],
+  onArchiveChange,
 }: {
   data: PortfolioResponse;
   /** Saved-league order (progressive loading); defaults to data.leagues' own order. */
@@ -542,8 +552,71 @@ export function PortfolioContent({
   onNearEnd?: () => void;
   /** How many leagues (in saved order) the loader has released so far. */
   windowSize?: number;
+  /** Leagues the account has archived (the index's archived_leagues): the "Archived (N)" section. */
+  archivedLeagues?: PortfolioSavedLeague[];
+  /** An archive or restore landed. "restored" of a league whose card was never loaded needs the index re-read. */
+  onArchiveChange?: (change: { kind: "archived" | "restored"; leagueId: string; needsReload: boolean }) => void;
 }) {
   const [removedIds, setRemovedIds] = useState<string[]>([]);
+  // Archived in this visit (their cards are still in `data`, so Undo/Restore brings them straight back) and restored
+  // ones from the server's archived list (their cards were never loaded, so the page re-reads the index).
+  const [archivedNow, setArchivedNow] = useState<PortfolioSavedLeague[]>([]);
+  const [restoredIds, setRestoredIds] = useState<string[]>([]);
+  const [restoringId, setRestoringId] = useState<string | null>(null);
+  const archivedNowIds = archivedNow.map((league) => league.league_id);
+  const archivedList = [
+    ...archivedLeagues.filter((league) => !restoredIds.includes(league.league_id) && !archivedNowIds.includes(league.league_id)),
+    ...archivedNow,
+  ];
+
+  const restoreOne = async (leagueId: string): Promise<boolean> => {
+    try {
+      const result = await api.restoreSavedLeague(leagueId);
+      if (!result.ok) return false;
+    } catch {
+      return false;
+    }
+    resetSavedLeaguesCache();
+    const wasThisVisit = archivedNowIds.includes(leagueId);
+    if (wasThisVisit) setArchivedNow((prev) => prev.filter((league) => league.league_id !== leagueId));
+    else setRestoredIds((prev) => [...prev, leagueId]);
+    onArchiveChange?.({ kind: "restored", leagueId, needsReload: !wasThisVisit });
+    return true;
+  };
+
+  const { schedule: showArchivedToast, toast: archivedToast } = useUndoableRemoval<string>({
+    message: () => ARCHIVE_COPY.toast,
+    // The archive is already saved when the toast appears; Undo restores it.
+    commit: () => {},
+    restore: (leagueId) => void restoreOne(leagueId),
+  });
+
+  const archiveOne = async (leagueId: string, leagueName: string): Promise<ArchiveResult> => {
+    try {
+      const result = await api.archiveSavedLeague(leagueId);
+      if (!result.ok) return { ok: false, message: ARCHIVE_COPY.failed };
+    } catch (err) {
+      const message = err instanceof Error && /archive not ready/i.test(err.message) ? ARCHIVE_COPY.notReady : ARCHIVE_COPY.failed;
+      return { ok: false, message };
+    }
+    resetSavedLeaguesCache();
+    clearLastLeague(leagueId);
+    setArchivedNow((prev) => (prev.some((league) => league.league_id === leagueId) ? prev : [...prev, { league_id: leagueId, league_name: leagueName }]));
+    showArchivedToast(leagueId);
+    onArchiveChange?.({ kind: "archived", leagueId, needsReload: false });
+    return { ok: true };
+  };
+
+  const activeCards = data.leagues.filter((league) => !archivedNowIds.includes(league.league_id));
+  const pendingCards = pending.filter((league) => !archivedNowIds.includes(league.league_id));
+  const handleRestore = async (leagueId: string) => {
+    setRestoringId(leagueId);
+    try {
+      await restoreOne(leagueId);
+    } finally {
+      setRestoringId(null);
+    }
+  };
   const [busyLeagueId, setBusyLeagueId] = useState<string | null>(null);
   const [view, setView] = useState<"leagues" | "exposure">("leagues");
   // `/leagues#standing` (the retired /portfolio route's redirect): the section renders after the data lands, so the
@@ -587,7 +660,7 @@ export function PortfolioContent({
     );
   }
 
-  if (data.leagues.length === 0 && allFailedLeagues.length === 0 && pending.length === 0) {
+  if (activeCards.length === 0 && allFailedLeagues.length === 0 && pendingCards.length === 0) {
     return (
       <main className="page-shell">
         <header className="flex flex-col gap-1">
@@ -604,6 +677,8 @@ export function PortfolioContent({
             <SampleLeagueLink />
           </div>
         </EmptyState>
+        <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />
+        {archivedToast}
       </main>
     );
   }
@@ -640,13 +715,13 @@ export function PortfolioContent({
         <FailedLeaguesNote leagues={failedLeagues} busyLeagueId={busyLeagueId} onRemove={removeFailedLeague} onRetry={onRetryLeague} />
       ) : null}
 
-      {data.leagues.length === 0 && pending.length === 0 && failedLeagues.length > 0 ? (
+      {activeCards.length === 0 && pendingCards.length === 0 && failedLeagues.length > 0 ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }}>
           None of your saved leagues could be loaded right now. Try again in a moment.
         </p>
-      ) : data.leagues.length > 0 || pending.length > 0 ? (
+      ) : activeCards.length > 0 || pendingCards.length > 0 ? (
         <div className="flex flex-col gap-4">
-          {data.leagues.length >= 2 ? <ContinueInHero league={firstLoadedLeague(data.leagues, order)} /> : null}
+          {activeCards.length >= 2 ? <ContinueInHero league={firstLoadedLeague(activeCards, order)} /> : null}
           <SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
           <div className="flex items-center">
             <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
@@ -654,13 +729,23 @@ export function PortfolioContent({
             </span>
             <InfoMark label="Roster Power" glossary={["rosterPower"]} />
           </div>
-          {cardSlots(data.leagues, pending, order).map((slot, position) => (
+          {cardSlots(activeCards, pendingCards, order).map((slot, position) => (
             <Fragment key={slot.league.league_id}>
               {/* The first league still waiting on the loader's window: scrolling
                   it near the viewport releases the next few (lib/portfolioLoader). */}
               {onNearEnd && position === windowSize ? <NearEndSentinel key={windowSize} onNearEnd={onNearEnd} /> : null}
               {slot.kind === "league" ? (
-                <PortfolioLeagueCard league={slot.league} signalsPending={signalsPending.includes(slot.league.league_id)} />
+                <PortfolioLeagueCard
+                  league={slot.league}
+                  signalsPending={signalsPending.includes(slot.league.league_id)}
+                  menu={
+                    <LeagueArchiveMenu
+                      leagueId={slot.league.league_id}
+                      leagueName={slot.league.league_name}
+                      onArchive={(id) => archiveOne(id, slot.league.league_name)}
+                    />
+                  }
+                />
               ) : (
                 <PortfolioLeagueSkeleton league={slot.league} onRetry={onRetryLeague} />
               )}
@@ -670,6 +755,8 @@ export function PortfolioContent({
       ) : null}
         </>
       )}
+      <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />
+      {archivedToast}
     </main>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -43,10 +44,9 @@ export default function TradeAnalyzerBridgePage() {
       return;
     }
     let cancelled = false;
-    supabase
-      .from("saved_leagues")
-      .select("league_id, league_name")
-      .then(({ data }) => {
+    readSavedLeagues<SavedLeague>((withArchivedAt) =>
+      Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
+    ).then(({ data }) => {
         if (cancelled) return;
         const rows = maskSavedLeagueRows((data ?? []) as SavedLeague[]);
         if (rows.length === 1) {

@@ -462,10 +462,18 @@ def fetch_saved_league_ids(config: SnapshotConfig) -> list[str] | None:
 
     rows: list[dict[str, Any]] = []
     offset = 0
+    # A league every saver has archived is no longer anyone's league: skip it.
+    # Before the archived_at column exists the filtered read errors; fall back
+    # to the unfiltered read so deploy order never matters.
+    archive_filter = True
     while True:
-        page = _get(config, SAVED_LEAGUES_TABLE, {
-            "select": "league_id", "order": "league_id.asc", "limit": str(PAGE_SIZE), "offset": str(offset),
-        })
+        params = {"select": "league_id", "order": "league_id.asc", "limit": str(PAGE_SIZE), "offset": str(offset)}
+        if archive_filter:
+            params["archived_at"] = "is.null"
+        page = _get(config, SAVED_LEAGUES_TABLE, params)
+        if page is None and archive_filter and offset == 0:
+            archive_filter = False
+            page = _get(config, SAVED_LEAGUES_TABLE, {k: v for k, v in params.items() if k != "archived_at"})
         if page is None:
             return None
         rows.extend(page)

@@ -183,6 +183,12 @@ export default function LeaguesHomePage() {
       onRetryLeague={retryLeague}
       onNearEnd={releaseMoreLeagues}
       windowSize={windowSize}
+      archivedLeagues={index.archived_leagues}
+      onArchiveChange={({ kind, needsReload }) => {
+        // The saved snapshot would repaint a stale league on the next visit; the next index read is the truth.
+        writePortfolioSnapshot(safeLocalStorage(), userId, PORTFOLIO_LENS, null);
+        if (kind === "restored" && needsReload) setRetryToken((token) => token + 1);
+      }}
     />
   );
 }

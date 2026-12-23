@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
@@ -55,10 +56,9 @@ export default function LeagueSwitcherHeaderButton({
 
   useEffect(() => {
     let cancelled = false;
-    supabase
-      .from('saved_leagues')
-      .select('id, league_id, league_name')
-      .then(({ data, error }) => {
+    readSavedLeagues((withArchivedAt) =>
+      supabase.from('saved_leagues').select(savedLeagueColumns('id, league_id, league_name', withArchivedAt)),
+    ).then(({ data, error }) => {
         if (cancelled) return;
         if (error) {
           setFailed(true);

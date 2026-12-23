@@ -170,3 +170,12 @@ drop policy if exists user_settings_delete_own on public.user_settings;
 create policy user_settings_delete_own
 on public.user_settings for delete
 using (auth.uid() = user_id);
+
+-- League archive (docs/supabase_archived_leagues_2026_12.sql): NULL = active, set = archived by the user.
+alter table public.saved_leagues
+    add column if not exists archived_at timestamptz;
+
+-- Active leagues are the common read; keep that lookup cheap.
+create index if not exists saved_leagues_user_active_idx
+    on public.saved_leagues (user_id)
+    where archived_at is null;

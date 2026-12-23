@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useRouter } from "next/navigation";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -162,7 +163,9 @@ export function LandingAuthIsland() {
     }
     (async () => {
       try {
-        const { data } = await supabase.from("saved_leagues").select("league_id, league_name");
+        const { data } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+          Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
+        );
         const leagues = maskSavedLeagueRows(data ?? []);
         if (leagues.length >= 1) {
           // Public Trade Analyzer bridge: a returning user who built a trade

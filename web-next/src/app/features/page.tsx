@@ -1,5 +1,6 @@
 "use client";
 
+import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { useRouter } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
@@ -41,7 +42,9 @@ function FeaturesPage() {
       .getDevicePreferences()
       .then(async (prefs) => {
         if (prefs.last_league) return done({ id: prefs.last_league.league_id, name: prefs.last_league.league_name });
-        const { data } = await supabase.from("saved_leagues").select("league_id, league_name").limit(1);
+        const { data } = await readSavedLeagues<{ league_id: string; league_name: string | null }>((withArchivedAt) =>
+          Promise.resolve(supabase.from("saved_leagues").select(savedLeagueColumns("league_id, league_name", withArchivedAt))),
+        );
         const first = data?.[0];
         done(first ? { id: first.league_id, name: first.league_name || first.league_id } : null);
       })
