@@ -17,6 +17,12 @@ Per endpoint it records:
   bytes  median response size
   hash   sha256 of the canonical JSON body (volatile keys stripped), so two
          runs (before/after a change) can be diffed for identical output
+
+  python scripts/bench_endpoints.py --burst [--burst-conc 1,5] [--prewarm]
+mirrors the web Today first-load request pattern (see burst_spec) and compares
+the burst wall clock against the sum of the same requests run one at a time,
+for the ungated client (pre PR #2454) and the gated one (below-the-fold reads
+wait for the full dashboard). Stub-latency numbers only, never production.
 """
 
 from __future__ import annotations
@@ -97,6 +103,9 @@ def endpoints(n: int) -> list[tuple[str, str, str, dict | None]]:
         ("gm_plan", "GET", f"{L}/gm-plan", None),
         ("matchup", "GET", f"{L}/matchup", None),
         ("waivers", "GET", f"{L}/waivers", None),
+        ("waivers_25", "GET", f"{L}/waivers?limit=25", None),
+        ("guillotine", "GET", f"{L}/guillotine", None),
+        ("season_sim", "GET", f"{L}/games/season-sim", None),
         ("leagues_glance", "GET", "/v1/leagues-glance", None),
         ("team_sheet", "GET", f"{L}/teams/2/sheet", None),
         ("depth_chart", "GET", f"/v1/players/{mine[0]}/depth-chart", None),
@@ -224,6 +233,125 @@ async def run_conc(client, conc):
                      "cpu_ms": round(statistics.median(r["cpu_ms"] for r in rows), 1),
                      "non200": sum(1 for r in rows if r["status"] != 200)}
     out["__total__"] = {"users": conc, "wall_s": round(wall, 1), "cpu_s": round(cpu, 1), "cpu_s_per_user": round(cpu / conc, 2)}
+    return out
+
+
+# --- Today first-load burst -------------------------------------------------
+# Mirrors web-next /dashboard/[leagueId] (audit 2026-12-23, section 1): at t0 the
+# early-fetch script + page effect send the deferred dashboard and 4 companions;
+# the full dashboard starts when the first pass lands; below-the-fold reads
+# (guillotine, waivers limit 25, alerts) start at first paint (ungated) or only
+# after the full dashboard settles (gated, PR #2454); season-sim waits for the
+# full dashboard in both.
+BURST_FIRST_PASS = "dashboard_deferred"
+BURST_FULL = "dashboard_full"
+BELOW_THE_FOLD = ("guillotine", "waivers_25", "alerts")
+
+
+def burst_spec(n: int, gated: bool) -> list[tuple[str, tuple[str, ...], str, str, dict | None]]:
+    """(name, waits_for, method, path, body) in start order for league L{n}."""
+    L = f"/v1/leagues/L{n}"
+    fold_after = (BURST_FULL,) if gated else (BURST_FIRST_PASS,)
+    return [
+        (BURST_FIRST_PASS, (), "GET", f"{L}/dashboard?defer_trade_ideas=true", None),
+        ("team_rankings", (), "GET", f"{L}/team-rankings", None),
+        ("matchup", (), "GET", f"{L}/matchup", None),
+        ("my_team_needs", (), "GET", f"{L}/my-team-needs", None),
+        ("league", (), "GET", L, None),
+        (BURST_FULL, (BURST_FIRST_PASS,), "GET", f"{L}/dashboard", None),
+        ("guillotine", fold_after, "GET", f"{L}/guillotine", None),
+        ("waivers_25", fold_after, "GET", f"{L}/waivers?limit=25", None),
+        ("alerts", fold_after, "GET", f"{L}/alerts", None),
+        ("season_sim", (BURST_FULL,), "GET", f"{L}/games/season-sim", None),
+    ]
+
+
+async def run_burst_once(do, n: int, gated: bool) -> dict:
+    """Run one page load for league L{n}. `do(name, method, path, body, n)` -> {"ms", "status"}.
+    Returns wall clock, time until the first pass / full dashboard finished, and per-request start/ms."""
+    t0 = time.perf_counter()
+    events = {row[0]: asyncio.Event() for row in burst_spec(n, gated)}
+    per: dict[str, dict] = {}
+
+    async def one(name, waits, method, path, body):
+        for w in waits:
+            await events[w].wait()
+        start = (time.perf_counter() - t0) * 1000
+        res = await do(name, method, path, body, n)
+        per[name] = {"start_ms": round(start, 1), "ms": round(res["ms"], 1), "end_ms": round((time.perf_counter() - t0) * 1000, 1), "status": res["status"]}
+        events[name].set()
+
+    await asyncio.gather(*(one(*row) for row in burst_spec(n, gated)))
+    return {
+        "wall_ms": round((time.perf_counter() - t0) * 1000, 1),
+        "first_pass_ms": per[BURST_FIRST_PASS]["end_ms"],
+        "full_dashboard_ms": per[BURST_FULL]["end_ms"],
+        "sum_request_ms": round(sum(r["ms"] for r in per.values()), 1),
+        "non200": sum(1 for r in per.values() if r["status"] != 200),
+        "per": per,
+    }
+
+
+async def run_serial_once(do, n: int) -> dict:
+    """The same requests, one at a time (no contention): the baseline the burst is compared with."""
+    t0 = time.perf_counter()
+    ms = {}
+    status = {}
+    for name, _, method, path, body in burst_spec(n, False):
+        res = await do(name, method, path, body, n)
+        ms[name], status[name] = round(res["ms"], 1), res["status"]
+    return {"wall_ms": round((time.perf_counter() - t0) * 1000, 1), "sum_request_ms": round(sum(ms.values()), 1), "per_ms": ms, "non200": sum(1 for v in status.values() if v != 200)}
+
+
+def _med(rows, key):
+    return round(statistics.median(r[key] for r in rows), 1)
+
+
+async def run_burst(client, concs: list[int], do=None, first_league: int | None = None) -> dict:
+    """For each concurrency (simultaneous page loads, one league each): serial baseline (cold + warm),
+    then ungated and gated bursts, each cold (fresh league, optionally prewarmed) and warm (same league again)."""
+    global _bench_client
+    _bench_client = client
+    if do is None:
+        async def do(name, method, path, body, n):  # noqa: ANN001
+            return await call(client, name, method, path, body, n)
+    counter = iter(range(first_league if first_league is not None else 4 * 2000, 10**9, 4))  # n%4==0 => stub Pro user
+    fresh = lambda: next(counter)  # noqa: E731
+
+    async def prepared():
+        n = fresh()
+        if PREWARM:
+            await _prewarm(f"L{n}")
+        return n
+
+    out: dict = {}
+    await run_burst_once(do, fresh(), True)  # process warm-up on a throwaway league (imports, shared player frames)
+    n = await prepared()
+    serial_cold = await run_serial_once(do, n)
+    serial_warm = await run_serial_once(do, n)
+    out["serial"] = {"cold": serial_cold, "warm": serial_warm}
+    print(f"  serial (1 user, one request at a time): cold sum {serial_cold['sum_request_ms']:.0f}ms  warm sum {serial_warm['sum_request_ms']:.0f}ms", flush=True)
+    for conc in concs:
+        for gated in (False, True):
+            label = "gated" if gated else "ungated"
+            leagues = [await prepared() for _ in range(conc)]
+            t0 = time.perf_counter()
+            cold = await asyncio.gather(*(run_burst_once(do, n, gated) for n in leagues))
+            cold_wall = (time.perf_counter() - t0) * 1000
+            warm = await asyncio.gather(*(run_burst_once(do, n, gated) for n in leagues))
+            row = {
+                "conc": conc, "variant": label,
+                "cold": {"wall_ms_median": _med(cold, "wall_ms"), "wall_ms_max": max(r["wall_ms"] for r in cold), "all_users_wall_ms": round(cold_wall, 1),
+                         "first_pass_ms_median": _med(cold, "first_pass_ms"), "full_dashboard_ms_median": _med(cold, "full_dashboard_ms"),
+                         "non200": sum(r["non200"] for r in cold), "sample_per_request": cold[0]["per"]},
+                "warm": {"wall_ms_median": _med(warm, "wall_ms"), "first_pass_ms_median": _med(warm, "first_pass_ms"),
+                         "full_dashboard_ms_median": _med(warm, "full_dashboard_ms"), "non200": sum(r["non200"] for r in warm)},
+                "cold_wall_vs_serial_sum": round(_med(cold, "wall_ms") / serial_cold["sum_request_ms"], 2) if serial_cold["sum_request_ms"] else None,
+            }
+            out[f"conc{conc}_{label}"] = row
+            c, w = row["cold"], row["warm"]
+            print(f"  conc {conc} {label:7s} cold: wall {c['wall_ms_median']:7.0f}ms (max {c['wall_ms_max']:.0f}) first-pass {c['first_pass_ms_median']:6.0f}ms full-dashboard {c['full_dashboard_ms_median']:7.0f}ms"
+                  f" | warm: wall {w['wall_ms_median']:6.0f}ms full-dashboard {w['full_dashboard_ms_median']:6.0f}ms | cold wall / serial-cold-sum {row['cold_wall_vs_serial_sum']}", flush=True)
     return out
 
 
@@ -449,6 +577,8 @@ def main():
     ap.add_argument("--profile", action="store_true")
     ap.add_argument("--only", default="", help="skip phases: single,conc")
     ap.add_argument("--portfolio", default="", help="comma-separated league counts (e.g. 1,5,12): run ONLY the Portfolio flow for users with that many leagues")
+    ap.add_argument("--burst", action="store_true", help="run ONLY the Today first-load burst scenario (ungated vs gated, vs serial sum)")
+    ap.add_argument("--burst-conc", default="1,5", help="with --burst: comma-separated numbers of simultaneous page loads (default 1,5)")
     ap.add_argument("--portfolio-flow", default="defer", choices=["defer", "plain"], help="client flow for --portfolio: headline-first (default) or one full request per league")
     ap.add_argument("--endpoints", default="", help="comma-separated endpoint names to run (default all)")
     ap.add_argument("--bodies-dir", default="", help="write canonical (volatile-stripped) response bodies here for before/after diffing")
@@ -500,6 +630,10 @@ def main():
         async def go():
             result = {}
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://bench") as c:
+                if a.burst:
+                    print("burst (stub-latency numbers, not production):", flush=True)
+                    result["burst"] = await run_burst(c, [int(x) for x in a.burst_conc.split(",") if x])
+                    return result
                 if a.portfolio:
                     print("portfolio:", flush=True)
                     result["portfolio"] = await run_portfolio(c, [int(x) for x in a.portfolio.split(",")], a.reps, a.portfolio_flow == "defer")
