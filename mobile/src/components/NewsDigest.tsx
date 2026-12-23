@@ -16,7 +16,7 @@ import {
   type NewsStripPlayer,
 } from '../lib/newsDigest';
 import { buildNewsFeed, type NewsFeedItem } from '../lib/newsFeedView';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The roster-first News digest, native twin of web-next/src/components/NewsDigest.tsx (logic: lib/newsDigest.ts and
@@ -99,6 +99,6 @@ function createStyles(colors: ThemeColors) {
     chip: { width: 68, alignItems: 'center', gap: 4, minHeight: 44 },
     avatarWrap: { borderRadius: 30, borderWidth: 2, borderColor: 'transparent', padding: 1 },
     dot: { position: 'absolute', top: -1, right: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
-    chipName: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary, textAlign: 'center' },
+    chipName: { fontSize: FS.caption, fontWeight: fontWeights.bold, color: colors.textSecondary, textAlign: 'center' },
   });
 }

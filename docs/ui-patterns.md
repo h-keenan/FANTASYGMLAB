@@ -52,6 +52,8 @@ Apple-style cleanup, PR 1. Web `web-next/src/components/ui/kit.ts` and app `mobi
 
 **Today (PR 4, on the kit)**: "Also today" rows are one `ListRow` group in one `Surface` (avatar, sentence title, kind tag and reason, whole row is the link), the "All clear" rows are plain `ListRow`s, the matchup card is a default `Surface` (the "Do this first" hero stays the one primary module), and "Open matchup" is a ghost `Button`. Swipe-left dismiss, the injury chip, the smart footer and the GM orb are untouched. Copy helpers live in the `todayHeroView.ts` twin.
 
+**News (PR 5, on the kit)**: each day's story list is ONE `Surface` (padding none) of `PhotoRow`s on both platforms (the story row keeps its tags above the headline and its two-face avatar, which `ListRow` does not carry), the player-news list on web and the app's player filter use the same `Surface`, and "All news" on the player-filtered page is a ghost `ButtonLink`. Headlines and summaries wrap in full. The roster strip, the injury tag, the News type filter, the NFL / My league switch, the smart footer and the GM orb are untouched.
+
 Tokens: two font weights, `--font-weight-semibold` (600) and `--font-weight-bold` (700) on web, `fontWeights.semibold|bold` (`theme.ts`) in the app, both mirrored by `FONT_WEIGHT` in `lib/designTokens.ts` (the check fails on drift). The type floor is 12 (`TYPE_FLOOR`, equal to `caption`); new text is never smaller. Existing 600/700/800/900 literals and the remaining 9-11px sizes are migrated per screen. `scripts/check_design_tokens.mjs` also WARNS (never fails) when the count of off-scale motion durations rises above `MOTION_BASELINE`: use `var(--motion-*)` / `MOTION_MS`.
 
 ## Type scale (one ramp, web + app, design plan step 4, 2026-12-03)

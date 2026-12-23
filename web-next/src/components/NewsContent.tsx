@@ -22,6 +22,7 @@ import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { AccentCard } from "@/components/AccentCard";
 import { EventTypePill } from "@/components/EventTypeGlyph";
 import { Icon } from "@/components/ui/Icon";
+import { ButtonLink, Surface } from "@/components/ui/kit";
 
 /**
  * Ports modules/general_news_ui.py / mobile's NewsScreen.tsx for
@@ -229,7 +230,7 @@ function FeedSections({ items }: { items: NewsItem[] }) {
       {sections.map((section) => (
         <section key={section.bucket} className="flex flex-col gap-4">
           <h2
-            className="uppercase font-extrabold text-xs"
+            className="uppercase font-bold text-xs"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {section.bucket}
@@ -243,11 +244,11 @@ function FeedSections({ items }: { items: NewsItem[] }) {
                 </div>
                 {index === 0 ? <NewsCard item={group.items[0]} hero /> : null}
                 {group.items.length > (index === 0 ? 1 : 0) ? (
-                  <div className="glass-surface px-3">
+                  <Surface padding="none" className="px-3">
                     {group.items.slice(index === 0 ? 1 : 0).map((item, itemIndex) => (
                       <NewsCard key={item.link ?? `${item.title ?? "item"}-${itemIndex}`} item={item} />
                     ))}
-                  </div>
+                  </Surface>
                 ) : null}
               </div>
             );
@@ -307,9 +308,11 @@ export function NewsContent({
       {playerName ? (
         <header className="flex flex-col gap-1">
           <p className="text-sm font-bold">News: {playerName}</p>
-          <a className="text-sm underline" href="/news">
-            All news
-          </a>
+          <div>
+            <ButtonLink href="/news" variant="ghost" data-testid="news-all">
+              All news
+            </ButtonLink>
+          </div>
         </header>
       ) : (
         // The same header row on both tabs (title left, NFL / My league switch right), so the switch never changes place when the tab does.

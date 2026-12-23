@@ -1,17 +1,17 @@
 import React, { useMemo } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 
-import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import HeroCard from './HeroCard';
 import PhotoRow from './PhotoRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PressableScale from './PressableScale';
+import { Surface } from './kit';
 import { SectionTitle } from './TitleKit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { NEWS_COPY, type NewsFeedView, type NewsStoryPlayer, type NewsStoryView } from '../lib/newsFeedView';
 import { shortPlayerName } from '../lib/playerNameDisplay';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The News feed (twin of web-next components/NewsFeed.tsx; logic in lib/newsFeedView.ts): one hero story for a player
@@ -59,7 +59,7 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <View key={section.label} style={styles.section} testID="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <AnimatedCard style={styles.card}>
+          <Surface padding="none" style={styles.card} testID="news-section-surface">
             {section.stories.map((story, index) => {
               const tags = [...story.tags, ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: 'accent' as const }] : [])];
               return (
@@ -77,7 +77,7 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
                 />
               );
             })}
-          </AnimatedCard>
+          </Surface>
         </View>
       ))}
     </View>
@@ -90,7 +90,7 @@ function createStyles(colors: ThemeColors) {
     section: { gap: spacing.sm },
     card: { paddingHorizontal: spacing.md, paddingVertical: 0 },
     heroBody: { gap: spacing.xs },
-    heroTitle: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
+    heroTitle: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary },
     heroSummary: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     heroImpact: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     anchor: { fontSize: FS.caption, color: colors.textTertiary },

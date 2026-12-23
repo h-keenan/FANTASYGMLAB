@@ -5,7 +5,7 @@ import AppText from '../components/AppText';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AccentCard from '../components/AccentCard';
-import AnimatedCard from '../components/AnimatedCard';
+import { Surface } from '../components/kit';
 import CompactPlayerModule from '../components/CompactPlayerModule';
 import EmptyState from '../components/EmptyState';
 import { EventTypePill } from '../components/EventTypeGlyph';
@@ -31,7 +31,7 @@ import NextSteps from '../components/NextSteps';
 import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { PAGE_TOP_GAP, spacing, type ThemeColors, FS } from '../theme';
+import { PAGE_TOP_GAP, fontWeights, spacing, type ThemeColors, FS } from '../theme';
 import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
 import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
 import SegmentedControl from '../components/SegmentedControl';
@@ -377,7 +377,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                   </AccentCard>
                 ) : null}
                 {rest.length > 0 ? (
-                  <AnimatedCard style={styles.groupCard}>
+                  <Surface padding="none" style={styles.groupCard}>
                     {rest.map((item, itemIndex) => (
                       <NewsRow
                         key={item.link ?? `${item.title ?? 'item'}-${item.published_ts ?? 0}-${itemIndex}`}
@@ -385,7 +385,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                         showDivider={itemIndex < rest.length - 1}
                       />
                     ))}
-                  </AnimatedCard>
+                  </Surface>
                 ) : null}
               </View>
               </RowEnter>
@@ -508,8 +508,8 @@ function createRowStyles(colors: ThemeColors) {
     rowHero: { paddingVertical: 0 },
     time: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: 3 },
     identity: { marginBottom: spacing.xs },
-    title: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginBottom: 3 },
-    titleHero: { fontSize: FS.titleSm, fontWeight: '700' },
+    title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary, marginBottom: 3 },
+    titleHero: { fontSize: FS.titleSm, fontWeight: fontWeights.bold },
     summary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     footerMeta: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
   });
@@ -524,7 +524,7 @@ function createStyles(colors: ThemeColors) {
     sectionHeader: { paddingTop: spacing.sm, paddingBottom: spacing.xs },
     sectionHeaderText: {
       fontSize: FS.label,
-      fontWeight: '700',
+      fontWeight: fontWeights.bold,
       color: colors.textTertiary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
@@ -532,7 +532,7 @@ function createStyles(colors: ThemeColors) {
     group: { marginBottom: spacing.md },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     heroGap: { marginBottom: spacing.sm },
-    groupCard: { padding: spacing.md, paddingVertical: spacing.xs },
+    groupCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
     error: {
       color: colors.danger,
       paddingHorizontal: spacing.lg,
