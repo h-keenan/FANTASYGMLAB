@@ -156,6 +156,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     ctx,
     state: { reserves: lineup?.reserves, rosterSize: lineup?.roster_size, rosterLimit: lineup?.roster_limit },
     taxi: lineup?.taxi ?? [],
+    roster: [...(lineup?.slots ?? []).flatMap((s) => (s.player ? [s.player] : [])), ...(lineup?.bench ?? [])],
     onCut: cut,
     onMoved: (body, player, to) => {
       setLineup(body);
@@ -300,6 +301,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
       </CompactModule>
       </div>
 
+      {handleFor.roomSheet}
       {pickSlot != null ? (
         <SimSheet title={`Choose a ${labels[pickSlot]}`} onClose={() => setPickSlot(null)}>
           <p className="text-lg font-extrabold pr-10">Choose your {labels[pickSlot]}</p>

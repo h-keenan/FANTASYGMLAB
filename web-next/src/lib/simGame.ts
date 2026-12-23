@@ -946,7 +946,7 @@ export interface SimLineupResponse extends SimGameEnvelope {
   taxi?: SimGamePlayer[];
   reserves?: SimReserves;
   /** Present on POST /roster/move. */
-  move?: { pid: string; src: string; dst: string };
+  move?: { pid: string; src: string; dst: string; made_room?: { pid: string; to: string } };
 }
 
 export interface SimReserves {
@@ -3681,12 +3681,29 @@ export function simCanMoveToTaxi(player: Pick<SimGamePlayer, "squad" | "pos" | "
   return { ok: true };
 }
 
-/** Activate (from IR) or promote (from taxi) needs an open roster spot. */
+/**
+ * Activate (from IR) or promote (from taxi) is always allowed, hurt or not. A full roster is not a refusal: the move asks which
+ * player to cut or move to make room (`simMoveNeedsRoom`) and the server does both in one call.
+ */
 export function simCanMoveToRoster(player: Pick<SimGamePlayer, "squad">, ctx: SimMoveContext): SimMoveCheck {
   if (!ctx.reserves || !ctx.reserves.enabled) return { ok: false, reason: "reserves_unavailable" };
   if (squadOf(player) === "roster") return { ok: false };
-  if (ctx.rosterSize != null && ctx.rosterLimit != null && ctx.rosterSize >= ctx.rosterLimit) return { ok: false, reason: "roster_full" };
   return { ok: true };
+}
+
+/** True when moving onto the active roster would overfill it, so the player must choose someone to cut or move first. */
+export function simMoveNeedsRoom(ctx: Pick<SimMoveContext, "rosterSize" | "rosterLimit">): boolean {
+  return ctx.rosterSize != null && ctx.rosterLimit != null && ctx.rosterSize >= ctx.rosterLimit;
+}
+
+export type SimMakeRoomTo = "cut" | "ir" | "taxi";
+
+/** What can be done with one active player to open the spot: always a cut, plus IR / taxi when he is eligible and there is a slot. */
+export function simMakeRoomOptions(player: SimGamePlayer, ctx: SimMoveContext): SimMakeRoomTo[] {
+  const out: SimMakeRoomTo[] = ["cut"];
+  if (simCanMoveToIr(player, ctx).ok) out.push("ir");
+  if (simCanMoveToTaxi(player, ctx).ok) out.push("taxi");
+  return out;
 }
 
 export interface SimSwapTarget {

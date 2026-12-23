@@ -744,7 +744,8 @@ in the offseason (not for the current year's picks once the draft is under way).
 
 `POST /games/{id}/roster/move {player_id, to: "roster"|"ir"|"taxi"}`. IR takes an injured (out) active
 player while a slot is open; the taxi squad takes eligible (rookie / low-experience) players; activating or
-promoting needs an open roster spot (`roster_full`). IR and taxi players do not score and do not count toward the
+promoting is always allowed (hurt or not). On a full roster add `make_room` (an active player id) and `make_room_to`
+(`cut` default, `ir`, `taxi`): both happen in the one call, and without `make_room` the call answers `roster_full`. IR and taxi players do not score and do not count toward the
 roster limit; they can be traded and cut. `lineup` and `teams/{id}` return `ir[]`, `taxi[]` and a `reserves` block.
 Reasons: `ir_full`, `ir_ineligible`, `taxi_full`, `taxi_ineligible`, `roster_full`, `reserves_unavailable`.
 

@@ -240,22 +240,44 @@ def check_move(snap: GameSnapshot, state: GameState, tid: str, pid: str, dst: st
             raise GameError("taxi_ineligible", "Only rookies and second-year players can go on the taxi squad.")
         if snap.players[pid].pos in NON_TRADABLE:
             raise GameError("taxi_ineligible", "Kickers and defenses cannot go on the taxi squad.")
-    else:  # activate / promote
-        if len(state.rosters[tid]) >= S.roster_limit:
-            over = over_by(snap, state, tid)
-            raise GameError("roster_full", over_limit_message(over) if over else "Open a roster spot first: cut or move a player.", over_by=over)
+    else:  # activate / promote: always allowed (hurt or not); a full roster is handled by make_room in move_player
+        pass
     return src
 
 
-def move_player(em: Emitter, pid: str, dst: str) -> dict[str, Any]:
-    """The user moves one of their players between roster, IR and taxi."""
+MAKE_ROOM_ACTIONS = ("cut", "ir", "taxi")
+
+
+def move_player(em: Emitter, pid: str, dst: str, make_room: str | None = None, make_room_to: str = "cut") -> dict[str, Any]:
+    """The user moves one of their players between roster, IR and taxi.
+
+    Activating (or promoting) onto a full roster is never refused outright: the call must name a ``make_room`` player
+    (an active player to cut, or move to IR / taxi via ``make_room_to``) and both happen together, so the active roster
+    never ends above where it started and is within the limit when it started at it. With no ``make_room`` a full roster
+    answers ``roster_full`` so the client can ask which player to move."""
 
     state, snap = em.state, em.snap
     _require_season(state, offseason_ok=True)
     user = snap.user_team.tid
     src = check_move(snap, state, user, pid, dst)
+    out: dict[str, Any] = {"pid": pid, "src": src, "dst": dst}
+    full = dst == "roster" and len(state.rosters[user]) >= snap.settings.roster_limit
+    if full and make_room is None:
+        over = over_by(snap, state, user)
+        raise GameError("roster_full", over_limit_message(over) if over else "Your roster is full: pick a player to cut or move to make room.", over_by=over)
+    if full:
+        if make_room_to not in MAKE_ROOM_ACTIONS:
+            raise ValueError("make_room_to must be one of: " + ", ".join(MAKE_ROOM_ACTIONS))
+        if make_room == pid or state.where(user, make_room) != "roster":
+            raise ValueError("Pick a player on your active roster to make room.")
+        if make_room_to == "cut":
+            em.emit(state.week, "user", "cut", team=user, pid=make_room, reason="cut")
+        else:
+            check_move(snap, state, user, make_room, make_room_to)  # validated before anything is written
+            em.emit(state.week, "user", "slot_move", team=user, pid=make_room, src="roster", dst=make_room_to)
+        out["made_room"] = {"pid": make_room, "to": make_room_to}
     em.emit(state.week, "user", "slot_move", team=user, pid=pid, src=src, dst=dst)
-    return {"pid": pid, "src": src, "dst": dst}
+    return out
 
 
 def ai_manage_reserves(em: Emitter, ev: Evaluator, tid: str) -> list[dict[str, Any]]:

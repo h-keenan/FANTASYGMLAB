@@ -422,6 +422,58 @@ def test_ir_and_taxi_rules_and_conservation():
     assert err.value.code == "ir_full"
 
 
+def _put_on_ir(run, pid):
+    run.state.out[pid] = 5
+    act.move_player(run.em, pid, "ir")
+
+
+def test_a_hurt_player_can_always_be_activated_from_ir():
+    run = Run()
+    user = run.snap.user_team.tid
+    pid = run.state.rosters[user][0]
+    _put_on_ir(run, pid)
+    run.state.out[pid] = 6  # still out: activation is not gated on health
+    assert len(run.state.rosters[user]) < run.snap.settings.roster_limit
+    act.move_player(run.em, pid, "roster")
+    assert pid in run.state.rosters[user] and pid not in run.state.ir[user]
+
+
+def test_activating_onto_a_full_roster_needs_someone_cut_in_the_same_call():
+    run = Run()
+    user, S = run.snap.user_team.tid, run.snap.settings
+    pid = run.state.rosters[user][0]
+    _put_on_ir(run, pid)
+    free = [p for p in run.snap.pids if p not in run.state.owner_map()]
+    run.state.rosters[user].extend(free[:S.roster_limit - len(run.state.rosters[user])])
+    assert len(run.state.rosters[user]) == S.roster_limit
+    with pytest.raises(GameError) as err:  # no one named: a clear error, nothing changed
+        act.move_player(run.em, pid, "roster")
+    assert err.value.code == "roster_full" and pid in run.state.ir[user] and len(run.state.rosters[user]) == S.roster_limit
+    with pytest.raises(ValueError):  # not an active player of his
+        act.move_player(run.em, pid, "roster", make_room=pid)
+    cut = free[0]
+    out = act.move_player(run.em, pid, "roster", make_room=cut)
+    assert out["made_room"] == {"pid": cut, "to": "cut"}
+    assert pid in run.state.rosters[user] and cut not in run.state.rosters[user] and cut not in run.state.owner_map()
+    assert len(run.state.rosters[user]) == S.roster_limit  # within the limit afterwards
+
+
+def test_activating_onto_a_full_roster_can_move_the_other_player_to_ir_instead():
+    run = Run()
+    user, S = run.snap.user_team.tid, run.snap.settings
+    pid, hurt = run.state.rosters[user][:2]
+    _put_on_ir(run, pid)
+    free = [p for p in run.snap.pids if p not in run.state.owner_map()]
+    run.state.rosters[user].extend(free[:S.roster_limit - len(run.state.rosters[user])])
+    run.state.out[hurt] = 4
+    with pytest.raises(GameError) as err:  # the move for the made room is validated first: IR is full here after one more
+        act.move_player(run.em, pid, "roster", make_room=free[0], make_room_to="ir")
+    assert err.value.code == "ir_ineligible" and pid in run.state.ir[user]
+    act.move_player(run.em, pid, "roster", make_room=hurt, make_room_to="ir")
+    assert pid in run.state.rosters[user] and hurt in run.state.ir[user]
+    assert len(run.state.rosters[user]) == S.roster_limit
+
+
 def test_ir_players_do_not_score_or_count_against_the_roster_limit():
     run = Run()
     snap, st = run.snap, run.state

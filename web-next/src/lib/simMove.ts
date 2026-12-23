@@ -96,16 +96,14 @@ export function simMoveSpecs(input: SimMoveInput): SimMoveSpec[] {
 }
 
 /**
- * Plain-words reasons for the moves that are NOT offered but that the player would expect (the roster is full so he cannot be
- * activated, IR is full). Not-eligible reasons stay silent: a healthy player is never offered IR, and nobody asks why.
+ * Plain-words reasons for the moves that are NOT offered but that the player would expect (IR is full). Not-eligible reasons stay silent: a healthy player is never offered IR, and nobody asks why.
  */
 export function simMoveNotes(input: SimMoveInput): string[] {
   if (!input.reserve) return [];
   const notes: string[] = [];
   for (const action of simReserveActions(input.player, input.reserve)) {
     if (action.check.ok) continue;
-    if (action.check.reason === "roster_full") notes.push(`${action.label} needs an open roster spot: cut or move someone first.`);
-    else if (action.check.reason === "ir_full" && (input.player.status === "out" || input.player.out_weeks > 0)) notes.push("Your IR slots are full.");
+    if (action.check.reason === "ir_full" && (input.player.status === "out" || input.player.out_weeks > 0)) notes.push("Your IR slots are full.");
   }
   return notes;
 }

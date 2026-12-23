@@ -1015,8 +1015,9 @@ coridian_: "there should not be 3 buttons next to the player. It should be one b
   what is possible now, one primary (Swap in / Activate / Promote / To IR / To taxi, first that applies), then Block, Profile, and Cut last
   (danger, asks "Cut Surname?" with Cut / Keep). Swap in reveals slot chips ("WR2 for Smith", "FLEX empty"); a starter gets "Change WR1"
   (opens the slot's candidate sheet, since choosing a player needs a list). A full taxi squad offers "Swap onto taxi" with the taxi players
-  as chips. A move the rules forbid is NOT drawn as a disabled button; a short muted note appears when the player would expect it
-  ("Activate needs an open roster spot: cut or move someone first."). A move the server refuses shows its message under the strip.
+  as chips. A move the rules forbid is NOT drawn as a disabled button. Activate / Promote is never forbidden (hurt or not): on a full
+  roster it opens the "Make room for Name" sheet (the active roster as shared roster rows, Cut / To IR / To taxi per row) and the server
+  does both in one call (`make_room`). A move the server refuses shows its message under the strip.
 - Expansion and collapse animate height + opacity through the shared `Collapse` (see "Presence"; measured height, none under reduced motion, web and app).
 - Rows whose trailing slot is not a move keep exactly one control: Draft (draft board / queue; the queue's up / down / remove moved into
   the open tile), Start (slot picker), Block / Remove (trade block). Draft-board Queue and the "simulated player" note live in the open tile.

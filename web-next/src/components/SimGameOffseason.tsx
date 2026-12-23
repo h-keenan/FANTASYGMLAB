@@ -541,6 +541,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
     ctx,
     state: reserveState,
     taxi: roster?.taxi ?? r.taxi ?? [],
+    roster: players,
     onCut: cut,
     onMoved: (_, player, to) => {
       ctx.notify(`${player.name} ${to === "ir" ? "is on IR" : to === "taxi" ? "is on the taxi squad" : "is back on your roster"}.`, "success");
@@ -599,6 +600,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
       {reservesOn ? (
         <SimReserveGroups ir={roster?.ir ?? r.ir ?? []} taxi={roster?.taxi ?? r.taxi ?? []} state={reserveState} openPlayer={ctx.openPlayer} handleFor={handleFor} />
       ) : null}
+      {handleFor.roomSheet}
 
       {game.settings.mode === "dynasty" && myPicks.length > 0 ? (
         <SimCollapse title="Future picks" icon="picks" parts={offseasonPickCountParts(myPicks.length)} testId="cutdown-picks">
