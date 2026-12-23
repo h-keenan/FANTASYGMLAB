@@ -4390,6 +4390,11 @@ select optgroup {
   45% { background: color-mix(in srgb, var(--color-accent) 22%, transparent); max-height: 96px; opacity: 1; transform: none; }
   100% { background: transparent; max-height: 0; opacity: 0; transform: translateX(24px); }
 }
+/* The draft-pick banner cross-fade: opacity only, so reduced motion keeps the same timing. */
+@keyframes sim-banner-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @keyframes sim-row-drafted-fade {
   from { opacity: 1; }
   to { opacity: 0; }

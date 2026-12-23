@@ -19,11 +19,12 @@ import { ToneBadge } from "@/components/ToneBadge";
 import { PulseChip } from "@/components/Motion";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { SimDraftBar } from "@/components/SimDraftBar";
-import { SimPickReveal } from "@/components/SimMoments";
+import { SimPickBanner } from "@/components/SimMoments";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
 import { api } from "@/lib/api";
 import { simDraftBarModel, simDraftNeedPills, simDraftSummaryParts, simDraftSurvival, simRecentPickCards } from "@/lib/simDraft";
 import { simGradeOf } from "@/lib/simGrade";
+import { simBannerPush } from "@/lib/simMoments";
 import { LetterGrade } from "@/components/ui/LetterGrade";
 import {
   SIM_QUEUE_MAX,
@@ -140,7 +141,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   }, [queue.ids, gameId, call]);
 
   const [celebrate] = useSimCelebrations();
-  const [reveal, setReveal] = useState<{ pick: SimDraftPick; board: SimDraftPick[] } | null>(null);
+  const [banner, setBanner] = useState<{ queue: SimDraftPick[]; board: SimDraftPick[] }>({ queue: [], board: [] });
   const applyResult = useCallback(
     (body: { picks?: SimDraftPick[]; draft?: Partial<SimDraftState>; completed?: boolean; recap?: SimDraftRecap | null; game?: typeof game }, auto = false) => {
       const made = body.picks ?? [];
@@ -173,10 +174,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     pickInFlight.current = false;
     if (body) {
       applyResult(body);
-      // The pick moment (Celebrations on): your pick's card flips, then the grade pops. Not on the draft's last pick: the recap follows.
+      // The pick moment (Celebrations on): a top banner shows your pick, already revealed. Not on the draft's last pick: the recap follows.
       const youId = ctx.game.you?.team_id;
       const mine = youId && !body.completed ? (body.picks ?? []).find((m) => m.team_id === youId) : undefined;
-      if (celebrate && mine) setReveal({ pick: mine, board: [...(draft?.picks ?? []), ...(body.picks ?? [])].filter((m) => m.team_id === youId) });
+      if (celebrate && mine) setBanner((b) => ({ queue: simBannerPush(b.queue, mine), board: [...(draft?.picks ?? []), ...(body.picks ?? [])].filter((m) => m.team_id === youId) }));
       setOptimistic(null);
       // Refresh the hint for the next turn.
       api
@@ -468,7 +469,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       ) : (
         side(panel as Exclude<Panel, "board">)
       )}
-      {reveal ? <SimPickReveal pick={reveal.pick} board={reveal.board} onDone={() => setReveal(null)} /> : null}
+      {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
     </div>
   );
 }

@@ -1,15 +1,18 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import Button from './Button';
+import Icon from './Icon';
 import PlayerAvatar from './PlayerAvatar';
+import PositionBadge from './PositionBadge';
+import { Collapse } from './Presence';
 import { SimPlayerChip } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimDraftPick } from '../lib/simGame';
-import { simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from '../lib/simMoments';
+import { SIM_BANNER_FADE_MS, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from '../lib/simMoments';
 import { useReducedMotion } from '../lib/useMotion';
-import { useOverlay } from '../lib/useOverlay';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -17,93 +20,181 @@ function toneColor(colors: ThemeColors, tone: SimMomentTone): string {
   return tone === 'good' ? colors.success : tone === 'warm' ? colors.warning : colors.textSecondary;
 }
 
-type Phase = 'back' | 'flip' | 'front';
+type BannerProps = { queue: SimDraftPick[]; board: SimDraftPick[]; onQueue: (next: SimDraftPick[]) => void };
+
+// The banner draws at the app root (SimPickBannerHost, mounted in App.tsx), not inside the Sim screen: that screen is a ScrollView,
+// and a card positioned in it would scroll away with the board. The draft publishes its props here and renders nothing itself.
+let bannerProps: BannerProps | null = null;
+const bannerListeners = new Set<() => void>();
+function publishBanner(next: BannerProps | null) {
+  bannerProps = next;
+  bannerListeners.forEach((l) => l());
+}
+const subscribeBanner = (l: () => void) => {
+  bannerListeners.add(l);
+  return () => {
+    bannerListeners.delete(l);
+  };
+};
 
 /**
- * The draft-pick moment: the card for your pick lands face down ("Tap to reveal your pick"), flips, and the grade pops in.
- * Your board so far sits underneath. Only mounted when Celebrations is on.
+ * The draft-pick banner (Celebrations on, your pick only). Not a dialog and not a Modal: it registers nothing on the overlay
+ * stack, takes no scroll lock and no focus, so the board under it stays scrollable and tappable. `queue` is newest first. See
+ * SimPickBannerCard for the behaviour; the web twin is SimPickBanner in web-next/src/components/SimMoments.tsx.
  */
-export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; board: SimDraftPick[]; onDone: () => void }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-  const reduced = useReducedMotion();
-  // A dialog on the overlay stack, so the screen under it knows a pop-up is open and keeps its scroll place when it closes.
-  useOverlay({ title: 'Your pick', onClose: onDone, kind: 'dialog' });
-  const [phase, setPhase] = useState<Phase>(reduced ? 'front' : 'back');
-  const turn = useRef(new Animated.Value(0)).current;
-  const pop = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  const grade = simPickMomentGrade(pick.value_over_adp);
-  const flip = () => {
-    if (phase !== 'back') return;
-    setPhase('flip');
-    Animated.timing(turn, { toValue: 1, duration: 240, easing: Easing.inOut(Easing.quad), useNativeDriver: true }).start(() => {
-      setPhase('front');
-      turn.setValue(0);
-      Animated.spring(pop, { toValue: 1, useNativeDriver: true, friction: 5 }).start();
-    });
-  };
+export function SimPickBanner(props: BannerProps) {
   useEffect(() => {
-    if (reduced) pop.setValue(1);
-  }, [reduced, pop]);
-  const rows = simBoardRows(board, pick, phase === 'front');
-  const rotate = turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '90deg'] });
+    publishBanner(props);
+  });
+  useEffect(() => () => publishBanner(null), []);
+  return null;
+}
+
+/** Mounted once at the app root: draws the banner the Sim draft published, if any. */
+export function SimPickBannerHost() {
+  const props = useSyncExternalStore(subscribeBanner, () => bannerProps, () => null);
+  return props ? <SimPickBannerCard {...props} /> : null;
+}
+
+function SimPickBannerCard({ queue, board, onQueue }: BannerProps) {
+  const { colors } = useThemeMode();
+  const insets = useSafeAreaInsets();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const visible = queue[0] ?? null;
+  const pickNo = visible?.pick_no ?? null;
+  const [expanded, setExpanded] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const shownAt = useRef<number | null>(null);
+  const wasPaused = useRef(true);
+  const fade = useRef(new Animated.Value(1)).current;
+  const paused = expanded || touched;
+  const clearAll = () => {
+    setExpanded(false);
+    setTouched(false);
+    onQueue([]);
+  };
+  const clearAllRef = useRef(clearAll);
+  useEffect(() => {
+    clearAllRef.current = clearAll;
+  });
+
+  // The 6s / 8s clock, same rules as the web twin (lib/simMoments.ts simBannerRemainingMs).
+  useEffect(() => {
+    if (pickNo === null) {
+      shownAt.current = null;
+      wasPaused.current = true;
+      return undefined;
+    }
+    if (paused) {
+      wasPaused.current = true;
+      return undefined;
+    }
+    const now = Date.now();
+    if (shownAt.current === null || wasPaused.current) shownAt.current = now;
+    wasPaused.current = false;
+    const id = setTimeout(() => clearAllRef.current(), simBannerRemainingMs(now, now, shownAt.current));
+    return () => clearTimeout(id);
+  }, [pickNo, paused]);
+
+  // A newer pick replaces the visible one in place: a short opacity fade (opacity only, so reduced motion keeps the same timing).
+  useEffect(() => {
+    if (pickNo === null) return;
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: SIM_BANNER_FADE_MS, easing: Easing.linear, useNativeDriver: true }).start();
+  }, [pickNo, fade]);
+
+  // Screen readers: announce politely, never move focus.
+  useEffect(() => {
+    if (visible) AccessibilityInfo.announceForAccessibility(simBannerAnnouncement(visible));
+  }, [visible]);
+
+  const swipe = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_e, g) => g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx),
+        onPanResponderGrant: () => setTouched(true),
+        onPanResponderRelease: (_e, g) => {
+          setTouched(false);
+          if (simBannerSwipedUp(g.dy)) clearAllRef.current();
+        },
+        onPanResponderTerminate: () => setTouched(false),
+      }),
+    [],
+  );
+
+  if (!visible) return null;
+  const grade = simPickMomentGrade(visible.value_over_adp);
+  const tint = toneColor(colors, grade.tone);
+  const more = simBannerMoreCount(queue.length);
+  const rows = simBoardRows(board, visible, true);
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDone}>
-      <View style={styles.backdrop} testID="pick-reveal">
-        <View style={styles.sheet}>
-          <AppText style={styles.label}>{`DRAFT ROOM · ROUND ${pick.round}`}</AppText>
-          <Pressable onPress={flip} disabled={phase !== 'back'} accessibilityRole="button" accessibilityLabel={phase === 'back' ? 'Tap to reveal your pick' : `${pick.player.name}, grade ${grade.letter}`}>
-            <Animated.View style={[styles.card, { transform: [{ perspective: 800 }, { rotateY: rotate }] }]}>
-              {phase === 'front' ? (
-                <>
-                  <PlayerAvatar playerId={pick.player.headshot_id ?? null} name={pick.player.name} position={pick.player.pos} team={pick.player.team} size={64} />
-                  <AppText style={styles.name}>{simMomentShortName(pick.player.name)}</AppText>
-                  <AppText style={styles.muted}>{`${[pick.player.pos, pick.player.team].filter(Boolean).join(' · ')} · Pick ${pick.pick_no}`}</AppText>
-                  <Animated.View style={[styles.gradeDisc, { borderColor: toneColor(colors, grade.tone), transform: [{ scale: pop }] }]}>
-                    <AppText style={[styles.gradeLetter, { color: toneColor(colors, grade.tone) }]}>{grade.letter}</AppText>
-                  </Animated.View>
-                  <View style={[styles.pill, { borderColor: toneColor(colors, grade.tone) }]}>
-                    <AppText style={{ color: toneColor(colors, grade.tone), fontSize: FS.caption, fontWeight: '700' }}>{grade.line}</AppText>
-                  </View>
-                </>
-              ) : (
-                <>
-                  <AppText style={styles.label}>{`ROUND ${pick.round}`}</AppText>
-                  <AppText style={styles.big}>{`#${pick.pick_no}`}</AppText>
-                  <AppText style={styles.body}>Tap to reveal your pick</AppText>
-                </>
-              )}
-            </Animated.View>
-          </Pressable>
-          {rows.length ? (
-            <View style={styles.board} accessibilityLabel="Your board so far">
-              <AppText style={styles.label}>YOUR BOARD SO FAR</AppText>
-              {rows.map((r) => {
-                const g = simPickMomentGrade(r.value_over_adp);
-                return (
-                  <Animated.View
-                    key={r.pick_no}
-                    style={[styles.boardRow, r.pick_no === pick.pick_no ? { opacity: pop, transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }] } : null]}
-                    testID="board-row"
-                  >
-                    <View style={{ flex: 1 }}>
-                      <SimPlayerChip player={r.player} size={32} quick shortName extra={<AppText style={styles.muted}>{`Rd ${r.round}, #${r.pick_no}`}</AppText>} />
-                    </View>
-                    <View style={{ alignItems: 'center' }}>
-                      <View style={[styles.smallGrade, { borderColor: toneColor(colors, g.tone) }]}>
-                        <AppText style={{ color: toneColor(colors, g.tone), fontSize: FS.caption, fontWeight: '800' }}>{g.letter}</AppText>
-                      </View>
-                      <AppText style={styles.muted}>{simPickBoardNote(r.value_over_adp)}</AppText>
-                    </View>
-                  </Animated.View>
-                );
-              })}
+    <View style={[styles.bannerWrap, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+      <View style={styles.banner} testID="pick-banner" accessibilityLiveRegion="polite" role="status" {...swipe.panHandlers}>
+        <Animated.View style={[styles.bannerRow, { opacity: fade }]}>
+          <Pressable
+            onPress={() => setExpanded((v) => !v)}
+            onPressIn={() => setTouched(true)}
+            onPressOut={() => setTouched(false)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded }}
+            accessibilityLabel={`${expanded ? 'Collapse' : 'Expand'} your pick: ${visible.player.name}`}
+            style={styles.bannerMain}
+          >
+            <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos} team={visible.player.team} size={40} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <AppText style={[styles.label, { color: colors.warning }]} numberOfLines={1}>{simBannerEyebrow(visible)}</AppText>
+              <AppText style={styles.bannerName}>{simMomentShortName(visible.player.name)}</AppText>
+              <View style={styles.bannerMeta}>
+                <PositionBadge position={visible.player.pos} />
+                <AppText style={styles.muted} numberOfLines={1}>{visible.player.team ?? ''}</AppText>
+                <AppText style={{ color: tint, fontSize: FS.caption, fontWeight: '700' }} numberOfLines={1}>{grade.line}</AppText>
+              </View>
             </View>
-          ) : null}
-          <Button label={phase === 'front' ? 'Continue' : 'Skip'} variant={phase === 'front' ? 'primary' : 'ghost'} onPress={onDone} />
-        </View>
+            {more ? (
+              <View style={styles.moreChip} testID="pick-banner-more">
+                <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '700' }}>{`+${more} more`}</AppText>
+              </View>
+            ) : null}
+            <View style={[styles.bannerGrade, { borderColor: tint }]} testID="pick-grade">
+              <AppText style={{ color: tint, fontSize: FS.bodySm, fontWeight: '800' }}>{grade.letter}</AppText>
+            </View>
+          </Pressable>
+          <Pressable onPress={() => onQueue(simBannerDismissVisible(queue))} accessibilityRole="button" accessibilityLabel="Dismiss your pick" style={styles.dismiss}>
+            <Icon name="close" size="md" />
+          </Pressable>
+        </Animated.View>
+        {!expanded && !more ? <AppText style={[styles.muted, { textAlign: 'center', paddingBottom: spacing.xs }]}>Tap to expand · swipe up to dismiss</AppText> : null}
+        <Collapse open={expanded}>
+          <View style={styles.bannerBoard} accessibilityLabel="Your board so far">
+            <AppText style={styles.label}>YOUR BOARD SO FAR</AppText>
+            {rows.map((r) => {
+              const g = simPickMomentGrade(r.value_over_adp);
+              return (
+                <View key={r.pick_no} style={styles.boardRow} testID="board-row">
+                  <View style={{ flex: 1 }}>
+                    <SimPlayerChip player={r.player} size={32} quick shortName extra={<AppText style={styles.muted}>{`Rd ${r.round}, #${r.pick_no}`}</AppText>} />
+                  </View>
+                  <View style={{ alignItems: 'center' }}>
+                    <View style={[styles.smallGrade, { borderColor: toneColor(colors, g.tone) }]}>
+                      <AppText style={{ color: toneColor(colors, g.tone), fontSize: FS.caption, fontWeight: '800' }}>{g.letter}</AppText>
+                    </View>
+                    <AppText style={styles.muted}>{simPickBoardNote(r.value_over_adp)}</AppText>
+                  </View>
+                </View>
+              );
+            })}
+            <View style={{ flexDirection: 'row', gap: spacing.sm }}>
+              <View style={{ flex: 1 }}>
+                <Button label="Collapse" variant="ghost" onPress={() => setExpanded(false)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Button label="Continue" variant="primary" onPress={clearAll} />
+              </View>
+            </View>
+          </View>
+        </Collapse>
       </View>
-    </Modal>
+    </View>
   );
 }
 
@@ -144,21 +235,22 @@ export function SimWeekStamp({ recap }: { recap: Parameters<typeof simWeekStamp>
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-    sheet: { width: '100%', maxWidth: 380, gap: spacing.md },
-    card: { minHeight: 260, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-    board: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.sm },
+    bannerWrap: { position: 'absolute', left: spacing.sm, right: spacing.sm, zIndex: 1000, alignItems: 'center' },
+    banner: { width: '100%', maxWidth: 480, backgroundColor: colors.surface, borderWidth: 1.5, borderColor: colors.accent, borderRadius: radii.lg, overflow: 'hidden', shadowColor: '#000', shadowOpacity: 0.35, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
+    bannerRow: { flexDirection: 'row', alignItems: 'center' },
+    bannerMain: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm, paddingLeft: spacing.md },
+    bannerName: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
+    bannerMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    bannerGrade: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+    moreChip: { borderWidth: 1, borderColor: colors.accent, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+    dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+    bannerBoard: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },
     boardRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
-    big: { fontSize: 56, fontWeight: '800', color: colors.textPrimary },
-    name: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     body: { fontSize: FS.bodySm, color: colors.textSecondary },
     muted: { fontSize: FS.caption, color: colors.textTertiary },
     caption: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
-    gradeDisc: { width: 56, height: 56, borderRadius: 28, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    gradeLetter: { fontSize: FS.headline, fontWeight: '800' },
     smallGrade: { minWidth: 26, height: 26, paddingHorizontal: 6, borderRadius: 13, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
-    pill: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: 12, paddingVertical: 4 },
     stamp: { width: 80, height: 80, borderRadius: 40, borderWidth: 4, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     stampLetter: { fontSize: FS.display, fontWeight: '800' },
   });

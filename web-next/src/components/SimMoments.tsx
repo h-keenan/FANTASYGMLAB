@@ -1,13 +1,16 @@
 "use client";
 
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 import { Button } from "@/components/Button";
 import { SimPlayerChip } from "@/components/SimGameParts";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PositionBadge } from "@/components/PositionBadge";
+import { Icon } from "@/components/ui/Icon";
+import { Collapse } from "@/components/ui/Presence";
 import type { SimDraftPick } from "@/lib/simGame";
-import { simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from "@/lib/simMoments";
+import { SIM_BANNER_FADE_MS, simBannerAnnouncement, simBannerDismissVisible, simBannerEyebrow, simBannerMoreCount, simBannerRemainingMs, simBannerSwipedUp, simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from "@/lib/simMoments";
 import { useReducedMotion } from "@/lib/useMotion";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
 
@@ -26,72 +29,153 @@ function GradeDisc({ letter, tone, size = 56, pop = false }: { letter: string; t
   );
 }
 
-type Phase = "back" | "flip" | "front";
-
 /**
- * The draft-pick moment: the card for your pick lands face down ("Tap to reveal your pick"), flips, and the grade pops in.
- * Your board so far sits underneath. Only mounted when Celebrations is on.
+ * The draft-pick banner (Celebrations on, your pick only): a slim frosted card pinned under the top edge with the pick already
+ * revealed. It is not a dialog: no scrim, no scroll lock, no focus move, so the board under it stays scrollable and tappable
+ * (and the Sim scroll keeper has nothing to restore). `queue` is newest first; a newer pick replaces the visible one in place and
+ * older ones fold into a "+N more" chip. Tap expands to "Your board so far"; X clears the visible pick, swipe up or Escape clears
+ * all. It dismisses itself 6s after the last pick arrived (paused while expanded or touched, never past 8s without interaction).
  */
-export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; board: SimDraftPick[]; onDone: () => void }) {
-  const reduced = useReducedMotion();
-  const [phase, setPhase] = useState<Phase>(reduced ? "front" : "back");
-  const grade = simPickMomentGrade(pick.value_over_adp);
+export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]; board: SimDraftPick[]; onQueue: (next: SimDraftPick[]) => void }) {
+  const visible = queue[0] ?? null;
+  const [expanded, setExpanded] = useState(false);
+  const [touched, setTouched] = useState(false);
+  const shownAt = useRef<number | null>(null);
+  const wasPaused = useRef(true);
+  const dragY = useRef<number | null>(null);
+  const swiped = useRef(false);
+  const has = visible !== null;
+  const pickNo = visible?.pick_no ?? null;
+  const paused = expanded || touched;
+
+  const clearAll = () => {
+    setExpanded(false);
+    setTouched(false);
+    onQueue([]);
+  };
+  const clearAllRef = useRef(clearAll);
   useEffect(() => {
-    if (phase !== "flip") return;
-    const id = setTimeout(() => setPhase("front"), 240);
+    clearAllRef.current = clearAll;
+  });
+
+  // The 6s / 8s clock. Restarts when a pick arrives or the player lets go; the 8s ceiling counts from when it last went up untouched.
+  useEffect(() => {
+    if (!has) {
+      shownAt.current = null;
+      wasPaused.current = true;
+      return;
+    }
+    if (paused) {
+      wasPaused.current = true;
+      return;
+    }
+    const now = Date.now();
+    if (shownAt.current === null || wasPaused.current) shownAt.current = now;
+    wasPaused.current = false;
+    const id = setTimeout(() => clearAllRef.current(), simBannerRemainingMs(now, now, shownAt.current));
     return () => clearTimeout(id);
-  }, [phase]);
-  const rows = simBoardRows(board, pick, phase === "front");
-  const turn: CSSProperties = { transform: phase === "flip" ? "rotateY(90deg)" : "rotateY(0deg)", transition: "transform 240ms ease-in-out" };
+  }, [has, pickNo, paused]);
+
+  useEffect(() => {
+    if (!has) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") clearAllRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [has]);
+
+  if (!visible) return null;
+  const grade = simPickMomentGrade(visible.value_over_adp);
+  const more = simBannerMoreCount(queue.length);
+  const rows = simBoardRows(board, visible, true);
   return (
-    <OverlayPortal lockScroll>
-    <div role="dialog" aria-modal="true" aria-label="Your pick" className="fixed inset-0 z-[70] flex items-center justify-center px-4" style={{ background: "rgba(0, 0, 0, 0.72)" }} data-testid="pick-reveal">
-      <div className="flex w-full max-w-sm flex-col gap-4">
-        <p className="text-xs font-extrabold uppercase" style={eyebrow}>Draft room · Round {pick.round}</p>
-        <button
-          type="button"
-          onClick={() => phase === "back" && setPhase("flip")}
-          disabled={phase !== "back"}
-          aria-label={phase === "back" ? "Tap to reveal your pick" : `${pick.player.name}, grade ${grade.letter}`}
-          className="glass-surface flex min-h-[260px] flex-col items-center justify-center gap-3 p-6 text-center"
-          style={{ ...turn, perspective: 800 }}
+    <OverlayPortal>
+      <div className="pointer-events-none fixed inset-x-2 z-[70] flex justify-center" style={{ top: "calc(env(safe-area-inset-top, 0px) + var(--space-2, 8px))" }}>
+        <div
+          className="glass-surface pointer-events-auto relative w-full max-w-md overflow-hidden"
+          style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 1px var(--color-accent-soft, transparent), 0 8px 24px rgba(0, 0, 0, 0.35)", touchAction: "pan-x" }}
+          data-testid="pick-banner"
+          onPointerDown={(e) => {
+            dragY.current = e.clientY;
+            swiped.current = false;
+            setTouched(true);
+          }}
+          onPointerUp={(e) => {
+            const dy = dragY.current === null ? 0 : e.clientY - dragY.current;
+            dragY.current = null;
+            setTouched(false);
+            if (simBannerSwipedUp(dy)) {
+              swiped.current = true;
+              clearAll();
+            }
+          }}
+          onPointerCancel={() => {
+            dragY.current = null;
+            setTouched(false);
+          }}
         >
-          {phase === "front" ? (
-            <>
-              <PlayerAvatar playerId={pick.player.headshot_id ?? null} name={pick.player.name} position={pick.player.pos} team={pick.player.team} size={64} />
-              <span className="text-xl font-extrabold">{simMomentShortName(pick.player.name)}</span>
-              <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>{[pick.player.pos, pick.player.team].filter(Boolean).join(" · ")} · Pick {pick.pick_no}</span>
-              <GradeDisc letter={grade.letter} tone={grade.tone} pop />
-              <span className="enter-pop rounded-full px-3 py-1 text-xs font-bold" style={{ border: `1px solid ${toneColor(grade.tone)}`, color: toneColor(grade.tone) }}>{grade.line}</span>
-            </>
-          ) : (
-            <>
-              <span className="text-caption font-extrabold uppercase" style={eyebrow}>Round {pick.round}</span>
-              <span className="text-6xl font-extrabold">#{pick.pick_no}</span>
-              <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Tap to reveal your pick</span>
-            </>
-          )}
-        </button>
-        {rows.length ? (
-          <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Your board so far">
-            <span className="text-caption font-extrabold uppercase" style={eyebrow}>Your board so far</span>
-            {rows.map((r) => {
-              const g = simPickMomentGrade(r.value_over_adp);
-              return (
-                <div key={r.pick_no} className={`flex items-center gap-2 ${r.pick_no === pick.pick_no && !reduced ? "enter-pop" : ""}`} data-testid="board-row">
-                  <SimPlayerChip player={r.player} size={32} quick shortName className="min-w-0 flex-1" extra={<span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rd {r.round}, #{r.pick_no}</span>} />
-                  <div className="flex flex-col items-center">
-                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-extrabold" style={{ border: `1px solid ${toneColor(g.tone)}`, color: toneColor(g.tone) }}>{g.letter}</span>
-                    <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{simPickBoardNote(r.value_over_adp)}</span>
+          <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">{simBannerAnnouncement(visible)}</div>
+          <div key={visible.pick_no} className="flex items-stretch" style={{ animation: `sim-banner-fade ${SIM_BANNER_FADE_MS}ms linear` }}>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-label={`${expanded ? "Collapse" : "Expand"} your pick: ${visible.player.name}`}
+              onClick={() => {
+                if (swiped.current) return;
+                setExpanded((v) => !v);
+              }}
+              className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 py-2 pl-3 text-left"
+            >
+              <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos} team={visible.player.team} size={40} />
+              <span className="flex min-w-0 flex-1 flex-col">
+                <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>{simBannerEyebrow(visible)}</span>
+                <span className="text-base font-extrabold whitespace-nowrap">{simMomentShortName(visible.player.name)}</span>
+                <span className="flex min-w-0 items-center gap-1.5 text-xs" style={{ color: "var(--color-text-muted)" }}>
+                  <PositionBadge position={visible.player.pos} />
+                  <span className="whitespace-nowrap">{visible.player.team ?? ""}</span>
+                  <span className="whitespace-nowrap font-bold" style={{ color: toneColor(grade.tone) }}>{grade.line}</span>
+                </span>
+              </span>
+              {more ? (
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-caption font-bold" style={{ border: "1px solid var(--color-accent)", color: "var(--color-accent)" }} data-testid="pick-banner-more">+{more} more</span>
+              ) : null}
+              <GradeDisc letter={grade.letter} tone={grade.tone} size={36} />
+            </button>
+            <button
+              type="button"
+              aria-label="Dismiss your pick"
+              onClick={() => onQueue(simBannerDismissVisible(queue))}
+              className="flex h-11 w-11 shrink-0 items-center justify-center self-center"
+              style={{ color: "var(--color-text-secondary)" }}
+            >
+              <Icon name="close" size="md" />
+            </button>
+          </div>
+          {!expanded && !more ? <p className="px-3 pb-1.5 text-center text-caption" style={{ color: "var(--color-text-muted)" }}>Tap to expand · swipe up to dismiss</p> : null}
+          <Collapse open={expanded}>
+            <div className="flex flex-col gap-3 px-3 pb-3 pt-2" style={{ borderTop: "1px solid var(--color-border)" }}>
+              <span className="text-caption font-extrabold uppercase" style={eyebrow}>Your board so far</span>
+              {rows.map((r) => {
+                const g = simPickMomentGrade(r.value_over_adp);
+                return (
+                  <div key={r.pick_no} className="flex items-center gap-2" data-testid="board-row">
+                    <SimPlayerChip player={r.player} size={32} quick shortName className="min-w-0 flex-1" extra={<span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rd {r.round}, #{r.pick_no}</span>} />
+                    <div className="flex flex-col items-center">
+                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-extrabold" style={{ border: `1px solid ${toneColor(g.tone)}`, color: toneColor(g.tone) }}>{g.letter}</span>
+                      <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{simPickBoardNote(r.value_over_adp)}</span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </section>
-        ) : null}
-        <Button fullWidth variant={phase === "front" ? "primary" : "ghost"} onClick={onDone}>{phase === "front" ? "Continue" : "Skip"}</Button>
+                );
+              })}
+              <div className="flex gap-2">
+                <Button fullWidth variant="ghost" onClick={() => setExpanded(false)}>Collapse</Button>
+                <Button fullWidth variant="primary" onClick={clearAll}>Continue</Button>
+              </div>
+            </div>
+          </Collapse>
+        </div>
       </div>
-    </div>
     </OverlayPortal>
   );
 }
