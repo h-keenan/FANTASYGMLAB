@@ -335,7 +335,7 @@ function DetailPanel({ r, panelId, leagueId, leagueName, userId, href, body, fol
 
 /** The "Also today" chip: a bid is money (green), a value gain is the shared Delta pill, anything else a plain accent badge. */
 function AlsoChip({ chip }: { chip: NonNullable<AlsoTodayRow["chip"]> }) {
-  if (chip.kind === "value" && chip.value != null) return <Delta value={chip.value} pill suffix="" label="value" testId="today-also-chip" className="text-caption uppercase" />;
+  if (chip.kind === "value" && chip.value != null) return <Delta value={chip.value} pill suffix="" label="value" testId="today-also-chip" className="text-caption" />;
   return <ToneBadge label={chip.label} color={chip.kind === "bid" ? "var(--color-money)" : "var(--color-accent)"} size="xs" testId="today-also-chip" />;
 }
 
