@@ -27,3 +27,29 @@ export function heroRankLine(args: {
   if (args.positionRank) parts.push(`${pos}${args.positionRank}`);
   return parts.join(" · ");
 }
+
+/** The bio facts the Player card lists, in order. Rows with no value are dropped (never a dash row). */
+export const BIO_FIELDS = [
+  ["years_in_league", "Experience"],
+  ["draft_capital", "Draft capital"],
+  ["college", "College"],
+  ["height", "Height"],
+  ["weight", "Weight"],
+  ["bye_week", "Bye week"],
+  ["contract_status", "Contract"],
+] as const;
+
+export function bioRows(bio: Record<(typeof BIO_FIELDS)[number][0], string | null | undefined>): { label: string; value: string }[] {
+  return BIO_FIELDS.flatMap(([key, label]) => (bio[key] ? [{ label, value: String(bio[key]) }] : []));
+}
+
+export type LeagueActionKey = "build_offer" | "add_to_trade" | "find_trades" | "watch";
+
+/**
+ * One primary per Player card: the first trade action that applies (Build an offer, else Add to Trade, else Find trades).
+ * Everything else, including the Watchlist toggle, stays secondary. `available` is in display order.
+ */
+export function leagueActionLayout(available: LeagueActionKey[]): { primary: LeagueActionKey | null; secondary: LeagueActionKey[] } {
+  const primary = available.find((key) => key !== "watch") ?? null;
+  return { primary, secondary: available.filter((key) => key !== primary) };
+}

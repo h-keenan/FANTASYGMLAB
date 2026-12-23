@@ -1,17 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNotice } from './NoticeToast';
 import { StyleSheet, View } from 'react-native';
-import PressableScale from './PressableScale';
-import { Ionicons } from '@expo/vector-icons';
-
-import AppText from './AppText';
-import { useThemeMode } from '../context/ThemeModeContext';
+import { Button } from './kit';
+import { leagueActionLayout, type LeagueActionKey } from '../lib/playerHeroView';
 import { api, type RankedPlayer } from '../lib/api';
 import { tradeShortcutsFor } from '../lib/tradeShortcuts';
 import { canBuildOffer } from '../lib/tradeOffer';
 import { useRosterOwnership } from '../lib/useRosterOwnership';
 import { navigationRef } from '../navigation/navigationRef';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing } from '../theme';
 
 /**
  * The contextual league actions on Player Quick View (web twin:
@@ -37,8 +34,7 @@ export default function PlayerLeagueActions({
   hideAddToTrade?: boolean;
 }) {
   const notify = useNotice();
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(), []);
   const ownership = useRosterOwnership(leagueId);
   const shortcuts = tradeShortcutsFor(player.player_id, ownership);
   const showAddToTrade = shortcuts.canAddToTrade && !hideAddToTrade;
@@ -101,78 +97,37 @@ export default function PlayerLeagueActions({
     }
   };
 
-  if (!showBuildOffer && !showAddToTrade && !shortcuts.canFindTrades && watching === null) return null;
-  return (
-    <View style={styles.row}>
-      {showBuildOffer ? (
-        <PressableScale
-          style={styles.chip}
-          onPress={goBuildOffer}
-          accessibilityRole="button"
-          accessibilityLabel={`Build an offer for ${player.name ?? 'this player'}`}
-        >
-          <Ionicons name="hammer-outline" size={14} color={colors.accent} />
-          <AppText style={styles.chipText}>Build an offer</AppText>
-        </PressableScale>
-      ) : null}
-      {showAddToTrade ? (
-        <PressableScale
-          style={styles.chip}
-          onPress={() => goTrades('make')}
-          accessibilityRole="button"
-          accessibilityLabel={`Add ${player.name ?? 'this player'} to a trade`}
-        >
-          <Ionicons name="swap-horizontal-outline" size={14} color={colors.accent} />
-          <AppText style={styles.chipText}>Add to Trade</AppText>
-        </PressableScale>
-      ) : null}
-      {shortcuts.canFindTrades ? (
-        <PressableScale
-          style={styles.chip}
-          onPress={() => goTrades('search')}
-          accessibilityRole="button"
-          accessibilityLabel={`Find trades for ${player.name ?? 'this player'}`}
-        >
-          <Ionicons name="search-outline" size={14} color={colors.accent} />
-          <AppText style={styles.chipText}>Find trades</AppText>
-        </PressableScale>
-      ) : null}
-      {watching !== null ? (
-        <PressableScale
-          style={[styles.chip, watching && styles.chipActive]}
-          onPress={toggleWatch}
-          disabled={busy}
-          accessibilityRole="button"
-        >
-          <AppText style={styles.chipText}>{watching ? '★ Watching' : '☆ Add to Watchlist'}</AppText>
-        </PressableScale>
-      ) : null}
-    </View>
-  );
+  const available: LeagueActionKey[] = [
+    ...(showBuildOffer ? (['build_offer'] as const) : []),
+    ...(showAddToTrade ? (['add_to_trade'] as const) : []),
+    ...(shortcuts.canFindTrades ? (['find_trades'] as const) : []),
+    ...(watching !== null ? (['watch'] as const) : []),
+  ];
+  if (available.length === 0) return null;
+  const { primary, secondary } = leagueActionLayout(available);
+  const name = player.name ?? 'this player';
+  const buttonFor = (key: LeagueActionKey) => {
+    const variant = key === primary ? 'primary' : 'secondary';
+    const style = key === primary ? styles.primary : styles.secondary;
+    if (key === 'build_offer') {
+      return <Button key={key} label="Build an offer" variant={variant} onPress={goBuildOffer} style={style} accessibilityLabel={`Build an offer for ${name}`} />;
+    }
+    if (key === 'add_to_trade') {
+      return <Button key={key} label="Add to Trade" variant={variant} onPress={() => goTrades('make')} style={style} accessibilityLabel={`Add ${name} to a trade`} />;
+    }
+    if (key === 'find_trades') {
+      return <Button key={key} label="Find trades" variant={variant} onPress={() => goTrades('search')} style={style} accessibilityLabel={`Find trades for ${name}`} />;
+    }
+    return <Button key={key} label={watching ? '★ Watching' : '☆ Add to Watchlist'} variant="secondary" accent={Boolean(watching)} onPress={toggleWatch} disabled={busy} style={style} />;
+  };
+  return <View style={styles.row}>{(primary ? [primary, ...secondary] : secondary).map(buttonFor)}</View>;
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles() {
   return StyleSheet.create({
     row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    // Outlined accent pill with a soft fill: web's .pqv-action-link--primary.
-    chip: {
-      // Two equal columns that fill the sheet gutters (one shared grid with
-      // the profile/waivers buttons below), content centered in each cell.
-      flexBasis: '47%',
-      flexGrow: 1,
-      justifyContent: 'center',
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.xs,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.xs + 2,
-      minHeight: 44,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: colors.accentMuted,
-      backgroundColor: colors.glassInset,
-    },
-    chipActive: { borderColor: colors.accent },
-    chipText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
+    // One primary spans the row; the secondary actions sit two to a row.
+    primary: { flexBasis: '100%' },
+    secondary: { flexBasis: '47%', flexGrow: 1 },
   });
 }
