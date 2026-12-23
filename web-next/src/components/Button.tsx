@@ -3,23 +3,28 @@ import { useId } from "react";
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, CSSProperties, Ref } from "react";
 
 /**
- * The one button. `primary` is dark ink on the cyan accent (the pairing
- * ErrorState, Account, Premium, SignIn, AgeGate and Onboarding already used);
- * `secondary` is a quiet outlined button; `ghost` is a text-style action;
- * `danger` / `dangerOutline` are the destructive fill and outline. `loading`
- * marks an in-flight action (disabled, aria-busy, spinner before the label).
- * A disabled primary falls back to the muted surface so it never reads as
- * live. Never put white text on the cyan accent. `premium` is the gold fill
- * with dark ink and a soft pulsing gold glow (the prestige-ring recipe) for
- * EVERY premium-related control (Upgrade, trial CTAs, Manage Billing);
- * `premiumOutline` is its quiet gold-outline sibling (Restore purchases). `accentOutline` is the cyan-outline secondary call to action
- * ("View details", "Share"): the one replacement for hand-rolled square `border: 1px solid var(--color-accent)` buttons (ui consistency audit 4).
+ * The one button, five variants. `primary` is dark ink on the cyan accent (never white text on the accent);
+ * `secondary` is a quiet outlined button (`accent` turns the outline cyan: "View details", "Share");
+ * `ghost` is a text-style action; `danger` is the destructive fill; `premium` is the gold fill with dark ink and a soft
+ * pulsing gold glow for EVERY premium-related control (Upgrade, trial CTAs, Manage Billing).
+ * `outline` draws `danger` / `premium` as a quiet outlined sibling (Restore purchases) instead of the fill.
+ * Replaces the old accentOutline, dangerOutline and premiumOutline variants (design tokens phase 1).
+ * `loading` marks an in-flight action (disabled, aria-busy, spinner before the label). A disabled primary falls back to the
+ * muted surface so it never reads as live. Pressed feedback is the global press rule (globals.css "Press feedback").
  */
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline" | "premium" | "premiumOutline" | "accentOutline";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "premium";
 
-type ButtonLook = { variant?: ButtonVariant; size?: "sm" | "md"; fullWidth?: boolean };
+type ButtonLook = { variant?: ButtonVariant; size?: "sm" | "md"; fullWidth?: boolean; outline?: boolean; accent?: boolean };
 
-function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
+function outlined(ink: string, disabled: boolean): CSSProperties {
+  return {
+    background: "transparent",
+    color: disabled ? "var(--color-text-muted)" : ink,
+    border: `var(--border-width-default) solid ${disabled ? "var(--color-border-strong)" : ink}`,
+  };
+}
+
+function palette(variant: ButtonVariant, disabled: boolean, outline: boolean, accent: boolean): CSSProperties {
   const muted = "var(--color-text-muted)";
   switch (variant) {
     case "primary":
@@ -29,34 +34,19 @@ function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
         color: disabled ? muted : "var(--color-on-accent)",
       };
     case "premium":
+      if (outline) return outlined("var(--color-premium)", disabled);
       return {
         background: disabled ? "var(--color-surface-muted)" : "var(--color-premium-fill)",
         color: disabled ? muted : "var(--color-on-premium)",
       };
-    case "premiumOutline":
-      return {
-        background: "transparent",
-        color: disabled ? muted : "var(--color-premium)",
-        border: `var(--border-width-default) solid ${disabled ? "var(--color-border-strong)" : "var(--color-premium)"}`,
-      };
-    case "accentOutline":
-      return {
-        background: "transparent",
-        color: disabled ? muted : "var(--color-accent)",
-        border: `var(--border-width-default) solid ${disabled ? "var(--color-border-strong)" : "var(--color-accent)"}`,
-      };
     case "danger":
+      if (outline) return outlined("var(--color-danger)", disabled);
       return {
         background: disabled ? "var(--color-surface-muted)" : "var(--color-danger)",
         color: disabled ? muted : "var(--color-on-accent)",
       };
-    case "dangerOutline":
-      return {
-        background: "transparent",
-        color: disabled ? muted : "var(--color-danger)",
-        border: `var(--border-width-default) solid ${disabled ? "var(--color-border-strong)" : "var(--color-danger)"}`,
-      };
     case "secondary":
+      if (accent) return outlined("var(--color-accent)", disabled);
       return {
         background: "transparent",
         color: disabled ? muted : "var(--color-text-primary)",
@@ -68,21 +58,23 @@ function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
 }
 
 function buttonLook(
-  { variant = "primary", size = "md", fullWidth = false }: ButtonLook,
+  { variant = "primary", size = "md", fullWidth = false, outline = false, accent = false }: ButtonLook,
   disabled: boolean,
   className: string,
   style?: CSSProperties,
 ) {
   return {
-    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" ? "premium-glow" : ""} ${className}`.trim(),
+    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" && !outline ? "premium-glow" : ""} ${className}`.trim(),
     style: {
-      ...palette(variant, disabled),
+      ...palette(variant, disabled, outline, accent),
       fontWeight: "var(--font-weight-button)",
       borderRadius: "var(--radius-control)",
       cursor: disabled ? "not-allowed" : "pointer",
       // A disabled filled button is a muted fill on a near-black page: without an edge it reads as a loose label
       // ("Find Realistic Trades"). A hairline keeps it a button.
       ...(disabled && (variant === "primary" || variant === "premium" || variant === "danger") ? { boxShadow: "inset 0 0 0 var(--border-width-default) var(--color-border-strong)" } : null),
+      // The outlined danger / premium forms already have their own border: no extra hairline.
+      ...(outline ? { boxShadow: "none" } : null),
       ...style,
     } as CSSProperties,
   };
@@ -102,6 +94,8 @@ export function Button({
   variant,
   size,
   fullWidth,
+  outline,
+  accent,
   loading = false,
   disabledReason,
   className = "",
@@ -116,7 +110,7 @@ export function Button({
     disabledReason?: string;
     ref?: Ref<HTMLButtonElement>;
   }) {
-  const look = buttonLook({ variant, size, fullWidth }, Boolean(rest.disabled), className, style);
+  const look = buttonLook({ variant, size, fullWidth, outline, accent }, Boolean(rest.disabled), className, style);
   const reasonId = useId();
   const showReason = Boolean(rest.disabled && disabledReason);
   const button = (
@@ -150,11 +144,13 @@ export function ButtonLink({
   variant,
   size,
   fullWidth,
+  outline,
+  accent,
   className = "",
   style,
   href,
   ...rest
 }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & ButtonLook & { href: string }) {
-  const look = buttonLook({ variant, size, fullWidth }, false, className, style);
+  const look = buttonLook({ variant, size, fullWidth, outline, accent }, false, className, style);
   return <Link href={href} {...look} {...rest} />;
 }

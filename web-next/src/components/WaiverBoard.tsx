@@ -221,7 +221,7 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
         {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testId="pick-gain" /> : null}
         {matchup ? <SurfaceChipPill chip={matchup} testId="board-chip-matchup" /> : null}
         <span className="flex-1" />
-        <Button variant="accentOutline" size="sm" onClick={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}>{WAIVER_PICK_COPY.review}</Button>
+        <Button variant="secondary" accent size="sm" onClick={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}>{WAIVER_PICK_COPY.review}</Button>
       </div>
       {view.gainFill > 0 ? (
         <span className="block h-[7px] w-full" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`Value gain ${view.gain?.label ?? ""}`}>

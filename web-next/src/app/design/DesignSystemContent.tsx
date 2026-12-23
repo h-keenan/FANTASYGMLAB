@@ -475,7 +475,7 @@ export function DesignSystemContent() {
 
       {/* 2. BUTTONS */}
       <Family id="buttons" title="Buttons" note="One Button/ButtonLink. Primary is dark ink on cyan; never white on cyan.">
-        <Spec name="Button" path="web-next/src/components/Button.tsx" note="variant primary | secondary | ghost | danger | dangerOutline; size sm | md; fullWidth; loading.">
+        <Spec name="Button" path="web-next/src/components/Button.tsx" note="five variants: primary | secondary | ghost | danger | premium; modifiers accent (secondary), outline (danger, premium); size sm | md; fullWidth; loading.">
           <div className="grid grid-cols-2 gap-3">
             <Variant label="Primary">
               <Button>Analyze trade</Button>
@@ -490,7 +490,7 @@ export function DesignSystemContent() {
               <Button variant="danger">Delete account</Button>
             </Variant>
             <Variant label="Danger outline">
-              <Button variant="dangerOutline">Remove league</Button>
+              <Button variant="danger" outline>Remove league</Button>
             </Variant>
             <Variant label="Disabled primary">
               <Button disabled>Analyze trade</Button>
@@ -524,7 +524,7 @@ export function DesignSystemContent() {
 
       {/* PREMIUM */}
       <Family id="premium" title="Pro" note="Everything premium is gold with a soft glow (owner, 2026-10-23). Primary cyan stays for non-premium actions.">
-        <Spec name="Button premium" path="web-next/src/components/Button.tsx" note="variant premium | premiumOutline. Dark ink on gold; glow pulses like the prestige rings (static under reduced motion).">
+        <Spec name="Button premium" path="web-next/src/components/Button.tsx" note="variant premium, or premium + outline. Dark ink on gold; glow pulses like the prestige rings (static under reduced motion).">
           <div className="grid grid-cols-2 gap-3">
             <Variant label="Pro">
               <Button variant="premium">Manage Billing</Button>
@@ -540,7 +540,7 @@ export function DesignSystemContent() {
               </Button>
             </Variant>
             <Variant label="Outline (Restore)">
-              <Button variant="premiumOutline">Restore purchases</Button>
+              <Button variant="premium" outline>Restore purchases</Button>
             </Variant>
             <Variant label="Link">
               <ButtonLink href="/design#premium" variant="premium" size="sm">

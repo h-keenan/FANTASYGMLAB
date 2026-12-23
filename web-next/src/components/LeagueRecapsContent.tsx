@@ -162,7 +162,7 @@ export function LeagueRecapsContent({
         )}
         {body}
         {view === "Recaps" ? (
-          <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="accentOutline" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
+          <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="secondary" accent load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
         ) : null}
       </div>
     </Shell>

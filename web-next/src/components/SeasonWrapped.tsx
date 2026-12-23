@@ -378,7 +378,7 @@ function ShareCardButton({ card, deck, itemId }: { card: WrappedCard; deck: Wrap
   });
   return (
     <div className="flex flex-col gap-1">
-      <Button variant="accentOutline" fullWidth onClick={share.onClick} disabled={share.busy}>{share.label("Share this card")}</Button>
+      <Button variant="secondary" accent fullWidth onClick={share.onClick} disabled={share.busy}>{share.label("Share this card")}</Button>
       {share.status ? <span role="status" className="text-center text-xs" style={{ color: "var(--color-text-muted)" }}>{share.status}</span> : null}
     </div>
   );
@@ -440,7 +440,7 @@ export function SeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFoote
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */
-export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondary" }: { label: string; itemId: string; load: () => Promise<unknown>; variant?: "primary" | "secondary" | "accentOutline" }) {
+export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondary", accent = false }: { label: string; itemId: string; load: () => Promise<unknown>; variant?: "primary" | "secondary"; accent?: boolean }) {
   const [deck, setDeck] = useState<WrappedDeck | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -461,7 +461,7 @@ export function SeasonWrappedLauncher({ label, itemId, load, variant = "secondar
   return (
     <>
       <div className="flex flex-col gap-1">
-        <Button variant={variant} onClick={open} loading={busy}>{label}</Button>
+        <Button variant={variant} accent={accent} onClick={open} loading={busy}>{label}</Button>
         {note ? <span role="status" className="text-xs" style={{ color: "var(--color-text-muted)" }}>{note}</span> : null}
       </div>
       {deck ? <SeasonWrapped deck={deck} itemId={itemId} onClose={close} /> : null}

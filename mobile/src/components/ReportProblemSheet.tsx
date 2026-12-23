@@ -74,7 +74,8 @@ export default function ReportProblemSheet({ open, onClose, screen }: { open: bo
               <Button
                 key={item.key}
                 label={item.label}
-                variant={category === item.key ? 'accentOutline' : 'secondary'}
+                variant="secondary"
+                accent={category === item.key}
                 size="sm"
                 onPress={() => setCategory(item.key)}
               />

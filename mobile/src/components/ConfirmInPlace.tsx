@@ -35,7 +35,7 @@ export type ConfirmInPlaceProps = {
   onConfirm: () => void | boolean | Promise<void | boolean>;
   errorText?: string;
   disabled?: boolean;
-  buttonVariant?: 'secondary' | 'dangerOutline' | 'ghost';
+  buttonVariant?: 'secondary' | 'danger' | 'ghost';
   size?: 'sm' | 'md';
   /** Custom glyph for the icon variant (default: trash). */
   icon?: ReactNode;
@@ -70,7 +70,7 @@ export default function ConfirmInPlace({
   onConfirm,
   errorText = DEFAULT_ERROR_TEXT,
   disabled = false,
-  buttonVariant = 'dangerOutline',
+  buttonVariant = 'danger',
   size = 'md',
   icon,
   rowContent,
@@ -160,7 +160,7 @@ export default function ConfirmInPlace({
         </AppText>
       </PressableScale>
     ) : (
-      <Button label={label} variant={buttonVariant === 'ghost' ? 'ghost' : buttonVariant} size={size} disabled={disabled} onPress={onTrigger} />
+      <Button label={label} variant={buttonVariant} outline={buttonVariant === 'danger'} size={size} disabled={disabled} onPress={onTrigger} />
     );
 
   const panel = (

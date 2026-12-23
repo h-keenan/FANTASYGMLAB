@@ -360,7 +360,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
             </GlassCard>
           </View>
 
-          <Button variant="accentOutline" label="Done" onPress={exit} style={styles.doneButton} />
+          <Button variant="secondary" accent label="Done" onPress={exit} style={styles.doneButton} />
           <HelpLink context={{ topic: 'paywall' }} />
         </ScrollView>
       </View>
@@ -452,7 +452,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       ) : loadError ? (
         <View style={styles.loadErrorBlock}>
           <AppText style={styles.error}>{loadError}</AppText>
-          <Button variant="accentOutline" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
+          <Button variant="secondary" accent label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
         </View>
       ) : packages.length === 0 ? (
         <AppText style={styles.error}>No subscription plans are available right now.</AppText>

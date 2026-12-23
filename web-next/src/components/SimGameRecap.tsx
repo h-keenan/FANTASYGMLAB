@@ -192,7 +192,7 @@ export function SimWeekRecapView({
       ) : null}
 
       {!recap.season_complete && ctx.game.settings.mode !== "dynasty" ? (
-        <SeasonWrappedLauncher label="Season so far" itemId={ctx.gameId} variant="accentOutline" load={() => api.getSimGameWrapped(ctx.gameId).then((b) => b.wrapped)} />
+        <SeasonWrappedLauncher label="Season so far" itemId={ctx.gameId} variant="secondary" accent load={() => api.getSimGameWrapped(ctx.gameId).then((b) => b.wrapped)} />
       ) : null}
 
       </div>
@@ -331,7 +331,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
           <Button onClick={onNewGame}>Play again</Button>
           <Button variant="secondary" onClick={onHub}>All games</Button>
           <SimReviewShareButton model={shareModel} sections={sections} gameId={gameId} />
-          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="accentOutline" load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
+          <SeasonWrappedLauncher label="Season Wrapped" itemId={gameId} variant="secondary" accent load={() => api.getSimGameWrapped(gameId).then((b) => b.wrapped)} />
         </div>
       </AccentCard>
       )}

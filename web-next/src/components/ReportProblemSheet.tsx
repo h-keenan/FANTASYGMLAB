@@ -68,7 +68,8 @@ export function ReportProblemSheet({ open, onClose, screen }: { open: boolean; o
               {REPORT_CATEGORIES.map((item) => (
                 <Button
                   key={item.key}
-                  variant={category === item.key ? "accentOutline" : "secondary"}
+                  variant="secondary"
+                  accent={category === item.key}
                   size="sm"
                   aria-pressed={category === item.key}
                   onClick={() => setCategory(item.key)}

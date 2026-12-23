@@ -80,7 +80,7 @@ export function TradeRow({ item, detailsHref }: { item: GmPlanTradeItem; details
           <div className="flex items-end justify-between gap-3">
             <p className="min-w-0 flex-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>{item.rationale || item.trade_confidence_label}</p>
             {detailsHref ? (
-              <ButtonLink href={detailsHref} variant="accentOutline" size="sm" className="shrink-0">
+              <ButtonLink href={detailsHref} variant="secondary" accent size="sm" className="shrink-0">
                 View details
               </ButtonLink>
             ) : null}

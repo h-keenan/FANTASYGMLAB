@@ -256,7 +256,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
         <>
           <Button label="Run it back · Pro" variant="premium" onPress={goPro} />
           <AppText style={[styles.muted, { textAlign: 'center' }]}>Same draft, new luck</AppText>
-          <Button label="Draft again · Pro" variant="premiumOutline" onPress={goPro} />
+          <Button label="Draft again · Pro" variant="premium" outline onPress={goPro} />
         </>
       )}
     </>
@@ -287,7 +287,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
           {report.draft.then ? <AppText style={{ color: move === 'up' ? colors.success : colors.textTertiary, fontSize: FS.titleSm }}>{move === 'up' ? '↗' : move === 'down' ? '↘' : '→'}</AppText> : null}
           <View style={styles.center}><GradeChip grade={report.draft.now.grade} colors={colors} /><AppText style={styles.muted}>After the season</AppText></View>
         </View>
-        {deck ? <Button label="Open your report card" variant="accentOutline" onPress={() => setStory(true)} /> : null}
+        {deck ? <Button label="Open your report card" variant="secondary" accent onPress={() => setStory(true)} /> : null}
       </AccentCard>
 
       {report.best_value?.player ? (

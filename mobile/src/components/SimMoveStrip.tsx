@@ -92,7 +92,8 @@ export function SimMoveStrip({ specs, run, refusal, notes }: SimMoveHandle) {
             <Button
               key={spec.kind}
               size="sm"
-              variant={spec.primary ? 'primary' : spec.danger ? 'dangerOutline' : 'secondary'}
+              variant={spec.primary ? 'primary' : spec.danger ? 'danger' : 'secondary'}
+              outline={!spec.primary && Boolean(spec.danger)}
               label={spec.label}
               loading={busy === spec.kind}
               disabled={busy !== null && busy !== spec.kind}

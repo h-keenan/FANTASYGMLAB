@@ -756,7 +756,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                       <MoreActions
                         primary={
                           <Button
-                            variant="accentOutline"
+                            variant="secondary" accent
                             size="sm"
                             label="Compare"
                             disabled={!player}
@@ -765,8 +765,8 @@ export default function GmPlanScreen({ route, navigation }: Props) {
                         }
                         label={`More actions for ${player?.name ?? target.player_id}`}
                       >
-                        <Button variant="accentOutline" size="sm" label="Mark untouchable" onPress={() => onToggleProtect(target.player_id, true)} />
-                        <Button variant="dangerOutline" size="sm" label="Remove" onPress={() => onRemoveTarget(target.player_id)} />
+                        <Button variant="secondary" accent size="sm" label="Mark untouchable" onPress={() => onToggleProtect(target.player_id, true)} />
+                        <Button variant="danger" outline size="sm" label="Remove" onPress={() => onRemoveTarget(target.player_id)} />
                       </MoreActions>
                     </AnimatedCard>
                   );
@@ -865,7 +865,7 @@ function TradeIdeaCard({ item, onViewDetails }: { item: GmPlanTradeItem; onViewD
         <AppText style={[styles.caption, styles.flex]}>
           {showExplanations ? item.rationale || item.trade_confidence_label : item.trade_confidence_label}
         </AppText>
-        <Button variant="accentOutline" size="sm" label="View details" onPress={onViewDetails} />
+        <Button variant="secondary" accent size="sm" label="View details" onPress={onViewDetails} />
       </View>
     </CompactModule>
   );
