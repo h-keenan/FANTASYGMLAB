@@ -75,7 +75,7 @@ def derive(
             responded[p["id"]] = str(p.get("action", ""))
         elif typ == "trade" and p.get("source") != "ai_ai" and user in (p.get("team_a"), p.get("team_b")):
             other = p["team_b"] if p["team_a"] == user else p["team_a"]
-            items.append(_item(seq, 0, week, "trade", "trade", f"Trade done with {_team(snap, other)}", "team"))
+            items.append(_item(seq, 0, week, "trade", "trade", f"Trade completed with {_team(snap, other)}", "team"))
         elif typ == "waiver_result" and p.get("team") == user:
             name = _asset(snap, p["add"])
             if p.get("ok"):

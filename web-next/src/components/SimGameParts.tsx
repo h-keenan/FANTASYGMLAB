@@ -610,7 +610,7 @@ function useNoticeAutoDismiss(message: string, tone: SimGameTone, onDismiss?: ()
 export function SimNotice({ message, tone = "warning", onDismiss }: { message: string; tone?: SimGameTone; onDismiss?: () => void }) {
   useNoticeAutoDismiss(message, tone, onDismiss);
   // Always mounted: an empty message is the hidden state, so a notice that arrives grows in and one that is dismissed (or times
-  // out, e.g. "Trade done") collapses away instead of popping.
+  // out, e.g. "Trade completed") collapses away instead of popping.
   return (
     <Presence show={Boolean(message)} variant="collapse" testId="sim-notice">
       <AccentCard accent={simToneColor(tone)} compact as="div">

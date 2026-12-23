@@ -291,7 +291,7 @@ const p = usePresence(show)                                                     
   app reads `useReducedMotion`.
 - **Toasts**: `ToastSlot` (`ui/UndoToast`, app twin) is the fixed, centred slot every toast rises into; the toast inside is plain. A transformed
   wrapper becomes the containing block of `position: fixed` children, so the fixed class lives on the slot itself.
-  `SimNotice` is always mounted with an empty message as its hidden state: "Trade done" grows in, auto-dismisses after ~4s (`noticeDismissMs`), and
+  `SimNotice` is always mounted with an empty message as its hidden state: "Trade completed" grows in, auto-dismisses after ~4s (`noticeDismissMs`), and
   collapses away.
 - **Migrated** (web + app twins): `UndoToast` (`ToastSlot`) and `SimNotice`; the SimRealism and free-preview banners (dismissed / Pro = collapse away);
   expander bodies in `CompactModule`, `PlayerAccordionRow`, `Collapsible`, `RecapCard`, `TradeCompactCard`, the `ModuleTemplates` stat strip, `PlayerCardKit`
@@ -310,7 +310,7 @@ const p = usePresence(show)                                                     
   with its own CSS and stays until that tile is moved.
 - Tests: `lib/presence.test.ts` (both trees: durations clamped 120-300, reduced motion, phase machine, frames, list merge), `ui/Presence.test.tsx`
   (enter / exit-then-unmount, appear, reversal, reduced motion, measured collapse height, list add / remove, swap), `ui/CompactModule.test.tsx`
-  ("Trade done" auto-dismisses at ~4s then exits and unmounts).
+  ("Trade completed" auto-dismisses at ~4s then exits and unmounts).
 
 ## ConfirmInPlace
 

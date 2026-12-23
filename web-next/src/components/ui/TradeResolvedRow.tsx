@@ -12,7 +12,7 @@ export function TradeResolvedRow({ kind, label, testId = "trade-resolved" }: { k
   return (
     <div className="flex items-center gap-2 py-1 text-sm font-bold" style={{ minHeight: "var(--touch-target-min)" }} data-testid={testId} data-resolved={kind} role="status">
       {kind === "accepted" ? (
-        <SuccessCheck size={24} label="Trade done" />
+        <SuccessCheck size={24} label="Trade completed" />
       ) : (
         <span aria-hidden="true" className="inline-flex items-center justify-center rounded-full text-xs" style={{ width: 24, height: 24, color: "var(--color-text-muted)", border: "1.5px solid currentColor" }}>
           <Icon name="close" size="sm" />

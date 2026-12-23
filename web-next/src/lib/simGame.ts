@@ -422,7 +422,7 @@ export function simWithout<T extends { id: string }>(items: readonly T[], id: st
   return items.some((i) => i.id === id) ? items.filter((i) => i.id !== id) : (items as T[]);
 }
 
-/** A trade offer that was just answered: kept in the list for a beat (`simKeepResolved`) so its card can collapse into a "Trade done" / "Declined" row. */
+/** A trade offer that was just answered: kept in the list for a beat (`simKeepResolved`) so its card can collapse into a "Trade completed" / "Declined" row. */
 export interface SimResolvedOffer<T> {
   item: T;
   kind: "accepted" | "declined";
