@@ -164,7 +164,8 @@ export function badgeFromTag(tag: { key?: string; label?: string }): BadgeInput 
   if (lower === "free agent" || key === "fa") return { kind: "fa" };
   if (lower === "your team") return { kind: "yours" };
   if (key === "role") {
-    if (lower.includes("fill")) return { kind: "fillin" };
+    // The sim sends "Starting while Hurts is out" for a fill-in and "Backup" for a backup.
+    if (lower.includes("fill") || lower.startsWith("starting while")) return { kind: "fillin" };
     if (lower.includes("backup")) return { kind: "backup" };
   }
   const injury = badgeFromInjury(label);
@@ -176,4 +177,52 @@ export function badgeFromTag(tag: { key?: string; label?: string }): BadgeInput 
 export function badgeLegend(kinds?: ReadonlyArray<BadgeKind>): BadgeSpec[] {
   const list = kinds ? kinds.map((k) => BADGES[k]) : Object.values(BADGES);
   return [...list].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * The symbol KEY: every badge plus the position pill, ONE definition for web and app so the key can never drift from what
+ * a row draws. Tapping any chip or letter opens the key scrolled to its entry (`id`) and highlights it.
+ */
+export type BadgeKeyId = BadgeKind | "position";
+
+export interface BadgeKeyEntry {
+  id: BadgeKeyId;
+  /** The badge to draw beside the text; null = the position pill. */
+  badge: BadgeKind | null;
+  /** What is drawn (the position pill shows an example). */
+  glyph: string;
+  label: string;
+  legend: string;
+  order: number;
+}
+
+export const BADGE_KEY_POSITION: BadgeKeyEntry = {
+  id: "position",
+  badge: null,
+  glyph: "WR",
+  label: "Position",
+  legend: "QB, RB, WR, TE, K, DEF or an IDP slot. Each position has its own colour.",
+  order: 60,
+};
+
+/** Key entries in display order. `kinds` limits the badge entries; the position entry rides along with the full key or when `withPosition`. */
+export function badgeKeyEntries(kinds?: ReadonlyArray<BadgeKind>, withPosition = !kinds): BadgeKeyEntry[] {
+  const list: BadgeKeyEntry[] = badgeLegend(kinds).map((s) => ({ id: s.kind, badge: s.kind, glyph: s.glyph, label: s.label, legend: s.legend, order: s.order }));
+  if (withPosition) list.push(BADGE_KEY_POSITION);
+  return list.sort((a, b) => a.order - b.order);
+}
+
+/** DOM / accessibility anchor of one key entry. */
+export function badgeKeyAnchor(id: BadgeKeyId): string {
+  return `badge-key-${id}`;
+}
+
+/** The key entry a tapped symbol points at, or null when it is not in `entries`. */
+export function badgeKeyFocus(id: BadgeKeyId | null | undefined, entries: ReadonlyArray<BadgeKeyEntry>): BadgeKeyId | null {
+  return id && entries.some((e) => e.id === id) ? id : null;
+}
+
+/** Screen-reader name of a tappable symbol: "Rookie. What this symbol means". */
+export function badgeKeyTapLabel(label: string): string {
+  return `${label}. What this symbol means`;
 }

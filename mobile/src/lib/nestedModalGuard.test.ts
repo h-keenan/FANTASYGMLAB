@@ -23,11 +23,12 @@ test("Android back from the inline explorer closes the explorer, not the whole q
   assert.match(read("PlayerQuickViewSheet.tsx"), /onRequestClose=\{explorer \? \(\) => setExplorer\(null\) : onClose\}/);
 });
 
-test("the quick view's badge legend sheet is a sibling of its SheetModal, not a child", () => {
+test("the symbol key is one host at the app root, never a sheet inside the quick view's Modal", () => {
   const pqv = read("PlayerQuickViewSheet.tsx");
-  const modal = pqv.slice(pqv.indexOf("<SheetModal"), pqv.indexOf("</SheetModal>"));
-  assert.doesNotMatch(modal, /<BadgeLegendSheet/);
-  assert.match(pqv, /<BadgeLegendSheet/);
+  assert.doesNotMatch(pqv, /<BadgeLegendSheet/);
+  assert.match(readFileSync("src/context/PlayerQuickViewContext.tsx", "utf8"), /<SymbolKeyHost \/>/);
+  const badge = read("PlayerBadge.tsx");
+  assert.equal((badge.match(/<BadgeLegendSheet open/g) ?? []).length, 2);
 });
 
 // The class fix lives once, in the shared SheetModal (lib/nestedLayers.ts): a pop-up inside a SheetModal is a layer of

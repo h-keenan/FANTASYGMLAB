@@ -9,7 +9,7 @@ import OvrGauge from './OvrGauge';
 import PlayerAvatar from './PlayerAvatar';
 import PositionBadge from './PositionBadge';
 import TapForWhy from './TapForWhy';
-import { PlayerBadge } from './PlayerBadge';
+import { PlayerBadge, SymbolKeyTap } from './PlayerBadge';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { UsageTrend } from '../lib/api';
@@ -194,7 +194,11 @@ export default function PlayerHero({
             {nameAccessory}
           </View>
           <View style={styles.metaRow}>
-            <PositionBadge position={position} size="md" />
+            {position ? (
+              <SymbolKeyTap id="position" label="Position">
+                <PositionBadge position={position} size="md" />
+              </SymbolKeyTap>
+            ) : null}
             <View style={styles.metaPill}>
               {teamLogo ? <Image source={{ uri: teamLogo }} style={styles.teamLogo} contentFit="contain" accessibilityLabel="" /> : null}
               {teamTint ? <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1.5, borderColor: teamTint, backgroundColor: `${teamTint}55` }} accessibilityElementsHidden importantForAccessibility="no" /> : null}
@@ -209,7 +213,11 @@ export default function PlayerHero({
               ) : null}
             </View>
             {rookie ? <PlayerBadge kind="rookie" detail={rookie.detail} /> : null}
-            {bye.thisWeek && !unavailable ? <ToneBadge label="On bye this week" color={colors.premium} /> : null}
+            {bye.thisWeek && !unavailable ? (
+              <SymbolKeyTap id="bye" label="On bye">
+                <ToneBadge label="On bye this week" color={colors.textTertiary} />
+              </SymbolKeyTap>
+            ) : null}
           </View>
           {compact && summary ? <AppText style={styles.peekSummary} numberOfLines={2} testID="pqv-peek-summary">{summary}</AppText> : null}
           {rookie?.detail && !compact ? <AppText style={styles.rookieLine}>Rookie · {rookie.detail}</AppText> : null}

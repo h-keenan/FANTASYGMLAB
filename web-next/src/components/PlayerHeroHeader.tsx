@@ -3,7 +3,7 @@ import { Fragment, type CSSProperties, type ReactNode } from "react";
 import type { UsageTrend } from "@/lib/api";
 import { OvrGauge } from "@/components/OvrGauge";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { PlayerBadge } from "@/components/ui/PlayerBadge";
+import { PlayerBadge, SymbolKeyTap } from "@/components/ui/PlayerBadge";
 import { ToneBadge } from "@/components/ToneBadge";
 import { PositionBadge } from "@/components/PositionBadge";
 import { formatScore } from "@/lib/leagueRankingsPresentation";
@@ -163,7 +163,11 @@ export function PlayerHeroHeader({
             </Heading>
           )}
           <div className="pqv-meta">
-            <PositionBadge position={position} />
+            {position ? (
+              <SymbolKeyTap id="position" label="Position">
+                <PositionBadge position={position} />
+              </SymbolKeyTap>
+            ) : null}
             <span className="pqv-meta-pill">
               {teamLogo ? <img src={teamLogo} alt="" width={16} height={16} style={{ width: 16, height: 16, objectFit: "contain", maxWidth: "none" }} data-testid="pqv-team-logo" /> : null}
               <span>{team || (loadingIdentity ? "—" : "FA")}</span>
@@ -180,7 +184,9 @@ export function PlayerHeroHeader({
               <span data-testid="pqv-rookie-badge" title={rookie.detail ?? undefined}><PlayerBadge kind="rookie" detail={rookie.detail} /></span>
             ) : null}
             {byeWeek != null && onByeThisWeek && !unavailable ? (
-              <ToneBadge label="On bye this week" color="var(--color-warning)" />
+              <SymbolKeyTap id="bye" label="On bye">
+                <ToneBadge label="On bye this week" color="var(--color-text-muted)" />
+              </SymbolKeyTap>
             ) : null}
           </div>
           {/* Peek (phone sheet at half height): the three stat tiles collapse to this one dense line; the tiles come back at full. */}

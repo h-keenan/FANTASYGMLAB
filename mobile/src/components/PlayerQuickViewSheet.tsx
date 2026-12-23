@@ -30,7 +30,7 @@ import { SheetModal, SheetScrollView, SwipeDismissCard } from './SwipeDismissShe
 import PlayerValueHistory from './PlayerValueHistory';
 import { ratingHistoryCaption } from '../lib/valueHistoryPresentation';
 import SubRatingRow from './SubRatingRow';
-import { BadgeLegendSheet, PlayerBadges } from './PlayerBadge';
+import { PlayerBadges } from './PlayerBadge';
 import ToneBadge from './ToneBadge';
 import { badgeFromInjury, badgeFromTag } from '../lib/playerBadges';
 import SeasonStatsRows from './SeasonStatsRows';
@@ -165,7 +165,6 @@ export default function PlayerQuickViewSheet({
   // The sim's own ids (generated rookies, DEF-<TEAM>, fixtures) are not Sleeper ids: they never hit the real endpoints.
   const remote = remoteProp && (!isSim || /^\d+$/.test(player.player_id));
   const [explorer, setExplorer] = useState<ExplorerTarget | null>(null);
-  const [legendOpen, setLegendOpen] = useState(false);
   const scoped = leagueScopedIdentity(request);
 
   const detailQuery = useQuery({
@@ -578,7 +577,7 @@ export default function PlayerQuickViewSheet({
                   ) : null}
                   {headerTags.length > 0 ? (
                     <>
-                      <PlayerBadges badges={headerTags.map((tag) => headerBadge(tag))} max={6} showDetail onLegend={() => setLegendOpen(true)} />
+                      <PlayerBadges badges={headerTags.map((tag) => headerBadge(tag))} max={6} showDetail />
                       {headerTags.filter((tag) => !headerBadge(tag)).map((tag) =>
                         tag.key === 'owner' ? (
                           <View key={tag.key} style={styles.ownerTag} accessibilityLabel={`Owner: ${tag.label}`}>
@@ -592,7 +591,7 @@ export default function PlayerQuickViewSheet({
                     </>
                   ) : injury && !chip ? (
                     badgeFromInjury(injury) ? (
-                      <PlayerBadges badges={[{ kind: badgeFromInjury(injury)!, detail: injury }]} showDetail onLegend={() => setLegendOpen(true)} />
+                      <PlayerBadges badges={[{ kind: badgeFromInjury(injury)!, detail: injury }]} showDetail />
                     ) : (
                       <ToneBadge
                         label={`Health: ${injury}`}
@@ -655,7 +654,6 @@ export default function PlayerQuickViewSheet({
       ) : null}
     </SheetModal>
     {/* A sibling of the SheetModal, never a child: opening it hides the quick view's Modal, and a Modal hides by unmounting its children, which would unmount (then remount, then reopen) this sheet in a loop. */}
-    <BadgeLegendSheet open={legendOpen} onClose={() => setLegendOpen(false)} />
     </>
   );
 }

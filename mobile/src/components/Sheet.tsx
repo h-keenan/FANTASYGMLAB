@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -27,6 +27,8 @@ export type SheetProps = {
   size?: 'sm' | 'md' | 'lg';
   /** Hide the visible heading (the title still names the sheet). */
   hideTitle?: boolean;
+  /** Scroll the content to this offset when the sheet is open (the symbol key jumps to the tapped symbol). */
+  scrollToY?: number | null;
   testID?: string;
 };
 
@@ -43,7 +45,8 @@ export type SheetProps = {
  * the Modal, so keep anything that must survive in the CALLER's state, not inside
  * the sheet.
  */
-export function Sheet({ open, onClose, title, description, children, footer, hideTitle = false, testID }: SheetProps) {
+export function Sheet({ open, onClose, title, description, children, footer, hideTitle = false, scrollToY = null, testID }: SheetProps) {
+  const scrollRef = useRef<ScrollView>(null);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
@@ -86,6 +89,9 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, reduced]);
+  useEffect(() => {
+    if (open && scrollToY != null) scrollRef.current?.scrollTo({ y: scrollToY, animated: false });
+  }, [open, scrollToY]);
   const scrimStyle = useAnimatedStyle(() => ({ opacity: scrimOpacity.value }));
   if (!open && !mounted) return null;
   const shown = open ? { title, description, children, footer, hideTitle, backTitle } : kept.current;
@@ -116,6 +122,7 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
             <SheetHeader title={shown.title} subtitle={shown.description} hideTitle={shown.hideTitle} onClose={overlay.closeAll} />
           </View>
           <SheetScrollView
+            innerRef={scrollRef}
             contentContainerStyle={[styles.content, !shown.footer && { paddingBottom: spacing.xl + insets.bottom }]}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"

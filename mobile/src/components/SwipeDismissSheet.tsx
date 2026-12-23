@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
-import { Dimensions, Modal, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
+import { Dimensions, Modal, ScrollView, StyleSheet, View, type ModalProps, type ScrollViewProps, type StyleProp, type ViewStyle } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView, type NativeGesture } from 'react-native-gesture-handler';
 import Animated, {
   runOnJS,
@@ -339,7 +339,7 @@ export const SheetScrollProvider = SheetScrollContext.Provider;
  * moves the card instead of the content. Outside a card it is a plain
  * Animated ScrollView.
  */
-export function SheetScrollView(props: ScrollViewProps & { children?: React.ReactNode }) {
+export function SheetScrollView({ innerRef, ...props }: ScrollViewProps & { children?: React.ReactNode; innerRef?: React.Ref<ScrollView> }) {
   const context = useContext(SheetScrollContext);
   const scrollY = context?.scrollY;
   const onScroll = useAnimatedScrollHandler({
@@ -350,6 +350,7 @@ export function SheetScrollView(props: ScrollViewProps & { children?: React.Reac
   const scrollView = (
     <Animated.ScrollView
       {...props}
+      ref={innerRef as React.Ref<Animated.ScrollView>}
       onScroll={onScroll}
       scrollEventThrottle={16}
       bounces={false}

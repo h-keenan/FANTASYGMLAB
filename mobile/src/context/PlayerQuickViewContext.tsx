@@ -4,6 +4,7 @@ import React, { createContext, lazy, Suspense, useCallback, useContext, useMemo,
 const PlayerQuickViewSheet = lazy(() => Promise.resolve(require('../components/PlayerQuickViewSheet')));
 import type { RankedPlayer } from '../lib/api';
 import { buildQuickViewRequest, type QuickViewRequest } from '../lib/playerQuickView';
+import { SymbolKeyHost } from '../components/PlayerBadge';
 
 export interface OpenPlayerOptions {
   /** Omit on league-less surfaces (News): the sheet then shows only
@@ -58,6 +59,7 @@ export function PlayerQuickViewProvider({ children }: { children: React.ReactNod
           <PlayerQuickViewSheet key={request.player.player_id} request={request} onClose={closePlayer} />
         </Suspense>
       ) : null}
+      <SymbolKeyHost />
     </PlayerQuickViewContext.Provider>
   );
 }
