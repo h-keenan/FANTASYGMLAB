@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -34,7 +35,7 @@ def test_flag_registered_with_owner():
 def test_register_reowns_with_service_role_for_the_caller(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
     monkeypatch.delenv(push_tokens.HANDOFF_FLAG, raising=False)
-    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+    with patch_http("post", return_value=Mock(status_code=201)) as post:
         ok, _ = push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN, platform="ios")
     assert ok
     assert post.call_count == 1  # one atomic upsert, no delete-then-insert gap
@@ -47,7 +48,7 @@ def test_register_reowns_with_service_role_for_the_caller(monkeypatch):
 def test_register_flag_off_uses_user_jwt_only(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
     monkeypatch.setenv(push_tokens.HANDOFF_FLAG, "0")
-    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+    with patch_http("post", return_value=Mock(status_code=201)) as post:
         push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
     assert post.call_args.kwargs["headers"]["Authorization"] == "Bearer jwt-b"
 
@@ -55,14 +56,14 @@ def test_register_flag_off_uses_user_jwt_only(monkeypatch):
 def test_register_without_service_key_falls_back_to_jwt(monkeypatch):
     monkeypatch.delenv(push_tokens.HANDOFF_FLAG, raising=False)
     monkeypatch.setattr("modules.app_config.config_value", lambda key, **kw: "")
-    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+    with patch_http("post", return_value=Mock(status_code=201)) as post:
         ok, _ = push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
     assert ok and post.call_args.kwargs["headers"]["Authorization"] == "Bearer jwt-b"
 
 
 def test_service_reown_retries_without_unapplied_timezone_column(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
-    with patch("requests.post", side_effect=[Mock(status_code=400), Mock(status_code=201)]) as post:
+    with patch_http("post", side_effect=[Mock(status_code=400), Mock(status_code=201)]) as post:
         ok, _ = push_tokens.register_token(CFG, "jwt", user_id="u", expo_push_token=TOKEN, timezone="America/Chicago")
     assert ok
     assert "timezone" in post.call_args_list[0].kwargs["json"]
@@ -72,7 +73,7 @@ def test_service_reown_retries_without_unapplied_timezone_column(monkeypatch):
 def test_unregister_is_scoped_to_the_caller_and_never_service_role(monkeypatch):
     # A unregistering B's token: the user_id filter plus delete RLS remove only rows A owns.
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
-    with patch("requests.delete", return_value=Mock(status_code=204)) as delete:
+    with patch_http("delete", return_value=Mock(status_code=204)) as delete:
         push_tokens.unregister_token(CFG, "jwt-a", user_id="user-a", expo_push_token=TOKEN)
     url = delete.call_args.args[0]
     assert "user_id=eq.user-a" in url and "expo_push_token=eq.ExponentPushToken[device1]" in url
@@ -100,7 +101,7 @@ def test_fetch_push_recipients_uses_owner_filter(monkeypatch):
     ]
     resp = Mock(status_code=200)
     resp.json.return_value = rows
-    with patch("requests.get", return_value=resp):
+    with patch_http("get", return_value=resp):
         assert push_triggers.fetch_push_recipients(cfg) == {"user-b": [TOKEN]}
 
 
@@ -116,7 +117,7 @@ def test_owner_filter_off_passes_rows_through(monkeypatch):
 def test_switching_accounts_on_one_device_still_works(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
     monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "user-a")
-    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+    with patch_http("post", return_value=Mock(status_code=201)) as post:
         ok, _ = push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
     assert ok and post.call_args.kwargs["json"]["user_id"] == "user-b"
 
@@ -124,7 +125,7 @@ def test_switching_accounts_on_one_device_still_works(monkeypatch):
 def test_reassignment_is_logged_without_raw_ids(monkeypatch, caplog):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
     monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "user-a")
-    with caplog.at_level("INFO", logger="fantasygm.push_tokens"), patch("requests.post", return_value=Mock(status_code=201)):
+    with caplog.at_level("INFO", logger="fantasygm.push_tokens"), patch_http("post", return_value=Mock(status_code=201)):
         push_tokens.register_token(CFG, "jwt-b", user_id="user-b", expo_push_token=TOKEN)
     text = " ".join(r.getMessage() for r in caplog.records)
     assert "push token reassigned" in text
@@ -135,7 +136,7 @@ def test_a_caller_cannot_take_over_tokens_in_bulk(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
     monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token: "victim")
     results = []
-    with patch("requests.post", return_value=Mock(status_code=201)) as post:
+    with patch_http("post", return_value=Mock(status_code=201)) as post:
         for i in range(push_tokens.REOWN_LIMIT + 2):
             results.append(
                 push_tokens.register_token(CFG, "jwt", user_id="attacker", expo_push_token=f"ExponentPushToken[t{i}]")[0]
@@ -147,7 +148,7 @@ def test_a_caller_cannot_take_over_tokens_in_bulk(monkeypatch):
 
 def test_own_token_and_first_registration_are_never_limited(monkeypatch):
     monkeypatch.setenv("SUPABASE_SERVICE_ROLE_KEY", "svc")
-    with patch("requests.post", return_value=Mock(status_code=201)):
+    with patch_http("post", return_value=Mock(status_code=201)):
         for owner in (None, "user-b"):
             monkeypatch.setattr(push_tokens, "_current_owner", lambda config, key, token, o=owner: o)
             for i in range(push_tokens.REOWN_LIMIT * 2):
@@ -162,8 +163,8 @@ def test_reassignment_limit_window_expires():
 
 
 def test_current_owner_lookup_fails_open():
-    with patch("requests.get", side_effect=Exception("down")):
+    with patch_http("get", side_effect=Exception("down")):
         assert _REAL_CURRENT_OWNER(CFG, "svc", TOKEN) is None
-    with patch("requests.get", return_value=Mock(status_code=200, json=lambda: [{"user_id": "user-a"}])) as get:
+    with patch_http("get", return_value=Mock(status_code=200, json=lambda: [{"user_id": "user-a"}])) as get:
         assert _REAL_CURRENT_OWNER(CFG, "svc", TOKEN) == "user-a"
     assert "expo_push_token=eq." in get.call_args.args[0]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -41,12 +42,12 @@ def test_report_endpoint_requires_auth_and_stores_own_row(monkeypatch):
     assert client.post("/v1/feedback/report", json={"category": "broken", "message": "it broke"}).status_code == 401
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth):
+    with patch_http("get", return_value=auth):
         bad = client.post(
             "/v1/feedback/report", json={"category": "zzz", "message": "it broke"}, headers={"Authorization": "Bearer t"}
         )
         assert bad.status_code == 422
-        with patch("requests.post", return_value=Mock(status_code=201)) as post:
+        with patch_http("post", return_value=Mock(status_code=201)) as post:
             ok = client.post(
                 "/v1/feedback/report",
                 json={"category": "slow", "message": "Waivers takes forever", "screen": "Waivers", "platform": "web"},
@@ -55,7 +56,7 @@ def test_report_endpoint_requires_auth_and_stores_own_row(monkeypatch):
         assert ok.json() == {"ok": True, "reason": ""}
         assert post.call_args.kwargs["json"]["user_id"] == "user-123"
         assert post.call_args.kwargs["json"]["category"] == "slow"
-        with patch("requests.post", return_value=Mock(status_code=404)):
+        with patch_http("post", return_value=Mock(status_code=404)):
             down = client.post(
                 "/v1/feedback/report", json={"category": "slow", "message": "Waivers slow"}, headers={"Authorization": "Bearer t"}
             )

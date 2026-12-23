@@ -1,4 +1,5 @@
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -27,7 +28,7 @@ def _client(monkeypatch):
 def _auth():
     resp = Mock(status_code=200)
     resp.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    return patch("requests.get", side_effect=[resp])
+    return patch_http("get", side_effect=[resp])
 
 
 def _wire(monkeypatch, svc, *, league, rosters, weeks, override=None, me=1):

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -54,7 +55,7 @@ def _glance_request(client, *, entitlement="premium", lens="Dynasty"):
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
     profile_response = Mock(status_code=200)
     profile_response.json.return_value = [{"entitlement": entitlement, "sleeper_username": "gm_dynasty"}]
-    with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
         return client.get(f"/v1/leagues-glance?lens={lens}", headers={"Authorization": "Bearer good-token"})
 
 
@@ -75,7 +76,7 @@ def test_rejects_an_invalid_lens(monkeypatch):
     client = _client(monkeypatch)
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth_user_response):
+    with patch_http("get", return_value=auth_user_response):
         response = client.get("/v1/leagues-glance?lens=Nope", headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 422
 

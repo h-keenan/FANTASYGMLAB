@@ -76,7 +76,7 @@ def test_startup_profile_skips_billing_columns_by_default():
     config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
     response = Mock(status_code=200)
     response.json.return_value = [{"user_id": "user-1", "entitlement": "premium"}]
-    with patch.object(account_store.requests, "get", return_value=response) as get:
+    with patch.object(account_store.supabase_http, "get", return_value=response) as get:
         profile, error = account_store.fetch_profile(
             config, "access-token", user_id="user-1", include_billing=False
         )
@@ -91,7 +91,7 @@ def test_billing_profile_fetch_still_requests_stripe_columns():
     config = {"enabled": True, "url": "https://example.supabase.co", "anon_key": "anon"}
     response = Mock(status_code=200)
     response.json.return_value = [{"user_id": "user-1", "entitlement": "free"}]
-    with patch.object(account_store.requests, "get", return_value=response) as get:
+    with patch.object(account_store.supabase_http, "get", return_value=response) as get:
         profile, error = account_store.fetch_profile(
             config, "access-token", user_id="user-1", include_billing=True
         )

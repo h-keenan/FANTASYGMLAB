@@ -13,6 +13,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse
 import requests
 
 from modules import app_config
+from modules import supabase_http
 from modules import auth_restore_lifecycle
 from modules import performance
 from modules import session_integrity
@@ -443,7 +444,7 @@ def sign_up(config: dict, email: str, password: str) -> tuple[dict | None, str]:
         signup_body["email_redirect_to"] = redirect_to
     try:
         with performance.time_block("supabase_auth_signup", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 request_url,
                 headers=auth_headers(config),
                 json=signup_body,
@@ -515,7 +516,7 @@ def sign_in(config: dict, email: str, password: str) -> tuple[dict | None, str]:
     request_path = sanitized_request_path(request_url)
     try:
         with performance.time_block("supabase_auth_signin", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 request_url,
                 headers=auth_headers(config),
                 json={"email": email, "password": password},
@@ -567,7 +568,7 @@ def resend_signup_confirmation(config: dict, email: str) -> tuple[bool, str]:
         return False, "Enter your email address before requesting another confirmation email."
     try:
         with performance.time_block("supabase_auth_resend_confirmation", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 auth_api_url(config, "resend"),
                 headers=auth_headers(config),
                 json={"type": "signup", "email": clean_email},
@@ -606,7 +607,7 @@ def request_password_reset(config: dict, email: str) -> tuple[bool, str]:
     host = supabase_host_for_diagnostics(config)
     try:
         with performance.time_block("supabase_auth_recover", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 request_url,
                 headers=auth_headers(config),
                 json={"email": clean_email},
@@ -712,7 +713,7 @@ def update_user_password(
     host = supabase_host_for_diagnostics(config)
     try:
         with performance.time_block("supabase_auth_update_password", category="supabase"):
-            response = requests.put(
+            response = supabase_http.put(
                 request_url,
                 headers=auth_headers(config, token),
                 json={"password": clean_password},
@@ -764,7 +765,7 @@ def sign_out(config: dict, access_token: str) -> str:
         return ""
     try:
         with performance.time_block("supabase_auth_logout", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 auth_api_url(config, "logout"),
                 headers=auth_headers(config, access_token),
                 timeout=15,
@@ -784,7 +785,7 @@ def refresh_auth_session(config: dict, refresh_token: str) -> tuple[dict | None,
         return None, "No refresh token is available."
     try:
         with performance.time_block("supabase_auth_refresh", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 auth_api_url(config, "token?grant_type=refresh_token"),
                 headers=auth_headers(config),
                 json={"refresh_token": token},
@@ -813,7 +814,7 @@ def verify_email_token_hash(
         return None, "Confirmation link is missing a token."
     try:
         with performance.time_block("supabase_auth_verify", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 auth_api_url(config, "verify"),
                 headers=auth_headers(config),
                 json={"type": clean_type, "token_hash": clean_hash},
@@ -858,7 +859,7 @@ def fetch_auth_user(config: dict, access_token: str) -> tuple[dict | None, str]:
         return None, "Missing access token."
     try:
         with performance.time_block("supabase_auth_user", category="supabase"):
-            response = requests.get(
+            response = supabase_http.get(
                 auth_api_url(config, "user"),
                 headers=auth_headers(config, token),
                 timeout=15,

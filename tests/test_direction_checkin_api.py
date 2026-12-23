@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 from tests.test_mobile_api_service import _client
 
@@ -33,7 +34,7 @@ def _get(client, monkeypatch, *, league, stance_rows, settings_rows, league_id="
     # The declared stance is cached per (user, league) and the bearer lookup per
     # token for a few seconds, so each call here uses its own of both.
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: league)
-    with patch("requests.get", side_effect=[_auth(), stance_rows, settings_rows]):
+    with patch_http("get", side_effect=[_auth(), stance_rows, settings_rows]):
         return client.get(f"/v1/leagues/{league_id}/direction-checkin", headers={"Authorization": f"Bearer tok-{next(_TOKENS)}"})
 
 
@@ -96,12 +97,12 @@ def test_a_read_problem_means_do_not_ask(monkeypatch):
         raise RuntimeError("sleeper down")
 
     monkeypatch.setattr("modules.sleeper.get_league", boom)
-    with patch("requests.get", side_effect=[_auth()]):
+    with patch_http("get", side_effect=[_auth()]):
         # resolve_league_path_id degrades on its own; the check-in itself fails soft.
         res = client.get("/v1/leagues/down0/direction-checkin", headers={"Authorization": "Bearer tok-down0"})
     assert res.status_code == 200 and res.json()["show"] is False
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: _league(8))
-    with patch("requests.get", side_effect=[_auth(), _rows([{"stance": "competing"}]), Mock(status_code=500, text="down")]):
+    with patch_http("get", side_effect=[_auth(), _rows([{"stance": "competing"}]), Mock(status_code=500, text="down")]):
         res = client.get("/v1/leagues/down1/direction-checkin", headers={"Authorization": "Bearer tok-down"})
     assert res.json() == {"ok": True, "show": False, "reason": "unavailable"}
 
@@ -110,9 +111,9 @@ def test_answering_records_it_without_clobbering_other_settings_and_ends_the_pro
     client = _client(monkeypatch)
     existing = {"ui_density": "compact", "notification_prefs": {"weekly_cap": 2}}
     monkeypatch.setattr("modules.sleeper.get_league", lambda *a, **kw: _league(8))
-    with patch("requests.get", side_effect=[_auth(), _rows([{"user_id": "user-123", "settings": existing}]),
+    with patch_http("get", side_effect=[_auth(), _rows([{"user_id": "user-123", "settings": existing}]),
                                             _rows([{"stance": "competing"}])]):
-        with patch("requests.post", return_value=Mock(status_code=200)) as post:
+        with patch_http("post", return_value=Mock(status_code=200)) as post:
             res = client.post(URL, json={"moment_key": "2026:midseason", "action": "dismissed"}, headers=AUTH)
     body = res.json()
     assert body.pop("calendar")["handled"] == ["2026:midseason"]
@@ -127,8 +128,8 @@ def test_answer_validation_and_storage_failure(monkeypatch):
     client = _client(monkeypatch)
     for body in ({"moment_key": "2026:midseason", "action": "snooze"}, {"moment_key": "midseason", "action": "kept"},
                  {"moment_key": "2026:nope", "action": "kept"}):
-        with patch("requests.get", return_value=_auth()):
+        with patch_http("get", return_value=_auth()):
             assert client.post(URL, json=body, headers=AUTH).status_code == 422
-    with patch("requests.get", side_effect=[_auth(), Mock(status_code=500, text="down")]):
+    with patch_http("get", side_effect=[_auth(), Mock(status_code=500, text="down")]):
         res = client.post(URL, json={"moment_key": "2026:midseason", "action": "kept"}, headers=AUTH)
     assert res.json() == {"ok": False, "show": False, "reason": "not_available"}

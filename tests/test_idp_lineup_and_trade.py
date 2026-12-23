@@ -9,6 +9,7 @@ from __future__ import annotations
 import pandas as pd
 
 from modules import idp_roster_rows, league_value_settings, matchup_what_if, team_eval, trade_hub_engine
+from tests.supabase_http_patch import patch_http
 from services import mobile_api_service as svc
 
 IDP_POSITIONS = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "DL", "DL", "LB", "DB", "IDP_FLEX", "BN", "BN"]
@@ -187,7 +188,7 @@ def _analyzer_post(monkeypatch, body, rosters):
     profile = Mock(status_code=200)
     profile.json.return_value = [{"entitlement": "free", "sleeper_username": "gm_dynasty"}]
     league = {**_TRADE_ANALYZER_LEAGUE, "roster_positions": _TRADE_ANALYZER_LEAGUE["roster_positions"] + ["DL", "LB", "IDP_FLEX"]}
-    with patch("requests.get", side_effect=[auth, profile]), patch(
+    with patch_http("get", side_effect=[auth, profile]), patch(
         "modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"
     ), patch("modules.sleeper.get_rosters", return_value=rosters), patch(
         "modules.sleeper.get_league", return_value=league

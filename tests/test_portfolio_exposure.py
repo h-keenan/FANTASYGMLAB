@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -73,7 +74,7 @@ def test_endpoint_free_gets_only_the_upsell_before_any_data_work(monkeypatch):
     monkeypatch.setattr(mobile_api_service.account_store, "fetch_saved_leagues", _must_not_run)
     monkeypatch.setattr(mobile_api_service.portfolio_exposure, "build_league_ownership", _must_not_run)
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=_auth_and_profile("free")):
+    with patch_http("get", side_effect=_auth_and_profile("free")):
         response = client.get("/v1/portfolio/exposure", headers={"Authorization": "Bearer good-token"})
     body = response.json()
     assert response.status_code == 200
@@ -85,7 +86,7 @@ def test_endpoint_free_gets_only_the_upsell_before_any_data_work(monkeypatch):
 def test_endpoint_requires_auth_and_valid_lens(monkeypatch):
     client = _client(monkeypatch)
     assert client.get("/v1/portfolio/exposure").status_code == 401
-    with patch("requests.get", side_effect=_auth_and_profile("premium")):
+    with patch_http("get", side_effect=_auth_and_profile("premium")):
         response = client.get("/v1/portfolio/exposure?lens=Nope", headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 422
 
@@ -109,7 +110,7 @@ def test_endpoint_pro_aggregates_and_skips_espn(monkeypatch):
 
     monkeypatch.setattr(mobile_api_service.portfolio_exposure, "build_league_ownership", _ownership)
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=_auth_and_profile("premium")):
+    with patch_http("get", side_effect=_auth_and_profile("premium")):
         response = client.get("/v1/portfolio/exposure", headers={"Authorization": "Bearer good-token"})
     body = response.json()
     assert body["is_premium"] is True and body["upsell"] is None

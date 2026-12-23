@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 from tests.test_mobile_api_service import _client
 
@@ -19,7 +20,7 @@ def _settings(settings):
 
 def test_get_returns_defaults_and_catalog(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=[_auth(), Mock(status_code=200, json=lambda: [])]):
+    with patch_http("get", side_effect=[_auth(), Mock(status_code=200, json=lambda: [])]):
         body = client.get("/v1/notifications/preferences", headers=AUTH).json()
     assert body["ok"] is True
     assert body["prefs"]["quiet_start"] == 22 and body["prefs"]["quiet_end"] == 8
@@ -37,8 +38,8 @@ def test_post_merges_prefs_and_categories_without_clobbering(monkeypatch):
         "notification_prefs": {"league_overrides": {"L1": "mute"}, "weekly_cap": 2},
         "ui_density": "compact",
     }
-    with patch("requests.get", side_effect=[_auth(), _settings(existing)]):
-        with patch("requests.post", return_value=Mock(status_code=200)) as post:
+    with patch_http("get", side_effect=[_auth(), _settings(existing)]):
+        with patch_http("post", return_value=Mock(status_code=200)) as post:
             response = client.post(
                 "/v1/notifications/preferences",
                 json={
@@ -66,7 +67,7 @@ def test_post_rejects_invalid_values(monkeypatch):
         {"categories": {"nope": True}},
     ]
     for body in bad_bodies:
-        with patch("requests.get", return_value=_auth()):
+        with patch_http("get", return_value=_auth()):
             response = client.post("/v1/notifications/preferences", json=body, headers=AUTH)
         assert response.status_code == 422, body
 
@@ -80,7 +81,7 @@ def test_requires_auth(monkeypatch):
 
 def test_opened_is_always_ok_even_without_the_table(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", return_value=_auth()):
+    with patch_http("get", return_value=_auth()):
         with patch("modules.notification_events.mark_opened", return_value=False) as mark:
             response = client.post(
                 "/v1/notifications/opened", json={"notification_id": "123e4567-e89b-12d3-a456-426614174000"}, headers=AUTH
@@ -94,8 +95,8 @@ def test_post_rejects_single_end_patch_that_collapses_quiet_window(monkeypatch):
     # which normalize_prefs used to answer by silently resetting BOTH ends to 22/8.
     client = _client(monkeypatch)
     existing = {"notification_prefs": {"quiet_start": 23, "quiet_end": 7}}
-    with patch("requests.get", side_effect=[_auth(), _settings(existing)]):
-        with patch("requests.post", return_value=Mock(status_code=200)) as post:
+    with patch_http("get", side_effect=[_auth(), _settings(existing)]):
+        with patch_http("post", return_value=Mock(status_code=200)) as post:
             response = client.post("/v1/notifications/preferences", json={"prefs": {"quiet_start": 7}}, headers=AUTH)
     assert response.status_code == 422
     assert "differ" in response.text

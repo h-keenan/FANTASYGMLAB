@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -454,7 +455,7 @@ def test_tendency_routes_require_auth(monkeypatch):
 @pytest.mark.parametrize("path", ["/v1/leagues/abc/managers/tendencies", "/v1/leagues/abc/managers/1/tendencies"])
 def test_free_tier_gets_the_upsell_and_never_triggers_the_scan(monkeypatch, profile_stub, path):
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=_auth("free")):
+    with patch_http("get", side_effect=_auth("free")):
         response = client.get(path, headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 200
     body = response.json()
@@ -465,14 +466,14 @@ def test_free_tier_gets_the_upsell_and_never_triggers_the_scan(monkeypatch, prof
 
 def test_premium_summary_and_detail(monkeypatch, profile_stub):
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=_auth("premium")):
+    with patch_http("get", side_effect=_auth("premium")):
         summary = client.get("/v1/leagues/abc/managers/tendencies", headers={"Authorization": "Bearer good-token"})
     body = summary.json()
     assert summary.status_code == 200
     assert body["is_premium"] is True
     assert body["managers"][0]["headline"] == "Leaning rebuild lately. Moves RBs out."
 
-    with patch("requests.get", side_effect=_auth("premium")):
+    with patch_http("get", side_effect=_auth("premium")):
         detail = client.get("/v1/leagues/abc/managers/1/tendencies", headers={"Authorization": "Bearer good-token"})
     body = detail.json()
     assert detail.status_code == 200
@@ -482,7 +483,7 @@ def test_premium_summary_and_detail(monkeypatch, profile_stub):
     assert [t["transaction_id"] for t in body["recent_trades"]] == ["t5", "t4", "t3", "t2", "t1"]
     assert all(t["grade"] is None for t in body["recent_trades"])  # no values loaded -> never invented
 
-    with patch("requests.get", side_effect=_auth("premium")):
+    with patch_http("get", side_effect=_auth("premium")):
         missing = client.get("/v1/leagues/abc/managers/99/tendencies", headers={"Authorization": "Bearer good-token"})
     assert missing.status_code == 404
 

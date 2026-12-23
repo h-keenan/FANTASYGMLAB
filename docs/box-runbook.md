@@ -101,6 +101,16 @@ Env (all optional): `API_REQUEST_TIMING=0` turns it off; `API_TIMING_SLOW_MS`
 | `/health` 403 from a script | Cloudflare blocking the client | Use a normal browser/curl user agent from a trusted network |
 | Purchase succeeded but paywall shows | Webhook did not write `profiles` | Check Stripe events, `billing_webhook_events`, then the `profiles` row |
 
+## Supabase HTTP
+
+All Supabase HTTP from the backend should go through `modules/supabase_http.py`
+(`get/post/put/patch/delete`, same signatures as `requests`). It reuses one
+pooled keep-alive session per process instead of a fresh TCP+TLS connection per
+call. It keeps no auth or cookies (send the per-user Bearer token per call) and
+does no retries. `modules/auth_supabase.py` and `modules/account_store.py` are
+migrated and guarded by `tests/test_supabase_http.py`; other modules still use
+bare `requests` and are being moved over.
+
 ## Secrets
 
 Never print or paste env files, tokens or keys. If a key is exposed, rotate

@@ -6,6 +6,7 @@ from urllib.parse import quote
 import requests
 
 from modules import auth_supabase
+from modules import supabase_http
 from modules import performance
 
 USER_MANAGED_SETTINGS_BLOCKLIST = {
@@ -231,7 +232,7 @@ def upsert_row(
     clean_payload = {key: value for key, value in payload.items() if value not in (None,)}
     try:
         with performance.time_block("supabase_upsert_row", category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 _rest_url(config, table, f"on_conflict={on_conflict}"),
                 headers={
                     **auth_supabase.auth_headers(config, access_token),
@@ -257,7 +258,7 @@ def clear_default_saved_leagues(
         return False, "Accounts are not configured."
     try:
         with performance.time_block("supabase_clear_default_leagues", category="supabase"):
-            response = requests.patch(
+            response = supabase_http.patch(
                 _rest_url(config, "saved_leagues", f"user_id=eq.{_safe_text(user_id)}"),
                 headers={
                     **auth_supabase.auth_headers(config, access_token),
@@ -290,7 +291,7 @@ def delete_rows(
         return False, "Delete query required."
     try:
         with performance.time_block(timing_label, category="supabase"):
-            response = requests.delete(
+            response = supabase_http.delete(
                 _rest_url(config, table, query),
                 headers={
                     **auth_supabase.auth_headers(config, access_token),
@@ -327,7 +328,7 @@ def call_rpc(
         return False, SESSION_EXPIRED_COPY
     try:
         with performance.time_block(timing_label, category="supabase"):
-            response = requests.post(
+            response = supabase_http.post(
                 _rest_url(config, f"rpc/{_safe_text(function_name)}"),
                 headers=auth_supabase.auth_headers(config, access_token),
                 json=payload or {},
@@ -512,7 +513,7 @@ def fetch_rows(
         query += f"&{extra_query}"
     try:
         with performance.time_block(timing_label, category="supabase"):
-            response = requests.get(
+            response = supabase_http.get(
                 _rest_url(config, table, query),
                 headers=auth_supabase.auth_headers(config, access_token),
                 timeout=timeout,

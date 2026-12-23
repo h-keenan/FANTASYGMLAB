@@ -98,7 +98,7 @@ def test_signup_posts_canonical_auth_path_even_with_rest_base(capsys):
         "refresh_token": "r",
         "user": {"id": "uid-1", "email": "new@example.com"},
     }
-    with patch("modules.auth_supabase.requests.post", return_value=mock_response) as post:
+    with patch("modules.auth_supabase.supabase_http.post", return_value=mock_response) as post:
         payload, error = auth_supabase.sign_up(config, "new@example.com", "StrongPass1!")
     assert error == ""
     assert payload is not None
@@ -141,7 +141,7 @@ def test_signup_http_error_before_profile_bootstrap(capsys):
         "message": "Invalid path is specified in request URL",
         "code": "PGRST125",
     }
-    with patch("modules.auth_supabase.requests.post", return_value=mock_response):
+    with patch("modules.auth_supabase.supabase_http.post", return_value=mock_response):
         payload, error = auth_supabase.sign_up(config, "user@example.com", "StrongPass1!")
     assert payload is None
     assert "PGRST125" in error

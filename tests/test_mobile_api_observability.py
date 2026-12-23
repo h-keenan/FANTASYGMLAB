@@ -14,6 +14,7 @@ import logging
 
 import pytest
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 
 def _client(monkeypatch):
@@ -48,7 +49,7 @@ def test_unhandled_exception_returns_the_same_clean_500_body(monkeypatch, caplog
     monkeypatch.setattr(mobile_api_service, "_fetch_profile_fields", _boom)
 
     with caplog.at_level(logging.ERROR, logger="fantasygm.mobile_api"):
-        with patch("requests.get", return_value=auth_user_response):
+        with patch_http("get", return_value=auth_user_response):
             response = client.get("/v1/me", headers=_authenticated_headers())
 
     assert response.status_code == 500
@@ -67,7 +68,7 @@ def test_unhandled_exception_is_logged_with_path_and_hashed_user_ref(monkeypatch
     monkeypatch.setattr(mobile_api_service, "_fetch_profile_fields", _boom)
 
     with caplog.at_level(logging.ERROR, logger="fantasygm.mobile_api"):
-        with patch("requests.get", return_value=auth_user_response):
+        with patch_http("get", return_value=auth_user_response):
             client.get("/v1/me", headers=_authenticated_headers())
 
     error_records = [r for r in caplog.records if r.name == "fantasygm.mobile_api" and r.levelno >= logging.ERROR]

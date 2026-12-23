@@ -1,4 +1,5 @@
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -93,10 +94,10 @@ def test_endpoint_requires_auth_and_serves_idp_flag(monkeypatch):
     assert client.get("/v1/leagues/abc/idp/values").status_code == 401
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth), patch("modules.sleeper.get_league", return_value=OFFENSE_LEAGUE):
+    with patch_http("get", return_value=auth), patch("modules.sleeper.get_league", return_value=OFFENSE_LEAGUE):
         response = client.get("/v1/leagues/abc/idp/values", headers={"Authorization": "Bearer good-token"})
     assert response.status_code == 200
     assert response.json() == {"ok": True, "idp": False, "players": []}
-    with patch("requests.get", return_value=auth), patch("modules.sleeper.get_league", return_value={}):
+    with patch_http("get", return_value=auth), patch("modules.sleeper.get_league", return_value={}):
         missing = client.get("/v1/leagues/abc/idp/values", headers={"Authorization": "Bearer good-token"})
     assert missing.status_code == 404

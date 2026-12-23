@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 from modules import trade_analyzer_fit as taf
 from test_mobile_api_service import _TRADE_ANALYZER_LEAGUE, _client, _fake_roster_frame
@@ -22,7 +23,7 @@ def test_trade_analyzer_builds_the_roster_context_once_and_output_is_unchanged(m
     my_roster_ids = [f"my{i}" for i in range(1, 10)] + ["my_bench_rb"]
 
     def post(league_suffix):
-        with patch("requests.get", side_effect=[auth_user_response, profile_response]):
+        with patch_http("get", side_effect=[auth_user_response, profile_response]):
             with patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"):
                 with patch(
                     "modules.sleeper.get_rosters",

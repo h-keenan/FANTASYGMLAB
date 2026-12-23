@@ -75,7 +75,7 @@ def test_signup_path_enters_pending_for_top_level_user():
         "email_confirmed_at": None,
         "confirmation_sent_at": "2026-08-12T21:00:00Z",
     }
-    with patch("modules.auth_supabase.requests.post", return_value=mock_response):
+    with patch("modules.auth_supabase.supabase_http.post", return_value=mock_response):
         with patch(
             "modules.auth_supabase.email_redirect_to",
             return_value="https://app.fantasygmlab.com",

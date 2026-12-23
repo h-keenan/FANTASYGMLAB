@@ -45,7 +45,7 @@ def test_push_token_unregister_query_is_quoted(monkeypatch):
     from modules import push_tokens
 
     cap = _Capture()
-    monkeypatch.setattr(account_store.requests, "delete", cap)
+    monkeypatch.setattr(account_store.supabase_http, "delete", cap)
     push_tokens.unregister_token(CONFIG, "jwt", user_id="u1", expo_push_token=EVIL)
     assert cap.urls, "expected a Supabase call"
     assert "&or=" not in cap.urls[0]
