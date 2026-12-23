@@ -143,7 +143,7 @@ function SimPickBannerCard({ queue, board, onQueue }: BannerProps) {
             <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos} team={visible.player.team} size={40} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <AppText style={[styles.label, { color: colors.warning }]} numberOfLines={1}>{simBannerEyebrow(visible)}</AppText>
-              <AppText style={styles.bannerName} numberOfLines={1}>{simMomentShortName(visible.player.name)}</AppText>
+              <AppText style={styles.bannerName}>{simMomentShortName(visible.player.name)}</AppText>
               <View style={styles.bannerMeta}>
                 <PositionBadge position={visible.player.pos} />
                 <AppText style={styles.muted} numberOfLines={1}>{visible.player.team ?? ''}</AppText>
