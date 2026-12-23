@@ -124,7 +124,7 @@ describe("AccountContent", () => {
     expect(screen.getByText("Weekly recaps")).toBeInTheDocument();
     expect(screen.getByText("Injury updates")).toBeInTheDocument();
 
-    const injuryRow = screen.getByText("Injury updates").closest("div")?.parentElement;
+    const injuryRow = screen.getByText("Injury updates").closest("[data-testid='list-row']");
     const injuryToggle = injuryRow?.querySelector('[role="switch"]');
     expect(injuryToggle).toHaveAttribute("aria-checked", "false");
     expect(injuryToggle).toHaveTextContent("Off");

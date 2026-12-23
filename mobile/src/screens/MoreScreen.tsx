@@ -20,7 +20,7 @@ import GridBackground from '../components/GridBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
-import AnimatedCard from '../components/AnimatedCard';
+import { ListRow, Surface } from '../components/kit';
 import ErrorState from '../components/ErrorState';
 import IconCircle from '../components/IconCircle';
 import LeagueCrest from '../components/LeagueCrest';
@@ -38,7 +38,7 @@ import { syncPushToken } from '../lib/pushNotifications';
 import { useOrbClearance } from '../lib/orbLayout';
 import { isShowcaseModeAvailable } from '../lib/showcaseMode';
 import { trackOnboarding } from '../lib/onboardingAnalytics';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
+import { fontWeights, radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { currentLeagueContext } from '../navigation/navigationRef';
 import { useAuth } from '../context/AuthContext';
@@ -54,7 +54,7 @@ import { effectsPrefs, useEffectsPrefs } from '../lib/effectsPrefs';
 import NotificationControls from '../components/NotificationControls';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import Input from '../components/Input';
-import HelpLink from '../components/HelpLink';
+import { supportMailto } from '../lib/support';
 import { PUBLIC_PAGES } from '../lib/publicSite';
 import ModalFormCard, { ModalFormActions, ModalFormHint, ModalFormTitle } from '../components/ModalFormCard';
 import {
@@ -140,9 +140,9 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
   return (
     <View style={{ gap: 8, marginBottom: 16 }} testID="league-settings">
       <SectionHeading title={leagueName ? `League settings \u00b7 ${leagueName}` : 'League settings'} topGap={16} />
-      <AnimatedCard>
+      <Surface>
         <LeagueTypeControl leagueId={leagueId} data={data} onChanged={() => setNonce((n) => n + 1)} />
-      </AnimatedCard>
+      </Surface>
     </View>
   );
 }
@@ -514,7 +514,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
         {isGuest ? null : (
-          <AnimatedCard style={styles.profileCard}>
+          <Surface padding="md" style={styles.profileCard}>
             <TeamAvatar avatarId={null} name={profileName} size={56} />
             <View style={styles.profileText}>
               <AppText style={styles.profileName} numberOfLines={1}>{profileName}</AppText>
@@ -525,13 +525,13 @@ export default function MoreScreen({ navigation, route }: Props) {
             <View style={[styles.planBadge, plan === 'pro' && { borderColor: colors.premium }]}>
               <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
             </View>
-          </AnimatedCard>
+          </Surface>
         )}
 
         {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
         <SectionHeading title="Account" topGap={isGuest ? 0 : 16} />
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           {isGuest ? (
             <SettingsRow
               icon="person-add-outline"
@@ -567,7 +567,7 @@ export default function MoreScreen({ navigation, route }: Props) {
               />
             </>
           )}
-        </AnimatedCard>
+        </Surface>
 
         {isGuest ? null : (
           <View style={styles.referralWrap}>
@@ -579,7 +579,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           <ErrorState compact title="Could not load your saved leagues" onRetry={() => setSavedLeaguesAttempt((n) => n + 1)} />
         ) : null}
         <SectionHeading title="Leagues" topGap={16} />
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           {savedLeagues.map((league) => (
             <SettingsRow
               key={league.id}
@@ -623,10 +623,10 @@ export default function MoreScreen({ navigation, route }: Props) {
             showDivider={Boolean(collegeRow)}
           />
           {collegeRow}
-        </AnimatedCard>
+        </Surface>
 
         <SectionHeading title="Preferences" topGap={16} />
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
             iconColor={colors.violet}
@@ -705,10 +705,10 @@ export default function MoreScreen({ navigation, route }: Props) {
             showDivider={false}
             right={<Toggle value={effects.reducedEffects} onValueChange={(v) => { effectsPrefs.set({ reducedEffects: v }); }} label="Reduced effects" />}
           />
-        </AnimatedCard>
+        </Surface>
 
         <SectionHeading title="Notifications" topGap={16} />
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           {pushCategories ? (
             <>
               <SettingsRow
@@ -749,11 +749,11 @@ export default function MoreScreen({ navigation, route }: Props) {
             right={sendingTestPush ? <ActivityIndicator size="small" color={colors.accent} /> : undefined}
             showDivider={false}
           />
-        </AnimatedCard>
+        </Surface>
         {pushCategories ? <NotificationControls savedLeagues={savedLeagues} /> : null}
 
         <SectionHeading title="Privacy & data" topGap={16} />
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           {communityOptedOut !== null ? (
             <SettingsRow
               icon="people-outline"
@@ -796,20 +796,19 @@ export default function MoreScreen({ navigation, route }: Props) {
               icon="trash-outline"
               iconColor={colors.danger}
               label="Delete account"
-              danger
               onPress={onDeleteAccount}
               disabled={deleting}
               right={deleting ? <ActivityIndicator size="small" color={colors.danger} /> : null}
               showDivider={false}
             />
           )}
-        </AnimatedCard>
+        </Surface>
 
         {/* Hidden dev path: long-press (1.5s) opens the design-system reference. */}
         <Pressable accessibilityRole="button" onLongPress={() => navigation.navigate('Design')} delayLongPress={1500}>
           <SectionHeading title="Help & legal" topGap={16} />
         </Pressable>
-        <AnimatedCard style={styles.groupCard}>
+        <Surface padding="none" style={styles.groupCard}>
           <SettingsRow
             icon="school-outline"
             iconColor={colors.violet}
@@ -842,7 +841,15 @@ export default function MoreScreen({ navigation, route }: Props) {
             onPress={() => setReporting(true)}
             showDivider
           />
-          <HelpLink context={{ topic: 'more' }} />
+          <SettingsRow
+            icon="help-circle-outline"
+            iconColor={colors.textSecondary}
+            label="Help & feedback"
+            onPress={() => {
+              void Linking.openURL(supportMailto({ topic: 'more' }, 'app')).catch(() => {});
+            }}
+            showDivider
+          />
           <SettingsRow
             icon="pricetag-outline"
             iconColor={colors.textSecondary}
@@ -881,7 +888,7 @@ export default function MoreScreen({ navigation, route }: Props) {
                 />
               ))
             : null}
-        </AnimatedCard>
+        </Surface>
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 
@@ -964,7 +971,6 @@ function SettingsRow({
   disabled,
   right,
   showDivider,
-  danger,
 }: {
   leading?: React.ReactNode;
   value?: string;
@@ -977,7 +983,6 @@ function SettingsRow({
   disabled?: boolean;
   right?: React.ReactNode;
   showDivider: boolean;
-  danger?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -987,39 +992,33 @@ function SettingsRow({
   // "disabled elements still look intentionally disabled" dark/light-mode
   // check both brief's checklist and Magna Carta §48 call for). Label/icon
   // now switch to the dedicated `textDisabled` token when disabled.
-  const content = (
-    <View style={[styles.row, showDivider && styles.rowDivider]}>
-      <View style={styles.labelGroup}>
-        {leading ? <View style={styles.icon}>{leading}</View> : null}
-        {icon ? (
-          <IconCircle
-            name={icon}
-            color={disabled ? colors.textDisabled : iconColor ?? colors.textSecondary}
-            style={styles.icon}
-          />
-        ) : null}
-        <View style={styles.labelTextGroup}>
-          <AppText style={[danger ? styles.dangerLabel : styles.label, disabled && styles.labelDisabled]}>
-            {label}
-          </AppText>
-          {description ? <AppText style={styles.rowDescription}>{description}</AppText> : null}
-        </View>
+  const open = chevronOpen !== undefined;
+  const trailing =
+    right !== undefined ? (
+      right ?? undefined
+    ) : open ? (
+      <View style={styles.valueGroup}>
+        {value ? <AppText style={styles.identityValue} numberOfLines={1}>{value}</AppText> : null}
+        <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} />
       </View>
-      {right !== undefined ? (
-        right
-      ) : (
-        <View style={styles.valueGroup}>
-          {value ? <AppText style={styles.identityValue} numberOfLines={1}>{value}</AppText> : null}
-          {onPress ? <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} /> : null}
-        </View>
-      )}
-    </View>
-  );
-  if (!onPress) return content;
+    ) : undefined;
+  const leadingNode = leading ? (
+    leading
+  ) : icon ? (
+    <IconCircle name={icon} color={disabled ? colors.textDisabled : iconColor ?? colors.textSecondary} />
+  ) : undefined;
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} disabled={disabled}>
-      {content}
-    </PressableScale>
+    <ListRow
+      avatar={leadingNode}
+      title={label}
+      subtitle={description}
+      value={open || right !== undefined ? undefined : value}
+      trailing={trailing}
+      chevron={onPress && !open && right === undefined ? true : false}
+      onPress={disabled ? undefined : onPress}
+      divider={showDivider}
+      testID="more-row"
+    />
   );
 }
 
@@ -1030,7 +1029,7 @@ function createStyles(colors: ThemeColors) {
     content: { padding: spacing.lg },
     sectionLabel: {
       fontSize: FS.label,
-      fontWeight: '700',
+      fontWeight: fontWeights.bold,
       color: colors.textTertiary,
       textTransform: 'uppercase',
       letterSpacing: 0.5,
@@ -1040,7 +1039,7 @@ function createStyles(colors: ThemeColors) {
     sectionLabelFirst: { marginTop: 0 },
     groupCaption: {
       fontSize: FS.label,
-      fontWeight: '600',
+      fontWeight: fontWeights.semibold,
       color: colors.textSecondary,
       marginBottom: spacing.xs,
     },
@@ -1048,18 +1047,18 @@ function createStyles(colors: ThemeColors) {
     // instead of a separately bordered/backgrounded row per item - Magna
     // Carta §12, same `groupCard` pattern MyTeamScreen/AlertsScreen use.
     relinkError: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
-    identityValue: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
-    groupCard: { padding: spacing.md, paddingVertical: 0 },
+    identityValue: { fontSize: FS.body, fontWeight: fontWeights.semibold, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
+    groupCard: { overflow: 'hidden' },
     // Web wraps Preferences in one glass card; the option tiles nest as glassInset.
     prefsCard: { padding: spacing.md, paddingBottom: 0 },
     referralWrap: { marginTop: 16 },
     profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
     profileText: { flex: 1, minWidth: 0 },
-    profileName: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
+    profileName: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },
     planBadge: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
-    planBadgeText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
+    planBadgeText: { fontSize: FS.label, fontWeight: fontWeights.bold, color: colors.textSecondary },
     valueGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-    expanded: { gap: spacing.sm, paddingBottom: spacing.md },
+    expanded: { gap: spacing.sm, paddingBottom: spacing.md, paddingHorizontal: spacing.lg },
     dangerCard: {
       padding: spacing.md,
       paddingVertical: 0,
@@ -1067,21 +1066,6 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.danger,
       backgroundColor: colors.dangerMuted,
     },
-    row: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: spacing.md,
-      gap: spacing.md,
-    },
-    rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-    labelGroup: { flexDirection: 'row', alignItems: 'center', flexShrink: 1, flex: 1 },
-    icon: { marginRight: spacing.md },
-    labelTextGroup: { flexShrink: 1 },
-    label: { fontSize: FS.bodyLg, color: colors.textPrimary, flexShrink: 1 },
-    labelDisabled: { color: colors.textDisabled },
-    dangerLabel: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.danger, flexShrink: 1 },
-    chevron: { fontSize: FS.title, color: colors.textSecondary },
     rowDescription: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
     optionRow: {
       flexDirection: 'row',
@@ -1103,7 +1087,7 @@ function createStyles(colors: ThemeColors) {
     },
     optionLabel: {
       fontSize: FS.body,
-      fontWeight: '700',
+      fontWeight: fontWeights.bold,
       color: colors.textPrimary,
       marginBottom: 2,
     },

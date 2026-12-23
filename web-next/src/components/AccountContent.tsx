@@ -1,6 +1,5 @@
 "use client";
 
-import { HelpLink } from "@/components/HelpLink";
 import { planOf, type Plan } from "@/lib/plan";
 import {
   APP_STORE_SUBSCRIPTIONS_URL,
@@ -21,7 +20,6 @@ import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { DENSITY_OPTIONS, THEME_OPTIONS } from "@/lib/displayPreferences";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
-  PLAIN_COPY,
   type ExperienceLevel,
 } from "@/lib/experienceCopy";
 import { trialEndLabel } from "@/lib/trialCopy";
@@ -35,6 +33,8 @@ import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { supportMailto } from "@/lib/support";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
 
@@ -219,20 +219,23 @@ function SettingsGroup({ id, title, children }: { id: string; title: string; chi
   return (
     <section className="flex flex-col gap-2" aria-labelledby={id}>
       <SectionHeading id={id}>{title}</SectionHeading>
-      <div className="glass-surface flex flex-col">{children}</div>
+      <Surface padding="none" className="flex flex-col">{children}</Surface>
     </section>
   );
 }
 
 const ROW_DIVIDER = { borderTop: "var(--border-width-default) solid var(--color-border)" } as const;
 
-/** Icon + label + (value | action) row. One line of supporting copy at most. */
+/** Icon + label + (value | action) row, built on the kit ListRow. A row with an `onPress` / `href` is tappable all over. */
 function SettingsRow({
   icon,
   iconColor,
   label,
   value,
   copy,
+  onPress,
+  href,
+  testId,
   children,
 }: {
   icon: RowGlyph;
@@ -240,26 +243,34 @@ function SettingsRow({
   label: string;
   value?: React.ReactNode;
   copy?: string;
+  onPress?: () => void;
+  href?: string;
+  testId?: string;
   children?: React.ReactNode;
 }) {
-  return (
-    <div className="flex items-center gap-3 px-4 py-3 settings-row" style={{ minHeight: "var(--touch-target-min)" }}>
-      <Glyph name={icon} color={iconColor} />
-      <div className="flex flex-col min-w-0 flex-1">
-        <span className="text-sm font-semibold">{label}</span>
-        {copy ? (
-          <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-            {copy}
+  const trailing =
+    children || (value && typeof value !== "string") ? (
+      <span className="flex items-center gap-2">
+        {value ? (
+          <span className="text-sm text-right min-w-0 break-words" style={{ color: "var(--color-text-secondary)" }}>
+            {value}
           </span>
         ) : null}
-      </div>
-      {value ? (
-        <span className="text-sm text-right min-w-0 break-words" style={{ color: "var(--color-text-secondary)" }}>
-          {value}
-        </span>
-      ) : null}
-      {children}
-    </div>
+        {children}
+      </span>
+    ) : undefined;
+  return (
+    <ListRow
+      avatar={<Glyph name={icon} color={iconColor} />}
+      title={label}
+      subtitle={copy}
+      value={trailing ? undefined : (value as string | undefined)}
+      trailing={trailing}
+      onPress={onPress}
+      href={href}
+      divider={false}
+      testId={testId}
+    />
   );
 }
 
@@ -268,31 +279,35 @@ function ExpandSetting({
   icon,
   label,
   value,
+  flush,
   children,
 }: {
   icon: RowGlyph;
   label: string;
   value?: string;
+  /** Drop the content padding (a list of full-width ListRows). */
+  flush?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <details className="settings-row group">
-      <summary
-        className="flex items-center gap-3 px-4 py-3 cursor-pointer list-none"
-        style={{ minHeight: "var(--touch-target-min)" }}
-      >
-        <Glyph name={icon} />
-        <span className="text-sm font-semibold flex-1 min-w-0">{label}</span>
+      <summary className="kit-row cursor-pointer list-none" data-divider="false">
+        <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40 }}>
+          <Glyph name={icon} />
+        </span>
+        <span className="kit-row-main">
+          <span className="kit-row-title">{label}</span>
+        </span>
         {value ? (
-          <span className="text-sm text-right" style={{ color: "var(--color-text-secondary)" }}>
-            {value}
+          <span className="kit-row-trailing">
+            <span className="kit-row-value">{value}</span>
           </span>
         ) : null}
-        <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>
+        <span className="kit-row-chevron" aria-hidden="true">
           <Icon name="chevron-right" size="sm" />
         </span>
       </summary>
-      <div className="flex flex-col gap-3 px-4 pb-4">{children}</div>
+      <div className={flush ? "flex flex-col" : "flex flex-col gap-3 px-4 pb-4"}>{children}</div>
     </details>
   );
 }
@@ -315,10 +330,11 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
   const plan = planOf(user);
   const name = sleeperUsername || user.email || "Your account";
   return (
-    <section className="glass-surface p-4 flex items-center gap-3" aria-label="Profile">
+    <section aria-label="Profile">
+    <Surface padding="md" className="flex items-center gap-3" testId="account-profile">
       <TeamAvatar name={name} size={56} ringColor={plan === "pro" ? "var(--color-premium)" : "var(--color-border)"} />
       <div className="flex flex-col min-w-0 flex-1 gap-1">
-        <span className="text-lg font-extrabold break-words">{name}</span>
+        <span className="text-lg font-bold break-words">{name}</span>
         {sleeperUsername && user.email ? (
           <span className="text-xs break-words" style={{ color: "var(--color-text-muted)" }}>
             {user.email}
@@ -326,7 +342,7 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
         ) : null}
       </div>
       <span
-        className="text-xs font-extrabold px-2 py-1 shrink-0"
+        className="text-xs font-bold px-2 py-1 shrink-0"
         style={{
           color: plan === "pro" ? "var(--color-premium)" : "var(--color-text-secondary)",
           border: `var(--border-width-default) solid ${plan === "pro" ? "var(--color-premium)" : "var(--color-border)"}`,
@@ -335,6 +351,7 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
       >
         {plan === "pro" ? "Pro" : plan === "free" ? "Free" : "Unavailable"}
       </span>
+    </Surface>
     </section>
   );
 }
@@ -407,31 +424,27 @@ function PushSettings({
   const onCount = PUSH_CATEGORY_LABELS.filter((item) => pushCategories[item.value]).length;
   return (
     <ExpandSetting icon="bell" label="Push notifications" value={`${onCount} of ${PUSH_CATEGORY_LABELS.length} on`}>
-      <div className="flex flex-col" style={{ border: "var(--border-width-default) solid var(--color-border)" }}>
-        {PUSH_CATEGORY_LABELS.map((item, index) => (
-          <div
+      <Surface padding="none" className="flex flex-col">
+        {PUSH_CATEGORY_LABELS.map((item) => (
+          <ListRow
             key={item.value}
-            className="flex items-center justify-between gap-3 p-3"
-            style={{ borderTop: index === 0 ? "none" : "var(--border-width-default) solid var(--color-border)" }}
-          >
-            <div className="flex flex-col gap-0.5 min-w-0">
-              <span className="text-sm">{item.label}</span>
-              <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                {item.description}
-              </span>
-            </div>
-            <Toggle
-              checked={pushCategories[item.value]}
-              disabled={togglingPush === item.value}
-              stateLabel={pushCategories[item.value] ? "On" : "Off"}
-              onChange={(next) => {
-                setTogglingPush(item.value);
-                Promise.resolve(onTogglePushCategory(item.value, next)).finally(() => setTogglingPush(null));
-              }}
-            />
-          </div>
+            title={item.label}
+            subtitle={item.description}
+            trailing={
+              <Toggle
+                checked={pushCategories[item.value]}
+                disabled={togglingPush === item.value}
+                stateLabel={pushCategories[item.value] ? "On" : "Off"}
+                label={item.label}
+                onChange={(next) => {
+                  setTogglingPush(item.value);
+                  Promise.resolve(onTogglePushCategory(item.value, next)).finally(() => setTogglingPush(null));
+                }}
+              />
+            }
+          />
         ))}
-      </div>
+      </Surface>
       <NotificationControls />
     </ExpandSetting>
   );
@@ -454,22 +467,18 @@ function ActionRow({
   const [error, setError] = useState<string | null>(null);
   return (
     <div>
-      <SettingsRow icon={icon} label={label}>
-        <Button
-          variant="secondary"
-          size="sm"
-          loading={busy}
-          onClick={() => {
-            setBusy(true);
-            setError(null);
-            onRun()
-              .catch((err) => setError(err instanceof Error ? err.message : fallbackError))
-              .finally(() => setBusy(false));
-          }}
-        >
-          {busy ? busyLabel : label}
-        </Button>
-      </SettingsRow>
+      <SettingsRow
+        icon={icon}
+        label={busy ? busyLabel : label}
+        onPress={() => {
+          if (busy) return;
+          setBusy(true);
+          setError(null);
+          onRun()
+            .catch((err) => setError(err instanceof Error ? err.message : fallbackError))
+            .finally(() => setBusy(false));
+        }}
+      />
       {error ? (
         <p role="alert" className="text-xs px-4 pb-3" style={{ color: "var(--color-danger)" }}>
           {error}
@@ -553,47 +562,22 @@ function HelpAndLegalGroup() {
     <SettingsGroup id="account-help-heading" title="Help & legal">
       <RowList>
         {[
-          <SettingsRow key="features" icon="grid" label="See everything FantasyDesk can do">
-            <ButtonLink href="/features" variant="secondary" size="sm">
-              Open
-            </ButtonLink>
-          </SettingsRow>,
-          <SettingsRow key="tour" icon="tour" label="Replay the tour">
-            <button
-              type="button"
-              onClick={() => {
-                trackOnboarding("replayed");
-                setReplaying(true);
-              }}
-              className="px-3 py-1 text-sm font-bold"
-              style={{ minHeight: "var(--touch-target-min)", border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-text-secondary)" }}
-            >
-              Replay the tour
-            </button>
-          </SettingsRow>,
-          <SettingsRow key="help" icon="help" label="Help & feedback">
-            <HelpLink context={{ topic: "account" }} />
-          </SettingsRow>,
-          <SettingsRow key="report" icon="help" label={REPORT_COPY.entry} copy={REPORT_COPY.entryHint}>
-            <button
-              type="button"
-              onClick={() => setReporting(true)}
-              className="px-3 py-1 text-sm font-bold"
-              style={{ minHeight: "var(--touch-target-min)", border: "var(--border-width-default) solid var(--color-border)", color: "var(--color-text-secondary)" }}
-            >
-              Report
-            </button>
-          </SettingsRow>,
-          <ExpandSetting key="legal" icon="doc" label="Legal">
-            <ul className="flex flex-col gap-1">
-              {LEGAL_LINKS.map((item) => (
-                <li key={item.pageKey}>
-                  <a href={`/legal/${item.pageKey}`} className="tap-link text-sm underline" style={{ color: "var(--color-text-secondary)" }}>
-                    {item.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <SettingsRow key="features" icon="grid" label="See everything FantasyDesk can do" href="/features" />,
+          <SettingsRow
+            key="tour"
+            icon="tour"
+            label="Replay the tour"
+            onPress={() => {
+              trackOnboarding("replayed");
+              setReplaying(true);
+            }}
+          />,
+          <SettingsRow key="help" icon="help" label="Help & feedback" href={supportMailto({ topic: "account" }, "web")} testId="help-link" />,
+          <SettingsRow key="report" icon="help" label={REPORT_COPY.entry} copy={REPORT_COPY.entryHint} onPress={() => setReporting(true)} />,
+          <ExpandSetting key="legal" icon="doc" label="Legal" flush>
+            {LEGAL_LINKS.map((item) => (
+              <ListRow key={item.pageKey} title={item.label} href={`/legal/${item.pageKey}`} />
+            ))}
           </ExpandSetting>,
         ]}
       </RowList>
@@ -691,7 +675,7 @@ export function AccountContent({
           {[
             <SettingsRow key="community" icon="people" label="Community Trade Feed" copy="I don't want MY trades to appear in this feed">
               <Toggle
-                tone="danger"
+
                 checked={communityOptedOut}
                 disabled={togglingCommunity}
                 stateLabel={communityOptedOut ? "Opted out" : "Opted in"}
@@ -709,10 +693,12 @@ export function AccountContent({
 
       <HelpAndLegalGroup />
 
-      <section className="glass-surface px-4 py-2" aria-label="Sign out">
+      <section aria-label="Sign out">
+      <Surface padding="none">
         <SettingsRow icon="logout" label="Session">
           <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
         </SettingsRow>
+      </Surface>
       </section>
     </main>
   );
