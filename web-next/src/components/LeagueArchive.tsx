@@ -223,4 +223,3 @@ function CheckGlyph() {
     </svg>
   );
 }
-
