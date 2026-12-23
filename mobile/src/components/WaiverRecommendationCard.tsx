@@ -355,7 +355,7 @@ export default function WaiverRecommendationCard({
   return (
     <View style={[styles.compactRow, showDivider && styles.compactDivider]} testID="waiver-rec-row">
       <ListRow
-        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="row" />}
+        avatar={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="row" nonInteractive="The row is one button that opens the details sheet, which has Player details" />}
         title={name}
         subtitle={waiverRowSub({ position: player.position, team: player.team, injuryLabel: injury.label, context: contextLine })}
         value={primary}
