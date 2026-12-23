@@ -216,3 +216,88 @@ def test_class_listing_is_skipped_when_the_month_is_nearly_spent(monkeypatch):
 def test_only_current_run_calls_never_exceed_the_monthly_cap():
     # Worst realistic month: weekly runs cost ~140 (roster listing) + stats step; the cap stops the stats step well before 1000.
     assert ing.MONTHLY_CALL_CAP < 1000 and ing.RUN_STATS_CALL_CAP <= 40
+
+
+# --- game-log fetch: diagnostics, partial results, budget stop -------------------------------
+class _HttpResp:
+    def __init__(self, status, text="", body=None):
+        self.status_code, self.text, self._body = status, text, body if body is not None else []
+        self.ok = status < 400
+
+    def json(self):
+        return self._body
+
+
+def test_cfbd_get_raises_with_status_and_body_snippet_never_the_key(monkeypatch):
+    monkeypatch.setattr(ing.requests, "get", lambda *a, **k: _HttpResp(400, "bad week SECRETKEY " + "x" * 500))
+    with pytest.raises(ing.requests.HTTPError) as err:
+        ing._cfbd_get("/games/players", {"year": 2026}, "SECRETKEY")
+    msg = str(err.value)
+    assert "HTTP 400" in msg and "/games/players" in msg and "SECRETKEY" not in msg and len(msg) < 300
+    assert err.value.response.status_code == 400
+
+
+def _bundle(getter, today=dt.date(2026, 11, 17), have=False):
+    logs = []
+    out = ing.fetch_stats_bundle("K", 2026, {"1"}, today=today, slow=False, have_game_log=have, getter=getter, log=logs.append)
+    return out, logs
+
+
+def _http_error(status):
+    return ing.requests.HTTPError("boom", response=_HttpResp(status))
+
+
+def test_failed_week_is_skipped_not_fatal(monkeypatch):
+    monkeypatch.setattr(ing, "GAME_LOG_PAUSE_S", 0)
+
+    def getter(path, params, key):
+        if path != "/games/players":
+            return []
+        if params["week"] == 0:
+            raise _http_error(400)
+        return GAMES if params["week"] == 4 else []
+
+    out, logs = _bundle(getter)
+    assert out["game_weeks"]["r4"]["1"]["week"] == 4
+    assert "game_log_r0:HTTP400" in out["errors"] and any("HTTP400" in m for m in logs)
+
+
+def test_429_stops_loop_and_keeps_gathered_weeks(monkeypatch):
+    monkeypatch.setattr(ing, "GAME_LOG_PAUSE_S", 0)
+    seen = []
+
+    def getter(path, params, key):
+        if path != "/games/players":
+            return []
+        seen.append(params["week"])
+        if params["week"] == 6:
+            raise _http_error(429)
+        return GAMES if params["week"] == 4 else []
+
+    out, _ = _bundle(getter)
+    assert seen[-1] == 6 and out["game_weeks"]["r4"] and "game_log_r6:HTTP429" in out["errors"]
+
+
+def test_all_weeks_failing_reports_error_and_leaves_game_log_unfetched(monkeypatch):
+    monkeypatch.setattr(ing, "GAME_LOG_PAUSE_S", 0)
+
+    def getter(path, params, key):
+        if path == "/games/players":
+            raise _http_error(401)
+        return []
+
+    out, _ = _bundle(getter)
+    assert out["game_weeks"] is None and any(e.startswith("game_log_r") and "HTTP401" in e for e in out["errors"])
+
+
+def test_budget_stop_keeps_partial_game_log(monkeypatch):
+    monkeypatch.setattr(ing, "GAME_LOG_PAUSE_S", 0)
+    budget = ing.CallBudget(7)  # 2 spent on ppa/usage... game log gets the rest
+    calls = []
+
+    def raw(path, params, key):
+        calls.append(path)
+        return GAMES if path == "/games/players" and params["week"] == 4 else []
+
+    out, _ = _bundle(budget.wrap(raw), today=dt.date(2026, 11, 17))
+    assert budget.used == 7 and out["game_weeks"] and "r4" in out["game_weeks"] and "game_log:budget" in out["errors"]

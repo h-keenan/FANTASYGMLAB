@@ -287,7 +287,10 @@ def _cfbd_get(path: str, params: Mapping[str, Any], key: str, timeout: float = 3
         headers={"Authorization": f"Bearer {key}", "Accept": "application/json", "User-Agent": USER_AGENT},
         timeout=timeout,
     )
-    response.raise_for_status()
+    if not response.ok:
+        # Status + short body so a failed run is diagnosable; the key only ever travels in the header.
+        snippet = (response.text or "")[:200].replace(key, "***").replace("\n", " ")
+        raise requests.HTTPError(f"CFBD {path} HTTP {response.status_code}: {snippet}", response=response)
     return response.json()
 
 
@@ -531,6 +534,7 @@ CLASS_LISTING_CALLS_ESTIMATE = 150  # 3 season-stat feeds + teams + ~136 FBS ros
 RUN_STATS_CALL_CAP = 40  # the stats step alone never spends more than this in one run
 GAME_LOG_RECENT_WEEKS = 2  # once a season is partly stored, refetch only the newest weeks
 LAST_REGULAR_WEEK = 15
+GAME_LOG_PAUSE_S = 0.5  # spacing between per-week bulk calls so a burst does not trip CFBD rate limiting
 
 # CFBD statType -> compact key, per category. Only real CFBD stat names; nothing derived here.
 STAT_KEYS: Dict[str, Dict[str, str]] = {
@@ -545,6 +549,11 @@ BOX_KEYS: Dict[str, Dict[str, str]] = {
     "receiving": {"REC": "rec", "YDS": "yds", "TD": "td", "AVG": "ypr", "LONG": "long"},
 }
 RATE_KEYS = ("pct", "ypa", "ypc", "ypr")
+
+
+def _err_label(exc: BaseException) -> str:
+    status = getattr(getattr(exc, "response", None), "status_code", None)
+    return f"HTTP{status}" if status else type(exc).__name__
 
 
 class BudgetExceeded(RuntimeError):
@@ -841,8 +850,8 @@ def fetch_stats_bundle(
         except BudgetExceeded:
             out["errors"].append(f"{name}:budget")
         except Exception as exc:
-            out["errors"].append(f"{name}:{type(exc).__name__}")
-            log(f"stats piece {name} failed: {type(exc).__name__}")
+            out["errors"].append(f"{name}:{_err_label(exc)}")
+            log(f"stats piece {name} failed: {_err_label(exc)}: {exc}")
         return None
 
     live = in_season(today)
@@ -855,12 +864,32 @@ def fetch_stats_bundle(
         last = current_week(today, season) if in_progress else LAST_REGULAR_WEEK
         first = max(0, last - GAME_LOG_RECENT_WEEKS + 1) if have_game_log else 0
         weeks: Dict[str, Dict[str, Any]] = {}
-        for week in range(first, last + 1):
-            data = getter("/games/players", {"year": season, "week": week, "seasonType": "regular"}, key)
-            weeks[f"r{week}"] = parse_game_week(data, week, wanted)
+
+        def one(label: str, params: Mapping[str, Any], week: int) -> bool:
+            """Fetch one bulk call. A failed week is logged and skipped so the other weeks still
+            land; 429 or an exhausted budget stops the loop cleanly with what was gathered."""
+
+            try:
+                weeks[label] = parse_game_week(getter("/games/players", params, key), week, wanted)
+            except BudgetExceeded:
+                out["errors"].append("game_log:budget")
+                return False
+            except Exception as exc:
+                out["errors"].append(f"game_log_{label}:{_err_label(exc)}")
+                log(f"game log {label} failed: {_err_label(exc)}: {exc}")
+                return getattr(getattr(exc, "response", None), "status_code", None) != 429
+            return True
+
+        weeks_to_get = [(f"r{w}", {"year": season, "week": w, "seasonType": "regular"}, w) for w in range(first, last + 1)]
         if today.month in (12, 1) and (today.month == 1 or today.day >= 10):
-            data = getter("/games/players", {"year": season, "week": 1, "seasonType": "postseason"}, key)
-            weeks["post"] = parse_game_week(data, LAST_REGULAR_WEEK + 1, wanted)
+            weeks_to_get.append(("post", {"year": season, "week": 1, "seasonType": "postseason"}, LAST_REGULAR_WEEK + 1))
+        for i, (label, params, week) in enumerate(weeks_to_get):
+            if i and GAME_LOG_PAUSE_S:
+                time.sleep(GAME_LOG_PAUSE_S)
+            if not one(label, params, week):
+                break
+        if not weeks:
+            raise RuntimeError("no game-log week could be fetched")
         return weeks
 
     if live or slow:
