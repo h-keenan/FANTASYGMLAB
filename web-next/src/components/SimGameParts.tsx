@@ -524,8 +524,8 @@ export function SimSheet({ title, onClose, children, labelledBy = "sim-sheet-tit
     // Focus moves into the dialog whenever it is the visible pop-up and returns to the trigger on close.
     if (!visible) return;
     const previous = document.activeElement as HTMLElement | null;
-    modalRef.current?.focus();
-    return () => previous?.focus?.();
+    modalRef.current?.focus({ preventScroll: true });
+    return () => previous?.focus?.({ preventScroll: true });
   }, [visible]);
   const sheet = (
     <div

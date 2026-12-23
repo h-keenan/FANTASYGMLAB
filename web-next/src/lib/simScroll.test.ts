@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simScrollKey, simShouldScrollTop, simTabAfterStageAction } from "./simScroll";
+import { simRememberScroll, simScrollKey, simScrollToRestore, simShouldScrollTop, simTabAfterStageAction } from "./simScroll";
 
 describe("simScrollKey", () => {
   it("a page change scrolls to the top; the same page and the first render never do", () => {
@@ -22,5 +22,36 @@ describe("stage-advancing actions", () => {
     const review = simScrollKey({ view: "game", stage: "offseason", tab: "home", status: "offseason", step: "review" });
     const draft = simScrollKey({ view: "game", stage: "offseason", tab: "home", status: "offseason", step: "rookie_draft" });
     expect(simShouldScrollTop(review, draft)).toBe(true);
+  });
+});
+
+describe("scroll memory under pop-ups", () => {
+  const key = simScrollKey({ view: "game", stage: "week", tab: "team", week: 4, status: "in_season" });
+  const other = simScrollKey({ view: "game", stage: "week", tab: "home", week: 4, status: "in_season" });
+
+  it("learns the offset only while nothing is open on top and the page is not settling", () => {
+    let memory = simRememberScroll(null, { y: 640, key, overlayOpen: false });
+    expect(memory).toEqual({ y: 640, key });
+    memory = simRememberScroll(memory, { y: 0, key, overlayOpen: true }); // a pinned page reads 0
+    expect(memory).toEqual({ y: 640, key });
+    memory = simRememberScroll(memory, { y: 0, key, overlayOpen: false, settling: true }); // a transient reset right after close
+    expect(memory).toEqual({ y: 640, key });
+    memory = simRememberScroll(memory, { y: 300, key, overlayOpen: false });
+    expect(memory).toEqual({ y: 300, key });
+  });
+
+  it("restores a page that lost its place, never a new page, never a page already in place", () => {
+    const memory = { y: 640, key };
+    expect(simScrollToRestore(memory, { y: 0, key })).toBe(640);
+    expect(simScrollToRestore(memory, { y: 639.5, key })).toBeNull();
+    expect(simScrollToRestore(memory, { y: 700, key })).toBeNull();
+    expect(simScrollToRestore(memory, { y: 0, key: other })).toBeNull();
+    expect(simScrollToRestore(null, { y: 0, key })).toBeNull();
+  });
+
+  it("a page change starts a fresh memory even while a pop-up is still closing", () => {
+    const memory = simRememberScroll({ y: 640, key }, { y: 0, key: other, overlayOpen: true });
+    expect(memory).toEqual({ y: 0, key: other });
+    expect(simScrollToRestore(memory, { y: 0, key: other })).toBeNull();
   });
 });

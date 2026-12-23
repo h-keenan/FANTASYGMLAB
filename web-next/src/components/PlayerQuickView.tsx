@@ -325,7 +325,7 @@ export function PlayerQuickView({
   // Page scroll lock, history and layering belong to the overlay runtime, not to this shell.
   const visible = !overlay.hidden;
   useEffect(() => {
-    if (visible) closeButtonRef.current?.focus();
+    if (visible) closeButtonRef.current?.focus({ preventScroll: true });
   }, [visible]);
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {

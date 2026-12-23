@@ -123,6 +123,7 @@ import {
 } from '../lib/simGame';
 import { simToProgressLabel, simToRemaining } from '../lib/simTo';
 import { simScrollKey, simShouldScrollTop } from '../lib/simScroll';
+import { useSimScrollKeeper } from '../lib/useSimScrollKeeperNative';
 import { simAttachAchievements } from '../lib/simAchievements';
 import { SIM_FLOW_INITIAL, simFlowReducer, simRecapsFromAdvance, type SimTab } from '../lib/simGameFlow';
 import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackSimWeekAdvanced } from '../lib/simAnalytics';
@@ -483,6 +484,8 @@ export default function GmGameScreen({ navigation, route }: Props) {
     if (simShouldScrollTop(lastScrollKey.current, scrollKey)) scrollRef.current?.scrollTo({ y: 0, animated: false });
     lastScrollKey.current = scrollKey;
   }, [scrollKey]);
+  // Closing ANY pop-up (player, team, pick, claim, menus) leaves the page exactly where it was.
+  const scrollKeeper = useSimScrollKeeper(scrollRef, scrollKey);
 
   // The in-season tabs get a persistent bottom action bar (Advance week / Auto-set) above the orb.
   const insets = useSafeAreaInsets();
@@ -530,6 +533,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
       <GridBackground />
       <ScrollView
         ref={scrollRef}
+        {...scrollKeeper}
         style={styles.container}
         contentContainerStyle={[
           styles.content,
