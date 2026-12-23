@@ -1,7 +1,8 @@
 import React, { useMemo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import AppText from './AppText';
+import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -163,9 +164,9 @@ export default function Tile({
     );
   }
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label ?? kicker} accessibilityState={{ expanded }} onPress={onToggle} style={box} testID={testID}>
+    <PressableScale accessibilityRole="button" accessibilityLabel={label ?? kicker} accessibilityState={{ expanded }} onPress={onToggle} style={box} testID={testID}>
       {body}
-    </Pressable>
+    </PressableScale>
   );
 }
 

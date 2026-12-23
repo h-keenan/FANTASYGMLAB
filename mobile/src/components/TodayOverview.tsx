@@ -10,16 +10,18 @@ import PlayerAvatarSlot from './PlayerAvatarSlot';
 import PlayerName from './PlayerName';
 import PressableScale from './PressableScale';
 import SectionHeading from './SectionHeading';
-import { SkeletonBentoGrid } from './Skeleton';
+import { Collapse } from './Presence';
+import { SkeletonAlsoToday, SkeletonBentoGrid } from './Skeleton';
 import { StatusRingMark } from './StatusHeader';
-import Tile from './Tile';
+import Tile, { CategoryTile } from './Tile';
 import ToneBadge from './ToneBadge';
 import Delta from './Delta';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
 import { trackUse } from '../lib/analytics';
-import type { DecisionSwap } from '../lib/decisionQueue';
+import type { Decision, DecisionSwap } from '../lib/decisionQueue';
+import { alsoToday, foldedKeys, type AlsoTodayRow } from '../lib/todayFirst';
 import { overviewTermKeys } from '../lib/beginnerWeekly';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { statusRing } from '../lib/statusHeader';
@@ -61,7 +63,10 @@ export default function TodayOverview({
   proUpsell,
   entitlement,
   quietReason,
+  heroKind = null,
 }: {
+  /** The kind of the "Do this first" decision above (lib/todayFirst.ts): its row is not drawn again below. `null`: no hero, every act row is listed. */
+  heroKind?: Decision['kind'] | null;
   /** The dashboard's `quiet_reason`: said as one muted line when every tile is quiet. */
   quietReason?: string | null;
   overview: Overview;
@@ -90,7 +95,14 @@ export default function TodayOverview({
     if (hidden > 0) trackUse('more_next_moves', 'gate_seen', { tier: 'free' });
   }, [hidden]);
 
-  if (pending) return <SkeletonBentoGrid />;
+  if (pending) {
+    return (
+      <View style={styles.block}>
+        <SkeletonAlsoToday />
+        <SkeletonBentoGrid />
+      </View>
+    );
+  }
 
   const act = (a: OverviewAction) => {
     switch (a.target) {
@@ -141,16 +153,17 @@ export default function TodayOverview({
       {r.status}
     </AppText>
   );
-  // The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real status.
+  // The status the header dot used to carry, now a small chip under the figure (a check + "Set", a chevron + "Bye": the shared Icon, never a typed glyph). Only rows with a real status.
   const statusChip = (r: OverviewRow) => {
-    let chip: { text: string; up: boolean } | null = null;
+    let chip: { text: string; up: boolean; icon: 'check' | 'chevron-down' } | null = null;
     // A lineup in trouble says so ONCE, through the swap it shows (never again as a chip); only "Set" is a chip.
-    if (r.key === 'lineup' && r.big && r.state === 'ok') chip = { text: '\u2713 Set', up: true };
-    if (r.key === 'nextWeek' && r.big) chip = r.state === 'ok' ? { text: '\u2713 Clear', up: true } : r.state === 'act' ? { text: '\u25BC Bye', up: false } : null;
+    if (r.key === 'lineup' && r.big && r.state === 'ok') chip = { text: 'Set', up: true, icon: 'check' };
+    if (r.key === 'nextWeek' && r.big) chip = r.state === 'ok' ? { text: 'Clear', up: true, icon: 'check' } : r.state === 'act' ? { text: 'Bye', up: false, icon: 'chevron-down' } : null;
     if (!chip) return null;
     const color = chip.up ? colors.deltaUp : colors.deltaDown;
     return (
-      <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', marginTop: 4, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+      <View testID="overview-status-chip" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 }}>
+        <Icon name={chip.icon} size="sm" color={color} />
         <AppText style={{ color, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 }} numberOfLines={1}>
           {chip.text.toUpperCase()}
         </AppText>
@@ -164,7 +177,7 @@ export default function TodayOverview({
       const n = Number(m[2].replace(/,/g, ''));
       return <Delta value={m[1] === '+' ? n : -n} pill label="value" size={FS.caption} testID="overview-chip" />;
     }
-    return <ToneBadge label={r.chip ?? ''} color={r.key === 'waivers' ? colors.catWaivers : colors.accent} size="xs" shrink />;
+    return <ToneBadge label={r.chip ?? ''} color={r.key === 'waivers' ? colors.money : colors.accent} size="xs" shrink />;
   };
   const big = (r: OverviewRow, color?: string) => (
     <View style={styles.bigWrap}>
@@ -358,13 +371,16 @@ export default function TodayOverview({
   };
 
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
+  // Rows with something to do live in the hero or the Also today group below; their tiles are not drawn.
+  const also = alsoToday(overview, heroKind);
+  const folded = foldedKeys(overview, heroKind);
   // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
   const tiles: ReactNode[] = [];
   let panel: ReactNode = null;
   let col = 0;
   for (const slot of BENTO_SLOTS) {
     const r = byKey.get(slot.key);
-    if (!r) continue;
+    if (!r || folded.has(r.key)) continue;
     const body = r.key === 'news' && newsBody ? newsBody : null;
     const panelAction = r.action && !INLINE_ACTION.has(r.key) ? actionButton(r) : null;
     const hasPanel = r.details.length > 0 || body != null || panelAction != null;
@@ -406,22 +422,101 @@ export default function TodayOverview({
   }
   if (panel) tiles.push(panel);
 
+  const alsoChip = (chip: NonNullable<AlsoTodayRow['chip']>) =>
+    chip.kind === 'value' && chip.value != null ? (
+      <Delta value={chip.value} pill label="value" size={FS.caption} testID="today-also-chip" />
+    ) : (
+      <ToneBadge label={chip.label} color={chip.kind === 'bid' ? colors.money : colors.accent} size="xs" shrink />
+    );
+  /** What a tapped Also today row opens: the reason, the cut, the swap faces, every other swap, the news feed and the one action. */
+  const alsoPanel = (r: OverviewRow) => {
+    const action = r.action ? actionButton(r) : null;
+    const body = r.key === 'news' ? newsBody : null;
+    return (
+      <View style={styles.alsoPanel} testID={`today-also-${r.key}-panel`}>
+        {r.key === 'trades' && (r.give.length > 0 || r.get.length > 0) ? (
+          <View style={styles.tradeFaces}>
+            {faces(r.give)}
+            <Icon name="swap" size="sm" color={colors.textTertiary} />
+            {faces(r.get)}
+          </View>
+        ) : null}
+        {r.key !== 'lineup' && r.reason ? (
+          <AppText style={styles.reason} testID="overview-reason">
+            {r.reason}
+          </AppText>
+        ) : null}
+        {r.key === 'waivers' && r.drop ? (
+          <View style={styles.detail} testID="overview-drop">
+            <PlayerAvatarSlot player={ref(r.drop)} tier="row" nonInteractive="the row is the toggle" />
+            <AppText style={styles.detailText}>Drop</AppText>
+            <PlayerName name={r.drop.name} short style={styles.dropName} />
+          </View>
+        ) : null}
+        {r.details.map(renderDetail)}
+        {action ? <View style={styles.panelAction}>{action}</View> : null}
+        {body}
+      </View>
+    );
+  };
+  const alsoGroup =
+    also.length > 0 ? (
+      <View style={styles.also} testID="today-also">
+        <SectionHeading title="Also today" />
+        <View style={styles.alsoSurface}>
+          {also.map((row, i) => {
+            const r = byKey.get(row.key) as OverviewRow;
+            const open = openKey === row.key;
+            return (
+              <View key={row.key} style={i > 0 ? styles.alsoDivider : null} testID="today-also-row">
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: open }}
+                  accessibilityLabel={[row.title, row.sub, row.chip?.label].filter(Boolean).join('. ')}
+                  onPress={() => setOpenKey(open ? null : row.key)}
+                  style={styles.alsoRow}
+                  testID={`today-also-${row.key}-toggle`}
+                >
+                  <CategoryTile category={row.key} />
+                  {faces(row.players)}
+                  <View style={styles.leadText}>
+                    <View style={styles.alsoTitle} testID="today-also-title">
+                      {row.parts.map((part, j) =>
+                        'player' in part ? <PlayerName key={j} name={part.player} short style={styles.alsoTitleText} /> : <AppText key={j} style={styles.alsoTitleText}>{part.text.trim()}</AppText>,
+                      )}
+                    </View>
+                    {row.sub ? <AppText style={styles.caption}>{row.sub}</AppText> : null}
+                  </View>
+                  {row.chip ? alsoChip(row.chip) : null}
+                  <Icon name={open ? 'chevron-down' : 'chevron-right'} size="md" color={colors.textTertiary} />
+                </PressableScale>
+                <Collapse open={open}>{open ? alsoPanel(r) : null}</Collapse>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    ) : null;
+
   const { overflow } = overview;
   const anyAct = overview.rows.some((r) => r.state === 'act');
   const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== 'act'));
   return (
     <View style={styles.block} testID="today-overview">
-      <SectionHeading
-        title="This week"
-        info={
-          <InfoMark
-            label="Your week at a glance"
-            beginnerOnly
-            glossary={['playoffs']}
-            lines={[copy.help('dashboardGamePlan'), anyAct ? null : copy.help('dashboardNothingUrgent')]}
-          />
-        }
-      />
+      {alsoGroup}
+      {also.length > 0 ? null : (
+        <SectionHeading
+          title="This week"
+          info={
+            <InfoMark
+              label="Your week at a glance"
+              beginnerOnly
+              glossary={['playoffs']}
+              lines={[copy.help('dashboardGamePlan'), anyAct ? null : copy.help('dashboardNothingUrgent')]}
+            />
+          }
+        />
+      )}
       <View style={styles.grid} testID="overview-rows">
         {tiles}
       </View>
@@ -430,13 +525,16 @@ export default function TodayOverview({
           {quietReasonText}
         </AppText>
       ) : null}
-      <PressableScale accessibilityRole="link" onPress={() => onNavigate('GmPlan', { leagueId, leagueName })} hitSlop={LINK_HIT_SLOP} style={styles.seeAll} testID="overview-see-all">
-        {overflow.count > 0 && overflow.lead ? (
-          <AppText style={styles.lead} numberOfLines={1}>
-            {overflow.lead}
-          </AppText>
-        ) : null}
-        <AppText style={styles.link}>{overflow.count > 0 ? `See all (${overflow.count}) ` : 'Full GM Plan '}<Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
+      <PressableScale accessibilityRole="link" accessibilityLabel={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : 'Open the full GM Plan'} onPress={() => onNavigate('GmPlan', { leagueId, leagueName })} hitSlop={LINK_HIT_SLOP} style={styles.seeAll} testID="overview-see-all">
+        <View style={styles.leadText}>
+          <AppText style={styles.link}>{overflow.count > 0 ? `${overflow.count} more in GM Plan` : 'Full GM Plan'}</AppText>
+          {overflow.count > 0 && overflow.lead ? (
+            <AppText style={styles.lead} testID="overview-overflow-lead">
+              {overflow.lead}
+            </AppText>
+          ) : null}
+        </View>
+        <Icon name="chevron-right" size="md" color={colors.accent} />
       </PressableScale>
       {proUpsell ? (
         <PressableScale
@@ -493,9 +591,16 @@ function createStyles(colors: ThemeColors) {
     swapLine: { fontSize: FS.body, fontWeight: '800', lineHeight: 20, color: colors.textPrimary },
     newsHeadline: { minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     seeAll: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    also: { gap: spacing.sm },
+    alsoSurface: { overflow: 'hidden', borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, backgroundColor: colors.glass },
+    alsoDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    alsoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+    alsoTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 4 },
+    alsoTitleText: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    alsoPanel: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
     quietReason: { fontSize: FS.bodySm, color: colors.textTertiary },
-    lead: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },
-    link: { color: colors.accent, fontWeight: '700', fontSize: FS.bodySm },
+    lead: { color: colors.textSecondary, fontSize: FS.bodySm },
+    link: { color: colors.accent, fontWeight: '700', fontSize: FS.body },
     upsell: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.premium, backgroundColor: colors.surface },
     upsellText: { color: colors.textPrimary, fontWeight: '700', flexShrink: 1 },
     upsellCta: { color: colors.premium, fontWeight: '700' },

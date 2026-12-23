@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { SkeletonBentoGrid, SkeletonTodayHero } from "@/components/Skeleton";
@@ -218,5 +218,63 @@ describe("Today quiet reason", () => {
     const decision = { title: "Add", summary: "Backup to an injured starter", players: [{ id: "w1", name: "Tanner McKee", position: "QB", team: "PHI", tier: null, injuryStatus: null, note: null, stat: null }], drop: null };
     render(<TodayOverview overview={buildTodayOverview(input({ waiver: { decision, bid: "Bid $4" } }))} {...props} quietReason="Nothing needs you before kickoff." />);
     expect(screen.queryByTestId("overview-quiet-reason")).toBeNull();
+  });
+});
+
+describe("Today phone: Also today rows", () => {
+  const adder = { id: "w1", name: "Jo Add", position: "WR", team: "KC", tier: null, injuryStatus: null, note: null, stat: null };
+  const dropper = { id: "d1", name: "Dan Drop", position: "RB", team: "DAL", tier: null, injuryStatus: null, note: null, stat: null };
+  const trade = { title: "Get a QB", send: [{ id: "a", name: "R. Walsh", position: "WR", team: null, tier: null, isPick: false }], receive: [{ id: "q1", name: "C. Murray", position: "QB", team: "AZ", tier: null, isPick: false }], gain: 450, partner: "Team Iron" };
+  const busy = () => buildTodayOverview(input({ waiver: { decision: { title: "Add Jo Add", summary: "Backup to an injured starter", players: [adder], drop: dropper }, bid: "Bid $4\u2013$7" }, trade: { idea: trade, ideasLoading: false, tradeWindow: { trade_deadline_week: 12, current_week: 8, trade_deadline_passed: false } } }));
+
+  it("lists the waiver add (money-green bid chip) and the trade (value chip) as rows in ONE glass surface, and folds their tiles on phones", () => {
+    render(<TodayOverview overview={busy()} {...props} />);
+    const group = screen.getByTestId("today-also");
+    expect(group.className).toContain("lg:hidden");
+    const rows = within(group).getAllByTestId("today-also-row");
+    expect(rows.map((r) => r.getAttribute("data-also-key"))).toEqual(["waivers", "trades"]);
+    expect(rows[0]).toHaveTextContent("Add J. Add");
+    const bid = within(rows[0]).getByTestId("today-also-chip");
+    expect(bid).toHaveTextContent("Bid $4\u2013$7");
+    expect(bid.outerHTML).toContain("var(--color-money)");
+    expect(within(rows[1]).getByTestId("today-also-chip")).toHaveTextContent("450");
+    // The tiles stay in the DOM (desktop cockpit) but carry the phone-fold class; Playoffs and Next week stay on phones.
+    expect(screen.getByTestId("overview-waivers").className).toContain("today-phone-folded");
+    expect(screen.getByTestId("overview-trades").className).toContain("today-phone-folded");
+    expect(screen.getByTestId("overview-playoffs").className).not.toContain("today-phone-folded");
+    expect(screen.getByTestId("overview-nextWeek").className).not.toContain("today-phone-folded");
+  });
+
+  it("a tap opens the row's panel: the reason, the cut with its face, and the one action", () => {
+    render(<TodayOverview overview={busy()} {...props} />);
+    const toggle = screen.getByTestId("today-also-waivers-toggle");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    const panel = screen.getByTestId("today-also-waivers-panel");
+    expect(within(panel).getByTestId("overview-drop")).toHaveTextContent("D. Drop");
+    expect(within(panel).getByTestId("overview-primary")).toBeTruthy();
+  });
+
+  it("the hero's own action is not drawn again: a waiver hero drops the waiver row, no hero lists every act row", () => {
+    const { unmount } = render(<TodayOverview overview={busy()} {...props} heroKind="waiver" />);
+    expect(within(screen.getByTestId("today-also")).getAllByTestId("today-also-row").map((r) => r.getAttribute("data-also-key"))).toEqual(["trades"]);
+    unmount();
+    render(<TodayOverview overview={buildTodayOverview(input())} {...props} />);
+    expect(screen.queryByTestId("today-also")).toBeNull();
+    expect(screen.getByTestId("overview-waivers").className).not.toContain("today-phone-folded");
+  });
+
+  it("the loading skeleton holds the Also today group's place and folds the same tiles", () => {
+    render(<TodayOverview overview={buildTodayOverview(input())} {...props} pending />);
+    expect(screen.getByTestId("skeleton-also-today").className).toContain("lg:hidden");
+    expect(screen.getByTestId("skeleton-tile-waivers").className).toContain("today-phone-folded");
+    expect(screen.getByTestId("skeleton-tile-playoffs").className).not.toContain("today-phone-folded");
+  });
+
+  it("the status chips and arrows are shared icons, not typed glyphs", () => {
+    render(<TodayOverview overview={busy()} {...props} />);
+    const text = document.body.textContent ?? "";
+    for (const g of ["\u2713", "\u25BC", "\u2192", "\u21C4", "\u203A"]) expect(text).not.toContain(g);
   });
 });

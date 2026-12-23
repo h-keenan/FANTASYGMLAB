@@ -42,10 +42,11 @@ import TradeDeadlineCard from '../components/TradeDeadlineCard';
 import { DismissibleModule, TodayRestoreLine } from '../components/DismissibleModule';
 import TodayMatchupCard from '../components/TodayMatchupCard';
 import TodayPriorityCard from '../components/TodayPriorityCard';
-import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionRoute, handledRows } from '../components/TodayDoFirst';
+import { buildDoThisFirst } from '../lib/todayFirst';
+import { TodayAllClear, TodayDoFirstCard, decisionRoute, handledRows } from '../components/TodayDoFirst';
 import { nextLockAtMs } from '../lib/lineupLock';
 import { LargeTitle } from '../components/TitleKit';
-import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from '../lib/todayHeroView';
+import { TODAY_COPY } from '../lib/todayHeroView';
 import TodayOverview from '../components/TodayOverview';
 import { useRosterAlerts } from '../lib/useRosterAlerts';
 import { boardTile } from '../lib/waiverBoard';
@@ -524,7 +525,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const ideas = tradeItems.map(todayTradeIdea);
   const idea = bestTradeIdea(ideas);
   const bestMove = todayMatchupMove(queue.all.find((d) => d.kind === 'lineup')?.swaps);
-  const priority = matchupQuery.isPending ? null : todayPriorityFromSwap(bestMove?.swap);
   const watchItems = [...grouped.watch, ...grouped.opportunity];
   // The six-row "This week" overview (lib/todayOverview.ts): always the same rows; nothing is estimated here.
   const lineupDecision = queue.all.find((d) => d.kind === 'lineup');
@@ -547,8 +547,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
   });
   // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
   // "Do this first": the top-ranked decision (lib/decisionQueue.ts), once the matchup read has settled.
-  const heroDecision = matchupQuery.isPending ? null : queue.next;
-  const heroIsLineup = heroDecision?.kind === 'lineup';
+  const first = matchupQuery.isPending ? null : buildDoThisFirst(queue, overview);
+  const heroDecision = first?.decision ?? null;
   const beginnerItems = matchupQuery.isPending ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   return (
@@ -579,26 +579,26 @@ export default function DashboardScreen({ route, navigation }: Props) {
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
       ) : null}
 
-      {/* The best lineup swap is Today's hero (photos, one big number, Set lineup); the matchup card below drops its own move line. */}
-      {/* "Do this first": the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
-      {heroIsLineup && priority && bestMove ? (
+      {/* "Do this first" (lib/todayFirst.ts): the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
+      {first?.lineup ? (
         <View style={styles.heroGap}>
           <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayPriorityCard
-            view={priority}
+            view={first.lineup.view}
             kicker={`${TODAY_COPY.doThisFirst} · Lineup`}
-            onPress={() => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
+            note={first.note}
+            onPress={() => navigate('Matchup', first.lineup && first.lineup.swap.out?.id && first.lineup.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: first.lineup.swap.out.id, in: first.lineup.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
           />
           </DismissibleModule>
         </View>
-      ) : heroDecision ? (
+      ) : first ? (
         <View style={styles.heroGap}>
           <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayDoFirstCard
-            decision={heroDecision}
-            bidLine={heroDecision.kind === 'waiver' ? overview.rows.find((r) => r.key === 'waivers')?.chip : null}
+            decision={first.decision}
+            bidLine={first.bidLine}
             onPress={() => {
-              const r = decisionRoute(heroDecision, leagueId, leagueName);
+              const r = decisionRoute(first.decision, leagueId, leagueName);
               navigate(r.name, r.params);
             }}
           />
@@ -612,23 +612,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
       ) : matchupLine ? (
         <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
         <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
-        </DismissibleModule>
-      ) : null}
-
-      {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (
-        <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
-          <TodayAlsoSection
-            decisions={queue.all.filter((d) => d !== heroDecision)}
-            onOpen={(d) => {
-              const r = decisionRoute(d, leagueId, leagueName);
-              navigate(r.name, r.params);
-            }}
-          />
-        </DismissibleModule>
-      ) : null}
-      {heroDecision && handledRows(overview.rows).length > 0 ? (
-        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
-          <TodayAllClear rows={overview.rows} />
         </DismissibleModule>
       ) : null}
 
@@ -662,6 +645,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           proUpsell={queue.proUpsell}
           entitlement={entitlement}
           quietReason={dashboardData?.quiet_reason}
+          heroKind={first?.kind ?? null}
           forceNewsOpen={focusAlerts}
           newsBody={
             hasNewsFeed ? (
@@ -685,6 +669,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
           }
         />
       </View>
+
+      {/* Everything already handled, folded into one collapsed group under the overview. */}
+      {heroDecision && handledRows(overview.rows).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
+          <TodayAllClear rows={overview.rows} />
+        </DismissibleModule>
+      ) : null}
 
       {/* First-run trial offer, after the person has seen their own Today
           briefing (paywall after connect). Dismissible; nothing is gated. */}

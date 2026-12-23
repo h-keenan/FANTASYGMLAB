@@ -8,9 +8,9 @@ import { TODAY_COPY, type TodayPriorityView } from "@/lib/todayHeroView";
  * Today's one hero (twin of mobile/src/components/TodayPriorityCard.tsx): the top priority as one sentence, the two
  * player photos (in, then out), one big green number and one primary button. Everything else on Today sits below it, quieter.
  */
-export function TodayPriorityCard({ view, href, kicker = TODAY_COPY.topPriority }: { view: TodayPriorityView; href: string; kicker?: string }) {
+export function TodayPriorityCard({ view, href, kicker = TODAY_COPY.topPriority, note }: { view: TodayPriorityView; href: string; kicker?: string; /** One quiet line under the title ("2 lineup issues"). */ note?: string | null }) {
   return (
-    <HeroCard kicker={kicker} title={view.title} primaryLabel={TODAY_COPY.setLineup} primaryHref={href} testId="today-priority">
+    <HeroCard kicker={kicker} title={view.title} subtitle={note ?? undefined} primaryLabel={TODAY_COPY.setLineup} primaryHref={href} testId="today-priority">
       <div className="flex items-center gap-3">
         <div className="flex items-center">
           {view.players.map((player, index) => (

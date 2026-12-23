@@ -6460,3 +6460,9 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   width: 100%;
   height: auto;
 }
+
+/* Today, phones and tablets (below 1024): a row with something to do lives in the "Do this first" hero or the "Also today" group, so its
+   bento tile (and open panel) steps aside. From 1024 the Top-moves rail and the cockpit tiles are unchanged. */
+@media (max-width: 1023.98px) {
+  .today-shell .today-phone-folded { display: none !important; }
+}

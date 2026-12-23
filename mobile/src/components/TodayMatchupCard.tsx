@@ -83,6 +83,7 @@ export default function TodayMatchupCard({
             <AppText style={styles.caption}>{ring.beforeKickoff ? 'Games have not started' : 'Score not available yet'}</AppText>
           )}
           {ring.winLabel ? <ToneBadge label={ring.winLabel} color={tone} /> : <AppText style={styles.caption}>Win chance not modeled</AppText>}
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
         </Pressable>
         {team(line.opponentName, line.opponentName, line.opponentAvatar, line.opponentRecord, matchup?.opponent, false)}
       </View>

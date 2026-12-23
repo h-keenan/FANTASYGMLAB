@@ -98,6 +98,7 @@ export function Tile({
   summary,
   category,
   info,
+  className = "",
 }: {
   kicker: string;
   state?: OverviewState;
@@ -121,6 +122,8 @@ export function Tile({
   category?: CategoryKey;
   /** The tile's beginner-only "?" (InfoMark), inline right after the kicker. */
   info?: ReactNode;
+  /** Extra classes on the tile (the phone folds a tile into the hero or an Also today row with one of these). */
+  className?: string;
 }) {
   const mode: BentoMode = loading ? "loading" : quiet ? "quiet" : "full";
   const wideQuiet = mode === "quiet" && span === 2;
@@ -142,7 +145,7 @@ export function Tile({
   if (wideQuiet) {
     // One compact line: icon, kicker, the status, the dot.
     return (
-      <div {...shell} className="glass-surface relative flex min-w-0 flex-col justify-center px-3.5 py-2" style={{ gridColumn: "1 / -1", minHeight, ...style }}>
+      <div {...shell} className={`glass-surface relative flex min-w-0 flex-col justify-center px-3.5 py-2 ${className}`} style={{ gridColumn: "1 / -1", minHeight, ...style }}>
         {toggle}
         <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center gap-2 leading-none`}>
           {category ? null : <QuietIcon state={state} />}
@@ -159,7 +162,7 @@ export function Tile({
     );
   }
   return (
-    <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className="glass-surface relative flex min-w-0 flex-col gap-2 p-3.5" style={{ gridColumn: span === 2 ? "1 / -1" : undefined, minHeight, ...style }}>
+    <div {...shell} data-press={onToggle && !loading ? "card" : undefined} className={`glass-surface relative flex min-w-0 flex-col gap-2 p-3.5 ${className}`} style={{ gridColumn: span === 2 ? "1 / -1" : undefined, minHeight, ...style }}>
       {toggle}
       <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center justify-between gap-2 leading-none`}>
         {kickerEl}

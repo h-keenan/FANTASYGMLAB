@@ -1156,6 +1156,13 @@ app twin); the model's order stays Lineup, Waiver adds, Trades, News, Next week,
 as OUT face -> IN face, names, "+1.5 pts", Fix on one row; several issues add "2 to fix" + "see all"; fine = "6/6 starters active", Set, a
 face stack), wide **Waiver add**, wide **Trade**, **Playoffs + Next week** (halves), wide **News** (face, 1-2 line headline, age). Desktop
 >= 1280 (12 columns, waiver and trade live in the rail): two full 6+6 rows, lineup + news then playoffs + next week (`desktopSystemCss.test.ts`). Web `components/TodayOverview.tsx` + `components/TodayMatchupCard.tsx`, app twins of the same names.
+- **Phone structure (2026-12-22, owner-approved "Do this first")**: below 1024 (and in the app) Today reads: the ranked **Do this first** hero
+  (`lib/todayFirst.ts` `buildDoThisFirst`, `queue.all[0]`, one primary button), the matchup card, then **Also today**: the overview rows with
+  something to do (`alsoToday`: waiver add with a money-green Bid chip, trade with a value Delta chip, news, and the lineup row only when more
+  swaps sit behind the hero) as short rows in ONE grouped glass surface (category tile, faces, one-line title with `PlayerName`, chip, chevron;
+  a tap opens the row's panel), then **Playoffs + Next week** halves, "N more in GM Plan", All clear. The folded tiles (lineup / waivers / trades /
+  news with something to do) are hidden below 1024 (`.today-phone-folded`) and not drawn in the app; handled rows keep their quiet tiles. The
+  desktop cockpit and Top-moves rail are unchanged. `todayFirst.ts` is an IDENTICAL web / app twin; nothing is estimated.
 - **Hero** (`TodayMatchupCard`): "WK 12 · LIVE", both teams (shared `TeamNameLink` avatar + name + record, taps open the team sheet),
   the two big scores, a "13% to win" chip, a thin win bar and the one "Best move" line (muted "No better lineup move right now" when
   there is none). The trailing / leading chip and the win chip are amber / green / cyan, **never red** (`todayMatchupRing` maps the sim
