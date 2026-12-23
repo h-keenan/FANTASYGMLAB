@@ -66,6 +66,8 @@ import {
   type TeamSnapshot,
 } from '../lib/api';
 import { loadDashboard } from '../lib/dashboardLoad';
+import { useAfterFullDashboard } from '../lib/useAfterFullDashboard';
+import { todayQueryGates } from '../lib/todayQueryGates';
 import type { SignalPlayer } from '../lib/portfolioSignals';
 import { categoryMeta } from '../lib/dashboardItemPresentation';
 import MetricCard from '../components/MetricCard';
@@ -227,16 +229,28 @@ export default function DashboardScreen({ route, navigation }: Props) {
     queryFn: () => loadDashboard(queryClient, api.getLeagueDashboard, leagueId),
     enabled: !isRestoring,
   });
-  // Everything else Today reads waits for the first paint (cached or first pass) so the one request that gates the screen
-  // never shares the server with the rest; each fills in below as it lands. Web twin: app/dashboard/[leagueId]/page.tsx.
+  // The hero's reads (team rankings, matchup) leave with the dashboard at mount, like web's page effect: they are above the fold
+  // and usually warm, so they no longer wait a round trip for the first pass. Everything BELOW the fold (season sim, guillotine,
+  // recap, waivers, roster alerts) waits for the FULL dashboard pass to settle (success or error), or 8 s after the first paint,
+  // so those reads never compete with the heavy full pass for the server (lib/afterFullDashboard.ts). Web twin:
+  // app/dashboard/[leagueId]/page.tsx (same hook, same gate).
   const firstPaintDone = dashboardQuery.data !== undefined || dashboardQuery.isError;
+  const fullPassSettled = !isRestoring && dashboardQuery.fetchStatus === 'idle';
+  const { open: belowFoldOpen, arm: armBelowFold, settle: settleBelowFold } = useAfterFullDashboard(leagueId);
+  const gates = todayQueryGates(isRestoring, belowFoldOpen);
+  useEffect(() => {
+    if (firstPaintDone && !fullPassSettled) armBelowFold();
+  }, [firstPaintDone, fullPassSettled, armBelowFold]);
+  useEffect(() => {
+    if (fullPassSettled) settleBelowFold();
+  }, [fullPassSettled, settleBelowFold]);
   // League Pulse's source data — previously fetched fresh on every focus
   // with no cache at all, so this section always showed blank/absent until
   // the request resolved. Now benefits from the same cache-first treatment.
   const teamRankingsQuery = useQuery({
     queryKey: queryKeys.teamRankings(leagueId),
     queryFn: () => api.getLeagueTeamRankings(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.hero,
   });
   // Weekly Matchup card — same gap as team rankings; also reused verbatim by
   // MatchupScreen (see that screen's own useQuery), so the two screens now
@@ -245,29 +259,27 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const matchupQuery = useQuery({
     queryKey: queryKeys.matchup(leagueId),
     queryFn: () => api.getLeagueMatchup(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.hero,
   });
   // The season simulation (playoff odds) feeds the snapshot strip.
   const simQuery = useQuery({
     queryKey: queryKeys.seasonSim(leagueId),
     queryFn: () => api.getGamesSeasonSim(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.belowFold,
   });
   const guillotineQuery = useQuery({
     queryKey: queryKeys.guillotine(leagueId),
     queryFn: () => api.getLeagueGuillotine(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.belowFold,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
   // Backs the "new recap ready" module below — same ready/incomplete gate
   // AlertsScreen's own recap-ready card already uses.
-  // Below-the-fold reads (recap, waivers) wait for the Dashboard's first
-  // paint (cached or first pass) so they never compete with it for the
-  // server; web-next does the same with its season-simulation read.
+  // Below-the-fold reads (recap, waivers) wait for the same gate as the rest.
   const recapQuery = useQuery({
     queryKey: queryKeys.recap(leagueId),
     queryFn: () => api.getLeagueRecap(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.belowFold,
   });
 
   // The waivers read behind Today's "Waiver adds" row: the cut for the lead add (the add -> drop pair), the steal and the Waiver
@@ -277,11 +289,11 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const waiversQuery = useQuery({
     queryKey: queryKeys.waivers(leagueId),
     queryFn: () => api.getLeagueWaivers(leagueId),
-    enabled: !isRestoring && firstPaintDone,
+    enabled: gates.belowFold,
   });
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
-  const rosterAlerts = useRosterAlerts(leagueId, { enabled: firstPaintDone });
+  const rosterAlerts = useRosterAlerts(leagueId, { enabled: belowFoldOpen });
 
   const dashboardData = dashboardQuery.data;
   // The shared OfflineBanner's "Last updated X ago" reads this stamp: when the Today on screen was last current.

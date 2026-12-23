@@ -9,6 +9,7 @@ import { KeyedByLens, useValuationLens } from "@/context/ValuationLensContext";
 import type { TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { api, type DashboardResponse, type LeagueTeamRankingsResponse } from "@/lib/api";
 import { useSiblingTabPrefetch } from "@/lib/useSiblingTabPrefetch";
+import { useAfterFullDashboard } from "@/lib/useAfterFullDashboard";
 import { DashboardContent } from "@/components/DashboardContent";
 import { ErrorState } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -68,7 +69,10 @@ function DashboardPageBody() {
     /* eslint-enable react-hooks/set-state-in-effect */
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leagueId, lens]);
-  useSiblingTabPrefetch(leagueId, lens, "dashboard", lensReady && data !== null);
+  // One gate for everything below the fold (guillotine, waivers, alerts, season odds, sibling-tab prefetch): closed until the
+  // FULL dashboard pass has settled (success or error), or 8 s after the first pass painted. See lib/afterFullDashboard.ts.
+  const { open: belowFoldOpen, arm: armBelowFold, settle: settleBelowFold } = useAfterFullDashboard(`${leagueId}|${lens}`);
+  useSiblingTabPrefetch(leagueId, lens, "dashboard", lensReady && data !== null && belowFoldOpen);
   // League Pulse's source, started in the same tick as the Dashboard request
   // (it used to start only after the Dashboard rendered, a full round trip
   // later). Handed down as a promise so the tile renders whenever it lands.
@@ -141,6 +145,9 @@ function DashboardPageBody() {
             writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
             setTodayShownAt(Date.now());
           }
+        })
+        .finally(() => {
+          if (!cancelled) settleBelowFold();
         });
     api
       .getDashboard(leagueId, lens, { deferTradeIdeas: true })
@@ -154,6 +161,7 @@ function DashboardPageBody() {
           setRefreshFailed(false);
           writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
             setTodayShownAt(Date.now());
+          settleBelowFold();
           return;
         }
         // Always paint the first pass: the trade rows keep their reserved
@@ -170,6 +178,8 @@ function DashboardPageBody() {
         // The first pass is stored too (trade tile pending); the full read below replaces it when it lands.
         writeTodaySnapshot(userId, leagueId, lens, { dashboard: result });
             setTodayShownAt(Date.now());
+        // The full pass starts now; the below-the-fold reads wait for it (or the safety timeout).
+        armBelowFold();
         return loadFull().catch((err) => {
           // Keep an already-painted first pass if the follow-up fails.
           if (!cancelled && !painted) setError(err instanceof Error ? err.message : "Could not load Today.");
@@ -177,6 +187,7 @@ function DashboardPageBody() {
       })
       .catch((err) => {
         if (cancelled) return;
+        settleBelowFold();
         // A last-known Today stays up when the server just could not be reached (offline, timeout, 5xx); any other answer
         // (league gone, access ended) is the truth, so the stored copy is dropped and the error shows.
         const unreachable = err instanceof ApiError && (err.status === 0 || err.status >= 500);
@@ -194,7 +205,7 @@ function DashboardPageBody() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken]);
+  }, [authLoading, signedIn, userId, leagueId, lens, router, retryToken, armBelowFold, settleBelowFold]);
 
   if (authLoading && !data) {
     return <LoadingScreen label="Today" layout="dashboard" />;
@@ -240,6 +251,7 @@ function DashboardPageBody() {
         prefetch={prefetch ?? undefined}
         lastKnown={lastKnown ?? undefined}
         lens={lens}
+        belowFoldOpen={belowFoldOpen}
         userId={session?.user?.id}
         accountCreatedAt={session?.user?.created_at}
       />

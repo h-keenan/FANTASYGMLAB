@@ -27,12 +27,13 @@ vi.mock("@/lib/api", async () => {
 
 // The page's job here is fetching; render a marker that shows what it handed down.
 vi.mock("@/components/DashboardContent", () => ({
-  DashboardContent: ({ teamRankings, lastKnown, data }: { teamRankings?: Promise<unknown>; lastKnown?: unknown; data?: { marker?: string } }) => (
+  DashboardContent: ({ teamRankings, lastKnown, data, belowFoldOpen }: { teamRankings?: Promise<unknown>; lastKnown?: unknown; data?: { marker?: string }; belowFoldOpen?: boolean }) => (
     <div
       data-testid="dashboard-content"
       data-has-rankings={String(Boolean(teamRankings))}
       data-last-known={String(Boolean(lastKnown))}
       data-marker={data?.marker ?? ""}
+      data-below-fold={String(belowFoldOpen)}
     />
   ),
 }));
@@ -129,6 +130,42 @@ describe("DashboardPage fetch order", () => {
     await act(async () => full.resolve(dashboard));
     expect(screen.getByTestId("dashboard-content")).toBeInTheDocument();
   });
+});
+
+describe("DashboardPage below-the-fold gate", () => {
+  const firstPass = { ...dashboard, quiet: false, items: [{}], trade_ideas_deferred: true } as unknown as DashboardResponse;
+
+  it("stays closed while the full pass runs, opens when it lands", async () => {
+    mockLeagueType(2);
+    const full = deferred<DashboardResponse>();
+    vi.mocked(api.getDashboard).mockResolvedValueOnce(firstPass).mockReturnValueOnce(full.promise);
+    vi.mocked(api.getTeamRankings).mockResolvedValue(rankings);
+    renderWithLens(<DashboardPage />);
+    const content = await screen.findByTestId("dashboard-content");
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalledTimes(2));
+    expect(content).toHaveAttribute("data-below-fold", "false");
+    await act(async () => full.resolve(dashboard));
+    expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-below-fold", "true");
+  });
+
+  it("opens when the full pass fails (the first pass stays painted)", async () => {
+    mockLeagueType(2);
+    vi.mocked(api.getDashboard).mockResolvedValueOnce(firstPass).mockRejectedValueOnce(new Error("boom"));
+    vi.mocked(api.getTeamRankings).mockResolvedValue(rankings);
+    renderWithLens(<DashboardPage />);
+    await waitFor(() => expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-below-fold", "true"));
+  });
+
+  it("opens after the 8 s safety timeout when the full pass stalls", async () => {
+    mockLeagueType(2);
+    vi.mocked(api.getDashboard).mockResolvedValueOnce(firstPass).mockReturnValueOnce(deferred<DashboardResponse>().promise);
+    vi.mocked(api.getTeamRankings).mockResolvedValue(rankings);
+    renderWithLens(<DashboardPage />);
+    await screen.findByTestId("dashboard-content");
+    await waitFor(() => expect(api.getDashboard).toHaveBeenCalledTimes(2));
+    expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-below-fold", "false");
+    await waitFor(() => expect(screen.getByTestId("dashboard-content")).toHaveAttribute("data-below-fold", "true"), { timeout: 9_500 });
+  }, 12_000);
 });
 
 describe("DashboardPage last-known Today (stale-while-revalidate across page loads)", () => {

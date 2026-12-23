@@ -10,16 +10,17 @@ import { waiverCutFor, waiverLeadId, type DecisionItem } from "@/lib/decisionQue
  * bid or priority line), the instant-add steal and the Waiver Board's best move. Read whenever Today is live, NOT only when the
  * dashboard queue names a lead add: with no Priority Add the board is the only place a best move can come from, and skipping
  * the read made the row say "No adds worth it" while the board (#2329) had one. `state` lets the row say "checking" or
- * "unavailable" instead of that false "no adds". Mobile twin: the waivers query in DashboardScreen.
+ * "unavailable" instead of that false "no adds". `startRead` is the below-the-fold gate (lib/useAfterFullDashboard.ts): until it opens
+ * the read has not left and `state` stays "pending". Mobile twin: the waivers query in DashboardScreen.
  */
 export type WaiverReadState = "pending" | "ready" | "unavailable";
 
-export function useWaiverCut(leagueId: string, lens: string, enabled: boolean, items: ReadonlyArray<DecisionItem>) {
+export function useWaiverCut(leagueId: string, lens: string, enabled: boolean, items: ReadonlyArray<DecisionItem>, startRead: boolean = true) {
   const addId = enabled ? waiverLeadId(items) : null;
   const key = `${leagueId}|${lens}`;
   const [loaded, setLoaded] = useState<{ key: string; waivers: WaiversResponse | null } | null>(null);
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !startRead) return;
     let cancelled = false;
     api
       .getLeagueWaivers(leagueId, lens, 25)
@@ -32,7 +33,7 @@ export function useWaiverCut(leagueId: string, lens: string, enabled: boolean, i
     return () => {
       cancelled = true;
     };
-  }, [enabled, leagueId, lens, key]);
+  }, [enabled, startRead, leagueId, lens, key]);
   const settled = enabled && loaded?.key === key ? loaded : null;
   const waivers = settled?.waivers ?? null;
   const state: WaiverReadState = !enabled ? "ready" : !settled ? "pending" : waivers ? "ready" : "unavailable";
