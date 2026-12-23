@@ -88,6 +88,7 @@ import { swipeLockProps } from '../components/swipeLock';
 import { RowEnter } from '../components/Enter';
 import { formatMoney } from '../lib/money';
 import TextWithArrow from '../components/TextWithArrow';
+import { reportFooterScroll } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Waivers'>;
 
@@ -582,8 +583,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
           ref={listRef}
           onScroll={(e: NativeSyntheticEvent<NativeScrollEvent>) => {
             scrollY.current = e.nativeEvent.contentOffset.y;
+            reportFooterScroll(e);
           }}
-          scrollEventThrottle={32}
+          scrollEventThrottle={16}
           onScrollToIndexFailed={(info) => {
             listRef.current?.scrollToOffset({
               offset: info.averageItemLength * info.index,

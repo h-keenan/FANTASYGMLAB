@@ -83,6 +83,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { pickCompactLabel, pickProjectionLine } from '../lib/tradeIdeaPick';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Prop-driven now (TradesScreen owns the single `Trades` route and hosts
 // this screen as one of its tabs) — leagueId/leagueName/navigation arrive as
@@ -765,7 +766,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
     return (
       <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <GridBackground />
-        <ScrollView
+        <ScrollView {...FOOTER_SCROLL}
           style={styles.container}
           contentContainerStyle={[styles.resultsList, { paddingBottom: orbClearance }]}
           keyboardShouldPersistTaps="handled"
@@ -807,7 +808,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.resultsList, { paddingBottom: !quickMode && canAnalyze ? spacing.lg : orbClearance }]}
         keyboardShouldPersistTaps="handled"

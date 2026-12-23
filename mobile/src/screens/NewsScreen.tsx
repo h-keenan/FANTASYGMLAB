@@ -38,6 +38,7 @@ import SegmentedControl from '../components/SegmentedControl';
 import { LargeTitle } from '../components/TitleKit';
 import ErrorState from '../components/ErrorState';
 import { RowEnter } from '../components/Enter';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 // Semantic mapping matches the Today alerts section exactly: amber = injury/risk (never red), cyan =
 // transaction/GM intelligence, green = role upside, gray = everything else. Per Magna Carta §3 an
@@ -325,7 +326,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
       {error ? <ErrorState compact title="Couldn't load news" message={error} onRetry={() => void load()} /> : null}
 
       {playerId ? (
-        <SectionList
+        <SectionList {...FOOTER_SCROLL}
           sections={sections}
           keyExtractor={(group, index) => `${group.eventType ?? 'other'}-${group.items[0]?.link ?? group.items[0]?.title ?? index}`}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
@@ -392,7 +393,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
           }}
         />
       ) : (
-        <ScrollView
+        <ScrollView {...FOOTER_SCROLL}
           contentContainerStyle={[styles.listContent, { paddingBottom: orbClearance }]}
           refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}
         >

@@ -31,6 +31,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { radii, scrim, spacing, typography, type ThemeColors } from '../theme';
 import Input from '../components/Input';
 import Toggle from '../components/Toggle';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 /**
  * Hidden design-system reference (mobile counterpart of web-next's /design).
@@ -93,7 +94,7 @@ export default function DesignScreen() {
   return (
     <>
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
       >

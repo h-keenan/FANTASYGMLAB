@@ -53,6 +53,7 @@ import type { RootStackParamList } from '../navigation/RootNavigator';
 import { PAGE_TOP_GAP, radii, spacing, type ThemeColors, FS } from '../theme';
 import GlassCard from '../components/GlassCard';
 import { TERMS } from '../lib/terms';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Games'>;
 type Tab = 'sim' | 'pickem';
@@ -81,7 +82,7 @@ export default function GamesScreen({ route, navigation }: Props) {
   return (
     <View style={[styles.root, { paddingTop: headerHeight }]}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingBottom: orbClearance }]}>
         <PageFamilyTabs family="league" active="games" leagueId={leagueId} leagueName={leagueName} padded={false} />
         <PageControlRow testID="games-controls">
           <ViewTabs<string>

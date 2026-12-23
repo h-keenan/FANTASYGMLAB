@@ -76,6 +76,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import ErrorState from '../components/ErrorState';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Players'>;
 type PlayersTab = 'players' | 'prospects';
@@ -482,7 +483,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
       <GridBackground />
       <PageFamilyTabs family="team" active="players" leagueId={leagueId} leagueName={leagueName} />
       {tab === 'prospects' ? (
-        <ScrollView contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
+        <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.prospectsContent, { paddingBottom: orbClearance }]}>
           <CollegeScoutingPanel leading={viewSelect} lens={scoutingLens} />
         </ScrollView>
       ) : (
@@ -515,7 +516,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
         <SkeletonList label="players" count={7} />
       ) : (
         <ReSettle changeKey={`${activeSortOption.key}:${sortMode}:${sortedPlayers.slice(0, 24).map((p) => p.player_id).join(',')}`}>
-        <FlatList
+        <FlatList {...FOOTER_SCROLL}
           // Forces a clean remount on toggle — RN's FlatList explicitly does
           // not support changing `numColumns` on the fly (its own invariant
           // warning says to change `key` instead), since the internal row

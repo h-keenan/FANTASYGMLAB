@@ -44,6 +44,7 @@ import PremiumLock from '../components/PremiumLock';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { openInsight } from '../lib/insightNav';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'DraftCenter'>;
 
@@ -235,7 +236,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
         <View style={styles.scopeRow}>
           <SegmentedTabBar<DraftTab>
             options={[

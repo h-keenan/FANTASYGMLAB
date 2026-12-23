@@ -13,6 +13,7 @@ import methodologyContent from '../data/methodologyContent.json';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, typography, type ThemeColors } from '../theme';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 interface MethodologyContent {
   title: string;
@@ -32,7 +33,7 @@ export default function HowWeEvaluateScreen() {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.xl }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight + spacing.xl }]}>
         <AppText style={styles.kicker}>{CONTENT.kicker}</AppText>
         <AppText style={styles.note}>{CONTENT.note}</AppText>
         <ContentSections sections={CONTENT.sections} />

@@ -22,6 +22,7 @@ import { useOrbClearance } from '../lib/orbLayout';
 import { useScreenHeaderTitle } from '../lib/useScreenHeaderTitle';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GuessThePlayerLeaderboard'>;
 type Mode = 'stat_line' | 'name_match';
@@ -90,7 +91,7 @@ export default function GuessThePlayerLeaderboardScreen({ route, navigation }: P
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}>
         <SegmentedTabBar options={MODE_OPTIONS} active={mode} onChange={setMode} />
         <SectionHeading
           title={PAGE_TITLES.leagueLeaderboard}

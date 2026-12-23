@@ -20,6 +20,7 @@ import { useShowProTags } from '../lib/useShowProTags';
 import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import Icon from '../components/Icon';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Features'>;
 type IconName = React.ComponentProps<typeof IconCircle>['name'];
@@ -47,7 +48,7 @@ export default function FeaturesScreen({ navigation, route }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}>
+      <ScrollView {...FOOTER_SCROLL} style={styles.container} contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}>
         <AppText style={styles.subtitle}>
           {league ? `Tap anything to open it for ${league.leagueName}.` : 'Open a league from Home first. League tools open for the league you choose.'}
         </AppText>

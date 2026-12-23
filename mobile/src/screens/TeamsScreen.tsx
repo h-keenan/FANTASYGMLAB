@@ -46,6 +46,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { toneColor as sharedToneColor } from '../lib/verdictToneTheme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import ErrorState from '../components/ErrorState';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Teams'>;
 type TeamsNavigation = NativeStackNavigationProp<RootStackParamList>;
@@ -538,7 +539,7 @@ function RankingsPanel({
         />
       </View>
       <ReSettle changeKey={`${metric}:${teams.slice(0, 24).map((t) => t.rosterId).join(',')}`}>
-      <FlatList
+      <FlatList {...FOOTER_SCROLL}
         ListFooterComponent={
           <>
             <LeagueMore teams={teamRankingsQuery.data?.teams} leagueId={leagueId} leagueName={leagueName} onOpenRecap={() => navigation.navigate('News', { leagueId, leagueName, initialTab: 'league' })} />

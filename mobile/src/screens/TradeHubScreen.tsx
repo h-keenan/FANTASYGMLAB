@@ -63,6 +63,7 @@ import { setSeenTradeIdeaCount } from '../lib/tradeHubSeen';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { SheetModal, SheetScrollView, SwipeDismissCard } from '../components/SwipeDismissSheet';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 /**
  * Stand-in for a loading `TradeIdeaCard` — partner row (avatar + name/value
@@ -305,7 +306,7 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
   return (
     <View style={styles.root}>
       <GridBackground />
-      <FlatList
+      <FlatList {...FOOTER_SCROLL}
       style={styles.container}
       data={activeData}
       keyExtractor={(_, index) => String(index)}

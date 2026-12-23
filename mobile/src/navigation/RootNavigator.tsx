@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { DraftPickAsset, RankedPlayer } from '../lib/api';
 import HeaderBackdrop from '../components/HeaderBackdrop';
 import BrandMark from '../components/BrandMark';
+import AppFooter from '../components/AppFooter';
 import GmOrb from '../components/GmOrb';
 import TradeOutcomePrompt from '../components/TradeOutcomePrompt';
 import { pushTapQueue } from '../lib/pushNotifications';
@@ -324,10 +325,14 @@ export default function RootNavigator() {
   // duplicate of what the screen is teaching. Neither GmOrb nor
   // TradeOutcomePrompt is otherwise touched.
   const [currentRouteName, setCurrentRouteName] = useState<string | undefined>(undefined);
+  // Params too (never tracked): the app footer reads the league out of them to pick its tabs.
+  const [currentRouteParams, setCurrentRouteParams] = useState<object | undefined>(undefined);
   const lastTrackedRoute = useRef<string | undefined>(undefined);
   const updateCurrentRoute = () => {
-    const name = navigationRef.getCurrentRoute()?.name;
+    const current = navigationRef.getCurrentRoute();
+    const name = current?.name;
     setCurrentRouteName(name);
+    setCurrentRouteParams(current?.params as object | undefined);
     // Screen NAME only (never params, which carry league ids).
     // Redirect-only legacy routes are not real views; the destination is tracked.
     if (name && name !== lastTrackedRoute.current && !isLegacyRedirectRoute(name)) {
@@ -570,6 +575,8 @@ export default function RootNavigator() {
           />
         </AppStack.Navigator>
         {hideFloatingChrome ? null : <GmOrb />}
+        {/* The smart footer pill (the orb lives inside it on phones); it hides itself on the Sim, modals and tablets. */}
+        <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
         {hideFloatingChrome ? null : <TradeOutcomePrompt />}
         {hideFloatingChrome ? null : <GuessThePlayerPrompt />}
         {hideFloatingChrome ? null : <GuessThePlayerNameMatchPrompt />}

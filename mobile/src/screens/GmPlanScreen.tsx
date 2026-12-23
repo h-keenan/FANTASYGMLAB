@@ -79,6 +79,7 @@ import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { Collapse, PresenceList } from '../components/Presence';
 import { useLatestGate } from '../lib/useLatestGate';
 import Icon from '../components/Icon';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'GmPlan'>;
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
@@ -455,7 +456,7 @@ export default function GmPlanScreen({ route, navigation }: Props) {
     <View style={[styles.container, { paddingTop: headerHeight }]}>
       <GridBackground />
 
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: orbClearance }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => load(true)} />}
       >

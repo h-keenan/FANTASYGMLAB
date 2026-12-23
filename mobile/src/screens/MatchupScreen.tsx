@@ -91,6 +91,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Matchup'>;
 
@@ -270,7 +271,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
     return (
       <View style={styles.root}>
         <GridBackground />
-        <ScrollView
+        <ScrollView {...FOOTER_SCROLL}
           style={styles.container}
           contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
         >
@@ -354,7 +355,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
   return (
     <View style={styles.root}>
       <GridBackground />
-      <ScrollView
+      <ScrollView {...FOOTER_SCROLL}
         ref={scrollRef}
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}
