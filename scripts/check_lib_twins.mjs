@@ -39,6 +39,7 @@ export const IDENTICAL = [
   "leagueRankingsView.ts",
   "tradeHeroView.ts",
   "todayHeroView.ts",
+  "afterFullDashboard.ts",
   "newsFeedView.ts",
   "matchupView.ts",
   "myTeamView.ts",
@@ -211,6 +212,7 @@ export const IDENTICAL = [
 
 // Same code, differing only in comments / import specifiers / quote style.
 export const MIRRORED = [
+  "useAfterFullDashboard.ts",
   "offlineToday.ts", // Last updated age wording + shown-at stamp (mobile import needs the .ts extension)
   "plan.ts", // the one client Pro answer (planOf)
   "usePresence.ts",

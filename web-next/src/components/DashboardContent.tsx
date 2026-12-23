@@ -73,9 +73,13 @@ export function DashboardContent({
   accountCreatedAt,
   sample,
   lens = "Dynasty",
+  belowFoldOpen = true,
 }: {
   /** Valuation lens the page loaded the Dashboard with, reused for the hero's reads. */
   lens?: string;
+  /** The page's below-the-fold gate (lib/useAfterFullDashboard.ts): false until the full dashboard pass has settled, so the
+   * guillotine, waivers, alerts and season-odds reads never compete with it. Defaults to open for callers with no second pass. */
+  belowFoldOpen?: boolean;
   leagueId: string;
   leagueName: string;
   data: DashboardResponse;
@@ -96,7 +100,9 @@ export function DashboardContent({
   sample?: { onBlockedLink: () => void };
 }) {
   const snapshot = data.team_snapshot;
-  const { data: guillotine } = useGuillotineState(sample ? undefined : leagueId);
+  // Below-the-fold reads (this, waivers, alerts, season odds) start only once the page's full-pass gate is open.
+  const belowFold = !sample && belowFoldOpen;
+  const { data: guillotine } = useGuillotineState(belowFold ? leagueId : undefined);
   const query = `?name=${encodeURIComponent(leagueName)}`;
   const Shell: "div" | "main" = sample ? "div" : "main";
   const watchItems = data.items.filter((item) => item.category !== "top_priority");
@@ -109,9 +115,8 @@ export function DashboardContent({
   // it has something real the two slots hold Starter / Bench Strength), the
   // rest behind "More team stats".
   // The season simulation is the heaviest read on this page and only feeds one
-  // hero number, so it starts once the first pass has painted and the server
-  // is no longer busy with the trade-idea search.
-  const { sim } = useSeasonOdds(leagueId, !sample && !data.trade_ideas_deferred);
+  // hero number, so it starts with the other below-the-fold reads, once the full pass has settled.
+  const { sim } = useSeasonOdds(leagueId, belowFold);
   const teamStatus = useTeamStatusData(leagueId, lens, !sample, teamRankings, prefetch, lastKnown);
   const teams = teamStatus.rankings?.teams ?? null;
   // The Decision Queue (lib/decisionQueue.ts): ONE ranked, deduped list of what needs a decision (lineup swaps, waivers,
@@ -121,7 +126,7 @@ export function DashboardContent({
   const [sampleToday] = useState(() => (sample ? sampleTodayModel() : null));
   const settled = sample ? true : teamStatus.settled;
   const matchupLine = sampleToday ? sampleToday.line : buildTeamStatusMatchup(teamStatus.matchup);
-  const waiverRead = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items);
+  const waiverRead = useWaiverCut(leagueId, lens ?? "Dynasty", !sample, data.items, belowFold);
   const queue = buildDecisionQueue({
     now: new Date(),
     waiverCut: waiverRead.cut,
@@ -164,7 +169,7 @@ export function DashboardContent({
   const priority = settled ? todayPriorityFromSwap(shownMove?.swap) : null;
 
   // The roster-news feed: read once for the News row and its "all alerts" panel.
-  const alerts = useTodayAlerts(leagueId, userId ?? "", !sample);
+  const alerts = useTodayAlerts(leagueId, userId ?? "", belowFold);
   const notReady = data.reason ? notReadyReasonMessage(data.reason, { linkAccount: "Connect your Sleeper account to see what to do today.", emptyRoster: "Your roster doesn't have any players yet. This is expected if your draft is still in progress." }) || null : null;
   const lineupDecision = queue.all.find((d) => d.kind === "lineup");
   const waiverDecision = queue.all.find((d) => d.kind === "waiver") ?? null;
