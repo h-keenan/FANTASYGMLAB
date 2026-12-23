@@ -1,9 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Surface } from './kit';
 
 import AppText from './AppText';
 import { SwingPlayers } from './MatchupModule';
 import { Collapse } from './Presence';
+import Button from './Button';
 import PressableScale from './PressableScale';
 import TeamNameLink from './TeamNameLink';
 import ToneBadge from './ToneBadge';
@@ -13,7 +15,7 @@ import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModul
 import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { BENTO_HERO_HEIGHT } from '../lib/todayBento';
 import { todayMatchupRing } from '../lib/todayView';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
 /**
@@ -56,11 +58,9 @@ export default function TodayMatchupCard({
     </View>
   );
   return (
-    <View style={styles.card} testID="today-matchup">
+    <Surface padding="lg" style={styles.card} testID="today-matchup">
       <View style={styles.kickerRow}>
-        <AppText style={styles.kicker} numberOfLines={1}>
-          {kicker}
-        </AppText>
+        <AppText style={styles.kicker}>{kicker}</AppText>
         {ring.chip ? <ToneBadge label={ring.chip.label} color={chipColor} size="xs" /> : null}
       </View>
       <View style={styles.teams}>
@@ -92,7 +92,7 @@ export default function TodayMatchupCard({
       </View>
       {move ? (
         <PressableScale accessibilityRole="link" accessibilityLabel={`Best move: ${move.text}. Open the lineup`} onPress={move.onPress} style={styles.move} testID="today-matchup-move">
-          <AppText style={styles.moveText} numberOfLines={1}>
+          <AppText style={styles.moveText}>
             Best move: <AppText style={styles.moveStrong}>{move.text}</AppText>
           </AppText>
           <Icon name="chevron-right" size="sm" color={colors.accent} />
@@ -105,36 +105,33 @@ export default function TodayMatchupCard({
       <Collapse open={open}>
         <View style={styles.body}>
           <SwingPlayers swing={swing} />
-          <PressableScale accessibilityRole="link" onPress={onOpenMatchup} hitSlop={LINK_HIT_SLOP} style={styles.link}>
-            <AppText style={styles.linkText}>Open matchup <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
-          </PressableScale>
+          <Button label="Open matchup" variant="ghost" style={styles.open} onPress={onOpenMatchup} testID="today-matchup-open" />
         </View>
       </Collapse>
-    </View>
+    </Surface>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { minHeight: BENTO_HERO_HEIGHT, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassGlowBorder, padding: 14, gap: spacing.sm, shadowColor: colors.glassGlowShadow, shadowOpacity: 0.24, shadowRadius: 17, shadowOffset: { width: 0, height: 0 }, elevation: 6 }, // the ONE accent-glow module (web .glass-surface--primary)
+    card: { minHeight: BENTO_HERO_HEIGHT, gap: spacing.sm },
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
+    kicker: { fontSize: FS.caption, fontWeight: fontWeights.bold, letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
     teams: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 4 },
     team: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'center' },
     teamName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
     record: { fontSize: FS.caption, color: colors.textTertiary, minHeight: 16, textAlign: 'center' },
     center: { alignItems: 'center', gap: 6, paddingTop: 6, minHeight: 44, flexShrink: 0 },
     scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
-    score: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    score: { fontSize: FS.headline, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     vs: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textTertiary },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
     barFill: { height: '100%', borderRadius: 3 },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
+    open: { alignSelf: 'flex-start' },
     move: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     moveText: { flex: 1, color: colors.textSecondary, fontSize: FS.bodySm },
     moveStrong: { color: colors.textPrimary, fontWeight: '700', fontSize: FS.bodySm },
-    link: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    linkText: { color: colors.accent, fontWeight: '700', fontSize: FS.bodySm },
   });
 }

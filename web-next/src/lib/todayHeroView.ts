@@ -147,6 +147,16 @@ export function todayAlsoRows(decisions: ReadonlyArray<Decision>, limit = 3): To
   });
 }
 
+/** The quiet line under an "Also today" row: its kind tag, then the reason ("Lineup · 2 starters questionable"). Web and app show the same words. */
+export function todayAlsoSub(row: Pick<TodayAlsoRow, "tag" | "detail">): string {
+  return [row.tag, row.detail].filter(Boolean).join(" · ");
+}
+
+/** The quiet line under an "All clear" row: the row's label, then its note ("Lineup · 6 of 6 active"). */
+export function todayHandledSub(row: { label: string; note?: string | null }): string {
+  return [row.label, row.note].filter(Boolean).join(" · ");
+}
+
 /** "Next lock: Sun 1:00 PM, your first starter to kick off", or null when the kickoff is unknown. */
 export function nextLockLine(lockAtMs: number | null | undefined): string | null {
   if (lockAtMs == null || !Number.isFinite(lockAtMs)) return null;

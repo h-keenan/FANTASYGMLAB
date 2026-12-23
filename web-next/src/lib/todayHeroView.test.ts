@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDecisionQueue, type DecisionItem } from "./decisionQueue";
-import { TODAY_COPY, nextLockLine, todayAlsoRows, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
+import { TODAY_COPY, nextLockLine, todayAlsoRows, todayAlsoSub, todayHandledSub, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
 
 const player = (id: string, name: string) => ({ id, name, position: "WR", team: "TM", tier: null });
 
@@ -50,5 +50,14 @@ describe("do this first hero", () => {
     expect(todayAlsoRows(q.all, 3)[0].title).toBe("Claim Q. Ismail");
     expect(nextLockLine(null)).toBeNull();
     expect(nextLockLine(Date.parse("2026-12-20T18:00:00Z"))).toMatch(/^Next lock: /);
+  });
+});
+
+describe("today row sublines", () => {
+  it("joins the kind tag and the reason, and the label and note, with a middle dot", () => {
+    expect(todayAlsoSub({ tag: "Lineup", detail: "2 starters questionable" })).toBe("Lineup · 2 starters questionable");
+    expect(todayAlsoSub({ tag: "Waivers", detail: null })).toBe("Waivers");
+    expect(todayHandledSub({ label: "Lineup", note: "6 of 6 active" })).toBe("Lineup · 6 of 6 active");
+    expect(todayHandledSub({ label: "Lineup" })).toBe("Lineup");
   });
 });

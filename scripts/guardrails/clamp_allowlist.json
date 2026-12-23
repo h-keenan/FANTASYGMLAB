@@ -155,10 +155,6 @@
   "max": 1,
   "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
  },
- "web-next/src/components/TodayMatchupCard.tsx": {
-  "max": 1,
-  "why": "Name, title or one-tile status line in a fixed-size tile or row where the clamp protects layout; baseline only, review when the screen is next touched"
- },
  "web-next/src/components/TodayOverview.tsx": {
   "max": 4,
   "why": "Today overview tile status line in a fixed-height tile; layout pinned by overview tests"

@@ -1,17 +1,15 @@
 "use client";
 
-import Link from "next/link";
-
 import { swapHref } from "@/components/TodayOverview";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { SectionHeading } from "@/components/SectionHeading";
 import type { Decision } from "@/lib/decisionQueue";
-import { TODAY_COPY, todayAlsoRows, todayDoFirstView, type TodayHeroPlayer } from "@/lib/todayHeroView";
+import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from "@/lib/todayHeroView";
 import type { OverviewRow } from "@/lib/todayOverview";
 import { thisWeekHref } from "@/lib/thisWeek";
-import { Icon } from "@/components/ui/Icon";
+import { ListRow, Surface } from "@/components/ui/kit";
 
 /** Where a ranked decision's one button opens. Mobile twin: components/TodayDoFirst.tsx (decisionRoute). */
 export function decisionHref(d: Decision, leagueId: string, leagueName: string): string {
@@ -69,23 +67,19 @@ export function TodayAlsoSection({ decisions, leagueId, leagueName }: { decision
   return (
     <section className="flex flex-col gap-2" data-testid="today-also">
       <SectionHeading>{TODAY_COPY.alsoToday}</SectionHeading>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0">
+      <Surface padding="none">
         {rows.map((row, i) => (
-          <li key={row.key} className="glass-surface p-3">
-            <Link href={decisionHref(decisions[i], leagueId, leagueName)} className="flex items-center gap-3" style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }} data-testid="today-also-row">
-              {row.lead ? <PlayerAvatarSlot player={ref(row.lead)} tier="row" nonInteractive="the row is the link" /> : null}
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-body font-bold">{row.title}</span>
-                <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
-                  {row.tag}
-                  {row.detail ? ` · ${row.detail}` : ""}
-                </span>
-              </span>
-              <span aria-hidden="true" style={{ color: "var(--color-accent)" }}><Icon name="arrow-right" size="md" /></span>
-            </Link>
-          </li>
+          <ListRow
+            key={row.key}
+            href={decisionHref(decisions[i], leagueId, leagueName)}
+            avatar={row.lead ? <PlayerAvatarSlot player={ref(row.lead)} tier="row" nonInteractive="the row is the link" /> : undefined}
+            title={row.title}
+            subtitle={todayAlsoSub(row)}
+            ariaLabel={`${row.title}. ${row.tag}`}
+            testId="today-also-row"
+          />
         ))}
-      </ul>
+      </Surface>
     </section>
   );
 }
@@ -109,14 +103,11 @@ export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
       value={`${handled.length} handled`}
       parts={handled.map((r, i) => ({ key: r.key, text: r.status, strong: i === 0 }))}
     >
-      <ul className="m-0 flex list-none flex-col p-0">
-        {handled.map((r, i) => (
-          <li key={r.key} className="flex flex-col py-2" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid="today-all-clear-row">
-            <span className="text-body font-bold">{r.status}</span>
-            <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.label}{r.note ? ` · ${r.note}` : ""}</span>
-          </li>
+      <div>
+        {handled.map((r) => (
+          <ListRow key={r.key} title={r.status} subtitle={todayHandledSub(r)} testId="today-all-clear-row" />
         ))}
-      </ul>
+      </div>
     </CompactModule>
   );
 }

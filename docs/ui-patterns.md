@@ -50,6 +50,8 @@ Apple-style cleanup, PR 1. Web `web-next/src/components/ui/kit.ts` and app `mobi
 
 **Player card (PR 3)**: the Quick View and Profile actions are kit `Button`s with ONE primary (the first trade action that applies: Build an offer, else Add to Trade, else Find trades; the Watchlist toggle, Open Full Profile, Compare and Share are secondary). Bio is one `Surface` of `ListRow`s on both platforms (the old tile grid and chips are gone). `Tabs` stays for the sheet because its panels render lazily and the sim adds up to six. Helpers (`bioRows`, `leagueActionLayout`) live in the `playerHeroView.ts` twin.
 
+**Today (PR 4, on the kit)**: "Also today" rows are one `ListRow` group in one `Surface` (avatar, sentence title, kind tag and reason, whole row is the link), the "All clear" rows are plain `ListRow`s, the matchup card is a default `Surface` (the "Do this first" hero stays the one primary module), and "Open matchup" is a ghost `Button`. Swipe-left dismiss, the injury chip, the smart footer and the GM orb are untouched. Copy helpers live in the `todayHeroView.ts` twin.
+
 Tokens: two font weights, `--font-weight-semibold` (600) and `--font-weight-bold` (700) on web, `fontWeights.semibold|bold` (`theme.ts`) in the app, both mirrored by `FONT_WEIGHT` in `lib/designTokens.ts` (the check fails on drift). The type floor is 12 (`TYPE_FLOOR`, equal to `caption`); new text is never smaller. Existing 600/700/800/900 literals and the remaining 9-11px sizes are migrated per screen. `scripts/check_design_tokens.mjs` also WARNS (never fails) when the count of off-scale motion durations rises above `MOTION_BASELINE`: use `var(--motion-*)` / `MOTION_MS`.
 
 ## Type scale (one ramp, web + app, design plan step 4, 2026-12-03)
