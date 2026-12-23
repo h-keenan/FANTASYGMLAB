@@ -181,8 +181,13 @@ export function SimMakeRoomSheet({
   state,
   onClose,
   onPick,
+  title,
+  blurb,
 }: {
   incoming: SimGamePlayer;
+  /** Override the heading and the line under it (an offer brings several players, not one coming back). */
+  title?: string;
+  blurb?: string;
   roster: SimGamePlayer[];
   state: SimReserveState;
   onClose: () => void;
@@ -191,8 +196,8 @@ export function SimMakeRoomSheet({
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   return (
-    <SimSheet title={`Make room for ${incoming.name}`} onClose={onClose}>
-      <AppText style={common.muted}>Your roster is full. Pick who to cut or move and {incoming.name} comes back at the same time.</AppText>
+    <SimSheet title={title ?? `Make room for ${incoming.name}`} onClose={onClose}>
+      <AppText style={common.muted}>{blurb ?? `Your roster is full. Pick who to cut or move and ${incoming.name} comes back at the same time.`}</AppText>
       <View testID="make-room-list">
         {roster.map((player) => (
           <SimRosterLine

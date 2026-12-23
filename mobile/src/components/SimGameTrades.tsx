@@ -29,6 +29,7 @@ import { simTeamsByPower } from '../lib/simLeagueRosters';
 import { simGroupsToSheetItems } from '../lib/simTradeSheet';
 import { useSimLeagueRosters, type SimLeagueRostersState } from '../lib/useSimLeagueRosters';
 import { SimPlayerSheet } from './SimGamePlayers';
+import { SimMakeRoomSheet, type SimReserveState } from './SimGameReserves';
 import { selectedItems } from '../lib/tradeSheetPicker';
 import TradePickerSheet from './TradePickerSheet';
 import TradeScale from './TradeScale';
@@ -55,6 +56,8 @@ import {
   simTradePayload,
   simTradeReducer,
   type SimGamePlayer,
+  type SimMakeRoomTo,
+  simOfferRoomSpots,
   type SimInboxItem,
   type SimLeagueRosterTeam,
   type SimPickAsset,
@@ -138,14 +141,40 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
     };
   }, [gameId, ctx.tick, attempt]);
 
-  async function respond(item: SimInboxItem, action: 'accept' | 'decline') {
+  // Accepting an offer that would push the roster past the limit asks who to cut or move first (the Make room sheet), and the
+  // server does that and the trade in one call. The offer card already warned about it.
+  const [roomFor, setRoomFor] = useState<{ item: SimInboxItem; roster: SimGamePlayer[]; state: SimReserveState } | null>(null);
+  const spotsFor = (item: SimInboxItem) => simOfferRoomSpots(item, ctx.game.pending?.roster_size, ctx.game.settings.roster_limit, (ctx.game.settings.limit_v ?? 0) >= 1);
+  async function answer(item: SimInboxItem, action: 'accept' | 'decline') {
+    const spots = action === 'accept' ? spotsFor(item) : 0;
+    if (spots > 1) {
+      ctx.notify(`This offer needs ${spots} open roster spots. Cut or move ${spots} players on your Team tab first.`, 'warning');
+      return;
+    }
+    if (spots === 1) {
+      setBusyId(item.id);
+      const lineup = await api.getSimLineup(gameId).catch(() => null);
+      setBusyId(null);
+      if (!lineup?.slots) {
+        ctx.notify('Could not load your roster. Try again.', 'danger');
+        return;
+      }
+      const leaving = new Set(item.you_give.map((a) => a.id));
+      const roster = [...lineup.slots.flatMap((s) => (s.player ? [s.player] : [])), ...(lineup.bench ?? [])].filter((p) => !leaving.has(p.id));
+      setRoomFor({ item, roster, state: { reserves: lineup.reserves, rosterSize: lineup.roster_size, rosterLimit: lineup.roster_limit } });
+      return;
+    }
+    await respond(item, action);
+  }
+
+  async function respond(item: SimInboxItem, action: 'accept' | 'decline', room?: { make_room: string; make_room_to: SimMakeRoomTo }) {
     setBusyId(item.id);
     const at = Math.max(0, (items ?? []).findIndex((i) => i.id === item.id));
     if (action === 'decline') {
       setItems((prev) => (prev ? simWithout(prev, item.id) : prev)); // optimistic: a decline cannot fail the rules
       settleOffer(item, 'declined', at);
     }
-    const body = await call(() => api.respondSimInbox(gameId, item.id, action));
+    const body = await call(() => api.respondSimInbox(gameId, item.id, action, room));
     setBusyId(null);
     if (body) {
       if (action === 'accept') settleOffer(item, body.executed ? 'accepted' : 'declined', at);
@@ -188,11 +217,26 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
   const me = teams?.find((t) => t.is_you);
   return (
     <View style={common.stack} accessibilityLabel="Trade offers">
+      {roomFor ? (
+        <SimMakeRoomSheet
+          incoming={roomFor.item.you_get.find((p) => !simIsPick(p)) as SimGamePlayer}
+          title="Make room for this trade"
+          blurb={`Your roster is full. Pick who to cut or move and the trade with ${roomFor.item.from.name} goes through at the same time.`}
+          roster={roomFor.roster}
+          state={roomFor.state}
+          onClose={() => setRoomFor(null)}
+          onPick={async (other, to) => {
+            const target = roomFor.item;
+            setRoomFor(null);
+            await respond(target, 'accept', { make_room: other.id, make_room_to: to });
+          }}
+        />
+      ) : null}
       <PresenceList
         items={shown}
         getKey={(item) => item.id}
         render={(item, index) => (
-          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} resolved={resolved[item.id]?.kind ?? null} onRespond={respond} /></MotionIn>
+          <MotionIn index={index} count={shown.length}><OfferCard item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} /></MotionIn>
         )}
       />
       <SimTradeMarket ctx={ctx} teams={teams} onOffer={onOffer} />
@@ -201,7 +245,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
 }
 
 /** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade completed" / "Declined" row. */
-function OfferCard({ item, busy, canTrade, resolved, onRespond, ctx, me, partner }: { item: SimInboxItem; busy: boolean; canTrade: boolean; resolved: 'accepted' | 'declined' | null; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
+function OfferCard({ item, busy, canTrade, roomSpots, resolved, onRespond, ctx, me, partner }: { item: SimInboxItem; busy: boolean; canTrade: boolean; roomSpots: number; resolved: 'accepted' | 'declined' | null; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   const { colors } = useThemeMode();
   return (
     <FadeInView>
@@ -211,7 +255,7 @@ function OfferCard({ item, busy, canTrade, resolved, onRespond, ctx, me, partner
           <TradeResolvedRow kind={resolved} label={resolved === 'accepted' ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
-        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} onRespond={onRespond} onOpenPlayer={ctx.openPlayer} />
+        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onOpenPlayer={ctx.openPlayer} />
       )}
       </PresenceSwap>
     </FadeInView>

@@ -178,17 +178,22 @@ export function SimMakeRoomSheet({
   state,
   onClose,
   onPick,
+  title,
+  blurb,
 }: {
   incoming: SimGamePlayer;
+  /** Override the heading and the line under it (an offer brings several players, not one coming back). */
+  title?: string;
+  blurb?: string;
   roster: SimGamePlayer[];
   state: SimReserveState;
   onClose: () => void;
   onPick: (player: SimGamePlayer, to: SimMakeRoomTo) => void | Promise<unknown>;
 }) {
   return (
-    <SimSheet title={`Make room for ${incoming.name}`} onClose={onClose}>
-      <p className="text-lg font-extrabold pr-10">Make room for {incoming.name}</p>
-      <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Your roster is full. Pick who to cut or move and {incoming.name} comes back at the same time.</p>
+    <SimSheet title={title ?? `Make room for ${incoming.name}`} onClose={onClose}>
+      <p className="text-lg font-extrabold pr-10">{title ?? `Make room for ${incoming.name}`}</p>
+      <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{blurb ?? `Your roster is full. Pick who to cut or move and ${incoming.name} comes back at the same time.`}</p>
       <div className="flex flex-col pt-2" data-testid="make-room-list">
         {roster.map((player) => (
           <SimRosterLine

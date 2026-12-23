@@ -36,6 +36,7 @@ import { SimPlayerSheet } from '../components/SimGamePlayers';
 import { SimPickSheet } from '../components/SimPickSheet';
 import { type PickTapRef } from '../components/PlayerOpenContext';
 import { SimNotice, SimOpenersProvider, SimPreviewBanner, SimRowAccordion, createSimStyles, type SimCtx } from '../components/SimGameParts';
+import { simNoticeStore } from '../lib/simMoments';
 import SimHub from '../components/SimHub';
 import { simMenuHero, simRulesParts } from '../lib/simSummaries';
 import CompactModule from '../components/CompactModule';
@@ -150,6 +151,8 @@ type FlowState = typeof SIM_FLOW_INITIAL;
  * behaves the same on both platforms.
  */
 export default function GmGameScreen({ navigation, route }: Props) {
+  // The pinned notice banner lives at the app root; leaving the Sim never leaves one of its notices behind.
+  useEffect(() => () => simNoticeStore.clear(), []);
   const quickStart = route.params?.quickStart === true;
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();

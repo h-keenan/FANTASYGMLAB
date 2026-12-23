@@ -5458,8 +5458,8 @@ export const api = {
   getSimNotifications: (gameId: string, since: number) =>
     authorizedRequest<SimNotificationsResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/notifications?since=${Math.max(0, Math.floor(since))}`),
   getSimInbox: (gameId: string) => authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox`),
-  respondSimInbox: (gameId: string, itemId: string, action: "accept" | "decline") =>
-    authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox/${encodeURIComponent(itemId)}/respond`, { method: "POST", jsonBody: { action } }),
+  respondSimInbox: (gameId: string, itemId: string, action: "accept" | "decline", room?: { make_room: string; make_room_to: SimGameTypes.SimMakeRoomTo }) =>
+    authorizedRequest<SimGameTypes.SimInboxResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/inbox/${encodeURIComponent(itemId)}/respond`, { method: "POST", jsonBody: room ? { action, ...room } : { action } }),
   advanceSimGame: (gameId: string, week: number) =>
     authorizedRequest<SimGameTypes.SimAdvanceResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/advance`, { method: "POST", jsonBody: { week } }),
   getSimToOptions: (gameId: string) => authorizedRequest<SimGameTypes.SimToOptionsResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/sim-to/options`),

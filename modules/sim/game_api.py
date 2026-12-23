@@ -186,6 +186,8 @@ class MoveBody(BaseModel):
 
 class RespondBody(BaseModel):
     action: str
+    make_room: str | None = None  # accepting an offer that would overfill the roster: the active player to cut or move in the same call
+    make_room_to: str = "cut"  # cut | ir | taxi
 
 
 class AdvanceBody(BaseModel):
@@ -1061,7 +1063,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
         holder: dict[str, Any] = {}
 
         def run(em, snap, state, row, seed):
-            holder["trade"] = act.respond_offer(em, TradeDesk(Evaluator(snap, state), seed), item_id, body.action)
+            holder["trade"] = act.respond_offer(em, TradeDesk(Evaluator(snap, state), seed), item_id, body.action, body.make_room, body.make_room_to)
             if holder["trade"] is not None:
                 _resume_rookie_draft(em, state, seed)
 

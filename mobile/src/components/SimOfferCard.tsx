@@ -42,7 +42,7 @@ function Side({ label, tone, assets, onOpenPlayer, styles }: { label: string; to
 }
 
 /** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Decline. Mirrors web SimOfferCard. */
-export function SimOfferCard({ item, week, me, partner, busy, canTrade, onRespond, onOpenPlayer }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; canTrade: boolean; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onOpenPlayer: (p: SimGamePlayer) => void }) {
+export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpots = 0, onRespond, onOpenPlayer }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; canTrade: boolean; roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onOpenPlayer: (p: SimGamePlayer) => void }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const chips = simOfferChips(item, me, partner);
@@ -71,6 +71,11 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, onRespon
           {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}
         </View>
       ) : null}
+      {roomSpots > 0 ? (
+        <AppText style={[styles.roomWarn, { color: colors.warning }]} testID="sim-offer-room">
+          {roomSpots === 1 ? 'Your roster is full. Accepting means cutting or moving one player.' : `Accepting needs ${roomSpots} open roster spots. Cut or move ${roomSpots} players first.`}
+        </AppText>
+      ) : null}
       <View style={styles.buttons}>
         <View style={styles.grow}><Button size="sm" label="Accept" loading={busy} disabled={!canTrade} onPress={() => onRespond(item, 'accept')} /></View>
         <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" disabled={busy} onPress={() => onRespond(item, 'decline')} /></View>
@@ -93,6 +98,7 @@ function createStyles(colors: ThemeColors) {
     face: { alignItems: 'center', gap: 2 },
     faceName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
+    roomWarn: { fontSize: FS.caption, fontWeight: '700' },
     buttons: { flexDirection: 'row', gap: spacing.sm },
   });
 }

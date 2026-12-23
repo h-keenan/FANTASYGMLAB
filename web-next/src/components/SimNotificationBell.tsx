@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/Button";
 import { PulseOnIncrease } from "@/components/Motion";
@@ -11,8 +11,11 @@ import { Sheet } from "@/components/ui/Sheet";
 import { api } from "@/lib/api";
 import { setShellBadges } from "@/lib/shellBadgeStore";
 import { userGet, userSet } from "@/lib/userStorage";
-import type { SimGlyphName } from "@/lib/simGame";
+import type { SimGamePlayer, SimGlyphName } from "@/lib/simGame";
+import { simNoticeStore } from "@/lib/simMoments";
 import {
+  simBannerAdvanceCursor,
+  simBannerCursorKey,
   simNotifBadge,
   simNotifCursorKey,
   simNotifGroups,
@@ -23,6 +26,8 @@ import {
   simNotifTime,
   simNotifUnread,
   simMoreBadgeSources,
+  simWaiverBannerItems,
+  simWaiverNotice,
   type SimNotifTab,
   type SimNotification,
 } from "@/lib/simNotifications";
@@ -42,6 +47,41 @@ function writeCursor(gameId: string, value: number) {
   } catch {
     /* private window: the cursor lives only in memory this session */
   }
+}
+
+/**
+ * Waiver results on the pinned banner, once each. The bell's items already carry every claim_won / claim_lost; the banner keeps
+ * its own per-game cursor (the newest seq it has shown) so opening the bell never swallows one and a reload never repeats one.
+ * A game's first load starts the cursor at "now": old results are not replayed as banners.
+ */
+function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number) {
+  const { gameId } = ctx;
+  const openPlayer = useRef(ctx.openPlayer);
+  useEffect(() => {
+    openPlayer.current = ctx.openPlayer;
+  }, [ctx.openPlayer]);
+  useEffect(() => {
+    if (latest <= 0) return;
+    const key = simBannerCursorKey(gameId);
+    let raw: string | null = null;
+    try {
+      raw = userGet(key);
+    } catch {
+      raw = null;
+    }
+    const cursor = raw === null ? null : simNotifParseCursor(raw);
+    if (cursor !== null) {
+      for (const item of simWaiverBannerItems(items, cursor)) {
+        const player = item.player;
+        simNoticeStore.push({ ...simWaiverNotice(item), onOpen: player ? () => openPlayer.current(player as unknown as SimGamePlayer) : undefined });
+      }
+    }
+    try {
+      userSet(key, String(simBannerAdvanceCursor(cursor ?? 0, latest)));
+    } catch {
+      /* private window: the banner may repeat once after a reload */
+    }
+  }, [items, latest, gameId]);
 }
 
 /**
@@ -73,6 +113,7 @@ export function useSimNotifications(ctx: SimCtx) {
     };
   }, [gameId, key]);
 
+  useWaiverBanners(ctx, items, latest);
   const unread = useMemo(() => simNotifUnread(items, cursor), [items, cursor]);
   // The shell's More tab carries the same unread items (waiver results, new injuries, Sim week ready): publish, never refetch.
   useEffect(() => {

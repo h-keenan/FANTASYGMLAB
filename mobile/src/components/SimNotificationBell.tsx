@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { userStorage } from '../lib/userStorage';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,8 +11,11 @@ import SimGlyph from './SimGlyph';
 import type { SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import type { SimGlyphName } from '../lib/simGame';
+import type { SimGamePlayer, SimGlyphName } from '../lib/simGame';
+import { simNoticeStore } from '../lib/simMoments';
 import {
+  simBannerAdvanceCursor,
+  simBannerCursorKey,
   simNotifBadge,
   simNotifCursorKey,
   simNotifGroups,
@@ -22,10 +25,50 @@ import {
   simNotifTargetTab,
   simNotifTime,
   simNotifUnread,
+  simWaiverBannerItems,
+  simWaiverNotice,
   type SimNotifTab,
   type SimNotification,
 } from '../lib/simNotifications';
 import { spacing, FS } from '../theme';
+
+/**
+ * Waiver results on the pinned banner, once each (twin of web-next's useWaiverBanners): the bell's items already carry every
+ * claim_won / claim_lost; the banner keeps its own per-game cursor (the newest seq it showed) apart from the bell's read cursor,
+ * so opening the bell never swallows one and a reload never repeats one. A game's first load starts the cursor at "now".
+ */
+function useWaiverBanners(ctx: SimCtx, items: SimNotification[], latest: number) {
+  const { gameId } = ctx;
+  const openPlayer = useRef(ctx.openPlayer);
+  useEffect(() => {
+    openPlayer.current = ctx.openPlayer;
+  }, [ctx.openPlayer]);
+  useEffect(() => {
+    if (latest <= 0) return undefined;
+    let cancelled = false;
+    (async () => {
+      const key = simBannerCursorKey(gameId);
+      let raw: string | null = null;
+      try {
+        raw = await userStorage.get(key);
+      } catch {
+        raw = null;
+      }
+      if (cancelled) return;
+      const cursor = raw === null || raw === undefined ? null : simNotifParseCursor(raw);
+      if (cursor !== null) {
+        for (const item of simWaiverBannerItems(items, cursor)) {
+          const player = item.player;
+          simNoticeStore.push({ ...simWaiverNotice(item), onOpen: player ? () => openPlayer.current(player as unknown as SimGamePlayer) : undefined });
+        }
+      }
+      userStorage.set(key, String(simBannerAdvanceCursor(cursor ?? 0, latest))).catch(() => {});
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [items, latest, gameId]);
+}
 
 /**
  * The bell's data (twin of web-next's useSimNotifications): ONE request, refetched only when the game changed
@@ -73,6 +116,7 @@ export function useSimNotifications(ctx: SimCtx) {
     };
   }, [gameId, key]);
 
+  useWaiverBanners(ctx, items, latest);
   const unread = useMemo(() => simNotifUnread(items, cursor), [items, cursor]);
   const markAllRead = useCallback(() => {
     const next = simNotifMarkAllRead(cursor, latest);

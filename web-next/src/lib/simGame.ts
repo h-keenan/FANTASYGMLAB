@@ -3696,6 +3696,24 @@ export function simMoveNeedsRoom(ctx: Pick<SimMoveContext, "rosterSize" | "roste
   return ctx.rosterSize != null && ctx.rosterLimit != null && ctx.rosterSize >= ctx.rosterLimit;
 }
 
+/**
+ * How many open roster spots accepting an AI offer needs that you do not have (0 = fine). The same rule as the server
+ * (game_actions.check_roster_room, soft limit saves only): the trade is refused when it ends past the limit AND adds to the
+ * active roster. IR and taxi players and picks never count. `rosterSize` is the active roster before the trade.
+ */
+export function simOfferRoomSpots(
+  item: { you_give: readonly (Pick<SimTradeAsset, "id"> & { kind?: string; squad?: string | null })[]; you_get: readonly (Pick<SimTradeAsset, "id"> & { kind?: string })[] },
+  rosterSize: number | null | undefined,
+  rosterLimit: number | null | undefined,
+  soft: boolean,
+): number {
+  if (!soft || rosterSize == null || rosterLimit == null) return 0;
+  const giving = item.you_give.filter((a) => !simIsPick(a) && (a.squad ?? "roster") === "roster").length;
+  const getting = item.you_get.filter((a) => !simIsPick(a)).length;
+  const after = rosterSize - giving + getting;
+  return after > rosterLimit && after > rosterSize ? after - rosterLimit : 0;
+}
+
 export type SimMakeRoomTo = "cut" | "ir" | "taxi";
 
 /** What can be done with one active player to open the spot: always a cut, plus IR / taxi when he is eligible and there is a slot. */

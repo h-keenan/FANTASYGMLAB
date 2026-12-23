@@ -240,7 +240,7 @@ export const SIM_TEMPLATE_ADAPTERS: ReadonlyArray<{ module: string; template: Te
   { module: "SimDraftRow / SimPlayerLine / SimRosterLine", template: "row", note: "PlayerAccordionRow mode=sim: stats line with PROJ and a grade tile, one Move button that expands the row into an action strip" },
   { module: "SimDraftBoard filters", template: "listFilter", note: "one control row: position pills + sort" },
   { module: "SimActionBar", template: "actionBar", note: "sticky sim actions" },
-  { module: "SimNotice", template: "state", note: "auto-dismiss notice toast (noticeDismissMs)" },
+  { module: "SimNotice", template: "state", note: "hands the notice to the pinned banner (SimNoticeBannerHost)" },
   { module: "SimGameHome modules (inbox, waivers, injuries, byes, standings)", template: "compactModule", note: "simInboxParts, simWaiverParts, simInjuryParts, simByeParts, simStandingsParts" },
   { module: "SimGameTeamSheet / SimPlayerSheet", template: "tabPage", note: "Sheet tabs plan (sheetTabs.ts), sim plans isolated" },
 ];

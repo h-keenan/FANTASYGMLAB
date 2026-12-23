@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SimNotice } from "../SimGameParts";
+import { simNoticeStore } from "@/lib/simMoments";
 import { CompactModule } from "./CompactModule";
 
 describe("CompactModule", () => {
@@ -76,48 +77,43 @@ describe("CompactModule row anatomy", () => {
   });
 });
 
-describe("SimNotice toast", () => {
-  it("a confirmation the player caused removes itself after a few seconds", () => {
-    vi.useFakeTimers();
+describe("SimNotice (hands every action notice to the pinned banner)", () => {
+  beforeEach(() => simNoticeStore.clear());
+
+  it("draws nothing inline: the message goes to the banner store and the owner's state is cleared", () => {
     const onDismiss = vi.fn();
-    render(<SimNotice message="Trade completed." tone="success" onDismiss={onDismiss} />);
-    expect(onDismiss).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(4100);
+    const { container } = render(<SimNotice message="Trade completed." tone="success" onDismiss={onDismiss} />);
+    expect(container.textContent).toBe("");
+    expect(screen.queryByTestId("sim-notice")).toBeNull();
+    expect(simNoticeStore.get().map((n) => ({ title: n.title, tone: n.tone }))).toEqual([{ title: "Trade completed.", tone: "success" }]);
     expect(onDismiss).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
   });
-  it("an error stays until dismissed", () => {
+
+  it("an error keeps its tone (the banner owns the 6s / 8s dismissal, not this component)", () => {
     vi.useFakeTimers();
     const onDismiss = vi.fn();
     render(<SimNotice message="Could not trade." tone="danger" onDismiss={onDismiss} />);
     vi.advanceTimersByTime(60000);
-    expect(onDismiss).not.toHaveBeenCalled();
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    expect(simNoticeStore.get()[0].tone).toBe("danger");
     vi.useRealTimers();
   });
-  it("Trade completed: it enters, auto-dismisses after ~4s, then plays its exit and unmounts (never pops)", () => {
-    vi.useFakeTimers();
+
+  it("the same words twice in a row banner twice, and an empty message banners nothing", () => {
     function Host() {
-      const [notice, setNotice] = useState<{ message: string; tone: "success" } | null>(null);
+      const [notice, setNotice] = useState<string>("");
       return (
         <>
-          <button type="button" onClick={() => setNotice({ message: "Trade completed.", tone: "success" })}>trigger</button>
-          <SimNotice message={notice?.message ?? ""} tone={notice?.tone} onDismiss={() => setNotice(null)} />
+          <button type="button" onClick={() => setNotice("Your roster is full.")}>trigger</button>
+          <SimNotice message={notice} tone="warning" onDismiss={() => setNotice("")} />
         </>
       );
     }
     render(<Host />);
-    expect(screen.queryByTestId("sim-notice")).toBeNull();
+    expect(simNoticeStore.get()).toEqual([]);
     fireEvent.click(screen.getByText("trigger"));
-    expect(screen.getByTestId("sim-notice")).toHaveAttribute("data-presence", "entering");
-    act(() => vi.advanceTimersByTime(300));
-    expect(screen.getByTestId("sim-notice")).toHaveAttribute("data-presence", "entered");
-    act(() => vi.advanceTimersByTime(4000));
-    // Timed out: still on screen, but leaving, with its text intact.
-    expect(screen.getByTestId("sim-notice")).toHaveAttribute("data-presence", "exiting");
-    expect(screen.getByText("Trade completed.")).toBeInTheDocument();
-    act(() => vi.advanceTimersByTime(200));
-    expect(screen.queryByTestId("sim-notice")).toBeNull();
-    vi.useRealTimers();
+    fireEvent.click(screen.getByText("trigger"));
+    expect(simNoticeStore.get().map((n) => n.title)).toEqual(["Your roster is full.", "Your roster is full."]);
   });
 });
 

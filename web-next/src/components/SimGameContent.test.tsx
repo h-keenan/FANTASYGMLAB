@@ -516,6 +516,29 @@ describe("SimGameContent", () => {
     expect(await screen.findByTestId("sim-block-summary")).toHaveTextContent("1 offer from your block this week");
   });
 
+  it("an offer that would overfill the roster warns before Accept, Accept asks who to cut, and the trade is answered with that player in one call", async () => {
+    const full = game({ settings: { ...SETTINGS, limit_v: 1 } as SimGame["settings"], pending: { claims: 0, inbox: 1, lineup_warnings: 0, roster_size: 16, roster_limit: 16, cuts_needed: 0 } });
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(full)] });
+    mocked.getSimGame.mockResolvedValue({ ok: true, reason: "", game: full });
+    mocked.getSimInbox.mockResolvedValue({
+      ok: true, reason: "",
+      items: [{ id: "o1", type: "trade_offer", from: { team_id: "7", name: "Rivals" }, you_give: [player("1", "QB", "Quinn Back")], you_get: [player("9", "RB", "Ray Runner"), player("10", "WR", "Will Wide")], message: "", expires_week: 4 }],
+    });
+    mocked.respondSimInbox.mockResolvedValue({ ok: true, reason: "", executed: true, items: [] });
+    mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [], ir: [], taxi: [] });
+    render(<SimGameContent />);
+    await openFirstGame();
+    fireEvent.click(await screen.findByRole("tab", { name: /Trades/ }));
+    expect(await screen.findByTestId("sim-offer-room")).toHaveTextContent("Your roster is full. Accepting means cutting or moving one player.");
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(mocked.respondSimInbox).not.toHaveBeenCalled(); // it asked first
+    const list = await screen.findByTestId("make-room-list");
+    expect(list).not.toHaveTextContent("Quinn Back"); // the player the trade takes is not offered as room
+    fireEvent.click(within(list).getByRole("button", { name: "Cut Benny Bench" }));
+    await waitFor(() => expect(mocked.respondSimInbox).toHaveBeenCalledWith("g1", "o1", "accept", { make_room: "2", make_room_to: "cut" }));
+    expect(await screen.findByTestId("notice-banner")).toHaveTextContent("Trade completed with Rivals.");
+  });
+
   it("Trades has no My block tab in a game from before the trade block", async () => {
     mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
     mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
@@ -533,6 +556,9 @@ describe("SimGameContent", () => {
     await openFirstGame();
     fireEvent.click(await screen.findByRole("button", { name: /Advance to week 5/ }));
     expect(await screen.findByText(/game changed somewhere else/)).toBeInTheDocument();
+    // the notice is the pinned banner, not a card at the top of the page
+    expect(screen.getByTestId("notice-banner")).toHaveTextContent(/game changed somewhere else/);
+    expect(screen.queryByTestId("sim-notice")).toBeNull();
     await waitFor(() => expect(mocked.getSimGame.mock.calls.length).toBeGreaterThan(1));
   });
 
