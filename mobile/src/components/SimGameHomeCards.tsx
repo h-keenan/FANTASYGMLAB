@@ -13,13 +13,16 @@ import {
   SimPlayerChip,
   SimSeeAll,
   SimSectionTitle,
+  SimSheet,
   SimTeamLink,
   SimToneBadge,
   SimTrend,
   createSimStyles,
-  simToneColor,
   type SimCtx,
 } from './SimGameParts';
+import PressableScale from './PressableScale';
+import { SimTeamIdentity } from './SimTeamIdentity';
+import { SimFeedList } from './SimHomeParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
@@ -39,6 +42,7 @@ import {
 import { compactCount } from '../lib/compactModule';
 import { simByeParts, simInboxParts, simInjuryParts, simStandingsParts, simWaiverParts } from '../lib/simSummaries';
 import type { SimTab } from '../lib/simGameFlow';
+import { simTransactionFeedItem } from '../lib/simHomeView';
 import { simPreview } from '../lib/simLayout';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { toneColor } from '../lib/verdictToneTheme';
@@ -176,17 +180,25 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
         <AppText style={common.small}>No offers waiting. AI managers send new ones most weeks.</AppText>
       ) : (
         shown.map((o) => (
-          <View key={o.id} style={common.tight} testID="home-offer">
+          <PressableScale
+            key={o.id}
+            onPress={() => onTab('trades')}
+            accessibilityRole="button"
+            accessibilityLabel={`Trade offer from ${o.from.name}. Give ${names(o.you_give)}. Get ${names(o.you_get)}. Expires week ${o.expires_week}. Open trades`}
+            style={[common.tight, { minHeight: 44 }]}
+            testID="home-offer"
+          >
             <View style={common.rowBetween}>
-              <SimTeamLink teamId={o.from.team_id} name={o.from.name} size='chip' />
-              <AppText style={common.muted}>expires wk {o.expires_week}</AppText>
+              <SimTeamIdentity name={o.from.name} size="chip" />
+              <AppText style={[common.muted, common.grow, { textAlign: 'right' }]}>expires wk {o.expires_week}</AppText>
+              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
             </View>
             <AppText style={common.small}>
               <AppText style={{ color: colors.textTertiary, fontWeight: '800' }}>Give</AppText> {names(o.you_give)}
               {' · '}
               <AppText style={{ color: colors.success, fontWeight: '800' }}>Get</AppText> {names(o.you_get)}
             </AppText>
-          </View>
+          </PressableScale>
         ))
       )}
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
@@ -231,7 +243,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
 }
 
 /** Where you sit and the playoff cut line: the six rows around the cut. */
-export function SimStandingsCard({ standings, onTab }: { standings: SimHomeResponse['standings']; onTab: OnTab }) {
+export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; standings: SimHomeResponse['standings']; onTab: OnTab }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -253,9 +265,13 @@ export function SimStandingsCard({ standings, onTab }: { standings: SimHomeRespo
         {rows.map((r) => {
           const cut = r.rank === standings.playoff_spots;
           return (
-            <View
+            <PressableScale
               key={r.team_id}
+              onPress={() => ctx.openTeam(r.team_id)}
+              accessibilityRole="button"
+              accessibilityLabel={`${r.name}${r.is_you ? ' (you)' : ''}, rank ${r.rank}, ${simFmtRecord(r)}. Open team`}
               accessibilityHint={simPlayoffStatusLabel(r.playoff_status) || undefined}
+              testID="home-standing-row"
               style={[
                 styles.stRow,
                 r.is_you && { backgroundColor: colors.accentMuted },
@@ -264,11 +280,12 @@ export function SimStandingsCard({ standings, onTab }: { standings: SimHomeRespo
             >
               <AppText style={[styles.stRank, { color: r.rank <= standings.playoff_spots ? colors.success : colors.textTertiary }]}>{r.rank}</AppText>
               <View style={common.grow}>
-                <SimTeamLink teamId={r.team_id} name={r.name} isYou={r.is_you} size='chip' bold={r.is_you} />
+                <SimTeamIdentity name={r.name} isYou={r.is_you} size='chip' bold={r.is_you} />
               </View>
               <AppText style={[common.small, { color: r.streak?.startsWith('W') ? colors.success : r.streak?.startsWith('L') ? toneColor(colors, 'negative') : colors.textTertiary }]}>{r.streak ?? ''}</AppText>
               <AppText style={common.bodyStrong}>{simFmtRecord(r)}</AppText>
-            </View>
+              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
+            </PressableScale>
           );
         })}
       </View>
@@ -313,32 +330,43 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
   );
 }
 
-/** The most interesting trade this week, then the latest moves around the league. */
-export function SimLeagueMovesCard({ league, names, onTab }: { league: SimHomeResponse['league']; names: Record<string, string>; onTab: OnTab }) {
+/** The most interesting trade this week, then the latest moves around the league. Every row opens its story. */
+export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx; league: SimHomeResponse['league']; names: Record<string, string>; onTab: OnTab }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [all, setAll] = useState(false);
+  const [spotOpen, setSpotOpen] = useState(false);
   if (!league) return null;
   const spot = league.spotlight;
   if (!spot && league.recent.length === 0) return null;
   const { shown, hidden } = simPreview(league.recent, all, 3);
+  const moves = shown.map((m, i) => simTransactionFeedItem(m, i, names));
   return (
     <SimFold id="home.league" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: 'spot', text: 'Trade to know', tone: 'accent', strong: true } : null, { key: 'mv', text: compactCount(league.recent.length, 'move'), tone: 'muted' }]}>
       {spot ? (
         <View style={styles.spot} testID="trade-spotlight">
-          <View style={common.row}>
-            <SimGlyph name="spark" color={colors.premium} size={14} />
-            <ToneBadge label="Trade to know" color={colors.premium} size="xs" />
-            <AppText style={common.muted}>Week {spot.week}</AppText>
-          </View>
+          <PressableScale
+            onPress={() => setSpotOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={`Trade to know, week ${spot.week}. ${spot.headline}. ${spot.team_a.name} and ${spot.team_b.name}. Open trade`}
+            testID="trade-spotlight-open"
+            style={{ gap: spacing.sm, minHeight: 44 }}
+          >
+            <View style={common.row}>
+              <SimGlyph name="spark" color={colors.premium} size={14} />
+              <ToneBadge label="Trade to know" color={colors.premium} size="xs" />
+              <AppText style={[common.muted, common.grow]}>Week {spot.week}</AppText>
+              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
+            </View>
+            <AppText style={common.bodyStrong}>{spot.headline}</AppText>
+            <AppText style={common.small}>{spot.text}</AppText>
+          </PressableScale>
           <View style={styles.spotTeams}>
             <SimTeamLink teamId={spot.team_a.team_id} name={spot.team_a.name} isYou={spot.team_a.is_you} size='row' stacked />
             <SimGlyph name="trade" color={colors.textSecondary} size={18} />
             <SimTeamLink teamId={spot.team_b.team_id} name={spot.team_b.name} isYou={spot.team_b.is_you} size='row' stacked />
           </View>
-          <AppText style={common.bodyStrong}>{spot.headline}</AppText>
-          <AppText style={common.small}>{spot.text}</AppText>
           <View style={common.wrapRow}>
             {spot.players.map((p) => (
               <View key={`${p.role}-${p.id}`} style={common.row}>
@@ -347,15 +375,28 @@ export function SimLeagueMovesCard({ league, names, onTab }: { league: SimHomeRe
               </View>
             ))}
           </View>
+          {spotOpen ? (
+            <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
+              <View style={common.stack} testID="trade-spotlight-sheet">
+                <AppText style={common.muted}>{`Trade to know · Week ${spot.week}`}</AppText>
+                <AppText style={common.body}>{spot.text}</AppText>
+                <View style={styles.spotTeams}>
+                  <SimTeamLink teamId={spot.team_a.team_id} name={spot.team_a.name} isYou={spot.team_a.is_you} size='row' stacked />
+                  <SimGlyph name="trade" color={colors.textSecondary} size={18} />
+                  <SimTeamLink teamId={spot.team_b.team_id} name={spot.team_b.name} isYou={spot.team_b.is_you} size='row' stacked />
+                </View>
+                {spot.players.map((p) => (
+                  <View key={`${p.role}-${p.id}`} style={common.row}>
+                    <ToneBadge label={p.role} color={p.role === 'get' ? colors.success : colors.textTertiary} size="xs" />
+                    <SimPlayerChip player={p} size={32} quick />
+                  </View>
+                ))}
+              </View>
+            </SimSheet>
+          ) : null}
         </View>
       ) : null}
-      {shown.map((m, i) => (
-        <View key={i} style={[common.row, i > 0 && common.divider, { alignItems: 'flex-start', paddingVertical: spacing.xs }]}>
-          <SimTeamLink teamId={m.team_id} name={names[m.team_id] ?? 'Team'} size='chip' hideName />
-          <AppText style={[common.small, common.grow]}>{m.text}</AppText>
-          <ToneBadge label={`Wk ${m.week}`} color={simToneColor('muted', colors)} size="xs" />
-        </View>
-      ))}
+      <SimFeedList items={moves} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} showWeek />
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
       <LinkButton label="See the full feed" onPress={() => onTab('league')} />
     </SimFold>
@@ -364,7 +405,7 @@ export function SimLeagueMovesCard({ league, names, onTab }: { league: SimHomeRe
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    stRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4 },
+    stRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4, minHeight: 44 },
     stRank: { width: 20, fontSize: FS.label, fontWeight: '800' },
     spot: { gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.premiumMuted },
     spotTeams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: spacing.sm },

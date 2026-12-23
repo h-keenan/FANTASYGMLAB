@@ -10,13 +10,15 @@ import {
   SimPlayerChip,
   SimPlayerNameTap,
   SimSeeAll,
+  SimSheet,
   SimSectionTitle,
   SimTeamLink,
   SimToneBadge,
   SimTrend,
-  simToneColor,
   type SimCtx,
 } from "@/components/SimGameParts";
+import { SimFeedList } from "@/components/SimHomeParts";
+import { SimTeamIdentity } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
 import { useState } from "react";
 import {
@@ -37,6 +39,7 @@ import { compactCount } from "@/lib/compactModule";
 import type { SimTab } from "@/lib/simGameFlow";
 import { simByeParts, simInboxParts, simInjuryParts, simStandingsParts, simWaiverParts } from "@/lib/simSummaries";
 import { simPreview } from "@/lib/simLayout";
+import { simTransactionFeedItem } from "@/lib/simHomeView";
 
 type OnTab = (tab: SimTab) => void;
 
@@ -179,16 +182,26 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
       ) : (
         <ul className="flex flex-col gap-2" aria-label="Trade offers">
           {shown.map((o) => (
-            <li key={o.id} className="flex flex-col gap-1" data-testid="home-offer">
-              <div className="flex items-center justify-between gap-2">
-                <SimTeamLink teamId={o.from.team_id} name={o.from.name} size="chip" />
-                <span className="shrink-0 text-xs" style={{ color: "var(--color-text-muted)" }}>expires wk {o.expires_week}</span>
-              </div>
-              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                <span style={{ color: "var(--color-text-muted)" }} className="font-bold">Give</span> {names(o.you_give)}
-                {" · "}
-                <span style={{ color: "var(--color-success)" }} className="font-bold">Get</span> {names(o.you_get)}
-              </p>
+            <li key={o.id}>
+              <button
+                type="button"
+                className="flex w-full flex-col gap-1 text-left"
+                style={{ minHeight: "var(--touch-target-min)", background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+                aria-label={`Trade offer from ${o.from.name}. Give ${names(o.you_give)}. Get ${names(o.you_get)}. Expires week ${o.expires_week}. Open trades`}
+                onClick={() => onTab("trades")}
+                data-testid="home-offer"
+              >
+                <span className="flex w-full items-center justify-between gap-2">
+                  <SimTeamIdentity name={o.from.name} size="chip" />
+                  <span className="ml-auto shrink-0 text-xs" style={{ color: "var(--color-text-muted)" }}>expires wk {o.expires_week}</span>
+                  <span className="shrink-0" aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
+                </span>
+                <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+                  <span style={{ color: "var(--color-text-muted)" }} className="font-bold">Give</span> {names(o.you_give)}
+                  {" · "}
+                  <span style={{ color: "var(--color-success)" }} className="font-bold">Get</span> {names(o.you_get)}
+                </span>
+              </button>
             </li>
           ))}
         </ul>
@@ -232,7 +245,7 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
 }
 
 /** Where you sit and the playoff cut line. Phones see the six rows around the cut first. */
-export function SimStandingsCard({ standings, onTab }: { standings: SimHomeResponse["standings"]; onTab: OnTab }) {
+export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; standings: SimHomeResponse["standings"]; onTab: OnTab }) {
   if (!standings) return null;
   const rows = simStandingsWindow(standings.rows, 6);
   const margin = simMarginLine(standings);
@@ -254,16 +267,25 @@ export function SimStandingsCard({ standings, onTab }: { standings: SimHomeRespo
           return (
             <li
               key={r.team_id}
-              className="grid grid-cols-[1.25rem_1fr_auto_auto] items-center gap-2 px-1"
               style={{
                 borderBottom: cut ? "2px dashed var(--color-success)" : "var(--border-width-default) solid var(--color-border)",
                 background: r.is_you ? "var(--color-accent-soft)" : undefined,
               }}
             >
-              <span className="text-xs font-extrabold tabular-nums" style={{ color: r.rank <= standings.playoff_spots ? "var(--color-success)" : "var(--color-text-muted)" }}>{r.rank}</span>
-              <SimTeamLink teamId={r.team_id} name={r.name} isYou={r.is_you} size="chip" bold={r.is_you} />
-              <span className="text-xs tabular-nums" style={{ color: r.streak?.startsWith("W") ? "var(--color-success)" : r.streak?.startsWith("L") ? "var(--color-warning)" : "var(--color-text-muted)" }}>{r.streak ?? ""}</span>
-              <span className="text-sm font-bold tabular-nums" title={label || undefined}>{simFmtRecord(r)}</span>
+              <button
+                type="button"
+                className="grid w-full grid-cols-[1.25rem_1fr_auto_auto_auto] items-center gap-2 px-1 text-left"
+                style={{ minHeight: "var(--touch-target-min)", background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+                aria-label={`${r.name}${r.is_you ? " (you)" : ""}, rank ${r.rank}, ${simFmtRecord(r)}${label ? `, ${label}` : ""}. Open team`}
+                onClick={() => ctx.openTeam(r.team_id)}
+                data-testid="home-standing-row"
+              >
+                <span className="text-xs font-extrabold tabular-nums" style={{ color: r.rank <= standings.playoff_spots ? "var(--color-success)" : "var(--color-text-muted)" }}>{r.rank}</span>
+                <SimTeamIdentity name={r.name} isYou={r.is_you} size="chip" bold={r.is_you} />
+                <span className="text-xs tabular-nums" style={{ color: r.streak?.startsWith("W") ? "var(--color-success)" : r.streak?.startsWith("L") ? "var(--color-warning)" : "var(--color-text-muted)" }}>{r.streak ?? ""}</span>
+                <span className="text-sm font-bold tabular-nums" title={label || undefined}>{simFmtRecord(r)}</span>
+                <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
+              </button>
             </li>
           );
         })}
@@ -313,41 +335,60 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
   );
 }
 
-/** The most interesting trade this week, then the latest moves around the league. */
-export function SimLeagueMovesCard({ league, names, onTab }: { league: SimHomeResponse["league"]; names: Record<string, string>; onTab: OnTab }) {
+/** The most interesting trade this week, then the latest moves around the league. Every row opens its story. */
+export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx; league: SimHomeResponse["league"]; names: Record<string, string>; onTab: OnTab }) {
   const [all, setAll] = useState(false);
+  const [spotOpen, setSpotOpen] = useState(false);
   if (!league) return null;
   const spot = league.spotlight;
   if (!spot && league.recent.length === 0) return null;
   const { shown, hidden } = simPreview(league.recent, all, 3);
+  const moves = shown.map((m, i) => simTransactionFeedItem(m, i, names));
+  const spotTeams = spot ? (
+    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <SimTeamLink teamId={spot.team_a.team_id} name={spot.team_a.name} isYou={spot.team_a.is_you} size="row" stacked />
+      <SimGlyph name="trade" size={18} />
+      <SimTeamLink teamId={spot.team_b.team_id} name={spot.team_b.name} isYou={spot.team_b.is_you} size="row" stacked />
+    </div>
+  ) : null;
   return (
     <SimFold id="home.league" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: "spot", text: "Trade to know", tone: "accent", strong: true } : null, { key: "mv", text: compactCount(league.recent.length, "move"), tone: "muted" }]}>
       {spot ? (
         <div className="flex flex-col gap-2 p-2" style={{ borderRadius: "var(--radius-card, 12px)", background: "color-mix(in srgb, var(--color-premium) 10%, transparent)" }} data-testid="trade-spotlight">
-          <div className="flex items-center gap-2"><SimGlyph name="spark" size={14} /><ToneBadge label="Trade to know" color="var(--color-premium)" size="xs" /><span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Week {spot.week}</span></div>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <SimTeamLink teamId={spot.team_a.team_id} name={spot.team_a.name} isYou={spot.team_a.is_you} size="row" stacked />
-            <SimGlyph name="trade" size={18} />
-            <SimTeamLink teamId={spot.team_b.team_id} name={spot.team_b.name} isYou={spot.team_b.is_you} size="row" stacked />
-          </div>
-          <p className="text-sm font-bold">{spot.headline}</p>
-          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{spot.text}</p>
+          <button
+            type="button"
+            className="flex w-full flex-col gap-2 text-left"
+            style={{ minHeight: "var(--touch-target-min)", background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
+            aria-haspopup="dialog"
+            aria-label={`Trade to know, week ${spot.week}. ${spot.headline}. ${spot.team_a.name} and ${spot.team_b.name}. Open trade`}
+            onClick={() => setSpotOpen(true)}
+            data-testid="trade-spotlight-open"
+          >
+            <span className="flex items-center gap-2"><SimGlyph name="spark" size={14} /><ToneBadge label="Trade to know" color="var(--color-premium)" size="xs" /><span className="flex-1 text-xs" style={{ color: "var(--color-text-muted)" }}>Week {spot.week}</span><span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span></span>
+            <span className="text-sm font-bold">{spot.headline}</span>
+            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{spot.text}</span>
+          </button>
+          {spotTeams}
           <div className="flex flex-wrap gap-2">
             {spot.players.map((p) => (
               <span key={`${p.role}-${p.id}`} className="flex items-center gap-1"><ToneBadge label={p.role} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" /><SimPlayerChip player={p} size={24} quick /></span>
             ))}
           </div>
+          {spotOpen ? (
+            <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
+              <div className="flex flex-col gap-3 pt-1" data-testid="trade-spotlight-sheet">
+                <p className="pr-10 text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>{`Trade to know · Week ${spot.week}`}</p>
+                <p className="text-sm">{spot.text}</p>
+                {spotTeams}
+                {spot.players.map((p) => (
+                  <div key={`${p.role}-${p.id}`} className="flex items-center gap-2"><ToneBadge label={p.role} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" /><SimPlayerChip player={p} size={32} quick /></div>
+                ))}
+              </div>
+            </SimSheet>
+          ) : null}
         </div>
       ) : null}
-      <ul className="flex flex-col" aria-label="Recent moves">
-        {shown.map((m, i) => (
-          <li key={i} className="flex items-start gap-2 py-1.5" style={{ borderTop: i > 0 ? "var(--border-width-default) solid var(--color-border)" : undefined }}>
-            <SimTeamLink teamId={m.team_id} name={names[m.team_id] ?? "Team"} size="chip" hideName />
-            <span className="min-w-0 flex-1 text-xs" style={{ color: "var(--color-text-secondary)" }}>{m.text}</span>
-            <ToneBadge label={`Wk ${m.week}`} color={simToneColor("muted")} size="xs" />
-          </li>
-        ))}
-      </ul>
+      <SimFeedList items={moves} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} showWeek label="Recent moves" />
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
       <LinkButton onClick={() => onTab("league")}>See the full feed</LinkButton>
     </SimFold>

@@ -153,7 +153,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
   );
 }
 
-function SimMatchupSheet({ g, names, youId, week, label, onClose }: { g: SimRecapScore; names: Record<string, string>; youId?: string; week: number; label: string; onClose: () => void }) {
+export function SimMatchupSheet({ g, names, youId, week, label, onClose }: { g: SimRecapScore; names: Record<string, string>; youId?: string; week: number; label: string; onClose: () => void }) {
   const status = simMatchupStatus(g);
   const rows = [
     [g.home, g.home_pts],

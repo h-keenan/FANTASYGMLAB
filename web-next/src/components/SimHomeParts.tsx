@@ -1,17 +1,21 @@
 "use client";
 
+import { useState } from "react";
+
 import { Button } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerName } from "@/components/PlayerName";
 import { SimProgressBar } from "@/components/SimGameParts";
 import { ToneBadge } from "@/components/ToneBadge";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
-import { SimTeamLink, simToneColor } from "@/components/SimGameParts";
+import { SimPlayerChip, SimSheet, SimTeamLink, simToneColor } from "@/components/SimGameParts";
 import { Delta } from "@/components/ui/Delta";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {
+  simFeedOpenLabel,
+  simFeedTarget,
   type SimArcModel,
   type SimChip,
   type SimFeedItem,
@@ -180,41 +184,103 @@ function faceOf(p: SimTransactionPlayer): Pick<SimGamePlayer, "id" | "headshot_i
   return { id: p.id, headshot_id: p.headshot_id, name: p.name, pos: p.pos, team: p.team ?? null };
 }
 
-/** The lead mark of a feed row: the first player's face, else the first team's crest. */
-function FeedMark({ item, names, size, onOpenPlayer }: { item: SimFeedItem; names: Record<string, string>; size: number; onOpenPlayer?: (player: SimGamePlayer) => void }) {
+/** The lead mark of a feed row: the first player's face, else the first team's crest. Never a button of its own: the whole row is one. */
+function FeedMark({ item, names, size }: { item: SimFeedItem; names: Record<string, string>; size: number }) {
   const p = item.players[0];
-  if (p) return <SimFace player={faceOf(p)} size={size} onOpen={onOpenPlayer} />;
+  if (p) return <SimFace player={faceOf(p)} size={size} />;
   const id = item.score?.winnerId ?? item.teamIds[0];
   const name = (id ? names[id] : undefined) ?? item.lead;
-  return <SimTeamLink teamId={id} name={name || "Team"} size={size >= 44 ? "card" : "row"} hideName />;
+  return <SimTeamLogo name={name || "Team"} size={size >= 44 ? "card" : "row"} />;
 }
 
-/** One compact line of the league feed: mark, bold lead + text, kind chip. */
-export function SimFeedRow({ item, names, onOpenPlayer, first = false }: { item: SimFeedItem; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; first?: boolean }) {
-  return (
-    <li className="flex items-center gap-3 py-2" style={first ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
-      <FeedMark item={item} names={names} size={40} onOpenPlayer={onOpenPlayer} />
+/**
+ * One compact line of the league feed, tappable as a whole: mark, bold lead + text, kind chip and a trailing chevron. It is one real
+ * button (keyboard focus, pressed state, 44px) that opens the story (simFeedTarget); the story sheet leads on to each player and team.
+ */
+export function SimFeedRow({ item, names, onOpen, first = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; first?: boolean; showWeek?: boolean }) {
+  const body = (
+    <>
+      <FeedMark item={item} names={names} size={40} />
       <span className="min-w-0 flex-1 text-sm leading-snug">
         {item.lead ? <span className="font-bold">{item.lead} </span> : null}
         <span style={{ color: "var(--color-text-secondary)" }}>{item.text}</span>
       </span>
-      <ToneBadge label={item.label} color={simToneColor(item.tone)} size="sm" />
+      <ToneBadge label={showWeek && item.week != null ? `Wk ${item.week}` : item.label} color={simToneColor(showWeek ? "muted" : item.tone)} size="sm" />
+      {onOpen ? <span className="shrink-0" style={{ color: "var(--color-text-muted)" }} aria-hidden="true"><Icon name="chevron-right" size="sm" /></span> : null}
+    </>
+  );
+  return (
+    <li style={first ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
+      {onOpen ? (
+        <button type="button" className="flex w-full items-center gap-3 py-2 text-left" style={{ minHeight: 56, background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }} aria-label={simFeedOpenLabel(item)} onClick={() => onOpen(item)}>
+          {body}
+        </button>
+      ) : (
+        <div className="flex items-center gap-3 py-2">{body}</div>
+      )}
     </li>
   );
 }
 
-/** The "Around the league" preview on Home: three stories and a link to the full feed. */
-export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer: (player: SimGamePlayer) => void; onFull: () => void }) {
+/** The story behind a feed row: kind and week, the text, the teams, the score of an upset and every player (each opens its own sheet). */
+export function SimFeedSheet({ item, names, onOpenPlayer, onClose }: { item: SimFeedItem; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; onClose: () => void }) {
+  const s = item.score;
+  const teamIds = s ? [s.winnerId, s.loserId] : item.teamIds;
+  return (
+    <SimSheet title={`${item.label}${item.week != null ? ` · Week ${item.week}` : ""}`} onClose={onClose}>
+      <div className="flex flex-col gap-3 pt-1" data-testid="sim-feed-sheet">
+        <div className="flex items-center gap-2 pr-10">
+          <ToneBadge label={item.label} color={simToneColor(item.tone)} size="sm" />
+          {item.week != null ? <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{`Week ${item.week}`}</span> : null}
+        </div>
+        <p className="text-title-sm font-extrabold leading-tight">{item.lead ? `${item.lead} ${item.text}`.trim() : item.text}</p>
+        {teamIds.map((id) => (
+          <div key={id} className="flex items-center justify-between gap-3">
+            <SimTeamLink teamId={id} name={names[id] ?? "Team"} size="row" />
+            {s ? <span className="tabular-nums text-xl font-extrabold" style={{ color: id === s.winnerId ? "var(--color-success)" : "var(--color-text-secondary)" }}>{(id === s.winnerId ? s.winnerPts : s.loserPts).toFixed(1)}</span> : null}
+          </div>
+        ))}
+        {s ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{`#${s.winnerRank} in the standings beat #${s.loserRank}.`}</p> : null}
+        {item.players.map((p) => (
+          <div key={`${p.role}-${p.id}`} className="flex items-center gap-2">
+            <ToneBadge label={p.role} color={simToneColor(p.role === "get" || p.role === "add" ? "success" : "muted")} size="xs" />
+            <SimPlayerChip player={p} size={32} onOpen={onOpenPlayer} />
+          </div>
+        ))}
+      </div>
+    </SimSheet>
+  );
+}
+
+/** Feed rows that each open their story: a player (an injury), a team (a streak) or the story sheet (trades, waivers, upsets). */
+export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek = false, label }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; onOpenTeam?: (teamId: string) => void; showWeek?: boolean; label?: string }) {
+  const [story, setStory] = useState<SimFeedItem | null>(null);
+  const open = (item: SimFeedItem) => {
+    const t = simFeedTarget(item);
+    if (t.kind === "player" && onOpenPlayer) onOpenPlayer(t.player as unknown as SimGamePlayer);
+    else if (t.kind === "team" && onOpenTeam) onOpenTeam(t.teamId);
+    else setStory(item);
+  };
+  return (
+    <>
+      <ul className="flex flex-col" aria-label={label}>
+        {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} first={i === 0} showWeek={showWeek} />)}
+      </ul>
+      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
+    </>
+  );
+}
+
+/** The "Around the league" preview on Home: three stories, each opening its story, and a link to the full feed. */
+export function SimFeedPreview({ items, names, onOpenPlayer, onOpenTeam, onFull }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer: (player: SimGamePlayer) => void; onOpenTeam?: (teamId: string) => void; onFull: () => void }) {
   if (items.length === 0) return null;
   return (
     <section className={CARD} aria-label="Around the league" data-testid="sim-home-feed">
       <div className="flex items-center justify-between gap-2">
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-accent)" }}>Around the league</span>
-        <button type="button" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} onClick={onFull}>Full feed <Icon name="chevron-right" size="sm" /></button>
+        <button type="button" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} onClick={onFull} data-testid="sim-home-feed-full">Full feed <Icon name="chevron-right" size="sm" /></button>
       </div>
-      <ul className="flex flex-col">
-        {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpenPlayer={onOpenPlayer} first={i === 0} />)}
-      </ul>
+      <SimFeedList items={items} names={names} onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam} />
     </section>
   );
 }

@@ -12,7 +12,12 @@ import CircularProgressRing from './CircularProgressRing';
 import { Confetti, CountUp, MotionIn } from './Motion';
 import { SimPlayerChip, SimPlayerLine, SimToneBadge, createSimStyles, type SimCtx } from './SimGameParts';
 import { SimTeamIdentity, SimTeamLogo } from './SimTeamIdentity';
+import { SimFeedSheet } from './SimHomeParts';
+import { SimMatchupSheet } from './SimGameLeague';
+import { simTransactionFeedItem, type SimFeedItem } from '../lib/simHomeView';
 import RecapCard from './RecapCard';
+import { Icon } from './Icon';
+import PressableScale from './PressableScale';
 import { recapCardModel, recapRowsFromItems } from '../lib/recapCard';
 import TrophyIcon from './TrophyIcon';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
@@ -21,7 +26,7 @@ import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { EASE, HERO_GLOW } from '../lib/motion';
 import { simGradeOf } from '../lib/simGrade';
-import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimWeekRecap } from '../lib/simGame';
+import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from '../lib/simGame';
 import { useReducedMotion } from '../lib/useMotion';
 import { positionColor, spacing, FS } from '../theme';
 import {
@@ -140,6 +145,8 @@ export default function SimWeekRecapStory({
   const common = useMemo(() => createSimStyles(colors), [colors]);
   const [detail, setDetail] = useState(false);
   const [fullTable, setFullTable] = useState(false);
+  // The "Around the league" rows open what they summarize: a game (matchup sheet) or a trade (story sheet); a claim opens the player.
+  const [leagueOpen, setLeagueOpen] = useState<{ kind: 'game'; g: SimRecapScore } | { kind: 'story'; item: SimFeedItem } | null>(null);
   // The rivalry badge reads the head-to-head the engine records; Home carries it. Best effort: the awards page works without it.
   const [arcForRivalry, setArcForRivalry] = useState<SimArc | null>(null);
   const wantsRivalry = (recap.awards ?? []).length > 0;
@@ -227,7 +234,7 @@ export default function SimWeekRecapStory({
         const edge = r.status === 'out' ? 'transparent' : r.status === 'bubble' ? colors.warning : colors.success;
         return (
           <React.Fragment key={r.teamId}>
-            <View style={[styles.standing, { borderLeftColor: edge, opacity: r.status === 'out' && !r.isYou ? 0.62 : 1 }, r.isYou && { backgroundColor: colors.accent + '24' }]} testID="recap-standing-row">
+            <PressableScale onPress={() => ctx.openTeam(r.teamId)} accessibilityRole="button" accessibilityLabel={`${r.name}${r.isYou ? ' (you)' : ''}, rank ${r.rank}, ${r.record}. Open team`} style={[styles.standing, { minHeight: 44, borderLeftColor: edge, opacity: r.status === 'out' && !r.isYou ? 0.62 : 1 }, r.isYou && { backgroundColor: colors.accent + '24' }]} testID="recap-standing-row">
               <AppText style={[common.muted, { width: 24, textAlign: 'center', fontWeight: '800' }]}>{r.rank}</AppText>
               <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 }}>
                 <SimTeamIdentity name={r.name} size="row" isYou={r.isYou} bold={r.isYou} fontSize={14} />
@@ -238,7 +245,8 @@ export default function SimWeekRecapStory({
                 <AppText style={[common.muted, { fontSize: FS.caption }]}>{`${simFmtPts(r.pf)} PF`}</AppText>
               </View>
               <AppText style={{ minWidth: 36, textAlign: 'right', fontSize: FS.label, fontWeight: '800', color: moveColor }}>{simMovementText(r.delta)}</AppText>
-            </View>
+              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
+            </PressableScale>
             {spots > 0 && r.rank === spots && rows[i + 1] ? (
               <View style={styles.cut} accessibilityLabel="Playoff cut line">
                 <View style={[styles.cutLine, { borderColor: colors.warning }]} />
@@ -431,7 +439,31 @@ export default function SimWeekRecapStory({
             {h.hero?.value ? <CountUp value={Number(h.hero.value)} render={(t) => <Hero value={t} caption={h.hero?.who ? `Top score: ${h.hero.who}` : undefined} color={colors.success} />} /> : null}
             {h.hero?.who ? <SimTeamLogo name={h.hero.who} size="card" /> : null}
           </HeroZone>
-          <RecapCard model={recapCardModel({ kicker: 'Around the league', rows: recapRowsFromItems(h.items.map((it) => ({ ...it, tone: it.key === 'closest' ? ('warning' as const) : it.key === 'blowout' ? ('warning' as const) : undefined }))) })} />
+          <RecapCard
+            model={recapCardModel({
+              kicker: 'Around the league',
+              rows: recapRowsFromItems(
+                h.items.map((it) => {
+                  const base = { ...it, tone: it.key === 'closest' || it.key === 'blowout' ? ('warning' as const) : undefined };
+                  if (it.game) {
+                    const g = it.game;
+                    return { ...base, onOpen: () => setLeagueOpen({ kind: 'game', g }), openLabel: `${it.label}. ${it.detail}. Open matchup` };
+                  }
+                  if (it.trade) {
+                    const item = simTransactionFeedItem(it.trade, 0, facts.names);
+                    return { ...base, onOpen: () => setLeagueOpen({ kind: 'story', item }), openLabel: `${it.label}. ${it.detail}. Open trade` };
+                  }
+                  if (it.claim) {
+                    const player = it.claim.add;
+                    return { ...base, onOpen: () => ctx.openPlayer(player), openLabel: `${it.label}. ${it.detail}. Open ${player.name}` };
+                  }
+                  return base;
+                }),
+              ),
+            })}
+          />
+          {leagueOpen?.kind === 'game' ? <SimMatchupSheet g={leagueOpen.g} names={facts.names} youId={facts.youId ?? undefined} week={recap.week} label={`Week ${recap.week}`} onClose={() => setLeagueOpen(null)} /> : null}
+          {leagueOpen?.kind === 'story' ? <SimFeedSheet item={leagueOpen.item} names={facts.names} onOpenPlayer={ctx.openPlayer} onClose={() => setLeagueOpen(null)} /> : null}
         </>
       );
     }

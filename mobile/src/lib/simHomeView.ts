@@ -292,6 +292,43 @@ function streakItems(standings: readonly SimStandingRow[] | undefined, names: Re
   return out.sort((a, b) => (b.run?.length ?? 0) - (a.run?.length ?? 0));
 }
 
+/** One transaction-log entry as a feed item (the same shape the feed, the Home preview and the "Around the league" fold all use). */
+export function simTransactionFeedItem(tx: SimTransaction, index: number, names: Record<string, string>): SimFeedItem {
+  const kind = txKind(tx);
+  const teamId = typeof tx.team_id === "string" ? tx.team_id : undefined;
+  return {
+    id: `tx:${index}:${tx.week ?? ""}`,
+    kind,
+    label: KIND_LABEL[kind],
+    tone: KIND_TONE[kind],
+    week: typeof tx.week === "number" ? tx.week : null,
+    teamIds: teamId ? [teamId] : [],
+    ...splitLead(teamId ? (names[teamId] ?? "") : "", simTransactionText(tx)),
+    players: tx.players ?? [],
+  };
+}
+
+export type SimFeedTarget = { kind: "player"; player: SimTransactionPlayer } | { kind: "team"; teamId: string } | { kind: "detail" };
+
+/**
+ * What tapping a feed row opens. A story that is about one player (an injury) opens that player's quick view; a story that is only about
+ * one team (a streak) opens the team sheet; trades, waiver moves, upsets and everything else open the story's detail sheet (both teams,
+ * every player, the score), whose own chips lead on to the player and team sheets.
+ */
+export function simFeedTarget(item: Pick<SimFeedItem, "kind" | "players" | "teamIds">): SimFeedTarget {
+  if (item.kind === "injury" && item.players.length === 1) return { kind: "player", player: item.players[0] };
+  if (item.players.length === 0 && item.kind !== "upset" && item.teamIds.length === 1) return { kind: "team", teamId: item.teamIds[0] };
+  return { kind: "detail" };
+}
+
+/** Screen-reader label of a tappable feed row: the story, then what the tap does. */
+export function simFeedOpenLabel(item: Pick<SimFeedItem, "kind" | "label" | "lead" | "text" | "players" | "teamIds">): string {
+  const t = simFeedTarget(item);
+  const story = `${item.label}. ${item.lead ? `${item.lead} ` : ""}${item.text}`.replace(/\s+/g, " ").trim();
+  const action = t.kind === "player" ? `Open ${t.player.name}` : t.kind === "team" ? "Open team" : "Open story";
+  return `${story}. ${action}`;
+}
+
 /**
  * The league feed from the events the engine already sends: upsets (from the played scores and the standings), trades and waiver
  * moves (the transaction log, with both teams and the players), your injuries, and long win streaks. Newest week first, then by kind.
@@ -307,19 +344,8 @@ export function simFeedItems(input: {
   const items: SimFeedItem[] = [];
   items.push(...simUpsets(league, names).slice(0, 3));
   (league?.transactions ?? []).forEach((tx, i) => {
-    const kind = txKind(tx);
     if (`${tx.type ?? tx.kind ?? ""}`.toLowerCase() === "rules") return;
-    const teamId = typeof tx.team_id === "string" ? tx.team_id : undefined;
-    items.push({
-      id: `tx:${i}:${tx.week ?? ""}`,
-      kind,
-      label: KIND_LABEL[kind],
-      tone: KIND_TONE[kind],
-      week: typeof tx.week === "number" ? tx.week : null,
-      teamIds: teamId ? [teamId] : [],
-      ...splitLead(teamId ? (names[teamId] ?? "") : "", simTransactionText(tx)),
-      players: tx.players ?? [],
-    });
+    items.push(simTransactionFeedItem(tx, i, names));
   });
   items.push(...injuryItems(input.injuries, input.youId, input.week ?? null));
   items.push(...streakItems(league?.standings, names, input.week ?? null));

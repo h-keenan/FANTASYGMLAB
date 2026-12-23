@@ -162,7 +162,7 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
           <SimMatchupCard ctx={ctx} matchup={home.matchup} onTab={onTab} />
         </SimSheet>
       ) : null}
-      <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onFull={() => onTab('league')} />
+      <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} onFull={() => onTab('league')} />
       {arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab('league'))} /> : null}
       {arcOpen && home.arc ? (
         <SimSheet title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} onClose={() => setArcOpen(false)}>
@@ -180,9 +180,9 @@ export function SimHomeTab({ ctx, setClaims, onTab }: { ctx: SimCtx; setClaims: 
       <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
       {/* One scroll: the old "This week | League" tabs are gone; the league cards sit in a collapsed section. */}
       <CompactModule id="home.league" title="League" testID="home-league-section" parts={simLeagueParts(home.standings, home.league?.recent.length ?? 0, home.hot_cold ? { hot: home.hot_cold.hot.length, cold: home.hot_cold.cold.length } : undefined)}>
-        <SimStandingsCard standings={home.standings} onTab={onTab} />
+        <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
         <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
-        <SimLeagueMovesCard league={home.league} names={names} onTab={onTab} />
+        <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
       </CompactModule>
       {claiming ? (
         <ClaimSheet

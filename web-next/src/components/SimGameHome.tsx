@@ -174,7 +174,7 @@ export function SimHomeTab({
       ) : null}
     </>
   ) : null;
-  const feedNode = <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onFull={() => onTab("league")} />;
+  const feedNode = <SimFeedPreview items={feed} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} onFull={() => onTab("league")} />;
   const arcNode = arc ? <SimArcCard model={arc} arc={home.arc} onOpen={() => (home.arc ? setArcOpen(true) : onTab("league"))} /> : null;
   const arcSheet = home.arc ? (
     <Sheet open={arcOpen} onClose={() => setArcOpen(false)} title={`Season arc · Week ${Math.max(1, (home.arc.week ?? 1) - 1)} of ${home.arc.regular_weeks}`} size="lg">
@@ -207,9 +207,9 @@ export function SimHomeTab({
         <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
         <CompactModule id="home.league" testId="home-league-section" title="League" parts={simLeagueParts(home.standings, home.league?.recent.length ?? 0, home.hot_cold ? { hot: home.hot_cold.hot.length, cold: home.hot_cold.cold.length } : undefined)}>
           <div className="flex flex-col gap-3">
-            <SimStandingsCard standings={home.standings} onTab={onTab} />
+            <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
             <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
-            <SimLeagueMovesCard league={home.league} names={names} onTab={onTab} />
+            <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
           </div>
         </CompactModule>
         {sheet}
@@ -228,7 +228,7 @@ export function SimHomeTab({
         {todoNode}
         <SimReservesStrip home={home} onTab={onTab} />
         <SimInjuriesCard ctx={ctx} injuries={home.injuries ?? []} />
-        <SimStandingsCard standings={home.standings} onTab={onTab} />
+        <SimStandingsCard ctx={ctx} standings={home.standings} onTab={onTab} />
         <SimHotColdCard ctx={ctx} hotCold={home.hot_cold} onClaim={claim} />
       </div>
       <div className="flex flex-col gap-4">
@@ -238,7 +238,7 @@ export function SimHomeTab({
         <SimWaiverCard ctx={ctx} suggestions={home.waiver_suggestions ?? []} onClaim={claim} onTab={onTab} />
         <SimInboxCard ctx={ctx} inbox={home.inbox} onTab={onTab} />
         <SimAchievementsModule payload={home.achievements} seasonNo={ctx.game.dynasty?.season_no ?? 1} />
-        <SimLeagueMovesCard league={home.league} names={names} onTab={onTab} />
+        <SimLeagueMovesCard ctx={ctx} league={home.league} names={names} onTab={onTab} />
       </div>
       {sheet}
       {arcSheet}

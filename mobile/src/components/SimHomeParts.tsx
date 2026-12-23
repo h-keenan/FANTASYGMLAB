@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
@@ -9,16 +9,17 @@ import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { SimRaceBlock } from './SimArcParts';
-import { SimProgressBar, SimTeamLink, simToneColor } from './SimGameParts';
+import PressableScale from './PressableScale';
+import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge, { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
-import type { SimArcModel, SimChip, SimFeedItem, SimHeroModel, SimMilestoneModel, SimThisWeekModel } from '../lib/simHomeView';
+import { simFeedOpenLabel, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import Icon from './Icon';
+import { Icon } from './Icon';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
 
@@ -156,36 +157,96 @@ function faceOf(p: SimTransactionPlayer): Pick<SimGamePlayer, 'id' | 'headshot_i
   return { id: p.id, headshot_id: p.headshot_id, name: p.name, pos: p.pos, team: p.team ?? null };
 }
 
-/** One compact line of the league feed: mark (first player's face, else the team crest), bold lead + text, kind chip. */
-export function SimFeedRow({ item, names, onOpenPlayer, first = false }: { item: SimFeedItem; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; first?: boolean }) {
+/**
+ * One compact line of the league feed, tappable as a whole: mark (first player's face, else the team crest), bold lead + text, kind chip and a
+ * trailing chevron. The mark is not its own button here (no button inside a button): the row opens the story (simFeedTarget) and the story
+ * sheet leads on to each player and team.
+ */
+export function SimFeedRow({ item, names, onOpen, first = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; first?: boolean; showWeek?: boolean }) {
   const { colors, styles } = useStyles();
   const p = item.players[0];
   const id = item.score?.winnerId ?? item.teamIds[0];
-  return (
-    <View style={[styles.feedRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]} testID="sim-feed-row">
-      {p ? <SimFace player={faceOf(p)} size={40} onOpen={onOpenPlayer} /> : <SimTeamLink teamId={id} name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} size="row" hideName />}
+  const body = (
+    <>
+      {p ? <SimFace player={faceOf(p)} size={40} /> : <SimTeamLogo name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} size="row" />}
       <AppText style={[styles.small, styles.grow, { color: colors.textSecondary }]}>
         {item.lead ? <AppText style={styles.bold}>{`${item.lead} `}</AppText> : null}
         {item.text}
       </AppText>
-      <ToneBadge label={item.label} color={simToneColor(item.tone, colors)} />
-    </View>
+      <ToneBadge label={showWeek && item.week != null ? `Wk ${item.week}` : item.label} color={simToneColor(showWeek ? 'muted' : item.tone, colors)} />
+      {onOpen ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
+    </>
+  );
+  const rowStyle = [styles.feedRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }];
+  if (!onOpen) return <View style={rowStyle} testID="sim-feed-row">{body}</View>;
+  return (
+    <PressableScale onPress={() => onOpen(item)} accessibilityRole="button" accessibilityLabel={simFeedOpenLabel(item)} style={rowStyle} testID="sim-feed-row">
+      {body}
+    </PressableScale>
   );
 }
 
-/** The "Around the league" preview on Home: three stories and a link to the full feed. */
-export function SimFeedPreview({ items, names, onOpenPlayer, onFull }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer: (player: SimGamePlayer) => void; onFull: () => void }) {
+/** The story behind a feed row: kind and week, the text, the teams, the score of an upset and every player (each opens its own sheet). */
+export function SimFeedSheet({ item, names, onOpenPlayer, onClose }: { item: SimFeedItem; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; onClose: () => void }) {
+  const { colors, styles } = useStyles();
+  const s = item.score;
+  const teamIds = s ? [s.winnerId, s.loserId] : item.teamIds;
+  return (
+    <SimSheet title={`${item.label}${item.week != null ? ` · Week ${item.week}` : ''}`} onClose={onClose}>
+      <View style={styles.gap} testID="sim-feed-sheet">
+        <View style={styles.dotRow}>
+          <ToneBadge label={item.label} color={simToneColor(item.tone, colors)} />
+          {item.week != null ? <AppText style={styles.caption}>{`Week ${item.week}`}</AppText> : null}
+        </View>
+        <AppText style={styles.sideName}>{item.lead ? `${item.lead} ${item.text}`.trim() : item.text}</AppText>
+        {teamIds.map((id) => (
+          <View key={id} style={styles.between}>
+            <SimTeamLink teamId={id} name={names[id] ?? 'Team'} size="row" />
+            {s ? <AppText style={[styles.sideName, { color: id === s.winnerId ? colors.success : colors.textSecondary }]}>{(id === s.winnerId ? s.winnerPts : s.loserPts).toFixed(1)}</AppText> : null}
+          </View>
+        ))}
+        {s ? <AppText style={styles.small}>{`#${s.winnerRank} in the standings beat #${s.loserRank}.`}</AppText> : null}
+        {item.players.map((p) => (
+          <View key={`${p.role}-${p.id}`} style={styles.dotRow}>
+            <ToneBadge label={p.role} color={simToneColor(p.role === 'get' || p.role === 'add' ? 'success' : 'muted', colors)} size="xs" />
+            <SimPlayerChip player={p} size={32} onOpen={onOpenPlayer} />
+          </View>
+        ))}
+      </View>
+    </SimSheet>
+  );
+}
+
+/** Feed rows that each open their story: a player (an injury), a team (a streak) or the story sheet (trades, waivers, upsets). */
+export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek = false }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer?: (player: SimGamePlayer) => void; onOpenTeam?: (teamId: string) => void; showWeek?: boolean }) {
+  const [story, setStory] = useState<SimFeedItem | null>(null);
+  const open = (item: SimFeedItem) => {
+    const t = simFeedTarget(item);
+    if (t.kind === 'player' && onOpenPlayer) onOpenPlayer(t.player as unknown as SimGamePlayer);
+    else if (t.kind === 'team' && onOpenTeam) onOpenTeam(t.teamId);
+    else setStory(item);
+  };
+  return (
+    <>
+      {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} first={i === 0} showWeek={showWeek} />)}
+      {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
+    </>
+  );
+}
+
+/** The "Around the league" preview on Home: three stories, each opening its story, and a link to the full feed. */
+export function SimFeedPreview({ items, names, onOpenPlayer, onOpenTeam, onFull }: { items: SimFeedItem[]; names: Record<string, string>; onOpenPlayer: (player: SimGamePlayer) => void; onOpenTeam?: (teamId: string) => void; onFull: () => void }) {
   const { colors, styles } = useStyles();
   if (items.length === 0) return null;
   return (
     <GlassCard testID="sim-home-feed">
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Around the league</AppText>
-        <Pressable onPress={onFull} accessibilityRole="button" accessibilityLabel="Full feed" style={{ minHeight: 44, justifyContent: 'center' }}>
+        <PressableScale onPress={onFull} accessibilityRole="button" accessibilityLabel="Full feed" testID="sim-home-feed-full" style={{ minHeight: 44, justifyContent: 'center' }}>
           <AppText style={[styles.bold, { color: colors.accent }]}>Full feed <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
-        </Pressable>
+        </PressableScale>
       </View>
-      {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpenPlayer={onOpenPlayer} first={i === 0} />)}
+      <SimFeedList items={items} names={names} onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam} />
     </GlassCard>
   );
 }
@@ -256,7 +317,7 @@ function createStyles(colors: ThemeColors) {
     fill: { height: 6, borderRadius: radii.pill },
     faces: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     buttons: { flexDirection: 'row', gap: spacing.sm },
-    feedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
+    feedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
     arcRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md, minHeight: 44 },
     milestone: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   });
