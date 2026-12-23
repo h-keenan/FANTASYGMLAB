@@ -8,6 +8,21 @@ type Saved = { scrollY: number; style: Record<string, string> };
 const PROPS = ["position", "top", "left", "right", "width", "overflow"] as const;
 let depth = 0;
 let saved: Saved | null = null;
+const listeners = new Set<() => void>();
+
+/** Is the page pinned by a pop-up right now? (Pop-ups that lock the scroll without joining the overlay stack count too.) */
+export function isScrollLocked(): boolean {
+  return depth > 0;
+}
+
+export function subscribeScrollLock(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notify(): void {
+  listeners.forEach((listener) => listener());
+}
 
 export function lockScroll(doc: Document = document): void {
   depth += 1;
@@ -24,6 +39,7 @@ export function lockScroll(doc: Document = document): void {
   body.style.width = "100%";
   body.style.overflow = "hidden";
   body.setAttribute("data-overlay-open", "");
+  notify();
 }
 
 export function unlockScroll(doc: Document = document): void {
@@ -35,6 +51,7 @@ export function unlockScroll(doc: Document = document): void {
   saved = null;
   for (const prop of PROPS) body.style[prop] = style[prop];
   body.removeAttribute("data-overlay-open");
+  notify();
   // Instant, not smooth: a `scroll-behavior: smooth` page would otherwise animate back from the top.
   const win = doc.defaultView;
   if (!win) return;

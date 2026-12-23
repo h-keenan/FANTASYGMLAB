@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { __resetScrollLock, lockScroll, unlockScroll } from "./scrollLock";
+import { __resetScrollLock, isScrollLocked, lockScroll, subscribeScrollLock, unlockScroll } from "./scrollLock";
 
 afterEach(() => {
   __resetScrollLock();
@@ -34,5 +34,21 @@ describe("scroll lock", () => {
     expect(document.body.style.position).toBe("fixed");
     unlockScroll();
     expect(document.body.style.position).toBe("");
+  });
+});
+
+describe("scroll lock state", () => {
+  it("reports and announces the pinned state, so a page can tell a pop-up that only takes the lock is open", () => {
+    vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const seen: boolean[] = [];
+    const stop = subscribeScrollLock(() => seen.push(isScrollLocked()));
+    lockScroll();
+    lockScroll(); // nested: no second announcement
+    unlockScroll();
+    expect(isScrollLocked()).toBe(true);
+    unlockScroll();
+    expect(isScrollLocked()).toBe(false);
+    stop();
+    expect(seen).toEqual([true, false]);
   });
 });

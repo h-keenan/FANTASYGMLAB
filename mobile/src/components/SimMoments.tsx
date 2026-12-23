@@ -9,6 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { SimDraftPick } from '../lib/simGame';
 import { simBoardRows, simMomentShortName, simPickBoardNote, simPickMomentGrade, simWeekStamp, type SimMomentTone } from '../lib/simMoments';
 import { useReducedMotion } from '../lib/useMotion';
+import { useOverlay } from '../lib/useOverlay';
 import { useSimCelebrations } from '../lib/useSimCelebrationsNative';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -26,6 +27,8 @@ export function SimPickReveal({ pick, board, onDone }: { pick: SimDraftPick; boa
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const reduced = useReducedMotion();
+  // A dialog on the overlay stack, so the screen under it knows a pop-up is open and keeps its scroll place when it closes.
+  useOverlay({ title: 'Your pick', onClose: onDone, kind: 'dialog' });
   const [phase, setPhase] = useState<Phase>(reduced ? 'front' : 'back');
   const turn = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(reduced ? 1 : 0)).current;

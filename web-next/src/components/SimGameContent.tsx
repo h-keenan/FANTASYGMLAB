@@ -128,6 +128,7 @@ import {
   simGatePreview,
   simPreviewBannerVisible,
 } from "@/lib/simGame";
+import { useSimScrollKeeper } from "@/lib/useSimScrollKeeper";
 import { simScrollKey, simShouldScrollTop } from "@/lib/simScroll";
 import { simToProgressLabel, simToRemaining } from "@/lib/simTo";
 import { SIM_FLOW_INITIAL, SIM_TABS, simFlowReducer, simRecapsFromAdvance, type SimTab } from "@/lib/simGameFlow";
@@ -185,6 +186,8 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
     if (simShouldScrollTop(lastScrollKey.current, scrollKey)) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
     lastScrollKey.current = scrollKey;
   }, [scrollKey]);
+  // Closing ANY pop-up (player, team, pick, claim, menus) leaves the page exactly where it was.
+  useSimScrollKeeper(scrollKey);
 
   const notify = useCallback((message: string, tone: SimGameTone = "warning") => setNotice(message ? { message, tone } : null), []);
 

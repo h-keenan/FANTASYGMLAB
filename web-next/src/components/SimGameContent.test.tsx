@@ -1,11 +1,31 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { OverlayRuntime } from "./OverlayRuntime";
 import { SimGameContent } from "./SimGameContent";
 import { api } from "@/lib/api";
+import { __resetScrollLock } from "@/lib/scrollLock";
 import type { SimGame, SimGameOptionsResponse, SimGamePlayer, SimHomeResponse, SimLineupResponse, SimTeamRosterResponse } from "@/lib/simGame";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/gm-game" }));
+
+// The overlay runtime's own scroll restore (and its hold) can be switched off to prove the page's scroll memory holds on its own.
+const lockHooks = vi.hoisted(() => ({ skipRestore: false }));
+vi.mock("@/lib/scrollLock", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/scrollLock")>();
+  return {
+    ...actual,
+    unlockScroll: (...args: Parameters<typeof actual.unlockScroll>) => {
+      if (!lockHooks.skipRestore) return actual.unlockScroll(...args);
+      // Release the page but lose its offset: no restore now, and no hold afterwards (a wheel ends the hold).
+      const restore = window.scrollTo;
+      window.scrollTo = (() => {}) as typeof window.scrollTo;
+      actual.unlockScroll(...args);
+      window.scrollTo = restore;
+      window.dispatchEvent(new Event("wheel"));
+    },
+  };
+});
 
 const savedLeagues = [
   { league_id: "111", league_name: "Dynasty Dogs" },
@@ -801,6 +821,77 @@ describe("SimGameContent", () => {
       await screen.findByText(/Quick start is/);
       fireEvent.click(screen.getByRole("tab", { name: "Customize" }));
       expect(screen.queryByRole("tab", { name: "Use my league" })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("scroll stays put when a pop-up closes", () => {
+    let scrollY = 0;
+    beforeEach(() => {
+      __resetScrollLock();
+      scrollY = 0;
+      lockHooks.skipRestore = false;
+      Object.defineProperty(window, "scrollY", { configurable: true, get: () => scrollY });
+      vi.spyOn(window, "scrollTo").mockImplementation(((arg: ScrollToOptions) => { scrollY = arg.top ?? 0; }) as typeof window.scrollTo);
+      mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+      mocked.getSimInbox.mockResolvedValue({ ok: true, reason: "", items: [] });
+      mocked.getSimGamePlayer.mockResolvedValue({ ok: true, reason: "", player: star("2", "RB", "Hurt Harry") });
+    });
+
+    async function openHome() {
+      render(<><OverlayRuntime /><SimGameContent /></>);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      scrollY = 640;
+      act(() => { window.dispatchEvent(new Event("scroll")); });
+    }
+
+    async function openAndClosePlayer(afterClose: () => Promise<void> | void) {
+      await openHome();
+      fireEvent.click(screen.getAllByRole("button", { name: "Hurt Harry. Open player details" })[0]);
+      const close = await screen.findByRole("button", { name: /Close player details/ });
+      scrollY = 0; // pinned
+      fireEvent.click(close);
+      scrollY = 0; // a pinned body (or a stray history restore) reads the top
+      await act(async () => { await afterClose(); });
+    }
+
+    it("closing the player card puts the page back at the offset it was opened from", async () => {
+      await openHome();
+      fireEvent.click(screen.getAllByRole("button", { name: "Hurt Harry. Open player details" })[0]);
+      const close = await screen.findByRole("button", { name: /Close player details/ });
+      scrollY = 0; // pinned
+      fireEvent.click(close);
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect(scrollY).toBe(640);
+    });
+
+    it("holds even if the overlay runtime lets go of the page: the Sim page remembers its own offset", async () => {
+      lockHooks.skipRestore = true;
+      await openAndClosePlayer(async () => { await new Promise((r) => setTimeout(r, 100)); });
+      expect(scrollY).toBe(640);
+    });
+
+    it("puts the page back after a late reset (a scroll the page did not ask for), until the player scrolls", async () => {
+      lockHooks.skipRestore = true;
+      await openAndClosePlayer(async () => {
+        await new Promise((r) => setTimeout(r, 30));
+        scrollY = 0;
+        window.dispatchEvent(new Event("scroll"));
+        await new Promise((r) => setTimeout(r, 10));
+      });
+      expect(scrollY).toBe(640);
+      act(() => { window.dispatchEvent(new Event("touchstart")); });
+      scrollY = 120; // the player's own scroll is never fought
+      act(() => { window.dispatchEvent(new Event("scroll")); });
+      expect(scrollY).toBe(120);
+    });
+
+    it("a new page (a tab switch) still starts at the top", async () => {
+      await openHome();
+      fireEvent.click(screen.getByRole("tab", { name: /Trades/ }));
+      expect(await screen.findByRole("tab", { name: /Trades/ })).toHaveAttribute("aria-selected", "true");
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect(scrollY).toBe(0);
     });
   });
 });
