@@ -134,8 +134,16 @@ export function hasLiveDraft(drafts: readonly { status: string }[] | null | unde
   return liveDraftsOf(drafts).length > 0;
 }
 
-/** The tab Draft Center opens: a requested "live" tab falls back to Overview when no draft is live. */
-export function resolveDraftTab<T extends string>(requested: T | 'live' | undefined, live: boolean): T | 'live' | 'overview' {
+/**
+ * The tab Draft Center opens: a requested "live" tab falls back to Overview when no draft is live. For a Free caller
+ * (`proLocked`) only Overview and Prospects exist, so Picks and Live room also fall back to Overview.
+ */
+export function resolveDraftTab<T extends string>(
+  requested: T | 'live' | undefined,
+  live: boolean,
+  proLocked = false,
+): T | 'live' | 'overview' {
+  if (proLocked && (requested === 'live' || requested === 'picks')) return 'overview';
   if (requested === 'live') return live ? 'live' : 'overview';
   return requested ?? 'overview';
 }

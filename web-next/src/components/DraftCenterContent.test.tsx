@@ -69,6 +69,25 @@ const PICKS: DraftPickAsset[] = [
 ];
 
 describe("DraftCenterContent", () => {
+  it("Free callers keep the Prospects tab and pick module free; every other Draft section stays Pro", () => {
+    const locked: DraftCenterResponse = { ...BASE_RESPONSE, posture: null, decision_cards: [], partner_cards: [], is_premium: false };
+    render(
+      <DraftCenterContent leagueName="Test League" data={locked} picks={PICKS} myRosterId="1" initialTab="picks" proLock={{ upsell: null }} />,
+    );
+    expect(screen.getByRole("tab", { name: "Overview" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Prospects" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Picks" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Live room" })).toBeNull();
+    // A stale ?tab=picks lands on Overview: the free module plus the Pro upsell, no stance, signals or pick values.
+    expect(screen.getByTestId("top-prospects-at-pick")).toBeInTheDocument();
+    expect(screen.getByText("Know where you stand on draft capital")).toBeInTheDocument();
+    expect(screen.queryByText("Your draft stance")).toBeNull();
+    expect(screen.queryByText("2027 1st")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Prospects" }));
+    expect(screen.queryByTestId("top-prospects-at-pick")).toBeNull();
+    expect(screen.queryByText("Know where you stand on draft capital")).toBeNull();
+  });
+
   it("renders posture tiles, pick values, and both card sections", () => {
     render(
       <DraftCenterContent leagueName="Test League" data={BASE_RESPONSE} picks={PICKS} myRosterId="1" />,

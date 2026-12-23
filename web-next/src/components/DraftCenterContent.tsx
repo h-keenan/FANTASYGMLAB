@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { InsightLink } from "@/components/ui/InsightLink";
 import type { InsightKey } from "@/lib/insightLinks";
 
-import type { PositionNeedGroup, DraftCard, DraftCenterResponse, DraftPickAsset, LiveDraftDiscoveryResponse } from "@/lib/api";
+import type { PositionNeedGroup, DraftCard, DraftCenterResponse, DraftPickAsset, LiveDraftDiscoveryResponse, PremiumUpsell } from "@/lib/api";
 import { PickRow, draftPickRowProps } from "@/components/PickRow";
 import { PickGroupList } from "@/components/PickGroupList";
 import dynamic from "next/dynamic";
@@ -37,6 +37,7 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { cardRows, signalPills, signalSpokenLabel, strategyTone, type DraftSignalRow } from "@/lib/draftSignals";
 import { PageTitle } from "@/components/PageTitle";
+import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { ProspectsTab } from "@/components/ProspectsTab";
 import { TopProspectsAtPick } from "@/components/TopProspectsAtPick";
 import { needPositionsFrom } from "@/lib/scoutingLens";
@@ -73,6 +74,7 @@ export function DraftCenterContent({
   needGroups = null,
   liveDiscovery = null,
   lens = "Dynasty",
+  proLock = null,
 }: {
   /** With it, the posture cells link to the rankings / plan that explain them. */
   leagueId?: string;
@@ -86,12 +88,19 @@ export function DraftCenterContent({
   /** The league's Sleeper draft discovery: the "Live room" tab shows only while it reports a drafting/paused draft. */
   liveDiscovery?: LiveDraftDiscoveryResponse | null;
   lens?: string;
+  /**
+   * Free callers: the Prospects tab and the "Top prospects at your pick" module are free, everything else here is Pro.
+   * With this set the page shows only Overview (that module plus the Pro upsell card) and Prospects.
+   */
+  proLock?: { upsell: PremiumUpsell | null } | null;
 }) {
   const league = leagueId ? { id: leagueId, name: leagueName } : null;
   const [selectedTab, setTab] = useState<DraftCenterTab>(initialTab);
   const liveAvailable = liveDraftIds(liveDiscovery).live.length > 0;
   // `?tab=live` with no live draft (a stale bookmark, the retired Live Draft route) is just the Draft page.
-  const tab: DraftCenterTab = selectedTab === "live" && !liveAvailable ? "overview" : selectedTab;
+  // A Free caller can only open Overview and Prospects; a stale ?tab=picks or ?tab=live lands on Overview.
+  const tab: DraftCenterTab =
+    (selectedTab === "live" && !liveAvailable) || (proLock && (selectedTab === "picks" || selectedTab === "live")) ? "overview" : selectedTab;
   // The GM orb can pick another Draft Center tab while this page is mounted.
   const [seenInitialTab, setSeenInitialTab] = useState(initialTab);
   if (initialTab !== seenInitialTab) {
@@ -128,9 +137,9 @@ export function DraftCenterContent({
         ariaLabel="Draft section"
         options={[
           { label: "Overview", value: "overview", glyph: "overview" },
-          { label: "Picks", value: "picks", glyph: "picks" },
+          ...(proLock ? [] : [{ label: "Picks", value: "picks", glyph: "picks" as const }]),
           { label: "Prospects", value: "prospects", glyph: "prospects" },
-          ...(liveAvailable ? [{ label: "Live room", value: "live", glyph: "scores" as const }] : []),
+          ...(liveAvailable && !proLock ? [{ label: "Live room", value: "live", glyph: "scores" as const }] : []),
         ]}
         active={tab}
         onSelect={(value) => {
@@ -153,7 +162,18 @@ export function DraftCenterContent({
 
       {tab === "prospects" ? <ProspectsTab leagueId={leagueId} lens={lens} /> : null}
 
-      {tab === "overview" ? (
+      {tab === "overview" && proLock ? (
+        <PremiumUpsellCard
+          bare
+          kicker="Draft"
+          leagueName={leagueName}
+          upsell={proLock.upsell}
+          fallbackTitle="Know where you stand on draft capital"
+          fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Start your free trial to unlock them."
+        />
+      ) : null}
+
+      {tab === "overview" && !proLock ? (
       <CompactModule
         id="draft.posture"
         title="Your draft stance"
@@ -279,7 +299,7 @@ export function DraftCenterContent({
         </CompactModule>
       ) : null}
 
-      {tab === "overview" ? (
+      {tab === "overview" && !proLock ? (
         <>
           <RookieAdpBoard board={data.rookie_adp_board} />
           <DraftCardSection id="decision-signals-heading" title="League Draft Decision Signals" cards={decisionCards} myRosterId={myRosterId} leagueId={leagueId} />
