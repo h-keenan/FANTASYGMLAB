@@ -37,6 +37,9 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { cardRows, signalPills, signalSpokenLabel, strategyTone, type DraftSignalRow } from "@/lib/draftSignals";
 import { PageTitle } from "@/components/PageTitle";
+import { ProspectsTab } from "@/components/ProspectsTab";
+import { TopProspectsAtPick } from "@/components/TopProspectsAtPick";
+import { needPositionsFrom } from "@/lib/scoutingLens";
 
 // The live room is only ever opened while a draft is live: its own chunk keeps it out of every Draft page visit.
 const LiveDraftRoom = dynamic(() => import("@/components/LiveDraftRoom").then((m) => m.LiveDraftRoom), {
@@ -53,10 +56,10 @@ const LiveDraftRoom = dynamic(() => import("@/components/LiveDraftRoom").then((m
  * route redirects to ?tab=live; with no live draft it opens Overview). College
  * prospect scouting moved to Players > Prospects (`?tab=scouting` here redirects there).
  */
-export type DraftCenterTab = "overview" | "picks" | "live";
+export type DraftCenterTab = "overview" | "picks" | "prospects" | "live";
 
 export function parseDraftCenterTab(value: string | null | undefined): DraftCenterTab {
-  return value === "picks" || value === "live" ? value : "overview";
+  return value === "picks" || value === "live" || value === "prospects" ? value : "overview";
 }
 
 export function DraftCenterContent({
@@ -126,6 +129,7 @@ export function DraftCenterContent({
         options={[
           { label: "Overview", value: "overview", glyph: "overview" },
           { label: "Picks", value: "picks", glyph: "picks" },
+          { label: "Prospects", value: "prospects", glyph: "prospects" },
           ...(liveAvailable ? [{ label: "Live room", value: "live", glyph: "scores" as const }] : []),
         ]}
         active={tab}
@@ -135,6 +139,19 @@ export function DraftCenterContent({
           onTabChange?.(next);
         }}
       />
+
+      {tab === "overview" ? (
+        <TopProspectsAtPick
+          myPicks={myPicks}
+          needPositions={needGroups ? needPositionsFrom(needGroups) : null}
+          onSeeAll={() => {
+            setTab("prospects");
+            onTabChange?.("prospects");
+          }}
+        />
+      ) : null}
+
+      {tab === "prospects" ? <ProspectsTab leagueId={leagueId} lens={lens} /> : null}
 
       {tab === "overview" ? (
       <CompactModule

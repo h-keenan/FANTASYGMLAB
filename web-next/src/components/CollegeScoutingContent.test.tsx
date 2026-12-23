@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CollegeScoutingContent } from "./CollegeScoutingContent";
 import type { CollegeProspect, CollegeProspectsResponse } from "@/lib/api";
@@ -15,6 +15,7 @@ vi.mock("@/lib/api", async () => {
       removeProspectFromWatchlist: vi.fn().mockResolvedValue({ ok: true, reason: "" }),
       submitScoutingReport: vi.fn().mockResolvedValue({ ok: true, reason: "" }),
       deleteScoutingReport: vi.fn().mockResolvedValue({ ok: true, reason: "" }),
+      getCollegeProspects: vi.fn().mockResolvedValue({ ok: true, prospects: [], total: 0, total_all: 907, catalog_available: true, reason: "" }),
       getProspectProfile: vi.fn().mockResolvedValue({ ok: true, seasons: [], weekly: null, advanced: null, recruiting: null, adp: null, bio: {} }),
       getMe: vi.fn().mockResolvedValue({ user: { entitlement: "premium", profile_status: "ok" } }),
     },
@@ -40,30 +41,86 @@ function response(prospects: CollegeProspect[], overrides: Partial<CollegeProspe
 }
 
 describe("CollegeScoutingContent", () => {
-  it("renders a prospect's identity, class, and the shared aggregate", () => {
-    const data = response([
-      prospect({
-        name: "Big Arm QB",
-        position: "QB",
-        school: "Ohio State",
-        draft_year: 2026,
-        aggregate: { avg_grade: 4.2, scout_count: 5, avg_round_projection: 1.4 },
-      }),
-    ]);
+  beforeEach(() => {
+    vi.mocked(api.getCollegeProspects).mockReset();
+    vi.mocked(api.getCollegeProspects).mockResolvedValue({ ok: true, prospects: [], total: 0, total_all: 907, catalog_available: true, reason: "" });
+  });
+
+  it("renders a prospect's identity, class, position stats and the projected score", () => {
+    const data = response(
+      [
+        prospect({
+          name: "Joe Calloway",
+          position: "QB",
+          school: "Ohio State",
+          draft_year: 2027,
+          class_year: 3,
+          last_season: { season: 2026, passing: { yds: 3412, td: 28, pct: 67.1 } },
+          projected_rating: { value: 82, projected: true, label: "Projected", basis: "college_production", confidence: "medium", components: {}, formula_version: 1 },
+          aggregate: { avg_grade: 4.2, scout_count: 5, avg_round_projection: 1.4 },
+        }),
+      ],
+      { total: 1, total_all: 907 },
+    );
     render(<CollegeScoutingContent data={data} />);
 
     expect(screen.getByRole("heading", { name: "College Scouting" })).toBeInTheDocument();
-    expect(screen.getByText("Big Arm QB")).toBeInTheDocument();
-    expect(screen.getByText("Ohio State · 2026 class")).toBeInTheDocument();
-    expect(screen.getByText("4.2 avg · 5 scouts")).toBeInTheDocument();
+    // "J. Surname", never an ellipsis.
+    expect(screen.getByText("J. Calloway")).toBeInTheDocument();
+    expect(screen.getByText("Ohio State · Jr, 2027")).toBeInTheDocument();
+    const columns = screen.getByTestId("prospect-stat-columns");
+    expect(columns).toHaveTextContent("3,412");
+    expect(columns).toHaveTextContent("Pass yds");
+    expect(columns).toHaveTextContent("28");
+    expect(columns).toHaveTextContent("67.1");
+    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("82");
+    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("Projected");
+    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("medium confidence");
+    expect(screen.getByText("Scouted by 5")).toBeInTheDocument();
+    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("Showing 1 of 1 · sorted by Projected score");
   });
 
-  it("shows 'Not yet scouted' and no signal meter for a prospect with zero reports", () => {
-    const data = response([prospect({})]);
-    render(<CollegeScoutingContent data={data} />);
+  it("shows no 'Scouted by' tag and an honest no-stats row for a prospect with no reports and no stats", () => {
+    render(<CollegeScoutingContent data={response([prospect({})])} />);
 
-    expect(screen.getByText("Not yet scouted")).toBeInTheDocument();
-    expect(screen.queryByText("Signal")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Scouted by/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("prospect-no-stats")).toHaveTextContent("Stats appear after his first season.");
+    expect(screen.getByTestId("prospect-projected-rating")).toHaveTextContent("N/A");
+  });
+
+  it("asks the server to search, filter by position and sort, and shows the new total", async () => {
+    vi.mocked(api.getCollegeProspects).mockResolvedValue({ ok: true, prospects: [prospect({ id: "pr2", name: "Dee Okafor", position: "WR" })], total: 1, total_all: 907, catalog_available: true, reason: "" });
+    render(<CollegeScoutingContent data={response([prospect({}), prospect({ id: "pr9", name: "Other One" })], { total: 907, total_all: 907 })} />);
+
+    fireEvent.change(screen.getByLabelText("Search prospects by name or school"), { target: { value: "okafor" } });
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ q: "okafor", position: "All", sort: "projected" })));
+    expect(await screen.findByText("D. Okafor")).toBeInTheDocument();
+    expect(screen.getByTestId("prospect-showing")).toHaveTextContent("Showing 1 of 1");
+
+    fireEvent.click(screen.getByRole("tab", { name: "WR" }));
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ position: "WR" })));
+
+    fireEvent.click(screen.getByTestId("prospect-sort-button"));
+    fireEvent.click(await screen.findByRole("radio", { name: "Touchdowns" }));
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ sort: "td" })));
+  });
+
+  it("offers Show more while the server has more rows than are loaded", async () => {
+    vi.mocked(api.getCollegeProspects).mockResolvedValue({ ok: true, prospects: [prospect({ id: "pr2", name: "Next Page" })], total: 2, total_all: 2, catalog_available: true, reason: "" });
+    render(<CollegeScoutingContent data={response([prospect({})], { total: 2, total_all: 2 })} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ offset: 1 })));
+    expect(await screen.findByText("N. Page")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+  });
+
+  it("hides Follow and Following for a free viewer: the list is free, following is Pro", () => {
+    render(<CollegeScoutingContent data={response([prospect({})], { is_premium: false })} />);
+
+    expect(screen.queryByRole("button", { name: "Follow" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Following" })).not.toBeInTheDocument();
+    expect(screen.getByText("Test Prospect".replace("Test", "T."))).toBeInTheDocument();
   });
 
   it("shows the caller's own grade when they've already scouted this prospect", () => {
@@ -88,14 +145,15 @@ describe("CollegeScoutingContent", () => {
     expect(screen.getByText("College Scouting isn't connected yet")).toBeInTheDocument();
   });
 
-  it("filters to My Watchlist and shows its own empty state", () => {
+  it("filters to Following through the server and shows its own empty state", async () => {
     const data = response([prospect({ name: "Not Followed", on_watchlist: false })]);
     render(<CollegeScoutingContent data={data} />);
 
     fireEvent.click(screen.getByRole("tab", { name: "Following" }));
 
-    expect(screen.queryByText("Not Followed")).not.toBeInTheDocument();
-    expect(screen.getByText("No prospects followed yet")).toBeInTheDocument();
+    await waitFor(() => expect(api.getCollegeProspects).toHaveBeenCalledWith(expect.objectContaining({ watchlist: true })));
+    expect(await screen.findByText("No prospects followed yet")).toBeInTheDocument();
+    expect(screen.queryByText("N. Followed")).not.toBeInTheDocument();
   });
 
   it("calls addProspectToWatchlist and flips the button to Unfollow when Follow is pressed", () => {
@@ -163,7 +221,7 @@ describe("CollegeScoutingContent", () => {
     expect(screen.getByRole("tab", { name: "Stats" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Profile" })).toBeInTheDocument();
     // No ADP in the off-season: say so, never a number.
-    expect(screen.getByText("No ADP yet")).toBeInTheDocument();
+    expect(screen.getByText("Opens in rookie draft season")).toBeInTheDocument();
   });
 
   it("hands a drafted, mapped prospect off to the normal NFL player card instead of the college sheet", () => {

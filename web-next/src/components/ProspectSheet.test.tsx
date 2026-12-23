@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ProspectSheet } from "./ProspectSheet";
@@ -48,6 +48,7 @@ function renderSheet() {
       draft={draftFromProspect(prospect)}
       flash={null}
       busy={false}
+      canScout
       onDraftChange={vi.fn()}
       onSubmit={vi.fn()}
       onRemove={vi.fn().mockResolvedValue(true)}
@@ -64,28 +65,59 @@ describe("ProspectSheet", () => {
     vi.mocked(api.getMe).mockResolvedValue({ user: { entitlement: "free", profile_status: "ok" } } as never);
   });
 
-  it("shows the header, crowd grade and the Overview with your report form", async () => {
+  it("shows the header, the projected score first, and the Overview with your report form", async () => {
     renderSheet();
-    expect(await screen.findByText(`Class of 2027 · 6'4" · 220 lb`)).toBeInTheDocument();
+    expect(await screen.findByText(`Junior · 6'4" · 220 lb`)).toBeInTheDocument();
     expect(screen.getByText("Arch Manning")).toBeInTheDocument();
-    expect(screen.getByTestId("prospect-grade-tile")).toHaveTextContent("4.2");
+    // No rating in this payload: honest N/A with the reason, not a made-up number.
+    expect(screen.getByTestId("prospect-projected-tile")).toHaveTextContent("N/A");
+    expect(screen.getByTestId("prospect-projected-tile")).toHaveTextContent("Needs a season of stats");
     expect(screen.getByTestId("prospect-overview")).toBeInTheDocument();
     expect(screen.getByTestId("prospect-report-form")).toBeInTheDocument();
-    expect(screen.getByText("No ADP yet")).toBeInTheDocument();
+    // Crowd tiles sit below with reasons.
+    expect(screen.getByText("Opens in rookie draft season")).toBeInTheDocument();
   });
 
-  it("Stats: season lines and the weekly chart from CFBD, with the source cited, and advanced locked for Free", async () => {
+  it("leads with the projected score and explains it with the real weights", async () => {
+    vi.mocked(api.getProspectProfile).mockResolvedValue({
+      ...profile,
+      projected_rating: { value: 82, projected: true, label: "Projected", basis: "college_production", confidence: "medium", components: { production: 72, efficiency: 64, class_year: 80 }, weights: { production: 45, efficiency: 20, pedigree: 20, class_year: 15 }, formula_version: 1 },
+    } as never);
+    renderSheet();
+    await waitFor(() => expect(screen.getByTestId("prospect-projected-tile")).toHaveTextContent("82"));
+    expect(screen.getByTestId("prospect-projected-tile")).toHaveTextContent("Projected score");
+    const why = screen.getByTestId("prospect-why-score");
+    expect(why).toHaveTextContent("medium confidence");
+    expect(why).toHaveTextContent("Not a grade from scouts");
+    expect(screen.getByTestId("why-production")).toHaveTextContent("weight 45%");
+    expect(screen.getByTestId("why-production")).toHaveTextContent("72");
+    expect(screen.getByTestId("why-efficiency")).toHaveTextContent("weight 20%");
+    // An input with no data is left out and said so, not shown as zero.
+    expect(screen.getByTestId("why-pedigree")).toHaveTextContent("N/A");
+    expect(why).toHaveTextContent("scaled up");
+  });
+
+  it("a free viewer sees a Pro note instead of the scouting form", async () => {
+    render(
+      <ProspectSheet prospect={prospect} draft={draftFromProspect(prospect)} flash={null} busy={false} canScout={false} onDraftChange={vi.fn()} onSubmit={vi.fn()} onRemove={vi.fn().mockResolvedValue(true)} onToggleWatchlist={vi.fn()} onClose={vi.fn()} />,
+    );
+    expect(await screen.findByTestId("prospect-scout-lock")).toHaveTextContent("Pro");
+    expect(screen.queryByTestId("prospect-report-form")).not.toBeInTheDocument();
+  });
+
+  it("Stats: season-by-season tables and the weekly chart from CFBD, with the source cited, and advanced locked for Free", async () => {
     renderSheet();
     fireEvent.click(await screen.findByRole("tab", { name: "Stats" }));
-    expect(await screen.findByTestId("prospect-season-stats")).toHaveTextContent("3,000");
+    const table = await screen.findByTestId("season-table-passing");
+    expect(table).toHaveTextContent("2026");
+    expect(table).toHaveTextContent("3,000");
+    expect(table).toHaveTextContent("2025");
+    expect(table).toHaveTextContent("900");
     expect(screen.getByTestId("prospect-weekly")).toBeInTheDocument();
     expect(screen.getByTestId("prospect-game-log")).toHaveTextContent("Wk 2 vs Kansas");
     expect(screen.getByTestId("prospect-source")).toHaveTextContent("College Football Data");
     expect(screen.getByTestId("prospect-advanced-lock")).toHaveTextContent("Pro");
     expect(screen.queryByTestId("prospect-advanced")).not.toBeInTheDocument();
-    // season switch
-    fireEvent.click(screen.getByRole("tab", { name: "2025" }));
-    expect(screen.getByTestId("prospect-season-stats")).toHaveTextContent("900");
   });
 
   it("Stats: the advanced lock comes from the profile itself, so a failed /me never blanks it", async () => {
@@ -101,6 +133,9 @@ describe("ProspectSheet", () => {
     renderSheet();
     fireEvent.click(await screen.findByRole("tab", { name: "Stats" }));
     expect(await screen.findByTestId("prospect-advanced")).toHaveTextContent("+0.42");
+    // Plain definition only: no invented "good" threshold.
+    expect(screen.getByTestId("prospect-what-this-means")).toHaveTextContent("PPA is points added per play");
+    expect(screen.getByTestId("prospect-what-this-means")).not.toHaveTextContent(/strong starter|above 0\./i);
     expect(screen.queryByTestId("prospect-advanced-lock")).not.toBeInTheDocument();
   });
 

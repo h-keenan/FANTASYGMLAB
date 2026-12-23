@@ -466,3 +466,98 @@ def test_build_prospect_views_prefers_a_precomputed_aggregate():
         prospects, (), aggregate={"p1": {"avg_grade": 4.2, "scout_count": 7, "avg_round_projection": 1.5}}
     )
     assert rows[0]["aggregate"] == {"avg_grade": 4.2, "scout_count": 7, "avg_round_projection": 1.5}
+
+
+# --- list-row stat fields, search / filter / sort (Prospects redesign, 2026-12-22) ---
+
+def _stats(seasons, ppa=None, class_year=3):
+    return {
+        "class_year": class_year,
+        "height_in": 75,
+        "weight_lb": 220,
+        "school_logo_url": "https://logo.example/x.png",
+        "seasons": seasons,
+        "advanced": {"ppa": {"avg": {"all": ppa}}} if ppa is not None else None,
+    }
+
+
+def _board():
+    prospects = [
+        {"id": "qb1", "name": "Joe Calloway", "position": "QB", "school": "State U", "draft_year": 2027},
+        {"id": "rb1", "name": "Mo Reyes", "position": "RB", "school": "Lakeshore", "draft_year": 2028},
+        {"id": "wr1", "name": "Dee Okafor", "position": "WR", "school": "Ridgeview", "draft_year": 2027},
+        {"id": "wr2", "name": "No Stats", "position": "WR", "school": "Alpha", "draft_year": 2029},
+    ]
+    stats = {
+        "qb1": _stats([{"season": 2026, "passing": {"yds": 3412, "td": 28, "pct": 67.1, "cmp": 250, "att": 372, "foo": 1}}, {"season": 2025, "passing": {"yds": 2790, "td": 21}}], ppa=0.31),
+        "rb1": _stats([{"season": 2026, "rushing": {"yds": 1284, "td": 14, "car": 210, "ypc": 6.1}}], ppa=0.2, class_year=2),
+        "wr1": _stats([{"season": 2026, "receiving": {"rec": 74, "yds": 1106, "td": 11}}], ppa=0.5),
+    }
+    rows = cs.build_prospect_views(prospects, (), aggregate={}, stats_by_prospect=stats)
+    return rows, stats
+
+
+def test_list_rows_carry_last_season_line_and_bio_fields():
+    rows, _ = _board()
+    qb = next(r for r in rows if r["id"] == "qb1")
+    assert qb["last_season"] == {"season": 2026, "passing": {"cmp": 250, "att": 372, "yds": 3412, "td": 28, "pct": 67.1}}
+    assert (qb["class_year"], qb["height_in"], qb["weight_lb"]) == (3, 75, 220)
+    assert qb["school_logo_url"] == "https://logo.example/x.png"
+    assert qb["ppa_avg"] == 0.31
+    # No stats row: nothing invented.
+    empty = next(r for r in rows if r["id"] == "wr2")
+    assert empty["last_season"] is None and empty["class_year"] is None and empty["school_logo_url"] is None
+
+
+def test_list_rows_hide_ppa_value_when_not_advanced():
+    prospects = [{"id": "qb1", "name": "Joe Calloway", "position": "QB", "school": "State U", "draft_year": 2027}]
+    _, stats = _board()
+    rows = cs.build_prospect_views(prospects, (), aggregate={}, stats_by_prospect=stats, include_advanced=False)
+    assert "ppa_avg" not in rows[0]
+
+
+def test_query_search_filter_and_totals():
+    rows, stats = _board()
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, q="  ridge ")
+    assert [r["id"] for r in page] == ["wr1"] and total == 1
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, q="calloway")
+    assert [r["id"] for r in page] == ["qb1"]
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, position="wr")
+    assert {r["id"] for r in page} == {"wr1", "wr2"} and total == 2
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, position="ALL")
+    assert total == 4
+
+
+def test_query_sorts_put_missing_values_last():
+    rows, stats = _board()
+
+    def ids(sort):
+        return [r["id"] for r in cs.query_prospect_rows(rows, stats_by_prospect=stats, sort=sort)[0]]
+
+    assert ids("pass_yds") == ["qb1", "wr1", "rb1", "wr2"]
+    assert ids("rush_yds")[0] == "rb1" and ids("rec_yds")[0] == "wr1"
+    # "yards" = each player's own position's yards (QB pass, RB rush, WR/TE rec).
+    assert ids("yards") == ["qb1", "rb1", "wr1", "wr2"]
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, draft_year=2027, sort="td")
+    assert [r["id"] for r in page] == ["qb1", "wr1"] and total == 2
+    assert ids("td") == ["qb1", "rb1", "wr1", "wr2"]
+    assert ids("ppa") == ["wr1", "qb1", "rb1", "wr2"]
+    assert ids("school") == ["wr2", "rb1", "wr1", "qb1"]
+    assert ids("class") == ["wr1", "qb1", "rb1", "wr2"]
+    # Unknown sort keeps the legacy order (draft year desc, position, name).
+    assert ids("") == ["wr2", "rb1", "qb1", "wr1"]
+
+
+def test_query_paging_reports_total_before_paging():
+    rows, stats = _board()
+    page, total = cs.query_prospect_rows(rows, stats_by_prospect=stats, sort="td", limit=2, offset=1)
+    assert total == 4 and [r["id"] for r in page] == ["rb1", "wr1"]
+
+
+def test_profile_carries_projected_rating_with_weights():
+    prospect = {"id": "wr1", "name": "Dee Okafor", "position": "WR", "school": "Ridgeview", "draft_year": 2027}
+    row = {"seasons": [{"season": 2026, "receiving": {"rec": 74, "yds": 1106, "td": 11}}], "advanced": {"ppa": {"avg": {"all": 0.5}}}, "class_year": 3}
+    profile = cs.build_prospect_profile(prospect, row, is_pro=False)
+    rating = profile["projected_rating"]
+    assert rating["projected"] is True and rating["weights"] == {"production": 45, "efficiency": 20, "pedigree": 20, "class_year": 15}
+    assert profile["advanced"] is None and profile["advanced_locked"] is True

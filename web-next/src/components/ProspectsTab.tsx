@@ -7,13 +7,14 @@ import { CollegeScoutingContent } from "@/components/CollegeScoutingContent";
 import { ErrorState } from "@/components/ErrorState";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SkeletonList } from "@/components/Skeleton";
+import { PROSPECT_PAGE_SIZE } from "@/lib/prospectProfile";
 import { needPositionsFrom } from "@/lib/scoutingLens";
 
 /**
  * Players > Prospects (formerly the College Scouting page and the Draft Center's Scouting tab; 2026-11-16 nav
  * consolidation): the shared college prospect board, fetched the first time the tab opens. The prospect pool is
  * league-independent; the league only adds the "For my league" overlay (your needs and pick slots), loaded best-effort
- * and never blocking the board. Pro, like the page it replaces.
+ * and never blocking the board. The list is free (stats, projected score, search, sort); grading and following are Pro.
  */
 export function ProspectsTab({ leagueId, lens }: { leagueId?: string; lens: string }) {
   const [data, setData] = useState<CollegeProspectsResponse | null>(null);
@@ -25,7 +26,7 @@ export function ProspectsTab({ leagueId, lens }: { leagueId?: string; lens: stri
   useEffect(() => {
     let cancelled = false;
     api
-      .getCollegeProspects()
+      .getCollegeProspects({ sort: "projected", limit: PROSPECT_PAGE_SIZE })
       .then((result) => {
         if (!cancelled) setData(result);
       })
@@ -72,15 +73,23 @@ export function ProspectsTab({ leagueId, lens }: { leagueId?: string; lens: stri
       />
     );
   }
-  if (!data) return <SkeletonList label="prospects" count={6} />;
-  if (data.is_premium === false) {
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-2">
+        <SkeletonList label="prospects" count={6} />
+        <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }}>Loading prospects and last season&apos;s stats</p>
+      </div>
+    );
+  }
+  // An older server still walls the whole list for free accounts; a current one only reports is_premium=false.
+  if (data.is_premium === false && data.reason === "premium_required" && data.prospects.length === 0) {
     return (
       <PremiumUpsellCard
         bare
         kicker="College Scouting"
         upsell={data.upsell ?? null}
         fallbackTitle="Scout the next rookie class"
-        fallbackBody="College Scouting is a Pro feature: the shared prospect board, community grades, your own scouting reports and the prospects you follow. Start your free trial to unlock it."
+        fallbackBody="Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Start your free trial to unlock grading and following."
       />
     );
   }

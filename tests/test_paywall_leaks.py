@@ -375,12 +375,19 @@ def test_draft_center_is_pro_only(pro_feature_client, monkeypatch, entitlement, 
 
 
 @pytest.mark.parametrize("entitlement,allowed", _PRO_FEATURE_ENTITLEMENTS)
-def test_college_scouting_is_pro_only(pro_feature_client, monkeypatch, entitlement, allowed):
+def test_college_scouting_list_free_actions_pro(pro_feature_client, monkeypatch, entitlement, allowed):
+    """2026-12-22 gating change: the prospect list (stats line, projected score, search/sort) is free for every
+    signed-in user; grading a prospect and following one stay Pro, and the raw PPA value stays Pro-only."""
+
     _set_profile(monkeypatch, entitlement)
     prospect = {"id": "p1", "name": "Real Prospect", "position": "QB", "school": "State", "draft_year": 2027}
     with (
-        patch("modules.college_scouting.get_cached_all_prospects", return_value=([prospect], "")) as cat,
+        patch("modules.college_scouting.get_cached_all_prospects", return_value=([prospect], "")),
         patch("modules.college_scouting.get_cached_all_scouting_reports", return_value=([], "")),
+        patch(
+            "modules.college_scouting.get_cached_all_prospect_stats",
+            return_value=({"p1": {"seasons": [{"season": 2026, "passing": {"yds": 3000, "td": 25}}], "advanced": {"ppa": {"avg": {"all": 0.4}}}}}, ""),
+        ),
         patch("modules.account_store.fetch_rows", return_value=([], "")),
         patch("modules.account_store.upsert_row", return_value=(True, "")) as upsert,
     ):
@@ -389,16 +396,17 @@ def test_college_scouting_is_pro_only(pro_feature_client, monkeypatch, entitleme
             "/v1/scouting/prospects/p1/report", json={"grade": 4}, headers=AUTH
         ).json()
         follow = pro_feature_client.post("/v1/scouting/watchlist/p1", headers=AUTH).json()
+    assert [p["name"] for p in listing["prospects"]] == ["Real Prospect"]
+    assert listing["prospects"][0]["last_season"]["passing"]["yds"] == 3000
+    assert listing["is_premium"] is allowed
     if allowed:
-        assert [p["name"] for p in listing["prospects"]] == ["Real Prospect"]
-        assert listing["is_premium"] is True
+        assert listing["prospects"][0]["ppa_avg"] == 0.4
         assert report["ok"] is True and follow["ok"] is True
     else:
-        assert listing["reason"] == "premium_required" and listing["prospects"] == []
-        assert listing["is_premium"] is False and listing["upsell"]["title"]
+        assert "ppa_avg" not in listing["prospects"][0]
+        assert listing["upsell"]["title"]
         assert report["ok"] is False and report["reason"] == "premium_required"
         assert follow["ok"] is False and follow["reason"] == "premium_required"
-        cat.assert_not_called()
         upsert.assert_not_called()
 
 
