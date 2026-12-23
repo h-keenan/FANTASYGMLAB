@@ -1,6 +1,6 @@
 import { SimAchievementsModule } from './SimAchievements';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
@@ -13,8 +13,10 @@ import { MatchupHeroCard } from './MatchupModule';
 import { simMatchupCardModel } from '../lib/matchupModules';
 import { SimSeasonArcBody } from './SimArcParts';
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from './SimHomeParts';
-import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
+import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from '../lib/simHomeView';
 import CompactModule from './CompactModule';
+import ListRow from './ListRow';
+import { Surface } from './kit';
 import BridgeCard from './BridgeCard';
 import { simLeagueParts } from '../lib/simSummaries';
 import { SkeletonCard } from './Skeleton';
@@ -248,14 +250,13 @@ function SimMatchupCard({ ctx, matchup, onTab }: { ctx: SimCtx; matchup: SimHome
         </AppText>
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: lineupsOpen }}
+      <Button
+        label={lineupsOpen ? 'Hide lineups' : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ''})`}
+        variant="ghost"
+        expanded={lineupsOpen}
         onPress={() => setShowLineups(!lineupsOpen)}
-        style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}
-      >
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>{lineupsOpen ? 'Hide lineups' : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ''})`}</AppText>
-      </Pressable>
+        style={{ alignSelf: 'flex-start' }}
+      />
       {lineupsOpen ? (
         <View style={common.tight}>
       <View accessibilityLabel="Lineups head to head">
@@ -302,26 +303,17 @@ function Side({ player, win, lose, align, ctx }: { player: SimGamePlayer | null;
 
 /** One tappable line for dynasty / IR games (season, picks, IR and taxi use); nothing in redraft. */
 function SimReservesStrip({ home, onTab }: { home: SimHomeResponse; onTab: (tab: SimTab) => void }) {
-  const { colors } = useThemeMode();
   const line = simHomeDynastyLine(home);
   if (!line) return null;
   return (
-    <Pressable
-      onPress={() => onTab('team')}
-      accessibilityRole="button"
-      accessibilityLabel={`${line}. Open Team`}
-      testID="home-reserves-strip"
-      style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
-    >
-      <AppText style={{ flex: 1, minWidth: 0, fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary }}>{line}</AppText>
-      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>Team</AppText>
-    </Pressable>
+    <Surface padding="none" testID="home-reserves-strip">
+      <ListRow title={line} onPress={() => onTab('team')} accessibilityLabel={`${line}. Open Team`} divider={false} />
+    </Surface>
   );
 }
 
 function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = false }: { home: SimHomeResponse; onTab: (tab: SimTab) => void; onAuto?: () => void; autoBusy?: boolean; optimal?: boolean }) {
   const { colors } = useThemeMode();
-  const common = useMemo(() => createSimStyles(colors), [colors]);
   const styles = useMemo(() => createStyles(colors), [colors]);
   const items = home.checklist ?? [];
   const { done, total } = simChecklistProgress(items);
@@ -348,31 +340,28 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
         <Button label={optimal ? 'Lineup is optimal' : 'Auto-set best lineup'} variant="secondary" size="sm" loading={autoBusy} disabled={optimal} onPress={onAuto} />
       ) : null}
       {items.map((item, index) => {
-        const color = simToneColor(simChecklistTone(item.severity), colors);
+        const tone = simChecklistTone(item.severity);
+        const color = simToneColor(tone, colors);
+        const target = simChecklistTarget(item);
         return (
-          <View key={item.id} style={index > 0 ? common.divider : undefined}>
-            <AccentTap onPress={() => { const t = simChecklistTarget(item); if (t) onTab(t as SimTab); }} label={`${item.label}. ${item.detail}`}>
+          <ListRow
+            key={item.id}
+            avatar={
               <View style={[styles.check, { backgroundColor: item.done ? colors.success : colors.glassInset }]}>
-                <SimGlyph name={item.done ? 'check' : item.severity === 'accent' ? 'trade' : 'alert'} color={item.done ? colors.onAccent : color} size={14} />
+                <SimGlyph name={item.done ? 'check' : item.severity === 'accent' ? 'trade' : 'alert'} color={item.done ? colors.onAccent : color} size={16} />
               </View>
-              <View style={common.grow}>
-                <AppText style={[common.bodyStrong, item.done && { color: colors.textTertiary, textDecorationLine: 'line-through' }]}>{item.label}</AppText>
-                {item.done ? null : <AppText style={common.small}>{item.detail}</AppText>}
-              </View>
-              <SimToneBadge label={item.done ? 'Done' : item.severity === 'danger' ? 'Fix' : item.severity === 'accent' ? 'New' : 'To do'} tone={item.done ? 'success' : simChecklistTone(item.severity)} />
-            </AccentTap>
-          </View>
+            }
+            title={item.label}
+            subtitle={item.done ? undefined : item.detail}
+            trailing={<SimToneBadge label={simChecklistChipLabel(item)} tone={item.done ? 'success' : tone} />}
+            onPress={target ? () => onTab(target as SimTab) : undefined}
+            chevron={Boolean(target)}
+            divider={index < items.length - 1}
+            accessibilityLabel={`${item.label}. ${item.detail}`}
+          />
         );
       })}
     </CompactModule>
-  );
-}
-
-function AccentTap({ onPress, label, children }: { onPress: () => void; label: string; children: React.ReactNode }) {
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48, paddingVertical: spacing.sm }}>
-      {children}
-    </Pressable>
   );
 }
 
@@ -391,6 +380,6 @@ function createStyles(colors: ThemeColors) {
     empty: { fontSize: FS.caption, color: colors.textTertiary },
     thinTrack: { height: 6, borderRadius: radii.pill, overflow: 'hidden', backgroundColor: colors.glassInset },
     thinFill: { height: 6 },
-    check: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+    check: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   });
 }

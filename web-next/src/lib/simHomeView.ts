@@ -11,7 +11,9 @@ import {
   simFmtRecord,
   simTransactionText,
   type SimGamePlayer,
+  type SimChecklistItem,
   type SimGameTone,
+  type SimHomeOffer,
   type SimHomeInjury,
   type SimHomeResponse,
   type SimLeagueResponse,
@@ -654,4 +656,60 @@ export function simOfferChips(offer: OfferLike, me: Pick<SimLeagueRosterTeam, "n
   const theirs = give.find((p) => partner?.needs.includes(p.pos));
   if (theirs) chips.push({ label: `They need ${theirs.pos}`, tone: "muted" });
   return chips;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Home rows on the kit (ListRow copy: standings, trade inbox, to-do)
+// ---------------------------------------------------------------------------------------------------------------------
+
+export interface SimStandingRowView {
+  title: string;
+  subtitle: string;
+  value: string;
+  /** True on the last team that makes the playoffs: the dashed cut line sits under this row. */
+  cut: boolean;
+  /** One spoken label for the whole tappable row. */
+  spoken: string;
+}
+
+/** One standings line as ListRow copy: team (and "(you)"), "Rank 4 · W1", the record. */
+export function simStandingRowView(row: SimStandingRow, playoffSpots: number, statusLabel = ""): SimStandingRowView {
+  const title = row.is_you ? `${row.name} (you)` : row.name;
+  const record = simFmtRecord(row);
+  const subtitle = [`Rank ${row.rank}`, row.streak || null].filter(Boolean).join(" · ");
+  return {
+    title,
+    subtitle,
+    value: record,
+    cut: row.rank === playoffSpots,
+    spoken: `${title}, rank ${row.rank}, ${record}${statusLabel ? `, ${statusLabel}` : ""}. Open team`,
+  };
+}
+
+export interface SimOfferRowView {
+  title: string;
+  subtitle: string;
+  value: string;
+  spoken: string;
+}
+
+const joinNames = (list: readonly { name: string }[]) => list.map((p) => p.name).join(", ");
+
+/** One trade offer as ListRow copy: who sent it, "Give J. Cook. Get C. Lamb", "wk 6". */
+export function simOfferRowView(offer: Pick<SimHomeOffer, "from" | "you_give" | "you_get" | "expires_week">): SimOfferRowView {
+  const give = joinNames(offer.you_give);
+  const get = joinNames(offer.you_get);
+  const subtitle = `Give ${give || "nothing"}. Get ${get || "nothing"}`;
+  return {
+    title: offer.from.name,
+    subtitle,
+    value: `wk ${offer.expires_week}`,
+    spoken: `Trade offer from ${offer.from.name}. ${subtitle}. Expires week ${offer.expires_week}. Open trades`,
+  };
+}
+
+/** The to-do row's trailing chip text. */
+export function simChecklistChipLabel(item: Pick<SimChecklistItem, "done" | "severity">): string {
+  if (item.done) return "Done";
+  return item.severity === "danger" ? "Fix" : item.severity === "accent" ? "New" : "To do";
 }
