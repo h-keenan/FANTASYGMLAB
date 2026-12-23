@@ -189,16 +189,28 @@ describe("IR and taxi on the Team tab", () => {
     expect(screen.getByTestId("move-strip")).toBeInTheDocument();
   });
 
-  it("an IR player cannot be activated when the roster is full, and the strip says why; Cut asks first", async () => {
+  it("a hurt IR player on a full roster still has an enabled Activate; it asks who to cut, then activates and cuts in one call and Cut asks first", async () => {
     await openTeam();
     fireEvent.click(screen.getByRole("button", { name: "Move Ivy Reserve" }));
     const strip = await screen.findByTestId("move-strip");
-    expect(within(strip).queryByRole("button", { name: "Activate" })).toBeNull();
-    expect(within(strip).getByTestId("move-notes")).toHaveTextContent("Activate needs an open roster spot");
-    fireEvent.click(within(strip).getByRole("button", { name: "Cut" }));
-    expect(within(strip).getByTestId("move-cut-confirm")).toHaveTextContent("Cut Reserve?");
-    fireEvent.click(within(strip).getByRole("button", { name: "Keep" }));
-    expect(within(strip).queryByTestId("move-cut-confirm")).toBeNull();
+    expect(within(strip).getByRole("button", { name: "Activate" })).toBeEnabled(); // hurt (out 6w) and the roster is full: still offered
+    expect(within(strip).queryByTestId("move-notes")).toBeNull(); // no "needs an open roster spot" note
+    fireEvent.click(within(strip).getByRole("button", { name: "Activate" }));
+    expect(mocked.moveSimPlayer).not.toHaveBeenCalled(); // asks first
+    const list = await screen.findByTestId("make-room-list");
+    expect(within(list).getByText("Quinn Back")).toBeInTheDocument();
+    expect(within(list).getByText("Rookie Ray")).toBeInTheDocument();
+    expect(within(list).queryByText("Ivy Reserve")).toBeNull(); // only active players
+    mocked.moveSimPlayer.mockResolvedValue({ ...lineup, ok: true, reason: "", bench: [lineup.bench![1]], ir: [], roster_size: 16, move: { pid: "8", src: "ir", dst: "roster", made_room: { pid: "2", to: "cut" } } });
+    fireEvent.click(within(list).getByRole("button", { name: "Cut Rookie Ray" }));
+    await waitFor(() => expect(mocked.moveSimPlayer).toHaveBeenCalledWith("g1", { player_id: "8", to: "roster", make_room: "2", make_room_to: "cut" }));
+    await waitFor(() => expect(screen.queryByTestId("make-room-list")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Move Hurt Hank" }));
+    const hank = await screen.findByTestId("move-strip");
+    fireEvent.click(within(hank).getByRole("button", { name: "Cut" }));
+    expect(within(hank).getByTestId("move-cut-confirm")).toHaveTextContent("Cut Hank?");
+    fireEvent.click(within(hank).getByRole("button", { name: "Keep" }));
+    expect(within(hank).queryByTestId("move-cut-confirm")).toBeNull();
   });
 });
 

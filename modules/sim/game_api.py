@@ -180,6 +180,8 @@ class TradeBody(BaseModel):
 class MoveBody(BaseModel):
     player_id: str
     to: str
+    make_room: str | None = None  # activating onto a full roster: the active player to cut or move in the same call
+    make_room_to: str = "cut"  # cut | ir | taxi
 
 
 class RespondBody(BaseModel):
@@ -1240,7 +1242,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
         def resp(snap, state):
             return {**view.lineup_view(snap, state)}
 
-        return _mutate(user, game_id, lambda em, *_: {"move": act.move_player(em, body.player_id, body.to)}, respond=resp)
+        return _mutate(user, game_id, lambda em, *_: {"move": act.move_player(em, body.player_id, body.to, body.make_room, body.make_room_to)}, respond=resp)
 
     @router.get("/games/{game_id}/picks")
     @guarded

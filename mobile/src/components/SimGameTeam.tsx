@@ -171,6 +171,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
     ctx,
     state: { reserves: lineup?.reserves, rosterSize: lineup?.roster_size, rosterLimit: lineup?.roster_limit },
     taxi: lineup?.taxi ?? [],
+    roster: [...(lineup?.slots ?? []).flatMap((s) => (s.player ? [s.player] : [])), ...(lineup?.bench ?? [])],
     onCut: cut,
     onMoved: (body, player, to) => {
       setLineup(body);
@@ -317,6 +318,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         {game.settings.mode === 'dynasty' && picks ? <SimYourPicks picks={myPicks} draftYear={picks.draft_year} /> : null}
       </CompactModule>
 
+      {handleFor.roomSheet}
       {pickSlot != null ? (
         <SimSheet title={`Choose your ${labels[pickSlot]}`} onClose={() => setPickSlot(null)}>
           {candidates.length === 0 ? (

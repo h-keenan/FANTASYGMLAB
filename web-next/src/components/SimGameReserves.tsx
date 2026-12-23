@@ -3,17 +3,21 @@
 import { useState } from "react";
 
 import { SimCollapse } from "@/components/SimGameDynastyParts";
-import { SimRosterLine, type SimCtx } from "@/components/SimGameParts";
+import { SimRosterLine, SimSheet, type SimCtx } from "@/components/SimGameParts";
+import { Button } from "@/components/Button";
 import type { SimMoveHandle } from "@/components/SimMoveStrip";
 import { api } from "@/lib/api";
 import {
   simBlockable,
   simGameGate,
+  simMakeRoomOptions,
+  simMoveNeedsRoom,
   simReserveReasonText,
   simReserveUsedLine,
   type SimGamePlayer,
   type SimSwapTarget,
   type SimLineupResponse,
+  type SimMakeRoomTo,
   type SimMoveContext,
   type SimReserveMoveTo,
   type SimReserves,
@@ -53,23 +57,27 @@ export function useSimRosterMoves({
   ctx,
   state,
   taxi = [],
+  roster = [],
   onMoved,
   onCut,
 }: {
   ctx: SimCtx;
   state: SimReserveState;
   taxi?: SimGamePlayer[];
+  /** The active roster, for the "who do you cut or move to make room" picker when an activation meets a full roster. */
+  roster?: SimGamePlayer[];
   onMoved: (body: SimLineupResponse, player: SimGamePlayer, to: SimReserveMoveTo) => void;
   onCut?: (player: SimGamePlayer) => void | Promise<unknown>;
 }) {
   const [refusal, setRefusal] = useState<{ id: string; message: string } | null>(null);
+  const [roomFor, setRoomFor] = useState<SimGamePlayer | null>(null);
   const reservesOn = Boolean(state.reserves?.enabled);
   const blocksOn = (ctx.game.settings.block_v ?? 0) >= 1;
 
-  async function reserveMove(player: SimGamePlayer, to: SimReserveMoveTo): Promise<boolean> {
+  async function reserveMove(player: SimGamePlayer, to: SimReserveMoveTo, room?: { id: string; to: SimMakeRoomTo }): Promise<boolean> {
     setRefusal(null);
     try {
-      const body = await api.moveSimPlayer(ctx.gameId, { player_id: player.id, to });
+      const body = await api.moveSimPlayer(ctx.gameId, room ? { player_id: player.id, to, make_room: room.id, make_room_to: room.to } : { player_id: player.id, to });
       const gate = simGameGate(body);
       if (gate.kind === "ready") {
         onMoved(body, player, to);
@@ -115,7 +123,7 @@ export function useSimRosterMoves({
     }
   }
 
-  return function handleFor(player: SimGamePlayer, o: SimRowMoveOptions = {}): SimMoveHandle {
+  const handleFor = function handleFor(player: SimGamePlayer, o: SimRowMoveOptions = {}): SimMoveHandle {
     const input: SimMoveInput = {
       player,
       reserve: reservesOn ? moveContext(state) : null,
@@ -130,6 +138,10 @@ export function useSimRosterMoves({
     const specs = simMoveSpecs(input);
     const run = async (kind: SimMoveKind, key?: string) => {
       if (kind === "swap") return key != null ? o.onSwapTo?.(Number(key)) : o.onChangeSlot?.();
+      if (kind === "roster" && roster.length > 0 && simMoveNeedsRoom(state)) {
+        setRoomFor(player); // a full roster is not a refusal: ask who to cut or move, then do both in one call
+        return undefined;
+      }
       if (kind === "roster" || kind === "ir" || kind === "taxi") return reserveMove(player, kind);
       if (kind === "taxi_swap") {
         const other = taxi.find((t) => t.id === key);
@@ -141,6 +153,61 @@ export function useSimRosterMoves({
     };
     return { specs, run, notes: simMoveNotes(input), refusal: refusal?.id === player.id ? refusal.message : null };
   };
+  const roomSheet = roomFor ? (
+    <SimMakeRoomSheet
+      incoming={roomFor}
+      roster={roster}
+      state={state}
+      onClose={() => setRoomFor(null)}
+      onPick={async (other, to) => {
+        const target = roomFor;
+        setRoomFor(null);
+        await reserveMove(target, "roster", { id: other.id, to });
+      }}
+    />
+  ) : null;
+  return Object.assign(handleFor, { roomSheet });
+}
+
+const MAKE_ROOM_LABEL: Record<SimMakeRoomTo, string> = { cut: "Cut", ir: "To IR", taxi: "To taxi" };
+
+/** The picker a full-roster activation opens: the active roster as the shared roster rows, one tap to cut (or move) a player. */
+export function SimMakeRoomSheet({
+  incoming,
+  roster,
+  state,
+  onClose,
+  onPick,
+}: {
+  incoming: SimGamePlayer;
+  roster: SimGamePlayer[];
+  state: SimReserveState;
+  onClose: () => void;
+  onPick: (player: SimGamePlayer, to: SimMakeRoomTo) => void | Promise<unknown>;
+}) {
+  return (
+    <SimSheet title={`Make room for ${incoming.name}`} onClose={onClose}>
+      <p className="text-lg font-extrabold pr-10">Make room for {incoming.name}</p>
+      <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Your roster is full. Pick who to cut or move and {incoming.name} comes back at the same time.</p>
+      <div className="flex flex-col pt-2" data-testid="make-room-list">
+        {roster.map((player) => (
+          <SimRosterLine
+            key={player.id}
+            player={player}
+            trailing={
+              <span className="flex flex-wrap items-center justify-end gap-1.5">
+                {simMakeRoomOptions(player, moveContext(state)).map((to) => (
+                  <Button key={to} size="sm" variant={to === "cut" ? "danger" : "secondary"} outline={to === "cut"} aria-label={`${MAKE_ROOM_LABEL[to]} ${player.name}`} onClick={() => void onPick(player, to)}>
+                    {MAKE_ROOM_LABEL[to]}
+                  </Button>
+                ))}
+              </span>
+            }
+          />
+        ))}
+      </div>
+    </SimSheet>
+  );
 }
 
 /**

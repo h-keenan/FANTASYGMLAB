@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { simHasMove, simMoveSpecs } from "./simMove";
+import { simHasMove, simMoveNotes, simMoveSpecs } from "./simMove";
 import type { SimGamePlayer } from "./simGame";
 
 const p = (over: Partial<SimGamePlayer> = {}) => ({ id: "p1", name: "Pat Nacua", pos: "WR", squad: "roster", status: "healthy", out_weeks: 0, taxi_eligible: false, ...over }) as unknown as SimGamePlayer;
@@ -27,10 +27,17 @@ describe("simMoveSpecs", () => {
     expect(starter.map((s) => s.label)).toEqual(["Change WR1", "Cut"]);
   });
 
-  it("an IR player can be activated (primary) and cut; a full roster hides Activate", () => {
+  it("an IR player can always be activated (primary), hurt or not, even on a full roster; no note blocks it", () => {
     const ir = p({ squad: "ir" as never });
     expect(simMoveSpecs({ player: ir, reserve: reserve(), canCut: true }).map((s) => s.label)).toEqual(["Activate", "Cut"]);
-    expect(simMoveSpecs({ player: ir, reserve: reserve({ rosterSize: 18 }), canCut: true }).map((s) => s.kind)).toEqual(["cut"]);
+    const hurt = p({ squad: "ir" as never, status: "out", out_weeks: 6 });
+    for (const rosterSize of [10, 18]) {
+      const input = { player: hurt, reserve: reserve({ rosterSize }), canCut: true };
+      const specs = simMoveSpecs(input);
+      expect(specs.map((s) => s.label)).toEqual(["Activate", "Cut"]);
+      expect(specs[0].primary).toBe(true);
+      expect(simMoveNotes(input)).toEqual([]);
+    }
   });
 
   it("a full taxi squad offers swapping onto it", () => {

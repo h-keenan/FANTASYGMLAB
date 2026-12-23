@@ -6,6 +6,8 @@ import {
   simArchiveToYear,
   simCanMoveToIr,
   simCanMoveToRoster,
+  simMakeRoomOptions,
+  simMoveNeedsRoom,
   simCanMoveToTaxi,
   simDynastyPaths,
   simDynastySummaryView,
@@ -189,9 +191,14 @@ describe("IR and taxi legality", () => {
     expect(simCanMoveToTaxi(row({ squad: "ir" }), { reserves: reserves() })).toEqual({ ok: false, reason: "taxi_ineligible" });
   });
 
-  it("activate and promote need an open roster spot", () => {
+  it("activate and promote are always allowed; a full roster only means the player must pick who to cut or move", () => {
     const ctx = { reserves: reserves(), rosterSize: 16, rosterLimit: 16 };
-    expect(simCanMoveToRoster(row({ squad: "ir" }), ctx)).toEqual({ ok: false, reason: "roster_full" });
+    expect(simCanMoveToRoster(row({ squad: "ir" }), ctx)).toEqual({ ok: true });
+    expect(simCanMoveToRoster(row({ squad: "ir", status: "out", out_weeks: 6 }), ctx)).toEqual({ ok: true });
+    expect(simMoveNeedsRoom(ctx)).toBe(true);
+    expect(simMoveNeedsRoom({ rosterSize: 15, rosterLimit: 16 })).toBe(false);
+    expect(simMakeRoomOptions(row(), ctx)).toEqual(["cut", "taxi"]);
+    expect(simMakeRoomOptions(row({ status: "out", out_weeks: 3 }), ctx)).toEqual(["cut", "ir", "taxi"]);
     expect(simCanMoveToRoster(row({ squad: "taxi" }), { ...ctx, rosterSize: 15 })).toEqual({ ok: true });
     expect(simCanMoveToRoster(row(), ctx)).toEqual({ ok: false });
   });
