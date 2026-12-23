@@ -58,7 +58,7 @@ def test_every_app_proxy_and_state_service_has_memory_and_cpu_limits():
     # other service here.
     expected = [
         ("mobile-api", "7g", "4.0"),
-        ("redis", "256m", "0.25"),
+        ("redis", "1536m", "0.5"),
         ("web-next", "1g", "1.0"),
         ("caddy", "256m", "0.5"),
     ]
@@ -77,12 +77,12 @@ def test_resource_limits_leave_headroom_on_target_box():
     # breathe.
     mem_limits_gb = {
         "mobile-api": 7,
-        "redis": 0.25,
+        "redis": 1.5,
         "caddy": 0.25,
     }
     cpu_limits = {
         "mobile-api": 4.0,
-        "redis": 0.25,
+        "redis": 0.5,
         "caddy": 0.5,
     }
     total_mem_gb = sum(mem_limits_gb.values())
