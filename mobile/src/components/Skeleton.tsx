@@ -10,6 +10,7 @@ import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import SlowLoadNote from './SlowLoadNote';
 import { avatarSize, type AvatarTier } from '../lib/playerAnatomy';
 import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from '../lib/todayBento';
+import { ALSO_TODAY_KEYS, type AlsoTodayKey } from '../lib/todayFirst';
 import Tile from './Tile';
 
 /**
@@ -268,12 +269,39 @@ export function SkeletonTodayHero() {
 export function SkeletonBentoGrid() {
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: BENTO_GAP }} testID="skeleton-bento">
-      {BENTO_SLOTS.map((slot) => (
+      {/* The lineup / waiver / trade / news tiles fold into the hero and the "Also today" group (SkeletonAlsoToday), so only Playoffs and Next week keep tiles. */}
+      {BENTO_SLOTS.filter((slot) => !ALSO_TODAY_KEYS.includes(slot.key as AlsoTodayKey)).map((slot) => (
         <Tile key={slot.key} kicker="" span={slot.span} loading testID={`skeleton-tile-${slot.key}`}>
           <SkeletonBlock width={slot.span === 2 ? '46%' : '52%'} height={slot.span === 2 ? 22 : 28} />
           <SkeletonBlock width="68%" height={12} />
         </Tile>
       ))}
+    </View>
+  );
+}
+
+/**
+ * The "Also today" group's silhouette: three short rows in ONE glass surface (category tile, face, a title and a sub line, a chip),
+ * under a heading line. Stands where the folded lineup / waiver / trade / news tiles were, so nothing jumps when the rows fill in.
+ */
+export function SkeletonAlsoToday() {
+  const { colors } = useThemeMode();
+  return (
+    <View style={{ gap: spacing.sm }} testID="skeleton-also-today">
+      <SkeletonBlock width="26%" height={14} />
+      <View style={[glassCard(colors), { overflow: 'hidden' }]}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={[{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.md, paddingVertical: spacing.sm }, i > 0 ? { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border } : null]}>
+            <SkeletonBlock width={28} height={28} />
+            <SkeletonAvatar size={36} />
+            <View style={{ flex: 1, gap: 6 }}>
+              <SkeletonBlock width="62%" height={14} />
+              <SkeletonBlock width="38%" height={11} />
+            </View>
+            <SkeletonBlock width={56} height={22} />
+          </View>
+        ))}
+      </View>
     </View>
   );
 }

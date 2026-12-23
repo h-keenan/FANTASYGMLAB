@@ -80,6 +80,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
             <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>
           )}
           {ring.winLabel ? <ToneBadge label={ring.winLabel} display={ring.pct != null ? <><TickNumber value={ring.pct} decimals={0} />{"% to win"}</> : undefined} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
+          <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span>
         </button>
         <HeroTeam name={line.opponentName} shown={line.opponentName} avatar={line.opponentAvatar} record={line.opponentRecord} rosterId={matchup?.opponent?.roster_id ?? null} ownerName={matchup?.opponent?.owner_name} leagueId={leagueId} leagueName={leagueName} />
       </span>
@@ -91,7 +92,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           <span className="line-clamp-2 min-w-0 flex-1">
             Best move: <strong style={{ color: "var(--color-text-primary)" }}>{move.text}</strong>
           </span>
-          <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}>&rarr;</span>
+          <span aria-hidden="true" data-row-arrow style={{ color: "var(--color-accent)" }}><Icon name="arrow-right" size="md" /></span>
         </Link>
       ) : move === null ? (
         <span className="flex items-center text-sm lg:hidden" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }} data-testid="today-matchup-nomove">

@@ -7,11 +7,12 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/Button";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
 import { SectionHeading } from "@/components/SectionHeading";
-import { SkeletonBentoGrid } from "@/components/Skeleton";
+import { SkeletonAlsoToday, SkeletonBentoGrid } from "@/components/Skeleton";
 import { InfoMark } from "@/components/ui/InfoMark";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { TRADES_BLOCK_COPY } from "@/lib/dashboardLayout";
-import { Tile } from "@/components/ui/Tile";
+import { CategoryTile, Tile } from "@/components/ui/Tile";
+import { Collapse } from "@/components/ui/Presence";
 import { StatusRingMark } from "@/components/ui/StatusHeader";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
@@ -23,7 +24,8 @@ import { playerSurname } from "@/lib/playerNameDisplay";
 import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
-import type { DecisionSwap } from "@/lib/decisionQueue";
+import type { Decision, DecisionSwap } from "@/lib/decisionQueue";
+import { alsoToday, foldedKeys, type AlsoTodayRow } from "@/lib/todayFirst";
 import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
@@ -105,11 +107,11 @@ function StatusText({ r }: { r: OverviewRow }) {
   );
 }
 
-/** The status the header dot used to carry, now a small chip under the figure ("\u2713 Set", "\u25BC Bye"). Only rows with a real, plain-language status. */
-function statusChipFor(r: OverviewRow): { text: string; tone: "up" | "down" } | null {
+/** The status the header dot used to carry, now a small chip under the figure (a check + "Set", a chevron + "Bye": the shared Icon, never a typed glyph). Only rows with a real, plain-language status. */
+function statusChipFor(r: OverviewRow): { text: string; tone: "up" | "down"; icon: "check" | "chevron-down" } | null {
   // A lineup in trouble says so ONCE, through the swap it shows (never again as a chip); only "Set" is a chip.
-  if (r.key === "lineup") return r.big && r.state === "ok" ? { text: "\u2713 Set", tone: "up" } : null;
-  if (r.key === "nextWeek" && r.big) return r.state === "ok" ? { text: "\u2713 Clear", tone: "up" } : r.state === "act" ? { text: "\u25BC Bye", tone: "down" } : null;
+  if (r.key === "lineup") return r.big && r.state === "ok" ? { text: "Set", tone: "up", icon: "check" } : null;
+  if (r.key === "nextWeek" && r.big) return r.state === "ok" ? { text: "Clear", tone: "up", icon: "check" } : r.state === "act" ? { text: "Bye", tone: "down", icon: "chevron-down" } : null;
   return null;
 }
 
@@ -118,7 +120,8 @@ function StatusChip({ r }: { r: OverviewRow }) {
   if (!chip) return null;
   const color = chip.tone === "up" ? "var(--color-delta-up)" : "var(--color-delta-down)";
   return (
-    <span className="mt-1 inline-flex w-fit max-w-full items-center truncate text-caption font-extrabold uppercase" data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
+    <span className="mt-1 inline-flex w-fit max-w-full items-center gap-1 truncate text-caption font-extrabold uppercase" data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <Icon name={chip.icon} size="sm" />
       {chip.text}
     </span>
   );
@@ -170,7 +173,7 @@ function OverviewChip({ r }: { r: OverviewRow }) {
     const n = Number(m[2].replace(/,/g, ""));
     return <Delta value={m[1] === "+" ? n : -n} pill suffix="" label="value" testId="overview-chip" className="text-caption uppercase" />;
   }
-  return <ToneBadge label={r.chip ?? ""} color={r.key === "waivers" ? "var(--color-cat-waivers)" : "var(--color-accent)"} size="xs" truncate testId="overview-chip" />;
+  return <ToneBadge label={r.chip ?? ""} color={r.key === "waivers" ? "var(--color-money)" : "var(--color-accent)"} size="xs" truncate testId="overview-chip" />;
 }
 
 /** Which tiles carry their action inside the tile; the rest (no room on a half tile) open it in the tap panel. */
@@ -204,7 +207,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             {swap?.out && swap.replacement ? (
               <span className="flex shrink-0 items-center gap-1.5" data-testid="overview-swap-faces">
                 <PlayerAvatarSlot player={ref(swap.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
-                <span aria-hidden="true" style={TEXT_MUTED}>&rarr;</span>
+                <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
                 <PlayerAvatarSlot player={ref(swap.replacement)} tier="card" nonInteractive="the tile's toggle is the tap target" />
               </span>
             ) : (
@@ -251,7 +254,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
             </span>
             {r.drop ? (
               <span className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="overview-drop">
-                <span aria-hidden="true" style={TEXT_MUTED}>&rarr;</span>
+                <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
                 <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
                 <span className="flex max-w-[5.5rem] min-w-0 flex-col text-xs leading-tight" style={TEXT_MUTED}>
                   <span>drop </span>
@@ -280,7 +283,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
         <span className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="flex shrink-0 items-center gap-1.5">
             <FaceStack players={r.give} />
-            <span aria-hidden="true" style={TEXT_MUTED}>&#8644;</span>
+            <span aria-hidden="true" style={TEXT_MUTED}><Icon name="swap" size="sm" /></span>
             <FaceStack players={r.get} />
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
@@ -317,15 +320,110 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
   }
 }
 
-function DetailPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
+function DetailPanel({ r, panelId, leagueId, leagueName, userId, href, body, folded = false }: { folded?: boolean; r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
   const action = r.action && href && !INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
   return (
-    <div id={panelId} className="glass-surface flex flex-col gap-2 p-3" style={{ gridColumn: "1 / -1" }} data-testid={`overview-${r.key}-panel`}>
+    <div id={panelId} className={`glass-surface flex flex-col gap-2 p-3${folded ? " today-phone-folded" : ""}`} style={{ gridColumn: "1 / -1" }} data-testid={`overview-${r.key}-panel`}>
       {r.details.map((d, i) => (
         <DetailLine key={`${d.text}-${i}`} d={d} leagueId={leagueId} leagueName={leagueName} />
       ))}
       {action ? <span className="flex">{action}</span> : null}
       {body}
+    </div>
+  );
+}
+
+/** The "Also today" chip: a bid is money (green), a value gain is the shared Delta pill, anything else a plain accent badge. */
+function AlsoChip({ chip }: { chip: NonNullable<AlsoTodayRow["chip"]> }) {
+  if (chip.kind === "value" && chip.value != null) return <Delta value={chip.value} pill suffix="" label="value" testId="today-also-chip" className="text-caption uppercase" />;
+  return <ToneBadge label={chip.label} color={chip.kind === "bid" ? "var(--color-money)" : "var(--color-accent)"} size="xs" testId="today-also-chip" />;
+}
+
+/** A row title: plain words and player names (the shared PlayerName, "J. Surname", never cut or split). */
+function AlsoTitle({ parts }: { parts: AlsoTodayRow["parts"] }) {
+  return (
+    <span className="text-body font-bold [overflow-wrap:break-word]" data-testid="today-also-title">
+      {parts.map((part, i) => ("player" in part ? <PlayerName key={i} name={part.player} short className="inline" /> : <span key={i}>{part.text}</span>))}
+    </span>
+  );
+}
+
+/** What a tapped Also today row opens: the row's one-line reason, the cut, the other swaps, the roster-news feed and its one action. */
+function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
+  const action = r.action && href ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
+  return (
+    <div id={panelId} className="flex flex-col gap-2 px-3 pb-3" data-testid={`today-also-${r.key}-panel`}>
+      {r.key === "trades" && (r.give.length > 0 || r.get.length > 0) ? (
+        <div className="flex items-center gap-2">
+          <FaceStack players={r.give} />
+          <span aria-hidden="true" style={TEXT_MUTED}><Icon name="swap" size="sm" /></span>
+          <FaceStack players={r.get} />
+        </div>
+      ) : null}
+      {r.key !== "lineup" && r.reason ? (
+        <p className="m-0 text-sm leading-snug [overflow-wrap:break-word]" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason}</p>
+      ) : null}
+      {r.key === "waivers" && r.drop ? (
+        <div className="flex min-w-0 items-center gap-2" data-testid="overview-drop">
+          <PlayerAvatarSlot player={ref(r.drop)} tier="row" nonInteractive="the row is the toggle" />
+          <span className="min-w-0 text-sm" style={TEXT_SECONDARY}>
+            Drop <PlayerName name={r.drop.name} short className="inline" />
+          </span>
+        </div>
+      ) : null}
+      {r.details.map((d, i) => (
+        <DetailLine key={`${d.text}-${i}`} d={d} leagueId={leagueId} leagueName={leagueName} />
+      ))}
+      {action ? <span className="flex">{action}</span> : null}
+      {body}
+    </div>
+  );
+}
+
+/**
+ * Phone "Also today": the overview rows with something to do (waiver add, trade, news, and the lineup when more sits behind
+ * the hero) as short rows in ONE grouped glass surface: category tile, faces, a one-line title, one chip, a chevron. A tap opens the
+ * row's panel under it (one open at a time, shared with the tiles). Hidden from 1024 up, where the Top-moves rail owns the same decisions.
+ */
+function AlsoTodayGroup({ rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { rows: AlsoTodayRow[]; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2 lg:hidden" data-testid="today-also">
+      <SectionHeading id="today-also-heading">Also today</SectionHeading>
+      <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby="today-also-heading">
+        {rows.map((row, i) => {
+          const r = byKey.get(row.key) as OverviewRow;
+          const href = r.action ? actionHref(r.action, leagueId, leagueName, tradeHref) : null;
+          const body = r.key === "news" ? newsBody : undefined;
+          const open = openKey === row.key;
+          const panelId = `today-also-panel-${row.key}`;
+          return (
+            <li key={row.key} className="min-w-0" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid="today-also-row" data-also-key={row.key}>
+              <button
+                type="button"
+                onClick={() => setOpenKey(open ? null : row.key)}
+                aria-expanded={open}
+                aria-controls={panelId}
+                aria-label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
+                data-testid={`today-also-${row.key}-toggle`}
+                className="flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left"
+                style={{ minHeight: "var(--touch-target-min)", color: "inherit", background: "transparent", border: 0 }}
+              >
+                <CategoryTile category={row.key} />
+                {row.players.length > 0 ? <FaceStack players={row.players} /> : null}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <AlsoTitle parts={row.parts} />
+                  {row.sub ? <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_MUTED}>{row.sub}</span> : null}
+                </span>
+                {row.chip ? <span className="shrink-0"><AlsoChip chip={row.chip} /></span> : null}
+                <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span>
+              </button>
+              <Collapse open={open} id={panelId}>
+                <AlsoPanel r={r} panelId={`${panelId}-body`} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />
+              </Collapse>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -349,7 +447,10 @@ export function TodayOverview({
   proUpsell,
   entitlement,
   quietReason,
+  heroKind = null,
 }: {
+  /** The kind of the "Do this first" decision above (lib/todayFirst.ts): its row is not drawn again below. `null`: no hero, every act row is listed. */
+  heroKind?: Decision["kind"] | null;
   /** The dashboard's `quiet_reason`: said as one muted line when every tile is quiet. */
   quietReason?: string | null;
   overview: Overview;
@@ -372,7 +473,10 @@ export function TodayOverview({
     const check = () => {
       if (window.location.hash !== `#${ALERTS_SECTION_HASH}`) return;
       setOpenKey("news");
-      document.getElementById(ALERTS_SECTION_HASH)?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      // Phones fold the News tile into the Also today row (the tile is display:none there), so scroll to whichever is on screen.
+      const tile = document.getElementById(ALERTS_SECTION_HASH);
+      const target = tile && tile.offsetParent !== null ? tile : (document.querySelector('[data-also-key="news"]') ?? tile);
+      target?.scrollIntoView?.({ block: "start", behavior: "smooth" });
     };
     check();
     window.addEventListener("hashchange", check);
@@ -381,7 +485,8 @@ export function TodayOverview({
 
   if (pending) {
     return (
-      <section className="today-overview" aria-busy="true" data-testid="today-overview-loading">
+      <section className="today-overview flex flex-col gap-2" aria-busy="true" data-testid="today-overview-loading">
+        <SkeletonAlsoToday />
         <SkeletonBentoGrid />
       </section>
     );
@@ -389,15 +494,21 @@ export function TodayOverview({
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   const { overflow } = overview;
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
+  // Phones: rows with something to do live in the hero or the Also today group; their tiles fold away below 1024 (CSS .today-phone-folded).
+  const also = alsoToday(overview, heroKind);
+  const folded = foldedKeys(overview, heroKind);
   const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== "act"));
   return (
     <section className="today-overview flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
+      <div className={also.length > 0 ? "hidden lg:block" : undefined}>
       <SectionHeading
         id="today-overview-heading"
         help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
       >
         This week
       </SectionHeading>
+      </div>
+      {also.length > 0 ? <AlsoTodayGroup rows={also} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} newsBody={newsBody} /> : null}
       <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
         {(() => {
           // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
@@ -423,6 +534,7 @@ export function TodayOverview({
                 summary={quietLine(r)}
                 testId={`overview-${r.key}`}
                 id={r.key === "news" ? ALERTS_SECTION_HASH : undefined}
+                className={folded.has(r.key) ? "today-phone-folded" : ""}
                 label={`${r.label}: ${r.status}`}
                 onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
                 expanded={hasPanel ? open : undefined}
@@ -434,7 +546,7 @@ export function TodayOverview({
                 <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />
               </Tile>,
             );
-            if (open) panel = <DetailPanel key={`${r.key}-panel`} r={r} panelId={panelId} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />;
+            if (open) panel = <DetailPanel key={`${r.key}-panel`} r={r} panelId={panelId} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} folded={folded.has(r.key)} />;
             col += slot.span;
             if (col >= 2) {
               col = 0;
@@ -451,13 +563,16 @@ export function TodayOverview({
           {quietReasonText}
         </p>
       ) : null}
-      <Link href={planHref} aria-label={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : "Open the full GM Plan"} className="tap-link flex min-w-0 items-center gap-2 text-sm font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="overview-see-all">
-        {overflow.count > 0 && overflow.lead ? (
-          <span className="min-w-0 truncate font-normal" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-overflow-lead">
-            {overflow.lead}
-          </span>
-        ) : null}
-        <span className="shrink-0">{overflow.count > 0 ? `See all (${overflow.count})` : "Full GM Plan"} <Icon name="arrow-right" size="sm" /></span>
+      <Link href={planHref} aria-label={overflow.count > 0 ? `See all ${overflow.count} more in the GM Plan` : "Open the full GM Plan"} className="tap-link flex min-w-0 items-center gap-2 text-body font-bold" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", textDecoration: "none" }} data-testid="overview-see-all">
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span>{overflow.count > 0 ? `${overflow.count} more in GM Plan` : "Full GM Plan"}</span>
+          {overflow.count > 0 && overflow.lead ? (
+            <span className="min-w-0 text-body-sm font-normal [overflow-wrap:break-word]" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-overflow-lead">
+              {overflow.lead}
+            </span>
+          ) : null}
+        </span>
+        <span className="shrink-0" aria-hidden="true"><Icon name="chevron-right" size="md" /></span>
       </Link>
       {proUpsell ? (
         <Link href="/premium" className="glass-surface flex items-center justify-between gap-2 px-3" style={{ minHeight: 44, border: "var(--border-width-default) solid var(--color-premium)", color: "inherit", textDecoration: "none" }} data-testid="more-moves-upsell">

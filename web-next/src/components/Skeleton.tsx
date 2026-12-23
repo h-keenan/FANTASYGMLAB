@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { SlowLoadNote } from "@/components/SlowLoadNote";
 import { pageTabFamily, type PageTabFamilyKey } from "@/lib/pageFamilies";
 import { Tile } from "@/components/ui/Tile";
+import { ALSO_TODAY_KEYS, type AlsoTodayKey } from "@/lib/todayFirst";
 import { avatarSize, type AvatarTier } from "@/lib/playerAnatomy";
 import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from "@/lib/todayBento";
 
@@ -170,11 +171,37 @@ export function SkeletonBentoGrid() {
   return (
     <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} aria-hidden="true" data-testid="skeleton-bento">
       {BENTO_SLOTS.map((slot) => (
-        <Tile key={slot.key} kicker="" span={slot.span} loading testId={`skeleton-tile-${slot.key}`}>
+        <Tile key={slot.key} kicker="" span={slot.span} loading testId={`skeleton-tile-${slot.key}`} className={ALSO_TODAY_KEYS.includes(slot.key as AlsoTodayKey) ? "today-phone-folded" : ""}>
           <SkeletonBlock width={slot.span === 2 ? "46%" : "52%"} height={slot.span === 2 ? 22 : 28} />
           <SkeletonBlock width="68%" height={12} />
         </Tile>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The phone "Also today" group's silhouette (three short rows in ONE glass surface: category tile, face, a title and a sub line,
+ * a chip, a chevron). Below 1024 it stands in for the lineup / waiver / trade / news tiles (those skeleton tiles fold away there, as
+ * the loaded tiles do), so the page does not jump when the rows fill in. Hidden from 1024 up, like the loaded group.
+ */
+export function SkeletonAlsoToday() {
+  return (
+    <div className="flex flex-col gap-2 lg:hidden" aria-hidden="true" data-testid="skeleton-also-today">
+      <SkeletonBlock width="26%" height={14} />
+      <div className="glass-surface flex list-none flex-col overflow-hidden p-0">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 px-3 py-2" style={{ minHeight: "var(--touch-target-min)", ...(i > 0 ? { borderTop: "1px solid var(--color-border)" } : null) }}>
+            <SkeletonBlock width={28} height={28} />
+            <SkeletonBlock width={36} height={36} />
+            <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <SkeletonBlock width="62%" height={14} />
+              <SkeletonBlock width="38%" height={11} />
+            </span>
+            <SkeletonBlock width={56} height={22} />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

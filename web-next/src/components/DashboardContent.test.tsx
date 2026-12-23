@@ -106,7 +106,7 @@ describe("DashboardContent", () => {
     expect(rowKeys()).toEqual(ROW_KEYS);
     // The briefing item no row covers is overflow behind See all -> GM Plan, never lost.
     const seeAll = screen.getByTestId("overview-see-all");
-    expect(seeAll).toHaveTextContent("See all (1)");
+    expect(seeAll).toHaveTextContent("1 more in GM Plan");
     expect(seeAll).toHaveAttribute("href", "/gm-plan/abc?name=Dynasty%20Overlords");
     expect(screen.getByTestId("overview-overflow-lead")).toHaveTextContent("Trade for a top-12 RB before the deadline");
     expect(screen.queryByText("Starter Strength")).not.toBeInTheDocument();

@@ -19,6 +19,7 @@ import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
 import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
 import { buildTopMovesRail } from "@/lib/todayRail";
+import { buildDoThisFirst } from "@/lib/todayFirst";
 import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
 import { buildBeginnerWeekly } from "@/lib/beginnerWeekly";
@@ -193,9 +194,9 @@ export function DashboardContent({
   });
 
   // "Your 3 things this week" (beginner accounts only, shown by the card): read from the overview and matchup above.
-  // "Do this first": the top-ranked decision (lib/decisionQueue.ts). A lineup swap keeps its two-photo card; every other kind uses the shared hero.
-  const heroDecision = !sample && settled ? queue.next : null;
-  const heroIsLineup = sample ? Boolean(priority) : heroDecision?.kind === "lineup";
+  // "Do this first": the top-ranked decision (lib/todayFirst.ts buildDoThisFirst). A lineup swap keeps its two-photo card; every other kind uses the shared hero.
+  const first = !sample && settled ? buildDoThisFirst(queue, overview) : null;
+  const heroDecision = first?.decision ?? null;
   const beginnerItems = sample || !settled ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
 
   return (
@@ -244,13 +245,17 @@ export function DashboardContent({
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
-      {heroIsLineup && priority && move ? (
+      {sample && priority && move ? (
         <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} />
         </DismissibleModule>
-      ) : heroDecision ? (
+      ) : first?.lineup ? (
         <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
-          <TodayDoFirstCard decision={heroDecision} href={decisionHref(heroDecision, leagueId, leagueName)} bidLine={heroDecision.kind === "waiver" ? overview.rows.find((r) => r.key === "waivers")?.chip : null} />
+          <TodayPriorityCard view={first.lineup.view} href={swapHref(first.lineup.swap, leagueId, leagueName)} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} note={first.note} />
+        </DismissibleModule>
+      ) : first ? (
+        <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
+          <TodayDoFirstCard decision={first.decision} href={decisionHref(first.decision, leagueId, leagueName)} bidLine={first.bidLine} />
         </DismissibleModule>
       ) : null}
 
@@ -260,19 +265,17 @@ export function DashboardContent({
         </div>
       ) : matchupLine ? (
         <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
-          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (heroIsLineup && priority) ? undefined : move} />
+          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
         </DismissibleModule>
       ) : null}
 
+      {/* Desktop (1024+) keeps the ranked list; phones read the same decisions as the "Also today" rows inside the overview below. */}
       {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (
-        <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
-          <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} />
-        </DismissibleModule>
-      ) : null}
-      {(heroDecision || sample) && handledRows(overview.rows).length > 0 ? (
-        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
-          <TodayAllClear rows={overview.rows} />
-        </DismissibleModule>
+        <div className="hidden lg:block">
+          <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
+            <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} />
+          </DismissibleModule>
+        </div>
       ) : null}
 
       <SwitchToFullToolsPrompt />
@@ -307,8 +310,16 @@ export function DashboardContent({
         proUpsell={queue.proUpsell}
         entitlement={data.entitlement}
         quietReason={sample ? null : data.quiet_reason}
+        heroKind={first?.kind ?? (sample && priority ? "lineup" : null)}
         newsBody={!sample && alerts.data && alerts.items && (alerts.items.length > 0 || watchItems.length > 0) ? <DashboardAlerts leagueId={leagueId} leagueName={leagueName} data={{ ...alerts.data, items: alerts.items }} userId={alerts.userId} watchItems={watchItems} /> : undefined}
       />
+
+      {/* Everything already handled, folded into one collapsed group under the overview. */}
+      {(heroDecision || sample) && handledRows(overview.rows).length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="allclear" label={TODAY_COPY.allClear}>
+          <TodayAllClear rows={overview.rows} />
+        </DismissibleModule>
+      ) : null}
 
       {/* First-run trial offer, after the person has seen their own Today
           briefing (paywall-after-connect). Dismissible; nothing is gated. */}
