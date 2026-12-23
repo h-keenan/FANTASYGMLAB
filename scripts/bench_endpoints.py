@@ -355,6 +355,75 @@ async def run_burst(client, concs: list[int], do=None, first_league: int | None 
     return out
 
 
+async def run_dashboard_swr(client, leagues_per_mode: int = 3) -> dict:
+    """Dashboard cold / warm / after-a-roster-change latency with DASHBOARD_SWR_CACHE off vs on (stub latency, not production).
+
+    A roster change is simulated by changing league_value_settings.league_state_fingerprint, which both the inner
+    fingerprint-keyed caches and the new response cache read: with the flag off the next request is a cold recompute; with it on
+    the previous briefing is served at once (marked ``stale_as_of``) while one background refresh rebuilds it. The identical-output
+    check runs OFF then ON on the SAME league (inner caches warm) and compares canonical body hashes, Pro (n%4==0) and Free."""
+    from modules import league_value_settings as lvs
+
+    real_fp = lvs.league_state_fingerprint
+    suffix = {"v": ""}
+    lvs.league_state_fingerprint = lambda *a, **k: real_fp(*a, **k) + suffix["v"]
+    pro_ids, free_ids = iter(range(4 * 3000, 10**9, 4)), iter(range(4 * 3000 + 1, 10**9, 4))
+    out: dict = {}
+    path = "/dashboard"
+
+    async def get(n, defer=False):
+        return await call(client, "dashboard", "GET", f"/v1/leagues/L{n}{path}" + ("?defer_trade_ideas=true" if defer else ""), None, n)
+
+    pro_league = lambda: next(pro_ids)  # noqa: E731  n%4==0 => Pro stub user
+    free_league = lambda: next(free_ids)  # noqa: E731  n%4==1 => Free stub user
+
+    try:
+        await get(pro_league())  # process warm-up (imports, shared player frames)
+        for mode in ("off", "on"):
+            os.environ["DASHBOARD_SWR_CACHE"] = "1" if mode == "on" else "0"
+            rows = []
+            for _ in range(leagues_per_mode):
+                n = pro_league()
+                suffix["v"] = ""
+                cold = await get(n)
+                warm = await get(n)
+                suffix["v"] = f"|roster-change-{n}"  # an add/drop/trade landed
+                after = await get(n)
+                hdr = {"Authorization": f"Bearer user-{n}.x.y"}
+                marked = None
+                for _ in range(600):  # wait (<=60 s) for the background refresh to land before the next phase
+                    body = (await client.get(f"/v1/leagues/L{n}{path}", headers=hdr, timeout=300)).content
+                    if marked is None:
+                        marked = b"stale_as_of" in body
+                    if b"stale_as_of" not in body:
+                        break
+                    await asyncio.sleep(0.1)
+                settled = await get(n)
+                rows.append({"cold": cold, "warm": warm, "after_change": after, "settled": settled, "marked": marked})
+            out[mode] = {k: _med([r[k] for r in rows], "ms") for k in ("cold", "warm", "after_change", "settled")}
+            out[mode]["after_change_marked_stale_as_of"] = [r["marked"] for r in rows]
+            out[mode]["statuses"] = sorted({r[k]["status"] for r in rows for k in ("cold", "warm", "after_change", "settled")})
+            print(f"  swr {mode:3s}: cold {out[mode]['cold']:7.0f}ms warm {out[mode]['warm']:6.0f}ms "
+                  f"first-request-after-roster-change {out[mode]['after_change']:7.0f}ms settled {out[mode]['settled']:6.0f}ms", flush=True)
+        identical = {}
+        for tier, pick in (("pro", pro_league), ("free", free_league)):
+            n = pick()
+            suffix["v"] = ""
+            os.environ["DASHBOARD_SWR_CACHE"] = "0"
+            off = await get(n)
+            os.environ["DASHBOARD_SWR_CACHE"] = "1"
+            on_cold = await get(n)
+            on_warm = await get(n)
+            identical[tier] = {"off": off["hash"], "on_cold": on_cold["hash"], "on_warm": on_warm["hash"],
+                               "same": off["hash"] == on_cold["hash"] == on_warm["hash"]}
+            print(f"  output identical OFF vs ON ({tier}): {identical[tier]['same']}", flush=True)
+        out["identical_output"] = identical
+    finally:
+        lvs.league_state_fingerprint = real_fp
+        os.environ["DASHBOARD_SWR_CACHE"] = "0"
+    return out
+
+
 PORTFOLIO_PROFILE = False
 REVISIT_AGE_SECONDS = 180
 PORTFOLIO_CLIENT_CONCURRENCY = 3  # web-next/src/lib/portfolioLoader.ts PORTFOLIO_LEAGUE_CONCURRENCY
@@ -578,6 +647,7 @@ def main():
     ap.add_argument("--only", default="", help="skip phases: single,conc")
     ap.add_argument("--portfolio", default="", help="comma-separated league counts (e.g. 1,5,12): run ONLY the Portfolio flow for users with that many leagues")
     ap.add_argument("--burst", action="store_true", help="run ONLY the Today first-load burst scenario (ungated vs gated, vs serial sum)")
+    ap.add_argument("--dashboard-swr", action="store_true", help="run ONLY the dashboard response-cache scenario (DASHBOARD_SWR_CACHE off vs on)")
     ap.add_argument("--burst-conc", default="1,5", help="with --burst: comma-separated numbers of simultaneous page loads (default 1,5)")
     ap.add_argument("--portfolio-flow", default="defer", choices=["defer", "plain"], help="client flow for --portfolio: headline-first (default) or one full request per league")
     ap.add_argument("--endpoints", default="", help="comma-separated endpoint names to run (default all)")
@@ -630,6 +700,10 @@ def main():
         async def go():
             result = {}
             async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://bench") as c:
+                if a.dashboard_swr:
+                    print("dashboard SWR cache (stub-latency numbers, not production):", flush=True)
+                    result["dashboard_swr"] = await run_dashboard_swr(c)
+                    return result
                 if a.burst:
                     print("burst (stub-latency numbers, not production):", flush=True)
                     result["burst"] = await run_burst(c, [int(x) for x in a.burst_conc.split(",") if x])

@@ -302,6 +302,7 @@ from modules import age_profile
 from modules import decision_log
 from modules import derived_cache
 from modules import swr_cache
+from modules import dashboard_swr
 from modules import wrapped_real
 from modules import league_prewarm, prewarm_governor
 from modules import stats_self_heal
@@ -12598,6 +12599,7 @@ def add_gm_target(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {"ok": True, "reason": ""}
 
 
@@ -12622,6 +12624,7 @@ def remove_gm_target(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {"ok": True, "reason": ""}
 
 
@@ -12679,6 +12682,7 @@ def set_gm_target_untouchable(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {"ok": True, "reason": ""}
 
 
@@ -13513,6 +13517,7 @@ def update_gm_stance(
     )
     if not ok:
         return {"ok": False, "strategy": "retool", "is_set": False}
+    dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {
         "ok": True,
         "strategy": team_stance.team_strategy_for_stance(stance_key),
@@ -13639,6 +13644,7 @@ def set_team_stance(
     )
     if not ok:
         return {"ok": False, "reason": "not_available"}
+    dashboard_swr.bump_version(user_id, league_id)  # drop this user's cached dashboard briefings for the league
     return {
         "ok": True,
         "stance": stance_key,
@@ -13963,6 +13969,107 @@ def get_league_dashboard(
     if not roster_player_ids:
         return _empty_dashboard_response("empty_roster")
 
+    # Optional user-keyed SWR cache of the finished briefing (modules.dashboard_swr, env DASHBOARD_SWR_CACHE, default off).
+    # Everything above (profile/entitlement, roster resolution, league touch) and the Free-tier gating at the end of
+    # _compute_dashboard still run on every request; only the pre-gating briefing is cached.
+    if dashboard_swr.enabled() and user_id and not external_leagues.is_external_league_key(league_id):
+        return _serve_dashboard_swr(
+            user=user, league_id=league_id, lens=lens, defer_trade_ideas=defer_trade_ideas, profile=profile,
+            config=config, user_id=user_id, my_roster=my_roster, roster_player_ids=roster_player_ids,
+            is_premium=is_premium, empty_response=_empty_dashboard_response,
+        )
+    return _compute_dashboard(
+        user=user, league_id=league_id, lens=lens, defer_trade_ideas=defer_trade_ideas, profile=profile,
+        config=config, user_id=user_id, my_roster=my_roster, roster_player_ids=roster_player_ids,
+        is_premium=is_premium, empty_response=_empty_dashboard_response, variants=False,
+    )
+
+
+class _DashboardNotCacheable(Exception):
+    """Raised inside a cached compute for an early/empty response that must be returned, not cached."""
+
+    def __init__(self, response: dict[str, Any]) -> None:
+        super().__init__("dashboard response not cacheable")
+        self.response = response
+
+
+def _serve_dashboard_swr(
+    *, user, league_id, lens, defer_trade_ideas, profile, config, user_id, my_roster, roster_player_ids, is_premium,
+    empty_response,
+) -> dict[str, Any]:
+    entitlement = str(profile.get("entitlement") or "free")
+    try:
+        fingerprint = league_value_settings.league_state_fingerprint(league_id, PLAYERS_DB_PATH)
+    except Exception:
+        fingerprint = ""
+
+    def _compute(fp: str) -> dict[str, Any]:
+        bundle = _compute_dashboard(
+            user=user, league_id=league_id, lens=lens, defer_trade_ideas=defer_trade_ideas, profile=profile,
+            config=config, user_id=user_id, my_roster=my_roster, roster_player_ids=roster_player_ids,
+            is_premium=is_premium, empty_response=empty_response, variants=True,
+        )
+        if "early" in bundle:
+            raise _DashboardNotCacheable(bundle["early"])
+        bundle["fingerprint"] = fp
+        return bundle
+
+    try:
+        bundle, stale_as_of = dashboard_swr.serve(
+            user_id=user_id, league_id=league_id, roster_id=str(my_roster.get("roster_id") or ""), lens=lens,
+            defer_trade_ideas=defer_trade_ideas, entitlement=entitlement, fingerprint=fingerprint, compute=_compute,
+        )
+    except _DashboardNotCacheable as early:
+        return early.response
+
+    # Per-request gating on the cached, pre-gating variants (the Free ledger claim is a write and must run every time).
+    response = bundle["a"]
+    if not is_premium:
+        headline_id = str(bundle.get("headline_id") or "")
+        _applied, pool_cap = _free_trade_idea_cap(user_id)
+        trade_tile_allowed = bool(headline_id) and headline_id in free_tier_ledger.claim_trade_ideas(
+            user_id, [headline_id], pool_cap
+        )
+        if not trade_tile_allowed:
+            response = bundle["b"]
+    response = dict(response)
+    if stale_as_of:
+        response["stale_as_of"] = stale_as_of
+    return response
+
+
+def _compute_dashboard(
+    *, user, league_id, lens, defer_trade_ideas, profile, config, user_id, my_roster, roster_player_ids, is_premium,
+    empty_response, variants: bool,
+) -> dict[str, Any]:
+    _empty_dashboard_response = empty_response
+    if variants:
+        _plain_empty = empty_response
+
+        def _empty_dashboard_response(reason_value: str) -> dict[str, Any]:  # noqa: F811
+            raise _EarlyDashboard(_plain_empty(reason_value))
+
+    try:
+        return _compute_dashboard_body(
+            user=user, league_id=league_id, lens=lens, defer_trade_ideas=defer_trade_ideas, profile=profile,
+            config=config, user_id=user_id, my_roster=my_roster, roster_player_ids=roster_player_ids,
+            is_premium=is_premium, empty_response=_empty_dashboard_response, variants=variants,
+        )
+    except _EarlyDashboard as early:
+        return {"early": early.response}
+
+
+class _EarlyDashboard(Exception):
+    def __init__(self, response: dict[str, Any]) -> None:
+        super().__init__("early dashboard response")
+        self.response = response
+
+
+def _compute_dashboard_body(
+    *, user, league_id, lens, defer_trade_ideas, profile, config, user_id, my_roster, roster_player_ids, is_premium,
+    empty_response, variants: bool,
+) -> dict[str, Any]:
+    _empty_dashboard_response = empty_response
     league = sleeper.get_league(league_id)
     if not league:
         raise _league_missing_error(league_id)
@@ -14181,6 +14288,7 @@ def get_league_dashboard(
     is_premium = premium.is_at_least(profile.get("entitlement"), premium.PRO)
     all_items = list(briefing.items)
     visible_items = all_items if is_premium else all_items[:FREE_DASHBOARD_VISIBLE_ITEMS]
+    headline_id = ""
     if not is_premium:
         # The Top Trade Opportunity tile is a trade idea like any other: a
         # Free caller only sees it if that idea fits in (or is already part
@@ -14189,55 +14297,68 @@ def get_league_dashboard(
         # their own free idea.
         headline_records = trade_hub_presentation.order_trade_hub_visible_ideas(list(trade_idea_records or []))
         headline_id = trade_hub_presentation.idea_recommendation_id(headline_records[0]) if headline_records else ""
+
+    def _assemble(visible_items: list[Any]) -> dict[str, Any]:
+        projected_items = [_project_briefing_item(item) for item in visible_items]
+        response = {
+            "ok": True,
+            "items": projected_items,
+            "quiet": briefing.quiet,
+            "quiet_reason": briefing.quiet_reason,
+            "team_snapshot": team_snapshot,
+            "reason": "",
+            "entitlement": {
+                "is_premium": is_premium,
+                "visible_count": len(visible_items),
+                "hidden_count": len(all_items) - len(visible_items),
+                # Sent so clients can say "Free shows N" without a copy of N.
+                "free_limit": FREE_DASHBOARD_VISIBLE_ITEMS,
+            },
+            # Additive. Built only from data computed above; see modules.this_week.
+            "this_week": _dashboard_this_week(
+                league=league,
+                my_roster=my_roster,
+                roster_df=roster_df,
+                items=projected_items,
+                # Deferred pass: the search has not run, so there is no "Hold"
+                # verdict to give. None = omit the trade row; the full pass fills it.
+                trade_idea_records=None if (trade_ideas_deferred or is_external) else trade_idea_records,
+                stance=declared_team_stance,
+            ),
+        }
+        # Additive: lets the Dashboard's "what matters now" strip show the real
+        # trade-deadline week (modules.league_calendar), never a guessed date.
+        response["trade_window"] = league_calendar.trade_window(league)
+        # Additive: the effective strategy (declared Team Situation, else retool)
+        # so the deadline card can frame buy vs sell without a second request.
+        response["team_strategy"] = team_strategy
+        response["posture"] = trade_posture.public_posture(posture)
+        if trade_ideas_deferred:
+            response["trade_ideas_deferred"] = True
+        if is_external:
+            response["platform_notice"] = (
+                f"Waiver and trade suggestions aren't available for {external_leagues.label_for(league_id)} "
+                "leagues yet, so this page only shows what your imported roster can support."
+            )
+        return response
+
+    if variants:
+        # Cacheable, pre-gating result: "a" = the response as the caller's tier sees it before the Free ledger claim;
+        # "b" = the Free response with the trade tile withheld. The endpoint picks one per request (the claim is a write).
+        non_trade_items = [item for item in visible_items if not _is_trade_briefing_item(item)]
+        return {
+            "a": _assemble(visible_items),
+            "b": _assemble(non_trade_items) if not is_premium else None,
+            "headline_id": headline_id,
+        }
+    if not is_premium:
         _applied, pool_cap = _free_trade_idea_cap(user_id)
         trade_tile_allowed = bool(headline_id) and headline_id in free_tier_ledger.claim_trade_ideas(
             user_id, [headline_id], pool_cap
         )
         if not trade_tile_allowed:
             visible_items = [item for item in visible_items if not _is_trade_briefing_item(item)]
-
-    projected_items = [_project_briefing_item(item) for item in visible_items]
-    response = {
-        "ok": True,
-        "items": projected_items,
-        "quiet": briefing.quiet,
-        "quiet_reason": briefing.quiet_reason,
-        "team_snapshot": team_snapshot,
-        "reason": "",
-        "entitlement": {
-            "is_premium": is_premium,
-            "visible_count": len(visible_items),
-            "hidden_count": len(all_items) - len(visible_items),
-            # Sent so clients can say "Free shows N" without a copy of N.
-            "free_limit": FREE_DASHBOARD_VISIBLE_ITEMS,
-        },
-        # Additive. Built only from data computed above; see modules.this_week.
-        "this_week": _dashboard_this_week(
-            league=league,
-            my_roster=my_roster,
-            roster_df=roster_df,
-            items=projected_items,
-            # Deferred pass: the search has not run, so there is no "Hold"
-            # verdict to give. None = omit the trade row; the full pass fills it.
-            trade_idea_records=None if (trade_ideas_deferred or is_external) else trade_idea_records,
-            stance=declared_team_stance,
-        ),
-    }
-    # Additive: lets the Dashboard's "what matters now" strip show the real
-    # trade-deadline week (modules.league_calendar), never a guessed date.
-    response["trade_window"] = league_calendar.trade_window(league)
-    # Additive: the effective strategy (declared Team Situation, else retool)
-    # so the deadline card can frame buy vs sell without a second request.
-    response["team_strategy"] = team_strategy
-    response["posture"] = trade_posture.public_posture(posture)
-    if trade_ideas_deferred:
-        response["trade_ideas_deferred"] = True
-    if is_external:
-        response["platform_notice"] = (
-            f"Waiver and trade suggestions aren't available for {external_leagues.label_for(league_id)} "
-            "leagues yet, so this page only shows what your imported roster can support."
-        )
-    return response
+    return _assemble(visible_items)
 
 
 def _external_week_state(league_id: str, league: dict[str, Any]) -> dict[str, Any] | None:
