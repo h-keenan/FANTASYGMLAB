@@ -162,6 +162,7 @@ from typing import Any, Callable
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
+from modules import api_request_timing
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -838,7 +839,23 @@ class _ServerTimingMiddleware:
                     logger.warning("slow request %s %s -> %s in %.0f ms", scope.get("method"), path, message.get("status"), dur)
             await send(message)
 
-        await self.app(scope, receive, timed_send)
+        status_seen = 0
+
+        async def recording_send(message):
+            nonlocal status_seen
+            if message.get("type") == "http.response.start":
+                status_seen = int(message.get("status") or 0)
+            await timed_send(message)
+
+        try:
+            await self.app(scope, receive, recording_send)
+        except BaseException:
+            # An unhandled handler error becomes a 500 in ServerErrorMiddleware (outside us); count it, then re-raise untouched.
+            if not status_seen:
+                status_seen = 500
+            raise
+        finally:
+            api_request_timing.record_request(scope, status_seen, (time.perf_counter() - started) * 1000)
 
 
 app.add_middleware(_ServerTimingMiddleware)
