@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -111,7 +112,7 @@ def test_feed_degrades_to_unavailable_when_table_missing(monkeypatch):
     client = _client(monkeypatch)
     missing = Mock(status_code=404)
     missing.json.return_value = {"code": "PGRST205", "message": "Could not find the table"}
-    with patch("requests.get", side_effect=[_auth_response(), missing]):
+    with patch_http("get", side_effect=[_auth_response(), missing]):
         response = client.get("/v1/community/shared-trades", headers=AUTH)
     assert response.status_code == 200
     assert response.json() == {"ok": True, "available": False, "trades": []}
@@ -135,7 +136,7 @@ def test_feed_returns_projected_rows_without_user_id(monkeypatch):
         },
         {"id": "hidden-one", "user_id": "x", "hidden": True},
     ]
-    with patch("requests.get", side_effect=[_auth_response(), rows]) as mock_get:
+    with patch_http("get", side_effect=[_auth_response(), rows]) as mock_get:
         response = client.get("/v1/community/shared-trades", headers=AUTH)
     body = response.json()
     assert body["available"] is True
@@ -151,8 +152,8 @@ def test_share_inserts_own_sanitized_row(monkeypatch):
     recent.json.return_value = []
     created = Mock(status_code=201)
     created.json.return_value = [{"id": TRADE_ID, "user_id": "user-123", "grade": "ACCEPT"}]
-    with patch("requests.get", side_effect=[_auth_response(), recent]):
-        with patch("requests.post", return_value=created) as mock_post:
+    with patch_http("get", side_effect=[_auth_response(), recent]):
+        with patch_http("post", return_value=created) as mock_post:
             response = client.post("/v1/community/shared-trades", json=_body(display_name="  Coach  Z ", anonymous=False), headers=AUTH)
     assert response.status_code == 200
     assert response.json()["ok"] is True
@@ -164,7 +165,7 @@ def test_share_inserts_own_sanitized_row(monkeypatch):
 
 def test_share_rejects_bad_name_and_bad_grade(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", return_value=_auth_response()):
+    with patch_http("get", return_value=_auth_response()):
         assert client.post("/v1/community/shared-trades", json=_body(display_name="shit", anonymous=False), headers=AUTH).status_code == 422
         assert client.post("/v1/community/shared-trades", json=_body(grade="WOW"), headers=AUTH).status_code == 422
         too_many = [{"name": f"P{i}"} for i in range(30)]
@@ -175,8 +176,8 @@ def test_share_is_rate_limited_per_user(monkeypatch):
     client = _client(monkeypatch)
     recent = Mock(status_code=200)
     recent.json.return_value = [{"id": str(i)} for i in range(cst.SHARES_PER_HOUR)]
-    with patch("requests.get", side_effect=[_auth_response(), recent]):
-        with patch("requests.post") as mock_post:
+    with patch_http("get", side_effect=[_auth_response(), recent]):
+        with patch_http("post") as mock_post:
             response = client.post("/v1/community/shared-trades", json=_body(), headers=AUTH)
     assert response.status_code == 429
     mock_post.assert_not_called()
@@ -186,7 +187,7 @@ def test_share_reports_unavailable_when_table_missing(monkeypatch):
     client = _client(monkeypatch)
     missing = Mock(status_code=404)
     missing.json.return_value = {}
-    with patch("requests.get", side_effect=[_auth_response(), missing]):
+    with patch_http("get", side_effect=[_auth_response(), missing]):
         response = client.post("/v1/community/shared-trades", json=_body(), headers=AUTH)
     assert response.status_code == 200
     assert response.json()["ok"] is False
@@ -195,9 +196,9 @@ def test_share_reports_unavailable_when_table_missing(monkeypatch):
 
 def test_delete_scopes_to_caller_and_validates_id(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", return_value=_auth_response()):
+    with patch_http("get", return_value=_auth_response()):
         assert client.delete("/v1/community/shared-trades/not-a-uuid;drop", headers=AUTH).status_code in {404, 422}
-        with patch("requests.delete", return_value=Mock(status_code=204)) as mock_delete:
+        with patch_http("delete", return_value=Mock(status_code=204)) as mock_delete:
             response = client.delete(f"/v1/community/shared-trades/{TRADE_ID}", headers=AUTH)
     assert response.json() == {"ok": True}
     url = mock_delete.call_args.args[0]
@@ -206,8 +207,8 @@ def test_delete_scopes_to_caller_and_validates_id(monkeypatch):
 
 def test_report_stores_one_report_per_user(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", return_value=_auth_response()):
-        with patch("requests.post", return_value=Mock(status_code=201)) as mock_post:
+    with patch_http("get", return_value=_auth_response()):
+        with patch_http("post", return_value=Mock(status_code=201)) as mock_post:
             response = client.post(
                 f"/v1/community/shared-trades/{TRADE_ID}/report", json={"reason": "spam <b>"}, headers=AUTH
             )
@@ -235,8 +236,8 @@ def test_share_is_anonymous_by_default_even_with_a_typed_name(monkeypatch):
     recent.json.return_value = []
     created = Mock(status_code=201)
     created.json.return_value = [{"id": TRADE_ID, "user_id": "user-123", "grade": "ACCEPT"}]
-    with patch("requests.get", side_effect=[_auth_response(), recent]):
-        with patch("requests.post", return_value=created) as mock_post:
+    with patch_http("get", side_effect=[_auth_response(), recent]):
+        with patch_http("post", return_value=created) as mock_post:
             client.post("/v1/community/shared-trades", json=_body(display_name="Coach Z"), headers=AUTH)
     assert mock_post.call_args.kwargs["json"]["display_name"] is None
 
@@ -249,8 +250,8 @@ def test_non_anonymous_share_without_a_typed_name_uses_the_profile_display_name(
     recent.json.return_value = []
     created = Mock(status_code=201)
     created.json.return_value = [{"id": TRADE_ID, "user_id": "user-123", "grade": "ACCEPT"}]
-    with patch("requests.get", side_effect=[_auth_response(), profile, recent]):
-        with patch("requests.post", return_value=created) as mock_post:
+    with patch_http("get", side_effect=[_auth_response(), profile, recent]):
+        with patch_http("post", return_value=created) as mock_post:
             client.post("/v1/community/shared-trades", json=_body(anonymous=False), headers=AUTH)
     assert mock_post.call_args.kwargs["json"]["display_name"] == "Profile Pat"
 

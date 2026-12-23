@@ -9,6 +9,7 @@ posture, and that idea ranking and filtering follow the posture.
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -228,7 +229,7 @@ def test_hub_and_finder_search_under_the_resolved_posture_not_the_client_default
         prof.json.return_value = [{"entitlement": "pro", "sleeper_username": "gm_dynasty"}]
         target = "generate_trade_finder_records" if path == "trade-finder" else "generate_trade_idea_records"
         qs = "?strategy=retool&player_ids=my1" if path == "trade-finder" else "?strategy=retool"
-        with patch("requests.get", side_effect=[auth, prof]), \
+        with patch_http("get", side_effect=[auth, prof]), \
              patch("modules.sleeper_leagues.resolve_sleeper_user_id", return_value="sleeper-user-1"), \
              patch("modules.sleeper.get_rosters", return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_ids}]), \
              patch("modules.sleeper.get_league", return_value=M._TRADE_ANALYZER_LEAGUE), \

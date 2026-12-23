@@ -9,6 +9,7 @@ import json
 from datetime import date
 from pathlib import Path
 from unittest.mock import patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -101,7 +102,7 @@ class _Env:
     def request(self):
         client = _client(self.monkeypatch)
         fake = _routed_requests_get(profile=[{"entitlement": self.entitlement, "sleeper_username": "gm_dynasty"}])
-        with self.patched(), patch("requests.get", side_effect=fake):
+        with self.patched(), patch_http("get", side_effect=fake):
             response = client.get(f"/v1/leagues/{self.league_id}/waivers", headers={"Authorization": "Bearer good-token"})
         assert response.status_code == 200
         return response.json()

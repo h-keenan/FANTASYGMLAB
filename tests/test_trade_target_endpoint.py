@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 from tests.test_mobile_api_service import _TRADE_ANALYZER_LEAGUE, _client
 
@@ -24,7 +25,7 @@ def test_rejects_invalid_lens_and_missing_player(monkeypatch):
     client = _client(monkeypatch)
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth):
+    with patch_http("get", return_value=auth):
         bad_lens = client.get(
             "/v1/leagues/abc/trade-target?player_id=p1&lens=NotReal", headers={"Authorization": "Bearer t"}
         )
@@ -36,7 +37,7 @@ def test_rejects_invalid_lens_and_missing_player(monkeypatch):
 def test_free_accounts_get_the_pro_upsell_and_no_search(monkeypatch):
     client = _client(monkeypatch)
     with patch("modules.sleeper.get_league", return_value={"status": "in_season"}):
-        with patch("requests.get", side_effect=_auth_responses("free")):
+        with patch_http("get", side_effect=_auth_responses("free")):
             with patch("modules.trade_hub_engine.generate_target_offer_result") as engine:
                 response = client.get(
                     "/v1/leagues/abc/trade-target?player_id=p1", headers={"Authorization": "Bearer t"}
@@ -66,7 +67,7 @@ def test_pro_accounts_get_the_engines_offers_for_their_roster(monkeypatch):
             return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": my_roster_ids}],
         ):
             with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
-                with patch("requests.get", side_effect=_auth_responses("premium")):
+                with patch_http("get", side_effect=_auth_responses("premium")):
                     with patch("modules.trade_hub_engine.generate_target_offer_result", return_value=fake) as engine:
                         response = client.get(
                             "/v1/leagues/abc/trade-target?player_id=p1&strategy=retool",
@@ -96,7 +97,7 @@ def test_engine_failure_is_an_error_status_not_an_empty_result(monkeypatch):
             return_value=[{"roster_id": 1, "owner_id": "sleeper-user-1", "players": ["my1"]}],
         ):
             with patch("modules.sleeper.get_league", return_value=_TRADE_ANALYZER_LEAGUE):
-                with patch("requests.get", side_effect=_auth_responses("premium")):
+                with patch_http("get", side_effect=_auth_responses("premium")):
                     with patch("modules.trade_hub_engine.generate_target_offer_result", side_effect=RuntimeError("boom")):
                         response = client.get(
                             "/v1/leagues/abc/trade-target?player_id=p1", headers={"Authorization": "Bearer t"}

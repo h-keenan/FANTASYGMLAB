@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -342,7 +343,7 @@ def _auth(entitlement="free"):
 def test_endpoint_rejects_bad_lens_and_empty_transfers(monkeypatch):
     client = _client(monkeypatch)
     for payload in ({"transfers": [_tr("a", 1, 2)], "lens": "Nope"}, {"transfers": []}):
-        with patch("requests.get", side_effect=_auth()):
+        with patch_http("get", side_effect=_auth()):
             r = client.post("/v1/leagues/abc/trade-analyzer/multi", json=payload, headers={"Authorization": "Bearer t"})
         assert r.status_code == 422
 
@@ -361,7 +362,7 @@ def test_endpoint_is_not_metered_and_gates_veto_by_tier(monkeypatch):
     for pro, locked in ((False, True), (True, False)):
         monkeypatch.setattr(svc, "_is_pro_caller", lambda user, _p=pro: _p)
         body = {"transfers": [_tr("a1", 1, 2), _tr("b1", 2, 3), _tr("c1", 3, 1)], "perspective_roster_id": f"{int(pro)}"}
-        with patch("requests.get", side_effect=_auth("pro" if pro else "free")):
+        with patch_http("get", side_effect=_auth("pro" if pro else "free")):
             r = client.post("/v1/leagues/abc/trade-analyzer/multi", json=body, headers={"Authorization": "Bearer t"})
         assert r.status_code == 200, r.text
         data = r.json()

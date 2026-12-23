@@ -1,4 +1,5 @@
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -45,7 +46,7 @@ def _get(client, monkeypatch, *, entitlement, roster=({"roster_id": 1, "reserve"
     monkeypatch.setattr("services.mobile_api_service._league_access_allowed", lambda *a, **k: True)
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-1", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth), patch("modules.sleeper.get_league", return_value=league), patch(
+    with patch_http("get", return_value=auth), patch("modules.sleeper.get_league", return_value=league), patch(
         "modules.sleeper.get_matchups", side_effect=_matchups
     ), patch("modules.sleeper.get_players", return_value=_players()), patch("modules.sleeper.season_weekly_map", return_value={}):
         return client.get(path, headers=AUTH)

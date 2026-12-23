@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pytest
 
@@ -90,7 +91,7 @@ def test_endpoint_requires_auth(monkeypatch):
 
 def test_endpoint_rejects_bad_lens(monkeypatch):
     client = _client(monkeypatch)
-    with patch("requests.get", side_effect=_auth("pro")):
+    with patch_http("get", side_effect=_auth("pro")):
         r = client.post(
             "/v1/leagues/abc/commissioner/veto-check", json={**_BODY, "lens": "Nope"},
             headers={"Authorization": "Bearer t"},

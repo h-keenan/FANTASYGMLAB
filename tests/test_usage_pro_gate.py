@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 from unittest.mock import Mock, patch
+from tests.supabase_http_patch import patch_http
 
 import pandas as pd
 import pytest
@@ -77,7 +78,7 @@ def _quick_view(monkeypatch, entitlement):
     monkeypatch.setattr("services.mobile_api_service._fetch_profile_fields", lambda *a, **k: {"entitlement": entitlement})
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth), patch("modules.rankings.load_players", return_value=_usage_trend_frame("9008")), \
+    with patch_http("get", return_value=auth), patch("modules.rankings.load_players", return_value=_usage_trend_frame("9008")), \
             patch("modules.sleeper.cached_season_player_weekly", return_value=WEEKS), \
             patch("modules.nflverse_advanced_stats.load_season", return_value=None):
         response = client.get("/v1/players/9008/quick-view", headers={"Authorization": "Bearer good-token"})
@@ -107,7 +108,7 @@ def test_percentile_explorer_advanced_stats_are_pro_only(monkeypatch, stat):
     monkeypatch.setattr("services.mobile_api_service._fetch_profile_fields", lambda *a, **k: {"entitlement": "free"})
     auth = Mock(status_code=200)
     auth.json.return_value = {"id": "user-123", "email": "gm@example.com"}
-    with patch("requests.get", return_value=auth), patch("modules.percentile_explorer.build_explorer") as build:
+    with patch_http("get", return_value=auth), patch("modules.percentile_explorer.build_explorer") as build:
         body = client.get(f"/v1/players/9008/percentile-explorer?stat={stat}", headers={"Authorization": "Bearer good-token"}).json()
     assert body["reason"] == "pro_required" and body["bins"] == [] and body["player"] is None
     build.assert_not_called()
@@ -196,7 +197,7 @@ def _trend_endpoints(monkeypatch, entitlement):
     for column, value in _TREND.items():
         frame[column] = value
     pid = str(frame["player_id"].iloc[0])
-    with patch("requests.get", return_value=auth), patch("modules.sleeper.get_league", return_value=_LEAGUE), \
+    with patch_http("get", return_value=auth), patch("modules.sleeper.get_league", return_value=_LEAGUE), \
             patch("modules.rankings.load_players", return_value=frame), \
             patch("modules.player_eligibility.filter_current_fantasy_players", side_effect=lambda df, **kw: df):
         quick = client.get(f"/v1/players/{pid}/quick-view", headers=headers)
