@@ -234,7 +234,7 @@ export default function TodayOverview({
                 faces(r.faces.slice(0, 3), Math.max(0, r.faces.length - 3) + r.facesMore)
               )}
               <View style={styles.leadText}>
-                <AppText style={styles.swapLine} numberOfLines={2} testID="overview-swap">
+                <AppText style={styles.swapLine} testID="overview-swap">
                   {pair ? `${playerSurname(pair.out.name)} \u2192 ${playerSurname(pair.rep.name)}` : r.reason}
                 </AppText>
                 {gain ? (

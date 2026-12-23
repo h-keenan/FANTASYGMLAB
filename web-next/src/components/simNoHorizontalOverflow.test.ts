@@ -30,4 +30,18 @@ describe("Fantasy Sim grids cannot widen the page on phones", () => {
     expect(src).toContain('id="sim.team.lineup"');
     expect(src).toContain('<div className="flex min-w-0 flex-col gap-1">');
   });
+  it("Your core is two roomy columns (a long surname never shares a quarter-width cell) and the matchup team name stays on one line", () => {
+    const hero = readFileSync(join(dir, "SimTeamProfileHero.tsx"), "utf8");
+    expect(hero).toContain("grid-cols-[minmax(0,1fr)_minmax(0,1fr)]");
+    expect(hero).not.toContain("grid-cols-4");
+    expect(hero).toMatch(/<SimFaceTile[^>]*\brow\b/);
+    const parts = readFileSync(join(dir, "SimHomeParts.tsx"), "utf8");
+    expect(parts).toMatch(/whitespace-nowrap[^"]*"[^>]*>\{model\.opponentName\}/);
+  });
+
+  it("the Lineup and Bench summaries wrap instead of cutting '2 issues' short", () => {
+    const src = readFileSync(join(dir, "SimGameTeam.tsx"), "utf8");
+    expect(src).toMatch(/parts=\{simLineupParts\([^\n]*\n\s*wrapSummary/);
+    expect(src).toMatch(/parts=\{simBenchParts\([^\n]*\n\s*wrapSummary/);
+  });
 });

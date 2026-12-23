@@ -234,6 +234,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         label="Lineup"
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="team" size={14} />Lineup</span>}
         parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings })}
+        wrapSummary
         tone={warnings.length > 0 ? "warning" : "accent"}
         defaultOpen
         action={
@@ -263,6 +264,7 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         label="Bench"
         title={<span className="inline-flex items-center gap-2"><SimGlyph name="bye" size={14} />Bench</span>}
         parts={simBenchParts(bench, lineup.roster_size, lineup.roster_limit)}
+        wrapSummary
         tone={overLimit ? "danger" : "muted"}
         defaultOpen
       >

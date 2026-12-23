@@ -100,10 +100,10 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
             <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-accent)" }}>Your core</span>
             <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>Top scorers this season</span>
           </div>
-          <ul className="grid grid-cols-4 gap-1">
+          <ul className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-2">
             {core.map((p) => (
-              <li key={p.id} className="flex min-w-0 justify-center">
-                <SimFaceTile player={p} size={52} onOpen={ctx.openPlayer} meta={simFaceMeta(p)} />
+              <li key={p.id} className="flex min-w-0">
+                <SimFaceTile player={p} size={44} onOpen={ctx.openPlayer} meta={simFaceMeta(p)} row />
               </li>
             ))}
           </ul>
