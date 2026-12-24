@@ -105,12 +105,11 @@ describe("AccountContent", () => {
     const onToggleCommunityOptOut = vi.fn();
     renderContent({ communityOptedOut: false, onToggleCommunityOptOut });
 
-    expect(screen.getByText("I don't want MY trades to appear in this feed")).toBeInTheDocument();
-    const communityToggle = within(
-      screen.getByText("I don't want MY trades to appear in this feed").closest("div")!.parentElement as HTMLElement,
-    ).getByRole("switch");
-    expect(communityToggle).toHaveAttribute("aria-checked", "false");
+    const communityToggle = screen.getByRole("switch", { name: /Show my trades in the Community Trade Feed/ });
+    expect(communityToggle).toHaveAttribute("aria-checked", "true");
+    expect(communityToggle).toHaveTextContent("On");
 
+    // Switching it off opts out (stored value stays opted_out = true).
     fireEvent.click(communityToggle);
     expect(onToggleCommunityOptOut).toHaveBeenCalledWith(true);
   });

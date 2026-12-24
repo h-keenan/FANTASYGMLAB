@@ -673,15 +673,15 @@ export function AccountContent({
       <SettingsGroup id="account-privacy-heading" title="Privacy & data">
         <RowList>
           {[
-            <SettingsRow key="community" icon="people" label="Community Trade Feed" copy="I don't want MY trades to appear in this feed">
+            <SettingsRow key="community" icon="people" label="Show my trades in the Community Trade Feed">
               <Toggle
-
-                checked={communityOptedOut}
+                label="Show my trades in the Community Trade Feed"
+                checked={!communityOptedOut}
                 disabled={togglingCommunity}
-                stateLabel={communityOptedOut ? "Opted out" : "Opted in"}
-                onChange={(next) => {
+                stateLabel={communityOptedOut ? "Off" : "On"}
+                onChange={(show) => {
                   setTogglingCommunity(true);
-                  Promise.resolve(onToggleCommunityOptOut(next)).finally(() => setTogglingCommunity(false));
+                  Promise.resolve(onToggleCommunityOptOut(!show)).finally(() => setTogglingCommunity(false));
                 }}
               />
             </SettingsRow>,

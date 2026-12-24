@@ -758,16 +758,14 @@ export default function MoreScreen({ navigation, route }: Props) {
             <SettingsRow
               icon="people-outline"
               iconColor={colors.textSecondary}
-              label="Community Trade Feed"
-              description="I don't want MY trades to appear in this feed"
+              label="Show my trades in the Community Trade Feed"
               showDivider
               right={
                 <Toggle
-                  value={communityOptedOut}
-                  onValueChange={onToggleCommunityOptOut}
+                  value={!communityOptedOut}
+                  onValueChange={(show) => onToggleCommunityOptOut(!show)}
                   disabled={togglingCommunity}
-                  tone="danger"
-                  label="Community Trade Feed opt-out"
+                  label="Show my trades in the Community Trade Feed"
                 />
               }
             />
@@ -998,7 +996,7 @@ function SettingsRow({
       right ?? undefined
     ) : open ? (
       <View style={styles.valueGroup}>
-        {value ? <AppText style={styles.identityValue} numberOfLines={1}>{value}</AppText> : null}
+        {value ? <AppText style={styles.identityValue}>{value}</AppText> : null}
         <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} />
       </View>
     ) : undefined;

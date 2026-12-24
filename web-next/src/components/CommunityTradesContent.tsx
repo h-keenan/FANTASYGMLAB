@@ -189,16 +189,16 @@ export function CommunityTradesContent({
               <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
               <path d="M5.5 7V5a2.5 2.5 0 015 0v2" />
             </svg>
-            I don&apos;t want MY trades to appear in this feed
+            Show my trades in this feed
           </span>
           <Toggle
-            tone="danger"
-            checked={optedOut}
+            label="Show my trades in this feed"
+            checked={!optedOut}
             disabled={togglingOptOut}
-            stateLabel={optedOut ? "Opted out" : "Opted in"}
-            onChange={(next) => {
+            stateLabel={optedOut ? "Off" : "On"}
+            onChange={(show) => {
               setTogglingOptOut(true);
-              Promise.resolve(onToggleOptOut(next)).finally(() => setTogglingOptOut(false));
+              Promise.resolve(onToggleOptOut(!show)).finally(() => setTogglingOptOut(false));
             }}
           />
         </div>

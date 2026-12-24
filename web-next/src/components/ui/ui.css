@@ -1654,10 +1654,14 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   align-items: flex-end;
   justify-content: center;
   align-self: center;
-  flex: 0 0 auto;
-  white-space: nowrap;
+  /* Shrinks (never past 60% of the row) so a long value wraps instead of drawing over the title. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 60%;
 }
 .kit-row-value {
+  text-align: right;
+  overflow-wrap: anywhere;
   font-size: var(--text-title-sm);
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
