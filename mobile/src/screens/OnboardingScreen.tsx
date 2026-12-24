@@ -36,6 +36,7 @@ import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
 import { trackOnboarding, trackOnboardingStepViewed } from '../lib/onboardingAnalytics';
+import { trackEvent } from '../lib/analytics';
 import { noteSimStartSource } from '../lib/simAnalytics';
 import {
   BACK_LABEL,
@@ -263,6 +264,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       leaveOnboarding(navigation, { isReplay: true });
       return;
     }
+    // The user reached the end of the flow (the early feature_use onboarding/completed on the level step is kept for
+    // Founder reports). Same named event as web's finish().
+    trackEvent('onboarding_completed', path ? { experience: bucketForPath(path) } : undefined);
     leaveOnboarding(navigation, { isReplay: false, complete });
   };
 

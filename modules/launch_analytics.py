@@ -164,6 +164,11 @@ TRACKED_EVENTS: frozenset[str] = frozenset(
         # Cross-platform generic feature interaction (web + mobile clients):
         # props `feature`, `action`, optional `tier`, `platform`.
         "feature_use",
+        # Web-only named events that were being dropped (not allowlisted).
+        "fantasy_sim_opened",
+        "seo_cta_clicked",
+        "trade_offer_built",
+        "trade_offer_opened_in_analyzer",
     }
 )
 

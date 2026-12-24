@@ -77,6 +77,8 @@ const ALLOWED_PROP_KEYS = new Set([
   'step',
   'step_index',
   'experience',
+  // Sim week (feature_use sim_game week_advanced); Founder week_3_reached reads it.
+  'week',
   // Push pre-prompt outcome (granted | denied | undetermined).
   'os_result',
   // signup_completed: email | google | apple | other (account_kind etc. are derived server-side).
