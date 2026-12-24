@@ -34,6 +34,7 @@ import {
   DRAFT_ORDER_OPTIONS,
   INTERPRETATION_LABEL,
   calendarLines,
+  calendarNow,
   integrityReasonMessage,
   integritySummaryLine,
   INTEGRITY_CAVEAT,
@@ -397,16 +398,17 @@ function CalendarCard({
             ? `${calendar.weeks_to_deadline} week${calendar.weeks_to_deadline === 1 ? '' : 's'} left`
             : null;
   const season = calendar.regular_season_weeks;
+  const now = calendarNow(calendar);
   const progress =
-    calendar.in_season && calendar.current_week && season
+    now?.regularSeason && calendar.current_week && season
       ? Math.max(0, Math.min(100, Math.round((calendar.current_week / season) * 100)))
       : null;
   return (
     <View style={styles.bullets}>
       <SectionHeading title="League calendar" />
       <View style={styles.tileRow}>
-        {calendar.current_week && calendar.in_season ? (
-          <MetricCard style={styles.tile} icon="calendar-outline" label="Now" value={`Wk ${calendar.current_week}`} note={season ? `of ${season}` : null} />
+        {now ? (
+          <MetricCard style={styles.tile} icon="calendar-outline" label="Now" value={now.value} note={now.note} />
         ) : null}
         <MetricCard
           style={styles.tile}

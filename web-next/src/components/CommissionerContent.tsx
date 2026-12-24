@@ -29,6 +29,7 @@ import {
   INTERPRETATION_LABEL,
   integrityReasonMessage,
   calendarLines,
+  calendarNow,
   integritySummaryLine,
   INTEGRITY_CAVEAT,
   weeksFlaggedLine,
@@ -245,16 +246,17 @@ function CalendarCard({ calendar }: { calendar: IntegrityCalendar | null | undef
             ? `${calendar.weeks_to_deadline} week${calendar.weeks_to_deadline === 1 ? "" : "s"} left`
             : undefined;
   const season = calendar.regular_season_weeks;
+  const now = calendarNow(calendar);
   const progress =
-    calendar.in_season && calendar.current_week && season
+    now?.regularSeason && calendar.current_week && season
       ? Math.max(0, Math.min(100, Math.round((calendar.current_week / season) * 100)))
       : null;
   return (
     <section className="flex flex-col gap-2" aria-label="League calendar" data-testid="integrity-calendar">
       <SectionHeading>League calendar</SectionHeading>
       <div className="grid grid-cols-3 gap-2">
-        {calendar.current_week && calendar.in_season ? (
-          <SnapshotTile compact glyph="age" label="Now" value={`Wk ${calendar.current_week}`} note={season ? `of ${season}` : undefined} />
+        {now ? (
+          <SnapshotTile compact glyph="age" label="Now" value={now.value} note={now.note ?? undefined} />
         ) : null}
         <SnapshotTile
           compact

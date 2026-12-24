@@ -19,6 +19,7 @@ import {
   weeksFlaggedLine,
   integrityReasonMessage,
   calendarLines,
+  calendarNow,
   integritySummaryLine,
   restSummary,
   splitTeams,
@@ -91,6 +92,20 @@ describe("calendarLines", () => {
     expect(calendarLines({ ...base, deadline_phase: "passed", trade_deadline_passed: true })[1]).toContain("passed");
     expect(calendarLines({ ...base, trade_deadline_week: null, deadline_phase: "none", playoff_week_start: null })).toEqual(["Week 8 now", "No trade deadline set"]);
     expect(calendarLines(null)).toEqual([]);
+  });
+});
+
+describe("calendarNow", () => {
+  const base = { trade_deadline_week: 14, current_week: 16, trade_deadline_passed: true, weeks_to_deadline: null, deadline_phase: "passed" as const, playoff_week_start: 15, regular_season_weeks: 14, in_season: true };
+  it("reads as a playoff round past the regular season, never 16 of 14", () => {
+    expect(calendarNow(base)).toEqual({ value: "Wk 16", note: "Playoffs, round 2", regularSeason: false });
+    expect(calendarNow({ ...base, season_phase: "playoffs", playoff_round: 2 })?.note).toBe("Playoffs, round 2");
+    expect(calendarLines(base)[0]).toBe("Week 16 now (Playoffs, round 2)");
+  });
+  it("keeps the of-N label in the regular season and hides when no week is live", () => {
+    expect(calendarNow({ ...base, current_week: 8 })).toEqual({ value: "Wk 8", note: "of 14", regularSeason: true });
+    expect(calendarNow({ ...base, in_season: false })).toBeNull();
+    expect(calendarNow(null)).toBeNull();
   });
 });
 

@@ -84,6 +84,10 @@ export interface IntegrityCalendar {
   playoff_week_start: number | null;
   regular_season_weeks: number | null;
   in_season: boolean;
+  /** Additive: "offseason" | "regular_season" | "playoffs" | "unknown". */
+  season_phase?: string;
+  /** Additive: 1-based fantasy playoff round, else null. */
+  playoff_round?: number | null;
 }
 
 export interface CommissionerIntegrityResponse {
@@ -194,11 +198,31 @@ export function restSummary(teams: IntegrityTeam[], flaggedCount: number): strin
   return early ? `${head}; ${early} without enough weeks yet` : head;
 }
 
+/**
+ * The "Now" tile. Past the regular season it reads as a playoff round, never
+ * "Wk 16 of 14", and the regular-season progress bar is hidden.
+ */
+export function calendarNow(
+  cal: IntegrityCalendar | null | undefined,
+): { value: string; note: string | null; regularSeason: boolean } | null {
+  if (!cal || !cal.in_season || !cal.current_week) return null;
+  const week = cal.current_week;
+  const start = cal.playoff_week_start;
+  const playoffs = cal.season_phase === "playoffs" || (!!start && week >= start);
+  if (playoffs) {
+    const round = cal.playoff_round ?? (start ? week - start + 1 : null);
+    return { value: `Wk ${week}`, note: round && round > 0 ? `Playoffs, round ${round}` : "Playoffs", regularSeason: false };
+  }
+  const season = cal.regular_season_weeks;
+  return { value: `Wk ${week}`, note: season ? `of ${season}` : null, regularSeason: true };
+}
+
 /** League calendar facts (trade deadline, playoffs) as short lines; never guessed, only what Sleeper settings say. */
 export function calendarLines(cal: IntegrityCalendar | null | undefined): string[] {
   if (!cal) return [];
   const lines: string[] = [];
-  if (cal.current_week && cal.in_season) lines.push(`Week ${cal.current_week} now`);
+  const now = calendarNow(cal);
+  if (now && cal.current_week) lines.push(now.regularSeason ? `Week ${cal.current_week} now` : `Week ${cal.current_week} now (${now.note})`);
   const d = cal.trade_deadline_week;
   if (d == null) {
     lines.push("No trade deadline set");

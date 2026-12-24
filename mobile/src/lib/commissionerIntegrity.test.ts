@@ -22,6 +22,7 @@ import {
   weeksFlaggedLine,
   integrityReasonMessage,
   calendarLines,
+  calendarNow,
   integritySummaryLine,
   restSummary,
   splitTeams,
@@ -149,4 +150,12 @@ test('vetoAssetLabel drops the owner from a pick label only when it matches', ()
 test('weeks-flagged caption', () => {
   assert.equal(weeksFlaggedLine(team('strong')), '0 of 5 weeks flagged');
   assert.equal(weeksFlaggedLine({ weeks: { evaluated: 0, flagged: 0, longest_streak: 0, latest_streak: 0 } }), '');
+});
+
+test('calendarNow reads as a playoff round past the regular season, never 16 of 14', () => {
+  const base = { trade_deadline_week: 14, current_week: 16, trade_deadline_passed: true, weeks_to_deadline: null, deadline_phase: 'passed' as const, playoff_week_start: 15, regular_season_weeks: 14, in_season: true };
+  assert.deepEqual(calendarNow(base), { value: 'Wk 16', note: 'Playoffs, round 2', regularSeason: false });
+  assert.equal(calendarLines(base)[0], 'Week 16 now (Playoffs, round 2)');
+  assert.deepEqual(calendarNow({ ...base, current_week: 8 }), { value: 'Wk 8', note: 'of 14', regularSeason: true });
+  assert.equal(calendarNow({ ...base, in_season: false }), null);
 });
