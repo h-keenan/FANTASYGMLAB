@@ -1933,6 +1933,29 @@ def _warm_default_league_on_sign_in(config: dict[str, Any], user_id: str, access
     return True
 
 
+_STRIPE_INACTIVE_STATUSES = {"canceled", "cancelled", "incomplete", "incomplete_expired", "unpaid"}
+
+
+def _billing_source_from_row(row: dict[str, Any] | None) -> str:
+    """Where a paid plan is billed, from stored billing columns only (no external calls).
+
+    "stripe" = a live Stripe subscription and no RevenueCat purchase; "store" =
+    a RevenueCat (App Store / Play) purchase and no live Stripe subscription.
+    Both present, or neither, is "unknown" so clients keep their safe fallback.
+    """
+
+    row = row or {}
+    stripe_live = bool(str(row.get("stripe_subscription_id") or "").strip()) and (
+        str(row.get("stripe_subscription_status") or "").strip().lower() not in _STRIPE_INACTIVE_STATUSES
+    )
+    store = bool(str(row.get("revenuecat_app_user_id") or "").strip())
+    if stripe_live and not store:
+        return "stripe"
+    if store and not stripe_live:
+        return "store"
+    return "unknown"
+
+
 @app.get("/v1/me")
 def get_me(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
     config = auth_supabase.get_supabase_config()
@@ -1942,12 +1965,22 @@ def get_me(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
         profile = _fetch_profile_fields(config, user_id, str(user.get("_access_token") or ""))
     trial_ends_at = _active_trial_end({"trial_ends_at": profile.get("trial_ends_at")}) if profile.get("entitlement") != "free" else ""
     _warm_default_league_on_sign_in(config, user_id, str(user.get("_access_token") or ""))
+    billing_source = "none"
+    if user_id and profile.get("entitlement") != "free":
+        try:
+            billing_row, billing_ok = _fetch_trial_profile(user)
+            billing_source = _billing_source_from_row(billing_row) if billing_ok else "unknown"
+        except Exception:
+            billing_source = "unknown"
     return {
         "ok": True,
         "user": {
             "id": user_id,
             "email": user.get("email") or "",
             "entitlement": profile["entitlement"],
+            # "stripe" | "store" | "none" (free) | "unknown": where a paid plan is
+            # billed, so Manage routes to the right place on web and app.
+            "billing_source": billing_source,
             "sleeper_username": profile["sleeper_username"],
             # "ok" | "error" — "error" means entitlement above is a fail-closed
             # default, not necessarily this user's real plan. See

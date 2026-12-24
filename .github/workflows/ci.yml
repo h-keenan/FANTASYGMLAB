@@ -133,6 +133,10 @@ jobs:
         run: |
           node --test scripts/check_wrapped_copy.test.mjs
           node scripts/check_wrapped_copy.mjs
+      - name: Billing source copy is one shared module (web and app byte-identical, no em-dashes)
+        run: |
+          node --test scripts/check_billing_copy.test.mjs
+          node scripts/check_billing_copy.mjs
       - name: First-league guide has one shared content module and no unsupported claims
         run: |
           node scripts/check_first_league_guide.mjs

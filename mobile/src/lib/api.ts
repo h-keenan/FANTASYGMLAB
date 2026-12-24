@@ -226,6 +226,8 @@ export interface MeResponse {
     // "error" means `entitlement` above is a fail-closed default because the
     // profile lookup itself failed — not necessarily this user's real plan.
     profile_status: 'ok' | 'error';
+    // Where a paid plan is billed ("stripe" | "store" | "none" | "unknown"); see lib/billingSource.ts.
+    billing_source?: string;
     // Saved leagues this plan allows (modules/saved_leagues.py). Server-sent
     // rather than hardcoded here so the cap lives in exactly one place.
     league_cap: number;

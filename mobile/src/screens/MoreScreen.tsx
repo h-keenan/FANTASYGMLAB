@@ -28,6 +28,8 @@ import TeamAvatar from '../components/TeamAvatar';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
+import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
+import { PUBLIC_SITE_URL } from '../lib/publicSite';
 import { supabase } from '../lib/supabase';
 import { maskShowcaseFields } from '../lib/showcaseMode';
 import { describeSleeperConnectError } from '../lib/sleeperConnectErrors';
@@ -425,7 +427,14 @@ export default function MoreScreen({ navigation, route }: Props) {
   // just saves the "your device's account settings" instruction on the
   // Paywall from being a manual hunt.
   // Free accounts get the upgrade path (web: "You're on the Free plan" + Upgrade to Pro); Pro goes to the store's settings.
-  const onManageSubscription = () => (planOf(me) === 'free' ? navigation.navigate('Paywall') : openStoreSubscriptionSettings());
+  // Pro routes by where the plan is billed (lib/billingSource.ts): store subscribers go to the store, web (Stripe)
+  // subscribers go to the web account page, whose Manage Billing opens the Stripe portal.
+  const manage = manageBilling(me?.billing_source, 'app');
+  const onManageSubscription = () => {
+    if (planOf(me) === 'free') return navigation.navigate('Paywall');
+    if (manage.action === 'web_account') return void Linking.openURL(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`);
+    return openStoreSubscriptionSettings();
+  };
 
   const onOpenTeamStance = () => {
     const league = currentLeagueContext();
@@ -560,8 +569,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 icon="card-outline"
                 iconColor={plan === 'pro' ? colors.premium : colors.textSecondary}
                 label="Plan"
-                description={trialEndLabel(trialEnd) || undefined}
-                value={`${planName} · ${plan === 'free' ? 'Upgrade' : 'Manage'}`}
+                description={plan === 'pro' && manage.note ? manage.note : trialEndLabel(trialEnd) || undefined}
+                value={`${planName} · ${plan === 'free' ? 'Upgrade' : plan === 'pro' && manage.action === 'web_account' ? manage.label : 'Manage'}`}
                 onPress={onManageSubscription}
                 showDivider={false}
               />

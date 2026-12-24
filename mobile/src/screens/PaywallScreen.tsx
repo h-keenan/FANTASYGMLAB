@@ -3,9 +3,12 @@ import { PAYWALL_TRIAL_REASSURANCE, annualSavingsPercent } from '../lib/paywallC
 import { PRO_PAGE_COPY, haveRows, planNote, proGroups, savingBadge } from '../lib/proPageView';
 import { planOf } from '../lib/plan';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
+import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
+import { PUBLIC_SITE_URL } from '../lib/publicSite';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Linking,
   Platform,
   RefreshControl,
   ScrollView,
@@ -125,6 +128,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   // The server's plan read (GET /v1/me): a confirmed Pro account sees the subscriber state, never a second purchase.
   const [isPro, setIsPro] = useState(false);
+  const [billingSource, setBillingSource] = useState<string | undefined>(undefined);
   // Set when this is the first-run trial offer right after the intro
   // carousel (web-next's OnboardingPaywall step). Leaving it, by Skip,
   // Close, or after a purchase, finishes onboarding; RootNavigator then
@@ -226,6 +230,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       if (!mountedRef.current) return;
       setComparison(normalizePremiumComparison(me.premium_comparison));
       setIsPro(planOf(me.user) === 'pro');
+      setBillingSource(me.user.billing_source);
     } catch {
       // Keep the static fallback rows.
     }
@@ -342,7 +347,15 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 </AppText>
               </View>
             </View>
-            <Button variant="premium" label={PRO_PAGE_COPY.manageApp} onPress={openStoreSubscriptionSettings} />
+            <Button
+              variant="premium"
+              label={manageBilling(billingSource, 'app').action === 'web_account' ? manageBilling(billingSource, 'app').label : PRO_PAGE_COPY.manageApp}
+              onPress={() =>
+                manageBilling(billingSource, 'app').action === 'web_account'
+                  ? void Linking.openURL(`${PUBLIC_SITE_URL}${WEB_ACCOUNT_PATH}`)
+                  : openStoreSubscriptionSettings()
+              }
+            />
           </GlassCard>
 
           <View style={styles.haveBlock}>
