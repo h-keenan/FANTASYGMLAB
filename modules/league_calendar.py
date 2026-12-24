@@ -107,6 +107,42 @@ def active_league_week(league: Mapping[str, Any] | None) -> int | None:
     return None if is_offseason(league) else current_league_week(league)
 
 
+def live_week(league: Mapping[str, Any] | None) -> int | None:
+    """The week a weekly check should run for, or None when no week is live.
+
+    The ONE definition of "now" shared by the League calendar, League
+    Integrity and the Lineup Check: the league must be in season
+    (``in_season`` or ``post_season``, which is what Sleeper reports once the
+    fantasy playoffs begin) and carry a week (``leg``, else ``week``).
+    """
+
+    return current_league_week(league) if is_in_season(league) else None
+
+
+SEASON_PHASE_OFFSEASON = "offseason"
+SEASON_PHASE_REGULAR = "regular_season"
+SEASON_PHASE_PLAYOFFS = "playoffs"
+SEASON_PHASE_UNKNOWN = "unknown"
+
+
+def season_phase(league: Mapping[str, Any] | None) -> str:
+    """``offseason`` | ``regular_season`` | ``playoffs`` | ``unknown``.
+
+    Playoffs begin at ``settings.playoff_week_start``; a week at or past it is
+    a playoff week, never "week 16 of a 14 week season".
+    """
+
+    if is_offseason(league):
+        return SEASON_PHASE_OFFSEASON
+    week = live_week(league)
+    if week is None:
+        return SEASON_PHASE_UNKNOWN
+    start = _int_or_none(_settings(league).get("playoff_week_start"))
+    if start and start > 1 and week >= start:
+        return SEASON_PHASE_PLAYOFFS
+    return SEASON_PHASE_REGULAR
+
+
 def trade_deadline_passed(league: Mapping[str, Any] | None) -> bool:
     """True only while the league is in season and past its deadline week."""
 

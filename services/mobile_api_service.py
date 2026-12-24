@@ -17722,16 +17722,11 @@ def _build_projection_context(
 
 
 def _league_current_lineup_week(league: dict[str, Any]) -> int:
-    """The NFL week a suggested lineup is for: the league's own
-    `settings.leg` while the league is in season, else 0 (no weekly gate)."""
+    """The NFL week a suggested lineup is for: the league's live week (the one
+    shared definition in modules.league_calendar, which covers the fantasy
+    playoffs), else 0 (no weekly gate)."""
 
-    if str(league.get("status") or "") != "in_season":
-        return 0
-    league_settings = league.get("settings") if isinstance(league.get("settings"), dict) else {}
-    try:
-        return max(0, int((league_settings or {}).get("leg") or 0))
-    except (TypeError, ValueError):
-        return 0
+    return league_calendar.live_week(league) or 0
 
 
 def _real_current_lineup(

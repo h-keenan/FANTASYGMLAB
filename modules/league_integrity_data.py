@@ -58,6 +58,13 @@ def calendar_payload(league: dict[str, Any]) -> dict[str, Any]:
         "playoff_week_start": playoff_start,
         "regular_season_weeks": (playoff_start - 1) if playoff_start else None,
         "in_season": league_calendar.is_in_season(league),
+        "season_phase": league_calendar.season_phase(league),
+        # 1-based round of the fantasy playoffs ("Week 2 of playoffs"), else None.
+        "playoff_round": (
+            (league_calendar.live_week(league) - playoff_start + 1)
+            if playoff_start and league_calendar.season_phase(league) == league_calendar.SEASON_PHASE_PLAYOFFS
+            else None
+        ),
     }
 
 
@@ -67,14 +74,19 @@ def _build(league_id: str, draft_rule: str, players_db_path: str, _bucket: int) 
         raise SleeperUnavailable("league")
     settings = league.get("settings") if isinstance(league.get("settings"), dict) else {}
     status = str(league.get("status") or "")
-    leg = int(settings.get("leg") or 0)
-    if status not in {"in_season", "complete"} or (status == "in_season" and leg <= 0):
+    # Same current-week source as the League calendar and the Lineup Check.
+    # Sleeper reports "post_season" during the fantasy playoffs, and a league can
+    # carry its week in settings.week while leg is 0; neither is an offseason.
+    in_season = league_calendar.is_in_season(league)
+    live = league_calendar.live_week(league)
+    leg = (live or 0) if in_season else int(settings.get("leg") or 0)
+    if not (in_season or status == "complete") or (in_season and not live):
         return {"ok": True, "reason": "offseason", "teams": [], "collusion": [], "inactive": [],
                 "limits": league_integrity.LIMITS, "draft_order_rule": draft_rule,
                 "calendar": calendar_payload(league)}
     playoff_start = int(settings.get("playoff_week_start") or 0)
     last = max(1, (playoff_start - 1) if playoff_start > 1 else leg)
-    if status == "in_season":
+    if in_season:
         last = min(last, leg)
     rosters = sleeper.get_rosters(league_id) or []
     profiles = sleeper.get_league_roster_profiles(league_id)
@@ -123,9 +135,9 @@ def _build(league_id: str, draft_rule: str, players_db_path: str, _bucket: int) 
     report = league_integrity.build_league_integrity(
         league=league, rosters=rosters, weekly=weekly, player_meta=meta, profiles=profiles,
         transactions=transactions, values=values, on_bye=_bye_checker(season) if season else None,
-        draft_rule=draft_rule, current_week=leg if status == "in_season" else None,
+        draft_rule=draft_rule, current_week=leg if in_season else None,
     )
-    report["week"] = leg if status == "in_season" else None
+    report["week"] = leg if in_season else None
     report["calendar"] = calendar_payload(league)
     report["trades_valued"] = bool(values)
     return report
