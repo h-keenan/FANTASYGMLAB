@@ -29,6 +29,7 @@ import { OnboardingCarousel } from "@/components/OnboardingCarousel";
 import { trackOnboarding } from "@/lib/onboardingAnalytics";
 import { Toggle } from "@/components/Toggle";
 import { NotificationControls } from "@/components/NotificationControls";
+import { WebPushToggle } from "@/components/WebPushToggle";
 import { SavedLeaguesSection } from "@/components/SavedLeaguesSection";
 import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -463,6 +464,7 @@ function PushSettings({
           />
         ))}
       </Surface>
+      <WebPushToggle />
       <NotificationControls />
     </ExpandSetting>
   );

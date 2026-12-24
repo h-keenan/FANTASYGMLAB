@@ -5701,6 +5701,19 @@ export const api = {
       jsonBody: { category, enabled },
     }),
 
+  // Browser push (web only; flag-gated server side, see modules/web_push.py).
+  getWebPushConfig: () => authorizedRequest<{ enabled: boolean; public_key: string }>("/v1/push/web/config"),
+  registerWebPush: (subscription: { endpoint: string; p256dh: string; auth: string }) =>
+    authorizedRequest<{ ok: boolean; reason: string }>("/v1/push/web/register", {
+      method: "POST",
+      jsonBody: { ...subscription, user_agent: typeof navigator === "undefined" ? "" : navigator.userAgent },
+    }),
+  unregisterWebPush: (endpoint: string) =>
+    authorizedRequest<{ ok: boolean; reason: string }>("/v1/push/web/unregister", {
+      method: "POST",
+      jsonBody: { endpoint },
+    }),
+
   // Notification controls: quiet hours, cap, per-league mute, digest.
   getNotificationPreferences: () =>
     authorizedRequest<NotificationPreferencesResponse>("/v1/notifications/preferences"),

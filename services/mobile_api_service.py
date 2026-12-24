@@ -53,6 +53,8 @@ Deployment topology (Render):
   - POST /v1/push/register    — upsert the caller's Expo push token
   - POST /v1/push/unregister  — remove one of the caller's tokens (sign-out)
   - POST /v1/push/test        — send a test push to all of the caller's tokens
+  - GET  /v1/push/web/config  — browser push availability + VAPID public key
+  - POST /v1/push/web/register, /v1/push/web/unregister — browser (Web Push) subscription
   - GET/POST /v1/notifications/preferences — quiet hours, weekly cap, per-league mute, digest mode + category toggles
   - POST /v1/notifications/opened — app reports a push tap (open metric)
   - GET  /v1/leagues/{id}/dashboard — the caller's "Next Move" briefing
@@ -262,6 +264,7 @@ from modules import (
     notification_events,
     notification_prefs,
     push_tokens,
+    web_push,
     push_triggers,
     rankings,
     record_signal,
@@ -13220,8 +13223,19 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
     tokens, error = push_tokens.fetch_tokens_for_user(config, access_token, user_id=user_id)
     if error:
         return {"ok": False, "reason": "not_available"}
-    if not tokens:
+    web_subs: list[dict[str, str]] = []
+    if web_push.enabled():
+        web_subs, _web_error = web_push.fetch_subscriptions_for_user(config, access_token, user_id=user_id)
+    if not tokens and not web_subs:
         return {"ok": False, "reason": "no_registered_tokens"}
+    if not tokens:
+        web_result = web_push.send_web_push(
+            web_subs,
+            title="FantasyDesk",
+            body="Push notifications are working. You'll hear from us when your roster needs attention.",
+            data={"kind": "test"},
+        )
+        return {"ok": bool(web_result.get("ok")), "reason": "" if web_result.get("ok") else "delivery_failed", "sent": web_result.get("sent", 0)}
     result = push_tokens.send_expo_push_notifications(
         tokens,
         title="FantasyDesk",
@@ -13229,6 +13243,63 @@ def send_test_push(user: dict[str, Any] = Depends(require_user)) -> dict[str, An
         data={"kind": "test"},
     )
     return {"ok": bool(result.get("ok")), "reason": "" if result.get("ok") else "delivery_failed", "sent": result.get("sent", 0)}
+
+
+class WebPushRegisterRequest(BaseModel):
+    endpoint: str
+    p256dh: str
+    auth: str
+    user_agent: str = ""
+
+
+class WebPushUnregisterRequest(BaseModel):
+    endpoint: str
+
+
+@app.get("/v1/push/web/config")
+def web_push_config(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Whether browser push is available and the VAPID public key to subscribe with.
+    ``enabled`` is false (and the key empty) until the flag and both VAPID keys are set."""
+
+    on = web_push.enabled()
+    return {"enabled": on, "public_key": web_push.public_key() if on else ""}
+
+
+@app.post("/v1/push/web/register")
+def register_web_push(
+    payload: WebPushRegisterRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    if not web_push.enabled():
+        return {"ok": False, "reason": "disabled"}
+    ok, error = web_push.register_subscription(
+        auth_supabase.get_supabase_config(),
+        str(user.get("_access_token") or ""),
+        user_id=str(user.get("id") or ""),
+        endpoint=payload.endpoint,
+        p256dh=payload.p256dh,
+        auth=payload.auth,
+        user_agent=payload.user_agent,
+    )
+    if not ok:
+        return {"ok": False, "reason": error if error == "invalid_subscription" else "not_available"}
+    return {"ok": True, "reason": ""}
+
+
+@app.post("/v1/push/web/unregister")
+def unregister_web_push(
+    payload: WebPushUnregisterRequest,
+    user: dict[str, Any] = Depends(require_user),
+) -> dict[str, Any]:
+    if not web_push.enabled():
+        return {"ok": False, "reason": "disabled"}
+    ok, _error = web_push.unregister_subscription(
+        auth_supabase.get_supabase_config(),
+        str(user.get("_access_token") or ""),
+        user_id=str(user.get("id") or ""),
+        endpoint=payload.endpoint,
+    )
+    return {"ok": bool(ok), "reason": "" if ok else "not_available"}
 
 
 class UpdatePushPreferenceRequest(BaseModel):
