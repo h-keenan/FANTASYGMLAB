@@ -33,7 +33,7 @@ import {
   simToWeekLine,
   type SimToPrefs,
 } from '../lib/simTo';
-import { spacing } from '../theme';
+import { radii, spacing } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 export interface SimToRequest {
@@ -314,7 +314,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function createStyles() {
   return StyleSheet.create({
-    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: 28, borderWidth: 1 },
+    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.pill, borderWidth: 1 },
     barPrimary: { flex: 1 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
     tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1 },
