@@ -1552,3 +1552,36 @@ def test_injury_push_blank_body_part_is_unchanged():
     assert push_triggers.build_batched_message([item])[0] == "Injury Update"
     (item,) = _injury_items(injury_status="Out", injury_body_part="Undisclosed")
     assert item["headline"] == "B. Irving is now Out"
+
+
+def test_lineup_lock_counts_a_bye_week_starter_as_a_bad_slot():
+    # NYJ plays in weeks 6 and 8 but not week 7, so a NYJ starter is on bye and scores zero. The schedule returns an explicit bye
+    # row for that week (never None), so the check must read that row.
+    games = pd.concat(
+        [
+            _games_frame(),
+            pd.DataFrame(
+                [
+                    {
+                        "game_id": f"2026_{wk:02d}_NYJ_BUF", "season": 2026, "week": wk, "game_type": "REG",
+                        "away_team": "NYJ", "home_team": "BUF", "gameday": day, "gametime": "13:00",
+                        "away_score": None, "home_score": None, "spread_line": None, "total_line": None,
+                    }
+                    for wk, day in ((6, "2026-10-18"), (8, "2026-11-01"))
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+    players = pd.DataFrame(
+        [
+            {"player_id": "p3", "name": "Healthy", "team": "KC", "injury_status": ""},
+            {"player_id": "b1", "name": "Bye Guy", "team": "NYJ", "injury_status": ""},
+        ]
+    )
+    items = push_triggers.lineup_lock_push_items(
+        league_id="L1", league_name="Secret League", league=_league(),
+        my_roster={"players": ["p3", "b1"], "starters": ["p3", "b1"]}, players_df=players, games=games, now=_NOW,
+    )
+    assert [i["recommendation_id"] for i in items] == ["lineup_lock:L1:7:slots:2026-10-25"]
+    assert "1 empty or invalid" in items[0]["headline"]
