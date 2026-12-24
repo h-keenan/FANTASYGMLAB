@@ -14,7 +14,7 @@ import { SetupToggleRow } from './SimSetupParts';
 import { SimPlayerNameTap, SimSectionTitle, SimSheet, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import type { SimToOption, SimToResponse, SimToStops } from '../lib/simGame';
+import type { SimStandingRow, SimToOption, SimToResponse, SimToStops } from '../lib/simGame';
 import {
   SIM_TO_DEFAULT_PREFS,
   SIM_TO_PREFS_KEY,
@@ -27,11 +27,13 @@ import {
   simToReadout,
   simToRecordLine,
   simToSerializePrefs,
+  simToStandingsGlance,
+  simToStandingsSummary,
   simToStopCount,
   simToWeekLine,
   type SimToPrefs,
 } from '../lib/simTo';
-import { spacing } from '../theme';
+import { radii, spacing } from '../theme';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
 export interface SimToRequest {
@@ -140,15 +142,15 @@ export function SimToResultView({
   onClose,
   onTab,
   onForce,
-  onUndo,
   onGoPro,
+  playoffTeams,
 }: {
   result: SimToResponse;
   onClose: () => void;
   onTab: (tab: 'team' | 'trades') => void;
   onForce: () => void;
-  onUndo: () => Promise<boolean>;
   onGoPro: () => void;
+  playoffTeams?: number | null;
 }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
@@ -253,12 +255,46 @@ export function SimToResultView({
             </AppText>
           ) : null}
           {s.champion ? <AppText style={common.bodyStrong}>The season is over. {s.standings.find((r) => r.team_id === s.champion)?.name ?? 'A team'} are the champions.</AppText> : null}
-          <SimStandingsList rows={s.standings} />
+          <SimToStandings rows={s.standings} playoffTeams={playoffTeams} />
         </>
       ) : null}
-      <View style={common.wrapRow}>
+    </View>
+  );
+}
+
+/** The standings as a glance (your rank and record, top 3, the playoff cut line) with the full table one tap away. */
+function SimToStandings({ rows, playoffTeams }: { rows: SimStandingRow[]; playoffTeams?: number | null }) {
+  const { colors } = useThemeMode();
+  const common = useMemo(() => createSimStyles(colors), [colors]);
+  const glance = simToStandingsGlance(rows, playoffTeams);
+  return (
+    <SimCollapse title="Standings" summary={simToStandingsSummary(glance)} testID="sim-to-standings">
+      <View testID="sim-to-standings-glance">
+        {glance.top.map((line) => (
+          <AppText key={line} style={common.bodyStrong}>
+            {line}
+          </AppText>
+        ))}
+        {glance.cut ? <AppText style={common.muted}>{glance.cut}</AppText> : null}
+      </View>
+      <SimStandingsList rows={rows} playoffTeams={playoffTeams ?? undefined} />
+    </SimCollapse>
+  );
+}
+
+/**
+ * The recap's pinned bar: Continue (primary) and Undo this sim (quiet), in the game's bottom stack above the safe area;
+ * it replaces the footer pill while the recap is up. Web twin: SimToResultBar in web-next/src/components/SimToControl.tsx.
+ */
+export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo: () => Promise<boolean> }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(), []);
+  const canUndo = (result.weeks_played ?? 0) > 0 && result.from_seq != null;
+  return (
+    <View style={[styles.bar, { borderColor: colors.glassBorder, backgroundColor: colors.glass }]} accessibilityLabel="Sim summary actions" testID="sim-to-result-bar">
+      {canUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
+      <View style={styles.barPrimary}>
         <Button label="Continue" onPress={onClose} />
-        {played > 0 && result.from_seq != null ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
       </View>
     </View>
   );
@@ -278,6 +314,8 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function createStyles() {
   return StyleSheet.create({
+    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.pill, borderWidth: 1 },
+    barPrimary: { flex: 1 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
     tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1 },
   });

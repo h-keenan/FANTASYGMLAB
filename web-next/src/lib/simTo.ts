@@ -135,3 +135,45 @@ export function simToReadout(s: SimToSummary): string[] {
 export function simToRemaining(option: SimToOption, played: number): SimToOption {
   return option.id === "weeks" && option.weeks ? { ...option, weeks: Math.max(1, option.weeks - Math.max(0, played)) } : option;
 }
+
+/** The standings on the sim recap as a glance: your rank and record, the top three, and the playoff cut line. */
+export interface SimToStandingsGlance {
+  /** "You are #5 at 5-4" (null when your team is not in the table). */
+  you: string | null;
+  /** Up to three "1. Name 8-1" lines, best first. */
+  top: string[];
+  /** "Top 6 make the playoffs. You are in." / "You are 2 spots out." / "Top 6 make the playoffs." (null when the cut is unknown). */
+  cut: string | null;
+}
+
+type GlanceRow = { rank: number; name: string; is_you: boolean; wins: number; losses: number; ties: number };
+
+function glanceRecord(r: Pick<GlanceRow, "wins" | "losses" | "ties">): string {
+  return r.ties > 0 ? `${r.wins}-${r.losses}-${r.ties}` : `${r.wins}-${r.losses}`;
+}
+
+export function simToStandingsGlance(rows: GlanceRow[], playoffTeams?: number | null): SimToStandingsGlance {
+  const sorted = [...rows].sort((a, b) => a.rank - b.rank);
+  const me = sorted.find((r) => r.is_you) ?? null;
+  const spots = playoffTeams && playoffTeams > 0 ? Math.floor(playoffTeams) : 0;
+  let cut: string | null = null;
+  if (spots > 0) {
+    const lead = `Top ${spots} make the playoffs.`;
+    if (!me) cut = lead;
+    else if (me.rank <= spots) cut = `${lead} You are in.`;
+    else {
+      const out = me.rank - spots;
+      cut = `${lead} You are ${out} spot${out === 1 ? "" : "s"} out.`;
+    }
+  }
+  return {
+    you: me ? `You are #${me.rank} at ${glanceRecord(me)}` : null,
+    top: sorted.slice(0, 3).map((r) => `${r.rank}. ${r.name} ${glanceRecord(r)}`),
+    cut,
+  };
+}
+
+/** Collapsed-row summary of the standings: your rank and record, else the leader, else a plain label. */
+export function simToStandingsSummary(glance: SimToStandingsGlance): string {
+  return glance.you ?? glance.top[0] ?? "Full table";
+}

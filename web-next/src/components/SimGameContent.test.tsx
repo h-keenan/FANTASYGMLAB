@@ -473,10 +473,30 @@ describe("SimGameContent", () => {
     expect(result).toHaveTextContent("W 128.4-109.7 vs Rivals");
     expect(screen.getByTestId("game-heading")).toHaveTextContent("Week 6 of 14");
     // undo takes the whole run back
-    fireEvent.click(within(result).getByRole("button", { name: "Undo this sim" }));
-    fireEvent.click(await within(result).findByRole("button", { name: /Tap again/ }));
+    // Continue and Undo live in the pinned bar, not under the standings; the standings are a collapsed glance.
+    const bar = screen.getByTestId("sim-to-result-bar");
+    expect(within(result).queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(within(bar).getByRole("button", { name: "Continue" })).toBeInTheDocument();
+    expect(screen.getByTestId("sim-to-standings")).toBeInTheDocument();
+    fireEvent.click(within(bar).getByRole("button", { name: "Undo this sim" }));
+    fireEvent.click(await within(bar).findByRole("button", { name: /Tap again/ }));
     await waitFor(() => expect(mocked.undoSimTo).toHaveBeenCalledWith("g1", 41));
     await waitFor(() => expect(screen.queryByTestId("sim-to-result")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("sim-to-result-bar")).toBeNull();
+  });
+
+  it("Continue closes the sim recap, drops the pinned bar and lands on Sim home", async () => {
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(game())] });
+    mocked.getSimToOptions.mockResolvedValue({ ok: true, reason: "", options: [{ id: "weeks", weeks: 1, label: "Next week" }] });
+    mocked.simToGame.mockResolvedValue({ ok: true, reason: "", is_premium: true, target: "weeks", weeks_played: 1, stopped: null, from_seq: 40, to_seq: 70, summary: { ...simToSummary, weeks: [simToSummary.weeks[0]] }, recap: null, game: game({ week: 5 }) });
+    render(<SimGameContent />);
+    await openFirstGame();
+    fireEvent.click(await screen.findByTestId("sim-to-button"));
+    fireEvent.click(await screen.findByRole("button", { name: "Next week" }));
+    await screen.findByTestId("sim-to-result");
+    fireEvent.click(within(screen.getByTestId("sim-to-result-bar")).getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(screen.queryByTestId("sim-to-result")).not.toBeInTheDocument());
+    expect(screen.queryByTestId("sim-to-result-bar")).toBeNull();
   });
 
   it("a stop before any week is played shows the reason, a fix button to the right tab, and Sim anyway forces the first week", async () => {

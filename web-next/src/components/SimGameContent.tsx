@@ -54,6 +54,7 @@ import {
   SimWatchReportCard,
   SimWatchSliders,
   SimTeamTab,
+  SimToResultBar,
   SimToResultView,
   SimTradesTab,
   SimWeekRecapStory,
@@ -131,7 +132,7 @@ import {
 } from "@/lib/simGame";
 import { useSimScrollKeeper } from "@/lib/useSimScrollKeeper";
 import { retargetLockedScroll } from "@/lib/scrollLock";
-import { simScrollKey, simShouldScrollTop } from "@/lib/simScroll";
+import { simScrollKey, simShouldScrollTop, simTabAfterStageAction } from "@/lib/simScroll";
 import { simToProgressLabel, simToRemaining } from "@/lib/simTo";
 import { SIM_FLOW_INITIAL, SIM_TABS, simFlowReducer, simRecapsFromAdvance, type SimTab } from "@/lib/simGameFlow";
 import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackSimWeekAdvanced } from "@/lib/simAnalytics";
@@ -183,7 +184,7 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
   const stackedUnder = Boolean(sheetPlayer) && overlayCount > 1;
 
   // A new page (tab, recap, draft -> season, offseason step) starts at the top, instantly.
-  const scrollKey = simScrollKey({ view: flow.view, stage: flow.stage, tab: flow.tab, recapIndex: flow.recapIndex, hasRecap: flow.recaps.length > 0, draftRecap: draftRecap !== null, week: game?.week ?? null, status: game?.status ?? null, step: game?.dynasty?.stage ?? null });
+  const scrollKey = simScrollKey({ view: flow.view, stage: flow.stage, tab: flow.tab, recapIndex: flow.recapIndex, hasRecap: flow.recaps.length > 0, draftRecap: draftRecap !== null, simTo: simToResult !== null, week: game?.week ?? null, status: game?.status ?? null, step: game?.dynasty?.stage ?? null });
   const lastScrollKey = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (simShouldScrollTop(lastScrollKey.current, scrollKey)) {
@@ -538,7 +539,7 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
           onRunSimTo={runSimTo}
           simToResult={simToResult}
           simToBusy={simToBusy}
-          onSimToDone={() => setSimToResult(null)}
+          onSimToDone={() => { setSimToResult(null); dispatch({ type: "tab", tab: simTabAfterStageAction("start_season") }); }}
           onSimToForce={() => { if (simToRequest) { const played = simToResult?.weeks_played ?? 0; setSimToResult(null); void runSimTo({ ...simToRequest, option: simToRemaining(simToRequest.option, played), forceFirst: true }); } }}
           onSimToUndo={undoSimTo}
           onSimToGoPro={() => dispatch({ type: "gate", gate: { kind: "premium", upsell: null, preview } })}
@@ -1141,16 +1142,18 @@ function GameScreen({
   );
   const showBar = inSeason && !recap && !simToResult && !watch;
   const showOffBar = stage === "offseason" && !draftRecap && !recap;
+  // The sim recap pins its own Continue / Undo bar in the dock; it replaces the footer pill so nothing overlaps.
+  const showResultBar = Boolean(simToResult) && !draftRecap && !recap;
   const [moreOpen, setMoreOpen] = useState(false);
   // Phones: the footer slides away scrolling down and returns scrolling up (stays while a selection submit is showing).
-  useFooterHideOnScroll(isSelectionAction(usePillState().ctx?.primary));
+  useFooterHideOnScroll(isSelectionAction(usePillState().ctx?.primary) || showResultBar); // the recap's Continue bar never slides away
   // Phones: the game orb (docked above the Advance pill) is the page navigator; the top PillRows render from md up.
   const showOrb = showBar || showOffBar || (stage === "draft" && !draftRecap && !recap);
   // Tell the global chrome the game draws its own orb + bar; the hub/setup screens do not, so they keep the global footer.
   useEffect(() => {
-    simGameChrome.set(showOrb);
+    simGameChrome.set(showOrb || showResultBar);
     return () => simGameChrome.set(false);
-  }, [showOrb]);
+  }, [showOrb, showResultBar]);
   const orbNode = showOrb ? (
     <SimGameOrb
               tab={flow.tab}
@@ -1205,7 +1208,7 @@ function GameScreen({
       ) : draftRecap ? (
         <SimDraftRecapView recap={draftRecap.recap} ctx={ctx} onStart={onStartSeason} />
       ) : simToResult ? (
-        <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onUndo={onSimToUndo} onGoPro={onSimToGoPro} />
+        <SimToResultView result={simToResult} onClose={onSimToDone} onTab={(tab) => onTab(tab)} onForce={onSimToForce} onGoPro={onSimToGoPro} playoffTeams={game.settings.playoff_teams} />
       ) : recap ? (
         <>
           <SimWeekRecapStory recap={recap} index={flow.recapIndex} total={flow.recaps.length} ctx={ctx} onNext={onRecapNext} onClose={onRecapClose} onFixLineup={() => { onRecapClose(); onTab("team"); }} />
@@ -1216,7 +1219,7 @@ function GameScreen({
         stageBody
       )}
       <BottomDock testId="sim-bottom-stack">
-        <SimPillHost standalone={!showBar && !showOffBar} orb={orbNode} />
+        {showResultBar && simToResult ? <SimToResultBar result={simToResult} onClose={onSimToDone} onUndo={onSimToUndo} /> : <SimPillHost standalone={!showBar && !showOffBar} orb={orbNode} />}
         {showOffBar ? <SimOffseasonBar ctx={ctx} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
         {showBar ? <SimActionBar ctx={ctx} paywalled={paywalled} advancing={advancing} onAdvance={onAdvance} onSimTo={onSimTo} onTab={onTab} orb={orbNode} tab={flow.tab} /> : null}
       </BottomDock>

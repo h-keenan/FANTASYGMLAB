@@ -55,3 +55,12 @@ describe("scroll memory under pop-ups", () => {
     expect(simScrollToRestore(memory, { y: 0, key: other })).toBeNull();
   });
 });
+
+describe("simScrollKey for the sim recap", () => {
+  it("closing the sim recap is a page change, so Continue scrolls to the top", () => {
+    const recap = simScrollKey({ view: "game", stage: "week", tab: "league", simTo: true, week: 7, status: "in_season" });
+    const home = simScrollKey({ view: "game", stage: "week", tab: simTabAfterStageAction("start_season"), week: 7, status: "in_season" });
+    expect(recap).not.toBe(home);
+    expect(simShouldScrollTop(recap, home)).toBe(true);
+  });
+});
