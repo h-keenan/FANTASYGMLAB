@@ -14,7 +14,11 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const TREE = path.join(ROOT, "mobile/src");
 const OPEN = /<(Pressable|PressableScale|TouchableOpacity|TouchableHighlight|TouchableWithoutFeedback)\b/g;
 const ICON = /<(Ionicons|MaterialIcons|MaterialCommunityIcons|Feather|FontAwesome\d?|AntDesign|Entypo|Icon|AppIcon|SvgIcon)\b/;
-const TEXTY = /<(Text|AppText|RNText|Animated\.Text|StatValue|ValueStat|Chip|Badge|PositionBadge|TierBadge|PlayerAvatar|Avatar|TeamAvatar)\b/;
+const TEXTY = /<(Text|AppText|RNText|Animated\.Text|StatValue|ValueStat|Chip|Badge|PositionBadge|TierBadge)\b/;
+// Avatars are decorative (PlayerAvatar hides itself unless given an accessibilityLabel), so an avatar is not a name: a pressable holding
+// only avatars needs its own label, same as an icon-only one.
+const AVATAR = /<(PlayerAvatar|Avatar|TeamAvatar|PickAvatar|ProspectAvatar|PlayerAvatarSlot)\b/;
+const AVATAR_LABEL = /accessibilityLabel\s*=\s*[{"']/;
 const HIDDEN = /accessibilityElementsHidden|importantForAccessibility="no/;
 const LABEL = /accessibilityLabel(ledBy)?\s*=/;
 
@@ -51,12 +55,17 @@ for (const file of walk(TREE)) {
     const closeIdx = src.indexOf(`</${tag}>`, end);
     if (closeIdx === -1) continue;
     const children = src.slice(end + 1, closeIdx);
-    if (!ICON.test(children) || TEXTY.test(children) || />\s*[A-Za-z][^<{}]*</.test(children)) continue;
+    const iconOnly = ICON.test(children);
+    const avatarOnly = !iconOnly && AVATAR.test(children);
+    if (!iconOnly && !avatarOnly) continue;
+    if (TEXTY.test(children) || />\s*[A-Za-z][^<{}]*</.test(children)) continue;
+    // A label on the avatar itself (PlayerAvatar accessibilityLabel=...) names the pressable too.
+    if (avatarOnly && AVATAR_LABEL.test(children)) continue;
     if (LABEL.test(opening) || HIDDEN.test(opening) || /a11y-ok/.test(opening)) continue;
     const line = src.slice(0, m.index).split("\n").length;
     const prev = src.split("\n")[line - 2] || "";
     if (/a11y-ok/.test(prev)) continue;
-    bad.push(`${path.relative(ROOT, file)}:${line}: <${tag}> holds only an icon and has no accessibilityLabel`);
+    bad.push(`${path.relative(ROOT, file)}:${line}: <${tag}> holds only an icon or avatar and has no accessibilityLabel`);
   }
 }
 if (bad.length) {

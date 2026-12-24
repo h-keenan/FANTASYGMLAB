@@ -294,7 +294,7 @@
   --type-caption-emphasis: var(--font-weight-metadata) var(--font-size-caption) / var(--line-height-caption) var(--font-family-sans);
 
   /* Focus, controls, motion */
-  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.34);
+  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.9);
   --control-min-height: 44px;
   --touch-target-min: 44px;
   /* Shared segmented/tab control tokens (PillRow, TabStack). */
@@ -408,7 +408,7 @@
     --color-diagnostic-soft: rgba(90, 70, 240, 0.2);
     --color-muted-soft: rgba(16, 24, 32, 0.1);
 
-    --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.5);
+    --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.9);
     --shadow-surface-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
     /* Real elevation in light mode: dark's hard 3px offset reads as a
@@ -526,7 +526,7 @@
   --color-diagnostic-soft: rgba(90, 70, 240, 0.2);
   --color-muted-soft: rgba(16, 24, 32, 0.1);
 
-  --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.5);
+  --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.9);
   --shadow-surface-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
   /* Real elevation in light mode: dark's hard 3px offset reads as a
@@ -1044,8 +1044,39 @@ a {
 }
 
 :focus-visible {
-  outline: none;
+  /* Transparent outline: invisible normally, but forced-colors / Windows High
+     Contrast drops box-shadow and repaints outlines in a system color, so
+     keyboard focus survives there. The ring is >= 3:1 against the surface. */
+  outline: 2px solid transparent;
+  outline-offset: 2px;
   box-shadow: var(--focus-ring);
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Skip link: first focusable element; off-screen until focused. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: var(--z-toast, 100);
+  transform: translateY(-200%);
+  padding: 10px 16px;
+  min-height: var(--touch-target-min);
+  border-radius: 10px;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+  font: var(--type-caption-emphasis);
+  text-decoration: none;
+  border: 1px solid var(--color-border, currentColor);
+}
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: none;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -2700,7 +2731,7 @@ body:has(.fd-landing-dark) {
   --color-information-soft: rgba(103, 232, 249, 0.12);
   --color-diagnostic-soft: rgba(139, 147, 255, 0.12);
   --color-muted-soft: rgba(229, 231, 235, 0.06);
-  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.34);
+  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.9);
   --shadow-surface-inset: inset 0 1px 0 rgba(248, 250, 252, 0.025);
   --shadow-control: 0 2px 0 rgba(0, 0, 0, 0.32);
   --shadow-card: 0 3px 0 rgba(0, 0, 0, 0.34);

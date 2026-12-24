@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import { MAIN_CONTENT_ID } from "@/lib/mainContent";
+
 /**
  * Route / tab transition (design audit step 2): a template remounts on every
  * navigation, so the new page fades in and rises 6px (`--motion-rise`) over
@@ -11,5 +13,5 @@ import type { ReactNode } from "react";
  * prefers-reduced-motion (see `.route-fade` in globals.css).
  */
 export default function Template({ children }: { children: ReactNode }) {
-  return <div className="route-fade flex flex-col flex-auto">{children}</div>;
+  return <div id={MAIN_CONTENT_ID} className="route-fade flex flex-col flex-auto">{children}</div>;
 }

@@ -30,6 +30,7 @@ import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 import { Icon } from "@/components/ui/Icon";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /** The Matchup page with its lineup planner already on this swap (or on every suggested move when `swap` is null). */
 export function swapHref(swap: Pick<DecisionSwap, "out" | "replacement"> | null, leagueId: string, leagueName: string): string {
@@ -476,7 +477,7 @@ export function TodayOverview({
       // Phones fold the News tile into the Also today row (the tile is display:none there), so scroll to whichever is on screen.
       const tile = document.getElementById(ALERTS_SECTION_HASH);
       const target = tile && tile.offsetParent !== null ? tile : (document.querySelector('[data-also-key="news"]') ?? tile);
-      target?.scrollIntoView?.({ block: "start", behavior: "smooth" });
+      target?.scrollIntoView?.({ block: "start", behavior: motionSafeScrollBehavior() });
     };
     check();
     window.addEventListener("hashchange", check);

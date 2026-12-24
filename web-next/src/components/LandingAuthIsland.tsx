@@ -25,6 +25,7 @@ import { trackOnboarding, trackOnboardingStepViewed } from "@/lib/onboardingAnal
 import { maskSavedLeagueRows } from "@/lib/privacy";
 import { LANDING_FRONT_DOOR } from "@/lib/landingFrontDoor";
 import { LANDING_CONNECT_EVENT, LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /**
  * Reserves the sign-in card's slot while auth is still resolving (and as
@@ -323,7 +324,7 @@ export function LandingAuthIsland() {
     const node = heroRef.current;
     if (node && scrollOnOpen.current) {
       scrollOnOpen.current = false;
-      node.scrollIntoView?.({ behavior: "smooth", block: "start" });
+      node.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" });
     }
     let observer: IntersectionObserver | null = null;
     if (node && typeof IntersectionObserver !== "undefined") {

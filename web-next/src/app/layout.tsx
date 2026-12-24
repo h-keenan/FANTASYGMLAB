@@ -1,3 +1,4 @@
+import { SkipLink } from "@/components/SkipLink";
 import type { Metadata } from "next";
 import { Suspense, type ReactNode } from "react";
 import "./globals.css";
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <BootScripts />
       </head>
       <body className="min-h-dvh flex flex-col">
+        <SkipLink />
         {/* coridian_, 2026-10-18: "Add that moving background from signup
             to be throughout the app" — same animated texture the landing
             page/onboarding carousel use, fixed behind every page via CSS

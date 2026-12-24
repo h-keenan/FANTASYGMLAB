@@ -137,6 +137,7 @@ import { takeSimStartSource, trackSimSeasonFinishedOnce, trackSimStarted, trackS
 import { useSimDeltaReload, useSimGameCall } from "@/lib/useSimGameCall";
 import { useSimLeagueTeams } from "@/lib/useSimLeagueTeams";
 import { useSimLeagueChoices } from "@/lib/useSimLeagueChoices";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 const UPSELL_FALLBACK = {
   title: "Your free season is complete",
@@ -615,7 +616,7 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
         managing={managing}
         deletingId={deletingId}
         creating={creating}
-        onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: "smooth", block: "start" }); }}
+        onManage={() => { setManaging(true); document.getElementById("sim-saved-games")?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }); }}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}
