@@ -8,6 +8,7 @@ import { useMemo, useState } from "react";
 
 import type { TradeHubResponse } from "@/lib/api";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
+import { tradeHubInfoLines } from "@/lib/beginnerScreenHelp";
 import { AccentCard } from "@/components/AccentCard";
 import { EmptyState } from "@/components/EmptyState";
 import { TradeHubFilters } from "@/components/TradeHubFilters";
@@ -55,12 +56,14 @@ import { Icon } from "@/components/ui/Icon";
  * beginner explanation, shown behind the "?" next to the page name. */
 function TradeHubInfo({ sentence }: { sentence?: string | null }) {
   const copy = useExperienceCopy();
-  const help = sentence ? copy.help("tradeHubPosture") : copy.help("tradeHubIntro");
+  const lines = tradeHubInfoLines(copy, sentence);
   return (
     <div className="flex flex-col gap-1">
-      {sentence ? <p>{sentence}</p> : null}
-      {help ? <p style={{ color: "var(--color-text-muted)" }}>{help}</p> : null}
-      {!sentence && !help ? <p>Ideas are built around your roster and your team plan.</p> : null}
+      {lines.map((line, index) => (
+        <p key={line} style={index > 0 || !sentence ? { color: "var(--color-text-muted)" } : undefined}>
+          {line}
+        </p>
+      ))}
     </div>
   );
 }

@@ -11,7 +11,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { api, type PlayerAward, type PlayerNewsResponse, type QuickViewResponse } from "@/lib/api";
 import type { PlayerQuickViewIdentity } from "@/context/PlayerQuickViewContext";
 import { InfoMark } from "@/components/ui/InfoMark";
-import { BEGINNER_HELP } from "@/lib/experienceCopy";
+import { useExperienceCopy } from "@/context/ExperienceLevelContext";
+import { playerQuickViewHelpLines } from "@/lib/beginnerScreenHelp";
 import { DecisionFitCard, PlayerHeroHeader } from "@/components/PlayerHeroHeader";
 import { PlayerUsageBlock } from "@/components/PlayerUsageBlock";
 import { SeasonStatsRows } from "@/components/SeasonStatsRows";
@@ -206,6 +207,7 @@ export function PlayerQuickView({
   // Depth chart and injury history load lazily and independently too. undefined = loading, null = failed/none.
   const [depthChart, setDepthChart] = useState<DepthChartData | null | undefined>(remote && realWorld.fetchDepthChart ? undefined : null);
   const [injuryOpen, setInjuryOpen] = useState(false);
+  const helpCopy = useExperienceCopy();
   const [injuryRecord, setInjuryRecord] = useState<InjuryRecordData | null | undefined>(remote && realWorld.fetchInjuryHistory ? undefined : null);
   // Peek height from the content: compact header + pill row + one content line (--pqv-peek-h; CSS keeps 65dvh as the fallback).
   // Measured with the header in its compact state only (never mid-transition), re-measured when the content above the pills resizes.
@@ -503,11 +505,11 @@ export function PlayerQuickView({
             <InfoMark
               beginnerOnly
               label={isSim ? "Overall and Tier" : "Value, Overall and Tier"}
-              lines={[
-                identity.score != null && !isSim ? BEGINNER_HELP.playerValue : null,
-                overallRating != null ? BEGINNER_HELP.overallRating : null,
-                identity.tier ? BEGINNER_HELP.playerTier : null,
-              ]}
+              lines={playerQuickViewHelpLines(helpCopy, {
+                value: identity.score != null && !isSim,
+                overall: overallRating != null,
+                tier: Boolean(identity.tier),
+              })}
             />
           </div>
           <div className="pqv-peek-fold">

@@ -23,6 +23,7 @@ import TeamAvatar from '../components/TeamAvatar';
 import InfoMark, { type InfoMarkLegendItem } from '../components/InfoMark';
 import FreeLimitNote from '../components/FreeLimitNote';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
+import { tradeHubInfoLines } from '../lib/beginnerScreenHelp';
 import SkeletonBlock, { SkeletonRow } from '../components/Skeleton';
 import ManagerTendenciesChips from '../components/ManagerTendenciesChips';
 import DeadlineCard from '../components/DeadlineCard';
@@ -314,7 +315,10 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
       ListHeaderComponent={
         <View>
           <View style={styles.viewModeRow}>
-            <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+            <View style={styles.titleWithInfo}>
+              <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+              <InfoMark label="Trade Hub" lines={tradeHubInfoLines(copy, postureSentence)} />
+            </View>
             <View style={styles.viewModeSwitch}>
             <SegmentedControl<'for_you' | 'all_trades'>
               options={[
@@ -745,6 +749,7 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
+  titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, marginBottom: spacing.sm },
   viewModeSwitch: { width: 216 },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },

@@ -214,6 +214,7 @@ export const IDENTICAL = [
   "shareToggleFlow.ts",
   "useLatestGate.ts",
   "sessionEnded.ts",
+  "beginnerScreenHelp.ts",
 ];
 
 // Same code, differing only in comments / import specifiers / quote style.

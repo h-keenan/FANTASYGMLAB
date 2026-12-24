@@ -33,6 +33,9 @@ import { RosterSection, TeamHero } from '../components/MyTeamRoster';
 import SegmentedControl from '../components/SegmentedControl';
 import { HeroEnter } from '../components/Enter';
 import { LargeTitle } from '../components/TitleKit';
+import InfoMark from '../components/InfoMark';
+import { useExperienceCopy } from '../context/ExperienceLevelContext';
+import { myTeamHelpLines } from '../lib/beginnerScreenHelp';
 import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
@@ -137,6 +140,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const keepers = keepersQuery.data?.is_keeper_league ? keepersQuery.data : null;
 
   useScreenHeaderTitle(navigation, 'My Team', leagueName);
+  const copy = useExperienceCopy();
 
   useEffect(() => {
     navigation.setOptions({
@@ -309,7 +313,10 @@ export default function MyTeamScreen({ route, navigation }: Props) {
 
         {/* ONE header row: the large title left, the Roster / Needs switch right. */}
         <View style={styles.titleRow} testID="myteam-title-row">
-          <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
+          <View style={styles.titleWithInfo}>
+            <LargeTitle>{MY_TEAM_COPY.title}</LargeTitle>
+            <InfoMark label="My Team and value tiers" beginnerOnly lines={myTeamHelpLines(copy)} />
+          </View>
           <View style={styles.titleSwitch}>
             <SegmentedControl<MyTeamTab>
               testID="myteam-tabs"
@@ -462,6 +469,7 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   tabBar: { marginBottom: spacing.md },
+  titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   titleSwitch: { width: 176 },
   teamValueLine: { fontSize: FS.bodySm, color: colors.textSecondary, paddingHorizontal: spacing.xs },

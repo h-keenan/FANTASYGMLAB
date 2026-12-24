@@ -50,6 +50,9 @@ import { isTradeAnalyzerRoute } from '../lib/tradeShortcuts';
 import { type ExplorerPlayer } from '../lib/percentileExplorer';
 import { overallRatingColor } from '../lib/percentile';
 import { resolvePlayerTier } from '../lib/playerTier';
+import InfoMark from './InfoMark';
+import { useExperienceCopy } from '../context/ExperienceLevelContext';
+import { playerQuickViewHelpLines } from '../lib/beginnerScreenHelp';
 import {
   fullProfileTarget,
   leagueScopedIdentity,
@@ -341,6 +344,7 @@ export default function PlayerQuickViewSheet({
   const bioRowList = shownBio ? bioRows(shownBio) : [];
 
   const tierIdentity = resolvePlayerTier(scoped.tier, isDark);
+  const helpCopy = useExperienceCopy();
   const mismatch = tierOpportunityMismatchCaption(scoped.tier, scoped.opportunityLabel);
   const usageCaption = opportunityUsageCaption(scoped.opportunityLabel, model?.usage_trend ?? null);
   const ranks = isSim ? null : rankLine(position, scoped.overallRank, scoped.positionRank);
@@ -518,6 +522,17 @@ export default function PlayerQuickViewSheet({
             </View>
 
             <PlayerHero
+              info={
+                <InfoMark
+                  label={isSim ? 'Overall and Tier' : 'Value, Overall and Tier'}
+                  beginnerOnly
+                  lines={playerQuickViewHelpLines(helpCopy, {
+                    value: !isSim && (player.score ?? resolved?.value_score ?? null) != null,
+                    overall: overallRating != null,
+                    tier: Boolean(scoped.tier),
+                  })}
+                />
+              }
               compact={snap === 'peek'}
               playerId={player.player_id}
               avatarId={remote ? player.player_id : null}

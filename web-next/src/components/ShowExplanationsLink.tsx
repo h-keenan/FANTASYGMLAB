@@ -37,7 +37,7 @@ export function ShowExplanationsLink({ className = "" }: { className?: string })
         );
       }}
     >
-      {error ? "Couldn't save. Try again" : PLAIN_COPY.showExplanationsAction}
+      {error ? PLAIN_COPY.showExplanationsError : PLAIN_COPY.showExplanationsAction}
     </button>
   );
 }
