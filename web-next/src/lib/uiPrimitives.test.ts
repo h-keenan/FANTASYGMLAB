@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { continueInStats, leagueRowSub, leagueStatusTone, LEAGUE_ROW_COPY } from "./leagueRowView";
+import { continueInStats, leagueNewsRow, leagueRowSub, leagueStatusTone, LEAGUE_ROW_COPY } from "./leagueRowView";
 import { joinSubParts, normalizeTagTone, segmentedPill, sentenceCase } from "./uiPrimitives";
 
 describe("uiPrimitives", () => {
@@ -56,5 +56,13 @@ describe("leagueRowView", () => {
     expect(leagueStatusTone("Playoff spot in reach")).toBe("positive");
     expect(leagueStatusTone("On the bubble")).toBe("neutral");
     expect(leagueStatusTone(null)).toBe("neutral");
+  });
+});
+
+describe("leagueNewsRow", () => {
+  it("counts news and injuries and flags an injury", () => {
+    expect(leagueNewsRow({ newsCount: 2, injuryCount: 1 })).toEqual({ title: "News", subtitle: "2 news items, 1 injured player", value: "3", hasInjury: true });
+    expect(leagueNewsRow({ newsCount: 1 }).subtitle).toBe("1 news item, 0 injured players");
+    expect(leagueNewsRow({}).hasInjury).toBe(false);
   });
 });

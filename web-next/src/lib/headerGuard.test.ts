@@ -30,7 +30,9 @@ describe("header guard", () => {
     expect(shell).not.toContain("LeagueLensPicker");
     expect(shell).not.toMatch(/shell-header-league[^\n]*truncate/);
     const sheet = read(WEB, "components/LeagueSwitcherSheet.tsx");
-    expect(sheet).toContain("break-words");
+    // League names wrap because the rows are the kit ListRow, whose title never clips (checked below), not a per-sheet class.
+    expect(sheet).toContain("ListRow");
+    expect(read(WEB, "components/ui/ui.css")).not.toMatch(/\.kit-row-title\s*\{[^}]*(nowrap|ellipsis)/);
     // The league rows are buttons that router.push: they must mark the navigation or closing the sheet history.go(-1)s over it.
     expect(sheet).toMatch(/markOverlayNavigating\(\);\s*onClose\(\);/);
     expect(sheet).not.toMatch(/truncate|line-clamp|text-ellipsis/);

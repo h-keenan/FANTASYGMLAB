@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
 import { Ionicons } from '@expo/vector-icons';
@@ -13,6 +13,9 @@ import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import LeagueCrest from './LeagueCrest';
+import GlassCard from './GlassCard';
+import IconCircle from './IconCircle';
+import ListRow from './ListRow';
 import ErrorState from './ErrorState';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
@@ -107,53 +110,44 @@ export default function LeagueSwitcherHeaderButton({
               <ErrorState compact title="Your other leagues didn't load" onRetry={() => setAttempt((n) => n + 1)} />
             ) : null}
             <SheetScrollView style={styles.list}>
-              {shownLeagues.map((row) => {
-                const active = row.league_id === leagueId;
-                return (
-                  <PressableScale
-                    key={row.id}
-                    style={styles.optionRow}
-                    onPress={() => switchToLeague(row)}
-                    disabled={active}
-                  >
-                    <View style={styles.optionIcon}>
-                      <LeagueCrest leagueId={row.league_id} name={row.league_name} size={34} />
-                    </View>
-                    <View style={styles.optionBody}>
-                      <AppText style={[styles.optionText, active && styles.optionTextActive]}>{row.league_name || row.league_id}</AppText>
-                      {active ? <AppText style={styles.optionSub}>Current league</AppText> : null}
-                    </View>
-                    {active ? <Icon name="check" size="md" color={colors.accent} /> : null}
-                  </PressableScale>
-                );
-              })}
+              <GlassCard padding="none">
+                {shownLeagues.map((row) => {
+                  const active = row.league_id === leagueId;
+                  return (
+                    <ListRow
+                      key={row.id}
+                      avatar={<LeagueCrest leagueId={row.league_id} name={row.league_name} size={36} />}
+                      title={row.league_name || row.league_id}
+                      subtitle={active ? 'Current league' : undefined}
+                      trailing={active ? <Icon name="check" size="md" color={colors.accent} /> : undefined}
+                      chevron={false}
+                      onPress={() => switchToLeague(row)}
+                    />
+                  );
+                })}
+                <ListRow
+                  avatar={<IconCircle name="add" color={colors.accentOnTint} size={36} iconSize={18} />}
+                  title="Add a league"
+                  accessibilityLabel="Add a league"
+                  onPress={() => {
+                    setOpen(false);
+                    if (navigationRef.isReady()) {
+                      navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
+                    }
+                  }}
+                />
+                <ListRow
+                  divider={false}
+                  avatar={<IconCircle name="star-outline" color={colors.textSecondary} size={36} iconSize={18} />}
+                  title="Try the sample league"
+                  accessibilityLabel="Try the sample league"
+                  onPress={() => {
+                    setOpen(false);
+                    if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('SampleLeague'));
+                  }}
+                />
+              </GlassCard>
             </SheetScrollView>
-            <PressableScale
-              style={styles.addRow}
-              onPress={() => {
-                setOpen(false);
-                if (navigationRef.isReady()) {
-                  navigationRef.dispatch(StackActions.popTo('Home', { openAddLeague: true }));
-                }
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Add a league"
-            >
-              <Ionicons name="add" size={18} color={colors.accentOnTint} style={styles.optionIcon} />
-              <AppText style={[styles.optionText, styles.optionTextActive]}>Add a league</AppText>
-            </PressableScale>
-            <PressableScale
-              style={styles.addRow}
-              onPress={() => {
-                setOpen(false);
-                if (navigationRef.isReady()) navigationRef.dispatch(StackActions.push('SampleLeague'));
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Try the sample league"
-            >
-              <Ionicons name="star-outline" size={18} color={colors.textSecondary} style={styles.optionIcon} />
-              <AppText style={styles.optionText}>Try the sample league</AppText>
-            </PressableScale>
           </SwipeDismissCard>
         </Pressable>
       </SheetModal>
@@ -189,22 +183,6 @@ function createStyles(colors: ThemeColors) {
     },
     title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     list: { flexGrow: 0 },
-    optionRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: spacing.sm,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.border,
-    },
-    optionIcon: { marginRight: spacing.sm },
-    optionBody: { flex: 1, minWidth: 0 },
-    optionSub: { fontSize: FS.caption, color: colors.textTertiary },
     search: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, fontSize: FS.bodyLg, color: colors.textPrimary, marginBottom: spacing.sm },
-    addRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm, marginTop: spacing.xs },
-    optionText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, flexShrink: 1 },
-    // accentOnTint: plain accent measures only 4.02:1 against this sheet's
-    // backgroundElevated surface on light mode, under AA (color-system
-    // audit, 2026-09-25).
-    optionTextActive: { color: colors.accentOnTint },
   });
 }

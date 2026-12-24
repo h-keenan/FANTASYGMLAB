@@ -62,3 +62,20 @@ export function leagueRowSub(parts: ReadonlyArray<string | null | undefined>): s
 export function leagueStatusTone(status: string | null | undefined): "positive" | "neutral" {
   return /playoff|clinch|first place|leading/i.test(status ?? "") ? "positive" : "neutral";
 }
+
+/** The news and injuries row of a league glance card: "News", "2 news items, 1 injured player", total "3". */
+export function leagueNewsRow(input: { newsCount?: number | null; injuryCount?: number | null }): {
+  title: string;
+  subtitle: string;
+  value: string;
+  hasInjury: boolean;
+} {
+  const news = Math.max(0, input.newsCount ?? 0);
+  const injured = Math.max(0, input.injuryCount ?? 0);
+  return {
+    title: LEAGUE_ROW_COPY.news,
+    subtitle: `${news} news ${news === 1 ? "item" : "items"}, ${injured} injured ${injured === 1 ? "player" : "players"}`,
+    value: String(news + injured),
+    hasInjury: injured > 0,
+  };
+}

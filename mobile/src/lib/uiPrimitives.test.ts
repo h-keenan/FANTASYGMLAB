@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { continueInStats, leagueRowSub, leagueStatusTone, LEAGUE_ROW_COPY } from './leagueRowView.ts';
+import { continueInStats, leagueNewsRow, leagueRowSub, leagueStatusTone, LEAGUE_ROW_COPY } from './leagueRowView.ts';
 import { joinSubParts, normalizeTagTone, PRIMITIVE_TEST_IDS, segmentedPill, sentenceCase } from './uiPrimitives.ts';
 
 test('normalizeTagTone never returns a red tone', () => {
@@ -52,4 +52,10 @@ test('league row copy is sentence case with no em-dash', () => {
   assert.equal(leagueRowSub(['Your team', '2-4', '', '9th of 12']), 'Your team · 2-4 · 9th of 12');
   assert.equal(leagueStatusTone('Playoff spot in reach'), 'positive');
   assert.equal(leagueStatusTone(null), 'neutral');
+});
+
+test('leagueNewsRow counts news and injuries and flags an injury', () => {
+  assert.deepEqual(leagueNewsRow({ newsCount: 2, injuryCount: 1 }), { title: 'News', subtitle: '2 news items, 1 injured player', value: '3', hasInjury: true });
+  assert.equal(leagueNewsRow({ newsCount: 1 }).subtitle, '1 news item, 0 injured players');
+  assert.equal(leagueNewsRow({}).hasInjury, false);
 });

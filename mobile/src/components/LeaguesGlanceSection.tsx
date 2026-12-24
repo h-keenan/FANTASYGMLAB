@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { InteractionManager, StyleSheet, View } from 'react-native';
-import PressableScale from './PressableScale';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
@@ -11,6 +10,8 @@ import IconCircle from './IconCircle';
 import LeagueCrest from './LeagueCrest';
 import PhotoRow from './PhotoRow';
 import Tag from './Tag';
+import GlassCard from './GlassCard';
+import ListRow from './ListRow';
 import { SectionTitle } from './TitleKit';
 import PremiumLock from './PremiumLock';
 import SkeletonBlock from './Skeleton';
@@ -24,16 +25,14 @@ import {
   glanceDraftingNote,
   glanceEspnNote,
   glanceFailedNote,
-  glanceLayout,
   glanceNewsBadge,
   glanceRecordParts,
-  type GlanceLayout,
   type GlanceModule,
   type GlanceSectionState,
   type LeagueGlance,
   type LeaguesGlanceResponse,
 } from '../lib/leaguesGlance';
-import { LEAGUE_ROW_COPY, leagueStatusTone } from '../lib/leagueRowView';
+import { LEAGUE_ROW_COPY, leagueNewsRow, leagueRowSub, leagueStatusTone } from '../lib/leagueRowView';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { joinSubParts } from '../lib/uiPrimitives';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -161,7 +160,6 @@ export default function LeaguesGlanceSection({
 
   const skeletonCount = glanceSkeletonCount(savedLeagueCount);
   const cards = data?.leagues ?? [];
-  const layout = glanceLayout(cards.length);
   const failedNote = glanceFailedNote(data?.failed_leagues ?? []);
   const draftingNote = glanceDraftingNote(data?.failed_leagues ?? []);
   const espnNote = glanceEspnNote(data?.failed_leagues ?? []);
@@ -170,7 +168,7 @@ export default function LeaguesGlanceSection({
     <View style={styles.section}>
       <GlanceTitle styles={styles} updating={loading && !!data} />
       {loading && !data ? (
-        <View style={skeletonCount === 2 ? styles.grid : styles.stack} testID="leagues-glance-skeleton">
+        <View style={styles.stack} testID="leagues-glance-skeleton">
           {Array.from({ length: skeletonCount }, (_, i) => (
             <SkeletonCard key={i} styles={styles} />
           ))}
@@ -179,12 +177,11 @@ export default function LeaguesGlanceSection({
         <ErrorState compact title="Couldn't load your league overview" message={error} onRetry={() => setRetryToken((n) => n + 1)} />
       ) : (
         <>
-          <View style={layout === 'grid' ? styles.grid : styles.stack} testID={`leagues-glance-${layout}`}>
+          <View style={styles.stack} testID="leagues-glance-stack">
             {cards.map((league) => (
               <GlanceCard
                 key={league.league_id}
                 league={league}
-                layout={layout}
                 colors={colors}
                 styles={styles}
                 onOpen={openModule}
@@ -225,97 +222,70 @@ function GlanceTitle({ styles, updating }: { styles: ReturnType<typeof createSty
 
 function GlanceCard({
   league,
-  layout,
   colors,
   styles,
   onOpen,
 }: {
   league: LeagueGlance;
-  layout: GlanceLayout;
   colors: ThemeColors;
   styles: ReturnType<typeof createStyles>;
   onOpen: (league: LeagueGlance, module: GlanceModule) => void;
 }) {
-  const compact = layout === 'grid';
   const { record, rank } = glanceRecordParts(league.record);
+  const news = leagueNewsRow({ newsCount: league.news?.news_count, injuryCount: league.news?.injury_count });
   const badge = glanceNewsBadge(league.news);
-  const badgeColor = badge.tone === 'risk' ? colors.warning : colors.textSecondary;
-  const rows: Array<React.ComponentProps<typeof PhotoRow> & { key: string }> = [];
-  if (league.waiver) {
-    // Photo first, then "J. Surname" in full, then position, team and the whole reason (never clamped).
-    rows.push({
-      key: 'waiver',
-      title: shortPlayerName(league.waiver.name),
-      sub: compact ? joinSubParts([league.waiver.position, league.waiver.team]) : joinSubParts([league.waiver.position, league.waiver.team, league.waiver.reason]),
-      photo: { playerId: league.waiver.player_id, name: league.waiver.name, position: league.waiver.position, team: league.waiver.team },
-      trailingTag: { label: LEAGUE_ROW_COPY.topAdd, tone: 'positive' },
-      onPress: () => onOpen(league, 'waiver'),
-    });
-  }
-  if (league.trade) {
-    rows.push({
-      key: 'trade',
-      title: LEAGUE_ROW_COPY.tradeIdea,
-      sub: compact ? null : league.trade.headline,
-      subSecondary: compact || !league.trade.partner_team_name ? null : `With ${league.trade.partner_team_name}`,
-      leading: <IconCircle name="swap-horizontal-outline" color={colors.accent} size={44} iconSize={20} />,
-      onPress: () => onOpen(league, 'trade'),
-    });
-  }
-  if (league.need) {
-    rows.push({
-      key: 'need',
-      title: league.need.label || LEAGUE_ROW_COPY.teamNeed,
-      sub: league.need.value,
-      // Amber, never red: an injury-pressure need is a caution, not a verdict.
-      leading: <IconCircle name="construct-outline" color={colors.premium} size={44} iconSize={20} />,
-      onPress: () => onOpen(league, 'need'),
-    });
-  }
-
+  const status = league.record?.playoff_status;
+  // One ListRow per module, whole row tappable, stacked full width inside ONE surface (the 2-up grid is gone: a kit row
+  // needs the width). The waiver row keeps PhotoRow because it carries the player photo, name and reason anatomy.
   return (
-    <View style={[styles.card, compact && styles.cardCompact]}>
-      <View style={styles.cardHeader}>
-        <PressableScale
-          style={styles.identity}
-          onPress={() => onOpen(league, 'record')}
-          accessibilityRole="button"
-          accessibilityLabel={`Open ${league.league_name} dashboard`}
-        >
-          <View style={styles.identityRow}>
-            <LeagueCrest leagueId={league.league_id} name={league.league_name} size={44} />
-            <View style={styles.identityText}>
-              <AppText style={styles.leagueName}>{league.league_name}</AppText>
-              {league.team_name ? <AppText style={styles.teamName}>{league.team_name}</AppText> : null}
-            </View>
-          </View>
-          {record ? (
-            <View style={styles.recordRow}>
-              <AppText style={styles.recordValue}>{record}</AppText>
-              {rank ? <AppText style={styles.recordMeta}>{rank}</AppText> : null}
-            </View>
-          ) : null}
-          {league.record?.playoff_status ? (
-            <Tag label={league.record.playoff_status} tone={leagueStatusTone(league.record.playoff_status)} style={styles.statusTag} />
-          ) : null}
-        </PressableScale>
-        <PressableScale
-          style={[styles.newsBadge, { backgroundColor: `${badgeColor}1F` }]}
-          onPress={() => onOpen(league, 'news')}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={badge.accessibilityLabel}
-        >
-          <Ionicons name={badge.tone === 'risk' ? 'medkit-outline' : 'newspaper-outline'} size={12} color={badgeColor} />
-          <AppText style={[styles.newsBadgeText, { color: badgeColor }]}>{badge.count}</AppText>
-        </PressableScale>
-      </View>
-      {rows.length > 0 ? (
-        rows.map(({ key, ...row }, index) => <PhotoRow key={key} {...row} last={index === rows.length - 1} />)
-      ) : (
-        <AppText style={styles.emptyModules}>Nothing urgent in this league right now.</AppText>
-      )}
-    </View>
+    <GlassCard padding="none">
+      <ListRow
+        avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={40} />}
+        title={league.league_name}
+        subtitle={leagueRowSub([league.team_name, record, rank]) || undefined}
+        trailing={status ? <Tag label={status} tone={leagueStatusTone(status)} /> : undefined}
+        onPress={() => onOpen(league, 'record')}
+        accessibilityLabel={`Open ${league.league_name} dashboard`}
+      />
+      {league.waiver ? (
+        <View style={styles.photoWrap}>
+          <PhotoRow
+            last
+            title={shortPlayerName(league.waiver.name)}
+            sub={joinSubParts([league.waiver.position, league.waiver.team, league.waiver.reason])}
+            photo={{ playerId: league.waiver.player_id, name: league.waiver.name, position: league.waiver.position, team: league.waiver.team }}
+            trailingTag={{ label: LEAGUE_ROW_COPY.topAdd, tone: 'positive' }}
+            onPress={() => onOpen(league, 'waiver')}
+          />
+        </View>
+      ) : null}
+      {league.trade ? (
+        <ListRow
+          avatar={<IconCircle name="swap-horizontal-outline" color={colors.accent} size={40} iconSize={20} />}
+          title={LEAGUE_ROW_COPY.tradeIdea}
+          subtitle={[league.trade.headline, league.trade.partner_team_name ? `With ${league.trade.partner_team_name}` : null].filter(Boolean).join(' · ') || undefined}
+          onPress={() => onOpen(league, 'trade')}
+        />
+      ) : null}
+      {league.need ? (
+        <ListRow
+          // Amber, never red: an injury-pressure need is a caution, not a verdict.
+          avatar={<IconCircle name="construct-outline" color={colors.premium} size={40} iconSize={20} />}
+          title={league.need.label || LEAGUE_ROW_COPY.teamNeed}
+          subtitle={league.need.value || undefined}
+          onPress={() => onOpen(league, 'need')}
+        />
+      ) : null}
+      <ListRow
+        divider={false}
+        avatar={<IconCircle name={news.hasInjury ? 'medkit-outline' : 'newspaper-outline'} color={news.hasInjury ? colors.danger : colors.textSecondary} size={40} iconSize={20} />}
+        title={news.title}
+        subtitle={news.subtitle}
+        value={news.value}
+        onPress={() => onOpen(league, 'news')}
+        accessibilityLabel={badge.accessibilityLabel}
+      />
+    </GlassCard>
   );
 }
 
@@ -364,6 +334,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.md,
       paddingTop: spacing.md,
     },
+    photoWrap: { paddingHorizontal: spacing.lg, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     cardCompact: { flex: 1, minWidth: 0, paddingBottom: spacing.xs },
     cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingBottom: spacing.xs },
     identity: { flex: 1, minWidth: 0 },

@@ -30,7 +30,6 @@ import { useHeaderHeight } from '@react-navigation/elements';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
-import AnimatedCard from '../components/AnimatedCard';
 import { SkeletonPage } from '../components/Skeleton';
 import BrandMark from '../components/BrandMark';
 import LeagueWarmupProgress from '../components/LeagueWarmupProgress';
@@ -38,6 +37,8 @@ import EmptyState from '../components/EmptyState';
 import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
+import GlassCard from '../components/GlassCard';
+import ListRow from '../components/ListRow';
 import LeaguesGlanceSection from '../components/LeaguesGlanceSection';
 import PremiumLock from '../components/PremiumLock';
 import EspnLeagueImport, { platformHelpText } from '../components/EspnLeagueImport';
@@ -754,11 +755,14 @@ export default function HomeScreen({ navigation, route }: Props) {
                   onOpenWaivers={() => navigation.navigate('Waivers', { leagueId: defaultLeague.league_id, leagueName: defaultLeague.league_name || 'League' })}
                 />
               ) : null}
-              <AnimatedCard style={styles.newsRow} onPress={() => navigation.navigate('News')}>
-                <IconCircle name="globe-outline" color={colors.violet} size={36} iconSize={18} />
-                <AppText style={styles.quickActionSecondaryLabel}>News</AppText>
-                <Icon name="chevron-right" size="md" color={colors.textTertiary} />
-              </AnimatedCard>
+              <GlassCard padding="none">
+                <ListRow
+                  divider={false}
+                  avatar={<IconCircle name="globe-outline" color={colors.violet} size={36} iconSize={18} />}
+                  title="News"
+                  onPress={() => navigation.navigate('News')}
+                />
+              </GlassCard>
             </View>
 
             {glanceState === 'active' ? (
@@ -768,17 +772,14 @@ export default function HomeScreen({ navigation, route }: Props) {
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
               {atLeagueCap ? null : (
-                <PressableScale accessibilityRole="button"
-                  style={styles.addLeagueButton}
+                <Button
+                  label="Add league"
+                  variant="ghost"
                   onPress={() => {
                     setAddQuery(me?.sleeper_username ?? '');
                     setAddOpen(true);
                   }}
-                  hitSlop={8}
-                >
-                  <Ionicons name="add" size={16} color={colors.accent} />
-                  <AppText style={styles.addLeagueLabel}>Add league</AppText>
-                </PressableScale>
+                />
               )}
             </View>
             {!atLeagueCap && me ? (
@@ -1219,8 +1220,6 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.lg,
     marginBottom: spacing.xl,
   },
-  newsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
-  quickActionSecondaryLabel: { flex: 1, fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
   sectionHeader: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1228,17 +1227,6 @@ function createStyles(colors: ThemeColors) {
     paddingRight: spacing.sm,
   },
   sectionTitleWrap: { paddingHorizontal: spacing.xl },
-  addLeagueButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    marginBottom: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    backgroundColor: colors.accentMuted,
-  },
-  addLeagueLabel: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
   capLock: { marginBottom: spacing.sm },
   glanceTeaser: { marginTop: spacing.xl },
   standingSection: { marginTop: spacing.xl },
