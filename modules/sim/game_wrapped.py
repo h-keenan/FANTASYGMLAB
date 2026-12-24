@@ -21,6 +21,7 @@ from modules.sim.game_engine import _brief, standing_rows
 from modules.sim.game_review import _sum_from, _total
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot
+from modules.sim.game_rival import rival_data
 
 PRO_CARDS = ("steal", "trades")
 MIN_WEEKS = 2  # fewer played weeks than this and there is nothing to wrap yet
@@ -141,7 +142,8 @@ def build_wrapped(
     outcome_text = {"champion": "Champions", "runner_up": "Lost in the final", "semifinal": "Lost in the semifinal", "missed": "Missed the playoffs"}.get(outcome or "")
     record = f"{me['wins']}-{me['losses']}" + (f"-{me['ties']}" if me["ties"] else "")
     add("intro", label.upper() if not partial else "SEASON SO FAR", "Your season, wrapped", team_name,
-        {"record": record, "outcome": outcome_text if not partial else f"Rank {me['rank']} of {teams}", "rank": me["rank"], "weeks": len(games)})
+        {"record": record, "outcome": outcome_text if not partial else f"Rank {me['rank']} of {teams}", "rank": me["rank"], "weeks": len(games),
+         "teams": teams, "points_for": _r(me["pf"])})
 
     # 2. MVP and 3. bust
     lines = [a for a in data["players"] if a["games"]]
@@ -162,7 +164,12 @@ def build_wrapped(
     if bw:
         opp = {wk: g["opponent_name"] for wk, g in games}
         add("weeks", "BEST AND WORST WEEK", "Peak and valley", so_far,
-            {"best": {**bw["best"], "opponent": opp.get(bw["best"]["week"])}, "worst": {**bw["worst"], "opponent": opp.get(bw["worst"]["week"])}})
+            {"best": {**bw["best"], "opponent": opp.get(bw["best"]["week"])}, "worst": {**bw["worst"], "opponent": opp.get(bw["worst"]["week"])},
+             "series": [{"week": wk, "pts": _r(g["your_pts"])} for wk, g in games]})
+
+    rival = rival_data([{"week": wk, "pts": g["your_pts"], "opp_pts": g["opp_pts"], "opponent": g.get("opponent_name")} for wk, g in games])
+    if rival:
+        add("rival", "YOUR RIVAL", "The one you could not shake" if rival["meetings"] > 1 else "Your closest matchup", so_far, rival)
 
     # 5. the steal (Pro): the user's pick that out-scored its round the most
     round_pts: dict[int, list[float]] = {}

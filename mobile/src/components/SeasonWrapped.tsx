@@ -14,6 +14,8 @@ import { SheetCloseButton } from './SheetChrome';
 import { SheetModal } from './SwipeDismissSheet';
 import { CARD_WIDTH } from './ShareCardChrome';
 import WrappedShareCard, { WRAPPED_SHARE_HEIGHT } from './WrappedShareCard';
+import SeasonWrappedDeck from './SeasonWrappedDeck';
+import { wrappedSlides } from '../lib/wrappedDeck';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
@@ -333,7 +335,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
 }
 
 /** The full-screen story: tap the sides to move, X to close. */
-export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: WrappedDeck; visible: boolean; onClose: () => void; lastFooter?: React.ReactNode }) {
+function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: WrappedDeck; visible: boolean; onClose: () => void; lastFooter?: React.ReactNode }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -395,6 +397,16 @@ export function SeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wr
       </View>
     </SheetModal>
   );
+}
+
+/**
+ * The Season Wrapped story. A season deck (it has an intro card: real leagues and the Fantasy Sim season) is the swipeable deck
+ * (SeasonWrappedDeck, shared StoryCarousel); a deck without one (the Draft and Watch report) keeps the plain card list above.
+ */
+export function SeasonWrapped(props: { deck: WrappedDeck; visible: boolean; onClose: () => void; lastFooter?: React.ReactNode }) {
+  const slides = useMemo(() => wrappedSlides(props.deck), [props.deck]);
+  if (slides) return props.visible ? <SeasonWrappedDeck deck={props.deck} slides={slides} onClose={props.onClose} /> : null;
+  return <LegacySeasonWrapped {...props} />;
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */

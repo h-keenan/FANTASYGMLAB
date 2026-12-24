@@ -1,7 +1,7 @@
 """Season Wrapped for a real (Sleeper) league, from the weekly matchup payloads the app already reads.
 
 Same card ids and shapes as the Sim deck (the Fantasy Sim deck builder) so one client component draws both. Only the cards the
-real data can honestly support are built: record, MVP, best/worst week, points left on the table, luck, rank journey.
+real data can honestly support are built: record, MVP, best/worst week (plus every week's score), rival, points left on the table, luck, rank journey.
 Projection history, draft, trade and waiver grading are not stored for real leagues yet, so those cards (bust, steal, trades,
 consistency, grade) are left out rather than invented. Nothing here is Pro-locked for that reason.
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Mapping, Sequence
 
 from modules.wrapped_real_data import roster_season
+from modules.wrapped_rival import rival_data
 from modules.coerce import float_or_default
 
 MIN_WEEKS = 2
@@ -84,7 +85,8 @@ def build_real_wrapped(
     so_far = "Through the week so far" if partial else None
     rank = journey[-1] if journey else None
     add("intro", "SEASON SO FAR" if partial else deck["season_label"].upper(), "Your season, wrapped", team_name,
-        {"record": record, "outcome": f"Rank {rank} of {teams}" if rank else None, "rank": rank, "weeks": len(wk_rows)})
+        {"record": record, "outcome": f"Rank {rank} of {teams}" if rank else None, "rank": rank, "weeks": len(wk_rows),
+         "teams": teams, "points_for": round(pf.get(my_roster_id, 0.0), 1)})
 
     totals: dict[str, list[float]] = {}
     for _, rows in played:
@@ -103,7 +105,11 @@ def build_real_wrapped(
 
     best = max(wk_rows, key=lambda w: (w["pts"], -w["week"]))
     worst = min(wk_rows, key=lambda w: (w["pts"], w["week"]))
-    add("weeks", "BEST AND WORST WEEK", "Peak and valley", so_far, {"best": best, "worst": worst})
+    add("weeks", "BEST AND WORST WEEK", "Peak and valley", so_far, {"best": best, "worst": worst, "series": [{"week": w["week"], "pts": w["pts"]} for w in wk_rows]})
+
+    rival = rival_data(wk_rows)
+    if rival:
+        add("rival", "YOUR RIVAL", "The one you could not shake" if rival["meetings"] > 1 else "Your closest matchup", so_far, rival)
 
     lost = [w for w in wk_rows if w["opp_pts"] is not None and w["pts"] < w["opp_pts"]]
     won = [w for w in wk_rows if w["opp_pts"] is not None and w["pts"] > w["opp_pts"]]

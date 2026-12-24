@@ -51,6 +51,8 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/SimMoments.tsx": "the pick reveal is a full-screen moment: the revealed player is the card itself (the board rows below use SimPlayerChip, tappable); a sheet would open underneath it",
   "mobile/src/components/SimMoments.tsx": "the pick reveal is a full-screen moment: the revealed player is the card itself (the board rows below use SimPlayerChip, tappable); a sheet would open underneath it",
   "web-next/src/components/SeasonWrapped.tsx": "the full-screen Season Wrapped story: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
+  "web-next/src/components/SeasonWrappedDeck.tsx": "the full-screen Season Wrapped deck: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
+  "mobile/src/components/SeasonWrappedDeck.tsx": "the full-screen Season Wrapped deck: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
   "mobile/src/components/SeasonWrapped.tsx": "the full-screen Season Wrapped story: player sheets would open underneath it, so a tap on a card player would only hide the story; each card is a shareable summary",
   "mobile/src/components/WrappedShareCard.tsx": "exempt: a rendered share-card image, not interactive UI",
   "web-next/src/components/GmPlanSteps.tsx": "the avatars sit inside a trade row's expand toggle and are decorative; every player opens PQV from the expanded exchange rows (ExchangeSide)",

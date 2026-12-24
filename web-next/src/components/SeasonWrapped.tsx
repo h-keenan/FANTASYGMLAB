@@ -5,9 +5,11 @@ import { useCallback, useEffect, useMemo, useState, type CSSProperties, type Rea
 
 import { Button, ButtonLink } from "@/components/Button";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { SeasonWrappedDeck } from "@/components/SeasonWrappedDeck";
 import { SheetCloseButton } from "@/components/ui/SheetChrome";
 import { shareCardCacheKey } from "@/lib/shareCard/cacheKey";
 import { useShareImage } from "@/lib/useShareImage";
+import { wrappedSlides } from "@/lib/wrappedDeck";
 import {
   normalizeWrappedDeck,
   wrappedGradeTone,
@@ -348,6 +350,8 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
           </dl>
         </div>
       );
+    case "rival":
+      return null;
     case "persona":
       return (
         <div style={panel} className="flex flex-col items-center gap-3 text-center" data-testid="wrapped-persona">
@@ -385,7 +389,7 @@ function ShareCardButton({ card, deck, itemId }: { card: WrappedCard; deck: Wrap
 }
 
 /** The full-screen story: one card at a time, tap the sides or use the arrow keys to move, X to close. */
-export function SeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter }: { deck: WrappedDeck; itemId: string; onClose: () => void; startIndex?: number; lastFooter?: ReactNode }) {
+function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter }: { deck: WrappedDeck; itemId: string; onClose: () => void; startIndex?: number; lastFooter?: ReactNode }) {
   const [index, setIndex] = useState(Math.max(0, Math.min(deck.cards.length - 1, startIndex)));
   const last = deck.cards.length - 1;
   const go = useCallback((delta: number) => setIndex((i) => Math.max(0, Math.min(last, i + delta))), [last]);
@@ -437,6 +441,16 @@ export function SeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFoote
     </div>
     </OverlayPortal>
   );
+}
+
+/**
+ * The Season Wrapped story. A season deck (it has an intro card: real leagues and the Fantasy Sim season) is the swipeable nine-card
+ * deck (SeasonWrappedDeck, shared StoryCarousel); a deck without one (the Draft and Watch report) keeps the plain card list above.
+ */
+export function SeasonWrapped(props: { deck: WrappedDeck; itemId: string; onClose: () => void; startIndex?: number; lastFooter?: ReactNode }) {
+  const slides = useMemo(() => wrappedSlides(props.deck), [props.deck]);
+  if (slides) return <SeasonWrappedDeck deck={props.deck} slides={slides} itemId={props.itemId} onClose={props.onClose} startIndex={props.startIndex} />;
+  return <LegacySeasonWrapped {...props} />;
 }
 
 /** A button that loads a deck and opens the story. `load` resolves the /wrapped body's deck (or null: nothing to wrap yet). */

@@ -31,7 +31,7 @@ def test_full_deck_for_pro(played):
     json.dumps(deck, allow_nan=False)
     ids = [c["id"] for c in deck["cards"]]
     assert ids[0] == "intro" and ids[-1] == "persona"
-    assert {"mvp", "weeks", "close", "luck", "journey", "grade", "trades", "waiver"} <= set(ids)
+    assert {"mvp", "weeks", "rival", "close", "luck", "journey", "grade", "trades", "waiver"} <= set(ids)
     assert not any(c["locked"] for c in deck["cards"])
     assert deck["partial"] is False
 
@@ -115,3 +115,13 @@ def test_body_copy_never_carries_a_full_player_name(played):
             assert p.name not in copy, p.name
     assert short_name("Owen Tillery") == "O. Tillery"
     assert short_name("Marvin Harrison Jr.") == "M. Harrison Jr."
+
+
+def test_deck_carries_points_for_week_series_and_rival(played):
+    snap, state, em = played
+    cards = {c["id"]: c["data"] for c in build_wrapped(snap, state, _fake_moves(snap, state), None, is_pro=True)["cards"]}
+    assert cards["intro"]["points_for"] > 0 and cards["intro"]["teams"] == len(snap.tids)
+    assert len(cards["weeks"]["series"]) == cards["intro"]["weeks"]
+    rival = cards["rival"]
+    assert rival["opponent"] and rival["meetings"] >= 1
+    assert rival["wins"] + rival["losses"] + rival["ties"] == rival["meetings"]

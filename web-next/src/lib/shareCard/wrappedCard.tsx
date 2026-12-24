@@ -5,6 +5,7 @@
  */
 
 import { wrappedShortName, type WrappedShareModel } from "@/lib/wrapped";
+import type { WrappedPoster } from "@/lib/wrappedDeck";
 
 import { ShareFrame, ShareQr, eyebrowStyle, glassStyle, initials, type ShareBrandAssets } from "./frame";
 import { SHARE_TOKEN_HEX as T, positionHex, withAlpha } from "./tokens";
@@ -76,6 +77,43 @@ export function WrappedShareCard({ model, brand, width, height, images }: { mode
           <div style={{ display: "block", fontSize: 24, color: T["--color-text-muted"] }}>{model.seasonLabel}</div>
         </div>
         <ShareQr brand={brand} size={96} />
+      </div>
+    </ShareFrame>
+  );
+}
+
+/** The whole season as one poster (Season Wrapped's "Share my season"): record, outcome, the MVP and up to three stat tiles, with the standard QR footer. Model: lib/wrappedDeck.ts WrappedPoster. */
+export function WrappedPosterCard({ poster, brand, width, height }: { poster: WrappedPoster; brand: ShareBrandAssets; width: number; height: number }) {
+  const ring = T["--color-success"];
+  return (
+    <ShareFrame brand={brand} kind="Season Wrapped" width={width} height={height}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ ...eyebrowStyle(T["--color-accent"], 26), letterSpacing: "0.16em" }}>{poster.eyebrow}</div>
+        <div style={{ display: "block", fontSize: 58, fontWeight: 900, lineHeight: 1.05 }}>{poster.teamName}</div>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ display: "block", fontSize: 220, fontWeight: 900, lineHeight: 1 }}>{poster.record}</div>
+        {poster.outcomeLine ? <div style={{ display: "block", fontSize: 34, fontWeight: 600, color: T["--color-text-secondary"] }}>{poster.outcomeLine}</div> : null}
+      </div>
+      {poster.mvp ? (
+        <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: 28 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 150, height: 150, borderRadius: 150, border: `6px solid ${ring}`, backgroundColor: withAlpha(ring, 0.12), fontSize: 52, fontWeight: 800 }}>
+            {initials(poster.mvp.player.name)}
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <div style={{ display: "flex", alignSelf: "flex-start", padding: "4px 18px", borderRadius: 999, backgroundColor: ring, color: T["--color-bg"], fontSize: 24, fontWeight: 900 }}>MVP</div>
+            <div style={{ display: "block", fontSize: 46, fontWeight: 800 }}>{wrappedShortName(poster.mvp.player.name)}</div>
+            <div style={{ display: "block", fontSize: 30, fontWeight: 700, color: ring }}>{`${poster.mvp.pts} pts`}</div>
+          </div>
+        </div>
+      ) : null}
+      <div style={{ display: "flex", flexDirection: "row", gap: 20 }}>
+        {poster.tiles.map((t) => (
+          <div key={t.label} style={{ ...glassStyle(), flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, flexGrow: 1, flexBasis: 0, padding: "26px 12px" }}>
+            <div style={{ display: "block", fontSize: 52, fontWeight: 900, color: t.tone === "good" ? T["--color-success"] : T["--color-text-primary"] }}>{t.value}</div>
+            <div style={{ display: "block", fontSize: 24, fontWeight: 600, color: T["--color-text-muted"], textAlign: "center" }}>{t.label}</div>
+          </div>
+        ))}
       </div>
     </ShareFrame>
   );

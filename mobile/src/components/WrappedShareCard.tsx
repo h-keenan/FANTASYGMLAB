@@ -4,10 +4,12 @@ import { View } from 'react-native';
 import AppText from './AppText';
 import PlayerAvatar from './PlayerAvatar';
 import ShareCardChrome from './ShareCardChrome';
-import { colors } from '../theme';
+import { colors, FS } from '../theme';
 import { wrappedShortName, type WrappedShareModel } from '../lib/wrapped';
+import type { WrappedPoster } from '../lib/wrappedDeck';
 
 export const WRAPPED_SHARE_HEIGHT = 480;
+export const WRAPPED_POSTER_HEIGHT = 560;
 
 /** The card as an exported share graphic (fixed dark palette, captured offscreen). */
 export default function WrappedShareCard({ model, shareRef }: { model: WrappedShareModel; shareRef: React.RefObject<View | null> }) {
@@ -38,6 +40,38 @@ export default function WrappedShareCard({ model, shareRef }: { model: WrappedSh
           </View>
         ))}
         <AppText style={{ color: '#a8adb7', fontSize: 12, marginTop: 12 }}>{[model.teamName, model.seasonLabel].filter(Boolean).join(' · ')}</AppText>
+      </ShareCardChrome>
+    </View>
+  );
+}
+
+/** The whole season as one exported poster (Share my season): record, outcome, the MVP (initials, like every share image) and up to three tiles, with the standard QR footer. */
+export function WrappedPosterShareCard({ poster, shareRef }: { poster: WrappedPoster; shareRef: React.RefObject<View | null> }) {
+  return (
+    <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
+      <ShareCardChrome ref={shareRef as React.RefObject<View>} kind="Season Wrapped" height={WRAPPED_POSTER_HEIGHT}>
+        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', letterSpacing: 2, marginTop: 8 }}>{poster.eyebrow}</AppText>
+        <AppText style={{ color: colors.textPrimary, fontSize: FS.title, fontWeight: '900', marginTop: 4 }}>{poster.teamName}</AppText>
+        <AppText style={{ color: colors.textPrimary, fontSize: FS.hero, lineHeight: 48, fontWeight: '900', marginTop: 4 }}>{poster.record}</AppText>
+        {poster.outcomeLine ? <AppText style={{ color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' }}>{poster.outcomeLine}</AppText> : null}
+        {poster.mvp ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 }}>
+            <PlayerAvatar playerId={poster.mvp.player.headshot_id} name={poster.mvp.player.name} position={poster.mvp.player.pos} team={poster.mvp.player.team} size={56} monogramOnly />
+            <View>
+              <AppText style={{ color: colors.success, fontSize: FS.caption, fontWeight: '800' }}>MVP</AppText>
+              <AppText style={{ color: colors.textPrimary, fontSize: FS.bodyLg, fontWeight: '800' }}>{wrappedShortName(poster.mvp.player.name)}</AppText>
+              <AppText style={{ color: colors.success, fontSize: FS.label, fontWeight: '700' }}>{`${poster.mvp.pts} pts`}</AppText>
+            </View>
+          </View>
+        ) : null}
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
+          {poster.tiles.map((t) => (
+            <View key={t.label} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+              <AppText style={{ color: t.tone === 'good' ? colors.success : colors.textPrimary, fontSize: FS.title, fontWeight: '900' }}>{t.value}</AppText>
+              <AppText style={{ color: colors.textTertiary, fontSize: FS.caption, fontWeight: '600', textAlign: 'center' }}>{t.label}</AppText>
+            </View>
+          ))}
+        </View>
       </ShareCardChrome>
     </View>
   );

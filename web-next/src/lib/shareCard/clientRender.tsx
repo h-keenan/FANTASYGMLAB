@@ -17,7 +17,8 @@ import { STORY_SIZE, SHARE_FONT_FAMILY, ShareBackdrop, type ShareBrandAssets } f
 import { TradeShareCard } from "./tradeCard";
 import { MultiTradeShareCard } from "./multiTradeCard";
 import { SeasonReviewShareCard } from "./seasonReviewCard";
-import { WrappedShareCard } from "./wrappedCard";
+import { WrappedPosterCard, WrappedShareCard } from "./wrappedCard";
+import type { WrappedPoster } from "@/lib/wrappedDeck";
 import type { WrappedShareModel } from "@/lib/wrapped";
 import type { ReviewShareModel } from "@/lib/simReview";
 import type { ShareModel } from "@/lib/multiTeamTrade";
@@ -316,6 +317,17 @@ export async function renderWrappedCardBlob(model: WrappedShareModel): Promise<B
   const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
   const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
   const svg = await satori(<WrappedShareCard model={model} brand={brand} width={width} height={height} images={{ headshots }} />, { width, height, fonts: assets.fonts });
+  return svgToPngBlob(svg, width, height);
+}
+
+/** The whole season as one poster (Season Wrapped's "Share my season"); the MVP draws initials, like every share image. */
+export async function renderWrappedPosterBlob(poster: WrappedPoster): Promise<Blob> {
+  const assets = await loadBrowserAssets();
+  const satori = await loadSatori(assets.yoga);
+  const { width, height } = STORY_SIZE;
+  const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
+  const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
+  const svg = await satori(<WrappedPosterCard poster={poster} brand={brand} width={width} height={height} />, { width, height, fonts: assets.fonts });
   return svgToPngBlob(svg, width, height);
 }
 
