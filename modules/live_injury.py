@@ -18,6 +18,7 @@ modules.rankings.normalize_player_record, same as the players.db rebuild.
 
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import dataclass
 from typing import Any, Mapping
@@ -33,7 +34,12 @@ PAGE_SIZE = 1000
 REQUEST_TIMEOUT = 15
 OVERLAY_CACHE_SECONDS = 15.0
 
-_overlay_cache: dict[str, Any] = {"at": 0.0, "rows": None}
+OVERLAY_FETCH_TIMEOUT = 3
+OVERLAY_FAILURE_COOLDOWN_SECONDS = 30.0
+OVERLAY_STALE_MAX_SECONDS = 300.0
+
+_overlay_cache: dict[str, Any] = {"at": 0.0, "rows": None, "failed_at": -1e9}
+_overlay_lock = threading.Lock()
 
 
 @dataclass(frozen=True)
@@ -137,7 +143,9 @@ def _event(pid: str, version: int, old: Mapping[str, Any], new: Mapping[str, Any
     }
 
 
-def fetch_live_rows(config: SupabaseConfig, *, columns: str = "player_id,status,injury_status,normalized_status,version") -> dict[str, dict[str, Any]] | None:
+def fetch_live_rows(
+    config: SupabaseConfig, *, columns: str = "player_id,status,injury_status,normalized_status,version", timeout: float = REQUEST_TIMEOUT
+) -> dict[str, dict[str, Any]] | None:
     """All table rows keyed by player_id, or None when the table cannot be read.
 
     None (not {}) on any failure so callers can tell "unreachable" from "empty
@@ -154,7 +162,7 @@ def fetch_live_rows(config: SupabaseConfig, *, columns: str = "player_id,status,
                 f"{config.url}/rest/v1/{STATUS_TABLE}",
                 headers={**config.headers(), "Range-Unit": "items", "Range": f"{offset}-{offset + PAGE_SIZE - 1}"},
                 params={"select": columns, "order": "player_id.asc"},
-                timeout=REQUEST_TIMEOUT,
+                timeout=timeout,
             )
             resp.raise_for_status()
             page = resp.json()
@@ -184,10 +192,24 @@ def apply_live_overlay(players_df: Any, *, environ: Mapping[str, Any] | None = N
         return players_df
     clock = time.monotonic() if now is None else now
     rows = _overlay_cache["rows"]
-    if rows is None or clock - float(_overlay_cache["at"]) > OVERLAY_CACHE_SECONDS or now is not None:
-        rows = fetch_live_rows(load_config(environ), columns="player_id,status,injury_status")
-        if rows is not None:
-            _overlay_cache.update(at=clock, rows=rows)
+    fresh = rows is not None and clock - float(_overlay_cache["at"]) <= OVERLAY_CACHE_SECONDS and now is None
+    if not fresh:
+        # Request-path safe: one caller refreshes (short timeout), the rest keep serving the last good rows; a failed read
+        # starts a cooldown so an unreachable table never costs every request a timeout. Rows older than
+        # OVERLAY_STALE_MAX_SECONDS are dropped, falling back to the players.db status.
+        in_cooldown = now is None and clock - float(_overlay_cache["failed_at"]) < OVERLAY_FAILURE_COOLDOWN_SECONDS
+        if not in_cooldown and _overlay_lock.acquire(blocking=False):
+            try:
+                fetched = fetch_live_rows(load_config(environ), columns="player_id,status,injury_status", timeout=OVERLAY_FETCH_TIMEOUT)
+                if fetched is not None:
+                    _overlay_cache.update(at=clock, rows=fetched)
+                    rows = fetched
+                else:
+                    _overlay_cache["failed_at"] = clock
+            finally:
+                _overlay_lock.release()
+        if rows is not None and now is None and clock - float(_overlay_cache["at"]) > OVERLAY_STALE_MAX_SECONDS:
+            rows = None
     if not rows:
         return players_df
     frame = players_df.copy()
@@ -202,4 +224,4 @@ def apply_live_overlay(players_df: Any, *, environ: Mapping[str, Any] | None = N
 
 
 def clear_overlay_cache() -> None:
-    _overlay_cache.update(at=0.0, rows=None)
+    _overlay_cache.update(at=0.0, rows=None, failed_at=-1e9)
