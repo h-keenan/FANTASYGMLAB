@@ -63,6 +63,13 @@ describe("commissioner integrity presentation", () => {
     expect(weeksFlaggedLine({ weeks: { evaluated: 0, flagged: 0, longest_streak: 0, latest_streak: 0 } })).toBe("");
   });
 
+  it("says how many injured weeks were not counted against the manager", () => {
+    const w = { evaluated: 6, flagged: 2, longest_streak: 1, latest_streak: 0 };
+    expect(weeksFlaggedLine({ weeks: { ...w, injury_excused: 0 } })).toBe("2 of 6 weeks flagged");
+    expect(weeksFlaggedLine({ weeks: { ...w, injury_excused: 1 } })).toBe("2 of 6 weeks flagged · 1 injured week not counted");
+    expect(weeksFlaggedLine({ weeks: { ...w, injury_excused: 3 } })).toBe("2 of 6 weeks flagged · 3 injured weeks not counted");
+  });
+
   it("explains every empty-state reason, with an honest fallback", () => {
     expect(integrityReasonMessage("not_enough_weeks")).toContain("three completed");
     expect(integrityReasonMessage("something_new")).toContain("not available");

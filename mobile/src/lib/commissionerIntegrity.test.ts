@@ -152,6 +152,13 @@ test('weeks-flagged caption', () => {
   assert.equal(weeksFlaggedLine({ weeks: { evaluated: 0, flagged: 0, longest_streak: 0, latest_streak: 0 } }), '');
 });
 
+test('weeks-flagged caption says how many injured weeks were not counted', () => {
+  const w = { evaluated: 6, flagged: 2, longest_streak: 1, latest_streak: 0 };
+  assert.equal(weeksFlaggedLine({ weeks: { ...w, injury_excused: 0 } }), '2 of 6 weeks flagged');
+  assert.equal(weeksFlaggedLine({ weeks: { ...w, injury_excused: 1 } }), '2 of 6 weeks flagged · 1 injured week not counted');
+  assert.equal(weeksFlaggedLine({ weeks: { ...w, injury_excused: 3 } }), '2 of 6 weeks flagged · 3 injured weeks not counted');
+});
+
 test('calendarNow reads as a playoff round past the regular season, never 16 of 14', () => {
   const base = { trade_deadline_week: 14, current_week: 16, trade_deadline_passed: true, weeks_to_deadline: null, deadline_phase: 'passed' as const, playoff_week_start: 15, regular_season_weeks: 14, in_season: true };
   assert.deepEqual(calendarNow(base), { value: 'Wk 16', note: 'Playoffs, round 2', regularSeason: false });

@@ -124,9 +124,18 @@ deadline set".
 
 ## Limitations (also returned in `limits`)
 
-- Sleeper does not expose past injuries/inactives. We exclude bye weeks and
-  zero-point players; a late scratch can still look like a mistake. The
-  league-median adjustment and the persistence requirement are the guard.
+- Sleeper does not expose past injuries/inactives, so injuries come from our
+  own weekly record (`_injury_checker` in `league_integrity_data.py`): the
+  official nflverse final reports (regular season, 2021 on; `Out` and
+  `Doubtful`) plus FantasyDesk status snapshots for the current season (IR,
+  PUP, Out, Doubtful; only weeks we captured). A starter ruled out that week
+  is reported in `injury_notes` and not counted; a bench player ruled out
+  could not have been started. `Questionable` never excuses. A week with no
+  record is "injury status unknown" (listed in `injury.unknown_weeks` and in
+  `limits`) and keeps the bye/zero-point handling; a Sunday inactive after the
+  final report, and IR stints before our snapshots began, still look like
+  mistakes. The league-median adjustment and the persistence requirement are
+  the extra guard.
 - The draft-order rule is not published, so the user states it (page
   control, default "Not sure"); it only changes interpretation text and the
   context factor, not the lineup math.
