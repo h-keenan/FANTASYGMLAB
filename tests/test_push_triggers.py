@@ -1585,3 +1585,19 @@ def test_lineup_lock_counts_a_bye_week_starter_as_a_bad_slot():
     )
     assert [i["recommendation_id"] for i in items] == ["lineup_lock:L1:7:slots:2026-10-25"]
     assert "1 empty or invalid" in items[0]["headline"]
+
+
+def test_lineup_lock_counts_a_released_starter_with_no_team_as_a_bad_slot():
+    # A starter who was released (free agent, blank team) cannot score, so he counts toward the empty/invalid-slot reminder.
+    players = pd.DataFrame(
+        [
+            {"player_id": "p3", "name": "Healthy", "team": "KC", "injury_status": ""},
+            {"player_id": "r1", "name": "Released Guy", "team": "", "injury_status": ""},
+        ]
+    )
+    items = push_triggers.lineup_lock_push_items(
+        league_id="L1", league_name="Secret League", league=_league(),
+        my_roster={"players": ["p3", "r1"], "starters": ["p3", "r1"]}, players_df=players, games=_games_frame(), now=_NOW,
+    )
+    assert [i["recommendation_id"] for i in items] == ["lineup_lock:L1:7:slots:2026-10-25"]
+    assert "1 empty or invalid" in items[0]["headline"]
