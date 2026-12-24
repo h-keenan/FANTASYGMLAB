@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useHeaderHeight } from '@react-navigation/elements';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -11,7 +11,18 @@ import InfoMark from '../components/InfoMark';
 import SectionHeading from '../components/SectionHeading';
 import SharedTradesFeed from '../components/SharedTradesFeed';
 import ValuesCredit from '../components/ValuesCredit';
-import { api, type SharedCommunityTrade } from '../lib/api';
+import CommunityTradesFeed from '../components/CommunityTradesFeed';
+import { api, type CommunityTradesResponse, type SharedCommunityTrade } from '../lib/api';
+import {
+  COMMUNITY_EMPTY_SUBTITLE,
+  COMMUNITY_EMPTY_TITLE,
+  COMMUNITY_FEED_INFO,
+  COMMUNITY_FEED_TITLE,
+  COMMUNITY_REACT_FAILED,
+  reactionAction,
+  reactionFailed,
+  toggleReactionInList,
+} from '../lib/communityTrades';
 import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -23,7 +34,8 @@ import { FOOTER_SCROLL } from '../lib/footerScroll';
 type Props = NativeStackScreenProps<RootStackParamList, 'Community'>;
 
 /**
- * Community: the trades other users chose to share. Web has this as its own
+ * Community: the anonymized craziest trades this week (with emoji reactions, same GET /v1/community/trades as web)
+ * above the trades other users chose to share. Web has this as its own
  * nav row; in the app the same feed (the same SharedTradesFeed, the same
  * GET /v1/community/shared-trades) lived only at the bottom of Trade History,
  * four taps deep (UX audit 2026-11-03). This screen is that feed on its own,
@@ -36,6 +48,9 @@ export default function CommunityScreen({ navigation }: Props) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [shared, setShared] = useState<{ available: boolean; trades: SharedCommunityTrade[] } | null>(null);
+  const [feed, setFeed] = useState<CommunityTradesResponse | null>(null);
+  const [reactError, setReactError] = useState(false);
+  const inFlight = useRef<Set<string>>(new Set());
   const [failed, setFailed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -43,8 +58,13 @@ export default function CommunityScreen({ navigation }: Props) {
     if (isRefresh) setRefreshing(true);
     setFailed(false);
     try {
-      const r = await api.getSharedCommunityTrades();
+      // The shared-trades section fails soft (a missing table never blanks the screen); the craziest feed is the page.
+      const [r, crazy] = await Promise.all([
+        api.getSharedCommunityTrades().catch(() => ({ available: false, trades: [] as SharedCommunityTrade[] })),
+        api.getCommunityTrades(),
+      ]);
       setShared({ available: Boolean(r.available), trades: r.trades });
+      setFeed(crazy);
     } catch {
       setFailed(true);
     } finally {
@@ -55,6 +75,32 @@ export default function CommunityScreen({ navigation }: Props) {
   useEffect(() => {
     void load(false);
   }, [load]);
+
+  // Optimistic, and self-inverse: a failed write toggles the same reaction back (same behavior as web).
+  const handleReact = useCallback((outcomeId: string, emoji: string) => {
+    const key = `${outcomeId}:${emoji}`;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    setReactError(false);
+    const item = feed?.trades.find((t) => t.id === outcomeId);
+    if (!item) {
+      inFlight.current.delete(key);
+      return;
+    }
+    const action = reactionAction(item, emoji);
+    setFeed((cur) => (cur ? { ...cur, trades: toggleReactionInList(cur.trades, outcomeId, emoji) } : cur));
+    const revert = () => {
+      setFeed((cur) => (cur ? { ...cur, trades: toggleReactionInList(cur.trades, outcomeId, emoji) } : cur));
+      setReactError(true);
+    };
+    api
+      .reactToCommunityTrade(outcomeId, emoji, action)
+      .then((result) => {
+        if (reactionFailed(result)) revert();
+      })
+      .catch(revert)
+      .finally(() => inFlight.current.delete(key));
+  }, [feed]);
 
   if (!shared && !failed) {
     return <SkeletonPage label="the Community feed" layout="list" topInset={headerHeight} />;
@@ -68,52 +114,58 @@ export default function CommunityScreen({ navigation }: Props) {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} />}
       >
-        <SectionHeading
-          title="Shared trades"
-          info={
-            <InfoMark
-              label="shared trades"
-              lines={['Trades other users chose to share from the Trade Analyzer. Names are never shown, only a display name they picked. You can share your own from a trade verdict, and delete it any time.']}
-            />
-          }
-        />
+        {feed ? (
+          <>
+            <SectionHeading title={COMMUNITY_FEED_TITLE} info={<InfoMark label="craziest trades" lines={[COMMUNITY_FEED_INFO]} />} />
+            {feed.trades.length > 0 ? (
+              <CommunityTradesFeed trades={feed.trades} reactionEmoji={feed.reaction_emoji} onReact={handleReact} />
+            ) : (
+              <EmptyState
+                icon="people-circle-outline"
+                title={COMMUNITY_EMPTY_TITLE}
+                subtitle={COMMUNITY_EMPTY_SUBTITLE}
+                actionLabel={lastLeague ? 'Analyze a trade of your own' : undefined}
+                onPressAction={
+                  lastLeague
+                    ? () => navigation.navigate('Trades', { leagueId: lastLeague.leagueId, leagueName: lastLeague.leagueName, initialTab: 'make' })
+                    : undefined
+                }
+              />
+            )}
+            {reactError ? <AppText style={styles.error}>{COMMUNITY_REACT_FAILED}</AppText> : null}
+          </>
+        ) : null}
         {failed ? (
           <ErrorState compact title="Couldn't load the Community feed" onRetry={() => void load(false)} />
         ) : shared && shared.available ? (
-          <SharedTradesFeed
-            available={shared.available}
-            trades={shared.trades}
-            onDelete={async (id) => {
-              // Remove from the list only once the server confirms, so a failed delete shows an error on the card.
-              try {
-                const result = await api.deleteSharedCommunityTrade(id);
-                if (!result?.ok) return false;
-              } catch {
-                return false;
+          <>
+            <SectionHeading
+              title="Shared trades"
+              info={
+                <InfoMark
+                  label="shared trades"
+                  lines={['Trades other users chose to share from the Trade Analyzer. Names are never shown, only a display name they picked. You can share your own from a trade verdict, and delete it any time.']}
+                />
               }
-              setShared((cur) => (cur ? { ...cur, trades: cur.trades.filter((t) => t.id !== id) } : cur));
-              return true;
-            }}
-            onReport={(id) => void api.reportSharedCommunityTrade(id).catch(() => {})}
-          />
-        ) : (
-          <EmptyState
-            icon="people-circle-outline"
-            title="Community isn't available yet"
-            subtitle="Shared trades will show up here once sharing is switched on."
-            actionLabel={lastLeague ? 'Analyze a trade of your own' : undefined}
-            onPressAction={
-              lastLeague
-                ? () =>
-                    navigation.navigate('Trades', {
-                      leagueId: lastLeague.leagueId,
-                      leagueName: lastLeague.leagueName,
-                      initialTab: 'make',
-                    })
-                : undefined
-            }
-          />
-        )}
+            />
+            <SharedTradesFeed
+              available={shared.available}
+              trades={shared.trades}
+              onDelete={async (id) => {
+                // Remove from the list only once the server confirms, so a failed delete shows an error on the card.
+                try {
+                  const result = await api.deleteSharedCommunityTrade(id);
+                  if (!result?.ok) return false;
+                } catch {
+                  return false;
+                }
+                setShared((cur) => (cur ? { ...cur, trades: cur.trades.filter((t) => t.id !== id) } : cur));
+                return true;
+              }}
+              onReport={(id) => void api.reportSharedCommunityTrade(id).catch(() => {})}
+            />
+          </>
+        ) : null}
         <ValuesCredit />
       </ScrollView>
     </View>

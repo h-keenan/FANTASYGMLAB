@@ -9,6 +9,16 @@ import { useState } from "react";
 import type { CommunityTradeItem } from "@/lib/api";
 import { ExchangeSide } from "@/components/TradeAssetExchange";
 import { VerdictCallout } from "@/components/VerdictCallout";
+import {
+  COMMUNITY_EDGE_LEFT,
+  COMMUNITY_EDGE_RIGHT,
+  COMMUNITY_EMPTY_SUBTITLE,
+  COMMUNITY_EMPTY_TITLE,
+  COMMUNITY_FEED_INFO,
+  COMMUNITY_SIDE_RECEIVED,
+  COMMUNITY_SIDE_SENT,
+  COMMUNITY_TRADE_HEADLINE,
+} from "@/lib/communityTrades";
 import { toCommunityTradeAssets, formatCommunityTradeDate } from "@/lib/communityTradesPresentation";
 import { verdictDetailText, verdictToneColorVar } from "@/lib/tradeHistoryPresentation";
 import { ValuesCredit } from "@/components/ValuesCredit";
@@ -106,7 +116,7 @@ function CommunityTradeCard({
       <div className="flex items-start gap-3">
         <AnonymousTeamPair color={accent} />
         <div className="flex flex-col min-w-0">
-          <h3 style={{ font: "var(--font-card-title)" }}>Team A traded with Team B</h3>
+          <h3 style={{ font: "var(--font-card-title)" }}>{COMMUNITY_TRADE_HEADLINE}</h3>
           {date ? (
             <span className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
               {date}
@@ -121,17 +131,17 @@ function CommunityTradeCard({
           netPct={netPct}
           label={
             <>
-              <span>Team B ahead</span>
-              <span>Team A ahead</span>
+              <span>{COMMUNITY_EDGE_LEFT}</span>
+              <span>{COMMUNITY_EDGE_RIGHT}</span>
             </>
           }
         />
       ) : null}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-1">
-        <ExchangeSide label="Team A sent" dotColor="var(--color-danger)" assets={toCommunityTradeAssets(item.send)} />
+        <ExchangeSide label={COMMUNITY_SIDE_SENT} dotColor="var(--color-text-muted)" assets={toCommunityTradeAssets(item.send)} />
         <ExchangeSide
-          label="Team A received"
+          label={COMMUNITY_SIDE_RECEIVED}
           dotColor="var(--color-success)"
           assets={toCommunityTradeAssets(item.receive)}
         />
@@ -175,11 +185,7 @@ export function CommunityTradesContent({
         <PageTitle
           page="Community"
           info={
-            <p>
-              Craziest trades this week: real confirmed trades from other users&apos; leagues, always shown as &quot;Team A&quot; and &quot;Team B&quot;, never a real
-              team or user name. Flagged here because our own trade-grading system found an unexpectedly good or bad outcome once the trade had a few weeks to
-              play out, the same system behind your own Trade History.
-            </p>
+            <p>{COMMUNITY_FEED_INFO}</p>
           }
         />
         <AccentCard accent="var(--color-information)" compact className="mt-1">
@@ -206,7 +212,7 @@ export function CommunityTradesContent({
       </header>
 
       {trades.length === 0 ? (
-        <EmptyState title="No standout trades yet." subtitle="Check back once more confirmed trades across the app have had a few weeks to play out.">
+        <EmptyState title={COMMUNITY_EMPTY_TITLE} subtitle={COMMUNITY_EMPTY_SUBTITLE}>
           <div className="mt-2">
             <LeagueLinkStep step="trade-analyzer" label="Analyze a trade of your own" pickLabel="Pick a league to analyze a trade" />
           </div>

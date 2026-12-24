@@ -57,6 +57,7 @@ export default function TradeSummaryRow({
   verdict,
   delta,
   date,
+  footer,
   children,
 }: {
   partner: string;
@@ -69,6 +70,8 @@ export default function TradeSummaryRow({
   /** The single value delta number ("+12%"). */
   delta?: { label: string; tone: TradeChipTone } | null;
   date?: string;
+  /** Always visible under the chips, outside the collapsed details (e.g. the Community reaction row). */
+  footer?: React.ReactNode;
   children?: React.ReactNode;
 }) {
   const { colors } = useThemeMode();
@@ -103,6 +106,7 @@ export default function TradeSummaryRow({
           <ToneBadge key={chip.key} label={chip.label} color={toneColor(chip.tone)} />
         ))}
       </View>
+      {footer}
       {children ? (
         <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={open ? 'Hide details' : 'Show details'} onPress={() => setOpen((v) => !v)} style={styles.toggle}>
