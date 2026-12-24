@@ -1,15 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/context/AuthContext";
 import {
   api,
-  type CommunityTradeItem,
   type CommunityTradesResponse,
   type SharedCommunityTradesResponse,
 } from "@/lib/api";
+import { reactionFailed, toggleReactionInList } from "@/lib/communityTrades";
 import { CommunityTradesContent } from "@/components/CommunityTradesContent";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -57,28 +57,23 @@ export default function CommunityPage() {
     };
   }, [authLoading, session, router]);
 
-  // Optimistic — the reaction endpoint itself returns no fresh counts (see
-  // services/mobile_api_service.py's react_to_community_trade), matching
-  // the rest of this app's "update local state, fire the request" pattern
-  // (e.g. TradeHistoryContent's own answer flow). A failed request is rare
-  // enough (own reaction, own token) that this doesn't roll back on error,
-  // same tradeoff the existing scouting watchlist follow/unfollow makes.
+  // Optimistic: the reaction endpoint returns no fresh counts (see services/mobile_api_service.py's
+  // react_to_community_trade). toggleReaction is its own inverse, so a failed request toggles it back
+  // (same behavior as the app's CommunityScreen); a duplicate tap while one is in flight is ignored.
+  const inFlight = useRef<Set<string>>(new Set());
   const handleReact = useCallback((outcomeId: string, emoji: string, active: boolean) => {
-    setData((current) => {
-      if (!current) return current;
-      const trades: CommunityTradeItem[] = current.trades.map((item) => {
-        if (item.id !== outcomeId) return item;
-        const nextCount = Math.max(0, (item.reactions[emoji] ?? 0) + (active ? -1 : 1));
-        const nextReactions = { ...item.reactions, [emoji]: nextCount };
-        if (nextCount === 0) delete nextReactions[emoji];
-        const nextMine = active ? item.my_reactions.filter((e) => e !== emoji) : [...item.my_reactions, emoji];
-        return { ...item, reactions: nextReactions, my_reactions: nextMine };
-      });
-      return { ...current, trades };
-    });
-    api.reactToCommunityTrade(outcomeId, emoji, active ? "remove" : "add").catch(() => {
-      // Fail soft — see comment above.
-    });
+    const key = `${outcomeId}:${emoji}`;
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
+    const flip = () => setData((current) => (current ? { ...current, trades: toggleReactionInList(current.trades, outcomeId, emoji) } : current));
+    flip();
+    api
+      .reactToCommunityTrade(outcomeId, emoji, active ? "remove" : "add")
+      .then((result) => {
+        if (reactionFailed(result)) flip();
+      })
+      .catch(flip)
+      .finally(() => inFlight.current.delete(key));
   }, []);
 
   const handleDeleteShared = useCallback(async (id: string) => {

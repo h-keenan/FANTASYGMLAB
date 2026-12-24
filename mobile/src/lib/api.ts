@@ -4,7 +4,7 @@ import { reportRequestOutcome } from './connectivity';
 import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfileResponse } from './prospectProfile';
 import type { DraftSignalRow } from './draftSignals';
 import type { PlayoffBracket } from './playoffBracket';
-import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from './apiDefaults';
+import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from './apiDefaults';
 import type { SimNotificationsResponse } from './simNotifications';
 import { AppState } from 'react-native';
 import type { VerdictAssumptions, VerdictFeedbackReason } from './verdictTrust';
@@ -2095,6 +2095,37 @@ export interface TradeCounterAction {
   player_id: string;
   asset_type: string;
   label: string;
+}
+
+/** GET /v1/community/trades: the anonymized "craziest trades this week" feed (same shape as web-next's CommunityTradesResponse). Never carries a user or league id. */
+export interface CommunityTradeAsset {
+  name: string;
+  position: string;
+  player_id?: string;
+  value_score?: number | null;
+}
+
+export interface CommunityTradeItem {
+  id: string;
+  send: CommunityTradeAsset[];
+  receive: CommunityTradeAsset[];
+  verdict: 'worked_out' | 'didnt_pan_out';
+  verdict_label: string;
+  confidence: 'high';
+  production: { net_points_ppr: number; avg_net_per_week: number; weeks_counted: number } | null;
+  value: { sent_delta_pct: number; received_delta_pct: number; net_delta_pct: number } | null;
+  occurred_at: string | null;
+  /** Emoji -> count. Only emoji present in reaction_emoji ever appear here. */
+  reactions: Record<string, number>;
+  /** Which of reaction_emoji the signed-in viewer has reacted with. */
+  my_reactions: string[];
+}
+
+export interface CommunityTradesResponse {
+  ok: boolean;
+  trades: CommunityTradeItem[];
+  /** The fixed reaction set to render as tappable buttons. */
+  reaction_emoji: string[];
 }
 
 /** Opt-in shared trade (GET /v1/community/shared-trades). No user id. */
@@ -5355,6 +5386,10 @@ export const api = {
       },
     ),
   getPendingTradeOutcomes: () => authorizedFetch<PendingTradeOutcomesResponse>('/v1/trade-outcomes/pending'),
+  getCommunityTrades: () =>
+    authorizedFetch<CommunityTradesResponse>('/v1/community/trades').then((r) => normalizeCommunityTrades(r) as unknown as CommunityTradesResponse),
+  reactToCommunityTrade: (outcomeId: string, emoji: string, action: 'add' | 'remove') =>
+    authorizedPost<{ ok: boolean; reason: string }>(`/v1/community/trades/${encodeURIComponent(outcomeId)}/react`, { emoji, action }),
   getSharedCommunityTrades: (limit = 30) =>
     authorizedFetch<SharedCommunityTradesResponse>(`/v1/community/shared-trades?limit=${limit}`).then(normalizeSharedCommunityTrades),
   shareCommunityTrade: (body: {
