@@ -1323,6 +1323,7 @@ def lineup_lock_push_items(
             continue
         team = _safe_text(row.get("team"))
         if not team:
+            bad_slots += 1  # a released starter (no NFL team) scores zero
             continue
         game = nfl_schedule.team_matchup_for_week(team, week, season, games=games)
         # team_matchup_for_week returns an explicit bye row (``bye`` True, no kickoff), never None, for a bye week; None
