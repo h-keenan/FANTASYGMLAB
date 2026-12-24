@@ -75,7 +75,7 @@ export default function ProspectListControls({
           </PressableScale>
         </View>
       ) : (
-        <PressableScale style={styles.explainerToggle} onPress={() => setExplainerOpen(true)} accessibilityRole="button">
+        <PressableScale style={styles.explainerToggle} hitSlop={{ top: 6, bottom: 6 }} onPress={() => setExplainerOpen(true)} accessibilityRole="button">
           <Icon name="info" size="sm" color={colors.accent} />
           <AppText style={styles.explainerToggleText}>What is the projected score?</AppText>
         </PressableScale>

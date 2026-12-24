@@ -166,10 +166,7 @@ export default function TradePickerSheet<T = unknown>({
           {!single && chosen.length > 0 ? (
             <View style={styles.chips} accessibilityLabel="Selected">
               {chosen.map((item) => (
-                <Pressable key={item.key} style={styles.chip} onPress={() => dispatch({ type: 'remove', key: item.key })} accessibilityRole="button" accessibilityLabel={`Remove ${item.label}`}>
-                  {item.kind === 'player' ? <PlayerName name={item.label} style={styles.chipText} /> : <AppText style={styles.chipText}>{item.label}</AppText>}
-                  <Icon name="close" size="sm" color={colors.textTertiary} />
-                </Pressable>
+                <SelectedChip key={item.key} item={item} onRemove={() => dispatch({ type: 'remove', key: item.key })} styles={styles} color={colors.textTertiary} />
               ))}
             </View>
           ) : null}
@@ -353,6 +350,23 @@ function sideDotColor(colors: ThemeColors, tone: 'danger' | 'success' | 'neutral
   return tone === 'danger' ? colors.textTertiary : tone === 'success' ? colors.successBright : colors.accent;
 }
 
+/**
+ * One picked asset as a pill: the name shrinks (J. Surname, never an ellipsis) and the remove X is always on screen and its
+ * own 44pt target. Tapping the pill body does nothing; only the X removes. Twin of the web `.tps-chip`.
+ */
+function SelectedChip({ item, onRemove, styles, color }: { item: SheetItem; onRemove: () => void; styles: ReturnType<typeof createStyles>; color: string }) {
+  return (
+    <View style={styles.chip}>
+      <View style={styles.chipName}>
+        {item.kind === 'player' ? <PlayerName name={item.label} short style={styles.chipText} /> : <AppText style={styles.chipText}>{item.label}</AppText>}
+      </View>
+      <Pressable onPress={onRemove} hitSlop={{ top: 4, bottom: 4 }} accessibilityRole="button" accessibilityLabel={`Remove ${item.label}`} style={styles.chipRemove}>
+        <Icon name="close" size="sm" color={color} />
+      </Pressable>
+    </View>
+  );
+}
+
 function FilterChip({ label, on, onPress, styles, colors }: { label: string; on: boolean; onPress: () => void; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
   return (
     <Pressable
@@ -420,10 +434,7 @@ export function TradeSideSummary({
       {items.length ? (
         <View style={styles.sideChips}>
           {items.map((item) => (
-            <Pressable key={item.key} style={styles.chip} onPress={() => onRemove(item.key)} accessibilityRole="button" accessibilityLabel={`Remove ${item.label}`}>
-              {item.kind === 'player' ? <PlayerName name={item.label} style={styles.chipText} /> : <AppText style={styles.chipText}>{item.label}</AppText>}
-              <Icon name="close" size="sm" color={colors.textTertiary} />
-            </Pressable>
+            <SelectedChip key={item.key} item={item} onRemove={() => onRemove(item.key)} styles={styles} color={colors.textTertiary} />
           ))}
         </View>
       ) : null}
@@ -456,12 +467,14 @@ function createStyles(colors: ThemeColors) {
       gap: 6,
       maxWidth: '100%',
       minHeight: 36,
-      paddingHorizontal: spacing.md,
+      paddingLeft: spacing.md,
       borderRadius: radii.pill,
       backgroundColor: colors.accentMuted,
       borderWidth: 1,
       borderColor: colors.accent,
     },
+    chipName: { flexShrink: 1, minWidth: 0 },
+    chipRemove: { width: 44, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
     chipText: { flexShrink: 1, fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     controls: { paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.sm },
     searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

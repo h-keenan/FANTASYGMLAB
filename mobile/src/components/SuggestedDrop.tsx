@@ -192,6 +192,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
               <PressableScale
                 key={alt.player_id}
                 style={styles.altChip}
+                hitSlop={{ top: 4, bottom: 4 }}
                 onPress={() => setSelectedId(alt.player_id === drop.player_id ? null : alt.player_id)}
                 accessibilityRole="button"
                 accessibilityLabel={`Cut ${alt.name} instead`}
@@ -232,6 +233,7 @@ function CompactSuggestedDrop({ suggestion }: { suggestion: DropSuggestion }) {
     <View testID="suggested-drop-compact" style={styles.compactWrap}>
       <PressableScale
         style={styles.compactRow}
+        hitSlop={{ top: 4, bottom: 4 }}
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
@@ -277,6 +279,7 @@ export function SharedDropNote({ drop, count }: { drop: DropPlayer; count: numbe
     <View testID="shared-drop-note" style={{ gap: spacing.xs }}>
       <PressableScale
         style={styles.compactRow}
+        hitSlop={{ top: 4, bottom: 4 }}
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}

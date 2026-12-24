@@ -63,6 +63,7 @@ export default function SegmentedControl<T extends string>({
               key={option.key}
               style={[styles.segment, selected && !inner && styles.segmentSelected]}
               onPress={() => onChange(option.key)}
+              hitSlop={{ top: 2, bottom: 2 }}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               accessibilityLabel={option.label}

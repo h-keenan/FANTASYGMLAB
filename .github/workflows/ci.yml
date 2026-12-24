@@ -135,6 +135,10 @@ jobs:
           node --test scripts/check_first_league_guide.test.mjs
       - name: App icon-only pressables carry an accessibilityLabel
         run: node scripts/check_app_a11y_labels.mjs
+      - name: Tap targets are 44px (warn mode ratchet, the baseline only shrinks)
+        run: |
+          node --test scripts/check_tap_targets.test.mjs
+          node scripts/check_tap_targets.mjs
       - name: One type ramp (no arbitrary text sizes; web and app ramps identical)
         run: node scripts/check_type_scale.mjs
       - name: Design tokens (token drift fails; off-scale spacing/radius/motion literals only WARN, baseline printed)

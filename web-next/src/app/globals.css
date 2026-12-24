@@ -5138,11 +5138,25 @@ main > header:has(> h1.sr-only:only-child) {
   border: var(--border-width-default) solid var(--color-accent);
   color: var(--color-text-primary);
 }
+.tps-chip-name {
+  /* The name gives way first (J. Surname, never an ellipsis) so the remove X stays on screen. */
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
+}
 .tps-chip > button {
+  position: relative;
+  flex: none;
   min-width: var(--touch-target-min);
   min-height: 2.25rem;
   font-size: var(--text-body-lg);
   color: var(--color-text-muted);
+}
+.tps-chip > button::after {
+  /* 36px chip, 44px target: the extra 4px above and below is hit area only. */
+  content: "";
+  position: absolute;
+  inset: -4px 0;
 }
 .tps-controls {
   position: relative;

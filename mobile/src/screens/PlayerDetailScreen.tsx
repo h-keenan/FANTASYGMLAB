@@ -1332,6 +1332,7 @@ export default function PlayerDetailScreen({ route, navigation }: Props) {
           {watching ? (
             <PressableScale
               style={[styles.untouchableButton, untouchable && styles.untouchableButtonActive]}
+              hitSlop={5}
               onPress={toggleUntouchable}
               disabled={untouchableBusy}
               accessibilityLabel={untouchable ? 'Remove untouchable flag' : 'Mark untouchable'}

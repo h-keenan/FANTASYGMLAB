@@ -9,7 +9,7 @@ Ground rules for every pattern here:
 
 - Keep the liquid-glass look: existing tokens only (`--color-*`, `--radius-*`, `--space-*`), the
   cyan accent, gold highlight, `glass-surface` style cards. Nothing here introduces a new colour.
-- 44px minimum tap target (padding or an expanded hit area, never a bigger visual).
+- 44px minimum tap target (padding or an expanded hit area, never a bigger visual). The WHOLE row / pill is the target, never a tiny inner control alone; a removable pill (Trade picker chips) is a non-tappable body plus its own 44 X, and its name shrinks to "J. Surname" before the X ever leaves the screen. `scripts/check_tap_targets.mjs` (ratchet, baseline `scripts/tap_targets_baseline.json`) flags fixed sizes under 44 on a Pressable (app) or button / link (web); grow the hit area (`hitSlop`, expanded `::after`) or add `tap-ok: reason`.
 - `prefers-reduced-motion` is honoured (web CSS media query; mobile has no decorative motion).
 - Web and app ship together. Where a prop differs on mobile the difference is listed.
 - Screenshots below are 390px wide, dark theme. "Before" is `origin/main`, "after" is this branch.

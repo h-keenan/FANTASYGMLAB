@@ -240,7 +240,7 @@ export default function PlayerCard({
             onOpenDetail();
           }}
           style={styles.detailButton}
-          hitSlop={8}
+          hitSlop={11}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
         >
