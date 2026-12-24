@@ -312,6 +312,8 @@ export interface MeResponse {
     entitlement: "free" | "premium";
     sleeper_username: string;
     profile_status: string;
+    /** Where a paid plan is billed ("stripe" | "store" | "none" | "unknown"); see lib/billingSource.ts. */
+    billing_source?: string;
     league_cap: number;
     /** ISO end of an in-progress free trial, "" when not trialing. */
     trial_ends_at?: string;

@@ -17645,3 +17645,53 @@ def test_external_value_error_returns_generic_422(monkeypatch):
         )
     assert response.status_code == 422
     assert "secret internal detail" not in response.text
+
+
+@pytest.mark.parametrize(
+    "row,expected",
+    [
+        ({"stripe_subscription_id": "sub_1", "stripe_subscription_status": "active"}, "stripe"),
+        ({"stripe_subscription_id": "sub_1", "stripe_subscription_status": "trialing"}, "stripe"),
+        ({"revenuecat_app_user_id": "rc_1"}, "store"),
+        ({"stripe_subscription_id": "sub_1", "stripe_subscription_status": "canceled", "revenuecat_app_user_id": "rc_1"}, "store"),
+        ({"stripe_subscription_id": "sub_1", "stripe_subscription_status": "active", "revenuecat_app_user_id": "rc_1"}, "unknown"),
+        ({}, "unknown"),
+        (None, "unknown"),
+    ],
+)
+def test_billing_source_from_row(row, expected):
+    from services import mobile_api_service
+
+    assert mobile_api_service._billing_source_from_row(row) == expected
+
+
+def _me_with_billing(monkeypatch, entitlement, billing_row, billing_ok=True):
+    from services import mobile_api_service
+
+    client = _client(monkeypatch)
+    monkeypatch.setattr(mobile_api_service, "_fetch_trial_profile", lambda user: (billing_row, billing_ok))
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+    profile_response = Mock(status_code=200)
+    profile_response.json.return_value = [{"entitlement": entitlement}]
+    with patch_http("get", side_effect=[auth_user_response, profile_response]):
+        response = client.get("/v1/me", headers={"Authorization": "Bearer good-token"})
+    assert response.status_code == 200
+    return response.json()["user"]
+
+
+def test_me_reports_stripe_billing_source(monkeypatch):
+    user = _me_with_billing(monkeypatch, "premium", {"stripe_subscription_id": "sub_1", "stripe_subscription_status": "active"})
+    assert user["billing_source"] == "stripe"
+
+
+def test_me_reports_store_billing_source(monkeypatch):
+    assert _me_with_billing(monkeypatch, "premium", {"revenuecat_app_user_id": "rc_1"})["billing_source"] == "store"
+
+
+def test_me_billing_source_none_for_free(monkeypatch):
+    assert _me_with_billing(monkeypatch, "free", {"revenuecat_app_user_id": "rc_1"})["billing_source"] == "none"
+
+
+def test_me_billing_source_unknown_when_unreadable(monkeypatch):
+    assert _me_with_billing(monkeypatch, "premium", {}, billing_ok=False)["billing_source"] == "unknown"

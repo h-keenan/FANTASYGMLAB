@@ -23,6 +23,7 @@ import {
   type ExperienceLevel,
 } from "@/lib/experienceCopy";
 import { trialEndLabel } from "@/lib/trialCopy";
+import { APPLE_SUBSCRIPTIONS_URL, BILLING_COPY, GOOGLE_SUBSCRIPTIONS_URL, manageBilling } from "@/lib/billingSource";
 import { Button, ButtonLink } from "@/components/Button";
 import { OnboardingCarousel } from "@/components/OnboardingCarousel";
 import { trackOnboarding } from "@/lib/onboardingAnalytics";
@@ -359,15 +360,18 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
 function PlanRow({
   plan,
   trialEndsAt,
+  billingSource,
   onOpenBillingPortal,
 }: {
   plan: Plan;
   trialEndsAt?: string;
+  billingSource?: string;
   onOpenBillingPortal: () => Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const trial = trialEndLabel(trialEndsAt);
+  const manage = manageBilling(billingSource, "web");
   return (
     <div>
       <SettingsRow
@@ -377,7 +381,16 @@ function PlanRow({
         value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}
         copy={plan === "unknown" ? "We could not confirm your plan. Nothing has changed." : undefined}
       >
-        {plan === "pro" ? (
+        {plan === "pro" && manage.action === "store_settings" ? (
+          <div className="flex flex-wrap gap-2">
+            <ButtonLink href={APPLE_SUBSCRIPTIONS_URL} variant="premium" size="sm" target="_blank" rel="noopener noreferrer">
+              {BILLING_COPY.openAppStore}
+            </ButtonLink>
+            <ButtonLink href={GOOGLE_SUBSCRIPTIONS_URL} variant="premium" size="sm" target="_blank" rel="noopener noreferrer">
+              {BILLING_COPY.openGooglePlay}
+            </ButtonLink>
+          </div>
+        ) : plan === "pro" ? (
           <Button
             variant="premium"
             size="sm"
@@ -387,11 +400,11 @@ function PlanRow({
               setBusy(true);
               setError(null);
               onOpenBillingPortal()
-                .catch((err) => setError(err instanceof Error ? err.message : "Could not open the billing portal."))
+                .catch((err) => setError(err instanceof Error ? err.message : BILLING_COPY.portalError))
                 .finally(() => setBusy(false));
             }}
           >
-            {busy ? "Opening…" : "Manage Billing"}
+            {busy ? "Opening…" : manage.label}
           </Button>
         ) : plan === "free" ? (
           <ButtonLink href="/premium" variant="premium" size="sm">
@@ -399,6 +412,11 @@ function PlanRow({
           </ButtonLink>
         ) : null}
       </SettingsRow>
+      {plan === "pro" && manage.note ? (
+        <p className="text-xs px-4 pb-3" style={{ color: "var(--color-text-secondary)" }}>
+          {manage.note}
+        </p>
+      ) : null}
       {trial && plan === "pro" ? (
         <p className="text-xs font-bold px-4 pb-3" style={{ color: "var(--color-premium)" }}>
           {trial}
@@ -640,7 +658,7 @@ export function AccountContent({
             <SettingsRow key="sleeper" icon="user" label="Sleeper username" value={sleeperUsername ? undefined : "Not linked"}>
               <SleeperUsernameRelink current={sleeperUsername} onLinked={setLinkedUsername} />
             </SettingsRow>,
-            <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} onOpenBillingPortal={onOpenBillingPortal} />,
+            <PlanRow key="plan" plan={planOf(user)} trialEndsAt={user.trial_ends_at} billingSource={user.billing_source} onOpenBillingPortal={onOpenBillingPortal} />,
           ]}
         </RowList>
       </SettingsGroup>

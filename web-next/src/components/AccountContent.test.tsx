@@ -94,6 +94,23 @@ describe("AccountContent", () => {
     expect(onOpenBillingPortal).toHaveBeenCalledTimes(1);
   });
 
+  it("store subscribers get store links and an explanation, not the Stripe portal", () => {
+    const onOpenBillingPortal = vi.fn().mockResolvedValue(undefined);
+    renderContent({ user: user({ entitlement: "premium", billing_source: "store" }), onOpenBillingPortal });
+
+    expect(screen.queryByRole("button", { name: "Manage Billing" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "App Store" })).toHaveAttribute("href", "https://apps.apple.com/account/subscriptions");
+    expect(screen.getByRole("link", { name: "Google Play" })).toHaveAttribute("href", "https://play.google.com/store/account/subscriptions");
+    expect(screen.getByText(/billed by the App Store or Google Play/)).toBeInTheDocument();
+    expect(onOpenBillingPortal).not.toHaveBeenCalled();
+  });
+
+  it("unknown billing source keeps Manage Billing and adds a one-line note", () => {
+    renderContent({ user: user({ entitlement: "premium", billing_source: "unknown" }) });
+    expect(screen.getByRole("button", { name: "Manage Billing" })).toBeInTheDocument();
+    expect(screen.getByText(/could not tell where you subscribed/)).toBeInTheDocument();
+  });
+
   it("offers density, theme and college football settings like the app", () => {
     renderContent({});
     expect(screen.getByRole("radiogroup", { name: "Density" })).toBeInTheDocument();
