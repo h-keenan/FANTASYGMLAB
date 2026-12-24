@@ -30,7 +30,7 @@ export function TodayHealthModule({ snapshot }: { snapshot: TeamSnapshot | null 
           {keyInjuries ? <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{keyInjuries}</p> : null}
           {players.length > 0 ? (
             <>
-              <p className="m-0 text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "0.04em" }}>
+              <p className="m-0 text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
                 {TEAM_HEALTH_COPY.drivingFlag}
               </p>
               {players.map((p, i) => {
