@@ -1518,3 +1518,37 @@ def test_steal_alert_respects_the_waiver_toggle_title_and_cap_order():
     assert push_triggers.push_item_allowed({"u1": {"waiver_reminder": True}}, user_id="u1", category="waiver_steal")
     # Not time-critical: it never takes the last reserved weekly slot.
     assert push_triggers.apply_weekly_cap([{"category": "waiver_steal"}], sent_this_week=3, cap=4) == []
+
+
+def _injury_items(**row):
+    players_df = pd.DataFrame([{"player_id": "p1", "name": "B. Irving", **row}])
+    return push_triggers.injury_status_push_items(
+        league_id="l1", league_name="L", roster_player_ids={"p1"}, players_df=players_df
+    )
+
+
+def test_injury_push_physical_reason_keeps_injury_title():
+    (item,) = _injury_items(injury_status="Doubtful", injury_body_part="Knee")
+    assert item["headline"] == "B. Irving is now Doubtful (knee)"
+    assert item["recommendation_id"] == "injury:p1:doubtful"
+    title, body, _ = push_triggers.build_batched_message([item])
+    assert title == "Injury Update"
+    assert body == "B. Irving is now Doubtful (knee)"
+
+
+def test_injury_push_non_physical_reason_says_why_and_retitles_but_still_sends():
+    (item,) = _injury_items(injury_status="Doubtful", injury_body_part="Personal")
+    assert item["headline"] == "B. Irving is now Doubtful (personal)"
+    assert item["recommendation_id"] == "injury:p1:doubtful"
+    title, body, _ = push_triggers.build_batched_message([item])
+    assert title == "Availability Update"
+    assert body == "B. Irving is now Doubtful (personal)"
+
+
+def test_injury_push_blank_body_part_is_unchanged():
+    (item,) = _injury_items(injury_status="Doubtful", injury_body_part="")
+    assert item["headline"] == "B. Irving is now Doubtful"
+    assert "title" not in item
+    assert push_triggers.build_batched_message([item])[0] == "Injury Update"
+    (item,) = _injury_items(injury_status="Out", injury_body_part="Undisclosed")
+    assert item["headline"] == "B. Irving is now Out"
