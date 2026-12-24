@@ -120,3 +120,16 @@ def test_apex_trade_analyzer_path_forwards_to_the_app_instead_of_404():
     assert "noindex" in page
     index = (LANDING / "index.html").read_text(encoding="utf-8")
     assert "app.fantasygmlab.com/trade-analyzer?utm_source=static_landing" in index
+
+
+def test_static_landing_forwards_incoming_campaign_params_to_cta_links():
+    html = (LANDING / "index.html").read_text(encoding="utf-8")
+    for key in ("utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"):
+        assert f'"{key}"' in html
+    for click_id in ("gclid", "fbclid", "ttclid", "msclkid", "rdt_cid", "gbraid", "wbraid"):
+        assert f'"{click_id}"' in html
+    # static_landing stays only as the fallback source for CTA links; the forwarder never writes it.
+    assert "hasSource" in html
+    assert 'set("utm_source", "static_landing")' not in html
+    # DNT still gates the beacon.
+    assert 'navigator.doNotTrack === "1"' in html

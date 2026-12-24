@@ -90,6 +90,30 @@
     </footer>
   </main>
   <script>
+  /* Campaign carry-through: forward the visitor's own utm_* and ad click ids onto the app links so the app stores the
+     real campaign as first touch. utm_source=static_landing is only used when the visitor arrived with no utm_source.
+     Runs regardless of Do Not Track: it only copies parameters already in the visitor's URL onto links they click. */
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      var UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+      var CLICK = ["gclid", "fbclid", "ttclid", "msclkid", "rdt_cid", "gbraid", "wbraid"];
+      var hasSource = !!q.get("utm_source");
+      var links = document.querySelectorAll('a[href^="https://app.fantasygmlab.com/"]');
+      for (var i = 0; i < links.length; i++) {
+        var u = new URL(links[i].getAttribute("href"));
+        if (!u.searchParams.get("utm_source")) continue;
+        if (hasSource) UTM.forEach(function (k) { u.searchParams.delete(k); });
+        UTM.concat(CLICK).forEach(function (k) {
+          var v = (q.get(k) || "").slice(0, 200);
+          if (v) u.searchParams.set(k, v);
+        });
+        links[i].setAttribute("href", u.toString());
+      }
+    } catch (e) {}
+  })();
+  </script>
+  <script>
   /* First-party landing beacon (no third-party pixels, honours Do Not Track):
      one landing_viewed on load and a CTA click event, relayed by the app's
      /api/lp route to the first-party analytics API. Only sanitized utm_*,

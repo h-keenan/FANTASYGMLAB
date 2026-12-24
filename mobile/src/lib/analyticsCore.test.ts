@@ -210,3 +210,11 @@ test('sanitizeProps keeps the league-import provider (and reason) but still drop
   const clean = sanitizeProps({ provider: 'espn', reason: 'private_league', username: 'someone', league_name: 'x' });
   assert.deepEqual(clean, { provider: 'espn', reason: 'private_league' });
 });
+
+test('sim week prop survives sanitizeProps', () => {
+  assert.deepEqual(sanitizeProps({ feature: 'sim_game', action: 'week_advanced', week: 3 }), {
+    feature: 'sim_game',
+    action: 'week_advanced',
+    week: 3,
+  });
+});
