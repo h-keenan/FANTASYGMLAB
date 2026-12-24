@@ -415,3 +415,63 @@ def build_injury_record(
     if snapshot_block is not None:
         record["current_season_snapshots"] = snapshot_block
     return record
+
+
+# --- Injury-affected weeks, for usage trends (modules/usage_trends.py) --------------------------------------------
+# One question: in which weeks of a season was this player's usage likely shaped by injury, and for which weeks do we
+# actually know? A week counts when the official report or our own snapshot lists him Out / Doubtful / IR / PUP,
+# or when he practiced limited / did not practice with a real injury listed. A week we
+# hold no report or snapshot for is UNKNOWN (never "healthy" and never "injured"), so callers keep the old behavior there.
+AFFECTED_STATUSES = {"out": "Out", "doubtful": "Doubtful"}
+AFFECTED_PRACTICE = ("did not participate", "limited participation")
+_MISSED_LABELS = {"Out", "Doubtful", "IR", "PUP"}
+
+
+def affected_weeks(
+    sleeper_id: Any,
+    gsis_id: Any,
+    season: int,
+    *,
+    root: Path | None = None,
+) -> dict[str, Any] | None:
+    """``{"weeks": {week: label}, "missed_weeks": [..], "known_weeks": [..], "sources": [..]}`` for one season,
+    or ``None`` when we hold neither an official report file nor snapshots for it (coverage unknown)."""
+
+    base = root or Path(__file__).resolve().parents[1]
+    pid, gsis = _text(sleeper_id), _text(gsis_id)
+    index = load_season(base, season)
+    snaps = load_snapshots(base, season)
+    known: set[int] = set()
+    sources: list[str] = []
+    if index is not None:
+        sources.append("nflverse")
+        for weeks in index.team_weeks.values():
+            known |= weeks
+    if snaps is not None and snaps.covered_weeks:
+        sources.append("snapshots")
+        known |= snaps.covered_weeks
+    if not known:
+        return None
+    labels: dict[int, str] = {}
+    missed: set[int] = set()
+    for row in (index.player_rows(pid, gsis) if index is not None else ()):
+        week = _week(row)
+        if week is None:
+            continue
+        status = _text(row.get("report_status")).lower()
+        practice = _text(row.get("practice_status")).lower()
+        label = AFFECTED_STATUSES.get(status)
+        if label is None and any(practice.startswith(p) for p in AFFECTED_PRACTICE) and _injury_label(row):
+            label = "Limited"
+        if label:
+            labels[week] = label
+            if label in _MISSED_LABELS:
+                missed.add(week)
+    if snaps is not None:
+        for week, row in snaps.player_weeks(pid).items():
+            label = _snapshot_status(row)
+            if label:
+                labels.setdefault(week, label)
+                if label in _MISSED_LABELS:
+                    missed.add(week)
+    return {"weeks": labels, "missed_weeks": sorted(missed), "known_weeks": sorted(known), "sources": sources}

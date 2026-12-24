@@ -673,8 +673,15 @@ def compute_recency_features(
     *,
     status: str = "",
     injury_status: str = "",
+    injury_weeks: Dict[int, str] | None = None,
 ) -> Dict[str, Any]:
     """Build capped recency trend features from retained weekly observations.
+
+    ``injury_weeks`` ({week: reason}, from ``usage_trends.injury_affected_weeks_for``)
+    names games shaped by injury (listed Out/Doubtful/limited, a return game, a
+    game he left early). Those games never enter the window or the baseline, so
+    an injury-shortened stretch is not read as a falling role. ``None`` (no
+    injury record for the week) keeps every game, as before.
 
     Selected formulation: weighted last-4 usable games vs earlier-season baseline.
     Major injury → fail-neutral (risk owns availability). Missing weeks (bye/DNP)
@@ -689,12 +696,18 @@ def compute_recency_features(
         "recency_confidence": 0.0,
         "recency_formulation": RECENCY_FORMULATION,
     }
+    injury_excluded = False
     injury_key = injury_level(status, injury_status)
     if injury_key in {"major"}:
         empty["recency_formulation"] = "fail_neutral_injury"
         return empty
 
     usable = [row for row in (weekly or []) if week_observation_usable(row)]
+    if injury_weeks:
+        healthy = [row for row in usable if int(row.get("week") or 0) not in injury_weeks]
+        if len(healthy) != len(usable):
+            injury_excluded = True
+            usable = healthy
     usable = sorted(usable, key=lambda row: int(row.get("week") or 0))
     sample_n = len(usable)
     empty["recency_sample_n"] = int(sample_n)
@@ -728,8 +741,22 @@ def compute_recency_features(
         "recency_baseline_rate": float(round(baseline, 4)),
         "recency_trend": float(round(trend, 4)),
         "recency_confidence": float(round(confidence, 4)),
-        "recency_formulation": f"{RECENCY_FORMULATION}:{baseline_source}",
+        "recency_formulation": f"{RECENCY_FORMULATION}:{baseline_source}" + (":injury_games_excluded" if injury_excluded else ""),
     }
+
+
+def _injury_weeks_for(player_id: str, weekly: Sequence[Dict[str, Any]] | None, values: Any) -> Dict[int, str] | None:
+    """Injury-affected played weeks for one player (the usage-trend module owns the rule); None when unknown."""
+
+    if not weekly or not player_id:
+        return None
+    try:
+        from modules import usage_trends
+
+        season = int((values or {}).get("stats_season") or 0) if isinstance(values, dict) else 0
+        return usage_trends.injury_affected_weeks_for(player_id, weekly, season or None) or None
+    except Exception:
+        return None
 
 
 def _recency_float(row: Any, key: str, default: float = 0.0) -> float:
@@ -857,11 +884,13 @@ def attach_recency_features(
         player_id = str(row.get("player_id") or "")
         values = stats_payload.get(player_id) if player_id else None
         weekly = values.get("weekly") if isinstance(values, dict) else None
+        weekly_rows = weekly if isinstance(weekly, list) else None
         features = compute_recency_features(
             str(row.get("position") or ""),
-            weekly if isinstance(weekly, list) else None,
+            weekly_rows,
             status=str(row.get("status") or ""),
             injury_status=str(row.get("injury_status") or ""),
+            injury_weeks=_injury_weeks_for(player_id, weekly_rows, values),
         )
         features["player_id"] = player_id
         records.append(features)

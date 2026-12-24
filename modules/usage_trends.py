@@ -22,6 +22,17 @@ Minimum-sample rules (all constants below, all enforced in code):
 * flags need a season PPR average of ``MIN_RELEVANT_PPG``;
 * a window spanning more NFL weeks than ``MAX_WINDOW_SPAN`` (long absence)
   is reported as stale and never flagged.
+
+Injury-affected games (modules.player_injury_record.affected_weeks) are
+EXCLUDED from every window, so an injury-shortened stretch never reads as a
+role change. A game counts as injury-affected when the player was listed Out /
+Doubtful / IR that week (he played through it or left early), practiced limited
+or not at all with a real injury, returned from a missed game, or played a
+clearly short game (snaps under half his usual) right before a week listed
+Out. A week with no report or snapshot is UNKNOWN: it is kept (old behavior)
+and counted under ``injury.unknown_weeks``. When the games that would have
+produced a ``role_shrinking`` / ``unsustainable`` call are injury-affected, the
+profile carries an ``injury_affected`` note instead.
 """
 
 from __future__ import annotations
@@ -31,6 +42,7 @@ from typing import Any, Mapping, Sequence
 from modules import model_status
 from modules.coerce import float_nan_to_default
 from modules import nflverse_advanced_stats as adv_stats
+from modules import player_injury_record
 from modules import sleeper
 
 SHORT_WINDOW = 4
@@ -89,7 +101,12 @@ FLAG_COPY = {
     "role_shrinking": ("Role shrinking", "negative"),
     "positive_regression": ("Usage up, points down", "positive"),
     "unsustainable": ("Points up, usage down", "negative"),
+    "injury_affected": ("Injury-affected", "neutral"),
 }
+#: A game this far under his usual snap share, right before a week he is listed Out, reads as leaving early.
+EARLY_EXIT_SNAP_RATIO = 0.5
+#: Flag keys that read as a falling role; when injury games explain them, the note replaces them.
+FALLING_ROLE_KEYS = ("role_shrinking", "unsustainable")
 
 
 def _mean(values: Sequence[float]) -> float | None:
@@ -311,10 +328,101 @@ def _flags(position: str, blocks: Mapping[str, Mapping[str, Any]], points: Mappi
     }]
 
 
+def _median(values: Sequence[float]) -> float | None:
+    ordered = sorted(values)
+    if not ordered:
+        return None
+    mid = len(ordered) // 2
+    return ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+
+
+def injury_affected_games(played: Sequence[Mapping[str, Any]], context: Mapping[str, Any] | None) -> dict[int, str]:
+    """``{week: reason}`` for the played games shaped by injury. Empty with no injury context (coverage unknown)."""
+
+    if not context:
+        return {}
+    listed: Mapping[int, str] = context.get("weeks") or {}
+    missed = {int(w) for w in context.get("missed_weeks") or ()}
+    known = {int(w) for w in context.get("known_weeks") or ()}
+    usual = _median([
+        float(r["snap_share"]) for r in played
+        if isinstance(r.get("snap_share"), (int, float)) and int(r["week"]) not in listed and int(r["week"]) in known
+    ])
+    out: dict[int, str] = {}
+    previous = 0
+    for row in played:
+        week = int(row["week"])
+        if week in listed:
+            out[week] = "listed" if listed[week] in {"Out", "Doubtful", "IR", "PUP"} else "limited"
+        elif any(previous < m < week for m in missed):
+            out[week] = "returning"
+        else:
+            snap = row.get("snap_share")
+            next_listed = (week + 1) in missed or (week + 2) in missed
+            if usual and isinstance(snap, (int, float)) and snap < EARLY_EXIT_SNAP_RATIO * usual and next_listed:
+                out[week] = "left early"
+        previous = week
+    return out
+
+
+def injury_context_for(sleeper_id: Any, season: int, advanced: Mapping[str, Any] | None = None) -> dict[str, Any] | None:
+    """Weekly injury records for one player-season (official reports + our snapshots); None when we hold neither."""
+
+    try:
+        return player_injury_record.affected_weeks(sleeper_id, (advanced or {}).get("gsis_id"), int(season))
+    except Exception:
+        return None
+
+
+def injury_affected_weeks_for(
+    sleeper_id: Any,
+    weekly: Sequence[Mapping[str, Any]],
+    season: int | None = None,
+    advanced: Mapping[str, Any] | None = None,
+) -> dict[int, str]:
+    """Injury-affected played weeks for one player-season: the one rule every surface shares (usage flags here,
+    the rankings recency gate through ``rankings.compute_recency_features``). Empty when coverage is unknown."""
+
+    selected = int(season or sleeper.default_player_stats_season())
+    context = injury_context_for(sleeper_id, selected, advanced)
+    return injury_affected_games(_played_rows(weekly), context)
+
+
+def _assess(
+    pos: str,
+    played: Sequence[dict[str, Any]],
+    advanced: Mapping[str, Any],
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], list[dict[str, Any]], dict[str, Any], bool, bool, float]:
+    """Metric blocks, points read and flags for one list of played games (all of them, or the healthy ones)."""
+
+    series = _weekly_values(played, advanced)
+    blocks: dict[str, dict[str, Any]] = {}
+    for key in METRIC_META:
+        if key in RECEIVER_ONLY and pos == "RB":
+            continue
+        block = _metric_block(key, series[key])
+        if block:
+            block["direction"] = _direction(key, block)
+            blocks[key] = block
+    short_stale = _window_stat(series["points"], SHORT_WINDOW)["stale"]
+    points = _points_direction(series["points"])
+    season_ppg = _mean([v for _, v in series["points"] if v is not None]) or 0.0
+    irrelevant = season_ppg < MIN_RELEVANT_PPG
+    can_flag = len(played) >= MIN_GAMES_FOR_FLAGS and not short_stale and not irrelevant
+    flags = _flags(pos, blocks, points) if can_flag else []
+    return blocks, points, flags, series, short_stale, irrelevant, season_ppg
+
+
+def _weeks_text(weeks: Sequence[int]) -> str:
+    ordered = sorted(weeks)
+    return ("week " if len(ordered) == 1 else "weeks ") + ", ".join(str(w) for w in ordered)
+
+
 def build_usage_profile(
     position: str,
     sleeper_weeks: Sequence[Mapping[str, Any]],
     advanced: Mapping[str, Any] | None,
+    injury: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The shared usage profile for one player. Pure function of its inputs.
 
@@ -347,41 +455,74 @@ def build_usage_profile(
     if not played:
         return {**base, "status": "no_data", "games_played": 0}
 
-    series = _weekly_values(played, advanced)
-    blocks: dict[str, dict[str, Any]] = {}
-    for key in METRIC_META:
-        if key in RECEIVER_ONLY and pos == "RB":
-            continue
-        block = _metric_block(key, series[key])
-        if block:
-            block["direction"] = _direction(key, block)
-            blocks[key] = block
-    games = len(played)
-    short_stale = _window_stat(series["points"], SHORT_WINDOW)["stale"]
-    points = _points_direction(series["points"])
-    season_ppg = _mean([v for _, v in series["points"] if v is not None]) or 0.0
+    affected = injury_affected_games(played, injury)
+    healthy = [r for r in played if int(r["week"]) not in affected]
+    all_games = len(played)
+    # Everything the flags and windows read comes from the healthy games; with no injury record that is every game.
+    basis = healthy if affected and healthy else played
+    blocks, points, flags, series, short_stale, irrelevant, _ = _assess(pos, basis, advanced)
+    games = len(basis)
+    season_ppg = _mean([float(sleeper.week_row_fantasy_points_ppr(r)) for r in played]) or 0.0
     irrelevant = season_ppg < MIN_RELEVANT_PPG
+    injury_note = None
+    if affected:
+        recent_weeks = [int(r["week"]) for r in played[-SHORT_WINDOW:]]
+        hit = sorted(w for w in recent_weeks if w in affected)
+        raw_flags = _assess(pos, played, advanced)[2]
+        raw_falling = any(f["key"] in FALLING_ROLE_KEYS for f in raw_flags)
+        kept_falling = any(f["key"] in FALLING_ROLE_KEYS for f in flags)
+        if hit and raw_falling and not kept_falling:
+            flags = [{
+                "key": "injury_affected",
+                "label": FLAG_COPY["injury_affected"][0],
+                "tone": FLAG_COPY["injury_affected"][1],
+                "explanation": (
+                    f"His usage dipped in {_weeks_text(hit)}, but he was dealing with an injury then, so the drop is not read "
+                    "as a role change. Trends here use his healthy games only."
+                ),
+                "evidence_metrics": [],
+            }]
+        injury_note = {
+            "affected_weeks": {str(w): affected[w] for w in sorted(affected)},
+            "excluded_games": len(affected),
+            "healthy_games": len(healthy),
+        }
+    if injury is not None:
+        known = {int(w) for w in injury.get("known_weeks") or ()}
+        injury_note = {
+            **(injury_note or {"affected_weeks": {}, "excluded_games": 0, "healthy_games": all_games}),
+            "unknown_weeks": [int(r["week"]) for r in played if int(r["week"]) not in known],
+            "sources": list(injury.get("sources") or ()),
+        }
     can_flag = games >= MIN_GAMES_FOR_FLAGS and not short_stale and not irrelevant
-    flags = _flags(pos, blocks, points) if can_flag else []
+    has_note = bool(flags) and flags[0]["key"] == "injury_affected"
     if irrelevant and games >= MIN_GAMES_FOR_FLAGS:
         status_note = f"Averaging under {MIN_RELEVANT_PPG:.0f} PPR points a game, so a role trend would be noise."
     elif short_stale:
         status_note = "Recent games are spread across a long absence, so trend flags are held back."
+    elif games < MIN_GAMES_FOR_FLAGS and affected:
+        status_note = (
+            f"Injury-affected games ({len(affected)}) are left out of trends, which leaves {games} healthy games; "
+            f"trend flags need {MIN_GAMES_FOR_FLAGS}."
+        )
     elif games < MIN_GAMES_FOR_FLAGS:
         status_note = f"Trend flags need {MIN_GAMES_FOR_FLAGS} played games; this player has {games}."
     else:
         status_note = None
-    return {
+    result = {
         **base,
-        "status": "ok" if can_flag else ("low_usage" if irrelevant and games >= MIN_GAMES_FOR_FLAGS else "building_sample"),
+        "status": "ok" if (can_flag or has_note) else ("low_usage" if irrelevant and games >= MIN_GAMES_FOR_FLAGS else "building_sample"),
         "season_ppg": season_ppg,
         "status_note": status_note,
-        "games_played": games,
+        "games_played": all_games,
         "metrics": [blocks[k] for k in METRIC_META if k in blocks],
         "points": {k: v for k, v in points.items()} if points.get("direction") != "unknown" else None,
         "flags": flags,
         "headline": flags[0]["explanation"] if flags else None,
     }
+    if injury_note is not None:
+        result["injury"] = injury_note
+    return result
 
 
 def profile_for_player(sleeper_id: Any, position: str, *, season: int | None = None) -> dict[str, Any]:
@@ -390,7 +531,7 @@ def profile_for_player(sleeper_id: Any, position: str, *, season: int | None = N
     selected = int(season or sleeper.default_player_stats_season())
     weeks = sleeper.cached_season_player_weekly(str(sleeper_id or ""), selected)
     advanced = adv_stats.weekly_for_sleeper_id(sleeper_id, selected)
-    profile = build_usage_profile(position, weeks, advanced)
+    profile = build_usage_profile(position, weeks, advanced, injury_context_for(sleeper_id, selected, advanced))
     profile["season"] = selected
     return profile
 
@@ -587,7 +728,8 @@ def explanation_hook(
     if not weekly:
         return {"status": "unavailable", "flag": None}
     selected = int(season or sleeper.default_player_stats_season())
-    profile = build_usage_profile(position, weekly, adv_stats.weekly_for_sleeper_id(player_id, selected))
+    advanced = adv_stats.weekly_for_sleeper_id(player_id, selected)
+    profile = build_usage_profile(position, weekly, advanced, injury_context_for(player_id, selected, advanced))
     flag = profile["flags"][0] if profile["flags"] else None
     return {
         "status": profile["status"],
@@ -613,4 +755,5 @@ def profile_from_season_stats(
     if not weekly:
         return None
     selected = int(season or sleeper.default_player_stats_season())
-    return build_usage_profile(position, weekly, adv_stats.weekly_for_sleeper_id(player_id, selected))
+    advanced = adv_stats.weekly_for_sleeper_id(player_id, selected)
+    return build_usage_profile(position, weekly, advanced, injury_context_for(player_id, selected, advanced))

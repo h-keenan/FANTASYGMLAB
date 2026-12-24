@@ -45,6 +45,22 @@ describe("PlayerUsageBlock", () => {
     expect(await screen.findByTestId("pe-sample-note")).toHaveTextContent(/at least 4 games played in 2026/);
   });
 
+  it("shows the neutral injury-affected note, never a role-shrinking chip", () => {
+    render(
+      <PlayerUsageBlock
+        profile={profile({
+          flags: [{ key: "injury_affected", label: "Injury-affected", tone: "neutral", explanation: "His usage dipped in week 11, but he was dealing with an injury then, so the drop is not read as a role change. Trends here use his healthy games only.", evidence_metrics: [] }],
+        })}
+        position="TE"
+        playerId="p1"
+      />,
+    );
+    expect(screen.getByText("Injury-affected")).toHaveClass("pqv-chip");
+    expect(screen.getByText("Injury-affected")).not.toHaveClass("pqv-chip--warning");
+    expect(screen.queryByText(/role shrinking/i)).toBeNull();
+    expect(screen.getByText(/not read as a role change/)).toBeInTheDocument();
+  });
+
   it("renders the flag explanation, rolling table, data note and nflverse credit", () => {
     render(<PlayerUsageBlock profile={profile()} position="WR" playerId="p1" />);
     expect(screen.getByText("Role expanding")).toBeInTheDocument();
