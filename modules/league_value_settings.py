@@ -30,7 +30,7 @@ from typing import Any, Mapping
 import numpy as np
 import pandas as pd
 
-from modules import derived_cache, player_eligibility, rankings, redis_cache, sleeper, swr_cache, valuation_anchors
+from modules import derived_cache, live_injury, player_eligibility, rankings, redis_cache, sleeper, swr_cache, valuation_anchors
 from modules.player_tiers import assign_player_tiers
 from modules.rankings import current_availability_multiplier
 from modules.coerce import float_or_default_any
@@ -1028,6 +1028,12 @@ def build_valued_players_frame_cached(
         lock_timeout_seconds=_VALUED_PLAYERS_FRAME_LOCK_TIMEOUT_SECONDS,
     )
     returned = valued.copy()
+    # Same fresher status the push sweep uses, so a game-day Out shows on every screen reading this pool. No-op (same object)
+    # unless LIVE_INJURY_TABLE is on and the table is readable; only status/injury_status change.
+    overlaid = live_injury.apply_live_overlay(returned)
+    if overlaid is not returned:
+        # Content now differs from the cached entry: don't claim the cache identity (downstream caches then recompute).
+        return overlaid
     _remember_valued_frame_cache_key(returned, cache_key)
     derived_cache.tag_frame(returned, derived_cache.fingerprint("valued_players_frame", cache_key))
     return returned
