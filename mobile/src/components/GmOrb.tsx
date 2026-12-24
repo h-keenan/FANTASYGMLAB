@@ -1,3 +1,4 @@
+import { newsRouteParams } from '../lib/newsLinks';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -755,6 +756,12 @@ export default function GmOrb() {
       return;
     }
     if (!destination.needsLeague) {
+      // News is account-wide but still keeps the league in context: it opens on My League (or the NFL tab, if picked) for that league.
+      if (destination.route === 'News' && league) {
+        const picked = tabParams?.initialTab === 'nfl' || tabParams?.initialTab === 'league' ? tabParams.initialTab : undefined;
+        navigationRef.dispatch(StackActions.popTo('News', { ...tabParams, ...newsRouteParams(league, picked) }));
+        return;
+      }
       navigationRef.dispatch(StackActions.popTo(destination.route));
       return;
     }

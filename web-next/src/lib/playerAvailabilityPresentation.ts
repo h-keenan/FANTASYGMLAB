@@ -1,4 +1,5 @@
 import type { PlayerAvailability } from "./api";
+import { newsHref } from "./newsLinks";
 
 /** Pure helpers for the quick view's availability + news blocks. Mirrored by
  * mobile/src/lib/playerAvailability.ts (web/app parity). */
@@ -52,8 +53,8 @@ export function newsAgeLabel(publishedTs: number | null, nowMs: number = Date.no
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-export function newsPageHref(playerId: string, name: string): string {
-  return `/news?player=${encodeURIComponent(playerId)}&name=${encodeURIComponent(name)}`;
+export function newsPageHref(playerId: string, name: string, league?: { leagueId?: string | null; leagueName?: string | null }): string {
+  return newsHref({ playerId, playerName: name, leagueId: league?.leagueId, leagueName: league?.leagueName, tab: "nfl" });
 }
 
 /** Full profile opened on its News tab (Quick View "See all news"). */

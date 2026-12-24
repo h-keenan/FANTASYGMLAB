@@ -23,7 +23,7 @@ const TAB_PARSERS: Record<string, (v: string) => unknown> = {
   "gm-plan": (v) => (isGmPlanTab(v) ? v : undefined),
   "draft-center": (v) => (["overview", "picks", "live"].includes(v) ? parseDraftCenterTab(v) : undefined),
   players: (v) => (v === "prospects" ? parsePlayersTab(v) : undefined),
-  news: (v) => (v === "league" ? parseNewsTab(v) : undefined),
+  news: (v) => (v === "league" || v === "nfl" ? parseNewsTab(v) : undefined),
   waivers: (v) => parseWaiverTab(v),
   games: (v) => parseGamesTab(v),
 };
@@ -145,7 +145,7 @@ describe("searchNavDestinations", () => {
     expect(hit.path).toBe("/players/L%201?name=My%20League&tab=prospects");
     expect(labels("draft")).toEqual(expect.arrayContaining(["Draft", "Draft > Picks", "Draft > Live room"]));
     const mine = searchNavDestinations(dests, "my league").find((d) => d.label === "News > My League")!;
-    expect(mine.path).toBe("/news?tab=league&league=L%201&name=My%20League");
+    expect(mine.path).toBe("/news?tab=league&league=L+1&name=My+League");
     expect(searchNavDestinations(dests, "alerts").find((d) => d.label === "Today > Alerts")!.path).toBe("/dashboard/L%201?name=My%20League#alerts");
   });
 

@@ -12,7 +12,7 @@ import { api, type AlertsResponse, type NewsResponse } from "@/lib/api";
 import { useDefaultLeague } from "@/lib/useDefaultLeague";
 import { NewsContent } from "@/components/NewsContent";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
-import { parseNewsTab, type NewsTab } from "@/lib/newsLinks";
+import { newsHref, resolveNewsTab, type NewsTab } from "@/lib/newsLinks";
 import { parseRecapsTab, parseRoundupWeek } from "@/lib/pageTabs";
 import { ErrorState, reloadPage } from "@/components/ErrorState";
 import { LoadingScreen } from "@/components/LoadingScreen";
@@ -44,7 +44,9 @@ export default function NewsPage() {
     if (typeof window === "undefined") return undefined;
     const params = new URLSearchParams(window.location.search);
     const playerId = params.get("player");
-    return playerId ? { playerId, name: params.get("name") || "" } : null;
+    if (!playerId) return null;
+    // `name` is the league's name when a league rides along (the player's is then `playerName`).
+    return { playerId, name: params.get("playerName") || (params.get("league") ? "" : params.get("name") || "") };
   });
   // News has two tabs (2026-11-16 nav consolidation): NFL, and My League (the weekly recap, formerly League Recaps).
   // `?tab=league&league=<id>&name=<n>[&recaps=roundup&week=N]` is what the retired /league-recaps route, push deep
@@ -56,7 +58,7 @@ export default function NewsPage() {
     const params = new URLSearchParams(search);
     const leagueId = params.get("league");
     return {
-      tab: parseNewsTab(params.get("tab")),
+      tab: resolveNewsTab(params.get("tab"), leagueId),
       league: leagueId ? { leagueId, leagueName: params.get("name") || UNNAMED_LEAGUE } : null,
       recapsTab: parseRecapsTab(params.get("recaps")),
       week: parseRoundupWeek(params.get("week")),
@@ -131,8 +133,8 @@ export default function NewsPage() {
     setTab(next);
     // Keep ?tab= in the address bar so a tab is linkable/refreshable without a navigation.
     const url = new URL(window.location.href);
-    if (next === "nfl") url.searchParams.delete("tab");
-    else url.searchParams.set("tab", next);
+    // Always written: inside a league a missing ?tab= means My League, so NFL must say so to survive a refresh.
+    url.searchParams.set("tab", next);
     window.history.replaceState(null, "", url);
   };
 
@@ -143,6 +145,7 @@ export default function NewsPage() {
       alerts={filter ? null : alerts}
       tab={tab}
       onTabChange={changeTab}
+      allNewsHref={newsHref({ leagueId: leagueFromUrl?.leagueId, leagueName: leagueFromUrl?.leagueName })}
       leagueTab={
         // The league is still being looked up (default league): hold the tab body instead of flashing "Pick a league".
         tab === "league" && !recapLeague && defaultLeague === null ? null : (

@@ -32,6 +32,7 @@ import { useLastLeague } from '../lib/useLastLeague';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { PAGE_TOP_GAP, fontWeights, spacing, type ThemeColors, FS } from '../theme';
+import { resolveNewsTab } from '../lib/newsLinks';
 import { NEWS_FILTERS, type NewsFilterKey } from '../lib/newsDigest';
 import { NEWS_COPY, newsEventLabel } from '../lib/newsFeedView';
 import SegmentedControl from '../components/SegmentedControl';
@@ -135,7 +136,7 @@ export default function NewsScreen({ route }: { route?: { params?: NewsParams } 
   const params = route?.params;
   const playerId = params?.playerId;
   const requestedTab = params?.initialTab;
-  const [tab, setTab] = useState<NewsTab>(requestedTab ?? 'nfl');
+  const [tab, setTab] = useState<NewsTab>(resolveNewsTab(requestedTab, playerId ? null : params?.leagueId));
   // Picked from the GM orb, a roundup push or an old Recaps link while News is already open.
   useEffect(() => {
     if (requestedTab) setTab(requestedTab);
