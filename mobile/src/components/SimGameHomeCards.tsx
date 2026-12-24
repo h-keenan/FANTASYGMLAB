@@ -1,7 +1,7 @@
 import { swipeLockProps } from './swipeLock';
 import { Icon } from './Icon';
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -21,14 +21,14 @@ import {
   type SimCtx,
 } from './SimGameParts';
 import PressableScale from './PressableScale';
-import { SimTeamIdentity } from './SimTeamIdentity';
+import ListRow from './ListRow';
+import { SimTeamLogo } from './SimTeamIdentity';
 import { SimFeedList } from './SimHomeParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   simFmtPts,
   simProjNote,
-  simFmtRecord,
   simMarginLine,
   simPlayoffStatusLabel,
   simStandingsWindow,
@@ -42,20 +42,14 @@ import {
 import { compactCount } from '../lib/compactModule';
 import { simByeParts, simInboxParts, simInjuryParts, simStandingsParts, simWaiverParts } from '../lib/simSummaries';
 import type { SimTab } from '../lib/simGameFlow';
-import { simTransactionFeedItem } from '../lib/simHomeView';
+import { simOfferRowView, simStandingRowView, simTransactionFeedItem } from '../lib/simHomeView';
 import { simPreview } from '../lib/simLayout';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
-import { toneColor } from '../lib/verdictToneTheme';
+import { radii, spacing, type ThemeColors } from '../theme';
 
 type OnTab = (tab: SimTab) => void;
 
 function LinkButton({ label, onPress }: { label: string; onPress: () => void }) {
-  const { colors } = useThemeMode();
-  return (
-    <Pressable onPress={onPress} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-      <AppText style={{ fontSize: FS.label, fontWeight: '800', color: colors.accent }}>{label}</AppText>
-    </Pressable>
-  );
+  return <Button label={label} variant="ghost" onPress={onPress} style={{ alignSelf: 'flex-start' }} />;
 }
 
 /** Upcoming byes that leave a starter hole, with the bench cover or free agents to claim. */
@@ -166,7 +160,6 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
   if (!inbox || !inbox.open) return null;
   const { count, items } = inbox;
   const { shown, hidden } = simPreview(items, all, 2);
-  const names = (list: SimGamePlayer[]) => list.map((p) => p.name).join(', ');
   return (
     <SimFold
       id="home.inbox"
@@ -179,27 +172,21 @@ export function SimInboxCard({ inbox, onTab }: { ctx?: SimCtx; inbox: SimHomeRes
       {count === 0 ? (
         <AppText style={common.small}>No offers waiting. AI managers send new ones most weeks.</AppText>
       ) : (
-        shown.map((o) => (
-          <PressableScale
-            key={o.id}
-            onPress={() => onTab('trades')}
-            accessibilityRole="button"
-            accessibilityLabel={`Trade offer from ${o.from.name}. Give ${names(o.you_give)}. Get ${names(o.you_get)}. Expires week ${o.expires_week}. Open trades`}
-            style={[common.tight, { minHeight: 44 }]}
-            testID="home-offer"
-          >
-            <View style={common.rowBetween}>
-              <SimTeamIdentity name={o.from.name} size="chip" />
-              <AppText style={[common.muted, common.grow, { textAlign: 'right' }]}>expires wk {o.expires_week}</AppText>
-              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
-            </View>
-            <AppText style={common.small}>
-              <AppText style={{ color: colors.textTertiary, fontWeight: '800' }}>Give</AppText> {names(o.you_give)}
-              {' · '}
-              <AppText style={{ color: colors.success, fontWeight: '800' }}>Get</AppText> {names(o.you_get)}
-            </AppText>
-          </PressableScale>
-        ))
+        shown.map((o) => {
+          const v = simOfferRowView(o);
+          return (
+            <ListRow
+              key={o.id}
+              avatar={<SimTeamLogo name={o.from.name} size="row" />}
+              title={v.title}
+              subtitle={v.subtitle}
+              value={v.value}
+              onPress={() => onTab('trades')}
+              accessibilityLabel={v.spoken}
+              testID="home-offer"
+            />
+          );
+        })
       )}
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
       <Button label={count ? 'Review offers' : 'Open Trades'} size="sm" variant={count ? 'primary' : 'secondary'} onPress={() => onTab('trades')} />
@@ -246,11 +233,9 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
 export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; standings: SimHomeResponse['standings']; onTab: OnTab }) {
   const { colors } = useThemeMode();
   const common = useMemo(() => createSimStyles(colors), [colors]);
-  const styles = useMemo(() => createStyles(colors), [colors]);
   if (!standings) return null;
   const rows = simStandingsWindow(standings.rows, 6);
   const margin = simMarginLine(standings);
-  const accent = standings.in_playoffs ? colors.success : colors.warning;
   return (
     <SimFold
       id="home.standings"
@@ -263,29 +248,26 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
       {margin ? <AppText style={[common.small, { fontWeight: '800', color: standings.margin != null && standings.margin >= 0 ? colors.success : colors.warning }]}>{margin}</AppText> : null}
       <View accessibilityLabel="Standings snapshot">
         {rows.map((r) => {
-          const cut = r.rank === standings.playoff_spots;
+          const v = simStandingRowView(r, standings.playoff_spots, simPlayoffStatusLabel(r.playoff_status));
           return (
-            <PressableScale
+            <View
               key={r.team_id}
-              onPress={() => ctx.openTeam(r.team_id)}
-              accessibilityRole="button"
-              accessibilityLabel={`${r.name}${r.is_you ? ' (you)' : ''}, rank ${r.rank}, ${simFmtRecord(r)}. Open team`}
-              accessibilityHint={simPlayoffStatusLabel(r.playoff_status) || undefined}
-              testID="home-standing-row"
               style={[
-                styles.stRow,
                 r.is_you && { backgroundColor: colors.accentMuted },
-                cut ? { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success } : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+                v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
               ]}
             >
-              <AppText style={[styles.stRank, { color: r.rank <= standings.playoff_spots ? colors.success : colors.textTertiary }]}>{r.rank}</AppText>
-              <View style={common.grow}>
-                <SimTeamIdentity name={r.name} isYou={r.is_you} size='chip' bold={r.is_you} />
-              </View>
-              <AppText style={[common.small, { color: r.streak?.startsWith('W') ? colors.success : r.streak?.startsWith('L') ? toneColor(colors, 'negative') : colors.textTertiary }]}>{r.streak ?? ''}</AppText>
-              <AppText style={common.bodyStrong}>{simFmtRecord(r)}</AppText>
-              <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
-            </PressableScale>
+              <ListRow
+                avatar={<SimTeamLogo name={r.name} size="row" />}
+                title={v.title}
+                subtitle={v.subtitle}
+                value={v.value}
+                onPress={() => ctx.openTeam(r.team_id)}
+                accessibilityLabel={v.spoken}
+                divider={!v.cut}
+                testID="home-standing-row"
+              />
+            </View>
           );
         })}
       </View>
@@ -405,8 +387,6 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    stRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: 4, minHeight: 44 },
-    stRank: { width: 20, fontSize: FS.label, fontWeight: '800' },
     spot: { gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.premiumMuted },
     spotTeams: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', gap: spacing.sm },
     strip: { gap: spacing.sm, paddingBottom: 2 },

@@ -4,6 +4,9 @@ import type { SimGamePlayer, SimHomeResponse, SimLeagueResponse, SimLeagueRoster
 import {
   simArcModel,
   simBestFits,
+  simChecklistChipLabel,
+  simOfferRowView,
+  simStandingRowView,
   simCoreScorers,
   simFeedFilter,
   simFeedItems,
@@ -229,5 +232,31 @@ describe("trades helpers", () => {
     expect(simOfferExpiry(5, 4)).toBe("Expires in 1 week");
     expect(simOfferExpiry(7, 4)).toBe("Expires in 3 weeks");
     expect(simOfferExpiry(4, 4)).toBe("Expires this week");
+  });
+});
+
+describe("Home rows on the kit", () => {
+  it("builds a standings row with rank, streak, record and the cut flag", () => {
+    const v = simStandingRowView(row(4, "d", { is_you: true, streak: "W1", wins: 6, losses: 4 }), 4, "In the hunt");
+    expect(v.title).toBe("Team d (you)");
+    expect(v.subtitle).toBe("Rank 4 · W1");
+    expect(v.value).toBe("6-4");
+    expect(v.cut).toBe(true);
+    expect(v.spoken).toContain("In the hunt");
+    expect(simStandingRowView(row(5, "e"), 4).subtitle).toBe("Rank 5");
+    expect(simStandingRowView(row(5, "e"), 4).cut).toBe(false);
+  });
+  it("builds an offer row with give, get and expiry", () => {
+    const v = simOfferRowView({ from: { team_id: "x", name: "Rain City" } as never, you_give: [p("1", "RB", { name: "J. Cook" })], you_get: [p("2", "WR", { name: "C. Lamb" }), p("3", "TE", { name: "T. Kelce" })], expires_week: 6 });
+    expect(v.title).toBe("Rain City");
+    expect(v.subtitle).toBe("Give J. Cook. Get C. Lamb, T. Kelce");
+    expect(v.value).toBe("wk 6");
+    expect(v.spoken).toMatch(/Open trades$/);
+  });
+  it("labels the to-do chip", () => {
+    expect(simChecklistChipLabel({ done: true, severity: "danger" })).toBe("Done");
+    expect(simChecklistChipLabel({ done: false, severity: "danger" })).toBe("Fix");
+    expect(simChecklistChipLabel({ done: false, severity: "accent" })).toBe("New");
+    expect(simChecklistChipLabel({ done: false, severity: "warning" })).toBe("To do");
   });
 });

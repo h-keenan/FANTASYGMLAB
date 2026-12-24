@@ -23,7 +23,8 @@ import { SimSeasonArcBody } from "@/components/SimArcParts";
 import { BridgeCard } from "@/components/BridgeCard";
 import { SimArcCard, SimFeedPreview, SimHomeHero, SimMilestoneCard, SimThisWeekCard } from "@/components/SimHomeParts";
 import { Sheet } from "@/components/ui/Sheet";
-import { simArcModel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from "@/lib/simHomeView";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { simArcModel, simChecklistChipLabel, simFeedItems, simFeedPreview, simHeroModel, simMilestoneModel, simThisWeekModel } from "@/lib/simHomeView";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { MatchupHeroCard } from "@/components/ui/MatchupModule";
 import { simMatchupCardModel } from "@/lib/matchupModules";
@@ -295,16 +296,9 @@ function MatchupBody({ ctx, matchup, onTab, prob, youProj, oppProj, labels, flag
         <span>{[matchup.you_record ? `You ${simFmtRecord(matchup.you_record)}` : null, opp.record ? `They ${simFmtRecord(opp.record)}` : null, opp.persona.label].filter(Boolean).join(" · ")}</span>
       </div>
 
-      <button
-        type="button"
-        className="tap-link self-start text-xs font-bold"
-        style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
-        aria-expanded={lineupsOpen}
-        aria-controls="sim-matchup-lineups"
-        onClick={() => setShowLineups(!lineupsOpen)}
-      >
+      <Button variant="ghost" aria-expanded={lineupsOpen} aria-controls="sim-matchup-lineups" onClick={() => setShowLineups(!lineupsOpen)}>
         {lineupsOpen ? "Hide lineups" : `Show lineups (${matchup.rows.length} slots${flagged > 0 ? `, ${flagged} out or on bye` : ""})`}
-      </button>
+      </Button>
       {lineupsOpen ? (
         <div id="sim-matchup-lineups" className="flex flex-col gap-2">
           <ol className="flex flex-col" aria-label="Lineups head to head">
@@ -353,16 +347,9 @@ function SimReservesStrip({ home, onTab }: { home: SimHomeResponse; onTab: (tab:
   const line = simHomeDynastyLine(home);
   if (!line) return null;
   return (
-    <button
-      type="button"
-      className="flex w-full items-center justify-between gap-2 px-3 text-left text-xs font-bold"
-      style={{ minHeight: "var(--touch-target-min)", borderRadius: "var(--radius-card, 12px)", border: "var(--border-width-default) solid var(--color-border)", background: "var(--color-surface)", color: "var(--color-text-secondary)" }}
-      onClick={() => onTab("team")}
-      data-testid="home-reserves-strip"
-    >
-      <span className="min-w-0">{line}</span>
-      <span className="shrink-0" style={{ color: "var(--color-accent)" }}>Team</span>
-    </button>
+    <Surface padding="none" testId="home-reserves-strip">
+      <ListRow title={line} onPress={() => onTab("team")} ariaLabel={`${line}. Open Team`} divider={false} />
+    </Surface>
   );
 }
 
@@ -397,24 +384,27 @@ function SimChecklistCard({ home, onTab, onAuto, autoBusy = false, optimal = fal
           </Button>
         ) : null}
         <ul className="flex flex-col" aria-label="This week's checklist">
-          {items.map((item, index) => {
-            const color = simToneColor(simChecklistTone(item.severity));
+          {items.map((item) => {
+            const tone = simChecklistTone(item.severity);
+            const color = simToneColor(tone);
+            const target = simChecklistTarget(item);
             return (
-              <li key={item.id} style={index > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}>
-                <button type="button" className="flex w-full items-center gap-3 py-2 text-left" style={{ minHeight: "var(--touch-target-min)" }} onClick={() => { const t = simChecklistTarget(item); if (t) onTab(t as SimTab); }}>
-                  <span
-                    className="flex h-7 w-7 shrink-0 items-center justify-center"
-                    style={{ borderRadius: "50%", color: item.done ? "var(--color-on-accent)" : color, background: item.done ? "var(--color-success)" : `color-mix(in srgb, ${color} 16%, transparent)` }}
-                    aria-hidden="true"
-                  >
-                    <SimGlyph name={item.done ? "check" : item.severity === "accent" ? "trade" : "alert"} size={14} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="text-sm font-bold" style={{ textDecoration: item.done ? "line-through" : undefined, color: item.done ? "var(--color-text-muted)" : undefined }}>{item.label}</span>
-                    {item.done ? null : <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{item.detail}</span>}
-                  </span>
-                  <SimToneBadge label={item.done ? "Done" : item.severity === "danger" ? "Fix" : item.severity === "accent" ? "New" : "To do"} tone={item.done ? "success" : simChecklistTone(item.severity)} />
-                </button>
+              <li key={item.id}>
+                <ListRow
+                  avatar={
+                    <span
+                      className="flex h-9 w-9 shrink-0 items-center justify-center"
+                      style={{ borderRadius: "50%", color: item.done ? "var(--color-on-accent)" : color, background: item.done ? "var(--color-success)" : `color-mix(in srgb, ${color} 16%, transparent)` }}
+                    >
+                      <SimGlyph name={item.done ? "check" : item.severity === "accent" ? "trade" : "alert"} size={16} />
+                    </span>
+                  }
+                  title={item.label}
+                  subtitle={item.done ? undefined : item.detail}
+                  trailing={<SimToneBadge label={simChecklistChipLabel(item)} tone={item.done ? "success" : tone} />}
+                  onPress={target ? () => onTab(target as SimTab) : undefined}
+                  chevron={Boolean(target)}
+                />
               </li>
             );
           })}
