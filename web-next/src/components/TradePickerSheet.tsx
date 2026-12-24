@@ -195,7 +195,7 @@ export function TradePickerSheet<T = unknown>({
           <ul className="tps-chips" aria-label="Selected">
             {chosen.map((item) => (
               <li key={item.key} className="tps-chip">
-                {item.kind === "player" ? <PlayerName name={item.label} /> : <span className="min-w-0 break-words">{item.label}</span>}
+                <span className="tps-chip-name">{item.kind === "player" ? <PlayerName name={item.label} short /> : item.label}</span>
                 <button type="button" aria-label={`Remove ${item.label}`} onClick={() => dispatch({ type: "remove", key: item.key })}>
                   <Icon name="close" size="sm" />
                 </button>
@@ -484,7 +484,7 @@ export function TradeSideSummary({
         <ul className="tps-chips tps-side-chips" aria-label={`${label} assets`}>
           {items.map((item) => (
             <li key={item.key} className="tps-chip">
-              {item.kind === "player" ? <PlayerName name={item.label} /> : <span className="min-w-0 break-words">{item.label}</span>}
+              <span className="tps-chip-name">{item.kind === "player" ? <PlayerName name={item.label} short /> : item.label}</span>
               <button type="button" aria-label={`Remove ${item.label}`} onClick={() => onRemove(item.key)}>
                 <Icon name="close" size="sm" />
               </button>

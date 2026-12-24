@@ -242,7 +242,7 @@ export function PlayerListRow({
           <button
             type="button"
             onClick={onSimInfo}
-            className="inline-flex shrink-0 items-center justify-center"
+            className="relative inline-flex shrink-0 items-center justify-center after:absolute after:-inset-2 after:content-['']"
             style={{ color: "var(--color-accent)", width: 28, height: 28 }}
             aria-label="About simulated players"
             title="Simulated player: this class is generated, not real"

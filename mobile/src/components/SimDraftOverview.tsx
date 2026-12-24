@@ -41,7 +41,7 @@ export function SimDraftOverview({ draft, teams, onFullBoard }: { draft: SimDraf
         parts={simDraftBoardParts(progress, last ? simDraftPickChip(last) : null, mine)}
       >
         <SimMiniBoard rows={win.rows} from={win.from} to={win.to} />
-        <Pressable onPress={onFullBoard} accessibilityRole="button" style={styles.fullLink}>
+        <Pressable onPress={onFullBoard} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" style={styles.fullLink}>
           <AppText style={styles.fullText}>Full board</AppText>
         </Pressable>
       </CompactModule>
@@ -71,7 +71,7 @@ export function SimRecentStrip({ cards, onOpenPlayer, onFullBoard }: { cards: Si
       <View style={styles.stripHead}>
         <AppText style={styles.kicker}>Just drafted</AppText>
         {onFullBoard ? (
-          <Pressable onPress={onFullBoard} accessibilityRole="button" style={styles.boardLink} testID="recent-full-board">
+          <Pressable onPress={onFullBoard} hitSlop={{ top: 6, bottom: 6 }} accessibilityRole="button" style={styles.boardLink} testID="recent-full-board">
             <AppText style={styles.fullText}>Full board</AppText>
           </Pressable>
         ) : null}

@@ -52,7 +52,7 @@ function Column({
               {a.footer}
             </div>
             {editing && onRemove ? (
-              <button type="button" aria-label={`Remove ${a.player?.name ?? a.pickLabel ?? "asset"}`} onClick={() => onRemove(side, a.key)} className="inline-flex shrink-0 items-center justify-center text-base font-bold" style={{ width: 32, minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }}>
+              <button type="button" aria-label={`Remove ${a.player?.name ?? a.pickLabel ?? "asset"}`} onClick={() => onRemove(side, a.key)} className="inline-flex shrink-0 items-center justify-center text-base font-bold" style={{ width: "var(--touch-target-min)", minHeight: "var(--touch-target-min)", color: "var(--color-text-muted)" }}>
                 <Icon name="close" size="sm" />
               </button>
             ) : null}

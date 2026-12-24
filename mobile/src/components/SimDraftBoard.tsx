@@ -156,7 +156,7 @@ export function SimDraftRow({
           <>
             {chipsExtra}
             {info ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="About simulated players" onPress={info} style={{ minHeight: 32, justifyContent: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="About simulated players" onPress={info} hitSlop={{ top: 6, bottom: 6 }} style={{ minHeight: 32, justifyContent: 'center' }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                   <Icon name="info" size="sm" color={colors.accent} />
                   <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.accent }}>Simulated player</AppText>

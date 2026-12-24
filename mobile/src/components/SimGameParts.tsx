@@ -746,6 +746,7 @@ export function SimIconButton({ label, onPress, pressed, primary = false, disabl
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: pressed, disabled }}
+      hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
       style={{
         width: 40,
         height: 36,

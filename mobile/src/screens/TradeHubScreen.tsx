@@ -704,6 +704,7 @@ function PositionFilterRow({
           <PressableScale
             key={pos}
             style={[styles.positionChip, isActive && styles.summaryTileActive]}
+            hitSlop={{ top: 4, bottom: 4 }}
             onPress={() => onSelect(isActive ? null : pos)}
             accessibilityRole="button"
             accessibilityState={{ selected: isActive }}
