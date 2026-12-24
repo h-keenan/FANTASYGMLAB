@@ -11,7 +11,7 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { referralRewardCopy } from '../lib/liveDraft';
+import { referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -84,6 +84,7 @@ export default function ReferralCard() {
                 {referral.connected_count === 0 ? 'None yet, share your link' : referral.connected_count}
               </AppText>
             </View>
+            <AppText style={styles.label}>{referralProgressCopy(referral)}</AppText>
             <View style={styles.statRow}>
               <AppText style={styles.label}>Free months earned</AppText>
               <AppText style={styles.value}>

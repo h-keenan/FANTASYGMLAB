@@ -4397,6 +4397,9 @@ export interface ReferralStatusResponse {
   comp_months_remaining_capacity: number;
   referrals_per_comp_month: number;
   max_comp_months: number;
+  progress_toward_next_month: number;
+  referrals_needed_for_next_month: number;
+  max_referrals_rewarded: number;
 }
 
 export interface GuessThePlayerLeaderboardEntry {

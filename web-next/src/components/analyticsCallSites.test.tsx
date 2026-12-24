@@ -72,7 +72,10 @@ describe("analytics call sites", () => {
     Object.assign(navigator, { clipboard: { writeText } });
     const referral = {
       link: "https://fantasydesk.app/r/abc123",
-      referrals_per_comp_month: 3,
+      referrals_per_comp_month: 5,
+      progress_toward_next_month: 0,
+      referrals_needed_for_next_month: 5,
+      max_referrals_rewarded: 15,
       connected_count: 0,
       comp_months_granted: 0,
       max_comp_months: 6,

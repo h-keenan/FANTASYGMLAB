@@ -2154,6 +2154,7 @@ def get_my_referral_code(user: dict[str, Any] = Depends(require_user)) -> dict[s
         "comp_months_remaining_capacity": referrals.comp_months_remaining_capacity(settings_row),
         "referrals_per_comp_month": referrals.REFERRALS_PER_COMP_MONTH,
         "max_comp_months": referrals.MAX_COMP_MONTHS,
+        **referrals.reward_progress(program.get("connected_count"), program.get("comp_months_granted")),
     }
 
 

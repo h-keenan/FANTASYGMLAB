@@ -5,6 +5,7 @@ import { useState } from "react";
 import { trackFeatureUse } from "@/lib/analytics";
 import type { ReferralStatusResponse } from "@/lib/api";
 import { SkeletonText } from "@/components/Skeleton";
+import { referralProgressCopy, referralRewardCopy } from "@/lib/referralCopy";
 
 /**
  * Account page (2026-10-19) — the referral program's own invite surface.
@@ -77,8 +78,7 @@ export function ReferralCard({
       ) : (
         <>
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            For every {referral.referrals_per_comp_month} friends who connect their Sleeper account through your
-            link, you earn a free month of Pro, up to {referral.max_comp_months} free months total.
+            {referralRewardCopy(referral)}
           </p>
 
           <div className="flex items-center gap-2">
@@ -104,6 +104,10 @@ export function ReferralCard({
               {copied ? "Copied!" : "Copy link"}
             </button>
           </div>
+
+          <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {referralProgressCopy(referral)}
+          </p>
 
           <dl className="flex flex-col gap-2 text-sm">
             <div className="flex items-center justify-between gap-3">
