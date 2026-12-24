@@ -1,7 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import AccentCard from './AccentCard';
+import GlassCard from './GlassCard';
+import ListRow from './ListRow';
+import { simLeagueStandingRowView } from '../lib/simHomeView';
 import AppText from './AppText';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -10,16 +13,14 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { SimLeagueFeed } from './SimLeagueFeed';
 import { SimLeaguePlayersView, SimLeagueTeamsView } from './SimLeagueWho';
 import { SkeletonCard } from './Skeleton';
-import { SimSectionTitle, SimSheet, SimTeamLink, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SimSectionTitle, SimSheet, SimTeamLink, SimTeamOpenContext, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
   simFmtPts,
-  simFmtRecord,
   simPlayoffRoundLabel,
   simPlayoffStatusLabel,
-  simStreakTone,
   simTeamNameMap,
   type SimLeagueResponse,
   type SimRecapScore,
@@ -33,7 +34,7 @@ import { simMatchupMargin, simMatchupStatus, simScoreboardLabel } from '../lib/s
 import { useSimLeagueRosters } from '../lib/useSimLeagueRosters';
 import { spacing, FS } from '../theme';
 import { PresenceSwap } from './Presence';
-import { RankChip, ReorderRow } from './Motion';
+import { ReorderRow } from './Motion';
 import { MAX_FLIP_ROWS, staggerDelay } from '../lib/motion';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -41,42 +42,38 @@ type View_ = 'standings' | 'scores' | 'feed' | 'teams' | 'players';
 
 export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[]; playoffTeams?: number }) {
   const { colors } = useThemeMode();
-  const common = useMemo(() => createSimStyles(colors), [colors]);
-  // One dense row per team (rank, crest, name, streak, record) in a single card, dashed line at the playoff cut.
+  const openTeam = useContext(SimTeamOpenContext);
+  // One kit row per team inside one surface, the dashed line under the last playoff team; the whole row opens the team.
   return (
-    <AccentCard accent={colors.success} compact>
+    <GlassCard padding="none">
       <View accessibilityLabel="Standings">
         {rows.map((row, index) => {
-          const inPlayoffs = index < (playoffTeams ?? 0);
-          const cut = index === (playoffTeams ?? 0) - 1;
+          const v = simLeagueStandingRowView(row, playoffTeams ?? 0, simPlayoffStatusLabel(row.playoff_status));
           return (
-            <ReorderRow
-              key={row.team_id}
-              animate={rows.length <= MAX_FLIP_ROWS}
-              delay={staggerDelay(index, rows.length)}
-              style={undefined}
-            >
-            <View
-              accessibilityHint={simPlayoffStatusLabel(row.playoff_status) || undefined}
-              style={[
-                { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 36, paddingHorizontal: 4 },
-                row.is_you && { backgroundColor: colors.accentMuted },
-                cut ? { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success } : { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
-              ]}
-            >
-              <AppText style={{ width: 20, fontSize: FS.caption, fontWeight: '800', color: inPlayoffs ? colors.success : colors.textTertiary }}>{row.rank ?? index + 1}</AppText>
-              <View style={[common.grow, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}>
-                <SimTeamLink teamId={row.team_id} name={row.name} isYou={row.is_you} size='chip' bold={row.is_you} />
-                <RankChip rank={row.rank ?? index + 1} />
+            <ReorderRow key={row.team_id} animate={rows.length <= MAX_FLIP_ROWS} delay={staggerDelay(index, rows.length)} style={undefined}>
+              <View
+                style={[
+                  row.is_you && { backgroundColor: colors.accentMuted },
+                  v.cut && { borderBottomWidth: 2, borderStyle: 'dashed', borderBottomColor: colors.success },
+                ]}
+              >
+                <ListRow
+                  avatar={<SimTeamLogo name={row.name} size="row" />}
+                  title={v.title}
+                  subtitle={v.subtitle}
+                  value={v.value}
+                  valueLabel={v.valueLabel}
+                  onPress={openTeam ? () => openTeam(row.team_id) : undefined}
+                  accessibilityLabel={v.spoken}
+                  divider={!v.cut && index < rows.length - 1}
+                  testID="league-standing-row"
+                />
               </View>
-              <AppText style={{ fontSize: FS.caption, fontWeight: '700', color: simToneColor(simStreakTone(row.streak ?? ''), colors) }}>{row.streak ?? ''}</AppText>
-              <AppText style={[common.bodyStrong, { width: 48, textAlign: 'right' }]}>{simFmtRecord(row)}</AppText>
-            </View>
             </ReorderRow>
           );
         })}
       </View>
-    </AccentCard>
+    </GlassCard>
   );
 }
 

@@ -124,9 +124,11 @@ test('sim player photo helpers: Sleeper id or initials fallback', () => {
 });
 
 test('every mobile sim list that names a player uses the shared chip or line', () => {
-  for (const file of ['SimGameRecap.tsx', 'SimGameTeam.tsx', 'SimGameDraft.tsx', 'SimLeagueFeed.tsx']) {
+  for (const file of ['SimGameRecap.tsx', 'SimGameTeam.tsx', 'SimGameDraft.tsx']) {
     assert.match(read('components', file), /SimPlayerChip|SimPlayerLine/, file);
   }
+  // The League feed names players only through the shared feed rows (a face avatar on a kit ListRow), never its own chip.
+  assert.match(read('components', 'SimLeagueFeed.tsx'), /SimFeedList/);
   const parts = read('components', 'SimGameParts.tsx');
   assert.match(parts, /simHeadshotId\(player\)/);
   assert.doesNotMatch(parts, /PlayerAvatar playerId=\{player\.id\}/);

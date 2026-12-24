@@ -12,6 +12,9 @@ import {
   simFmtPts,
   simFmtRecord,
   simOutLine,
+  simPickLabelText,
+  simPickSlotHint,
+  simPickViaLine,
   simProjNote,
   simTransactionText,
   simTrendText,
@@ -24,6 +27,7 @@ import {
   type SimHomeResponse,
   type SimLeagueResponse,
   type SimLeagueRosterTeam,
+  type SimPickAsset,
   type SimPos,
   type SimStandingRow,
   type SimTeamBlock,
@@ -817,4 +821,37 @@ export function simSpotlightPlayerView(p: FaceLike & { role: string }): SimPlaye
 /** A feed line as ListRow copy: "Lead text" as the title, the kind (or week) chip trailing. */
 export function simFeedRowView(item: Pick<SimFeedItem, "lead" | "text" | "label" | "week">, showWeek = false): { title: string; badge: string } {
   return { title: [item.lead, item.text].filter(Boolean).join(" "), badge: showWeek && item.week != null ? `Wk ${item.week}` : item.label };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// League tab, Recap tab and your picks on the kit (ListRow copy)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** A League-tab standings line: the home line plus points for and against, the playoff status as the caption under the record. */
+export function simLeagueStandingRowView(row: SimStandingRow, playoffSpots: number, statusLabel = ""): SimStandingRowView & { valueLabel?: string } {
+  const base = simStandingRowView(row, playoffSpots, statusLabel);
+  return { ...base, subtitle: [base.subtitle, `${simFmtPts(row.pf)} PF`, `${simFmtPts(row.pa)} PA`].join(" · "), valueLabel: statusLabel || undefined };
+}
+
+/** A recap injury: the injury line as the chip, "Your team" (or the position and team) under the name. */
+export function simRecapInjuryRowView(i: { player: FaceLike; weeks: number; injury?: string | null; is_yours: boolean }): SimPlayerRowView {
+  const title = simRowName(i.player);
+  const badge = simOutLine({ out_weeks: i.weeks, injury: i.injury ?? undefined });
+  const subtitle = [posTeam(i.player), i.is_yours ? "Your team" : null].filter(Boolean).join(" · ");
+  return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
+}
+
+/** One of your recap waiver claims: Won or Lost as the chip, the drop and the lost reason under the name. */
+export function simRecapWaiverRowView(w: { add: FaceLike; ok: boolean; drop?: FaceLike | null; reason?: string | null }): SimPlayerRowView {
+  const title = simRowName(w.add);
+  const badge = w.ok ? "Won" : "Lost";
+  const subtitle = [posTeam(w.add), w.drop ? `drops ${simRowName(w.drop)}` : null, !w.ok && w.reason ? w.reason.replace(/_/g, " ") : null].filter(Boolean).join(" · ");
+  return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
+}
+
+/** One of your picks as ListRow copy: "2027 Round 1 (early)", the round as the chip, where it came from under it. */
+export function simPickRowView(pick: SimPickAsset, draftYear?: number | null): { title: string; subtitle: string; badge: string; label: string; detail: string | null } {
+  const label = simPickLabelText(pick);
+  const subtitle = [simPickViaLine(pick), simPickSlotHint(pick, draftYear)].filter(Boolean).join(" · ");
+  return { title: label, subtitle, badge: `R${pick.round}`, label, detail: subtitle || null };
 }
