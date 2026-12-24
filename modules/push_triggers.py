@@ -245,7 +245,7 @@ def fan_out_web_push(config: PushTriggerConfig, user_id: str, *, title: str, bod
     if not web_push.enabled() or not config.configured or not user_id:
         return
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
             headers=_headers(config),
             params={"select": "endpoint,p256dh,auth", "user_id": f"eq.{user_id}"},
