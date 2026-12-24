@@ -52,10 +52,28 @@ it('roster rows use J. Surname, a middle-dot subline, and a plain overall number
   expect(row.trailingTag).toBe(null);
 });
 
-it('an injury replaces the overall number with an amber check-status tag', () => {
+it('an injury replaces the overall number with its real status chip', () => {
   const row = rosterRowView({ player_id: '2', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Q', overall_rating: 80 });
   expect(row.sub).toBe('RB · SF · Questionable');
   expect(row.trailingValue).toBe(null);
+  expect(row.trailingTag).toBe(null);
+  expect(row.trailingInjury).toMatchObject({ text: 'Questionable', tone: 'warning' });
+});
+
+it('final statuses show their real name in red, never Check status', () => {
+  const chip = (injury_label?: string, ruled_out?: boolean) => rosterRowView({ player_id: '3', name: 'Jalen Hurts', position: 'QB', team: 'PHI', injury_label, ruled_out, overall_rating: 90 });
+  for (const [label, text] of [['IR', 'IR'], ['Injured reserve', 'IR'], ['Out', 'Out'], ['PUP', 'PUP'], ['SUS', 'Suspended'], ['D', 'Doubtful']] as const) {
+    const row = chip(label);
+    expect(row.trailingInjury).toMatchObject({ text, tone: 'danger' });
+    expect(row.trailingTag).toBe(null);
+  }
+  expect(chip(undefined, true).trailingInjury).toMatchObject({ text: 'Out', tone: 'danger' });
+  expect(chip('IR').sub).toBe('QB · PHI · Injured reserve');
+});
+
+it('Check status stays only for a label we cannot read', () => {
+  const row = rosterRowView({ player_id: '4', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Illness?', overall_rating: 80 });
+  expect(row.trailingInjury).toBe(null);
   expect(row.trailingTag).toEqual({ label: 'Check status', tone: 'caution' });
 });
 

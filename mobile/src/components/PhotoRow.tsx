@@ -34,6 +34,7 @@ export default function PhotoRow({
   trailingLabel,
   trailingMoney,
   trailingTag,
+  trailingChip,
   tags,
   extraPhoto,
   onPress,
@@ -51,6 +52,8 @@ export default function PhotoRow({
   /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
   trailingMoney?: boolean;
   trailingTag?: { label: string; tone?: TagTone };
+  /** A ready-made chip in the trailing slot (the roster's injury chip); wins over trailingTag. */
+  trailingChip?: React.ReactNode;
   /** Small tags above the title (event type, Unconfirmed). Two at most. */
   tags?: { label: string; tone?: TagTone }[];
   /** A second photo drawn overlapped on the first (a two-player story). */
@@ -98,6 +101,8 @@ export default function PhotoRow({
           <AppText style={[styles.value, trailingMoney && styles.money]}>{trailingValue}</AppText>
           {trailingLabel ? <AppText style={styles.valueLabel}>{trailingLabel}</AppText> : null}
         </View>
+      ) : trailingChip ? (
+        <View style={styles.trailingTag}>{trailingChip}</View>
       ) : trailingTag ? (
         <Tag label={trailingTag.label} tone={trailingTag.tone} style={styles.trailingTag} />
       ) : onPress ? (

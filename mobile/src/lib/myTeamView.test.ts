@@ -53,10 +53,30 @@ test('roster rows use J. Surname, a middle-dot subline, and a plain overall numb
   assert.equal(row.trailingTag, null);
 });
 
-test('an injury replaces the overall number with an amber check-status tag', () => {
+test('an injury replaces the overall number with its real status chip', () => {
   const row = rosterRowView({ player_id: '2', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Q', overall_rating: 80 });
   assert.equal(row.sub, 'RB · SF · Questionable');
   assert.equal(row.trailingValue, null);
+  assert.equal(row.trailingTag, null);
+  assert.equal(row.trailingInjury?.text, 'Questionable');
+  assert.equal(row.trailingInjury?.tone, 'warning');
+});
+
+test('final statuses show their real name in red, never Check status', () => {
+  const chip = (injury_label?: string, ruled_out?: boolean) => rosterRowView({ player_id: '3', name: 'Jalen Hurts', position: 'QB', team: 'PHI', injury_label, ruled_out, overall_rating: 90 });
+  for (const [label, text] of [['IR', 'IR'], ['Injured reserve', 'IR'], ['Out', 'Out'], ['PUP', 'PUP'], ['SUS', 'Suspended'], ['D', 'Doubtful']] as const) {
+    const row = chip(label);
+    assert.equal(row.trailingInjury?.text, text);
+    assert.equal(row.trailingInjury?.tone, 'danger');
+    assert.equal(row.trailingTag, null);
+  }
+  assert.equal(chip(undefined, true).trailingInjury?.text, 'Out');
+  assert.equal(chip('IR').sub, 'QB · PHI · Injured reserve');
+});
+
+test('Check status stays only for a label we cannot read', () => {
+  const row = rosterRowView({ player_id: '4', name: 'Test Runner', position: 'RB', team: 'SF', injury_label: 'Illness?', overall_rating: 80 });
+  assert.equal(row.trailingInjury, null);
   assert.deepEqual(row.trailingTag, { label: 'Check status', tone: 'caution' });
 });
 

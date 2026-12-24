@@ -5,7 +5,8 @@ import { ordinalRank } from "./statusHeader.ts";
  * Shared copy and view logic for the My Team screen (compact title row with the Roster / Needs switch, one team hero with the
  * biggest need, Starters and Bench as photo rows). Byte-identical twin on web and mobile (scripts/check_lib_twins.mjs).
  * Sentence case, middle dots, never an em-dash. Colour rule: a strong room is green, a thin room or a status to check is amber,
- * a plain room is neutral grey, the overall number is plain white; nothing here is ever red. Every figure comes from data the
+ * a plain room is neutral grey, the overall number is plain white. The one red thing is the injury chip on a roster row
+ * (coridian_, 2026-12-18: injuries red, Questionable yellow), which shows the player's real status. Every figure comes from data the
  * screen already loads (team ranking, roster rows, needs summary); a field that is missing is left out, never invented.
  */
 
@@ -164,6 +165,45 @@ const STATUS_WORDS: Record<string, string> = {
   SUS: "Suspended",
 };
 
+/** The real-status chip on a roster row: same fields the shared InjuryChip draws (red "danger", yellow "warning"). */
+export interface RosterInjuryChip {
+  text: string;
+  tone: "danger" | "warning";
+  ariaLabel: string;
+  pulse: false;
+}
+
+const FINAL_STATUS: Record<string, string> = {
+  ir: "IR",
+  "injured reserve": "IR",
+  pup: "PUP",
+  "pup list": "PUP",
+  "physically unable to perform": "PUP",
+  sus: "Suspended",
+  suspended: "Suspended",
+};
+
+const LIVE_STATUS: Record<string, string> = {
+  o: "Out",
+  out: "Out",
+  d: "Doubtful",
+  doubtful: "Doubtful",
+  q: "Questionable",
+  questionable: "Questionable",
+};
+
+/**
+ * The status a roster row shows as its chip. A final status (IR, Out, PUP, Suspended, ruled out) is red, Doubtful is red,
+ * Questionable is yellow. null for a label we do not recognise, which keeps the amber "Check status" tag.
+ */
+export function rosterInjuryChip(injuryLabel: string | null | undefined, ruledOut?: boolean): RosterInjuryChip | null {
+  const key = (injuryLabel ?? "").trim().toLowerCase();
+  const text = FINAL_STATUS[key] ?? (ruledOut ? "Out" : LIVE_STATUS[key]);
+  if (!text) return null;
+  const tone = text === "Questionable" ? "warning" : "danger";
+  return { text, tone, ariaLabel: `Injury: ${text}`, pulse: false };
+}
+
 export interface RosterRowView {
   playerId: string;
   title: string;
@@ -171,9 +211,11 @@ export interface RosterRowView {
   trailingValue: string | null;
   trailingLabel: string | null;
   trailingTag: { label: string; tone: "caution" } | null;
+  /** The real status (IR, Out, Questionable ...) as the injury chip; when set, trailingTag is null. */
+  trailingInjury: RosterInjuryChip | null;
 }
 
-/** One roster row: "J. Surname", "POS · TM · note", then the plain overall number or an amber "Check status" tag. */
+/** One roster row: "J. Surname", "POS · TM · note", then the plain overall number, or the real status as the injury chip (amber "Check status" only for a status we cannot read). */
 export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; valueFallback?: boolean } = {}): RosterRowView {
   const injury = (p.injury_label ?? "").trim();
   const isDefense = (p.position ?? "").toUpperCase() === "DEF";
@@ -190,6 +232,7 @@ export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; val
           : (p.opportunity_label ?? "").trim() || null;
   const sub = [p.position, p.team, note].filter((part): part is string => Boolean(part)).join(" · ");
   const flagged = Boolean(injury) || Boolean(p.ruled_out);
+  const chip = flagged ? rosterInjuryChip(injury, p.ruled_out) : null;
   const overall = isDefense ? null : p.overall_rating;
   const modelValue = opts.valueFallback && overall == null && typeof p.score === "number" && p.score > 0 ? Math.round(p.score).toLocaleString("en-US") : null;
   return {
@@ -198,7 +241,8 @@ export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; val
     sub,
     trailingValue: flagged ? null : overall != null ? String(Math.round(overall)) : modelValue,
     trailingLabel: flagged ? null : overall != null ? MY_TEAM_COPY.overall : modelValue ? MY_TEAM_COPY.value : null,
-    trailingTag: flagged ? { label: MY_TEAM_COPY.checkStatus, tone: "caution" } : null,
+    trailingInjury: chip,
+    trailingTag: flagged && !chip ? { label: MY_TEAM_COPY.checkStatus, tone: "caution" } : null,
   };
 }
 

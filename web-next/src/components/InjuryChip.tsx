@@ -2,6 +2,9 @@
 
 import type { InjuryChipView } from "@/lib/injuryChip";
 
+/** The fields the chip draws; a roster row passes just these. */
+type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'>;
+
 /**
  * The injury chip (coridian_, 2026-12-18): a small medical glyph plus short status text ("IR | ? wks", "Out",
  * "Doubtful", "Questionable"). Red (--color-injury) for IR / PUP / Out / Doubtful, yellow (--color-injury-q) for
@@ -17,7 +20,7 @@ export function InjuryChip({
   controlsId,
   testId = "injury-chip",
 }: {
-  chip: InjuryChipView;
+  chip: InjuryChipLike;
   expanded?: boolean;
   onToggle?: () => void;
   controlsId?: string;
