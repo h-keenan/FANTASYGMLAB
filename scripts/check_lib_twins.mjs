@@ -169,6 +169,7 @@ export const IDENTICAL = [
   "simPlayerSheet.ts",
   "simHub.ts",
   "newsDigest.ts",
+  "newsLinks.ts",
   "simHubPresets.ts",
   "simLeagueRosters.ts",
   "simScouting.ts",

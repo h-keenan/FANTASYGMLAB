@@ -3,6 +3,7 @@ import type { CollegeInterest } from "@/lib/displayPreferences";
 import { ACCENT_BY_DESTINATION } from "@/lib/destinationAccents.generated";
 import { accentVar as accent } from "@/lib/destinationAccent";
 import { HOME_STANDING_SUBTITLE, HOME_SUBTITLE, NAV_PAGES, navPagesIn, type NavCatalogPage } from "@/lib/navCatalog";
+import { newsHref } from "@/lib/newsLinks";
 import { HOME_PATH } from "@/lib/retiredRoutes";
 import { TERMS } from "@/lib/terms";
 
@@ -61,7 +62,7 @@ const GLYPH_BY_PAGE: Record<string, NavGlyphName> = {
 
 /** Where each tab opens on web: `?tab=` on the page, its own route, or a
  * `#section`. Tabs not listed open `?tab=<lowercased label>`. */
-type TabPathContext = { id: string; query: string; tabPath: (segment: string, tab: string) => string };
+type TabPathContext = { leagueId: string | null; leagueName: string; id: string; query: string; tabPath: (segment: string, tab: string) => string };
 const TAB_PATHS: Record<string, Record<string, (c: TabPathContext) => string>> = {
   "league-rankings": {
     Rankings: ({ id, query }) => `/league-rankings/${id}${query}`,
@@ -77,9 +78,9 @@ const TAB_PATHS: Record<string, Record<string, (c: TabPathContext) => string>> =
     "Live room": ({ tabPath }) => tabPath("draft-center", "live"),
   },
   news: {
-    NFL: () => "/news",
-    // News is account-wide: the league rides along as `?league=` (the shell keeps the league context from it).
-    "My League": ({ id, query }) => (id ? `/news?tab=league&league=${id}${query.replace("?", "&")}` : "/news?tab=league"),
+    // News is account-wide: the league rides along as `?league=` (the shell keeps the league context from it), on both tabs.
+    NFL: ({ leagueId, leagueName }) => newsHref({ leagueId, leagueName, tab: "nfl" }),
+    "My League": ({ leagueId, leagueName }) => newsHref({ leagueId, leagueName, tab: "league" }),
   },
   "trade-hub": {
     Ideas: ({ id, query }) => `/trade-hub/${id}${query}`,
@@ -117,12 +118,13 @@ export function useNavDestinations(
   const id = leagueId ? encodeURIComponent(leagueId) : "";
   // `?name=...&tab=x` — the tab param the page reads on load.
   const tabPath = (segment: string, tab: string) => `/${segment}/${id}${query}&tab=${tab}`;
-  const context: TabPathContext = { id, query, tabPath };
+  const context: TabPathContext = { leagueId, leagueName, id, query, tabPath };
 
   const build = (page: NavCatalogPage): NavDestination => ({
     key: page.key,
     label: page.label,
-    path: page.leagueScoped ? `/${page.key}/${id}${query}` : `/${page.key}`,
+    // News has no [leagueId] segment: inside a league its row opens My League with the league carried (never the bare /news).
+    path: page.leagueScoped ? `/${page.key}/${id}${query}` : page.key === "news" ? newsHref({ leagueId, leagueName }) : `/${page.key}`,
     subtitle: page.subtitle,
     glyph: GLYPH_BY_PAGE[page.key],
     // The shared accent map is keyed by catalog id; a page whose label was renamed (Draft Center -> Draft) keeps its id.

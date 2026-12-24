@@ -34,7 +34,7 @@ describe("playerAvailabilityPresentation", () => {
     const now = 1_000_000 * 1000;
     expect(newsAgeLabel(1_000_000 - 7200, now)).toBe("2h ago");
     expect(newsAgeLabel(null, now)).toBe("");
-    expect(newsPageHref("12", "A B")).toBe("/news?player=12&name=A%20B");
+    expect(newsPageHref("12", "A B")).toBe("/news?player=12&name=A+B");
   });
 });
 

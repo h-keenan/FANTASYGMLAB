@@ -1,5 +1,7 @@
 "use client";
 
+import { UNNAMED_LEAGUE } from "@/lib/leagueName";
+import { shellLeagueContext } from "@/lib/shellNav";
 import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
@@ -40,7 +42,7 @@ const LEGAL_LINKS: { pageKey: string; label: string }[] = [
 function WideLeagueControls() {
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const leagueId = params?.leagueId ? decodeURIComponent(params.leagueId) : null;
+  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
   const { barVisible } = useShellNav();
   // The phone shell fetches the list itself (ShellHeader); this bar only needs it when the shell is off.
   const saved = useSavedLeagues(Boolean(leagueId) && !barVisible);
@@ -127,7 +129,7 @@ export function HeaderIconActions() {
   const { session } = useAuth();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
-  const leagueId = params?.leagueId ? decodeURIComponent(params.leagueId) : null;
+  const { leagueId } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
   if (!session) return null;
   const name = searchParams.get("name");
   const alertsHref = leagueId

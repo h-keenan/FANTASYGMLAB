@@ -687,7 +687,7 @@ describe("PlayerQuickView", () => {
       expect(section).toHaveTextContent("Item 1");
       expect(section).toHaveTextContent("Item 3");
       expect(section).not.toHaveTextContent("Item 4");
-      expect(screen.getByText("See all news").closest("a")).toHaveAttribute("href", "/news?player=p1&name=Player%20One");
+      expect(screen.getByText("See all news").closest("a")).toHaveAttribute("href", "/news?player=p1&name=Player+One");
       expect(api.getPlayerNews).toHaveBeenCalledWith("p1", 3, { groupDuplicates: true });
     });
 

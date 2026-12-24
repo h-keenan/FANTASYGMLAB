@@ -271,6 +271,7 @@ export function NewsContent({
   tab = "nfl",
   onTabChange,
   leagueTab = null,
+  allNewsHref = "/news",
 }: {
   data: NewsResponse;
   playerName?: string | null;
@@ -280,6 +281,8 @@ export function NewsContent({
   onTabChange?: (tab: NewsTab) => void;
   /** The My League body (components/NewsLeagueTab.tsx); the host page owns the league and its fetch. */
   leagueTab?: ReactNode;
+  /** Where "All news" goes from a one-player list: News with the league still carried. */
+  allNewsHref?: string;
 }) {
   const [filter, setFilter] = useState<NewsFilterKey>("all");
   const section = (
@@ -309,7 +312,7 @@ export function NewsContent({
         <header className="flex flex-col gap-1">
           <p className="text-sm font-bold">News: {playerName}</p>
           <div>
-            <ButtonLink href="/news" variant="ghost" data-testid="news-all">
+            <ButtonLink href={allNewsHref} variant="ghost" data-testid="news-all">
               All news
             </ButtonLink>
           </div>
