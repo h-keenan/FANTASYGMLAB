@@ -1769,3 +1769,5 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-24T03:38:07Z,2026,16,13726,DAL,WR,Active,Questionable,Collarbone,,,sleeper_live
 2026-12-24T03:38:07Z,2026,16,3161,MIN,QB,Active,,,,,sleeper_live
 2026-12-24T03:38:07Z,2026,16,8861,SEA,WR,Active,Questionable,Ribs,,,sleeper_live
+2026-12-24T17:54:03Z,2026,16,6798,MIA,WR,Active,Doubtful,Groin,,,sleeper_live
+2026-12-24T17:54:03Z,2026,16,8135,WAS,WR,Active,Out,Quadriceps,,,sleeper_live
