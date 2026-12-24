@@ -31,7 +31,6 @@ const ROW = "the whole row is already one tap target that opens the team sheet (
 export const RAW_ALLOWLIST = {
   "mobile/src/components/EspnLeagueImport.tsx": OWN,
   "mobile/src/components/LeagueRecapPanel.tsx": ROW,
-  "mobile/src/components/LeaguesGlanceSection.tsx": OWN,
   "mobile/src/components/RankingsGlass.tsx": ROW,
   "web-next/src/components/RankingsGlass.tsx": ROW,
   "mobile/src/components/LeagueStandingStrips.tsx": ROW,

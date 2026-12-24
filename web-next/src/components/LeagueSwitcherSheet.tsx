@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
@@ -10,6 +9,7 @@ import { LeagueCrest } from "@/components/LeagueCrest";
 import { PillRow } from "@/components/PillRow";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { Sheet } from "@/components/ui/Sheet";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { VALUATION_LENS_OPTIONS, useValuationLens } from "@/context/ValuationLensContext";
 import { filterLeagues, SWITCHER_SEARCH_FROM } from "@/lib/appHeader";
 import { markOverlayNavigating } from "@/lib/overlayHistory";
@@ -69,65 +69,48 @@ export function LeagueSwitcherSheet({
             </Button>
           </div>
         ) : null}
-        <ul className="flex flex-col" role="list">
+        <Surface padding="none">
           {shown.map((row) => {
             const current = row.league_id === leagueId;
             return (
-              <li key={row.league_id}>
-                <button
-                  type="button"
-                  aria-current={current ? "true" : undefined}
-                  onClick={() => {
-                    if (current) {
-                      onClose();
-                      return;
-                    }
-                    // A button, not a link: tell the overlay history a navigation is starting, or closing the sheet walks history Back over it.
-                    markOverlayNavigating();
-                    onClose();
-                    const newPath = swapLeagueIdInPath(pathname || "", leagueId, row.league_id);
-                    router.push(`${newPath}?name=${encodeURIComponent(row.league_name || row.league_id)}`);
-                  }}
-                  className="flex w-full items-center gap-3 px-2 py-2 text-left"
-                  style={{
-                    minHeight: 56,
-                    borderRadius: "var(--radius-control)",
-                    background: current ? "var(--color-accent-soft)" : "transparent",
-                    borderBottom: current ? "none" : "var(--border-width-default) solid var(--color-border)",
-                  }}
-                  data-testid="league-row"
-                >
-                  <LeagueCrest leagueId={row.league_id} name={row.league_name} size={36} />
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="break-words text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
-                      {row.league_name || row.league_id}
-                    </span>
-                    {current ? (
-                      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-                        Current league
-                      </span>
-                    ) : null}
-                  </span>
-                  {current ? (
+              <ListRow
+                key={row.league_id}
+                testId="league-row"
+                avatar={<LeagueCrest leagueId={row.league_id} name={row.league_name} size={36} />}
+                title={row.league_name || row.league_id}
+                subtitle={current ? "Current league" : undefined}
+                trailing={
+                  current ? (
                     <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>
                       <Icon name="check" size="sm" />
                     </span>
-                  ) : null}
-                </button>
-              </li>
+                  ) : undefined
+                }
+                chevron={false}
+                ariaLabel={current ? `${row.league_name || row.league_id}, current league` : undefined}
+                onPress={() => {
+                  if (current) {
+                    onClose();
+                    return;
+                  }
+                  // A button, not a link: tell the overlay history a navigation is starting, or closing the sheet walks history Back over it.
+                  markOverlayNavigating();
+                  onClose();
+                  const newPath = swapLeagueIdInPath(pathname || "", leagueId, row.league_id);
+                  router.push(`${newPath}?name=${encodeURIComponent(row.league_name || row.league_id)}`);
+                }}
+              />
             );
           })}
           {shown.length === 0 && query ? (
-            <li className="px-2 py-3 text-sm" style={{ color: "var(--color-text-muted)" }}>
+            <p className="px-4 py-3 text-sm" style={{ color: "var(--color-text-muted)" }}>
               No league matches &ldquo;{query}&rdquo;.
-            </li>
+            </p>
           ) : null}
-        </ul>
-        <div className="flex flex-col" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-          <SwitcherLink href="/connect-league" glyph={<Icon name="plus" size="sm" />} label="Connect a league" accent onDone={onClose} />
+          <SwitcherLink href="/connect-league" glyph={<Icon name="plus" size="sm" />} label="Connect a league" onDone={onClose} />
           <SwitcherLink href="/gm-game" glyph="FS" label="Fantasy Sim games" onDone={onClose} />
           <SwitcherLink href="/sample-league" glyph={<Icon name="star" size="sm" />} label="Try the sample league" onDone={onClose} />
-        </div>
+        </Surface>
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Evaluation lens
@@ -144,15 +127,19 @@ export function LeagueSwitcherSheet({
   );
 }
 
-function SwitcherLink({ href, glyph, label, accent = false, onDone }: { href: string; glyph: ReactNode; label: string; accent?: boolean; onDone: () => void }) {
+function SwitcherLink({ href, glyph, label, onDone }: { href: string; glyph: ReactNode; label: string; onDone: () => void }) {
+  // ListRow has no click hook on its link, so the row's wrapper closes the sheet when the tap bubbles up.
   return (
-    <Link href={href} onClick={onDone} className="flex items-center gap-3 px-2 py-2" style={{ minHeight: 52 }}>
-      <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center text-xs font-extrabold" style={{ width: 36, height: 36, borderRadius: "50%", border: "var(--border-width-default) solid var(--color-border-strong)", color: "var(--color-text-secondary)" }}>
-        {glyph}
-      </span>
-      <span className="text-sm font-bold" style={{ color: accent ? "var(--color-accent)" : "var(--color-text-primary)" }}>
-        {label}
-      </span>
-    </Link>
+    <div onClick={onDone}>
+      <ListRow
+        href={href}
+        title={label}
+        avatar={
+          <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center text-xs font-extrabold" style={{ width: 36, height: 36, borderRadius: "50%", border: "var(--border-width-default) solid var(--color-border-strong)", color: "var(--color-text-secondary)" }}>
+            {glyph}
+          </span>
+        }
+      />
+    </div>
   );
 }

@@ -3,7 +3,6 @@
 import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
-import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
@@ -16,11 +15,12 @@ import {
 } from "@/lib/api";
 import { categoryColorVar, categoryLabel } from "@/lib/portfolioPresentation";
 import { BriefingItemPlayers, briefingItemIsSinglePlayer } from "@/components/BriefingItemPlayers";
-import { ButtonLink } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { PhotoRow } from "@/components/ui/PhotoRow";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tag } from "@/components/ui/Tag";
 import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
@@ -36,7 +36,6 @@ import { TeamAvatar } from "@/components/TeamAvatar";
 import { ToneBadge } from "@/components/ToneBadge";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
-import { Icon } from "@/components/ui/Icon";
 import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from "@/components/LeagueArchive";
 import { useUndoableRemoval } from "@/components/ui/UndoToast";
 import { ARCHIVE_COPY } from "@/lib/archivedLeagues";
@@ -180,27 +179,22 @@ function SignalRow({ item, showDivider }: { item: BriefingItem; showDivider: boo
  */
 function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
-    <div
-      className="flex flex-col gap-1.5 px-3 py-2 text-sm"
-      style={{ background: "var(--color-surface-muted)", border: "var(--border-width-default) solid var(--color-border)" }}
-    >
-      <span style={{ color: "var(--color-text-secondary)" }}>
+    <Surface padding="none">
+      <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {leagues.length === 1 ? "Draft still in progress:" : "Drafts still in progress:"} rosters will show up here
         once each draft finishes.
-      </span>
+      </p>
       {leagues.map((league) => (
-        <div key={league.league_id} className="flex items-center justify-between gap-2">
-          <span style={{ color: "var(--color-text-secondary)" }}>{league.league_name}</span>
-          <Link
-            href={`/draft-center/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}&tab=live`}
-            className="text-xs font-bold whitespace-nowrap"
-            style={{ color: "var(--color-accent)" }}
-          >
-            Watch live draft <Icon name="arrow-right" size="sm" />
-          </Link>
-        </div>
+        <ListRow
+          key={league.league_id}
+          avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
+          title={league.league_name}
+          subtitle="Watch live draft"
+          href={`/draft-center/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}&tab=live`}
+          ariaLabel={`Watch live draft, ${league.league_name}`}
+        />
       ))}
-    </div>
+    </Surface>
   );
 }
 
@@ -209,26 +203,20 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
  * "Couldn't load / Not your league? Remove" list. */
 function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
-    <div
-      className="flex flex-col gap-1.5 px-3 py-2 text-sm"
-      style={{ background: "var(--color-surface-muted)", border: "var(--border-width-default) solid var(--color-border)" }}
-    >
-      <span style={{ color: "var(--color-text-secondary)" }}>
+    <Surface padding="none">
+      <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.
-      </span>
+      </p>
       {leagues.map((league) => (
-        <div key={league.league_id} className="flex items-center justify-between gap-2">
-          <span style={{ color: "var(--color-text-secondary)" }}>{league.league_name}</span>
-          <Link
-            href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
-            className="text-xs font-bold whitespace-nowrap"
-            style={{ color: "var(--color-accent)" }}
-          >
-            Open My Team <Icon name="arrow-right" size="sm" />
-          </Link>
-        </div>
+        <ListRow
+          key={league.league_id}
+          avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={36} />}
+          title={league.league_name}
+          subtitle="Open My Team"
+          href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
+        />
       ))}
-    </div>
+    </Surface>
   );
 }
 
@@ -254,14 +242,9 @@ function FailedLeaguesNote({
         <div key={league.league_id} className="flex items-center justify-between gap-2">
           <span style={{ color: "var(--color-text-secondary)" }}>{league.league_name}</span>
           {onRetry && league.reason === "unavailable" ? (
-            <button
-              type="button"
-              onClick={() => onRetry(league.league_id)}
-              className="text-xs font-bold whitespace-nowrap"
-              style={{ color: "var(--color-accent)" }}
-            >
+            <Button variant="ghost" size="sm" onClick={() => onRetry(league.league_id)}>
               Try again
-            </button>
+            </Button>
           ) : null}
           <ConfirmInPlace
             plain
@@ -327,41 +310,33 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
   const games = (league.wins ?? 0) + (league.losses ?? 0) + (league.ties ?? 0);
   const winFill = games > 0 ? ((league.wins ?? 0) + (league.ties ?? 0) / 2) / games : null;
   const showHealthFlag = Boolean(league.health_flag) && league.health_flag !== "Stable";
+  const dashboardHref = `/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`;
 
   return (
-    <article
-      className="glass-surface flex flex-col p-4 portfolio-row-in"
-      data-portfolio-card=""
-      style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex items-start gap-2 min-w-0">
-          {/* coridian_, 2026-10-18 (screenshot): Portfolio's league cards
-              had no team logo at all. Same Sleeper CDN avatar the user's
-              own roster already has everywhere else in the app (Trade Hub,
-              Matchup, League Rankings) — not a new avatar source. */}
-          <TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />
-          <div className="flex flex-col min-w-0">
-            <h3 style={{ font: "var(--font-card-title)" }}>
-              {league.team_name || "Unclaimed team"} in {league.league_name}
-            </h3>
-            {metadata ? (
-              <span className="text-xs mt-1" style={{ color: "var(--color-text-muted)" }}>
-                {metadata}
-              </span>
-            ) : null}
-            {valueRank ? (
-              <span className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="portfolio-value-rank">
-                {valueRank}
-              </span>
-            ) : null}
-          </div>
+    <article className="portfolio-row-in" data-portfolio-card="" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
+      <Surface padding="none" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          {/* Same Sleeper CDN avatar the user's own roster has everywhere else. The whole header row opens the
+              dashboard; the archive menu is its own 44px control beside it, never inside the row. */}
+          <ListRow
+            divider={false}
+            avatar={<TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />}
+            title={`${league.team_name || "Unclaimed team"} in ${league.league_name}`}
+            subtitle={metadata || undefined}
+            trailing={showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : undefined}
+            href={dashboardHref}
+            ariaLabel={`Open ${league.league_name} Dashboard`}
+          />
         </div>
-        <div className="flex items-center gap-1 shrink-0">
-          {showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : null}
-          {menu}
-        </div>
+        <div className="shrink-0 pr-2">{menu}</div>
       </div>
+      {valueRank ? (
+        <p className="px-4 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="portfolio-value-rank">
+          {valueRank}
+        </p>
+      ) : null}
+      <div className="flex flex-col px-4 pb-3">
 
       {topAsset ? (
         <div className="mt-2" data-testid="portfolio-top-asset">
@@ -413,18 +388,11 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
         </p>
       )}
 
-      <Link
-        href={`/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
-        className="flex items-center justify-between gap-2 text-sm font-bold mt-3 px-3"
-        style={{
-          color: "var(--color-accent)",
-          minHeight: "var(--touch-target-min)",
-          borderRadius: "var(--radius-control)",
-          background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-        }}
-      >
+      <ButtonLink href={dashboardHref} variant="ghost" fullWidth className="mt-3">
         Open {league.league_name} Dashboard →
-      </Link>
+      </ButtonLink>
+      </div>
+      </Surface>
     </article>
   );
 }
@@ -498,9 +466,9 @@ export function PortfolioLeagueSkeleton({
  * which is already its upgrade path past the one-league cap. */
 function AddLeagueLink() {
   return (
-    <Link href="/connect-league" className="self-start inline-flex items-center min-h-[var(--touch-target-min)] text-sm font-bold mt-1" style={{ color: "var(--color-accent)" }}>
+    <ButtonLink href="/connect-league" variant="ghost">
       + Add a league
-    </Link>
+    </ButtonLink>
   );
 }
 
