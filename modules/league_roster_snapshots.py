@@ -51,6 +51,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import requests
+from modules import supabase_http
 
 from modules import app_config
 
@@ -441,7 +442,7 @@ def _get(config: SnapshotConfig, table: str, params: Mapping[str, str]) -> list[
         _last_get_error = "not_configured"
         return None
     try:
-        response = requests.get(f"{config.url}/rest/v1/{table}", headers=_headers(config), params=dict(params), timeout=20)
+        response = supabase_http.get(f"{config.url}/rest/v1/{table}", headers=_headers(config), params=dict(params), timeout=20)
     except Exception as exc:  # noqa: BLE001
         _last_get_error = f"{table}: {type(exc).__name__}"
         return None
@@ -556,7 +557,7 @@ def write_rows(config: SnapshotConfig, rows: Sequence[Mapping[str, Any]]) -> tup
     for i in range(0, len(rows), WRITE_BATCH):
         batch = list(rows[i:i + WRITE_BATCH])
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{TABLE}",
                 headers=_headers(config, prefer="resolution=merge-duplicates,return=minimal"),
                 params={"on_conflict": "league_id,season,week,slot"},
@@ -579,7 +580,7 @@ def prune(config: SnapshotConfig, *, keep_seasons: int = DEFAULT_RETENTION_SEASO
     account has saved any more. Best effort."""
 
     try:
-        response = requests.post(
+        response = supabase_http.post(
             f"{config.url}/rest/v1/rpc/prune_league_roster_snapshots",
             headers=_headers(config), data=json.dumps({"keep_seasons": int(keep_seasons)}), timeout=60,
         )

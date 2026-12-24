@@ -22,7 +22,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import app_config, push_tokens
 
@@ -117,7 +117,7 @@ def record_batch(
         for item in items
     ]
     try:
-        response = requests.post(
+        response = supabase_http.post(
             f"{config.url}/rest/v1/{EVENTS_TABLE}",
             headers=_headers(config, prefer="return=minimal"),
             json=rows,
@@ -147,7 +147,7 @@ def poll_receipts(
         return stats
     current = now or datetime.now(timezone.utc)
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{EVENTS_TABLE}",
             headers=_headers(config),
             params={
@@ -238,7 +238,7 @@ def _patch_events(config: Any, ids: list[str], values: Mapping[str, Any]) -> Non
     if not clean:
         return
     try:
-        requests.patch(
+        supabase_http.patch(
             f"{config.url}/rest/v1/{EVENTS_TABLE}",
             headers=_headers(config, prefer="return=minimal"),
             params={"id": "in.(" + ",".join(clean) + ")"},
@@ -264,7 +264,7 @@ def mark_opened(config: Mapping[str, Any], access_token: str, *, user_id: str, b
         return False
     stamp = datetime.now(timezone.utc).isoformat()
     try:
-        response = requests.patch(
+        response = supabase_http.patch(
             auth_supabase.rest_api_url(
                 dict(config), EVENTS_TABLE, f"user_id=eq.{user_id}&batch_id=eq.{batch_id}&opened_at=is.null"
             ),

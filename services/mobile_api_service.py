@@ -171,6 +171,7 @@ from pydantic import BaseModel, Field
 
 import pandas as pd
 import requests
+from modules import supabase_http
 
 from modules import (
     provider_errors,
@@ -1434,7 +1435,7 @@ def _fetch_profile_fields_uncached(config: dict, user_id: str, access_token: str
     headers = auth_supabase.auth_headers(config, access_token)
 
     def _get(select: str):
-        return requests.get(
+        return supabase_http.get(
             auth_supabase.rest_api_url(config, "profiles", f"select={select}&user_id=eq.{user_id}"),
             headers=headers,
             timeout=15,
@@ -8969,7 +8970,7 @@ def _fetch_read_alert_keys(
         f"select=alert_key&user_id=eq.{user_id}&{league_filter}",
     )
     try:
-        response = requests.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
+        response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
         return set()
     if response.status_code >= 400:
@@ -9218,7 +9219,7 @@ def mark_league_alert_read(
     headers = auth_supabase.auth_headers(config, str(user.get("_access_token") or ""))
     headers["Prefer"] = "resolution=ignore-duplicates,return=minimal"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             url,
             headers=headers,
             # One object for the common case (no rollover) — exactly the
@@ -9871,7 +9872,7 @@ def record_trade_share(
     headers = auth_supabase.auth_headers(config, str(user.get("_access_token") or ""))
     headers["Prefer"] = "return=minimal"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             url,
             headers=headers,
             json={
@@ -9950,7 +9951,7 @@ def post_verdict_feedback(
     headers = auth_supabase.auth_headers(config, "")
     headers["Prefer"] = "return=minimal"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, verdict_feedback.FEEDBACK_TABLE),
             headers=headers,
             json=row,
@@ -9993,7 +9994,7 @@ def post_problem_report(
     headers = auth_supabase.auth_headers(config, str(user.get("_access_token") or ""))
     headers["Prefer"] = "return=minimal"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, problem_report.FEEDBACK_TABLE), headers=headers, json=row, timeout=15
         )
     except Exception:
@@ -10061,7 +10062,7 @@ def get_pending_trade_outcomes(user: dict[str, Any] = Depends(require_user)) -> 
     )
     url = auth_supabase.rest_api_url(config, TRADE_OUTCOMES_TABLE, query)
     try:
-        response = requests.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
+        response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
         return {"ok": True, "outcomes": []}
     if response.status_code >= 400:
@@ -10115,7 +10116,7 @@ def answer_trade_outcome(
     headers = auth_supabase.auth_headers(config, str(user.get("_access_token") or ""))
     headers["Prefer"] = "return=minimal"
     try:
-        response = requests.patch(url, headers=headers, json=patch, timeout=15)
+        response = supabase_http.patch(url, headers=headers, json=patch, timeout=15)
     except Exception:
         return {"ok": False, "reason": "not_available"}
     if response.status_code >= 400:
@@ -10169,7 +10170,7 @@ def get_trade_outcome_history(user: dict[str, Any] = Depends(require_user)) -> d
     )
     url = auth_supabase.rest_api_url(config, TRADE_OUTCOMES_TABLE, query)
     try:
-        response = requests.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
+        response = supabase_http.get(url, headers=auth_supabase.auth_headers(config, access_token), timeout=15)
     except Exception:
         return {"ok": True, "outcomes": []}
     if response.status_code >= 400:
@@ -10213,7 +10214,7 @@ def record_decision(body: RecordDecisionRequest, user: dict[str, Any] = Depends(
     headers["Prefer"] = "resolution=merge-duplicates,return=minimal"
     url = auth_supabase.rest_api_url(config, decision_log.DECISION_LOG_TABLE, "on_conflict=user_id,rec_key")
     try:
-        response = requests.post(url, headers=headers, json={**row, "user_id": user_id}, timeout=15)
+        response = supabase_http.post(url, headers=headers, json={**row, "user_id": user_id}, timeout=15)
     except Exception as exc:
         logger.warning("decision_log_write_failed error=%s", type(exc).__name__)
         return {"ok": False, "reason": "not_available"}
@@ -10225,7 +10226,7 @@ def record_decision(body: RecordDecisionRequest, user: dict[str, Any] = Depends(
 
 def _rest_rows(config: dict, table: str, query: str, access_token: str) -> list[dict[str, Any]]:
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, table, query),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=15,
@@ -10359,7 +10360,7 @@ def react_to_community_trade(
     try:
         if action == "add":
             headers["Prefer"] = "return=minimal,resolution=ignore-duplicates"
-            response = requests.post(
+            response = supabase_http.post(
                 auth_supabase.rest_api_url(config, community_trades.COMMUNITY_REACTIONS_TABLE),
                 headers=headers,
                 json={"outcome_id": outcome_id, "user_id": user_id, "emoji": emoji},
@@ -10368,7 +10369,7 @@ def react_to_community_trade(
         else:
             query = f"outcome_id=eq.{account_store.pg_eq(outcome_id)}&user_id=eq.{user_id}&emoji=eq.{account_store.pg_eq(emoji)}"
             headers["Prefer"] = "return=minimal"
-            response = requests.delete(
+            response = supabase_http.delete(
                 auth_supabase.rest_api_url(config, community_trades.COMMUNITY_REACTIONS_TABLE, query),
                 headers=headers,
                 timeout=15,

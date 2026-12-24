@@ -35,7 +35,7 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterable, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import launch_analytics as la
 
@@ -244,7 +244,7 @@ def _admin_fetcher() -> Fetcher | None:
 
     def fetch(page: int, per_page: int) -> list[dict[str, Any]] | None:
         try:
-            resp = requests.get(
+            resp = supabase_http.get(
                 f"{config.url.rstrip('/')}/auth/v1/admin/users",
                 headers=la._analytics_supabase_headers(config),
                 params={"page": str(page), "per_page": str(per_page)},

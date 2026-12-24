@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 import requests
+from modules import supabase_http
 
 from modules import account_store, auth_supabase
 
@@ -166,7 +167,7 @@ def fetch_profile_display_name(config: dict, token: str, user_id: str) -> str:
     """The caller's own profile display name ("" when unavailable). Best effort."""
 
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, "profiles", f"select=display_name&user_id=eq.{account_store.pg_eq(user_id)}&limit=1"),
             headers=_headers(config, token),
             timeout=10,
@@ -235,7 +236,7 @@ def fetch_feed(config: dict, token: str, viewer_user_id: str, limit: int = FEED_
     response = None
     for table in (FEED_VIEW, TRADES_TABLE):
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 auth_supabase.rest_api_url(config, table, query), headers=_headers(config, token), timeout=15
             )
         except Exception as exc:
@@ -253,7 +254,7 @@ def count_recent_shares(config: dict, token: str, user_id: str, *, now: datetime
     since = ((now or datetime.now(timezone.utc)) - timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     query = f"select=id&user_id=eq.{user_id}&created_at=gte.{since}"
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, TRADES_TABLE, query), headers=_headers(config, token), timeout=15
         )
     except Exception as exc:
@@ -265,7 +266,7 @@ def count_recent_shares(config: dict, token: str, user_id: str, *, now: datetime
 
 def insert_share(config: dict, token: str, row: dict[str, Any], viewer_user_id: str) -> dict[str, Any]:
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, TRADES_TABLE),
             headers=_headers(config, token, "return=representation"),
             json=row,
@@ -282,7 +283,7 @@ def insert_share(config: dict, token: str, row: dict[str, Any], viewer_user_id: 
 def delete_share(config: dict, token: str, trade_id: str, user_id: str) -> None:
     query = f"id=eq.{account_store.pg_eq(trade_id)}&user_id=eq.{user_id}"
     try:
-        response = requests.delete(
+        response = supabase_http.delete(
             auth_supabase.rest_api_url(config, TRADES_TABLE, query),
             headers=_headers(config, token, "return=minimal"),
             timeout=15,
@@ -297,7 +298,7 @@ def insert_report(config: dict, token: str, trade_id: str, reporter_id: str, rea
     The DB trigger hides the trade once HIDE_AFTER_REPORTS is reached."""
 
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, REPORTS_TABLE, "on_conflict=trade_id,reporter_id"),
             headers=_headers(config, token, "return=minimal,resolution=ignore-duplicates"),
             json={"trade_id": trade_id, "reporter_id": reporter_id, "reason": clean_text(reason, REASON_MAX)},

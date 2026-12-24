@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import requests
+from modules import supabase_http
 
 from modules import account_store, auth_supabase
 
@@ -156,7 +157,7 @@ def load(config: dict, access_token: str, *, user_id: str) -> YahooCredentials |
     headers = _service_headers()
     if headers is not None:
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 _service_url(config, f"{_user_query(user_id)}&limit=1"), headers=headers, timeout=15
             )
             rows = response.json() if response.status_code < 400 else []
@@ -181,7 +182,7 @@ def save(config: dict, access_token: str, *, user_id: str, credentials: YahooCre
     failure = "Couldn't save your Yahoo connection."
     if headers is not None:
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 _service_url(config, "on_conflict=user_id"),
                 headers={**headers, "Prefer": "resolution=merge-duplicates,return=minimal"},
                 json=payload,
@@ -202,7 +203,7 @@ def delete(config: dict, access_token: str, *, user_id: str) -> None:
     failure = "Couldn't remove your Yahoo connection."
     if headers is not None:
         try:
-            response = requests.delete(
+            response = supabase_http.delete(
                 _service_url(config, _user_query(user_id)), headers={**headers, "Prefer": "return=minimal"}, timeout=8
             )
         except Exception:

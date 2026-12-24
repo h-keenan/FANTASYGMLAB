@@ -55,7 +55,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import app_config
 
@@ -126,7 +126,7 @@ def fetch_league_members(config: LeaderboardConfig, league_id: str) -> list[dict
     if not config.configured or not league_id_text:
         return []
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{SAVED_LEAGUES_TABLE}",
             headers=_headers(config),
             params={
@@ -173,7 +173,7 @@ def _fetch_rows_for_user_ids(
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{table}",
             headers=_headers(config),
             params={

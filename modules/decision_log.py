@@ -31,7 +31,7 @@ import math
 from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import trade_outcome_results as tor
 
@@ -272,7 +272,7 @@ def fetch_ungraded_decisions(config: tor.ResultSweepConfig) -> list[dict[str, An
         return []
     cutoff = (datetime.now(timezone.utc) - timedelta(days=GRADE_DELAY_DAYS)).isoformat()
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{DECISION_LOG_TABLE}", headers=tor._headers(config), timeout=15,
             params={"select": "id,kind,action,snapshot,shown_at", "graded_at": "is.null",
                     "kind": f"in.({','.join(GRADED_KINDS)})", "shown_at": f"lte.{cutoff}", "limit": "500"},
@@ -287,7 +287,7 @@ def store_decision_grade(config: tor.ResultSweepConfig, *, decision_id: str, res
     if not config.configured or not decision_id:
         return
     try:
-        requests.patch(
+        supabase_http.patch(
             f"{config.url}/rest/v1/{DECISION_LOG_TABLE}", headers=tor._headers(config, prefer="return=minimal"),
             params={"id": f"eq.{decision_id}"}, timeout=15,
             json={"result": result, "graded_at": datetime.now(timezone.utc).isoformat()},

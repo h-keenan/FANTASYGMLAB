@@ -23,7 +23,7 @@ import time
 from dataclasses import dataclass
 from typing import Any, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import app_config
 
@@ -158,7 +158,7 @@ def fetch_live_rows(
     offset = 0
     try:
         while True:
-            resp = requests.get(
+            resp = supabase_http.get(
                 f"{config.url}/rest/v1/{STATUS_TABLE}",
                 headers={**config.headers(), "Range-Unit": "items", "Range": f"{offset}-{offset + PAGE_SIZE - 1}"},
                 params={"select": columns, "order": "player_id.asc"},

@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import account_acquisition
 from modules import auth_account_census
@@ -688,7 +688,7 @@ def _fetch_billing_webhook_events(
     while len(out) < limit:
         page_size = min(la.SUPABASE_PAGE_SIZE, limit - len(out))
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 f"{config.url}/rest/v1/{BILLING_WEBHOOK_TABLE}",
                 headers=la._analytics_supabase_headers(config),
                 params={**base, "limit": str(page_size), "offset": str(offset)},

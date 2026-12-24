@@ -58,6 +58,28 @@ _PLAYERS_DB_BASELINE = (_data_json_stat(_PLAYERS_DB), _PLAYERS_DB.read_bytes() i
 
 
 @pytest.fixture(autouse=True)
+def _supabase_http_follows_requests_patches(request, monkeypatch):
+    """Supabase calls go through ``modules.supabase_http`` (a pooled Session), but many tests were written when they were bare
+    ``requests.<verb>`` calls and patch ``requests.<verb>`` (or ``module.requests.<verb>``) to script responses. Route the
+    helper's verbs through whatever ``requests.<verb>`` currently is, so those patches keep intercepting the same calls with
+    the same call_args. tests/test_supabase_http.py exercises the real helper and opts out."""
+
+    if Path(str(request.node.fspath)).name == "test_supabase_http.py":
+        return
+    import requests as _requests
+    from modules import supabase_http as _sh
+
+    def _route(verb):
+        def call(url, *args, **kwargs):
+            return getattr(_requests, verb)(url, *args, **kwargs)
+
+        return call
+
+    for verb in ("get", "post", "put", "patch", "delete"):
+        monkeypatch.setattr(_sh, verb, _route(verb))
+
+
+@pytest.fixture(autouse=True)
 def _hermetic_fantasycalc_cache(monkeypatch):
     """The fresh provider cache is default ON in production: with no fetch timestamp the committed seed CSV counts as stale and
     a test that reaches ``get_dynasty_values`` would call the live provider and rewrite the tracked data/fantasycalc_values.csv.
