@@ -97,7 +97,7 @@ function tradeAsset(p: SimTradeAsset): TradeCardAsset {
 const SIM_RESOLVED_LINGER_MS = 2000;
 
 /** AI-proposed offers: accept or decline. They expire when the week advances. */
-function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; onOffer: (partner: string, get?: string, give?: string) => void }) {
+function Inbox({ ctx, teams, onOffer, onCounterOffer }: { ctx: SimCtx; teams: SimLeagueRosterTeam[] | undefined; onOffer: (partner: string, get?: string, give?: string) => void; onCounterOffer: (partner: string, give: string[], get: string[]) => void }) {
   const { gameId, call } = ctx;
   const [items, setItems] = useState<SimInboxItem[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -222,7 +222,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
           items={shown}
           getKey={(item) => item.id}
           render={(item, index) => (
-            <OfferCard index={index} count={shown.length} item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} />
+            <OfferCard index={index} count={shown.length} item={item} ctx={ctx} me={me} partner={teams?.find((t) => t.team_id === item.from.team_id)} busy={busyId === item.id} canTrade={Boolean(ctx.game.can_trade)} roomSpots={spotsFor(item)} resolved={resolved[item.id]?.kind ?? null} onRespond={answer} onCounter={(o) => onCounterOffer(o.from.team_id, o.you_give.map((a) => a.id), o.you_get.map((a) => a.id))} />
           )}
         />
       </ul>
@@ -232,7 +232,7 @@ function Inbox({ ctx, teams, onOffer }: { ctx: SimCtx; teams: SimLeagueRosterTea
 }
 
 /** One AI offer: the shared offer card (faces, chips, Accept / Decline); an answered offer collapses into its "Trade completed" / "Declined" row. */
-function OfferCard({ item, index, count, busy, canTrade, roomSpots, resolved, onRespond, ctx, me, partner }: { item: SimInboxItem; index: number; count: number; busy: boolean; canTrade: boolean; roomSpots: number; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
+function OfferCard({ item, index, count, busy, canTrade, roomSpots, resolved, onRespond, onCounter, ctx, me, partner }: { item: SimInboxItem; index: number; count: number; busy: boolean; canTrade: boolean; roomSpots: number; resolved: "accepted" | "declined" | null; onRespond: (item: SimInboxItem, action: "accept" | "decline") => void; onCounter: (item: SimInboxItem) => void; ctx: SimCtx; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam }) {
   return (
     <div className="enter-rise" style={shouldAnimateList(count) ? { animationDelay: `${staggerDelay(index, count)}ms` } : undefined}>
       <PresenceSwap swapKey={resolved ?? "open"}>
@@ -241,7 +241,7 @@ function OfferCard({ item, index, count, busy, canTrade, roomSpots, resolved, on
           <TradeResolvedRow kind={resolved} label={resolved === "accepted" ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (
-        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onOpenPlayer={ctx.openPlayer} />
+        <SimOfferCard item={item} week={ctx.game.week} me={me} partner={partner} busy={busy} canTrade={canTrade} roomSpots={roomSpots} onRespond={onRespond} onCounter={onCounter} onOpenPlayer={ctx.openPlayer} />
       )}
       </PresenceSwap>
     </div>
@@ -586,7 +586,7 @@ export function SimTradesTab({
       />
       {!ctx.game.can_trade && mode === "inbox" ? <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{simTradeClosedReason(ctx.game)}</p> : null}
       {mode === "inbox" ? (
-        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode("build"); }} />
+        <Inbox ctx={ctx} teams={rosterTeams} onOffer={(partner, get, give) => { setBlockSeed({ partner, get, give }); setMode("build"); }} onCounterOffer={(partner, give, get) => { setBlockSeed({ partner, fill: { give, get } }); setMode("build"); }} />
       ) : mode === "block" ? (
         <SimBlockView ctx={ctx} onMakeOffer={(partner, get) => { setBlockSeed({ partner, get }); setMode("build"); }} />
       ) : (

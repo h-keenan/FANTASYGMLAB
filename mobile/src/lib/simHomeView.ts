@@ -12,7 +12,9 @@ import {
   simFmtPts,
   simFmtRecord,
   simOutLine,
+  simIsPick,
   simPickLabelText,
+  simPickShortLabel,
   simPickSlotHint,
   simPickViaLine,
   simProjNote,
@@ -28,6 +30,7 @@ import {
   type SimLeagueResponse,
   type SimLeagueRosterTeam,
   type SimPickAsset,
+  type SimTradeAsset,
   type SimPos,
   type SimStandingRow,
   type SimTeamBlock,
@@ -718,6 +721,12 @@ export function simOfferRowView(offer: Pick<SimHomeOffer, "from" | "you_give" | 
     value: `wk ${offer.expires_week}`,
     spoken: `Trade offer from ${offer.from.name}. ${subtitle}. Expires week ${offer.expires_week}. Open trades`,
   };
+}
+
+/** One side of an offer in a line: "J. Cook, 2027 Round 1 · Early" (the collapsed offer card). */
+export function simOfferSideLine(assets: readonly SimTradeAsset[]): string {
+  if (assets.length === 0) return "Nothing";
+  return assets.map((a) => (simIsPick(a) ? simPickShortLabel(a) : simRowName(a))).join(", ");
 }
 
 /** The to-do row's trailing chip text. */

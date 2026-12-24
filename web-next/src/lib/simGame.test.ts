@@ -816,6 +816,16 @@ describe("flex position filters", () => {
     expect(simApplyTradeSeed(draft, { partner: "9", get: "z" })).toEqual({ partner: "9", give: ["m"], get: ["z"] });
     expect(simApplyTradeSeed({ partner: "7", give: ["x"], get: [] }, { partner: "", give: "y" }, 1).give).toEqual(["x"]);
   });
+  it("a counter seed replaces both sides with their offer, capped per side", () => {
+    const draft = { partner: "2", give: ["old"], get: ["older"] };
+    expect(simApplyTradeSeed(draft, { partner: "7", fill: { give: ["m", "pick:2027:1:7"], get: ["a", "a", "b", "c"] } }, 3)).toEqual({ partner: "7", give: ["m", "pick:2027:1:7"], get: ["a", "b", "c"] });
+  });
+  it("short pick label: year, round, early/mid/late only when the engine knows the slot", async () => {
+    const { simPickShortLabel } = await import("./simGame");
+    expect(simPickShortLabel({ id: "pick:2027:1:7", slot_hint: "early" })).toBe("2027 Round 1 · Early");
+    expect(simPickShortLabel({ id: "pick:2028:3:7", slot_hint: null })).toBe("2028 Round 3");
+    expect(simPickShortLabel({ id: "pick:2027:2:7", slot_hint: "late" })).toBe("2027 Round 2 · Late");
+  });
 });
 
 describe("action deltas and optimistic updates", () => {

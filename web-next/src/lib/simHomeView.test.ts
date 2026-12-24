@@ -9,6 +9,7 @@ import {
   simCoverRowView,
   simFeedRowView,
   simInjuryRowView,
+  simOfferSideLine,
   simRowName,
   simSpotlightPlayerView,
   simSpotlightRowView,
@@ -322,5 +323,13 @@ describe("Home lower modules on the kit", () => {
     const pick = simPickRowView({ id: "pick:2027:1:t1", season: 2027, round: 1, orig_team_id: "t1", orig_team_name: "Me", own: true, owner: "t1", slot_hint: null } as never, null);
     expect(pick.badge).toBe("R1");
     expect(pick.label).toBe(pick.title);
+  });
+});
+
+describe("simOfferSideLine", () => {
+  it("lists players as J. Surname and picks as the short label, never clipped text", () => {
+    const pick = { id: "pick:2027:1:t1", kind: "pick", pos: "PICK", season: 2027, round: 1, slot_hint: "early" };
+    expect(simOfferSideLine([{ id: "p1", name: "Ja'Marr Chase", pos: "WR" } as never, pick as never])).toBe("J. Chase, 2027 Round 1 · Early");
+    expect(simOfferSideLine([])).toBe("Nothing");
   });
 });
