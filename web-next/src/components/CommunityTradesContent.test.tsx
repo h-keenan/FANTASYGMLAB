@@ -120,10 +120,10 @@ describe("CommunityTradesContent", () => {
       />,
     );
 
-    expect(screen.getByText("I don't want MY trades to appear in this feed")).toBeInTheDocument();
+    expect(screen.getByText("Show my trades in this feed")).toBeInTheDocument();
     const toggle = screen.getByRole("switch");
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(toggle).toHaveTextContent("Opted in");
+    expect(toggle).toHaveAttribute("aria-checked", "true");
+    expect(toggle).toHaveTextContent("On");
 
     fireEvent.click(toggle);
     expect(onToggleOptOut).toHaveBeenCalledWith(true);
@@ -141,7 +141,7 @@ describe("CommunityTradesContent", () => {
     );
 
     const toggle = screen.getByRole("switch");
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(toggle).toHaveTextContent("Opted out");
+    expect(toggle).toHaveAttribute("aria-checked", "false");
+    expect(toggle).toHaveTextContent("Off");
   });
 });

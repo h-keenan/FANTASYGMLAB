@@ -110,8 +110,9 @@ function createStyles(colors: ThemeColors) {
     main: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
-    trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 0 },
-    value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },
+    // Shrinks (never past 60% of the row) so a long value wraps under its own width instead of drawing over the title.
+    trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 1, maxWidth: '60%' },
+    value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary, textAlign: 'right' },
     money: { color: colors.success },
     valueLabel: { fontSize: FS.caption, color: colors.textSecondary },
   });
