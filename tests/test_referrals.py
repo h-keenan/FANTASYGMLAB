@@ -101,19 +101,67 @@ class TestReferralConnectionReward(unittest.TestCase):
         self.assertEqual(program["comp_months_granted"], 0)
         self.assertIsNone(program.get("comp_until"))
 
-    def test_third_distinct_connection_grants_one_comp_month(self):
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        state = None
-        for i in range(3):
+    def _record_n(self, n, state=None, now=None):
+        now = now or datetime(2026, 1, 1, tzinfo=timezone.utc)
+        for i in range(len(referrals.program_state(state).get("referred_user_ids") or []), n):
             result = referrals.with_referral_connection_recorded(
                 state, referred_user_id=f"user-{i}", now=now
             )
             state = {"settings": result["settings"]}
-        program = referrals.program_state(state)
-        self.assertEqual(program["connected_count"], 3)
-        self.assertEqual(program["comp_months_granted"], 1)
-        comp_until = datetime.fromisoformat(program["comp_until"])
-        self.assertEqual(comp_until, now + timedelta(days=30))
+        return state
+
+    def test_months_granted_at_each_referral_count(self):
+        expected = {0: 0, 4: 0, 5: 1, 9: 1, 10: 2, 14: 2, 15: 3, 16: 3}
+        for count, months in expected.items():
+            state = self._record_n(count)
+            program = referrals.program_state(state)
+            self.assertEqual(program.get("comp_months_granted", 0), months, f"count={count}")
+            self.assertEqual(
+                referrals.comp_months_remaining_capacity(state), 3 - months, f"count={count}"
+            )
+
+    def test_fifth_distinct_connection_grants_one_comp_month_of_30_days(self):
+        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        program = referrals.program_state(self._record_n(5, now=now))
+        self.assertEqual(program["connected_count"], 5)
+        self.assertEqual(datetime.fromisoformat(program["comp_until"]), now + timedelta(days=30))
+
+    def test_reward_progress_at_each_referral_count(self):
+        cases = {
+            (0, 0): (0, 5), (4, 0): (4, 1), (5, 1): (0, 5), (9, 1): (4, 1),
+            (10, 2): (0, 5), (14, 2): (4, 1), (15, 3): (0, 0), (16, 3): (0, 0),
+        }
+        for (count, granted), (progress, needed) in cases.items():
+            result = referrals.reward_progress(count, granted)
+            self.assertEqual(result["progress_toward_next_month"], progress, f"count={count}")
+            self.assertEqual(result["referrals_needed_for_next_month"], needed, f"count={count}")
+            self.assertEqual(result["max_referrals_rewarded"], 15)
+
+    def test_months_already_granted_under_the_old_3_per_month_rule_are_kept(self):
+        # Stored state from the old rule: 6 referrals -> 2 months granted.
+        old = {
+            "settings": {
+                referrals.REFERRAL_PROGRAM_KEY: {
+                    "referred_user_ids": [f"old-{i}" for i in range(6)],
+                    "connected_count": 6,
+                    "comp_months_granted": 2,
+                    "comp_until": "2099-01-01T00:00:00+00:00",
+                }
+            }
+        }
+        self.assertTrue(referrals.comp_is_active(old))
+        self.assertEqual(referrals.comp_months_remaining_capacity(old), 1)
+        after = referrals.with_referral_connection_recorded(old, referred_user_id="new-0")
+        program = referrals.program_state({"settings": after["settings"]})
+        self.assertEqual(program["comp_months_granted"], 2)
+        self.assertEqual(program["comp_until"], "2099-01-01T00:00:00+00:00")
+        # The third month lands at the next multiple of 5 (10 referrals).
+        state = {"settings": after["settings"]}
+        for i in range(3):
+            state = {"settings": referrals.with_referral_connection_recorded(
+                state, referred_user_id=f"new-{i + 1}")["settings"]}
+        self.assertEqual(referrals.program_state(state)["connected_count"], 10)
+        self.assertEqual(referrals.program_state(state)["comp_months_granted"], 3)
 
     def test_reconnecting_the_same_referred_user_does_not_double_count(self):
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -128,38 +176,13 @@ class TestReferralConnectionReward(unittest.TestCase):
         self.assertEqual(program["connected_count"], 1)
         self.assertEqual(program["comp_months_granted"], 0)
 
-    def test_nine_distinct_referrals_cap_at_three_comp_months(self):
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        state = None
-        for i in range(9):
-            result = referrals.with_referral_connection_recorded(
-                state, referred_user_id=f"user-{i}", now=now + timedelta(days=i)
-            )
-            state = {"settings": result["settings"]}
-        program = referrals.program_state(state)
-        self.assertEqual(program["connected_count"], 9)
-        self.assertEqual(program["comp_months_granted"], 3)
-
-    def test_a_tenth_and_twelfth_referral_grant_no_further_months_past_the_cap(self):
-        now = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        state = None
-        for i in range(12):
-            result = referrals.with_referral_connection_recorded(
-                state, referred_user_id=f"user-{i}", now=now + timedelta(days=i)
-            )
-            state = {"settings": result["settings"]}
-        program = referrals.program_state(state)
-        self.assertEqual(program["connected_count"], 12)
-        self.assertEqual(program["comp_months_granted"], 3)
-        self.assertEqual(referrals.comp_months_remaining_capacity(state), 0)
-
     def test_stacking_extends_from_the_existing_comp_until_not_from_now(self):
-        # Two comp-earning batches of 3, the second landing while the first
+        # Two comp-earning batches of 5, the second landing while the first
         # month is still active, must ADD 30 days on top of the existing
         # comp_until rather than restarting the clock from "now".
         t0 = datetime(2026, 1, 1, tzinfo=timezone.utc)
         state = None
-        for i in range(3):
+        for i in range(5):
             result = referrals.with_referral_connection_recorded(
                 state, referred_user_id=f"batch1-{i}", now=t0
             )
@@ -168,7 +191,7 @@ class TestReferralConnectionReward(unittest.TestCase):
         self.assertEqual(first_comp_until, t0 + timedelta(days=30))
 
         t1 = t0 + timedelta(days=5)  # still well inside the first comp month
-        for i in range(3):
+        for i in range(5):
             result = referrals.with_referral_connection_recorded(
                 state, referred_user_id=f"batch2-{i}", now=t1
             )
@@ -181,7 +204,7 @@ class TestReferralConnectionReward(unittest.TestCase):
     def test_comp_is_active_true_before_expiry_false_after(self):
         now = datetime(2026, 1, 1, tzinfo=timezone.utc)
         state = None
-        for i in range(3):
+        for i in range(5):
             result = referrals.with_referral_connection_recorded(
                 state, referred_user_id=f"user-{i}", now=now
             )

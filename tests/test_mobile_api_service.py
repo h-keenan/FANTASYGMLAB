@@ -15283,6 +15283,10 @@ def test_get_my_referral_code_returns_code_link_and_default_reward_status(monkey
     assert body["comp_months_remaining_capacity"] == referrals.MAX_COMP_MONTHS
     assert body["referrals_per_comp_month"] == referrals.REFERRALS_PER_COMP_MONTH
     assert body["max_comp_months"] == referrals.MAX_COMP_MONTHS
+    assert body["referrals_per_comp_month"] == 5
+    assert body["progress_toward_next_month"] == 0
+    assert body["referrals_needed_for_next_month"] == 5
+    assert body["max_referrals_rewarded"] == 15
 
 
 def test_get_my_referral_code_reflects_existing_program_state(monkeypatch):
@@ -15294,8 +15298,8 @@ def test_get_my_referral_code_reflects_existing_program_state(monkeypatch):
     auth_user_response.json.return_value = {"id": user_id, "email": "gm@example.com"}
     existing_settings = {
         referrals.REFERRAL_PROGRAM_KEY: {
-            "referred_user_ids": ["a", "b", "c"],
-            "connected_count": 3,
+            "referred_user_ids": ["a", "b", "c", "d", "e", "f", "g"],
+            "connected_count": 7,
             "comp_months_granted": 1,
             "comp_until": "2099-01-01T00:00:00+00:00",
         }
@@ -15308,8 +15312,10 @@ def test_get_my_referral_code_reflects_existing_program_state(monkeypatch):
 
     assert response.status_code == 200
     body = response.json()
-    assert body["connected_count"] == 3
+    assert body["connected_count"] == 7
     assert body["comp_months_granted"] == 1
+    assert body["progress_toward_next_month"] == 2
+    assert body["referrals_needed_for_next_month"] == 3
     assert body["comp_is_active"] is True
     assert body["comp_months_remaining_capacity"] == referrals.MAX_COMP_MONTHS - 1
 

@@ -332,7 +332,7 @@ def _referral_comp_is_active(user_settings: Any) -> bool:
     """True when this account holds a live, unexpired referral comp window.
 
     Deferred import — modules.referrals is the comp's own owner (encoding,
-    the 3-referral threshold, the 3-month cap); this module only consumes
+    the 5-referral threshold, the 3-month cap); this module only consumes
     the single "is a comp live right now" boolean so the reward logic has
     exactly one implementation. Fails closed (never grants on an import or
     parse error) rather than raising into entitlement resolution.

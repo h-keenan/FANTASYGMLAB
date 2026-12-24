@@ -36,10 +36,12 @@ overwhelming common case), not a financial ledger — the same read-merge-
 write trade-off this app already accepts for every other JSONB preference
 (see ``modules.user_preferences.with_onboarding_dismissal`` and siblings).
 
-Reward: once ``REFERRALS_PER_COMP_MONTH`` (3) distinct referred leaguemates
+Reward: once ``REFERRALS_PER_COMP_MONTH`` (5) distinct referred leaguemates
 have each connected Sleeper, the referrer's ``comp_until`` extends by 30
 days, stacking up to ``MAX_COMP_MONTHS`` (3) total free months (i.e. the
-cap bites at the 9th distinct connection). Turning a live ``comp_until``
+cap bites at the 15th distinct connection). The count and months granted are
+both stored, so lowering the rate never revokes a month already granted
+(2026-12-24: rate changed from 3 to 5 friends per month). Turning a live ``comp_until``
 into an actual Pro grant is ``modules.premium.effective_entitlement``'s job
 — see that module's docstring additions: a comp *only ever upgrades an
 otherwise-Free resolved tier*, so an active paid Stripe subscription (which
@@ -64,7 +66,7 @@ REFERRAL_QUERY_PARAM = "ref"
 REFERRAL_PROGRAM_KEY = "referral_program"
 REFERRAL_ATTRIBUTION_KEY = "referral_attribution"
 
-REFERRALS_PER_COMP_MONTH = 3
+REFERRALS_PER_COMP_MONTH = 5
 MAX_COMP_MONTHS = 3
 COMP_MONTH_DAYS = 30
 
@@ -271,7 +273,7 @@ def with_referral_connection_recorded(
     referred_user_id: str,
     now: datetime | None = None,
 ) -> dict:
-    """Pure reward computation — the single source of truth for the 3-referral
+    """Pure reward computation — the single source of truth for the 5-referral
     threshold and the 3-free-month cap. ``grant_referral_credit`` persists
     exactly what this returns; keep the two in lockstep.
 
@@ -348,6 +350,30 @@ def comp_months_remaining_capacity(user_settings: Mapping[str, Any] | None) -> i
 
     granted = max(0, int(program_state(user_settings).get("comp_months_granted") or 0))
     return max(0, MAX_COMP_MONTHS - granted)
+
+
+def reward_progress(connected_count: Any, comp_months_granted: Any) -> dict:
+    """Progress toward the next free month, for the invite card.
+
+    ``progress_toward_next_month`` is "2" in "2 of 5"; ``referrals_needed_for_next_month``
+    is 0 once the month cap is reached. Grant timing in
+    ``with_referral_connection_recorded`` is the next multiple of
+    ``REFERRALS_PER_COMP_MONTH``, so this stays correct for accounts that
+    earned months under the older 3-per-month rule.
+    """
+
+    count = max(0, int(connected_count or 0))
+    granted = max(0, int(comp_months_granted or 0))
+    if granted >= MAX_COMP_MONTHS:
+        progress, needed = 0, 0
+    else:
+        progress = count % REFERRALS_PER_COMP_MONTH
+        needed = REFERRALS_PER_COMP_MONTH - progress
+    return {
+        "progress_toward_next_month": progress,
+        "referrals_needed_for_next_month": needed,
+        "max_referrals_rewarded": REFERRALS_PER_COMP_MONTH * MAX_COMP_MONTHS,
+    }
 
 
 # --------------------------------------------------------------------------

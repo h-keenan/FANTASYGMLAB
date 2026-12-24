@@ -14,7 +14,10 @@ function referral(overrides: Partial<ReferralStatusResponse> = {}): ReferralStat
     comp_until: null,
     comp_is_active: false,
     comp_months_remaining_capacity: 3,
-    referrals_per_comp_month: 3,
+    referrals_per_comp_month: 5,
+    progress_toward_next_month: 0,
+    referrals_needed_for_next_month: 5,
+    max_referrals_rewarded: 15,
     max_comp_months: 3,
     ...overrides,
   };
@@ -55,11 +58,38 @@ describe("ReferralCard", () => {
     expect(screen.getByText("0 / 3")).toBeInTheDocument();
   });
 
+  it("states the 5 friends per month rule and the 3 month cap in plain words", () => {
+    render(<ReferralCard referral={referral()} error={null} onRetry={vi.fn()} />);
+    expect(
+      screen.getByText("Invite 5 friends, get 1 free month of Pro. Up to 3 free months."),
+    ).toBeInTheDocument();
+    expect(screen.getByText("0 of 5 friends toward your next free month")).toBeInTheDocument();
+  });
+
+  it("shows progress toward the next month, and a done line at the cap", () => {
+    const { rerender } = render(
+      <ReferralCard
+        referral={referral({ connected_count: 7, comp_months_granted: 1, progress_toward_next_month: 2, referrals_needed_for_next_month: 3 })}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("2 of 5 friends toward your next free month")).toBeInTheDocument();
+    rerender(
+      <ReferralCard
+        referral={referral({ connected_count: 15, comp_months_granted: 3, progress_toward_next_month: 0, referrals_needed_for_next_month: 0 })}
+        error={null}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("You have earned all 3 free months")).toBeInTheDocument();
+  });
+
   it("shows the populated reward state once referrals have landed", () => {
     render(
       <ReferralCard
         referral={referral({
-          connected_count: 3,
+          connected_count: 5,
           comp_months_granted: 1,
           comp_is_active: true,
           comp_until: "2099-01-01T00:00:00+00:00",
@@ -69,7 +99,7 @@ describe("ReferralCard", () => {
       />,
     );
 
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("5")).toBeInTheDocument();
     expect(screen.getByText("1 / 3")).toBeInTheDocument();
     expect(screen.getByText(/Active through/)).toBeInTheDocument();
   });
