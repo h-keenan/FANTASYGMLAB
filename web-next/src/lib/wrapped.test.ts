@@ -66,4 +66,14 @@ describe("wrapped lib", () => {
     const summary = wrappedView(card("watch_standing", { grade: "B+", rows: [{ label: "Best pick", value: "O. Tillery", tone: "good" }] }));
     expect(summary.kind === "summary" && summary.rows[0].tone).toBe("good");
   });
+
+  it("the rival card formats a head-to-head and falls back to a closest matchup share model", () => {
+    const v = wrappedView(card("rival", { opponent: "Hawks", meetings: 2, wins: 1, losses: 1, ties: 0, my_pts: 200.5, their_pts: 199, closest_win: { week: 4, margin: 0.8 }, closest_loss: null }));
+    expect(v).toMatchObject({ kind: "rival", opponent: "Hawks", record: "1-1", myPts: "200.5", theirPts: "199.0", closestWin: "0.8 in Wk 4", closestLoss: null });
+    const m = wrappedShareModel(card("rival", { opponent: "Hawks", meetings: 1, wins: 0, losses: 1, ties: 0, my_pts: 90, their_pts: 91, closest_win: null, closest_loss: { week: 3, margin: 1 } }), { season_label: "2026", team_name: "Comets" });
+    expect(m.headline).toBe("0-1");
+    expect(m.unit).toBe("closest matchup");
+    expect(m.rows.map((r) => r.label)).toEqual(["Your points", "Hawks", "Closest loss"]);
+    expect(wrappedView(card("rival", { meetings: 0 })).kind).toBe("locked");
+  });
 });

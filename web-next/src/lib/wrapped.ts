@@ -74,6 +74,7 @@ export type WrappedView =
   | { kind: "blocks"; blocks: WrappedBlock[]; rows: WrappedRow[]; miss: WrappedPlayer | null; missLine: string | null }
   | { kind: "dots"; items: WrappedDots[] }
   | { kind: "trades"; sides: WrappedTradeSide[] }
+  | { kind: "rival"; opponent: string; meetings: number; record: string; myPts: string; theirPts: string; closestWin: string | null; closestLoss: string | null }
   | { kind: "luck"; actual: number; expected: number; max: number; chip: string; actualLabel: string; expectedLabel: string }
   | { kind: "journey"; ranks: number[]; teams: number; peak: string; note: string }
   | { kind: "grade"; overall: string; subs: { label: string; letter: string }[] }
@@ -240,6 +241,18 @@ export function wrappedView(card: WrappedCard): WrappedView {
       const dropped = player(d.dropped);
       return { kind: "hero", player: player(d.player), hero: wrappedSigned(d.net), unit: "pts", chip: "after the pickup", chipTone: "good", rows: [], foot: null, second: dropped, secondLabel: dropped ? "Dropped" : null };
     }
+    case "rival": {
+      const meetings = wrappedNum(d.meetings) ?? 0;
+      const wins = wrappedNum(d.wins) ?? 0;
+      const losses = wrappedNum(d.losses) ?? 0;
+      const ties = wrappedNum(d.ties) ?? 0;
+      const gap = (raw: unknown): string | null => {
+        const g = rec(raw);
+        return wrappedNum(g.margin) === null ? null : `${wrappedFmt(g.margin)}${weekLabel(g.week) ? ` in ${weekLabel(g.week)}` : ""}`;
+      };
+      if (typeof d.opponent !== "string" || !d.opponent || meetings < 1) return { kind: "locked", teaser: "" };
+      return { kind: "rival", opponent: d.opponent, meetings, record: `${wins}-${losses}${ties ? `-${ties}` : ""}`, myPts: wrappedFmt(d.my_pts), theirPts: wrappedFmt(d.their_pts), closestWin: gap(d.closest_win), closestLoss: gap(d.closest_loss) };
+    }
     case "close": {
       const lost = rec(d.lost_by);
       const won = rec(d.won_by);
@@ -315,6 +328,8 @@ export function wrappedShareModel(card: WrappedCard, deck: Pick<WrappedDeck, "se
       return { ...base, headline: view.items.map((i) => wrappedShortName(i.player.name)).join(" vs "), rows: view.items.map((i) => ({ label: wrappedShortName(i.player.name), value: i.tally })), players: view.items.map((i) => i.player) };
     case "trades":
       return { ...base, headline: view.sides.map((s) => s.grade).join(" / "), rows: view.sides.map((s) => ({ label: `Wk ${s.week} trade`, value: `${s.grade} · ${s.net}` })) };
+    case "rival":
+      return { ...base, headline: view.record, unit: view.meetings > 1 ? "head to head" : "closest matchup", chip: `vs ${view.opponent}`, rows: [{ label: "Your points", value: view.myPts }, { label: view.opponent, value: view.theirPts }, ...(view.closestWin ? [{ label: "Closest win", value: view.closestWin }] : []), ...(view.closestLoss ? [{ label: "Closest loss", value: view.closestLoss }] : [])] };
     case "luck":
       return { ...base, headline: `${view.actual}`, unit: "wins", chip: view.chip, rows: [{ label: view.actualLabel, value: String(view.actual) }, { label: view.expectedLabel, value: wrappedFmt(view.expected) }] };
     case "journey":

@@ -26,6 +26,7 @@ const SKIP = /\/(TeamNameLink|TeamAvatar|ManagerProfileSheet|ManagerProfileModal
 
 const OWN = "shows the user's own team / league card (a switcher or setup list, not a league-mate), so there is no other team sheet to open; audited in the 2026-11 team tap sweep";
 const PROFILE = "the avatar is the signed-in user's own profile picture on the Account/More header, not a league-mate's team, so there is no team sheet to open";
+const STORY = "the full-screen Season Wrapped deck: team sheets would open underneath it, so a tap on the user's own team or the rival would only hide the story; each card is a shareable summary";
 const ROW = "the whole row is already one tap target that opens the team sheet (a name inside it must not nest a second button)";
 // path (relative to repo root) -> reason. Only shrinks.
 export const RAW_ALLOWLIST = {
@@ -47,6 +48,8 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/PortfolioContent.tsx": OWN,
   "web-next/src/components/RecapWeekView.tsx": ROW,
   "web-next/src/components/SleeperImportForm.tsx": OWN,
+  "web-next/src/components/SeasonWrappedDeck.tsx": STORY,
+  "mobile/src/components/SeasonWrappedDeck.tsx": STORY,
 };
 
 const TEXT_NAME = /[>}]\s*\{\s*[\w.?!]*\b(?:team_name|teamName|partner_team_name)\b\s*(?:\|\|[^}]*|\?\?[^}]*)?\}\s*</g;

@@ -59,7 +59,7 @@ PURE_ENGINE_FILES = [
     "store.py", "version.py", "__init__.py", "picks.py", "player_model.py", "player_model_v1.py", "player_model_v2.py", "player_model_v3.py", "player_model_v4.py", "player_model_v5.py", "player_model_v6.py", "player_model_v7.py", "season_outcomes.py", "team_roles.py", "game_usage.py", "game_ai_depth.py", "forecast.py",
     # the interactive GM game (everything but its router is pure stdlib + numpy + modules.sim)
     "game_types.py", "game_scoring.py", "game_setup.py", "game_state.py", "game_eval.py", "game_draft.py",
-    "game_ai.py", "game_actions.py", "game_engine.py", "game_result.py", "game_store.py", "game_view.py", "game_home.py",
+    "game_ai.py", "game_actions.py", "game_rival.py", "game_engine.py", "game_result.py", "game_store.py", "game_view.py", "game_home.py",
     # dynasty mode: age curves, rookie classes, the offseason and its views
     "aging.py", "game_dynasty.py", "game_dynasty_view.py", "scouting.py",
 ]

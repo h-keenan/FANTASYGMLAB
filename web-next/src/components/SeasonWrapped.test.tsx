@@ -14,7 +14,6 @@ const deck: WrappedDeck = {
   season_label: "Sim Season 1 · 2026",
   team_name: "Lake City Comets",
   cards: [
-    { id: "intro", eyebrow: "X", title: "Your season, wrapped", sub: "Lake City Comets", pro: false, locked: false, data: { record: "9-5", outcome: "Lost in the semifinal" } },
     { id: "bust", eyebrow: "BIGGEST BUST", title: "The one that got away", sub: "Round 2, pick 17", pro: false, locked: false, data: { player: P, projected: 168, actual: 115.6, over_proj: -52.4, why: "Missed 5 games: hamstring" } },
     { id: "trades", eyebrow: "TRADES", title: "Best and worst trade", sub: null, pro: true, locked: true, data: null },
   ],
@@ -24,9 +23,8 @@ describe("SeasonWrapped", () => {
   it("walks the cards, shows names as J. Surname with a photo, and locks Pro cards", () => {
     const onClose = vi.fn();
     render(<SeasonWrapped deck={deck} itemId="g1" onClose={onClose} />);
-    expect(screen.getByText("9-5")).toBeTruthy();
+    // A deck with no intro card (the Draft and Watch report) keeps the plain card list.
     expect(screen.getByRole("button", { name: "Share this card" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Next card" }));
     expect(screen.getByText("M. Hale")).toBeTruthy();
     expect(screen.getByTestId("avatar")).toBeTruthy();
     expect(screen.getByText("Missed 5 games: hamstring")).toBeTruthy();
