@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { boardColumns, boardHero, boardTile, exploreRows, sortExplore, signalsLine, signalsConfidence, addDropLine, dropCostLine, bestMoveReason, type WaiverBoard, type WaiverBoardItem } from './waiverBoard.ts';
+import { boardColumns, boardHero, boardTile, exploreRows, sortExplore, signalsLine, signalsConfidence, addDropLine, dropCostLine, bestMoveReason, stashSlot, type WaiverBoard, type WaiverBoardItem } from './waiverBoard.ts';
 
 const item = (id: string, category: WaiverBoardItem['category'], extra: Partial<WaiverBoardItem> = {}): WaiverBoardItem => ({
   player_id: id, name: id, position: 'WR', team: 'HOU', age: 24, status: null, injury_status: null, tier: null, opportunity_label: null,
@@ -88,4 +88,14 @@ test('a suggested drop shows what you lose, and the best move says why it won', 
   assert.equal(signalsConfidence({ signals_agree: 3, signals_total: 4 }), 'High confidence');
   assert.equal(signalsConfidence({ signals_agree: 2, signals_total: 4 }), 'Medium confidence');
   assert.equal(signalsConfidence({ signals_agree: 1, signals_total: 4 }), 'Low confidence');
+});
+
+test('stash slot: a no-role player is a labelled stash, and there is none without one', () => {
+  const b = board();
+  assert.equal(stashSlot(b), null);
+  const trigg = item('13401', 'dynasty_upside', { name: 'Michael Trigg', position: 'TE', team: 'DAL', age: 24, why: 'Young and valuable.', has_role: false, stash_label: 'Stash, no role yet' });
+  const slot = stashSlot({ ...b, stash_pick: trigg });
+  assert.equal(slot?.label, 'Stash, no role yet');
+  assert.equal(slot?.sub, 'DAL \u00B7 TE \u00B7 Age 24');
+  assert.ok(!/need|upgrade/i.test(`${slot?.label} ${slot?.sub}`));
 });

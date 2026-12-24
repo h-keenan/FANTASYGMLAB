@@ -36,6 +36,7 @@ import {
   bestMoveReason,
   signalsLine,
   sortExplore,
+  stashSlot,
   usageArrow,
   type BoardCategory,
   type ExploreSort,
@@ -303,6 +304,7 @@ function PickList({ category, label, items, count }: { category: BoardCategory; 
 
 export function WaiverBoardSection({ board }: { board: WaiverBoard; addNowHref?: string | null }) {
   const hero = boardHero(board);
+  const stash = stashSlot(board);
   const columns = boardColumns(board);
   const visible = columns.filter((c) => c.items.length > 0);
   return (
@@ -316,6 +318,16 @@ export function WaiverBoardSection({ board }: { board: WaiverBoard; addNowHref?:
         </section>
       )}
       <p className="m-0 text-label" style={{ color: "var(--color-text-secondary)" }} data-testid="board-hero-chips">{hero.chips.join(" · ")}</p>
+      {stash ? (
+        <div data-testid="board-stash-slot"><Surface padding="md" className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Tag label={stash.label} tone="accent" />
+            <span className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>{stash.name}</span>
+          </div>
+          <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{stash.sub}</p>
+          {stash.why ? <p className="m-0 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{stash.why}</p> : null}
+        </Surface></div>
+      ) : null}
       {visible.map((c) => (
         <PickList key={c.key} category={c.key} label={c.label} items={c.items} count={c.count} />
       ))}

@@ -94,6 +94,10 @@ export interface WaiverBoardItem extends WaiverPlayer {
   priority: number;
   /** Only on the Best move: one line on why it won (posture and calendar). */
   best_move_reason?: string;
+  /** False when he has no real playing time (no usage, no current role): never the headline add, only a stash. */
+  has_role?: boolean;
+  /** "Stash, no role yet" on the one no-role stash the board shows below the headline. */
+  stash_label?: string;
   add_drop: {
     add: WaiverBoardPlayerRef;
     drop: WaiverBoardPlayerRef | null;
@@ -153,10 +157,20 @@ export interface WaiverBoard {
   category_order?: BoardCategory[];
   priorities?: { now_weight: number; code: string; reason: string; posture: string; week: number | null; in_season: boolean; playoff_odds: number | null };
   best_move: WaiverBoardItem | null;
+  /** A player with real long-term value but no role yet: a labelled stash in its own lower slot, never a lineup upgrade. */
+  stash_pick?: WaiverBoardItem | null;
   not_shown: Array<{ category: BoardCategory; label: string; reason: string }>;
   /** player_id -> the category label he lives in (Explore all "Fits" column). */
   fits: Record<string, string>;
   cut: { player_id: string; name: string | null; value: number | null } | null;
+}
+
+/** The labelled stash line under the headline add; null without a no-role stash. Never framed as a lineup upgrade. */
+export function stashSlot(board: Pick<WaiverBoard, "stash_pick">): { label: string; name: string; sub: string; why: string } | null {
+  const p = board.stash_pick;
+  if (!p) return null;
+  const sub = [p.team || "FA", p.position, p.age != null ? `Age ${Math.round(p.age)}` : null].filter(Boolean).join(" \u00B7 ");
+  return { label: p.stash_label ?? "Stash, no role yet", name: p.name ?? "Player", sub, why: (p.why ?? "").trim() };
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
