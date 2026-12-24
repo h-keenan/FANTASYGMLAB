@@ -65,4 +65,21 @@ describe("scroll lock state", () => {
   it("retargeting with nothing locked does nothing", () => {
     expect(retargetLockedScroll(0)).toBe(false);
   });
+
+  it("puts the page back the moment a late browser restore drifts it (scroll event, before the next paint)", () => {
+    let y = 640;
+    Object.defineProperty(window, "scrollY", { get: () => y, configurable: true });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(((arg: ScrollToOptions) => { y = arg.top ?? 0; }) as typeof window.scrollTo);
+    lockScroll();
+    unlockScroll();
+    scrollTo.mockClear();
+    y = 0;
+    window.dispatchEvent(new Event("scroll"));
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 640 }));
+    expect(y).toBe(640);
+    window.dispatchEvent(new Event("touchstart"));
+    y = 100;
+    window.dispatchEvent(new Event("scroll"));
+    expect(y).toBe(100);
+  });
 });
