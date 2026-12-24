@@ -130,6 +130,7 @@ import {
   simPreviewBannerVisible,
 } from "@/lib/simGame";
 import { useSimScrollKeeper } from "@/lib/useSimScrollKeeper";
+import { retargetLockedScroll } from "@/lib/scrollLock";
 import { simScrollKey, simShouldScrollTop } from "@/lib/simScroll";
 import { simToProgressLabel, simToRemaining } from "@/lib/simTo";
 import { SIM_FLOW_INITIAL, SIM_TABS, simFlowReducer, simRecapsFromAdvance, type SimTab } from "@/lib/simGameFlow";
@@ -185,7 +186,11 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
   const scrollKey = simScrollKey({ view: flow.view, stage: flow.stage, tab: flow.tab, recapIndex: flow.recapIndex, hasRecap: flow.recaps.length > 0, draftRecap: draftRecap !== null, week: game?.week ?? null, status: game?.status ?? null, step: game?.dynasty?.stage ?? null });
   const lastScrollKey = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (simShouldScrollTop(lastScrollKey.current, scrollKey)) window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    if (simShouldScrollTop(lastScrollKey.current, scrollKey)) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+      // A page picked from a pop-up (the navigator menu) changes while the body is pinned: its release must not put the old offset back.
+      retargetLockedScroll(0);
+    }
     lastScrollKey.current = scrollKey;
   }, [scrollKey]);
   // Closing ANY pop-up (player, team, pick, claim, menus) leaves the page exactly where it was.

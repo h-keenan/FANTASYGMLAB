@@ -32,3 +32,11 @@ test('a page change starts a fresh memory even while a pop-up is still closing',
   assert.deepEqual(memory, { y: 0, key: other });
   assert.equal(simScrollToRestore(memory, { y: 0, key: other }), null);
 });
+
+test('picking a page from the navigator menu: the old page offset is never restored onto the new page', () => {
+  // Team scrolled to 640, the menu opens (learns nothing), Players is picked and the menu closes in the same pass.
+  let memory = simRememberScroll(null, { y: 640, key, overlayOpen: false });
+  memory = simRememberScroll(memory, { y: 0, key: other, overlayOpen: false });
+  assert.deepEqual(memory, { y: 0, key: other });
+  assert.equal(simScrollToRestore(memory, { y: 0, key: other }), null);
+});

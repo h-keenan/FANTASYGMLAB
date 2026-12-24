@@ -912,6 +912,41 @@ describe("SimGameContent", () => {
       expect(scrollY).toBe(120);
     });
 
+    it("closing a player card on Team keeps the Team page and its offset", async () => {
+      mocked.getSimGamePlayer.mockResolvedValue({ ok: true, reason: "", player: star("1", "QB", "Quinn Back") });
+      render(<><OverlayRuntime /><SimGameContent /></>);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      await openTeamTab();
+      await screen.findByText("Quinn Back");
+      scrollY = 640;
+      act(() => { window.dispatchEvent(new Event("scroll")); });
+      fireEvent.click(screen.getAllByRole("button", { name: /Open Quinn Back/ })[0]);
+      const close = await screen.findByRole("button", { name: /Close player details/ });
+      scrollY = 0;
+      fireEvent.click(close);
+      await act(async () => { await new Promise((r) => setTimeout(r, 80)); });
+      expect(screen.getByRole("tab", { name: "Team" })).toHaveAttribute("aria-selected", "true");
+      expect(screen.queryByTestId("sim-home")).not.toBeInTheDocument();
+      expect(scrollY).toBe(640);
+    });
+
+    it("switching page from the navigator menu starts the new page at the top, not at the old page's offset", async () => {
+      mocked.getSimGameTeam.mockResolvedValue({ ok: true, reason: "", players: [] });
+      render(<><OverlayRuntime /><SimGameContent /></>);
+      await openFirstGame();
+      await screen.findByTestId("sim-home");
+      await openTeamTab();
+      await screen.findByText("Quinn Back");
+      scrollY = 640;
+      act(() => { window.dispatchEvent(new Event("scroll")); });
+      fireEvent.click(screen.getByTestId("sim-game-orb"));
+      const nav = await screen.findByTestId("sim-game-nav");
+      fireEvent.click(within(nav).getByRole("button", { name: /Players/ }));
+      await act(async () => { await new Promise((r) => setTimeout(r, 120)); });
+      expect(scrollY).toBe(0);
+    });
+
     it("a new page (a tab switch) still starts at the top", async () => {
       await openHome();
       fireEvent.click(screen.getByRole("tab", { name: /Trades/ }));
