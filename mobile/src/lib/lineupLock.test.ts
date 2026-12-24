@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { isActionableLineupIssue, isLineupLocked, leftGame, nextLockAtMs } from './lineupLock.ts';
+import { lineupFlag } from './myTeamCompact.ts';
 import { buildTeamStatusHeader, ordinalRank, rosterAttentionItems, teamValueRingLabel } from './statusHeader.ts';
 
 const base = { player_id: 'a', name: 'A', position: 'TE', team: 'LV', tier: null, injury_label: '', injury_status: null, ruled_out: false, slot: 'FLEX' };
@@ -49,5 +50,19 @@ describe('nextLockAtMs', () => {
     assert.equal(nextLockAtMs([a, b, started], now), Date.parse('2026-12-20T13:00:00Z'));
     assert.equal(nextLockAtMs([{ ...base }], now), null);
     assert.equal(nextLockAtMs(null, now), null);
+  });
+});
+
+describe('doubtful starters', () => {
+  const doubtful = { ...base, player_id: 'd', name: 'Doubt', injury_status: 'Doubtful', injury_label: 'Doubtful', game_started: false };
+  it('count as a lineup hole before kickoff, never Questionable, never after kickoff', () => {
+    assert.equal(isActionableLineupIssue(doubtful), true);
+    assert.deepEqual(rosterAttentionItems([doubtful]).map((r) => r.name), ['Doubt']);
+    assert.equal(isActionableLineupIssue({ ...doubtful, injury_status: 'Questionable', injury_label: 'Questionable' }), false);
+    assert.equal(isActionableLineupIssue({ ...doubtful, game_started: true }), false);
+  });
+  it('shows the existing flag chip reading Doubtful', () => {
+    assert.equal(lineupFlag(doubtful), 'Doubtful');
+    assert.equal(lineupFlag({ ...doubtful, injury_status: 'Questionable', injury_label: 'Questionable' }), null);
   });
 });

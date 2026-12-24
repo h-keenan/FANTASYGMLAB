@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
+from modules import injury_status as injury_status_table
+
 
 def is_locked(player: Mapping[str, Any] | None) -> bool:
     """True when this player's own game has started (``game_started is True``)."""
@@ -53,6 +55,8 @@ def _is_unavailable(player: Mapping[str, Any]) -> bool:
     return bool(
         player.get("ruled_out")
         or player.get("on_bye")
+        # Doubtful (about 2 percent to play) is a hole too: the lineup-lock push already treats him as unavailable.
+        or injury_status_table.is_unavailable(player.get("status") or "", player.get("injury_status") or "")
         or str(player.get("start_ineligible_reason") or "") in _FIXABLE_REASONS
     )
 

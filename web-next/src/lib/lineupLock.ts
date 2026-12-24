@@ -11,6 +11,7 @@ export interface LockAwareStarter {
   on_bye?: boolean | null;
   start_ineligible_reason?: string | null;
   injury_label?: string | null;
+  injury_status?: string | null;
   game_started?: boolean | null;
   game_locked?: boolean | null;
   lineup_issue?: boolean | null;
@@ -22,6 +23,11 @@ const FIXABLE_REASONS = new Set(["Bye", "Out", "IR", "PUP", "Suspended"]);
 
 export const LEFT_GAME_LABEL = "Left game (injury)";
 
+/** Doubtful is a hole like Out (about 2 percent to play; the lineup-lock push already treats him as unavailable). */
+export function isDoubtful(p: LockAwareStarter): boolean {
+  return [p.injury_status, p.injury_label].some((v) => (v ?? "").trim().toLowerCase() === "doubtful");
+}
+
 export function isLineupLocked(p: LockAwareStarter): boolean {
   if (p.on_bye || p.start_ineligible_reason === "Bye") return false;
   return p.game_started === true || p.game_locked === true;
@@ -31,7 +37,7 @@ export function isLineupLocked(p: LockAwareStarter): boolean {
 export function isActionableLineupIssue(p: LockAwareStarter): boolean {
   if (typeof p.lineup_issue === "boolean") return p.lineup_issue;
   if (isLineupLocked(p)) return false;
-  return Boolean(p.ruled_out || p.on_bye || (p.start_ineligible_reason && FIXABLE_REASONS.has(p.start_ineligible_reason)));
+  return Boolean(p.ruled_out || isDoubtful(p) || p.on_bye || (p.start_ineligible_reason && FIXABLE_REASONS.has(p.start_ineligible_reason)));
 }
 
 /** A locked starter who is hurt: shown as information, never as advice. */
