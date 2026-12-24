@@ -99,7 +99,7 @@ export default function PhotoRow({
           {trailingLabel ? <AppText style={styles.valueLabel}>{trailingLabel}</AppText> : null}
         </View>
       ) : trailingTag ? (
-        <Tag label={trailingTag.label} tone={trailingTag.tone} />
+        <Tag label={trailingTag.label} tone={trailingTag.tone} style={styles.trailingTag} />
       ) : onPress ? (
         <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       ) : null}
@@ -118,6 +118,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary },
     sub: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textSecondary },
     trailing: { alignItems: 'flex-end', flexShrink: 0 },
+    trailingTag: { alignSelf: 'center' },
     value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     money: { color: colors.success },
     valueLabel: { fontSize: FS.label, color: colors.textSecondary },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { continueInStats, leagueNewsRow, leagueRowSub, leagueStatusTone, LEAGUE_ROW_COPY } from "./leagueRowView";
+import { continueInStats, leagueNewsRow, leagueRowSub, leagueStatusLabel, leagueStatusTone, LEAGUE_ROW_COPY } from "./leagueRowView";
 import { joinSubParts, normalizeTagTone, segmentedPill, sentenceCase } from "./uiPrimitives";
 
 describe("uiPrimitives", () => {
@@ -56,6 +56,15 @@ describe("leagueRowView", () => {
     expect(leagueStatusTone("Playoff spot in reach")).toBe("positive");
     expect(leagueStatusTone("On the bubble")).toBe("neutral");
     expect(leagueStatusTone(null)).toBe("neutral");
+    expect(leagueStatusTone("Outside playoff line")).toBe("neutral");
+  });
+
+  it("shortens the status to a one-line pill label", () => {
+    expect(leagueStatusLabel("Playoff seed #3")).toBe("Playoffs");
+    expect(leagueStatusLabel("On the bubble")).toBe("Bubble");
+    expect(leagueStatusLabel("Outside playoff line")).toBe("Out");
+    expect(leagueStatusLabel("Eliminated")).toBe("Eliminated");
+    expect(leagueStatusLabel(null)).toBe("");
   });
 });
 

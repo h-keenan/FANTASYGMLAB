@@ -93,7 +93,7 @@ export function PhotoRow({
           {trailingLabel ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{trailingLabel}</span> : null}
         </span>
       ) : trailingTag ? (
-        <Tag label={trailingTag.label} tone={trailingTag.tone} />
+        <Tag label={trailingTag.label} tone={trailingTag.tone} style={{ alignSelf: "center" }} />
       ) : href ? (
         <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
       ) : null}

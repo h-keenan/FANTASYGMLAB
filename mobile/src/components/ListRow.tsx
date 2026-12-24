@@ -110,7 +110,7 @@ function createStyles(colors: ThemeColors) {
     main: { flex: 1, minWidth: 0 },
     title: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
-    trailing: { alignItems: 'flex-end' },
+    trailing: { alignItems: 'flex-end', justifyContent: 'center', alignSelf: 'center', flexShrink: 0 },
     value: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },
     money: { color: colors.success },
     valueLabel: { fontSize: FS.caption, color: colors.textSecondary },
