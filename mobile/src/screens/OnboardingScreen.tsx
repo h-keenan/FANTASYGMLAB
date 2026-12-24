@@ -305,7 +305,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       if (!path) return;
       trackOnboarding('completed', { step: 'level', step_index: 0, experience: bucketForPath(path) });
       // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
-      saveExperienceLevel(levelForPath(path));
+      saveExperienceLevel(levelForPath(path)).catch(() => {});
     }
     if (isLast) finish();
     else goTo(index + 1);

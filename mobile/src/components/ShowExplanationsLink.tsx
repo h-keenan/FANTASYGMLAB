@@ -19,19 +19,23 @@ export default function ShowExplanationsLink() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { level, setLevel } = useExperienceLevel();
   const [done, setDone] = useState(false);
+  const [error, setError] = useState(false);
   if (done) return <AppText style={styles.done}>{PLAIN_COPY.showExplanationsDone}</AppText>;
   if (level === 'beginner' || level === 'new_to_fantasy') return null;
   return (
     <PressableScale
       accessibilityRole="button"
       onPress={() => {
-        setLevel('beginner');
-        setDone(true);
+        setError(false);
+        setLevel('beginner').then(
+          () => setDone(true),
+          () => setError(true),
+        );
       }}
       style={styles.link}
       testID="show-explanations"
     >
-      <AppText style={styles.linkText}>{PLAIN_COPY.showExplanationsAction}</AppText>
+      <AppText style={styles.linkText}>{error ? PLAIN_COPY.showExplanationsError : PLAIN_COPY.showExplanationsAction}</AppText>
     </PressableScale>
   );
 }

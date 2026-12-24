@@ -179,6 +179,7 @@ export const PLAIN_COPY = {
   onboardingPickOne: "Pick one to continue",
   showExplanationsAction: "Show explanations",
   showExplanationsDone: "Explanations are on. Change this anytime in Account.",
+  showExplanationsError: "Couldn't save. Try again",
 } as const;
 
 const VERDICT_HELP_KEY: Record<string, BeginnerHelpKey> = {

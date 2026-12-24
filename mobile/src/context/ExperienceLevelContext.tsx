@@ -14,9 +14,9 @@ const KEY = 'fgl:experience-level';
 
 interface ExperienceLevelContextValue {
   level: ExperienceLevelSetting;
-  /** Applies immediately, caches locally, and saves to /v1/preferences
-   * (best-effort, same as DensityContext.setDensity). */
-  setLevel: (level: ExperienceLevel) => void;
+  /** Applies immediately, caches locally, and saves to /v1/preferences. Rejects
+   * (and restores the previous value and cache) when the write fails, same as web. */
+  setLevel: (level: ExperienceLevel) => Promise<void>;
   /** For AuthContext only: apply the durable /v1/preferences value (null
    * for an unanswered account, or after sign-out) without writing it back. */
   syncLevelFromServer: (level: ExperienceLevelSetting) => void;
@@ -54,10 +54,17 @@ export function ExperienceLevelProvider({ children }: { children: React.ReactNod
     (next ? AsyncStorage.setItem(KEY, next) : AsyncStorage.removeItem(KEY)).catch(() => {});
   };
 
-  const setLevel = (next: ExperienceLevel) => {
+  const setLevel = async (next: ExperienceLevel) => {
+    const previous = level;
     setLevelState(next);
     writeCache(next);
-    api.setExperienceLevel(next).catch(() => {});
+    try {
+      await api.setExperienceLevel(next);
+    } catch (error) {
+      setLevelState(previous);
+      writeCache(previous);
+      throw error;
+    }
   };
 
   const syncLevelFromServer = (next: ExperienceLevelSetting) => {
@@ -76,8 +83,8 @@ export function ExperienceLevelProvider({ children }: { children: React.ReactNod
 /** Outside a provider this behaves as an unanswered account (today's copy). */
 const FALLBACK: ExperienceLevelContextValue = {
   level: null,
-  setLevel: (next) => {
-    api.setExperienceLevel(next).catch(() => {});
+  setLevel: async (next) => {
+    await api.setExperienceLevel(next);
   },
   syncLevelFromServer: () => {},
 };
