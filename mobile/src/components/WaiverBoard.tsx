@@ -37,6 +37,7 @@ import {
   bestMoveReason,
   signalsLine,
   sortExplore,
+  stashSlot,
   usageArrow,
   type BoardCategory,
   type ExploreSort,
@@ -256,6 +257,7 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const hero = boardHero(board);
+  const stash = stashSlot(board);
   const visible = boardColumns(board).filter((c) => c.items.length > 0);
   return (
     <View style={styles.wrap} testID="waiver-board">
@@ -268,6 +270,16 @@ export function WaiverBoardSection({ board, onOpen }: { board: WaiverBoard; onOp
         </GlassCard>
       )}
       <AppText style={styles.muted} testID="board-hero-chips">{hero.chips.join(' · ')}</AppText>
+      {stash ? (
+        <GlassCard padding="md">
+          <View testID="board-stash-slot">
+            <Tag label={stash.label} tone="accent" />
+            <AppText style={styles.cardTitle}>{stash.name}</AppText>
+            <AppText style={styles.why}>{stash.sub}</AppText>
+            {stash.why ? <AppText style={styles.why}>{stash.why}</AppText> : null}
+          </View>
+        </GlassCard>
+      ) : null}
       {visible.map((c) => (
         <PickList key={c.key} category={c.key} label={c.label} items={c.items} count={c.count} onOpen={onOpen} styles={styles} colors={colors} />
       ))}

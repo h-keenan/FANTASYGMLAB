@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 
 import pandas as pd
+import pytest
 
 from modules import nfl_schedule, waiver_board as wb
 from modules.trade_grade import SeasonWindow
@@ -334,3 +335,86 @@ def test_a_this_week_pick_can_outweigh_the_value_of_a_non_startable_cut_and_says
     assert ad["drop"]["player_id"] == "RD2" and ad["weighted"] is True and ad["hold"] is False
     assert "outweigh" in ad["why"] and ad["drop_cost"]["name"] == "RD2"
     assert streamer["priority"] > 0.5
+
+
+# --- the headline needs a real role --------------------------------------------------------------------------------------
+
+
+def _players_db_row(player_id):
+    """One real player from data/players.db, opened read-only (the file is never written)."""
+    import sqlite3
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[1] / "data" / "players.db"
+    if not path.exists():
+        pytest.skip("data/players.db is not available")
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    try:
+        found = con.execute("select * from players where player_id = ?", (player_id,)).fetchone()
+    finally:
+        con.close()
+    if found is None:
+        pytest.skip(f"player {player_id} is not in data/players.db")
+    row = dict(found)
+    clean = lambda v: None if isinstance(v, float) and v != v else v  # noqa: E731
+    return {
+        "player_id": player_id, "name": row["name"], "position": row["position"], "team": row["team"], "age": row["age"],
+        "years_exp": row["years_exp"], "status": row["status"] or "Active", "injury_status": row["injury_status"] or "",
+        "value_score": row["value"], "dynasty_score": row["value"], "score": row["value"], "ppg": clean(row["ppg"]),
+        "games_played": clean(row["games_played"]), "snap_share": clean(row["snap_share"]),
+    }
+
+
+def _snap_usage(row):
+    snap = row.get("snap_share")
+    if not snap or snap != snap:
+        return None
+    return {"snap_pct": round(snap * 100), "target_share_pct": None, "snap_delta": None, "direction": "unknown", "volume": None, "flag": None}
+
+
+TRIGG, JSN = "13401", "9488"  # Michael Trigg (rookie TE, DAL, no usage); Jaxon Smith-Njigba (WR, SEA, 13 games, 82% snaps)
+
+
+def test_real_trigg_with_no_usage_is_never_the_headline_but_is_a_labelled_stash_candidate():
+    trigg = _players_db_row(TRIGG)
+    assert trigg["ppg"] is None and not trigg["snap_share"]  # the real record: no usage at all
+    for strategy, window, in_season in (("retool", None, True), ("rebuild", OFFSEASON, False), ("contend", RACE, True)):
+        kw = dict(strategy=strategy, limit=40, extra_pool=[trigg], usage_for=_snap_usage, in_season=in_season)
+        if window is not None:
+            kw["window"] = window
+        board, *_ = _board(**kw)
+        assert (board["best_move"] or {}).get("player_id") != TRIGG
+        items = {i["player_id"]: i for col in board["categories"].values() for i in col["items"]}
+        if TRIGG in items:
+            assert items[TRIGG]["has_role"] is False and items[TRIGG]["category"] == "dynasty_upside"
+        # Whoever the headline is has a role; a no-role player only ever shows as the labelled stash.
+        if board["best_move"]:
+            assert board["best_move"]["has_role"] is True
+        if board["stash_pick"]:
+            assert board["stash_pick"]["has_role"] is False and board["stash_pick"]["stash_label"] == "Stash, no role yet"
+
+
+def test_real_player_with_real_usage_is_the_headline():
+    jsn = _players_db_row(JSN)
+    assert jsn["ppg"] > 15 and jsn["snap_share"] > 0.6  # the real record: a full-time producer
+    board, *_ = _board(strategy="retool", limit=40, wr_ppg=9.0, extra_pool=[_players_db_row(TRIGG), jsn], usage_for=_snap_usage)
+    assert board["best_move"]["player_id"] == JSN and board["best_move"]["has_role"] is True
+
+
+def test_a_player_with_no_game_stats_is_not_the_headline_in_a_rebuild_offseason():
+    # Before the role gate the unplayed dynasty stash (FA_WR_noGame) was this board's headline.
+    board, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40)
+    assert board["best_move"] is None or board["best_move"]["player_id"] != "FA_WR_noGame"
+    assert board["stash_pick"]["player_id"] == "FA_WR_noGame" and board["stash_pick"]["stash_label"] == wb.STASH_NO_ROLE_LABEL
+
+
+def test_has_real_role_rules():
+    ok = {"category": "upgrades", "evidence": {"usage": {"snap_pct": 55.0, "volume": None}}}
+    assert wb.has_real_role(ok, {}) is True
+    assert wb.has_real_role({**ok, "category": "dynasty_upside"}, {}) is False
+    assert wb.has_real_role(ok, {"workload_trend": "Blocked"}) is False
+    assert wb.has_real_role(ok, {"status": "Injured Reserve"}) is False
+    assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": {"snap_pct": 5.0, "volume": None}}}, {"ppg": 9.0}) is False
+    assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": None}}, {"ppg": 9.0}) is True
+    assert wb.has_real_role({"category": "upgrades", "evidence": {"usage": None}}, {}) is False

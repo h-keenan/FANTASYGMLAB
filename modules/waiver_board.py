@@ -36,7 +36,7 @@ import pandas as pd
 from modules import age_profile, drop_candidates as dc, draft_capital, posture_model, roster_value_model as rvm, trade_lineup_model as tlm
 from modules.coerce import float_finite_or_default, float_finite_or_none
 from modules.frame_records import frame_records
-from modules.rankings import age_multiplier
+from modules.rankings import age_multiplier, is_ruled_out
 
 MODEL_VERSION = "waiver-board-v2"
 CATEGORY_ORDER = ("upgrades", "streamers", "stashes", "block", "next_year", "dynasty_upside", "swap")
@@ -60,6 +60,8 @@ BACKUP_TRANSFER_SHARE = {"QB": 0.7, "RB": 0.6, "WR": 0.35, "TE": 0.4}
 STASH_HORIZON_WEEKS = 4  # a stash is insurance for the next month: he must be able to play in it
 STASH_MIN_AVAILABILITY = 0.5  # mean availability (lineup model: bye, ruled out, absence) over that window
 SIGNAL_MIN_SNAP_PCT = 40.0  # "Role" signal: snap share at or above this
+ROLE_MIN_SNAP_PCT = 20.0  # headline gate: the least season snap share that counts as a real role
+STASH_NO_ROLE_LABEL = "Stash, no role yet"
 SIGNAL_MIN_PPG = 9.0  # "Output" signal: points per game at or above this (replay: best separation of winners, was 7.0)
 UPSIDE_LABELS = frozenset({"backup with upside", "starter at risk", "committee back", "handcuff"})
 UPSIDE_VALUE_QUANTILE = 0.75  # upside stashes must sit in the top quartile of the wire's value at their position
@@ -95,6 +97,30 @@ def _ppg(row: Mapping[str, Any]) -> float | None:
 
 def _blocked(row: Mapping[str, Any]) -> bool:
     return _text(row.get("workload_trend")).casefold() == "blocked"
+
+
+def has_real_role(item: Mapping[str, Any], row: Mapping[str, Any]) -> bool:
+    """True when a free agent has real playing time right now: the one gate for the "Best add this week" headline.
+
+    Never a role: a dynasty-upside stash (he has not produced yet, by definition), the rankings' own "no current role"
+    tier (``workload_trend == Blocked``) and a player ruled out. Otherwise a role is shown by usage (season snap share at
+    or above ``ROLE_MIN_SNAP_PCT`` or any opportunity volume) or, where usage is not tracked (QB, K) or unavailable, by
+    real production this season (``ppg`` above zero). A rookie with no snaps and no points has none of these."""
+
+    if item.get("category") == "dynasty_upside" or _blocked(row):
+        return False
+    if is_ruled_out(_text(row.get("status")), _text(row.get("injury_status"))):
+        return False
+    usage = (item.get("evidence") or {}).get("usage")
+    if usage:
+        snap = usage.get("snap_pct")
+        volume = (usage.get("volume") or {}).get("per_game")
+        if (snap is not None and snap >= ROLE_MIN_SNAP_PCT) or (volume is not None and volume > 0):
+            return True
+        if snap is not None or volume is not None:
+            return False
+    ppg = float_finite_or_none(row.get("ppg"))
+    return ppg is not None and ppg > 0
 
 
 def _value(row: Mapping[str, Any], score_field: str) -> float:
@@ -891,6 +917,7 @@ def build_waiver_board(
                     "cost": (cost_for(row) if cost_for else {}) or {},
                 },
             }
+            item["has_role"] = has_real_role(item, row)
             item["priority"] = round(max(0.0, priority_for(
                 cat, {**extra, "value_delta": item["value_delta"]}, weight=weight, effective_weeks=eff_weeks,
                 high_value=rvc.high_value, value=add_value,
@@ -916,7 +943,8 @@ def build_waiver_board(
                 i["priority"] = round(now_best * 0.99, 4)
 
     # A best move is something you can do: an open spot, an IR move or a cut the engine recommends.
-    doable = [i for i in everything if not i["add_drop"]["hold"] and i["priority"] > 0]
+    # The headline also needs a real role: a player with no usage is never "Best add this week" (he may be a stash).
+    doable = [i for i in everything if not i["add_drop"]["hold"] and i["priority"] > 0 and i["has_role"]]
     best = max(
         doable,
         key=lambda i: (i["priority"], i["signals_agree"], -CATEGORY_ORDER.index(i["category"])),
@@ -924,6 +952,14 @@ def build_waiver_board(
     )
     if best is not None:
         best["best_move_reason"] = weight_reason
+    # No-role players with real long-term value: a labelled stash in its own lower slot, never a lineup upgrade.
+    stash_pool = [
+        i for i in everything
+        if not i["has_role"] and not i["add_drop"]["hold"] and CATEGORY_KIND[i["category"]] == "future" and (i["value"] or 0) > 0
+    ]
+    stash_pick = max(stash_pool, key=lambda i: (i["value"], i["priority"]), default=None)
+    if stash_pick is not None:
+        stash_pick["stash_label"] = STASH_NO_ROLE_LABEL
     order = sorted(
         CATEGORY_ORDER,
         key=lambda c: (-max((i["priority"] for i in columns[c]["items"]), default=-1.0), CATEGORY_ORDER.index(c)),
@@ -939,6 +975,7 @@ def build_waiver_board(
         "categories": columns,
         "category_order": order,
         "best_move": best,
+        "stash_pick": stash_pick,
         "priorities": {
             "now_weight": weight, "code": weight_code, "reason": weight_reason, "posture": rvc.strategy,
             "week": getattr(window, "current_week", None), "in_season": bool(getattr(window, "in_season", False)),

@@ -1,127 +1,7 @@
 {
  "endpoint": {
   "actionable": 1,
-  "best_move": {
-   "acquisition": "unknown",
-   "acquisition_reason": "Offseason: Sleeper uses its separate offseason waiver rules, which the league data does not expose.",
-   "acquisition_until": null,
-   "add_drop": {
-    "add": {
-     "name": "Target Runner",
-     "player_id": "target_rb",
-     "position": "RB"
-    },
-    "drop": {
-     "name": "Bench Runner",
-     "player_id": "my_bench_rb",
-     "position": "RB"
-    },
-    "drop_cost": {
-     "lineup_pts_ros": 4.1,
-     "name": "Bench Runner",
-     "player_id": "my_bench_rb",
-     "position": "RB",
-     "position_rank": null,
-     "ppg": null,
-     "ppg_delta": null,
-     "start_share": 0.0,
-     "text": "You lose Bench Runner (value 0). Target Runner vs him: +4,936 value.",
-     "value": 0,
-     "value_delta": 4936
-    },
-    "hold": false,
-    "no_good_drop": false,
-    "open_spot": false,
-    "weighted": false,
-    "why": "Add Target Runner, drop Bench Runner. Bench Runner: never starts in your best lineup and losing him costs your lineup nothing. Net +4 lineup points over the next 4 weeks. Value +4,936 (Bench Runner 0 to Target Runner 4,936)."
-   },
-   "age": 25,
-   "also": [
-    "Swap dead weight"
-   ],
-   "best_move_reason": "You're balancing this season and the future: both count here.",
-   "board_score": 1.38,
-   "category": "upgrades",
-   "depth": null,
-   "evidence": {
-    "bye_week": null,
-    "cost": {
-     "fair": false,
-     "text": "15\u201325% of remaining FAAB"
-    },
-    "opponent": null,
-    "opponent_defense_tier": null,
-    "position_rank": 1,
-    "ppg": null,
-    "proj_ppg": null,
-    "roster_pct": null,
-    "schedule_note": null,
-    "usage": null
-   },
-   "injury_replacement_fit": false,
-   "injury_replacement_note": "",
-   "injury_status": null,
-   "kind": "now",
-   "lineup": {
-    "bar": 0.25,
-    "ppw": 1.38,
-    "ros": 5.5,
-    "vs_name": "My Player 2",
-    "vs_ppg": 7.1
-   },
-   "name": "Target Runner",
-   "opponent": null,
-   "opponent_defense_tier": null,
-   "opponent_is_home": null,
-   "opportunity_label": null,
-   "overall_rank": 1,
-   "overall_rating": null,
-   "player_id": "target_rb",
-   "position": "RB",
-   "position_rank": 1,
-   "ppg": null,
-   "priority": 0.67,
-   "score": 4936,
-   "signals": [
-    {
-     "agree": null,
-     "key": "role",
-     "label": "Role",
-     "text": "No usage data yet"
-    },
-    {
-     "agree": null,
-     "key": "volume",
-     "label": "Volume",
-     "text": "No usage data yet"
-    },
-    {
-     "agree": null,
-     "key": "output",
-     "label": "Output",
-     "text": "No games yet"
-    },
-    {
-     "agree": null,
-     "key": "outlook",
-     "label": "Schedule",
-     "text": "No matchup tier"
-    }
-   ],
-   "signals_agree": 0,
-   "signals_known": 0,
-   "signals_total": 4,
-   "sleeper_trending_add": false,
-   "sleeper_trending_add_count": null,
-   "sleeper_trending_add_rank": null,
-   "stale_free_agent": false,
-   "status": "Active",
-   "team": "SF",
-   "tier": "Contributor",
-   "value": 4936.0,
-   "value_delta": 4936,
-   "why": "Beats your RB My Player 2 by +1.4 pts/wk (+6 pts rest of season)."
-  },
+  "best_move": null,
   "categories": {
    "block": {
     "count": 0,
@@ -201,7 +81,6 @@
       "also": [
        "Swap dead weight"
       ],
-      "best_move_reason": "You're balancing this season and the future: both count here.",
       "board_score": 1.38,
       "category": "upgrades",
       "depth": null,
@@ -220,6 +99,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "injury_replacement_fit": false,
       "injury_replacement_note": "",
       "injury_status": null,
@@ -359,129 +239,12 @@
    "reason": "You're balancing this season and the future: both count here.",
    "week": 14
   },
+  "stash_pick": null,
   "total": 1
  },
  "endpoint_full_roster": {
   "actionable": 1,
-  "best_move": {
-   "acquisition": "unknown",
-   "acquisition_reason": "Offseason: Sleeper uses its separate offseason waiver rules, which the league data does not expose.",
-   "acquisition_until": null,
-   "add_drop": {
-    "add": {
-     "name": "Target Runner",
-     "player_id": "target_rb",
-     "position": "RB"
-    },
-    "drop": {
-     "name": "Bench Runner",
-     "player_id": "my_bench_rb",
-     "position": "RB"
-    },
-    "drop_cost": {
-     "lineup_pts_ros": 4.4,
-     "name": "Bench Runner",
-     "player_id": "my_bench_rb",
-     "position": "RB",
-     "position_rank": null,
-     "ppg": null,
-     "ppg_delta": null,
-     "start_share": 0.0,
-     "text": "You lose Bench Runner (value 0). Target Runner vs him: +5,565 value.",
-     "value": 0,
-     "value_delta": 5565
-    },
-    "hold": false,
-    "no_good_drop": false,
-    "open_spot": false,
-    "weighted": false,
-    "why": "Add Target Runner, drop Bench Runner. Bench Runner: never starts in your best lineup and losing him costs your lineup nothing. Net +4 lineup points over the next 4 weeks. Value +5,565 (Bench Runner 0 to Target Runner 5,565)."
-   },
-   "age": 25,
-   "also": [],
-   "best_move_reason": "You're balancing this season and the future: both count here.",
-   "board_score": 1.5,
-   "category": "upgrades",
-   "depth": null,
-   "evidence": {
-    "bye_week": null,
-    "cost": {
-     "fair": false,
-     "text": "19\u201331% of remaining FAAB"
-    },
-    "opponent": null,
-    "opponent_defense_tier": null,
-    "position_rank": 1,
-    "ppg": null,
-    "proj_ppg": null,
-    "roster_pct": null,
-    "schedule_note": null,
-    "usage": null
-   },
-   "injury_replacement_fit": false,
-   "injury_replacement_note": "",
-   "injury_status": null,
-   "kind": "now",
-   "lineup": {
-    "bar": 0.25,
-    "ppw": 1.5,
-    "ros": 6.0,
-    "vs_name": "My Player 2",
-    "vs_ppg": 7.2
-   },
-   "name": "Target Runner",
-   "opponent": null,
-   "opponent_defense_tier": null,
-   "opponent_is_home": null,
-   "opportunity_label": null,
-   "overall_rank": 1,
-   "overall_rating": null,
-   "player_id": "target_rb",
-   "position": "RB",
-   "position_rank": 1,
-   "ppg": null,
-   "priority": 0.67,
-   "score": 5565,
-   "signals": [
-    {
-     "agree": null,
-     "key": "role",
-     "label": "Role",
-     "text": "No usage data yet"
-    },
-    {
-     "agree": null,
-     "key": "volume",
-     "label": "Volume",
-     "text": "No usage data yet"
-    },
-    {
-     "agree": null,
-     "key": "output",
-     "label": "Output",
-     "text": "No games yet"
-    },
-    {
-     "agree": null,
-     "key": "outlook",
-     "label": "Schedule",
-     "text": "No matchup tier"
-    }
-   ],
-   "signals_agree": 0,
-   "signals_known": 0,
-   "signals_total": 4,
-   "sleeper_trending_add": false,
-   "sleeper_trending_add_count": null,
-   "sleeper_trending_add_rank": null,
-   "stale_free_agent": false,
-   "status": "Active",
-   "team": "SF",
-   "tier": "Contributor",
-   "value": 5565.0,
-   "value_delta": 5565,
-   "why": "Beats your RB My Player 2 by +1.5 pts/wk (+6 pts rest of season)."
-  },
+  "best_move": null,
   "categories": {
    "block": {
     "count": 0,
@@ -559,7 +322,6 @@
       },
       "age": 25,
       "also": [],
-      "best_move_reason": "You're balancing this season and the future: both count here.",
       "board_score": 1.5,
       "category": "upgrades",
       "depth": null,
@@ -578,6 +340,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "injury_replacement_fit": false,
       "injury_replacement_note": "",
       "injury_status": null,
@@ -713,6 +476,7 @@
    "reason": "You're balancing this season and the future: both count here.",
    "week": 14
   },
+  "stash_pick": null,
   "total": 1
  },
  "unit:contend": {
@@ -749,6 +513,7 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": true,
    "kind": "now",
    "lineup": {
     "vs_name": "TE1",
@@ -843,6 +608,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -923,6 +689,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -959,6 +726,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -1008,6 +776,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -1089,6 +858,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -1178,6 +948,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "vs_name": "TE1",
@@ -1270,6 +1041,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "bar": 0.25,
@@ -1367,6 +1139,85 @@
    "reason": "You're balancing this season and the future: both count here.",
    "week": 8
   },
+  "stash_pick": {
+   "add_drop": {
+    "add": {
+     "name": "FA_WR_noGame",
+     "player_id": "FA_WR_noGame",
+     "position": "WR"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
+   },
+   "also": [],
+   "board_score": 3400.0,
+   "category": "dynasty_upside",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": null,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "has_role": false,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_WR_noGame",
+   "player_id": "FA_WR_noGame",
+   "position": "WR",
+   "priority": 0.2045,
+   "score": 3400,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "output",
+     "label": "Output",
+     "text": "No games yet"
+    },
+    {
+     "agree": null,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "No age on record"
+    }
+   ],
+   "signals_agree": 0,
+   "signals_known": 0,
+   "signals_total": 4,
+   "stash_label": "Stash, no role yet",
+   "upside_reasons": [
+    "Age 21: 8 prime years left at WR.",
+    "Season 1 in the league.",
+    "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
+    "No game stats on record yet."
+   ],
+   "value": 3400.0,
+   "value_delta": null,
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
+  },
   "total": 6
  },
  "unit:cuff_injured": {
@@ -1403,6 +1254,7 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": true,
    "kind": "now",
    "lineup": {
     "vs_name": "TE1",
@@ -1497,6 +1349,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -1577,6 +1430,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -1613,6 +1467,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -1662,6 +1517,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -1743,6 +1599,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -1832,6 +1689,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "vs_name": "TE1",
@@ -1924,6 +1782,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "bar": 0.25,
@@ -2020,6 +1879,85 @@
    "posture": "retool",
    "reason": "You're balancing this season and the future: both count here.",
    "week": 8
+  },
+  "stash_pick": {
+   "add_drop": {
+    "add": {
+     "name": "FA_WR_noGame",
+     "player_id": "FA_WR_noGame",
+     "position": "WR"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
+   },
+   "also": [],
+   "board_score": 3400.0,
+   "category": "dynasty_upside",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": null,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "has_role": false,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_WR_noGame",
+   "player_id": "FA_WR_noGame",
+   "position": "WR",
+   "priority": 0.2045,
+   "score": 3400,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "output",
+     "label": "Output",
+     "text": "No games yet"
+    },
+    {
+     "agree": null,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "No age on record"
+    }
+   ],
+   "signals_agree": 0,
+   "signals_known": 0,
+   "signals_total": 4,
+   "stash_label": "Stash, no role yet",
+   "upside_reasons": [
+    "Age 21: 8 prime years left at WR.",
+    "Season 1 in the league.",
+    "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
+    "No game stats on record yet."
+   ],
+   "value": 3400.0,
+   "value_delta": null,
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
   },
   "total": 6
  },
@@ -2057,6 +1995,7 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": true,
    "kind": "now",
    "lineup": {
     "vs_name": "TE1",
@@ -2151,6 +2090,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -2231,6 +2171,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -2267,6 +2208,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -2316,6 +2258,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -2397,6 +2340,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -2486,6 +2430,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "vs_name": "TE1",
@@ -2578,6 +2523,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "bar": 0.25,
@@ -2675,11 +2621,7 @@
    "reason": "You're balancing this season and the future: both count here.",
    "week": 8
   },
-  "total": 6
- },
- "unit:rebuild": {
-  "actionable": 6,
-  "best_move": {
+  "stash_pick": {
    "add_drop": {
     "add": {
      "name": "FA_WR_noGame",
@@ -2695,7 +2637,6 @@
     "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
    },
    "also": [],
-   "best_move_reason": "You're building for the future: next year's value comes first.",
    "board_score": 3400.0,
    "category": "dynasty_upside",
    "depth": null,
@@ -2711,12 +2652,13 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": false,
    "kind": "future",
    "lineup": {},
    "name": "FA_WR_noGame",
    "player_id": "FA_WR_noGame",
    "position": "WR",
-   "priority": 0.3676,
+   "priority": 0.2045,
    "score": 3400,
    "signals": [
     {
@@ -2747,16 +2689,95 @@
    "signals_agree": 0,
    "signals_known": 0,
    "signals_total": 4,
+   "stash_label": "Stash, no role yet",
    "upside_reasons": [
     "Age 21: 8 prime years left at WR.",
     "Season 1 in the league.",
     "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
-    "No game stats on record yet.",
-    "A rebuild buys this kind of asset."
+    "No game stats on record yet."
    ],
    "value": 3400.0,
    "value_delta": null,
-   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet. A rebuild buys this kind of asset."
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
+  },
+  "total": 6
+ },
+ "unit:rebuild": {
+  "actionable": 6,
+  "best_move": {
+   "add_drop": {
+    "add": {
+     "name": "FA_RB_B",
+     "player_id": "FA_RB_B",
+     "position": "RB"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_RB_B without dropping anyone."
+   },
+   "also": [],
+   "best_move_reason": "You're building for the future: next year's value comes first.",
+   "board_score": 405.35,
+   "category": "next_year",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": 10.5,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "fills_future_gap": true,
+   "has_role": true,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_RB_B",
+   "next_year_gain": 270,
+   "player_id": "FA_RB_B",
+   "position": "RB",
+   "priority": 0.3643,
+   "score": 3100,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": true,
+     "key": "output",
+     "label": "Output",
+     "text": "10.5 PPG"
+    },
+    {
+     "agree": true,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "+270 value next year on the age curve"
+    }
+   ],
+   "signals_agree": 2,
+   "signals_known": 2,
+   "signals_total": 4,
+   "value": 3100.0,
+   "value_delta": null,
+   "why": "Young and rising: age 22, value 3,100 now and about 3,370 next year on the age curve. Your RB room has aging starters and no young cover."
   },
   "categories": {
    "block": {
@@ -2806,6 +2827,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -2871,7 +2893,6 @@
        "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
       },
       "also": [],
-      "best_move_reason": "You're building for the future: next year's value comes first.",
       "board_score": 3400.0,
       "category": "dynasty_upside",
       "depth": null,
@@ -2887,6 +2908,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -2923,6 +2945,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -2957,6 +2980,7 @@
        "why": "You have 3 open roster spots, so you can add FA_RB_B without dropping anyone."
       },
       "also": [],
+      "best_move_reason": "You're building for the future: next year's value comes first.",
       "board_score": 405.35,
       "category": "next_year",
       "depth": null,
@@ -2973,6 +2997,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -3054,6 +3079,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -3142,6 +3168,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "vs_name": "TE1",
@@ -3234,6 +3261,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "bar": 0.25,
@@ -3331,11 +3359,7 @@
    "reason": "You're building for the future: next year's value comes first.",
    "week": 8
   },
-  "total": 6
- },
- "unit:te_out": {
-  "actionable": 6,
-  "best_move": {
+  "stash_pick": {
    "add_drop": {
     "add": {
      "name": "FA_WR_noGame",
@@ -3351,7 +3375,6 @@
     "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
    },
    "also": [],
-   "best_move_reason": "You're balancing this season and the future: both count here.",
    "board_score": 3400.0,
    "category": "dynasty_upside",
    "depth": null,
@@ -3367,12 +3390,13 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": false,
    "kind": "future",
    "lineup": {},
    "name": "FA_WR_noGame",
    "player_id": "FA_WR_noGame",
    "position": "WR",
-   "priority": 0.2045,
+   "priority": 0.3676,
    "score": 3400,
    "signals": [
     {
@@ -3403,15 +3427,96 @@
    "signals_agree": 0,
    "signals_known": 0,
    "signals_total": 4,
+   "stash_label": "Stash, no role yet",
    "upside_reasons": [
     "Age 21: 8 prime years left at WR.",
     "Season 1 in the league.",
     "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
-    "No game stats on record yet."
+    "No game stats on record yet.",
+    "A rebuild buys this kind of asset."
    ],
    "value": 3400.0,
    "value_delta": null,
-   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet. A rebuild buys this kind of asset."
+  },
+  "total": 6
+ },
+ "unit:te_out": {
+  "actionable": 6,
+  "best_move": {
+   "add_drop": {
+    "add": {
+     "name": "FA_RB_B",
+     "player_id": "FA_RB_B",
+     "position": "RB"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_RB_B without dropping anyone."
+   },
+   "also": [],
+   "best_move_reason": "You're balancing this season and the future: both count here.",
+   "board_score": 405.35,
+   "category": "next_year",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": 10.5,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "fills_future_gap": true,
+   "has_role": true,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_RB_B",
+   "next_year_gain": 270,
+   "player_id": "FA_RB_B",
+   "position": "RB",
+   "priority": 0.2027,
+   "score": 3100,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": true,
+     "key": "output",
+     "label": "Output",
+     "text": "10.5 PPG"
+    },
+    {
+     "agree": true,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "+270 value next year on the age curve"
+    }
+   ],
+   "signals_agree": 2,
+   "signals_known": 2,
+   "signals_total": 4,
+   "value": 3100.0,
+   "value_delta": null,
+   "why": "Young and rising: age 22, value 3,100 now and about 3,370 next year on the age curve. Your RB room has aging starters and no young cover."
   },
   "categories": {
    "block": {
@@ -3461,6 +3566,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -3526,7 +3632,6 @@
        "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
       },
       "also": [],
-      "best_move_reason": "You're balancing this season and the future: both count here.",
       "board_score": 3400.0,
       "category": "dynasty_upside",
       "depth": null,
@@ -3542,6 +3647,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -3578,6 +3684,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -3611,6 +3718,7 @@
        "why": "You have 3 open roster spots, so you can add FA_RB_B without dropping anyone."
       },
       "also": [],
+      "best_move_reason": "You're balancing this season and the future: both count here.",
       "board_score": 405.35,
       "category": "next_year",
       "depth": null,
@@ -3627,6 +3735,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -3708,6 +3817,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -3810,6 +3920,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "bar": 0.25,
@@ -3911,6 +4022,85 @@
    "reason": "You're balancing this season and the future: both count here.",
    "week": 8
   },
+  "stash_pick": {
+   "add_drop": {
+    "add": {
+     "name": "FA_WR_noGame",
+     "player_id": "FA_WR_noGame",
+     "position": "WR"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
+   },
+   "also": [],
+   "board_score": 3400.0,
+   "category": "dynasty_upside",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": null,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "has_role": false,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_WR_noGame",
+   "player_id": "FA_WR_noGame",
+   "position": "WR",
+   "priority": 0.2045,
+   "score": 3400,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "output",
+     "label": "Output",
+     "text": "No games yet"
+    },
+    {
+     "agree": null,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "No age on record"
+    }
+   ],
+   "signals_agree": 0,
+   "signals_known": 0,
+   "signals_total": 4,
+   "stash_label": "Stash, no role yet",
+   "upside_reasons": [
+    "Age 21: 8 prime years left at WR.",
+    "Season 1 in the league.",
+    "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
+    "No game stats on record yet."
+   ],
+   "value": 3400.0,
+   "value_delta": null,
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
+  },
   "total": 5
  },
  "unit:weak_wr": {
@@ -3947,6 +4137,7 @@
     "schedule_note": null,
     "usage": null
    },
+   "has_role": true,
    "kind": "now",
    "lineup": {
     "vs_name": "TE1",
@@ -4041,6 +4232,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "block",
       "lineup": {
        "their_ppw": 2.2
@@ -4121,6 +4313,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": false,
       "kind": "future",
       "lineup": {},
       "name": "FA_WR_noGame",
@@ -4157,6 +4350,7 @@
       "signals_agree": 0,
       "signals_known": 0,
       "signals_total": 4,
+      "stash_label": "Stash, no role yet",
       "upside_reasons": [
        "Age 21: 8 prime years left at WR.",
        "Season 1 in the league.",
@@ -4206,6 +4400,7 @@
        "usage": null
       },
       "fills_future_gap": true,
+      "has_role": true,
       "kind": "future",
       "lineup": {},
       "name": "FA_RB_B",
@@ -4287,6 +4482,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "insurance",
       "lineup": {
        "at_risk_ppw": 12.0,
@@ -4376,6 +4572,7 @@
        "schedule_note": null,
        "usage": null
       },
+      "has_role": true,
       "kind": "now",
       "lineup": {
        "vs_name": "TE1",
@@ -4488,6 +4685,85 @@
    "posture": "retool",
    "reason": "You're balancing this season and the future: both count here.",
    "week": 8
+  },
+  "stash_pick": {
+   "add_drop": {
+    "add": {
+     "name": "FA_WR_noGame",
+     "player_id": "FA_WR_noGame",
+     "position": "WR"
+    },
+    "drop": null,
+    "drop_cost": null,
+    "hold": false,
+    "no_good_drop": false,
+    "open_spot": true,
+    "weighted": false,
+    "why": "You have 3 open roster spots, so you can add FA_WR_noGame without dropping anyone."
+   },
+   "also": [],
+   "board_score": 3400.0,
+   "category": "dynasty_upside",
+   "depth": null,
+   "evidence": {
+    "bye_week": null,
+    "cost": {},
+    "opponent": null,
+    "opponent_defense_tier": null,
+    "position_rank": null,
+    "ppg": null,
+    "proj_ppg": null,
+    "roster_pct": null,
+    "schedule_note": null,
+    "usage": null
+   },
+   "has_role": false,
+   "kind": "future",
+   "lineup": {},
+   "name": "FA_WR_noGame",
+   "player_id": "FA_WR_noGame",
+   "position": "WR",
+   "priority": 0.2045,
+   "score": 3400,
+   "signals": [
+    {
+     "agree": null,
+     "key": "role",
+     "label": "Role",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "volume",
+     "label": "Volume",
+     "text": "No usage data yet"
+    },
+    {
+     "agree": null,
+     "key": "output",
+     "label": "Output",
+     "text": "No games yet"
+    },
+    {
+     "agree": null,
+     "key": "outlook",
+     "label": "Value trend",
+     "text": "No age on record"
+    }
+   ],
+   "signals_agree": 0,
+   "signals_known": 0,
+   "signals_total": 4,
+   "stash_label": "Stash, no role yet",
+   "upside_reasons": [
+    "Age 21: 8 prime years left at WR.",
+    "Season 1 in the league.",
+    "Value 3,400, WR51 in the league, would be your fifth-most valuable WR.",
+    "No game stats on record yet."
+   ],
+   "value": 3400.0,
+   "value_delta": null,
+   "why": "Age 21: 8 prime years left at WR. Season 1 in the league. Value 3,400, WR51 in the league, would be your fifth-most valuable WR. No game stats on record yet."
   },
   "total": 5
  }
