@@ -36,6 +36,7 @@ const TYPE = objectOf(tokenSrc, "TYPE_SIZE");
 const WEIGHT = objectOf(tokenSrc, "FONT_WEIGHT");
 const TYPE_FLOOR = Number(/export const TYPE_FLOOR = (\d+)/.exec(tokenSrc)?.[1] ?? 0);
 const GRID = Number(/export const GRID = (\d+)/.exec(tokenSrc)?.[1] ?? 4);
+const RHYTHM = objectOf(tokenSrc, "RHYTHM");
 const MOTION = objectOf(read("web-next/src/lib/motion.ts"), "MOTION_MS");
 if (!Object.keys(SPACE).length || !Object.keys(RADIUS).length || !Object.keys(TYPE).length || !Object.keys(MOTION).length) drift.push("could not parse the token files");
 if (read("web-next/src/lib/motion.ts") !== read("mobile/src/lib/motion.ts")) drift.push("lib/motion.ts differs between web and app");
@@ -72,6 +73,15 @@ for (const [k, v] of Object.entries(WEIGHT)) {
 }
 if (!Object.keys(WEIGHT).length) drift.push("could not parse FONT_WEIGHT");
 if (TYPE_FLOOR !== Math.min(...Object.values(TYPE))) drift.push(`TYPE_FLOOR ${TYPE_FLOOR} is not the smallest TYPE_SIZE step`);
+// Vertical rhythm: web --stack-gap / --section-gap / --heading-gap / --title-gap and the app's `rhythm` must equal RHYTHM.
+if (!Object.keys(RHYTHM).length) drift.push("could not parse RHYTHM");
+const rhythmCss = { stack: "stack-gap", section: "section-gap", heading: "heading-gap", title: "title-gap" };
+for (const [k, n] of Object.entries(rhythmCss)) {
+  const ref = new RegExp(`^\\s*--${n}:\\s*var\\(--space-([\\w]+)\\);`, "m").exec(css)?.[1];
+  if (SPACE[ref] !== RHYTHM[k]) drift.push(`web --${n} is ${ref ? `var(--space-${ref})` : "missing"}, RHYTHM.${k} says ${RHYTHM[k]}`);
+  const a = new RegExp(`export const rhythm = \\{[^}]*\\b${k}:\\s*spacing\\.(\\w+)`).exec(theme)?.[1];
+  if (appSpace[a] !== RHYTHM[k]) drift.push(`app rhythm.${k} is ${a ? `spacing.${a}` : "missing"}, RHYTHM.${k} says ${RHYTHM[k]}`);
+}
 const motionCss = { instant: "motion-instant", fast: "motion-standard", base: "motion-base", emphasized: "motion-emphasized", slow: "motion-slow" };
 for (const [k, n] of Object.entries(motionCss)) {
   const m = new RegExp(`^\\s*--${n}:\\s*(\\d+)ms;`, "m").exec(css);
@@ -93,17 +103,26 @@ const radiusOk = new Set([0, ...Object.values(RADIUS)]);
 const motionOk = new Set(Object.values(MOTION));
 const counts = { web: { spacing: 0, radius: 0, motion: 0 }, app: { spacing: 0, radius: 0, motion: 0 } };
 const samples = { spacing: {}, radius: {}, motion: {} };
-const note = (kind, value) => (samples[kind][value] = (samples[kind][value] ?? 0) + 1);
+const byFile = {};
+let currentFile = "";
+let currentLine = 0;
+const note = (kind, value) => {
+  samples[kind][value] = (samples[kind][value] ?? 0) + 1;
+  (byFile[currentFile] ??= []).push(`${currentLine}:${kind}:${value}`);
+};
 const offGrid = (n) => n !== 0 && n % GRID !== 0;
 const stripComment = (line) => (/^\s*(\/\/|\/\*|\*)/.test(line) ? "" : line);
 
 function scanWeb(file, source) {
   const isCss = file.endsWith(".css");
-  for (const raw of source.split("\n")) {
+  for (const [li, raw] of source.split("\n").entries()) {
+    currentLine = li + 1;
     const line = stripComment(raw);
     if (!line || (isCss && /^\s*--/.test(line))) continue;
     // Tailwind arbitrary spacing / radius / duration utilities.
     for (const m of line.matchAll(/\b(?:-?[mp][xytrbl]?|gap(?:-[xy])?|space-[xy]|inset(?:-[xy])?|top|left|right|bottom)-\[(-?[\d.]+)px\]/g)) if (offGrid(Math.abs(Number(m[1])))) (counts.web.spacing++, note("spacing", m[1]));
+    // Tailwind half steps (gap-1.5 = 6px, p-2.5 = 10px, px-3.5 = 14px, p-0.5 = 2px): every .5 utility is off the 4-pt grid.
+    for (const m of line.matchAll(/(?<![-\w])(?:-?[mp][xytrbl]?|gap(?:-[xy])?|space-[xy])-(\d+\.5)(?![\w.])/g)) (counts.web.spacing++, note("spacing", String(Number(m[1]) * 4)));
     for (const m of line.matchAll(/\brounded(?:-[a-z]{1,2})?-\[([\d.]+)px\]/g)) if (!radiusOk.has(Number(m[1]))) (counts.web.radius++, note("radius", m[1]));
     for (const m of line.matchAll(/\bduration-\[(\d+)ms\]/g)) if (!motionOk.has(Number(m[1]))) (counts.web.motion++, note("motion", m[1]));
     // CSS declarations and inline style objects (px literals only; var() tokens are already on the scale).
@@ -120,7 +139,8 @@ function scanWeb(file, source) {
   }
 }
 function scanApp(source) {
-  for (const raw of source.split("\n")) {
+  for (const [li, raw] of source.split("\n").entries()) {
+    currentLine = li + 1;
     const line = stripComment(raw);
     if (!line) continue;
     for (const m of line.matchAll(/\b(?:padding|margin|gap|rowGap|columnGap)(?:Top|Right|Bottom|Left|Horizontal|Vertical|Start|End)?:\s*(-?\d+(?:\.\d+)?)\b(?!\s*[*/+-])/g)) if (offGrid(Math.abs(Number(m[1])))) (counts.app.spacing++, note("spacing", m[1]));
@@ -131,10 +151,12 @@ function scanApp(source) {
 for (const file of walk(path.join(root, "web-next/src"))) {
   const rel = path.relative(root, file);
   if (!/\.(tsx?|css)$/.test(file) || SKIP.some((r) => r.test(file))) continue;
+  currentFile = rel;
   scanWeb(file, fs.readFileSync(file, "utf8"));
 }
 for (const file of walk(path.join(root, "mobile/src"))) {
   if (!/\.tsx?$/.test(file) || SKIP.some((r) => r.test(file))) continue;
+  currentFile = path.relative(root, file);
   scanApp(fs.readFileSync(file, "utf8"));
 }
 
@@ -146,13 +168,24 @@ const motionWarnings = [];
 for (const side of ["web", "app"]) {
   if (counts[side].motion > MOTION_BASELINE[side]) motionWarnings.push(`${side}: ${counts[side].motion} off-scale motion durations, baseline ${MOTION_BASELINE[side]}: new code must use the motion tokens`);
 }
+// WARN-only ratchet (warn mode first, never fails): off-scale SPACING and RADIUS literals may only go down. A count above the
+// baseline means new code wrote a gap, padding, margin or corner radius that is not on the scale: use var(--space-*) /
+// var(--stack-gap) / var(--radius-*) on web and spacing / rhythm / radii (theme.ts) in the app. Lower the baselines when you migrate.
+export const SPACING_BASELINE = { web: 484, app: 504 };
+export const RADIUS_BASELINE = { web: 29, app: 135 };
+const layoutWarnings = [];
+for (const side of ["web", "app"]) {
+  if (counts[side].spacing > SPACING_BASELINE[side]) layoutWarnings.push(`${side}: ${counts[side].spacing} off-grid spacing literals, baseline ${SPACING_BASELINE[side]}: use the spacing / rhythm tokens`);
+  if (counts[side].radius > RADIUS_BASELINE[side]) layoutWarnings.push(`${side}: ${counts[side].radius} off-scale radius literals, baseline ${RADIUS_BASELINE[side]}: use the radius tokens`);
+}
 const top = (kind) => Object.entries(samples[kind]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([v, n]) => `${v}x${n}`).join(" ");
 const total = (k) => counts.web[k] + counts.app[k];
-if (asJson) console.log(JSON.stringify({ drift, counts, motionWarnings, top: { spacing: top("spacing"), radius: top("radius"), motion: top("motion") } }, null, 2));
+if (asJson) console.log(JSON.stringify({ drift, counts, motionWarnings, layoutWarnings, byFile, top: { spacing: top("spacing"), radius: top("radius"), motion: top("motion") } }, null, 2));
 else {
   console.log("Design-token baseline (WARN only: off-scale literals do not fail the build)");
   for (const k of ["spacing", "radius", "motion"]) console.log(`  off-scale ${k}: web ${counts.web[k]}, app ${counts.app[k]}, total ${total(k)}   top: ${top(k)}`);
 }
+for (const w of layoutWarnings) console.warn(`::warning title=Off-scale spacing or radius literal::${w}`);
 for (const w of motionWarnings) console.warn(`::warning title=Off-scale motion literal::${w}`);
 if (drift.length) {
   console.error(`Design-token DRIFT (${drift.length}):\n${drift.slice(0, 40).map((d) => `  - ${d}`).join("\n")}`);

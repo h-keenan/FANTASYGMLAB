@@ -204,9 +204,9 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
               <span className="shrink-0 text-sm font-bold" style={{ color: "var(--color-accent)" }} data-testid="overview-see-all-issues">see all</span>
             </span>
           ) : null}
-          <span className="flex min-w-0 items-center gap-2.5" data-testid={r.big ? undefined : "overview-issue"}>
+          <span className="flex min-w-0 items-center gap-3" data-testid={r.big ? undefined : "overview-issue"}>
             {swap?.out && swap.replacement ? (
-              <span className="flex shrink-0 items-center gap-1.5" data-testid="overview-swap-faces">
+              <span className="flex shrink-0 items-center gap-2" data-testid="overview-swap-faces">
                 <PlayerAvatarSlot player={ref(swap.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
                 <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
                 <PlayerAvatarSlot player={ref(swap.replacement)} tier="card" nonInteractive="the tile's toggle is the tap target" />
@@ -230,7 +230,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
       const tone = r.state === "ok" ? "success" : r.state === "act" ? "warning" : "muted";
       return (
         <>
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             {r.ring != null ? <StatusRingMark ring={statusRing(r.ring, `${r.ring}%`, `Playoff odds ${r.ring}%`, tone)} size={52} /> : null}
             <BigFigure r={r} />
           </span>
@@ -247,14 +247,14 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
       if (!lead) return <StatusText r={r} />;
       return (
         <>
-          <span className="flex min-w-0 items-center gap-2.5">
+          <span className="flex min-w-0 items-center gap-3">
             <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
             <span className="flex min-w-0 flex-1 flex-col">
               <PlayerName name={lead.name} short className="block min-w-0 text-base font-extrabold" />
               {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED}>{r.caption}</span> : null}
             </span>
             {r.drop ? (
-              <span className="flex min-w-0 shrink-0 items-center gap-1.5" data-testid="overview-drop">
+              <span className="flex min-w-0 shrink-0 items-center gap-2" data-testid="overview-drop">
                 <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
                 <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
                 <span className="flex max-w-[5.5rem] min-w-0 flex-col text-xs leading-tight" style={TEXT_MUTED}>
@@ -281,8 +281,8 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
         );
       }
       return (
-        <span className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span className="flex shrink-0 items-center gap-1.5">
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex shrink-0 items-center gap-2">
             <FaceStack players={r.give} />
             <span aria-hidden="true" style={TEXT_MUTED}><Icon name="swap" size="sm" /></span>
             <FaceStack players={r.get} />
@@ -299,7 +299,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
       const p = r.players[0];
       if (!p) return <StatusText r={r} />;
       return (
-        <span className="flex min-w-0 items-center gap-2.5">
+        <span className="flex min-w-0 items-center gap-3">
           <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
@@ -388,7 +388,7 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
  */
 function AlsoTodayGroup({ rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { rows: AlsoTodayRow[]; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 lg:hidden" data-testid="today-also">
+    <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid="today-also">
       <SectionHeading id="today-also-heading">Also today</SectionHeading>
       <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby="today-also-heading">
         {rows.map((row, i) => {
@@ -500,7 +500,7 @@ export function TodayOverview({
   const folded = foldedKeys(overview, heroKind);
   const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== "act"));
   return (
-    <section className="today-overview flex flex-col gap-2" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
+    <section className="today-overview flex flex-col gap-[var(--heading-gap)]" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
       <div className={also.length > 0 ? "hidden lg:block" : undefined}>
       <SectionHeading
         id="today-overview-heading"

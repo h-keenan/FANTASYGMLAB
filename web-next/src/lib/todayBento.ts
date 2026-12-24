@@ -27,9 +27,11 @@ export const BENTO_SLOTS: ReadonlyArray<BentoSlot> = [
   { key: "news", span: 2 },
 ];
 
-export const BENTO_GAP = 10;
+export const BENTO_GAP = 8;
 /** The matchup hero's fixed height in px (its content is a fixed anatomy: two teams and a score). */
 export const BENTO_HERO_HEIGHT = 216;
+/** Phone: the matchup card sizes to its content (a minimum height left a dead block under the win bar); the loading skeleton holds this much so nothing jumps. Desktop keeps BENTO_HERO_HEIGHT as a floor so the card lines up with the rail. */
+export const BENTO_HERO_PHONE_HEIGHT = 184;
 /**
  * Tile MINIMUM heights in px. Tiles never have a fixed height: they size to their content (a fixed 168 / 156 clipped the Lineup
  * tile's faces and Fix button on a real phone) and the grid row stretches the two half tiles to the taller one. The minimums

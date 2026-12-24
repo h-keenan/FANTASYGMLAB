@@ -172,9 +172,9 @@ export default function Tile({
 
 function createStyles(colors: ThemeColors, category?: CategoryKey) {
   return StyleSheet.create({
-    tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: 14, gap: spacing.sm },
+    tile: { backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.md, gap: spacing.sm },
     tileLine: { paddingVertical: 8, justifyContent: 'center' },
-    quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: 6 },
+    quietBody: { flexGrow: 1, flexShrink: 0, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     quietText: { fontSize: FS.bodySm, fontWeight: '700', textAlign: 'center', color: colors.textSecondary },
     quietLine: { flex: 1, minWidth: 0, fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
     head: { flexDirection: 'row', alignItems: 'center', height: category ? 28 : 20, flexShrink: 0, justifyContent: 'space-between', gap: spacing.sm },
@@ -182,6 +182,6 @@ function createStyles(colors: ThemeColors, category?: CategoryKey) {
     headEnd: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
     kicker: { flexShrink: 1, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9, color: colors.textTertiary },
     contentWide: { justifyContent: 'center' },
-    content: { flexGrow: 1, flexShrink: 0, gap: 6, justifyContent: 'flex-start' },
+    content: { flexGrow: 1, flexShrink: 0, gap: spacing.sm, justifyContent: 'flex-start' },
   });
 }

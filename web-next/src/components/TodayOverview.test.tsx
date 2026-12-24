@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { SkeletonBentoGrid, SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayOverview } from "@/components/TodayOverview";
-import { BENTO_HERO_HEIGHT, BENTO_SLOTS, bentoMinHeight } from "@/lib/todayBento";
+import { BENTO_HERO_HEIGHT, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS, bentoMinHeight } from "@/lib/todayBento";
 import { buildTodayOverview, type TodayOverviewInput } from "@/lib/todayOverview";
 
 function input(over: Partial<TodayOverviewInput> = {}): TodayOverviewInput {
@@ -63,9 +63,11 @@ describe("Today bento tiles", () => {
     expect(within(quietWide).getByTestId("overview-status")).toHaveTextContent("No adds worth it");
   });
 
-  it("the hero skeleton is the loaded hero's fixed height", () => {
+  it("the hero skeleton holds the loaded hero's phone height, and the desktop floor", () => {
     render(<SkeletonTodayHero />);
-    expect(screen.getByTestId("skeleton-today-hero").style.height).toBe(`${BENTO_HERO_HEIGHT}px`);
+    const el = screen.getByTestId("skeleton-today-hero");
+    expect(el.style.height).toBe(`${BENTO_HERO_PHONE_HEIGHT}px`);
+    expect(el.style.getPropertyValue("--hero-min-height")).toBe(`${BENTO_HERO_HEIGHT}px`);
   });
 
   it("draws every tile, in order, with a muted reason (not a made-up figure) when there is no data", () => {

@@ -207,7 +207,7 @@ export function DashboardContent({
     // (it only restated what the heading already said; the real content —
     // the actionable cards below — is what should hit the fold).
     <Shell
-      className={sample ? "today-shell flex flex-col gap-6" : "today-shell page-shell-app flex-1 flex flex-col gap-5 px-4 py-3 w-full mx-auto lg:px-8"}
+      className={sample ? "today-shell flex flex-col gap-6" : "today-shell page-shell-app flex-1 flex flex-col gap-[var(--stack-gap)] px-4 py-3 w-full mx-auto lg:px-8"}
       {...(sample
         ? {
             "data-testid": "sample-dashboard",
@@ -228,18 +228,20 @@ export function DashboardContent({
       {sample ? null : <h2 className="sr-only">{leagueName}</h2>}
 
       {/* One compact header row (route-overflow budget): the large title, with the served-from-last-known age beside it. */}
-      <div className="flex items-end justify-between gap-3">
-        <LargeTitle>{TODAY_COPY.title}</LargeTitle>
-        {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
-        {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block pb-1 text-right text-xs" /> : null}
+      {/* The title and its freshness lines are ONE head group (--title-gap between them, a small lead-in above so the title does not sit on the header row). */}
+      <div className="flex flex-col gap-[var(--title-gap)] pt-[var(--title-gap)]" data-testid="today-head">
+        <div className="flex items-end justify-between gap-3">
+          <LargeTitle>{TODAY_COPY.title}</LargeTitle>
+          {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
+          {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block pb-1 text-right text-caption" /> : null}
+        </div>
+        <FreshnessLabel datasets={["values", "injuries"]} className="block text-caption leading-snug [text-wrap:balance]" />
       </div>
-
-      <FreshnessLabel datasets={["values", "injuries"]} className="block text-xs" />
 
       {userId ? <StartHereCard userId={userId} accountCreatedAt={accountCreatedAt} leagueId={leagueId} leagueName={leagueName} /> : null}
 
       {data.platform_notice ? (
-        <p className="m-0 text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="platform-notice">
+        <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="platform-notice">
           {data.platform_notice}
         </p>
       ) : null}

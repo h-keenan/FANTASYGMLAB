@@ -555,6 +555,14 @@ export const spacing = {
   xxl: 32,
 };
 
+/** Vertical rhythm (web twin: --stack-gap / --section-gap / --heading-gap / --title-gap; lib/designTokens.ts RHYTHM): card to card, before a headed group, heading to content, page title to the line under it. */
+export const rhythm = {
+  stack: spacing.lg,
+  section: spacing.xl,
+  heading: spacing.sm,
+  title: spacing.xs,
+} as const;
+
 /**
  * Named after the brand sheet's structure rather than a size scale:
  * `md`/`pill` are the two values almost everything uses (card corners and
