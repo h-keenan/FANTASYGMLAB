@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import PlayerAvatar from './PlayerAvatar';
 import { PlayerTap } from './PlayerOpenContext';
-import { avatarSize, playerHeadshotId, playerInitials, type AvatarTier, type PlayerRef } from '../lib/playerAnatomy';
+import { AVATAR_BASE_SIZE, avatarSize, playerHeadshotId, playerInitials, type AvatarTier, type PlayerRef } from '../lib/playerAnatomy';
 
 /**
  * THE avatar slot of the player anatomy (twin of web-next/src/components/ui/PlayerAvatarSlot.tsx). Every player
@@ -15,7 +15,7 @@ export default function PlayerAvatarSlot({ player, tier = 'row', nonInteractive,
   const size = avatarSize(tier);
   const slot = (
     <View style={{ width: size, height: size }} testID="player-avatar-slot">
-      <PlayerAvatar playerId={playerHeadshotId(player)} tier={player.tier ?? undefined} size={size} fallbackLabel={playerInitials(player.name)} name={player.name} position={player.position} team={player.team} />
+      <PlayerAvatar playerId={playerHeadshotId(player)} tier={player.tier ?? undefined} size={AVATAR_BASE_SIZE[tier]} fallbackLabel={playerInitials(player.name)} name={player.name} position={player.position} team={player.team} />
     </View>
   );
   return (

@@ -6,11 +6,12 @@ import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Collapse } from "@/components/ui/Presence";
 import { PositionBadge } from "@/components/PositionBadge";
 import { positionColorVar } from "@/lib/playerPresentation";
+import { AVATAR_SIZE } from "@/lib/playerAnatomy";
 import { simDraftRosterStrip } from "@/lib/simDraft";
 import { simHeadshotId, type SimGamePlayer, type SimSlot } from "@/lib/simGame";
 import { Icon } from "@/components/ui/Icon";
 
-const AVATAR = 28; // the dense avatar tier
+const AVATAR = AVATAR_SIZE.dense; // the dense avatar tier (drawn size)
 
 /**
  * "Your roster" inside the draft clock: the league's starting slots in order, filled slots show the drafted player (tap

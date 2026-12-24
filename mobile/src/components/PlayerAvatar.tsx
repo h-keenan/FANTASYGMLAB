@@ -11,6 +11,7 @@ import { IMAGE_FADE_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { glowLayers } from '../lib/avatarGlow';
 import { pickAvatarSource } from '../lib/avatarFallback';
 import { positionBadgeColors, positionColor } from '../theme';
+import { photoPx } from '../lib/playerAnatomy';
 import { resolvePlayerTier, tierGlowIntensity, type TierGlowIntensity } from '../lib/playerTier';
 
 // coridian_, 2026-10-19 (queued cosmetic, lowest priority): "an effect
@@ -119,7 +120,9 @@ interface PlayerAvatarProps {
  * list screen, so `expo-image`'s disk cache (persists across app restarts,
  * unlike RN's own `Image`) avoids re-fetching the same photo every time.
  */
-export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, monogramOnly, onLoadSettle, accessibilityLabel }: PlayerAvatarProps) {
+export default function PlayerAvatar({ playerId, size: designSize = 40, tier, fallbackLabel, name, position, team, style, monogramOnly, onLoadSettle, accessibilityLabel }: PlayerAvatarProps) {
+  // The shared photo scale (lib/playerAnatomy PLAYER_PHOTO_SCALE) is applied here, once, to every caller's design size.
+  const size = photoPx(designSize);
   const { colors, isDark } = useThemeMode();
   const { reduced } = useMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -158,7 +161,7 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
       <View style={[{ width: size, height: size }, style]} {...a11yProps}>
         {glowIntensity ? <PrestigeGlow size={size} color={ringColor} intensity={glowIntensity} /> : null}
         <View style={[styles.fallback, dimension, ring, tint ? { backgroundColor: tint.fill } : null]}>
-          {size >= 24 ? (
+          {designSize >= 24 ? (
             <AppText style={[styles.fallbackText, { fontSize: Math.max(12, Math.round(size * 0.34)) }, tint ? { color: tint.text } : null]} numberOfLines={1} allowFontScaling={false}>
               {source.label}
             </AppText>

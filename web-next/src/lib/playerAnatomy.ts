@@ -7,8 +7,28 @@
 export type PlayerMode = "desk" | "sim";
 export type AvatarTier = "dense" | "row" | "card" | "sheet";
 
-/** Avatar diameter (px) per density tier. One table, so a row is the same size on every page. */
-export const AVATAR_SIZE: Record<AvatarTier, number> = { dense: 28, row: 36, card: 44, sheet: 56 };
+/**
+ * TRIAL (coridian_, 2026-12-24): every player photo is 20% bigger, web and app. This ONE number is the whole trial:
+ * set it to 1 to undo. PlayerAvatar applies it to whatever size a caller passes (so one-off sizes grow too), and
+ * layout boxes that reserve a photo's room read `photoPx()` / `AVATAR_SIZE`. Rounded to whole px.
+ */
+export const PLAYER_PHOTO_SCALE = 1.2;
+
+/** A design-size photo diameter as drawn on screen (scaled, whole px). */
+export function photoPx(designPx: number): number {
+  return Math.round(designPx * PLAYER_PHOTO_SCALE);
+}
+
+/** Design-size avatar diameter (px) per density tier; pass these to PlayerAvatar, which applies the scale. */
+export const AVATAR_BASE_SIZE: Record<AvatarTier, number> = { dense: 28, row: 36, card: 44, sheet: 56 };
+
+/** Drawn avatar diameter (px) per density tier (scaled). One table, so a row is the same size on every page. */
+export const AVATAR_SIZE: Record<AvatarTier, number> = {
+  dense: photoPx(AVATAR_BASE_SIZE.dense),
+  row: photoPx(AVATAR_BASE_SIZE.row),
+  card: photoPx(AVATAR_BASE_SIZE.card),
+  sheet: photoPx(AVATAR_BASE_SIZE.sheet),
+};
 
 export function avatarSize(tier: AvatarTier): number {
   return AVATAR_SIZE[tier];
