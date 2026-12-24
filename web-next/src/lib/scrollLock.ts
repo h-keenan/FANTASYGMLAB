@@ -90,6 +90,7 @@ function holdPosition(win: Window, target: number, restore: () => void): void {
     if (done) return;
     done = true;
     win.removeEventListener("popstate", onPop);
+    win.removeEventListener("scroll", check);
     win.removeEventListener("touchstart", stop);
     win.removeEventListener("wheel", stop);
     win.clearTimeout(timer);
@@ -105,6 +106,9 @@ function holdPosition(win: Window, target: number, restore: () => void): void {
     win.requestAnimationFrame?.(tick);
   };
   win.addEventListener("popstate", onPop);
+  // A scroll event is dispatched in the rendering step BEFORE the frame paints, so a drift (WebKit's late traversal restore) is put
+  // back before it can be seen; the popstate / frame checks alone can run a frame after the browser already painted the top.
+  win.addEventListener("scroll", check, { passive: true });
   win.addEventListener("touchstart", stop, { passive: true });
   win.addEventListener("wheel", stop, { passive: true });
   const timer = win.setTimeout(stop, 700);
