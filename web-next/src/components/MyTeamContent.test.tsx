@@ -243,8 +243,10 @@ describe("MyTeamContent", () => {
     expect(within(bench).getByText("61")).toBeInTheDocument();
     const ir = screen.getByTestId("roster-group-ir");
     expect(within(ir).getByText("T. IR Tight End")).toBeInTheDocument();
-    // An injured player shows the amber status tag and no overall number.
-    expect(ir).toHaveTextContent("Check status");
+    // An injured player shows the real status in the red injury chip and no overall number.
+    expect(within(ir).getByTestId("roster-injury-chip")).toHaveTextContent("IR");
+    expect(within(ir).getByTestId("roster-injury-chip")).toHaveAttribute("data-tone", "danger");
+    expect(ir).not.toHaveTextContent("Check status");
     expect(ir).not.toHaveTextContent("overall");
   });
 
@@ -279,13 +281,14 @@ describe("MyTeamContent", () => {
     expect(within(card).queryByTestId("room-median-QB")).toBeNull();
   });
 
-  it("flags a locked, hurt starter with the amber check-status tag, and names an open slot", () => {
+  it("flags a locked, ruled-out starter with the red Out chip, and names an open slot", () => {
     const hurt = player({ player_id: "te9", name: "Chris Loveland", position: "TE", slot: "FLEX", injury_label: "Q", ruled_out: true, game_locked: true });
     render(<MyTeamContent leagueId="L1" leagueName="L" myTeam={{ ...MY_TEAM, starters: [...MY_TEAM.starters, hurt], open_slots: ["K"] }} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
     const row = within(screen.getByTestId("roster-group-starters")).getAllByTestId("photo-row").find((f) => f.textContent?.includes("Loveland"))!;
     expect(row).toHaveTextContent("C. Loveland");
     expect(row).toHaveTextContent("TE · SF · Questionable");
-    expect(row).toHaveTextContent("Check status");
+    expect(within(row).getByTestId("roster-injury-chip")).toHaveTextContent("Out");
+    expect(row).not.toHaveTextContent("Check status");
     expect(screen.getByRole("status")).toHaveTextContent("Open slot this week: K");
   });
 

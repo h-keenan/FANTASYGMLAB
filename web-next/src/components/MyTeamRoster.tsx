@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { HighlightTarget } from "@/components/HighlightTarget";
 import { LeagueCrest } from "@/components/LeagueCrest";
+import { InjuryChip } from "@/components/InjuryChip";
 import { HeroCard } from "@/components/ui/HeroCard";
 import { IconTile } from "@/components/ui/ExpandHeader";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -112,6 +113,7 @@ export function RosterSection({
           trailingValue={row.trailingValue}
           trailingLabel={row.trailingLabel}
           trailingTag={row.trailingTag ?? undefined}
+          trailingChip={row.trailingInjury ? <InjuryChip chip={row.trailingInjury} testId="roster-injury-chip" /> : undefined}
           onPress={isDefense ? undefined : () => onOpen(player)}
           last={last}
         />

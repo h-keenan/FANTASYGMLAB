@@ -8,6 +8,9 @@ import { GLOW_STYLE_BY_INTENSITY } from './PlayerAvatar';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { glowLayers } from '../lib/avatarGlow';
 import type { InjuryChipView } from '../lib/injuryChip';
+
+/** The fields the chip draws; a roster row passes just these. */
+type InjuryChipLike = Pick<InjuryChipView, 'tone' | 'text' | 'ariaLabel' | 'pulse'>;
 import { useMotion } from '../lib/useMotion';
 import { radii, FS } from '../theme';
 
@@ -44,7 +47,7 @@ function ChipGlow({ color }: { color: string }) {
  * (colors.injuryQuestionable) for Questionable. Red is allowed for THIS chip and its glyph only. With `onToggle` it is
  * the one control that opens the injury panel (44pt target); without it, a static label.
  */
-export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-chip' }: { chip: InjuryChipView; expanded?: boolean; onToggle?: () => void; testID?: string }) {
+export default function InjuryChip({ chip, expanded, onToggle, testID = 'injury-chip' }: { chip: InjuryChipLike; expanded?: boolean; onToggle?: () => void; testID?: string }) {
   const { colors } = useThemeMode();
   const color = chip.tone === 'danger' ? colors.injury : colors.injuryQuestionable;
   const fill = chip.tone === 'danger' ? colors.injuryMuted : colors.injuryQuestionableMuted;

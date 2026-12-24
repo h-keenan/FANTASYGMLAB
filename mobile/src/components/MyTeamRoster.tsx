@@ -5,6 +5,7 @@ import AppText from './AppText';
 import { IconTile } from './ExpandHeader';
 import GlassCard from './GlassCard';
 import HeroCard from './HeroCard';
+import InjuryChip from './InjuryChip';
 import LeagueCrest from './LeagueCrest';
 import PhotoRow from './PhotoRow';
 import PressableScale from './PressableScale';
@@ -115,6 +116,7 @@ export function RosterSection({
         trailingValue={row.trailingValue}
         trailingLabel={row.trailingLabel}
         trailingTag={row.trailingTag ?? undefined}
+        trailingChip={row.trailingInjury ? <InjuryChip chip={row.trailingInjury} testID="roster-injury-chip" /> : undefined}
         onPress={isDefense ? undefined : () => onOpen(player)}
         last={last}
       />
