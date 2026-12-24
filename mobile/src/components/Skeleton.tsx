@@ -9,7 +9,7 @@ import { useShimmerClock } from '../lib/shimmerClock';
 import { pageTabFamily, type PageTabFamilyKey } from '../lib/pageFamilies';
 import SlowLoadNote from './SlowLoadNote';
 import { avatarSize, type AvatarTier } from '../lib/playerAnatomy';
-import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from '../lib/todayBento';
+import { BENTO_GAP, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS } from '../lib/todayBento';
 import { ALSO_TODAY_KEYS, type AlsoTodayKey } from '../lib/todayFirst';
 import Tile from './Tile';
 
@@ -245,11 +245,11 @@ export function SkeletonHero({ minHeight = 150 }: { minHeight?: number }) {
   );
 }
 
-/** The Today matchup hero's silhouette: same fixed height as the loaded card (`BENTO_HERO_HEIGHT`). */
+/** The Today matchup hero's silhouette: holds the loaded card's phone height (`BENTO_HERO_PHONE_HEIGHT`). */
 export function SkeletonTodayHero() {
   const { colors } = useThemeMode();
   return (
-    <View style={[glassCard(colors), { height: BENTO_HERO_HEIGHT, padding: 16, gap: 12, alignItems: 'center' }]} testID="skeleton-today-hero">
+    <View style={[glassCard(colors), { height: BENTO_HERO_PHONE_HEIGHT, padding: 16, gap: 12, alignItems: 'center' }]} testID="skeleton-today-hero">
       <SkeletonBlock width="32%" height={10} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
         <SkeletonAvatar size={52} />

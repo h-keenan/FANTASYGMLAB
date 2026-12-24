@@ -12,6 +12,14 @@ export const GRID = 4;
 /** Spacing scale in px. `2xs` (2px) is a hairline gap on web only and is the one deliberate off-grid step. */
 export const SPACE = { "2xs": 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32, "3xl": 48, "4xl": 64 } as const;
 
+/**
+ * Vertical rhythm in px, every value a SPACE step (docs/ui-patterns.md "Vertical rhythm"): `stack` between sibling cards or
+ * modules, `section` before a headed group ("Also today"), `heading` from a section heading to its content, `title` from a
+ * page title to the status or freshness line under it. Web: --stack-gap, --section-gap, --heading-gap, --title-gap. App:
+ * `rhythm` in theme.ts. A screen uses these and never invents its own gap between cards.
+ */
+export const RHYTHM = { stack: 16, section: 24, heading: 8, title: 4 } as const;
+
 /** Corner radii in px: chips and thumbs (sm), buttons, inputs and tiles (md), surfaces (lg), fully round (pill). */
 export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 

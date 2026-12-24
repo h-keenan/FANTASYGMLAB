@@ -13,14 +13,13 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { MatchupResponse } from '../lib/api';
 import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModules';
 import type { TeamStatusMatchup } from '../lib/teamStatus';
-import { BENTO_HERO_HEIGHT } from '../lib/todayBento';
 import { todayMatchupRing } from '../lib/todayView';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
 /**
  * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
- * "13% to win" chip, a thin win bar and the one best-move line. Fixed height (`BENTO_HERO_HEIGHT`, the loading skeleton's too).
+ * "13% to win" chip, a thin win bar and the one best-move line. Sizes to its content (no minimum height, so no dead block under the win bar); the loading skeleton holds `BENTO_HERO_PHONE_HEIGHT`.
  * Tapping the score opens the detail (the swing players, with avatars) and a link to the Matchup screen; it is the ONE place
  * Today states the score and the win chance. No red: trailing / long shots are amber. Web twin: components/TodayMatchupCard.tsx.
  */
@@ -114,15 +113,15 @@ export default function TodayMatchupCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { minHeight: BENTO_HERO_HEIGHT, gap: spacing.sm },
+    card: { gap: spacing.sm },
     kickerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     kicker: { fontSize: FS.caption, fontWeight: fontWeights.bold, letterSpacing: 0.9, color: colors.textTertiary, flexShrink: 1 },
     teams: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: 4 },
     team: { flexGrow: 1, flexShrink: 1, flexBasis: 0, minWidth: 0, alignItems: 'center' },
     teamName: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, textAlign: 'center', flexShrink: 1 },
     record: { fontSize: FS.caption, color: colors.textTertiary, minHeight: 16, textAlign: 'center' },
-    center: { alignItems: 'center', gap: 6, paddingTop: 6, minHeight: 44, flexShrink: 0 },
-    scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+    center: { alignItems: 'center', gap: spacing.sm, paddingTop: spacing.xs, minHeight: 44, flexShrink: 0 },
+    scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     score: { fontSize: FS.headline, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     vs: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textTertiary },
     caption: { fontSize: FS.caption, color: colors.textTertiary },

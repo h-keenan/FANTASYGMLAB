@@ -12,7 +12,7 @@ import type { Decision } from '../lib/decisionQueue';
 import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from '../lib/todayHeroView';
 import type { OverviewRow } from '../lib/todayOverview';
 import { listRowDivider } from '../lib/uiPrimitives';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { rhythm, spacing, type ThemeColors, FS } from '../theme';
 import { Icon } from './Icon';
 
 /** Where a ranked decision's one button opens. Web twin: components/TodayDoFirst.tsx (decisionHref). */
@@ -49,10 +49,14 @@ export function TodayDoFirstCard({ decision, onPress, bidLine }: { decision: Dec
       onPrimary={onPress}
       testID="today-do-first"
     >
-      {view.reason ? (
-        <AppText style={styles.reason} testID="today-do-first-reason">
-          {view.reason}
-        </AppText>
+      {view.reasonLines.length > 0 ? (
+        <View style={styles.reasonStack} testID="today-do-first-reason">
+          {view.reasonLines.map((line, i) => (
+            <AppText key={i} style={styles.reason}>
+              {line}
+            </AppText>
+          ))}
+        </View>
       ) : null}
       {view.covers ? (
         <View style={styles.covers} testID="today-do-first-covers">
@@ -125,6 +129,7 @@ export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
+    reasonStack: { gap: rhythm.title },
     reason: { fontSize: FS.body, color: colors.textPrimary },
     covers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: 14, backgroundColor: colors.backgroundElevated },
     coversText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textSecondary },

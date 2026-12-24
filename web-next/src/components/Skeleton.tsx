@@ -5,7 +5,7 @@ import { pageTabFamily, type PageTabFamilyKey } from "@/lib/pageFamilies";
 import { Tile } from "@/components/ui/Tile";
 import { ALSO_TODAY_KEYS, type AlsoTodayKey } from "@/lib/todayFirst";
 import { avatarSize, type AvatarTier } from "@/lib/playerAnatomy";
-import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_SLOTS } from "@/lib/todayBento";
+import { BENTO_GAP, BENTO_HERO_HEIGHT, BENTO_HERO_PHONE_HEIGHT, BENTO_SLOTS } from "@/lib/todayBento";
 
 /**
  * The shared skeleton set (web twin of mobile SkeletonBlock / SkeletonCard /
@@ -147,10 +147,10 @@ export function SkeletonHero({ minHeight = 150 }: { minHeight?: number }) {
   );
 }
 
-/** The Today matchup hero's silhouette: same fixed height as the loaded card (`BENTO_HERO_HEIGHT`). */
+/** The Today matchup hero's silhouette: holds the loaded card's phone height (`BENTO_HERO_PHONE_HEIGHT`; desktop `BENTO_HERO_HEIGHT`). */
 export function SkeletonTodayHero() {
   return (
-    <div className="glass-surface flex flex-col items-center gap-3 p-4" style={{ height: BENTO_HERO_HEIGHT }} aria-hidden="true" data-testid="skeleton-today-hero">
+    <div className="glass-surface flex flex-col items-center gap-3 p-4 lg:!h-[var(--hero-min-height)]" style={{ height: BENTO_HERO_PHONE_HEIGHT, "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} aria-hidden="true" data-testid="skeleton-today-hero">
       <SkeletonBlock width="32%" height={10} />
       <div className="flex w-full items-center justify-between gap-3">
         <SkeletonAvatar size={52} />

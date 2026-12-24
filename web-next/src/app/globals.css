@@ -177,6 +177,12 @@
   /* Batch B: the one small gap between the sticky chrome (shell header, tab strip, status line) and the first module, on every page. */
   --page-top-gap: var(--space-md);
   --page-gap-prose: var(--space-xl);
+  /* Vertical rhythm (lib/designTokens.ts RHYTHM; app theme.ts `rhythm`): card to card 16, before a headed group 24,
+     heading to its content 8, page title to the line under it 4. */
+  --stack-gap: var(--space-lg);
+  --section-gap: var(--space-xl);
+  --heading-gap: var(--space-sm);
+  --title-gap: var(--space-xs);
 
   /* Canonical asset portrait sizes */
   --size-asset-chip: 1.5rem;
@@ -5479,6 +5485,10 @@ main > header:has(> h1.sr-only:only-child) {
 .today-shell {
   isolation: isolate;
 }
+
+/* Today, phones: a headed group ("Also today" / "This week") starts a section, so it sits --section-gap (24) under the card above it,
+   not the plain card-to-card --stack-gap (16). From 768 the overview is display: contents inside the grid and this margin is inert. */
+.today-shell .today-overview { margin-top: calc(var(--section-gap) - var(--stack-gap)); }
 
 /* Phone shell header (ShellHeader): the one standard page header under the shell flag. */
 .shell-header {

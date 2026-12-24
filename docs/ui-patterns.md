@@ -848,6 +848,20 @@ Not a new look: the liquid-glass style we already have, written down so every pa
    never gets a second rating number.
 6. **Spacing scale** (`--space-*`, mobile `spacing`): 4 / 8 / 12 / 16 / 24. 8 between modules, 12 inside a card, 16 page gutter. No dead
    space: a card with one line of text becomes a module summary.
+### Vertical rhythm (spacing audit, 2026-12-24)
+
+One scale for the gap between things, web and app. Source of truth `lib/designTokens.ts` `RHYTHM` (byte-identical twin); web `--stack-gap`, `--section-gap`, `--heading-gap`, `--title-gap` (globals.css); app `rhythm` (theme.ts). `check_design_tokens.mjs` fails when the three disagree.
+
+| Token | px | Where |
+|---|---|---|
+| `stack` | 16 | card to card, module to module on a page (Today's content container; web `.today-shell` gap). One owner: the PARENT's gap. A card never carries its own outer margin. |
+| `section` | 24 | before a headed group ("Also today", "This week"): `stack` plus a 8px lead (`.today-overview` margin-top, app `sectionLead`). |
+| `heading` | 8 | a section heading to its content. |
+| `title` | 4 | the page title to the freshness / status line under it, and between the clean lines of a reason. The title and its freshness lines are one head group (`data-testid="today-head"`, both platforms). |
+| inside a card | 16 hero, 12 compact | `Surface padding="lg"` / `"md"`. |
+
+Rules found by the audit: the app Today scroll content had no gap at all (each child hoped for a neighbour's margin, so the "Your 3 things" card touched the matchup card and the freshness line sat flush under the title); the fix is a `gap` on the container, never a margin on the child. A card must not carry a `minHeight` that outgrows its content on a phone (the Today matchup card left a dead block under its win bar): size to content, keep the floor for desktop alignment only, and give the skeleton the phone height (`BENTO_HERO_PHONE_HEIGHT`). A server reason joined with semicolons is shown as one clean line per clause (`reasonToLines`). Tailwind half steps (`gap-1.5` = 6px, `gap-2.5` = 10px, `p-3.5` = 14px) are off the grid: use the next scale step. Guard: `check_design_tokens.mjs` counts off-grid spacing and radius literals (including half steps) and WARNS when a count passes its baseline (`SPACING_BASELINE`, `RADIUS_BASELINE`); lower the baselines as screens migrate, never raise them.
+
 7. **Actions**: the obvious ones are 44px icon buttons with an `aria-label` (trade, open team, draft), words only where the action
    is not guessable ("Cut"). One primary action per module.
 8. **Motion** is the existing vocabulary only (`lib/motion.ts`): rise on entrance, count-up on numbers, nothing on lists over 24 rows.

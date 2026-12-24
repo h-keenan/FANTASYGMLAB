@@ -104,7 +104,7 @@ import { DashboardMore } from '../components/DashboardBlocks';
 import { buildDecisionQueue, waiverCutFor, waiverLeadId } from '../lib/decisionQueue';
 import { isTradeItem } from '../lib/dashboardLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, radii, rhythm, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -553,8 +553,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <GridBackground />
       <ScrollView {...FOOTER_SCROLL} ref={scrollRef} style={styles.container} contentContainerStyle={[styles.content, { paddingBottom: orbClearance, paddingTop: headerHeight }]}>
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
-      <View style={styles.titleRow}>
+      {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
+      <View style={styles.head} testID="today-head">
         <LargeTitle>{TODAY_COPY.title}</LargeTitle>
+        {dashboardData ? <StaleNote updatedAt={dashboardQuery.dataUpdatedAt} refreshFailed={dashboardQuery.isRefetchError} /> : null}
+        {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
+        {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} style={styles.headLine} /> : null}
+        <FreshnessLabel datasets={['values', 'injuries']} style={styles.headLine} />
       </View>
       {session?.user?.id ? (
         <StartHereCard
@@ -566,19 +571,13 @@ export default function DashboardScreen({ route, navigation }: Props) {
         />
       ) : null}
 
-      {dashboardData ? <StaleNote updatedAt={dashboardQuery.dataUpdatedAt} refreshFailed={dashboardQuery.isRefetchError} /> : null}
-      {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
-      {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} /> : null}
-
-      <FreshnessLabel datasets={['values', 'injuries']} />
-
       {dashboardData?.platform_notice ? (
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
       ) : null}
 
       {/* "Do this first" (lib/todayFirst.ts): the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
       {first?.lineup ? (
-        <View style={styles.heroGap}>
+        <View>
           <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayPriorityCard
             view={first.lineup.view}
@@ -589,7 +588,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           </DismissibleModule>
         </View>
       ) : first ? (
-        <View style={styles.heroGap}>
+        <View>
           <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
           <TodayDoFirstCard
             decision={first.decision}
@@ -627,6 +626,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <DirectionCheckinCard leagueId={leagueId} leagueName={leagueName} onNavigate={navigate} />
 
       <View
+        style={styles.sectionLead}
         onLayout={(event) => {
           alertsY.current = event.nativeEvent.layout.y;
           scrollToAlerts();
@@ -1183,9 +1183,11 @@ function createStyles(colors: ThemeColors) {
   headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
-  titleRow: { marginBottom: spacing.sm },
-  heroGap: { marginBottom: spacing.md },
+  content: { padding: spacing.lg, paddingBottom: spacing.xl * 4, gap: rhythm.stack },
+  head: { gap: rhythm.title },
+  headLine: { textAlign: 'left' },
+  // A headed group (Also today / This week) starts a section: rhythm.section under the card above it, which the content gap already supplies rhythm.stack of.
+  sectionLead: { marginTop: rhythm.section - rhythm.stack },
   center: {
     flex: 1,
     alignItems: 'center',

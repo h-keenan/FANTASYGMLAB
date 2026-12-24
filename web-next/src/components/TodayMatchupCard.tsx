@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
 
 import { TeamNameLink } from "@/components/TeamNameLink";
 import { SwingPlayers } from "@/components/ui/MatchupModule";
@@ -33,7 +33,7 @@ function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, 
 
 /**
  * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
- * "13% to win" chip, a thin win bar and the one best-move line. Fixed height (`BENTO_HERO_HEIGHT`, the loading skeleton's too).
+ * "13% to win" chip, a thin win bar and the one best-move line. Sizes to its content on a phone (no minimum, so no dead block under the win bar); desktop keeps `BENTO_HERO_HEIGHT` as a floor. The loading skeleton holds `BENTO_HERO_PHONE_HEIGHT`.
  * Tapping the top opens the detail (the swing players on each side, with avatars) and a link to the full Matchup page; it is the
  * ONE place Today states the score and the win chance. No red: trailing / long shots are amber. Mobile twin:
  * components/TodayMatchupCard.tsx.
@@ -51,7 +51,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
   const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(" · ");
   return (
-    <Surface className="today-hero flex flex-col gap-2" padding="lg" style={{ minHeight: BENTO_HERO_HEIGHT }} testId="today-matchup">
+    <Surface className="today-hero flex flex-col gap-2 lg:min-h-[var(--hero-min-height)]" padding="lg" style={{ "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} testId="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
         <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
@@ -67,11 +67,11 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           aria-controls={bodyId}
           aria-label={[ring.kicker, ring.scoreLine, ring.winLabel, ring.chip?.label].filter(Boolean).join(". ")}
           data-testid="today-matchup-toggle"
-          className="flex shrink-0 flex-col items-center gap-1.5 pt-1.5 text-center"
+          className="flex shrink-0 flex-col items-center gap-2 pt-1 text-center"
           style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
         >
           {ring.mine != null ? (
-            <span className="flex items-baseline gap-1.5 tabular-nums" data-testid="today-matchup-score">
+            <span className="flex items-baseline gap-2 tabular-nums" data-testid="today-matchup-score">
               <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
               <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
               <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />

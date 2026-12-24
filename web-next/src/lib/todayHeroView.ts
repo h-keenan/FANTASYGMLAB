@@ -82,6 +82,16 @@ const KIND_TAG: Record<Decision["kind"], string> = {
   item: "Priority",
 };
 
+/** Split a semicolon-joined reason into one clean line per clause. Pure; the full text is kept (nothing is cut). */
+export function reasonToLines(reason: string | null): string[] {
+  if (!reason) return [];
+  return reason
+    .split(/;\s+|;$/)
+    .map((part) => part.trim().replace(/[;,]$/, ""))
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1));
+}
+
 export interface TodayDoFirstView {
   kicker: string;
   /** "Claim Q. Ismail", "Fix your lineup": the action as a sentence. */
@@ -90,6 +100,8 @@ export interface TodayDoFirstView {
   subtitle: string | null;
   /** The full reason: never cut, never clamped (the card draws every line of it). */
   reason: string | null;
+  /** `reason` as clean lines: a semicolon-joined run ("A; B; C") from the server is split into one line per clause (first letter up, no trailing semicolon). Empty when there is no reason. */
+  reasonLines: string[];
   /** The player whose photo leads the card; null when the action is about no one in particular. */
   lead: TodayHeroPlayer | null;
   /** Green money figure (a waiver bid), or null. */
@@ -118,6 +130,7 @@ export function todayDoFirstView(d: Decision, bidLine?: string | null): TodayDoF
     title,
     subtitle,
     reason,
+    reasonLines: reasonToLines(reason),
     lead: leadHero,
     bid: money ? { value: money, label: "suggested bid" } : null,
     covers,

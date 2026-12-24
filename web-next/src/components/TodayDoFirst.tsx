@@ -43,10 +43,14 @@ export function TodayDoFirstCard({ decision, href, bidLine }: { decision: Decisi
       primaryHref={href}
       testId="today-do-first"
     >
-      {view.reason ? (
-        <p className="text-body" style={{ color: "var(--color-text-primary)" }} data-testid="today-do-first-reason">
-          {view.reason}
-        </p>
+      {view.reasonLines.length > 0 ? (
+        <div className="flex flex-col gap-[var(--title-gap)]" data-testid="today-do-first-reason">
+          {view.reasonLines.map((line, i) => (
+            <p key={i} className="text-body" style={{ color: "var(--color-text-primary)" }}>
+              {line}
+            </p>
+          ))}
+        </div>
       ) : null}
       {view.covers ? (
         <div className="flex items-center gap-3 p-2" style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)" }} data-testid="today-do-first-covers">
@@ -65,7 +69,7 @@ export function TodayAlsoSection({ decisions, leagueId, leagueName }: { decision
   const rows = todayAlsoRows(decisions, 3);
   if (rows.length === 0) return null;
   return (
-    <section className="flex flex-col gap-2" data-testid="today-also">
+    <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-also">
       <SectionHeading>{TODAY_COPY.alsoToday}</SectionHeading>
       <Surface padding="none">
         {rows.map((row, i) => (

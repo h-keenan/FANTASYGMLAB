@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildDecisionQueue, type DecisionItem } from "./decisionQueue";
-import { TODAY_COPY, nextLockLine, todayAlsoRows, todayAlsoSub, todayHandledSub, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
+import { reasonToLines, TODAY_COPY, nextLockLine, todayAlsoRows, todayAlsoSub, todayHandledSub, todayDoFirstView, todayGainText, todayPriorityFromSwap, todayRoomTone } from "./todayHeroView";
 
 const player = (id: string, name: string) => ({ id, name, position: "WR", team: "TM", tier: null });
 
@@ -45,6 +45,12 @@ describe("do this first hero", () => {
     expect(v.bid).toEqual({ value: "$0-$1", label: "suggested bid" });
     expect(v.reason).toBe(wire.reason);
     expect(v.reason?.includes("…")).toBe(false);
+  });
+  it("splits a semicolon-joined reason into clean lines and keeps every word", () => {
+    expect(reasonToLines("two starters are out; the best healthy swap is on your bench; lineups lock Sunday;")).toEqual(["Two starters are out", "The best healthy swap is on your bench", "Lineups lock Sunday"]);
+    expect(reasonToLines("One sentence. No semicolons.")).toEqual(["One sentence. No semicolons."]);
+    expect(reasonToLines(null)).toEqual([]);
+    expect(todayDoFirstView(q.next!, null).reasonLines).toEqual([wire.reason]);
   });
   it("lists the next ranked actions and formats the next lock", () => {
     expect(todayAlsoRows(q.all, 3)[0].title).toBe("Claim Q. Ismail");

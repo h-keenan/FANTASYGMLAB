@@ -145,7 +145,7 @@ export function Tile({
   if (wideQuiet) {
     // One compact line: icon, kicker, the status, the dot.
     return (
-      <div {...shell} className={`glass-surface relative flex min-w-0 flex-col justify-center px-3.5 py-2 ${className}`} style={{ gridColumn: "1 / -1", minHeight, ...style }}>
+      <div {...shell} className={`glass-surface relative flex min-w-0 flex-col justify-center px-3 py-2 ${className}`} style={{ gridColumn: "1 / -1", minHeight, ...style }}>
         {toggle}
         <div className={`pointer-events-none relative flex ${category ? "h-7" : "h-5"} min-w-0 shrink-0 items-center gap-2 leading-none`}>
           {category ? null : <QuietIcon state={state} />}
@@ -172,14 +172,14 @@ export function Tile({
         </span>
       </div>
       {mode === "quiet" ? (
-        <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-1.5 text-center">
+        <div className="pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-2 text-center">
           <QuietIcon state={state} />
           <span className="line-clamp-2 text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="overview-status">
             {summary}
           </span>
         </div>
       ) : (
-        <div className={`pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col ${span === 2 ? "justify-center" : "justify-start"} gap-1.5 [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}>{children}</div>
+        <div className={`pointer-events-none relative flex min-h-0 min-w-0 flex-1 flex-col ${span === 2 ? "justify-center" : "justify-start"} gap-2 [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}>{children}</div>
       )}
     </div>
   );
