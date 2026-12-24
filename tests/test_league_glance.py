@@ -336,3 +336,9 @@ def test_build_league_glance_reports_no_player_data(monkeypatch):
         league_id="L1", lens="Dynasty", sleeper_username="gm", players_db_path="db"
     )
     assert result == {"ok": False, "reason": "no_player_data"}
+
+
+def test_need_tile_marks_only_a_look_ahead_headline():
+    tile = {"category": "true_need", "label": "Offseason Target", "value": "TE", "note": "long", "tier_label": "Priority"}
+    assert league_glance.project_need_tile({**tile, "framing": "offseason"})["framing"] == "offseason"
+    assert "framing" not in league_glance.project_need_tile({**tile, "framing": "current"})

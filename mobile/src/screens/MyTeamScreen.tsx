@@ -33,7 +33,7 @@ import { RosterSection, TeamHero } from '../components/MyTeamRoster';
 import SegmentedControl from '../components/SegmentedControl';
 import { HeroEnter } from '../components/Enter';
 import { LargeTitle } from '../components/TitleKit';
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from '../lib/myTeamView';
 import { ExpandRow, ExpandRowGroup } from '../components/ExpandRow';
 import Button from '../components/Button';
 import { toUserErrorMessage } from '../lib/errorMessages';
@@ -275,7 +275,11 @@ export default function MyTeamScreen({ route, navigation }: Props) {
   const needPosition = /^[A-Za-z]{1,3}$/.test(bigNeed) ? bigNeed.toUpperCase() : (needs?.weaknesses[0] ?? null);
   const hasNeed = Boolean(needs && needs.weaknesses.length > 0);
   // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
-  const heroPrimary = needPosition && hasNeed
+  // A look-ahead headline (rebuilding, few weeks left) is not a waiver patch: it opens trade ideas for that room.
+  const lookAhead = isOffseasonNeed(needs?.biggest_need);
+  const heroPrimary = lookAhead && needPosition
+    ? { label: tradeIdeasLabel(needPosition), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) }
+    : needPosition && hasNeed
     ? { label: findHelpLabel(needPosition), onPress: () => navigation.navigate('Waivers', { leagueId, leagueName }) }
     : { label: tradeIdeasLabel(null), onPress: () => navigation.navigate('Trades', { leagueId, leagueName }) };
   const roomBars = buildRoomStrength({ roster: bestBall ? starters : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });

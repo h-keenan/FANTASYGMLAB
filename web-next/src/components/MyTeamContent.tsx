@@ -11,7 +11,7 @@ import { PositionStrength, RankBarsModule, RoomStrength, ValueSplit } from "@/co
 import { RosterSection, TeamHero } from "@/components/MyTeamRoster";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
+import { BENCH_SHOWN, MY_TEAM_COPY, STARTERS_SHOWN, findHelpLabel, isOffseasonNeed, tradeIdeasLabel, type MyTeamTab } from "@/lib/myTeamView";
 import { buildRoomStrength } from "@/lib/myTeamRooms";
 import { buildStrengthTiles, valueSplitLine, type FacePlayer, type RankBar } from "@/lib/myTeamCompact";
 import { nextStepHref } from "@/components/NextSteps";
@@ -211,7 +211,11 @@ export function MyTeamContent({
   const tradeHref = leagueId ? nextStepHref("trade-hub", leagueId, leagueName) : null;
   const waiversHref = leagueId ? nextStepHref("waivers", leagueId, leagueName) : null;
   // ONE hero button: with a named need it finds help on the waivers board, otherwise it opens trade ideas.
-  const heroPrimary = needPosition && hasNeed && waiversHref ? { label: findHelpLabel(needPosition), href: waiversHref } : tradeHref ? { label: tradeIdeasLabel(null), href: tradeHref } : null;
+  // A look-ahead headline (rebuilding, few weeks left) is not a waiver patch: it opens trade ideas for that room.
+  const lookAhead = isOffseasonNeed(needs?.biggest_need);
+  const heroPrimary = lookAhead && needPosition && tradeHref
+    ? { label: tradeIdeasLabel(needPosition), href: tradeHref }
+    : needPosition && hasNeed && waiversHref ? { label: findHelpLabel(needPosition), href: waiversHref } : tradeHref ? { label: tradeIdeasLabel(null), href: tradeHref } : null;
   const roomBars = buildRoomStrength({ roster: bestBall ? activeBench : [...starters, ...activeBench], starters: bestBall ? [] : starters, needs: needs?.needs_model ?? null });
 
   const keeperIds = new Set(Object.entries(keepers?.players ?? {}).filter(([, info]) => info?.is_keeper).map(([id]) => id));

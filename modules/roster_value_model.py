@@ -849,6 +849,12 @@ def assess_needs(
             if p.position == pos and (p.out_all or (p.absence is not None and p.absence.weeks >= 3))
             and (p.ppg or 0.0) >= floor_ppg
         ]
+        # Players parked in an IR slot are off the active roster the lineup model scores, so a
+        # lost starter there does not show up above; name him so the reason can say so.
+        ir_starters = [
+            prof for pid in rvc.limits.ir_ids
+            if (prof := rvc.profiles.get(pid)) is not None and prof.position == pos and (prof.ppg or 0.0) >= floor_ppg
+        ]
         # Surplus: healthy players beyond starters + one cover who could start
         # for the typical team in this league (at least the median weakest
         # starter at the position). Anyone else on the bench is depth or a
@@ -916,6 +922,7 @@ def assess_needs(
             "required_depth": required_depth,
             "depth_short": depth_short,
             "injured_starters": [p.name for p in injured_starters],
+            "ir_starters": [p.name for p in ir_starters],
             "aging_starters": [p.name for p in aging],
             "future_gap": future_gap,
             "need_type": need_type,

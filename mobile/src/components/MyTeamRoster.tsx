@@ -35,7 +35,7 @@ export function TeamHero({
   ranking: TeamRankingLike | null;
   leagueSize: number;
   roster: readonly { age?: number | null }[];
-  need: { value: string; note: string } | null | undefined;
+  need: { value: string; note: string; framing?: "current" | "offseason" } | null | undefined;
   needPosition: string | null;
   /** The one hero button: "Find RB help" (waivers) with a named need, else trade ideas. */
   primary: { label: string; onPress: () => void } | null;

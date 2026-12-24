@@ -198,3 +198,18 @@ def test_get_needed_positions_is_true_needs_first_then_the_softer_signals():
 def test_league_needs_is_built_once_per_frame_and_rosters():
     frame, rosters = _league()
     assert _needs(frame, rosters) is _needs(frame, rosters)
+
+
+def test_a_starter_on_ir_is_off_the_scored_roster_but_named_in_the_room():
+    """IR players are not active, so the lineup model scores the room without him; the room still says who is lost."""
+
+    def mutate(rosters, rows):
+        mine = rosters[0]
+        mine["reserve"] = ["QB0"]
+
+    league = _needs(*_league(mutate=mutate))
+    qb = next(p for p in league.for_roster(1)["positions"] if p["position"] == "QB")
+    assert qb["ir_starters"] == ["QB0"]
+    assert qb["injured_starters"] == []
+    other = next(p for p in league.for_roster(2)["positions"] if p["position"] == "QB")
+    assert other["ir_starters"] == []
