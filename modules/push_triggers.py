@@ -1325,9 +1325,12 @@ def lineup_lock_push_items(
         if not team:
             continue
         game = nfl_schedule.team_matchup_for_week(team, week, season, games=games)
+        # team_matchup_for_week returns an explicit bye row (``bye`` True, no kickoff), never None, for a bye week; None
+        # only means the schedule has nothing for this team, which is not a signal.
         if game is None:
-            if nfl_schedule.team_bye_week(team, season, games=games) == week:
-                bad_slots += 1  # a bye-week starter scores zero
+            continue
+        if game.get("bye"):
+            bad_slots += 1  # a bye-week starter scores zero
             continue
         roster_status = _safe_text(row.get("status"))
         status_raw = _safe_text(row.get("injury_status"))
