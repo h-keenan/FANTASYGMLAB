@@ -7,10 +7,10 @@ import { optimizedHeadshotUrl, PlayerAvatar } from "./PlayerAvatar";
 // shown as real text elsewhere in the row), which removes it from the
 // accessibility tree, so these query the DOM directly rather than by role.
 describe("PlayerAvatar", () => {
-  it("requests the headshot through the image optimizer, sized to the circle at 3x", () => {
+  it("requests the headshot through the image optimizer, sized to the drawn (scaled) circle at 3x", () => {
     const { container } = render(<PlayerAvatar playerId="4046" size={36} />);
     const src = container.querySelector("img")?.getAttribute("src") ?? "";
-    expect(src).toBe(`/_next/image?url=${encodeURIComponent("https://sleepercdn.com/content/nfl/players/4046.jpg")}&w=128&q=75`);
+    expect(src).toBe(`/_next/image?url=${encodeURIComponent("https://sleepercdn.com/content/nfl/players/4046.jpg")}&w=256&q=75`);
   });
 
   it("picks the smallest allowed width, capped at 384, and leaves other hosts alone", () => {

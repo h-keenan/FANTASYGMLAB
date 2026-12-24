@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { AVATAR_BASE_SIZE } from "@/lib/playerAnatomy";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { Tag } from "@/components/ui/Tag";
 import { PRIMITIVE_TEST_IDS, type TagTone } from "@/lib/uiPrimitives";
@@ -68,10 +69,10 @@ export function PhotoRow({
     <>
       {photo ? (
         <span className="flex shrink-0 items-center">
-          <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={44} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
+          <PlayerAvatar playerId={photo.playerId} tier={photo.tier ?? undefined} size={AVATAR_BASE_SIZE.card} fallbackLabel={photo.name} name={photo.name} position={photo.position} team={photo.team} />
           {extraPhoto ? (
             <span className="-ml-3 flex">
-              <PlayerAvatar playerId={extraPhoto.playerId} tier={extraPhoto.tier ?? undefined} size={44} fallbackLabel={extraPhoto.name} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} />
+              <PlayerAvatar playerId={extraPhoto.playerId} tier={extraPhoto.tier ?? undefined} size={AVATAR_BASE_SIZE.card} fallbackLabel={extraPhoto.name} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} />
             </span>
           ) : null}
         </span>

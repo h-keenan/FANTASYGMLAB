@@ -12,6 +12,7 @@ import type {
 import { PillRow, TabStack } from "@/components/PillRow";
 
 import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { photoPx } from "@/lib/playerAnatomy";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { PositionBadge } from "@/components/PositionBadge";
 import { TeamNameLink } from "@/components/TeamNameLink";
@@ -73,7 +74,7 @@ function TradePlayerRow({ asset }: { asset: HistoryTransaction["draft_picks"][nu
   const nameColor = asset.known ? "var(--color-text-primary)" : "var(--color-text-muted)";
   const row = (
     <span className="flex items-center gap-2 min-w-0 w-full">
-      {asset.player_id ? <PlayerAvatar playerId={asset.player_id} name={asset.name} size={24} /> : <span style={{ width: 24 }} />}
+      {asset.player_id ? <PlayerAvatar playerId={asset.player_id} name={asset.name} size={24} /> : <span style={{ width: photoPx(24) }} />}
       <PlayerName name={asset.name} className="text-sm font-bold" style={{ color: nameColor }} />
       {asset.team ? (
         <span className="text-xs font-normal shrink-0" style={{ color: "var(--color-text-muted)" }}>

@@ -4,6 +4,7 @@ import { useCallback, useState, type CSSProperties, type ReactElement } from "re
 
 import { pickAvatarSource, SLEEPER_HEADSHOT_BASE } from "@/lib/avatarFallback";
 import { positionColorVar } from "@/lib/playerPresentation";
+import { photoPx } from "@/lib/playerAnatomy";
 import { resolvePlayerTier, tierGlowIntensity, type TierGlowIntensity } from "@/lib/playerTier";
 
 // Same escape hatch as OvrGauge.tsx's GaugeStyle — CSS custom properties
@@ -75,7 +76,7 @@ export const INITIALS_FONT_CQW = 38;
 export function PlayerAvatar({
   playerId,
   tier,
-  size = 32,
+  size: designSize = 32,
   fallbackLabel,
   name,
   position,
@@ -94,6 +95,8 @@ export function PlayerAvatar({
   /** Load the photo now instead of when scrolled near. Above-the-fold rows and short ranked lists set it so no circle sits empty. */
   eager?: boolean;
 }) {
+  // The shared photo scale (lib/playerAnatomy PLAYER_PHOTO_SCALE) is applied here, once, to every caller's design size.
+  const size = photoPx(designSize);
   // Keyed by id so a recycled row that now shows a different player retries
   // its photo instead of inheriting the previous player's failure.
   const [failed, setFailed] = useState<{ id: string | null | undefined; keys: string[] }>({ id: playerId, keys: [] });
@@ -186,7 +189,7 @@ export function PlayerAvatar({
         aria-hidden
         data-avatar-fallback=""
       >
-        {size >= 24 ? (
+        {designSize >= 24 ? (
           <span data-avatar-initials="" style={{ fontSize: `max(9px, ${INITIALS_FONT_CQW}cqw)`, whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden" }}>
             {source.label}
           </span>

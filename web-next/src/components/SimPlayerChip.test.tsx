@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { PlayerAvatar } from "./PlayerAvatar";
 import { SimPlayerChip, SimSheet } from "./SimGameParts";
+import { photoPx } from "@/lib/playerAnatomy";
 
 describe("SimPlayerChip", () => {
   it("shows the Sleeper headshot, position badge, team and Out chip for an injured player", () => {
@@ -21,8 +22,8 @@ describe("SimPlayerChip", () => {
     expect(container.querySelector("img")).toBeNull();
     const ring = container.querySelector("span[aria-hidden]") as HTMLElement;
     expect(ring.textContent).toBe("JS");
-    expect(ring.style.width).toBe("calc(32px * var(--sim-scale, 1))");
-    expect(ring.style.height).toBe("calc(32px * var(--sim-scale, 1))");
+    expect(ring.style.width).toBe(`calc(${photoPx(32)}px * var(--sim-scale, 1))`);
+    expect(ring.style.height).toBe(`calc(${photoPx(32)}px * var(--sim-scale, 1))`);
   });
 
   it("uses the team code for a defense", () => {

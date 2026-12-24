@@ -4,6 +4,7 @@ import Icon from './Icon';
 
 import AppText from './AppText';
 import PlayerAvatar from './PlayerAvatar';
+import { AVATAR_BASE_SIZE } from '../lib/playerAnatomy';
 import PressableScale from './PressableScale';
 import Tag from './Tag';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -74,10 +75,10 @@ export default function PhotoRow({
     >
       {photo ? (
         <View style={extraPhoto ? styles.faces : undefined}>
-          <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={44} />
+          <PlayerAvatar playerId={photo.playerId} name={photo.name} position={photo.position} team={photo.team} tier={photo.tier} size={AVATAR_BASE_SIZE.card} />
           {extraPhoto ? (
             <View style={styles.overlap}>
-              <PlayerAvatar playerId={extraPhoto.playerId} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} tier={extraPhoto.tier} size={44} />
+              <PlayerAvatar playerId={extraPhoto.playerId} name={extraPhoto.name} position={extraPhoto.position} team={extraPhoto.team} tier={extraPhoto.tier} size={AVATAR_BASE_SIZE.card} />
             </View>
           ) : null}
         </View>
