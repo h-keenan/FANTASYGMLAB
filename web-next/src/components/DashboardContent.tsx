@@ -7,6 +7,7 @@ import { GuillotineCard, useGuillotineState } from "@/components/GuillotineCard"
 import { formatRank } from "@/components/SnapshotTile";
 import { useTeamStatusData, type TeamStatusInitial, type TeamStatusPrefetch } from "@/lib/useTeamStatusData";
 import { useSeasonOdds } from "@/components/DashboardOddsStrip";
+import { TodayHealthModule } from "@/components/TodayHealthModule";
 import { DismissibleModule, TodayRestoreLine } from "@/components/DismissibleModule";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
@@ -279,6 +280,8 @@ export function DashboardContent({
           </DismissibleModule>
         </div>
       ) : null}
+
+      <TodayHealthModule snapshot={snapshot} />
 
       <SwitchToFullToolsPrompt />
 
