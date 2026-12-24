@@ -9,6 +9,7 @@ import { Delta } from "@/components/ui/Delta";
 import { TradeAssetCard, type TradeCardAsset } from "@/components/ui/TradeCompactCard";
 import { PlayerBadge } from "@/components/ui/PlayerBadge";
 import { useId, useState } from "react";
+import { Collapse } from "@/components/ui/Presence";
 import { ExpandChevron } from "@/components/ui/ExpandHeader";
 import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimPickAsset, type SimTradeAsset } from "@/lib/simGame";
 import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from "@/lib/simHomeView";
@@ -115,13 +116,13 @@ export function SimOfferCard({
         </span>
         <ExpandChevron open={open} />
       </button>
-      {open ? (
-        <div id={bodyId} className="flex flex-col gap-2" data-testid="sim-offer-details">
+      <Collapse open={open} id={bodyId} testId="sim-offer-details">
+        <div className="flex flex-col gap-2">
           <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} />
           <span aria-hidden="true" className="flex justify-center text-title" style={{ color: "var(--color-accent)" }}><Icon name="swap" size="lg" /></span>
           <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} />
         </div>
-      ) : null}
+      </Collapse>
       {chips.length > 0 ? (
         <div className="flex flex-wrap items-center gap-1.5" data-testid="sim-offer-chips">
           {chips.map((c) =>

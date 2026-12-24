@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import Button from './Button';
 import Delta from './Delta';
+import { Collapse } from './Presence';
 import GlassCard from './GlassCard';
 import { PlayerBadge } from './PlayerBadge';
 import { SimFaceTile } from './SimHomeParts';
@@ -73,13 +74,13 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
       </Pressable>
-      {open ? (
-        <View style={styles.details} testID="sim-offer-details">
+      <Collapse open={open} testID="sim-offer-details">
+        <View style={styles.details}>
           <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} styles={styles} />
           <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
           <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} styles={styles} />
         </View>
-      ) : null}
+      </Collapse>
       {chips.length > 0 ? (
         <View style={styles.chips} testID="sim-offer-chips">
           {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}
