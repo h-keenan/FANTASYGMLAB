@@ -87,6 +87,7 @@ export const IDENTICAL = [
   "recapPage.ts",
   "simTeamIdentity.ts",
   "onboardingFlow.ts",
+  "pendingExperienceLevel.ts",
   "firstLeagueGuide.ts",
   "legalSections.ts",
   "beginnerBridge.ts",

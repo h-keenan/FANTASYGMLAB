@@ -96,6 +96,8 @@ export const PURGE_UNSCOPED_KEYS: readonly string[] = [
   "fd_pending_bridge_trade_v1",
   // web: derived Portfolio snapshots (already user-keyed by their own helper; cleared here as well)
   "fd:portfolio:v1:",
+  // web and app: the experience-level answer given before sign-in, pushed to the account after it
+  "fgl:pending-experience-level",
 ];
 
 /**

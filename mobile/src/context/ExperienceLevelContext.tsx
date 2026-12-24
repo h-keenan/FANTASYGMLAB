@@ -9,6 +9,7 @@ import {
   type ExperienceLevel,
   type ExperienceLevelSetting,
 } from '../lib/experienceCopy';
+import { flushPendingExperienceLevel, PENDING_EXPERIENCE_KEY } from '../lib/pendingExperienceLevel';
 
 const KEY = 'fgl:experience-level';
 
@@ -20,6 +21,10 @@ interface ExperienceLevelContextValue {
   /** For AuthContext only: apply the durable /v1/preferences value (null
    * for an unanswered account, or after sign-out) without writing it back. */
   syncLevelFromServer: (level: ExperienceLevelSetting) => void;
+  /** For AuthContext only: after a successful sign-in preferences read, push a pending answer that was never saved.
+   * The app shows onboarding only behind login, so this is the shared safety net. Never overwrites a level the
+   * account already has. */
+  flushPendingLevel: (serverLevel: ExperienceLevelSetting) => Promise<void>;
 }
 
 const ExperienceLevelContext = createContext<ExperienceLevelContextValue | undefined>(undefined);
@@ -72,8 +77,21 @@ export function ExperienceLevelProvider({ children }: { children: React.ReactNod
     writeCache(next);
   };
 
+  const flushPendingLevel = async (serverLevel: ExperienceLevelSetting) => {
+    const outcome = await flushPendingExperienceLevel({
+      serverLevel,
+      read: () => AsyncStorage.getItem(PENDING_EXPERIENCE_KEY),
+      clear: () => AsyncStorage.removeItem(PENDING_EXPERIENCE_KEY),
+      save: (pending) => api.setExperienceLevel(pending),
+    });
+    if (outcome.status === 'saved') {
+      setLevelState(outcome.level);
+      writeCache(outcome.level);
+    }
+  };
+
   const value = useMemo<ExperienceLevelContextValue>(
-    () => ({ level, setLevel, syncLevelFromServer }),
+    () => ({ level, setLevel, syncLevelFromServer, flushPendingLevel }),
     [level],
   );
 
@@ -87,6 +105,7 @@ const FALLBACK: ExperienceLevelContextValue = {
     await api.setExperienceLevel(next);
   },
   syncLevelFromServer: () => {},
+  flushPendingLevel: async () => {},
 };
 
 export function useExperienceLevel(): ExperienceLevelContextValue {
