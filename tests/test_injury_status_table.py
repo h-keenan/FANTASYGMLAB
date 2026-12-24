@@ -149,3 +149,22 @@ def test_selling_a_core_starter_for_short_term_injury_cover_is_declined_by_the_a
     )
     assert (fit["lineup_model"] is not None) == bool(week)
     assert verdict.ui_verdict == "DECLINE"
+
+
+def test_reason_label_physical_non_physical_blank_unknown():
+    assert table.reason_label("Doubtful", "Knee") == "Doubtful (knee)"
+    assert table.reason_label("IR", "Knee - ACL") == "IR (knee)"
+    assert table.reason_label("Doubtful", "Personal") == "Doubtful (personal)"
+    assert table.reason_label("Out", "Coach's Decision") == "Out (coach's decision)"
+    assert table.reason_label("Out", "Coach’s Decision") == "Out (coach's decision)"
+    assert table.reason_label("Doubtful", "") == "Doubtful"
+    assert table.reason_label("Doubtful", None) == "Doubtful"
+    assert table.reason_label("Out", "Undisclosed") == "Out"
+    assert table.reason_label("", "Knee") == ""
+
+
+def test_non_physical_reason_only_flags_non_body_parts():
+    assert table.non_physical_reason("Personal") == "personal"
+    assert table.non_physical_reason("Knee") == ""
+    assert table.non_physical_reason("Illness") == ""
+    assert table.non_physical_reason("") == ""

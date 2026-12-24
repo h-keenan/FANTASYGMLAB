@@ -131,6 +131,7 @@ PUSH_TITLE_BY_CATEGORY = {
     "weekly_roundup": "Weekly Roundup",
     "sim_week_ready": "Fantasy Sim",
 }
+NON_PHYSICAL_PUSH_TITLE = "Availability Update"
 DEFAULT_LENS = league_value_settings.DEFAULT_VALUATION_LENS  # per-league lens: default_lens_for_league
 
 
@@ -892,7 +893,7 @@ def build_batched_message(
 
     ordered = sorted(items, key=_priority)
     lead = ordered[0]
-    title = PUSH_TITLE_BY_CATEGORY.get(lead["category"], "Watch")
+    title = lead.get("title") or PUSH_TITLE_BY_CATEGORY.get(lead["category"], "Watch")
     if INCLUDE_LEAGUE_NAMES_IN_PUSH_TEXT and lead.get("league_name"):
         title = f"{title}: {lead['league_name']}"
     body = lead["headline"]
@@ -1211,18 +1212,24 @@ def injury_status_push_items(
         name = _safe_text(row.get("name"), "A player on your roster")
         if not player_id:
             continue
+        body_part = _safe_text(row.get("injury_body_part"))
+        # Non-physical absences (personal, coach's decision) are not injuries: say why, and
+        # title the push "Availability Update". The dedup id below stays status-only.
+        non_physical = bool(injury_table.non_physical_reason(body_part))
+        item_extra = {"title": NON_PHYSICAL_PUSH_TITLE} if non_physical else {}
         items.append(
             {
                 "league_id": league_id,
                 "league_name": league_name,
                 "category": "injury",
-                "headline": f"{name} is now {status_raw}",
+                "headline": f"{name} is now {injury_table.reason_label(status_raw, body_part)}",
                 "recommendation_id": f"injury:{player_id}:{status_norm}",
                 # player_id/name are already in scope for this row — carry
                 # them along so a tap can deep-link to this exact player
                 # instead of only the league hub.
                 "player_id": player_id,
                 "player_name": name,
+                **item_extra,
             }
         )
     return items

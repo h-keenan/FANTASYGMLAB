@@ -171,6 +171,7 @@ UNKNOWN_DESIGNATION = StatusRow(
 )
 
 _HEALTHY_MARKERS = frozenset({"", "none", "nan", "null", "healthy", "active", "na", "n/a"})
+_APOSTROPHE_RE = re.compile(r"[\u2018\u2019`]")
 _TOKEN = re.compile(r"[a-z0-9]+")
 _TERM_TOKENS: dict[str, tuple[str, ...]] = {}
 
@@ -287,6 +288,51 @@ def is_unavailable(status: Any = "", injury_status: Any = "") -> bool:
 
     cls = classify(status, injury_status)
     return cls.ruled_out or cls.p_play <= LIKELY_OUT_P_PLAY
+
+
+# Sleeper `injury_body_part` values that are not a body part. Seen in data/players.db:
+# "Personal", "Coach's Decision"; the rest are the other non-injury absences Sleeper
+# uses. "Undisclosed" and blank carry no reason, so they add nothing to the label.
+_NON_PHYSICAL_REASONS = {
+    "personal": "personal",
+    "personal reasons": "personal",
+    "family": "personal",
+    "bereavement": "personal",
+    "coach's decision": "coach's decision",
+    "coachs decision": "coach's decision",
+    "rest": "rest",
+    "suspension": "suspension",
+    "suspended": "suspension",
+    "league suspension": "suspension",
+    "non-football": "non-football",
+    "non football": "non-football",
+    "not injury related": "non-injury",
+}
+_NO_REASON = frozenset({"", "none", "nan", "null", "n/a", "na", "undisclosed", "unknown", "not injury related"})
+
+
+def non_physical_reason(body_part: Any) -> str:
+    """Short lowercase reason when ``body_part`` is a non-physical absence, else ""."""
+
+    key = _APOSTROPHE_RE.sub("'", str(body_part or "").strip().casefold())
+    return _NON_PHYSICAL_REASONS.get(key, "")
+
+
+def reason_label(status: Any, body_part: Any = "") -> str:
+    """Status with its reason: "Doubtful (knee)", "Doubtful (personal)", or the bare status.
+
+    Physical body parts keep only the part ("Knee - ACL" -> "knee"). Blank or
+    "Undisclosed" leaves the status unchanged.
+    """
+
+    text = str(status or "").strip()
+    raw = str(body_part or "").strip()
+    if not text or raw.casefold() in _NO_REASON and not non_physical_reason(raw):
+        return text
+    reason = non_physical_reason(raw) or raw.split(" - ")[0].strip().casefold()
+    if not reason or reason == text.casefold():
+        return text
+    return f"{text} ({reason})"
 
 
 def terms_for_kinds(kinds: Iterable[str]) -> frozenset[str]:
