@@ -2847,9 +2847,9 @@ export interface UsageMetric {
 }
 
 export interface UsageFlag {
-  key: "role_expanding" | "role_shrinking" | "positive_regression" | "unsustainable";
+  key: "role_expanding" | "role_shrinking" | "positive_regression" | "unsustainable" | "injury_affected";
   label: string;
-  tone: "positive" | "negative";
+  tone: "positive" | "negative" | "neutral";
   explanation: string;
   evidence_metrics: string[];
 }
@@ -2869,6 +2869,8 @@ export interface UsageProfile {
   gated?: boolean;
   gating?: UsageGate;
   status_note?: string | null;
+  /** Injury-affected games left out of the windows (modules/usage_trends.py); absent without injury records. */
+  injury?: { affected_weeks: Record<string, string>; excluded_games: number; healthy_games: number; unknown_weeks: number[]; sources: string[] } | null;
   reason?: string;
   season?: number;
   games_played?: number;

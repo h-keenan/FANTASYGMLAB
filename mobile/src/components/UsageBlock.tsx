@@ -74,7 +74,7 @@ export default function UsageBlock({
           <AppText style={styles.note}>Usage trends could not be calculated right now.</AppText>
         ) : null}
         {profile.flags.map((flag) => {
-          const tint = flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative');
+          const tint = flag.tone === 'positive' ? colors.success : flag.tone === 'neutral' ? colors.textSecondary : toneColor(colors, 'negative');
           return (
             <View key={flag.key} style={[styles.flag, { borderColor: tint }]}>
               <AppText style={[styles.flagLabel, { color: tint }]}>{flag.label.toUpperCase()}</AppText>
