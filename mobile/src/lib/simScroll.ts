@@ -5,8 +5,8 @@
  * back to the top (instantly) instead of keeping the previous page's scroll offset (the weekly recap
  * used to open halfway down). A refresh of the same page (same key) never scrolls.
  */
-export function simScrollKey(parts: { view: string; stage?: string | null; tab?: string | null; recapIndex?: number; hasRecap?: boolean; draftRecap?: boolean; week?: number | null; status?: string | null; step?: string | null }): string {
-  return [parts.view, parts.stage ?? "", parts.tab ?? "", parts.hasRecap ? `recap${parts.recapIndex ?? 0}` : "", parts.draftRecap ? "draftrecap" : "", parts.week ?? "", parts.status ?? "", parts.step ?? ""].join("|");
+export function simScrollKey(parts: { view: string; stage?: string | null; tab?: string | null; recapIndex?: number; hasRecap?: boolean; draftRecap?: boolean; simTo?: boolean; week?: number | null; status?: string | null; step?: string | null }): string {
+  return [parts.view, parts.stage ?? "", parts.tab ?? "", parts.hasRecap ? `recap${parts.recapIndex ?? 0}` : "", parts.draftRecap ? "draftrecap" : "", parts.simTo ? "simto" : "", parts.week ?? "", parts.status ?? "", parts.step ?? ""].join("|");
 }
 
 /** Scroll to the top only when the page changed (never on the first render, never for the same key). */

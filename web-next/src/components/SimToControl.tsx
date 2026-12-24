@@ -13,7 +13,7 @@ import { SkeletonRows } from "@/components/Skeleton";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { Sheet } from "@/components/ui/Sheet";
 import { api } from "@/lib/api";
-import type { SimToOption, SimToResponse, SimToStops } from "@/lib/simGame";
+import type { SimStandingRow, SimToOption, SimToResponse, SimToStops } from "@/lib/simGame";
 import {
   SIM_TO_DEFAULT_PREFS,
   SIM_TO_PREFS_KEY,
@@ -26,6 +26,8 @@ import {
   simToReadout,
   simToRecordLine,
   simToSerializePrefs,
+  simToStandingsGlance,
+  simToStandingsSummary,
   simToStopCount,
   simToWeekLine,
   type SimToPrefs,
@@ -129,15 +131,15 @@ export function SimToResultView({
   onClose,
   onTab,
   onForce,
-  onUndo,
   onGoPro,
+  playoffTeams,
 }: {
   result: SimToResponse;
   onClose: () => void;
   onTab: (tab: "team" | "trades") => void;
   onForce: () => void;
-  onUndo: () => Promise<boolean>;
   onGoPro: () => void;
+  playoffTeams?: number | null;
 }) {
   const played = result.weeks_played ?? 0;
   const s = result.summary;
@@ -211,14 +213,38 @@ export function SimToResultView({
           ) : null}
           {s.ai_trades > 0 ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{s.ai_trades} trade{s.ai_trades === 1 ? "" : "s"} around the league. See the Feed for who moved.</p> : null}
           {s.champion ? <p className="text-sm font-bold">The season is over. {s.standings.find((r) => r.team_id === s.champion)?.name ?? "A team"} are the champions.</p> : null}
-          <SimStandingsList rows={s.standings} />
+          <SimToStandings rows={s.standings} playoffTeams={playoffTeams} />
         </>
       ) : null}
-      <div className="flex flex-wrap items-center gap-2">
-        <Button onClick={onClose}>Continue</Button>
-        {played > 0 && result.from_seq != null ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
-      </div>
     </section>
+  );
+}
+
+/** The standings as a glance (your rank and record, top 3, the playoff cut line) with the full table one tap away. */
+function SimToStandings({ rows, playoffTeams }: { rows: SimStandingRow[]; playoffTeams?: number | null }) {
+  const glance = simToStandingsGlance(rows, playoffTeams);
+  return (
+    <SimCollapse title="Standings" summary={simToStandingsSummary(glance)} testId="sim-to-standings">
+      <div className="flex flex-col gap-1 pb-2 text-sm" data-testid="sim-to-standings-glance">
+        {glance.top.map((line) => <p key={line} className="font-bold">{line}</p>)}
+        {glance.cut ? <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{glance.cut}</p> : null}
+      </div>
+      <SimStandingsList rows={rows} playoffTeams={playoffTeams ?? undefined} />
+    </SimCollapse>
+  );
+}
+
+/**
+ * The recap's pinned bar: Continue (primary) and Undo this sim (quiet), in the one bottom dock so it always sits above the
+ * safe area and replaces the footer pill while the recap is up. Mobile twin: SimToResultBar in mobile/src/components/SimToControl.tsx.
+ */
+export function SimToResultBar({ result, onClose, onUndo }: { result: SimToResponse; onClose: () => void; onUndo: () => Promise<boolean> }) {
+  const canUndo = (result.weeks_played ?? 0) > 0 && result.from_seq != null;
+  return (
+    <div className="action-pill flex items-center gap-2 p-2" role="group" aria-label="Sim summary actions" data-testid="sim-to-result-bar">
+      {canUndo ? <ConfirmInPlace label="Undo this sim" buttonVariant="secondary" size="sm" onConfirm={onUndo} /> : null}
+      <Button onClick={onClose} fullWidth className="flex-1">Continue</Button>
+    </div>
   );
 }
 

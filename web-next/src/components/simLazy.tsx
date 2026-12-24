@@ -41,6 +41,7 @@ export const SimPlayersTab = dynamic(() => loaders.team().then((m) => m.SimPlaye
 export const SimTradesTab = dynamic(() => loaders.trades().then((m) => m.SimTradesTab), { loading });
 export const SimLeagueTab = dynamic(() => loaders.league().then((m) => m.SimLeagueTab), { loading });
 export const SimToResultView = dynamic(() => loaders.simTo().then((m) => m.SimToResultView), { loading });
+export const SimToResultBar = dynamic(() => loaders.simTo().then((m) => m.SimToResultBar), { loading: () => null });
 export const SimToSheet = dynamic(() => loaders.simTo().then((m) => m.SimToSheet), { loading: () => null });
 // Sheets only mount after a tap, so they render nothing while their chunk loads.
 const none = () => null;
