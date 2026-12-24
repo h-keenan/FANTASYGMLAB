@@ -6,6 +6,7 @@ import { createSingleFlight } from "@/lib/latestRequest";
 
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
+import { ListRow } from "@/components/ui/kit";
 import { EmptyState } from "@/components/EmptyState";
 import { Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
@@ -16,7 +17,7 @@ import { SimPlayerBrowser } from "@/components/SimGamePlayers";
 import { SimPickLine, useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimReserveGroups, useSimRosterMoves, type SimRowMoveOptions } from "@/components/SimGameReserves";
 import type { SimMoveHandle } from "@/components/SimMoveStrip";
-import { SimFold, SimIconButton, SimPlayerChip, SimPlayerNameTap, SimRosterLine, SimSectionTitle, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
+import { SimFold, SimPlayerChip, SimPlayerNameTap, SimRosterLine, SimSectionTitle, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { SimTeamProfileHero } from "@/components/SimTeamProfileHero";
@@ -246,13 +247,12 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         }
       >
         <div className="flex min-w-0 flex-col gap-1">
-        <div className="flex items-center justify-between gap-3 pb-1" data-testid="sim-auto-manage">
-          <div className="min-w-0">
-            <p className="text-sm font-bold">Auto-manage my lineup</p>
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}</p>
-          </div>
-          <Toggle checked={Boolean(lineup.auto_manage)} onChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />
-        </div>
+        <ListRow
+          title="Auto-manage my lineup"
+          subtitle={simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}
+          trailing={<Toggle checked={Boolean(lineup.auto_manage)} onChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />}
+          testId="sim-auto-manage"
+        />
         {slots.map((slot, index) => (
           <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} />
         ))}
@@ -593,13 +593,14 @@ function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, hand
     );
   }
   return (
-    <div className="flex items-center gap-2" style={{ minHeight: 52, borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="lineup-row">
-      <span className="flex justify-center" style={{ width: "3.25rem" }}><PositionBadge position={slot} label={slotLabel} /></span>
-      <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-warning)" }}>Empty slot</span>
-      <SimIconButton disabled={locked} label={`Fill ${slotLabel}`} primary onClick={onPick}>
-        <SimGlyph name="check" size={16} />
-      </SimIconButton>
-    </div>
+    <ListRow
+      testId="lineup-row"
+      avatar={<PositionBadge position={slot} label={slotLabel} />}
+      title="Empty slot"
+      subtitle={locked ? "Lineup is locked" : "Tap to choose a player"}
+      onPress={locked ? undefined : onPick}
+      ariaLabel={`Fill ${slotLabel}`}
+    />
   );
 }
 

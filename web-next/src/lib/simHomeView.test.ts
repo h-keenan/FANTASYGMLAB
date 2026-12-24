@@ -4,7 +4,16 @@ import type { SimGamePlayer, SimHomeResponse, SimLeagueResponse, SimLeagueRoster
 import {
   simArcModel,
   simBestFits,
+  simByeRowView,
   simChecklistChipLabel,
+  simCoverRowView,
+  simFeedRowView,
+  simInjuryRowView,
+  simRowName,
+  simSpotlightPlayerView,
+  simSpotlightRowView,
+  simTrendRowView,
+  simWaiverRowView,
   simOfferRowView,
   simStandingRowView,
   simCoreScorers,
@@ -258,5 +267,39 @@ describe("Home rows on the kit", () => {
     expect(simChecklistChipLabel({ done: false, severity: "danger" })).toBe("Fix");
     expect(simChecklistChipLabel({ done: false, severity: "accent" })).toBe("New");
     expect(simChecklistChipLabel({ done: false, severity: "warning" })).toBe("To do");
+  });
+});
+
+describe("Home lower modules on the kit", () => {
+  const face = (id: string, name: string, pos = "WR", team: string | null = "CIN") => ({ ...p(id, pos as never, { name }), team }) as never;
+  it("short names, never the full one", () => {
+    expect(simRowName({ name: "Wally Wire" })).toBe("W. Wire");
+  });
+  it("builds a waiver row with the gain, its timing and the first reason", () => {
+    const v = simWaiverRowView({ player: face("9", "Wally Wire", "RB", null), gain_now: 7.5, gain_ros: 1, reasons: ["Covers Hurt Harry", "Second"] });
+    expect(v.title).toBe("W. Wire");
+    expect(v.subtitle).toBe("RB · FA · Covers Hurt Harry");
+    expect(v.value).toBe("▲ +7.5");
+    expect(v.valueLabel).toBe("this week");
+    expect(simWaiverRowView({ player: face("9", "Wally Wire"), gain_now: 1, gain_ros: 3, reasons: ["A", "B"] }, true).subtitle).toBe("WR · CIN · A · B");
+  });
+  it("builds bye, cover, injury, trend and spotlight rows", () => {
+    expect(simByeRowView({ player: face("1", "Ja Chase"), week: 7, weeks_away: 0, message: "Bye now", pos_label: "WR1", covered: false }).badge).toBe("This week");
+    expect(simByeRowView({ player: face("1", "Ja Chase"), week: 7, weeks_away: 2, message: "Bye soon", pos_label: "WR1", covered: true }).badge).toBe("Week 7");
+    const cover = simCoverRowView({ ...face("2", "Tee Higgins"), projection: 12.34, projection_note: null }, "Covers");
+    expect(cover.value).toBe("12.3");
+    expect(cover.valueLabel).toBe("proj");
+    expect(simCoverRowView({ ...face("2", "Tee Higgins"), projection: null, projection_note: "bye" }).valueLabel).toBeUndefined();
+    const inj = simInjuryRowView({ player: { ...face("3", "Hurt Harry"), injury: "Knee" }, out_weeks: 3, starting: true, note: "n" });
+    expect(inj.subtitle).toBe("In your lineup");
+    expect(inj.badge).toContain("Knee");
+    expect(simInjuryRowView({ player: face("3", "Hurt Harry"), out_weeks: 2, starting: false, note: "Bench depth" }).badge).toBe("Out 2 wk");
+    const t = simTrendRowView({ player: face("4", "Hot Hank"), last_week: 21.04, delta: 6.2 });
+    expect(t.value).toBe("21.0");
+    expect(t.subtitle).toBe("WR · CIN · ▲ +6.2 vs proj");
+    expect(simSpotlightRowView({ week: 5, headline: "H", text: "T", team_a: { name: "A" }, team_b: { name: "B" } }).value).toBe("Wk 5");
+    expect(simSpotlightPlayerView({ ...face("5", "Cee Lamb"), role: "get" }).badge).toBe("get");
+    expect(simFeedRowView({ lead: "A", text: "b", label: "Trade", week: 3 }, true).badge).toBe("Wk 3");
+    expect(simFeedRowView({ lead: "", text: "b", label: "Trade", week: null }).title).toBe("b");
   });
 });

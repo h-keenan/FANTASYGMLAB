@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import AccentCard from './AccentCard';
 import AppText from './AppText';
 import PlayerName from './PlayerName';
 import Button from './Button';
+import ListRow from './ListRow';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import PlayerAvatar from './PlayerAvatar';
@@ -22,7 +23,7 @@ import type { SimMoveHandle } from './SimMoveStrip';
 import CompactModule from './CompactModule';
 import { SimTeamProfileHero } from './SimTeamProfileHero';
 import { simBenchParts, simLineupParts } from '../lib/simSummaries';
-import { SimFold, SimIconButton, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
+import { SimFold, SimPlayerChip, SimPlayerLine, SimRosterLine, SimSectionTitle, SimSheet, SimStat, SimTeamLink, SimToneBadge, createSimStyles, simToneColor, type SimCtx } from './SimGameParts';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import {
@@ -58,7 +59,7 @@ import {
   simLimitBlocks,
   simOverLimitNote,
 } from '../lib/simGame';
-import { positionColor, radii, spacing, type ThemeColors, FS } from '../theme';
+import { positionColor, spacing, type ThemeColors, FS } from '../theme';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
@@ -258,27 +259,14 @@ export function SimTeamTab({ ctx, onTrade }: { ctx: SimCtx; onTrade: () => void 
         parts={simLineupParts({ slots, projected_total: lineup.projected_total, warnings })}
         tone={warnings.length > 0 ? 'warning' : 'accent'}
         defaultOpen
-        action={
-          <Pressable
-            onPress={auto}
-            disabled={saving || lineup.locked}
-            accessibilityRole="button"
-            accessibilityLabel="Auto-set best lineup"
-            accessibilityState={{ disabled: saving || lineup.locked, busy: saving }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong ?? colors.border, opacity: saving || lineup.locked ? 0.6 : 1 }}
-          >
-            <SimGlyph name="spark" color={colors.accent} size={14} />
-            <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary }}>{saving ? 'Setting...' : 'Auto-set'}</AppText>
-          </Pressable>
-        }
+        action={<Button label={saving ? 'Setting...' : 'Auto-set'} variant="secondary" size="sm" loading={saving} disabled={saving || lineup.locked} onPress={auto} accessibilityLabel="Auto-set best lineup" />}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingBottom: spacing.xs }} testID="sim-auto-manage">
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <AppText style={{ fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary }}>Auto-manage my lineup</AppText>
-            <AppText style={{ fontSize: FS.caption, color: colors.textSecondary }}>{simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}</AppText>
-          </View>
-          <Toggle value={Boolean(lineup.auto_manage)} onValueChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />
-        </View>
+        <ListRow
+          title="Auto-manage my lineup"
+          subtitle={simAutoManageNote(Boolean(lineup.auto_manage), Boolean(lineup.lineup_edited))}
+          trailing={<Toggle value={Boolean(lineup.auto_manage)} onValueChange={(next) => void toggleAutoManage(next)} disabled={lineup.locked} label="Auto-manage my lineup" />}
+          testID="sim-auto-manage"
+        />
         {slots.map((slot, index) => (
           <LineupRow key={`${slot.slot}-${index}`} week={game.week} slotLabel={labels[index]} slot={slot.slot} player={slot.player} locked={lineup.locked} onOpen={ctx.openPlayer} onPick={() => setPickSlot(index)} handleFor={handleFor} />
         ))}
@@ -605,7 +593,6 @@ function createStyles(colors: ThemeColors) {
  * does not already say it (FLEX, SUPERFLEX), as a small dot + label in the subline.
  */
 function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, handleFor }: { slotLabel: string; slot: SimSlot; player: SimGamePlayer | null; locked?: boolean; week?: number | null; onOpen: (p: SimGamePlayer) => void; onPick: () => void; handleFor: (p: SimGamePlayer, o?: SimRowMoveOptions) => SimMoveHandle }) {
-  const { colors } = useThemeMode();
   if (player) {
     return (
       <SimRosterLine
@@ -618,12 +605,13 @@ function LineupRow({ slotLabel, slot, player, locked, week, onOpen, onPick, hand
     );
   }
   return (
-    <View testID="lineup-row" style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }}>
-      <View style={{ width: 52, alignItems: 'center' }}>
-        <PositionBadge position={slot} label={slotLabel} />
-      </View>
-      <AppText style={{ flex: 1, fontSize: FS.label, color: colors.warning }}>Empty slot</AppText>
-      <SimIconButton disabled={locked} label={`Fill ${slotLabel}`} primary glyph="check" onPress={onPick} />
-    </View>
+    <ListRow
+      testID="lineup-row"
+      avatar={<PositionBadge position={slot} label={slotLabel} />}
+      title="Empty slot"
+      subtitle={locked ? 'Lineup is locked' : 'Tap to choose a player'}
+      onPress={locked ? undefined : onPick}
+      accessibilityLabel={`Fill ${slotLabel}`}
+    />
   );
 }

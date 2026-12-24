@@ -7,9 +7,15 @@
 // and listed as a follow-up in the PR, never faked.
 
 import { simAchievementProgressPct, type SimAchievement, type SimAchievementsPayload } from "./simAchievements";
+import { shortPlayerName } from "./playerNameDisplay";
 import {
+  simFmtPts,
   simFmtRecord,
+  simOutLine,
+  simProjNote,
   simTransactionText,
+  simTrendText,
+  type SimByeAlert,
   type SimGamePlayer,
   type SimChecklistItem,
   type SimGameTone,
@@ -23,6 +29,8 @@ import {
   type SimTeamBlock,
   type SimTransaction,
   type SimTransactionPlayer,
+  type SimTrendRow,
+  type SimWaiverSuggestion,
 } from "./simGame";
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -712,4 +720,101 @@ export function simOfferRowView(offer: Pick<SimHomeOffer, "from" | "you_give" | 
 export function simChecklistChipLabel(item: Pick<SimChecklistItem, "done" | "severity">): string {
   if (item.done) return "Done";
   return item.severity === "danger" ? "Fix" : item.severity === "accent" ? "New" : "To do";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Home lower modules on the kit (ListRow copy: waivers, byes, injuries, hot and cold, the trade spotlight, the feed)
+// ---------------------------------------------------------------------------------------------------------------------
+
+type FaceLike = { name: string; pos?: string | null; team?: string | null };
+
+/** "J. Surname": the short name every kit player row leads with (never ellipsized). */
+export function simRowName(player: Pick<FaceLike, "name">): string {
+  return shortPlayerName(player.name) || "Player";
+}
+
+/** "WR · CIN" (free agents say FA). */
+function posTeam(player: FaceLike): string {
+  return [player.pos, player.team ?? "FA"].filter(Boolean).join(" · ");
+}
+
+export interface SimPlayerRowView {
+  title: string;
+  subtitle: string;
+  value?: string;
+  valueLabel?: string;
+  /** The status chip word for rows that end in a chip instead of a value. */
+  badge?: string;
+  /** One spoken label for the whole tappable row. */
+  spoken: string;
+}
+
+/** A waiver target: "J. Chase", "WR · CIN · reason", the gain ("▲ +2.1") and when it applies. */
+export function simWaiverRowView(s: Pick<SimWaiverSuggestion, "player" | "gain_now" | "gain_ros" | "reasons">, all = false): SimPlayerRowView {
+  const trend = simTrendText(Math.max(s.gain_now, s.gain_ros));
+  const value = [trend.arrow, trend.text].filter(Boolean).join(" ");
+  const valueLabel = s.gain_now >= s.gain_ros ? "this week" : "per week";
+  const reasons = s.reasons.slice(0, all ? undefined : 1);
+  const title = simRowName(s.player);
+  return {
+    title,
+    subtitle: [posTeam(s.player), ...reasons].join(" · "),
+    value,
+    valueLabel,
+    spoken: `${title}, ${trend.text} ${valueLabel}. ${reasons.join(". ")}. Open player details`.replace(/\.\s*\./g, "."),
+  };
+}
+
+/** The player a bye hits: the bye message under the name, "This week" or "Week 7" as the chip. */
+export function simByeRowView(a: Pick<SimByeAlert, "player" | "week" | "weeks_away" | "message" | "pos_label" | "covered">): SimPlayerRowView {
+  const title = simRowName(a.player);
+  const badge = a.weeks_away === 0 ? "This week" : `Week ${a.week}`;
+  return { title, subtitle: `${a.pos_label} · ${a.message}`, badge, spoken: `${title}, ${badge}, ${a.covered ? "covered" : "needs cover"}. ${a.message}. Open player details` };
+}
+
+/** A cover or fill-in player: position and team, and the projection (or Bye / Out). */
+export function simCoverRowView(p: FaceLike & { projection: number | null | undefined; projection_note?: "bye" | "out" | null }, lead = ""): SimPlayerRowView {
+  const title = simRowName(p);
+  const note = simProjNote(p);
+  const value = note ?? simFmtPts(p.projection);
+  const valueLabel = note ? undefined : "proj";
+  return { title, subtitle: [lead, posTeam(p)].filter(Boolean).join(" · "), value, valueLabel, spoken: `${title}, ${value}${valueLabel ? ` ${valueLabel}` : ""}. Open player details` };
+}
+
+/** An injured player: the injury line as the chip, and "In your lineup" or the engine's note under the name. */
+export function simInjuryRowView(i: { player: FaceLike & { injury?: string | null }; out_weeks: number; starting: boolean; note: string }): SimPlayerRowView {
+  const title = simRowName(i.player);
+  const badge = i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`;
+  const subtitle = i.starting ? "In your lineup" : i.note;
+  return { title, subtitle, badge, spoken: `${title}, ${badge}. ${subtitle}. Open player details` };
+}
+
+/** A hot or cold player: last week's points as the value, the swing against the projection under the name. */
+export function simTrendRowView(t: Pick<SimTrendRow, "player" | "last_week" | "delta">): SimPlayerRowView {
+  const trend = simTrendText(t.delta);
+  const swing = [trend.arrow, trend.text].filter(Boolean).join(" ");
+  const title = simRowName(t.player);
+  const value = simFmtPts(t.last_week);
+  return { title, subtitle: `${posTeam(t.player)} · ${swing} vs proj`, value, valueLabel: "last week", spoken: `${title}, ${value} points last week, ${swing} against the projection. Open player details` };
+}
+
+/** The "Trade to know" row: headline, the story line, the week. */
+export function simSpotlightRowView(spot: { week: number; headline: string; text: string; team_a: { name: string }; team_b: { name: string } }) {
+  return {
+    title: spot.headline,
+    subtitle: spot.text,
+    value: `Wk ${spot.week}`,
+    spoken: `Trade to know, week ${spot.week}. ${spot.headline}. ${spot.team_a.name} and ${spot.team_b.name}. Open trade`,
+  };
+}
+
+/** One player in the spotlight trade: "get" or "give" as the chip. */
+export function simSpotlightPlayerView(p: FaceLike & { role: string }): SimPlayerRowView {
+  const title = simRowName(p);
+  return { title, subtitle: posTeam(p), badge: p.role, spoken: `${title}, ${p.role}. Open player details` };
+}
+
+/** A feed line as ListRow copy: "Lead text" as the title, the kind (or week) chip trailing. */
+export function simFeedRowView(item: Pick<SimFeedItem, "lead" | "text" | "label" | "week">, showWeek = false): { title: string; badge: string } {
+  return { title: [item.lead, item.text].filter(Boolean).join(" "), badge: showWeek && item.week != null ? `Wk ${item.week}` : item.label };
 }
