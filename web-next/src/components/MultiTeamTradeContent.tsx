@@ -61,6 +61,7 @@ import { pickToSheetItem, pickToTradeAsset, playerToSheetItem, playerToTradeAsse
 import { selectedItems, type SheetItem } from "@/lib/tradeSheetPicker";
 import { PopupShell } from "@/components/PopupShell";
 import { Collapse } from "@/components/ui/Presence";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /**
  * Multi-team (3 to 6 team) Trade Analyzer. Two separate surfaces:
@@ -486,7 +487,7 @@ export function MultiTeamTradeContent({
       trackUse("trade_analyzer", "evaluated", { leagueId, props: { item_kind: "multi_team", result: result.status === "ok" ? "verdict" : "no_verdict" } });
       if (isMultiTradeOk(result)) {
         setResponse(result);
-        window.setTimeout(() => resultsRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }), 50);
+        window.setTimeout(() => resultsRef.current?.scrollIntoView?.({ behavior: motionSafeScrollBehavior(), block: "start" }), 50);
       } else {
         setFailure(multiTradeFailureLines(result));
       }

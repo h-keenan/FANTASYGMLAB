@@ -112,7 +112,8 @@ describe("Chip", () => {
     expect(css).toMatch(/\.kit-chip \{[^}]*min-height: var\(--touch-target-min\)/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.kit-chip,/);
     const globals = readFileSync(join(__dirname, "../../app/globals.css"), "utf8");
-    expect(globals).toMatch(/:focus-visible \{\s*outline: none;\s*box-shadow: var\(--focus-ring\)/);
+    expect(globals).toMatch(/:focus-visible \{[^}]*outline: 2px solid transparent;[^}]*box-shadow: var\(--focus-ring\)/);
+    expect(globals).toMatch(/@media \(forced-colors: active\) \{\s*:focus-visible \{\s*outline: 2px solid Highlight/);
   });
 });
 

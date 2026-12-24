@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { LANDING_VISUAL_ALT, type LandingVisualKey } from "@/lib/onboardingFlow";
 import { LANDING_SIM_SLIDES, type LandingSlide } from "@/lib/landingContent";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 export const CAROUSEL_ROTATE_MS = 5000;
 export const CAROUSEL_RESUME_MS = 8000;
@@ -58,7 +59,7 @@ export function LandingSimCarousel({
     const slide = track?.querySelector<HTMLElement>(`[data-index="${i}"]`);
     if (!track || !slide) return;
     targetRef.current = i;
-    track.scrollTo({ left: slide.offsetLeft - (track.clientWidth - slide.clientWidth) / 2, behavior: "smooth" });
+    track.scrollTo({ left: slide.offsetLeft - (track.clientWidth - slide.clientWidth) / 2, behavior: motionSafeScrollBehavior() });
   };
   const goToRef = useRef(goTo);
   useEffect(() => {

@@ -83,6 +83,12 @@ interface PlayerAvatarProps {
   position?: string | null;
   team?: string | null;
   style?: StyleProp<ViewStyle>;
+  /**
+   * Decorative by default (hidden from VoiceOver / TalkBack): next to a name the avatar would only add an empty or duplicate stop.
+   * Pass a label (the player's name) ONLY when the avatar is the sole content of a pressable that has no label of its own;
+   * it is then exposed as an image with that label.
+   */
+  accessibilityLabel?: string;
   /** Exported share images: draw initials on the position colour, never a real photo or team logo. */
   monogramOnly?: boolean;
   /**
@@ -113,7 +119,7 @@ interface PlayerAvatarProps {
  * list screen, so `expo-image`'s disk cache (persists across app restarts,
  * unlike RN's own `Image`) avoids re-fetching the same photo every time.
  */
-export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, monogramOnly, onLoadSettle }: PlayerAvatarProps) {
+export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel, name, position, team, style, monogramOnly, onLoadSettle, accessibilityLabel }: PlayerAvatarProps) {
   const { colors, isDark } = useThemeMode();
   const { reduced } = useMotion();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -142,10 +148,14 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source.key]);
 
+  const a11yProps = accessibilityLabel
+    ? ({ accessible: true, accessibilityRole: 'image', accessibilityLabel } as const)
+    : ({ accessible: false, accessibilityElementsHidden: true, importantForAccessibility: 'no-hide-descendants' } as const);
+
   if (source.kind === 'monogram') {
     const tint = source.position ? positionBadgeColors(source.position, isDark, colors.textPrimary, colors.textTertiary) : null;
     return (
-      <View style={[{ width: size, height: size }, style]}>
+      <View style={[{ width: size, height: size }, style]} {...a11yProps}>
         {glowIntensity ? <PrestigeGlow size={size} color={ringColor} intensity={glowIntensity} /> : null}
         <View style={[styles.fallback, dimension, ring, tint ? { backgroundColor: tint.fill } : null]}>
           {size >= 24 ? (
@@ -159,7 +169,7 @@ export default function PlayerAvatar({ playerId, size = 40, tier, fallbackLabel,
   }
 
   return (
-    <View style={[{ width: size, height: size }, style]}>
+    <View style={[{ width: size, height: size }, style]} {...a11yProps}>
       {glowIntensity ? <PrestigeGlow size={size} color={ringColor} intensity={glowIntensity} /> : null}
       <Image
         source={{ uri: source.url }}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 /**
  * Recommendation-compliance audit, Check 3 — CTA reachability: wraps a row
@@ -15,7 +16,7 @@ export function HighlightTarget({ active, children }: { active: boolean; childre
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (active && ref.current && typeof ref.current.scrollIntoView === "function") {
-      ref.current.scrollIntoView({ behavior: "smooth", block: "center" });
+      ref.current.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: "center" });
     }
   }, [active]);
   return (

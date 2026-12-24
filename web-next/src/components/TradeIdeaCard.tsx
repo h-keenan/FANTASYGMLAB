@@ -38,6 +38,7 @@ import {
 } from "@/lib/tradeHubPresentation";
 import { PlayerName } from "@/components/PlayerName";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
+import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 const ManagerProfileSheet = dynamic(() => import("@/components/ManagerProfileSheet").then((m) => m.ManagerProfileSheet), { ssr: false });
 
@@ -194,7 +195,7 @@ export function TradeIdeaCardView({
   };
   useEffect(() => {
     if (highlighted && ref.current && typeof ref.current.scrollIntoView === "function") {
-      ref.current.scrollIntoView({ behavior: "smooth", block: "center" });
+      ref.current.scrollIntoView({ behavior: motionSafeScrollBehavior(), block: "center" });
     }
   }, [highlighted]);
   const gain = idea.trade_gain;

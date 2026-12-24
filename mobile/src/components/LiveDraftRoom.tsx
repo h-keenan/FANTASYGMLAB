@@ -649,6 +649,7 @@ function RankingsBoard({
                   accessibilityState={{ expanded: open }}
                   accessibilityLabel="Score breakdown"
                   onPress={() => setExpanded(open ? null : row.player_id)}
+                  hitSlop={{ top: 6, bottom: 6 }}
                   style={styles.breakdownToggle}
                 >
                   <AppText style={[styles.breakdownToggleText, { color: colors.accent }]}>
