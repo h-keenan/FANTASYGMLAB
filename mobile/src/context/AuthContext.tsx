@@ -95,7 +95,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Set while the user's own sign-out / account deletion runs, so it is not reported as "your session ended".
   const userSignOutRef = useRef(false);
   const { syncDensityFromServer } = useDensity();
-  const { syncLevelFromServer } = useExperienceLevel();
+  const { syncLevelFromServer, flushPendingLevel } = useExperienceLevel();
   const { syncModeFromServer } = useThemeMode();
   // Requirement 5 (auth session change hardening): the last authenticated
   // user id this provider has actually acted on, primed from AsyncStorage
@@ -121,7 +121,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Always applied, including null (unanswered), so a different
         // account signing in on this device never inherits the last one's
         // cached experience level.
-        syncLevelFromServer(normalizeExperienceLevel(result.experience_level));
+        const serverLevel = normalizeExperienceLevel(result.experience_level);
+        syncLevelFromServer(serverLevel);
+        await flushPendingLevel(serverLevel);
         syncModeFromServer(result.theme_mode);
         if (result.last_league) {
           await syncLastLeagueFromServer({

@@ -11,6 +11,24 @@ import {
   type ExperienceLevel,
   type ExperienceLevelSetting,
 } from "@/lib/experienceCopy";
+import { flushPendingExperienceLevel, PENDING_EXPERIENCE_KEY } from "@/lib/pendingExperienceLevel";
+
+function readPending(): string | null {
+  try {
+    return window.localStorage.getItem(PENDING_EXPERIENCE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writePending(level: ExperienceLevel | null) {
+  try {
+    if (level) window.localStorage.setItem(PENDING_EXPERIENCE_KEY, level);
+    else window.localStorage.removeItem(PENDING_EXPERIENCE_KEY);
+  } catch {
+    // Storage blocked: the answer is simply not remembered.
+  }
+}
 
 interface ExperienceLevelContextValue {
   level: ExperienceLevelSetting;
@@ -57,10 +75,21 @@ export function ExperienceLevelProvider({ children }: { children: ReactNode }) {
       .getDevicePreferences()
       .then((result) => {
         if (cancelled || !result.ok) return;
+        const serverLevel = normalizeExperienceLevel(result.experience_level);
         setStored((prev) => ({
           userId,
-          level: chosenFor.current === userId ? prev.level : normalizeExperienceLevel(result.experience_level),
+          level: chosenFor.current === userId ? prev.level : serverLevel,
         }));
+        // An answer given before sign-in is pushed now, once, and only when the account has no level yet.
+        return flushPendingExperienceLevel({
+          serverLevel,
+          read: readPending,
+          clear: () => writePending(null),
+          save: (pending) => api.setExperienceLevel(pending),
+        }).then((outcome) => {
+          if (cancelled || outcome.status !== "saved" || chosenFor.current === userId) return;
+          setStored({ userId, level: outcome.level });
+        });
       })
       .catch(() => {
         // Best-effort: a failed read leaves the default (advanced) copy.
@@ -72,6 +101,11 @@ export function ExperienceLevelProvider({ children }: { children: ReactNode }) {
 
   const setLevel = useCallback(
     async (next: ExperienceLevel) => {
+      if (!userId) {
+        // Signed out: /v1/preferences needs an account, so keep the answer until the first sign-in or sign-up.
+        writePending(next);
+        return;
+      }
       const previous = level;
       chosenFor.current = userId;
       setStored((prev) => ({ ...prev, userId, level: next }));
