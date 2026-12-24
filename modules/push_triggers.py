@@ -39,6 +39,7 @@ from modules import injury_status as injury_table
 from modules import live_injury
 from modules import notification_decider, notification_events, notification_prefs, partner_context
 from modules import playoff_bracket
+from modules import web_push
 from modules import acquisition_status, alert_presentation, app_config, dashboard_engine, faab, gm_targets, league_calendar, league_recaps, league_value_settings, nfl_schedule, player_eligibility, push_tokens, rankings, roster_value_model, sleeper, sleeper_leagues, team_stance, weekly_roundup
 
 
@@ -235,6 +236,34 @@ def fetch_archived_league_ids(config: PushTriggerConfig, user_ids: list[str]) ->
         if user_id and league_id:
             archived.setdefault(user_id, set()).add(league_id)
     return archived
+
+
+def fan_out_web_push(config: PushTriggerConfig, user_id: str, *, title: str, body: str, data: dict[str, Any]) -> None:
+    """Best-effort browser delivery alongside the Expo send. No-op unless web push is
+    enabled; never raises and never affects the Expo result or dedup logging."""
+
+    if not web_push.enabled() or not config.configured or not user_id:
+        return
+    try:
+        response = requests.get(
+            f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
+            headers=_headers(config),
+            params={"select": "endpoint,p256dh,auth", "user_id": f"eq.{user_id}"},
+            timeout=15,
+        )
+        if response.status_code >= 400:
+            return
+        subs = [r for r in response.json() if isinstance(r, dict)]
+        result = web_push.send_web_push(subs, title=title, body=body, data=data)
+        for endpoint in result.get("expired") or []:
+            supabase_http.delete(
+                f"{config.url}/rest/v1/{web_push.SUBSCRIPTIONS_TABLE}",
+                headers=_headers(config, prefer="return=minimal"),
+                params={"endpoint": f"eq.{endpoint}"},
+                timeout=15,
+            )
+    except Exception:
+        return
 
 
 def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> dict[str, str]:
@@ -2023,6 +2052,7 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         result = push_tokens.send_expo_push_notifications(
             tokens, title=title, body=body, data=notification_data
         )
+        fan_out_web_push(config, user_id, title=title, body=body, data=notification_data)
         if result.get("invalid_tokens"):
             delete_invalid_push_tokens(config, list(result["invalid_tokens"]))
         # Expo can accept the request yet reject every device ticket (all

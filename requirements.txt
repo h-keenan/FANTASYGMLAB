@@ -30,3 +30,5 @@ redis[hiredis]>=5,<6
 # services/mobile_api_service.py and app.py) — see the "Minimum required
 # from you" section of the PR that introduced this for the one manual step.
 sentry-sdk>=2,<3
+# Optional Web Push sender (modules/web_push.py); lazily imported, no-op when absent.
+pywebpush>=2.0,<3
