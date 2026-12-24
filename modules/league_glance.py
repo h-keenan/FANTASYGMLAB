@@ -24,7 +24,7 @@ league:
   5. need       -- the top team-need headline
                    (the one need model, modules.roster_value_model, via
                    trade_analyzer_fit.build_team_needs_assessment, headlined by
-                   roster_needs.select_need_headline)
+                   roster_needs.team_need_headline)
 
 Deliberately NOT the Dashboard pipeline: no Next Move briefing composition,
 no league rankings frame, no roster-pressure tile, no full narrative item
@@ -60,7 +60,7 @@ from modules import (
     trade_hub_presentation,
 )
 from modules.rankings import injury_level
-from modules.roster_needs import select_need_headline
+from modules.roster_needs import team_need_headline
 from modules.trade_analyzer_fit import build_team_needs_assessment, get_needed_positions
 from modules.waivers_logic import select_top_waiver_opportunity
 
@@ -204,12 +204,16 @@ def project_trade_tile(tile: Mapping[str, Any] | None) -> dict[str, Any] | None:
 def project_need_tile(tile: Mapping[str, Any] | None) -> dict[str, Any] | None:
     if not tile:
         return None
-    return {
+    out = {
         "category": _text(tile.get("category")),
         "label": _text(tile.get("label")),
         "value": _text(tile.get("value")),
         "tier_label": _text(tile.get("tier_label")),
     }
+    # Only a look-ahead headline is marked; the usual current-need tile keeps its shape.
+    if _text(tile.get("framing")) == "offseason":
+        out["framing"] = "offseason"
+    return out
 
 
 def build_league_glance(
@@ -271,7 +275,7 @@ def build_league_glance(
     assessment = build_team_needs_assessment(
         league_needs.for_roster(roster_id), status=league_needs.status
     )
-    need = project_need_tile(select_need_headline(assessment))
+    team_needs = league_needs.for_roster(roster_id)
 
     all_rostered_player_ids: set[str] = set()
     for roster in rosters:
@@ -291,6 +295,11 @@ def build_league_glance(
         )
     except (TypeError, ValueError):
         posture = None
+    need = project_need_tile(
+        team_need_headline(
+            assessment, team_needs, strategy=posture["key"] if posture else "", league=league, settings=settings
+        )
+    )
     top_waiver = select_top_waiver_opportunity(
         free_agents_df, roster_df, settings, score_field, needed_positions=needed_positions,
         league=league, rosters=rosters, roster_id=roster_id, valued=valued,

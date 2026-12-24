@@ -19,6 +19,7 @@ export const MY_TEAM_COPY = {
   rank: "Rank",
   avgAge: "Avg age",
   biggestNeed: "Biggest need",
+  offseasonTarget: "Offseason target",
   starters: "Starters",
   bench: "Bench",
   checkStatus: "Check status",
@@ -137,12 +138,21 @@ export function strengthChips(tiles: readonly StrengthChipInput[]): StrengthChip
   }));
 }
 
-/** The biggest-need row: "Biggest need: RB" with the server's note under it; null without a named need. */
-export function biggestNeedView(need: { value: string; note: string } | null | undefined, position: string | null): { title: string; note: string | null } | null {
+/** The server's framing of the headline: "offseason" when a rebuilding team has too few weeks left for a patch to matter. */
+export type NeedFraming = "current" | "offseason";
+
+/** The biggest-need row: "Biggest need: RB" (or "Offseason target: TE") with the server's one-line reason under it; null without a named need. */
+export function biggestNeedView(need: { value: string; note: string; framing?: NeedFraming | null } | null | undefined, position: string | null): { title: string; note: string | null } | null {
   if (!need) return null;
   const subject = position || need.value;
   if (!subject) return null;
-  return { title: `${MY_TEAM_COPY.biggestNeed}: ${subject}`, note: need.note?.trim() || null };
+  const lead = need.framing === "offseason" ? MY_TEAM_COPY.offseasonTarget : MY_TEAM_COPY.biggestNeed;
+  return { title: `${lead}: ${subject}`, note: need.note?.trim() || null };
+}
+
+/** Whether the headline is a look-ahead, so the hero button opens trade ideas instead of the waiver board. */
+export function isOffseasonNeed(need: { framing?: NeedFraming | null } | null | undefined): boolean {
+  return need?.framing === "offseason";
 }
 
 /** The primary hero button when the team has a named need: "Find RB help" (goes to the waivers board). */

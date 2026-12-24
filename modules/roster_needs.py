@@ -157,6 +157,136 @@ def select_need_headline(assessment: "TeamNeedsAssessment") -> dict[str, str]:
     }
 
 
+# A rebuilding team this close to the end of the season is not buying a patch
+# for the current year: the headline looks ahead to the offseason instead.
+REBUILD_STRATEGIES = frozenset({"rebuild", "tank"})
+LOOK_AHEAD_MAX_WEEKS_LEFT = 4
+
+
+def _ordinal_rank(n: int) -> str:
+    suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def _room_for(team_needs: Mapping[str, Any] | None, position: str) -> Mapping[str, Any] | None:
+    return next(
+        (r for r in ((team_needs or {}).get("positions") or ()) if str(r.get("position")) == position),
+        None,
+    )
+
+
+def need_reason_line(room: Mapping[str, Any] | None) -> str:
+    """One short line of real numbers behind a room's need, from the need model
+    ("Hurts is out; QB ranks 9th of 12 in the league"). Empty when the model
+    has nothing to say."""
+
+    if not room:
+        return ""
+    parts: list[str] = []
+    ir = [str(n) for n in (room.get("ir_starters") or ()) if n]
+    if ir:
+        parts.append(f"{' and '.join(ir[:2])} {'is' if len(ir) == 1 else 'are'} on IR")
+    injured = [str(n) for n in (room.get("injured_starters") or ()) if n]
+    if injured:
+        parts.append(f"{' and '.join(injured[:2])} {'is' if len(injured) == 1 else 'are'} out")
+    slot = room.get("weakest_slot") or {}
+    if slot.get("rank") and slot.get("of"):
+        parts.append(f"{room.get('position')} ranks {_ordinal_rank(int(slot['rank']))} of {int(slot['of'])} in the league")
+    return "; ".join(parts)
+
+
+def _long_term_why(room: Mapping[str, Any]) -> str:
+    aging = [str(n) for n in (room.get("aging_starters") or ()) if n]
+    if room.get("future_gap") and aging:
+        return f"aging starter{'s' if len(aging) > 1 else ''} {' and '.join(aging[:2])} with no young cover"
+    if aging:
+        return f"aging starter{'s' if len(aging) > 1 else ''} {' and '.join(aging[:2])}"
+    return need_reason_line(room)
+
+
+def contextual_need_headline(
+    headline: Mapping[str, Any],
+    team_needs: Mapping[str, Any] | None,
+    *,
+    strategy: str | None,
+    weeks_remaining: int | None,
+    in_season: bool = True,
+) -> dict[str, Any]:
+    """Weigh posture and weeks left on top of the model's current-need headline,
+    and say why in one line.
+
+    * Always: a current need carries a note built from the room's real numbers
+      (injured starters, league slot rank) instead of a generic sentence.
+    * A rebuilding team with ``LOOK_AHEAD_MAX_WEEKS_LEFT`` or fewer weeks left
+      does not headline a patch for a lost season: the headline becomes an
+      offseason target, the room with the clearest long-term gap (aging
+      starters with no young cover, then any aging starters), falling back to
+      the current need itself when nothing long-term stands out.
+    ``framing`` is ``"current"`` or ``"offseason"``; clients use it to pick
+    the action (waiver help vs trade ideas)."""
+
+    out = dict(headline)
+    out["framing"] = "current"
+    if out.get("category") != "true_need":
+        return out
+    position = str(out.get("value") or "")
+    room = _room_for(team_needs, position)
+    reason = need_reason_line(room)
+    weeks = int(weeks_remaining) if weeks_remaining is not None else None
+    look_ahead = (
+        in_season
+        and str(strategy or "") in REBUILD_STRATEGIES
+        and weeks is not None
+        and 0 < weeks <= LOOK_AHEAD_MAX_WEEKS_LEFT
+    )
+    if not look_ahead:
+        if reason:
+            out["note"] = reason + "."
+        return out
+    rooms = [r for r in ((team_needs or {}).get("positions") or ()) if r.get("future_gap") or r.get("aging_starters")]
+    rooms.sort(key=lambda r: (not r.get("future_gap"), -len(r.get("aging_starters") or ()), str(r.get("position"))))
+    target = rooms[0] if rooms else room
+    target_position = str((target or {}).get("position") or position)
+    why = _long_term_why(target) if target else ""
+    left = f"{weeks} week{'s' if weeks != 1 else ''} left while rebuilding"
+    detail = why or reason
+    out.update(
+        label="Offseason Target",
+        value=target_position,
+        note=f"{left}: {detail}." if detail else f"{left}, so look ahead to the offseason.",
+        tone="draft",
+        framing="offseason",
+    )
+    return out
+
+
+def team_need_headline(
+    assessment: "TeamNeedsAssessment",
+    team_needs: Mapping[str, Any] | None,
+    *,
+    strategy: str | None,
+    league: Mapping[str, Any] | None,
+    settings: Mapping[str, Any] | None,
+) -> dict[str, Any]:
+    """The one headline every surface shows (My Team, Dashboard, Next Move, League Glance):
+    ``select_need_headline`` weighed against the team's posture and the league's own weeks left
+    (Sleeper ``leg``; the calendar when the league does not say)."""
+
+    from modules import trade_grade
+
+    league_settings = (league or {}).get("settings") if isinstance((league or {}).get("settings"), Mapping) else {}
+    leg = (league_settings or {}).get("leg")
+    base = dict(settings or {})
+    window = trade_grade.season_window({**base, "current_week": leg} if leg else base)
+    return contextual_need_headline(
+        select_need_headline(assessment),
+        team_needs,
+        strategy=strategy,
+        weeks_remaining=window.remaining_weeks,
+        in_season=window.in_season,
+    )
+
+
 def _text(row, *fields: str) -> str:
     return " ".join(
         str(row.get(field) or "").strip().lower()

@@ -65,7 +65,7 @@ from modules.league_display import _format_score
 from modules.player_cards import recommendation_reason_text
 from modules.rankings import injury_display_label, injury_level
 from modules.player_state_authority import NFL_NON_ACTIONABLE_STATUSES
-from modules.roster_needs import NEED_TIER_LABELS, TeamNeedsAssessment, select_need_headline
+from modules.roster_needs import NEED_TIER_LABELS, TeamNeedsAssessment, select_need_headline, team_need_headline
 from modules.team_eval import refine_team_directions, suggest_optimal_lineup
 from modules.trade_analyzer_fit import (
     build_team_needs_assessment,
@@ -716,7 +716,10 @@ def compose_next_move_briefing(
             top_waiver = None
             free_agents_df = players_df.iloc[0:0]
 
-        need_tile = select_need_headline(team_needs_assessment)
+        need_tile = team_need_headline(
+            team_needs_assessment, league_needs.for_roster(roster_id),
+            strategy=str(team_strategy or ""), league=league, settings=league_settings,
+        )
         need_tile["route_key"] = "my_team"
         injury_tile = build_injury_tile(injury_display_context)
         roster_pressure_tile = build_roster_pressure_tile(

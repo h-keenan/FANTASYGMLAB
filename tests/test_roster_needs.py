@@ -186,3 +186,59 @@ class TestShallowPositionRooms(unittest.TestCase):
         self.assertEqual(sorted(needs), ["DEF", "K"])
         self.assertTrue(rooms["K"]["true_need"])
         self.assertTrue(rooms["DEF"]["true_need"])
+
+
+class TestContextualNeedHeadline(unittest.TestCase):
+    """Posture and weeks left weigh in on the headline, and the note says why."""
+
+    def _hurts_on_ir(self):
+        # QB1 on IR, one semi-consistent starter and a streamer: 10th of 12 at QB.
+        qb = room("QB", "secondary", slot="QB", rank=10, ir=["Jalen Hurts"])
+        te = room("TE", "watch", rank=7, future_gap=True)
+        te["aging_starters"] = ["Travis Kelce"]
+        return team_needs(qb, room("RB", "covered", rank=4), te, room("WR", "covered", rank=3))
+
+    def _headline(self, needs):
+        return select_need_headline(assessment_from_model(needs))
+
+    def test_rebuilding_with_three_weeks_left_looks_ahead_instead_of_patching_qb(self):
+        from modules.roster_needs import contextual_need_headline
+
+        needs = self._hurts_on_ir()
+        base = self._headline(needs)
+        self.assertEqual((base["category"], base["value"]), ("true_need", "QB"))
+        out = contextual_need_headline(base, needs, strategy="rebuild", weeks_remaining=3)
+        self.assertEqual(out["framing"], "offseason")
+        self.assertEqual(out["label"], "Offseason Target")
+        self.assertEqual(out["value"], "TE")
+        self.assertEqual(out["note"], "3 weeks left while rebuilding: aging starter Travis Kelce with no young cover.")
+
+    def test_rebuilding_with_no_long_term_signal_keeps_the_room_but_frames_it_as_offseason(self):
+        from modules.roster_needs import contextual_need_headline
+
+        needs = team_needs(room("QB", "secondary", slot="QB", rank=10, ir=["Jalen Hurts"]), room("RB", "covered"))
+        out = contextual_need_headline(self._headline(needs), needs, strategy="tank", weeks_remaining=3)
+        self.assertEqual((out["framing"], out["value"]), ("offseason", "QB"))
+        self.assertEqual(out["note"], "3 weeks left while rebuilding: Jalen Hurts is on IR; QB ranks 10th of 12 in the league.")
+
+    def test_contender_with_the_same_roster_still_gets_the_current_need_and_reason(self):
+        from modules.roster_needs import contextual_need_headline
+
+        needs = self._hurts_on_ir()
+        out = contextual_need_headline(self._headline(needs), needs, strategy="contender", weeks_remaining=3)
+        self.assertEqual((out["framing"], out["label"], out["value"]), ("current", "Biggest Team Need", "QB"))
+        self.assertEqual(out["note"], "Jalen Hurts is on IR; QB ranks 10th of 12 in the league.")
+
+    def test_rebuilding_early_in_the_season_keeps_the_current_need(self):
+        from modules.roster_needs import contextual_need_headline
+
+        needs = self._hurts_on_ir()
+        out = contextual_need_headline(self._headline(needs), needs, strategy="rebuild", weeks_remaining=10)
+        self.assertEqual((out["framing"], out["value"]), ("current", "QB"))
+
+    def test_offseason_never_triggers_the_look_ahead(self):
+        from modules.roster_needs import contextual_need_headline
+
+        needs = self._hurts_on_ir()
+        out = contextual_need_headline(self._headline(needs), needs, strategy="rebuild", weeks_remaining=3, in_season=False)
+        self.assertEqual(out["framing"], "current")

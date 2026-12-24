@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, findHelpLabel, seeAllLabel, strengthChips, tradeIdeasLabel, topCountLabel } from './myTeamView.ts';
+import { biggestNeedView, isOffseasonNeed, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, findHelpLabel, seeAllLabel, strengthChips, tradeIdeasLabel, topCountLabel } from './myTeamView.ts';
 
 const ranking = { team_name: 'Dynasty Overlords', wins: 4, losses: 2, ties: 0, power_rank: 3, power_rank_tied: false, average_age: 26.4, archetype_label: 'Win-Now Contender', strategy_label: 'Contender' };
 
@@ -98,4 +98,12 @@ test('count labels', () => {
   assert.equal(findHelpLabel('RB'), 'Find RB help');
   assert.equal(playersCountLabel(1), '1 player');
   assert.equal(playersCountLabel(2), '2 players');
+});
+
+test('an offseason-framed need leads with "Offseason target" and the server reason, and flags the look-ahead', () => {
+  const need = { value: 'TE', note: '3 weeks left while rebuilding: aging starter Travis Kelce with no young cover.', framing: 'offseason' as const };
+  assert.deepEqual(biggestNeedView(need, 'TE'), { title: 'Offseason target: TE', note: need.note });
+  assert.equal(isOffseasonNeed(need), true);
+  assert.equal(isOffseasonNeed({ framing: 'current' }), false);
+  assert.equal(isOffseasonNeed(null), false);
 });

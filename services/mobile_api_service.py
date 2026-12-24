@@ -17235,11 +17235,23 @@ def get_league_my_team_needs(
         )
     ]
 
-    need_display = roster_needs.select_need_headline(assessment)
+    # Posture and weeks left weigh in on the headline (a rebuilding team late in the season looks
+    # ahead instead of patching a lost year) and the note says why, in real numbers.
+    try:
+        strategy = str(
+            _resolve_trade_posture(user, league_id, league, my_roster, lens=lens, client_strategy="").get("key") or ""
+        )
+    except model_status.LOOKUP_ERRORS:
+        logger.warning("need headline posture lookup failed (league=%s)", league_id, exc_info=True)
+        strategy = ""
+    need_display = roster_needs.team_need_headline(
+        assessment, team_needs, strategy=strategy, league=league, settings=settings
+    )
     biggest_need = {
         "label": str(need_display.get("label") or "").replace("Biggest Team Need", "Biggest Need"),
         "value": need_display.get("value"),
         "note": need_display.get("note"),
+        "framing": need_display.get("framing") or "current",
     }
 
     position_groups = [

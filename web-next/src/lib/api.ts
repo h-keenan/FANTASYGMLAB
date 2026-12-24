@@ -936,6 +936,8 @@ export interface BiggestNeed {
   label: string;
   value: string;
   note: string;
+  /** "offseason" when a rebuilding team has few weeks left and the headline looks ahead. Absent on older servers. */
+  framing?: "current" | "offseason";
 }
 
 export interface MyTeamNeedsResponse {

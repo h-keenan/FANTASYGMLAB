@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 
-import { biggestNeedView, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, findHelpLabel, seeAllLabel, strengthChips, tradeIdeasLabel, topCountLabel } from './myTeamView';
+import { biggestNeedView, isOffseasonNeed, myTeamHeroView, playersCountLabel, rosterAverageAge, rosterRowView, findHelpLabel, seeAllLabel, strengthChips, tradeIdeasLabel, topCountLabel } from './myTeamView';
 
 const ranking = { team_name: 'Dynasty Overlords', wins: 4, losses: 2, ties: 0, power_rank: 3, power_rank_tied: false, average_age: 26.4, archetype_label: 'Win-Now Contender', strategy_label: 'Contender' };
 
@@ -95,4 +95,12 @@ it('count labels', () => {
   expect(findHelpLabel('RB')).toBe('Find RB help');
   expect(playersCountLabel(1)).toBe('1 player');
   expect(playersCountLabel(2)).toBe('2 players');
+});
+
+it('an offseason-framed need leads with "Offseason target" and the server reason, and flags the look-ahead', () => {
+  const need = { value: 'TE', note: '3 weeks left while rebuilding: aging starter Travis Kelce with no young cover.', framing: 'offseason' as const };
+  expect(biggestNeedView(need, 'TE')).toEqual({ title: 'Offseason target: TE', note: need.note });
+  expect(isOffseasonNeed(need)).toBe(true);
+  expect(isOffseasonNeed({ framing: 'current' })).toBe(false);
+  expect(isOffseasonNeed(null)).toBe(false);
 });

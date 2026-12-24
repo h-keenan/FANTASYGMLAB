@@ -17509,7 +17509,7 @@ def test_live_draft_team_row_projection_carries_top_player_id_or_null():
     assert mobile_api_service._project_live_draft_team_row(base)["top_player_id"] is None
 
 
-def _my_team_needs_with_model(monkeypatch, team_needs):
+def _my_team_needs_with_model(monkeypatch, team_needs, *, strategy="retool", league=None, headline=None):
     from modules import league_value_settings, roster_needs, sleeper, trade_analyzer_fit
     from services import mobile_api_service as svc
 
@@ -17525,12 +17525,17 @@ def _my_team_needs_with_model(monkeypatch, team_needs):
     monkeypatch.setattr(svc, "_resolve_my_roster", lambda *a, **k: ({"roster_id": 1, "players": ["p1"]}, ""))
     monkeypatch.setattr(svc, "_fetch_profile_fields", lambda *a, **k: {})
     monkeypatch.setattr(svc, "_league_needs_memoized", lambda **k: league_needs)
-    monkeypatch.setattr(sleeper, "get_league", lambda *a, **k: {"status": "in_season"})
+    monkeypatch.setattr(sleeper, "get_league", lambda *a, **k: league or {"status": "in_season"})
+    monkeypatch.setattr(svc, "_resolve_trade_posture", lambda *a, **k: {"key": strategy})
     monkeypatch.setattr(sleeper, "get_rosters", lambda *a, **k: [])
     monkeypatch.setattr(league_value_settings, "build_valued_players_frame_cached", lambda **k: frame)
     monkeypatch.setattr(trade_analyzer_fit, "build_team_needs_assessment", lambda *a, **k: assessment)
     monkeypatch.setattr(trade_analyzer_fit, "get_needed_positions", lambda *a, **k: [])
-    monkeypatch.setattr(roster_needs, "select_need_headline", lambda a: {"label": "Biggest Team Need", "value": "WR", "note": ""})
+    monkeypatch.setattr(
+        roster_needs,
+        "select_need_headline",
+        lambda a: headline or {"category": "true_need", "label": "Biggest Team Need", "value": "WR", "note": ""},
+    )
     with patch_http("get", side_effect=[auth_user_response, profile_response]):
         return client.get("/v1/leagues/abc/my-team-needs", headers={"Authorization": "Bearer good-token"})
 
@@ -17549,6 +17554,34 @@ def test_my_team_needs_exposes_needs_model_numbers(monkeypatch):
     assert body["positions"][0]["depth_short"] == 1
     assert body["positions"][0]["aging_starters"] == ["Old Guy"]
     assert body["positions"][0]["future_gap"] is True
+
+
+def _hurts_on_ir_needs():
+    from tests.need_model_fixtures import room, team_needs
+
+    qb = room("QB", "secondary", rank=9, ir=["Jalen Hurts"])
+    te = room("TE", "covered", rank=3)
+    return team_needs(qb, room("RB", "watch", rank=7), te)
+
+
+def test_my_team_needs_rebuilding_late_season_looks_ahead_with_a_reason(monkeypatch):
+    needs = _hurts_on_ir_needs()
+    needs["positions"][2]["aging_starters"] = ["Travis Kelce"]
+    needs["positions"][2]["future_gap"] = True
+    league = {"status": "in_season", "settings": {"leg": 15}}
+    body = _my_team_needs_with_model(monkeypatch, needs, strategy="rebuild", league=league, headline={"category": "true_need", "label": "Biggest Team Need", "value": "QB", "note": "generic"}).json()["biggest_need"]
+    assert body["framing"] == "offseason"
+    assert body["label"] == "Offseason Target"
+    assert body["value"] == "TE"
+    assert "3 weeks left while rebuilding" in body["note"] and "Travis Kelce" in body["note"]
+
+
+def test_my_team_needs_contender_keeps_the_current_need_with_a_reason(monkeypatch):
+    league = {"status": "in_season", "settings": {"leg": 15}}
+    body = _my_team_needs_with_model(monkeypatch, _hurts_on_ir_needs(), strategy="contender", league=league, headline={"category": "true_need", "label": "Biggest Team Need", "value": "QB", "note": "generic"}).json()["biggest_need"]
+    assert body["framing"] == "current"
+    assert body["value"] == "QB"
+    assert body["note"] == "Jalen Hurts is on IR; QB ranks 9th of 12 in the league."
 
 
 def test_my_team_needs_model_is_null_when_the_model_has_no_result(monkeypatch):

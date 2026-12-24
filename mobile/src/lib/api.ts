@@ -996,7 +996,7 @@ export interface MyTeamNeedsResponse {
   /** False when long-term construction ranks are not meaningful for this league (web-next twin). Absent on older servers. */
   show_franchise_construction?: boolean;
   /** The single clearest roster deficiency; `value` is a position code. Absent on older servers. */
-  biggest_need?: { label: string; value: string; note: string } | null;
+  biggest_need?: { label: string; value: string; note: string; framing?: 'current' | 'offseason' } | null;
   strengths: string[];
   weaknesses: string[];
   position_groups: PositionNeedGroup[];
