@@ -271,7 +271,7 @@ describe("Home rows on the kit", () => {
 });
 
 describe("Home lower modules on the kit", () => {
-  const face = (id: string, name: string, pos = "WR", team: string | null = "CIN") => ({ ...p(id, pos as never, { name }), team }) as never;
+  const face = (id: string, name: string, pos = "WR", team: string | null = "CIN"): SimGamePlayer => ({ ...p(id, pos as SimGamePlayer["pos"], { name }), team });
   it("short names, never the full one", () => {
     expect(simRowName({ name: "Wally Wire" })).toBe("W. Wire");
   });
