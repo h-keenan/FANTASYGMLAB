@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Icon } from './Icon';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
 import Button from './Button';
 import Delta from './Delta';
+import { Collapse } from './Presence';
 import GlassCard from './GlassCard';
 import { PlayerBadge } from './PlayerBadge';
 import { SimFaceTile } from './SimHomeParts';
@@ -12,39 +14,43 @@ import { SimTeamLink, simToneColor } from './SimGameParts';
 import ToneBadge from './ToneBadge';
 import { TradeAssetCard, type TradeCardAsset } from './TradeCompactCard';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { simIsPick, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimTradeAsset } from '../lib/simGame';
-import { simFaceMeta, simOfferChips, simOfferExpiry } from '../lib/simHomeView';
-import { simScaleAsset } from '../lib/tradeScale';
+import { simIsPick, simPickShortLabel, simPickViaLine, type SimGamePlayer, type SimInboxItem, type SimLeagueRosterTeam, type SimPickAsset, type SimTradeAsset } from '../lib/simGame';
+import { simFaceMeta, simOfferChips, simOfferExpiry, simOfferSideLine } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
-/** A pick keeps the shared pick row (round pick avatar and label); players get the big face. */
+/** A pick keeps the shared pick row. The label is the short "2027 Round 1 · Early" so it never clips; "via" goes on the detail line. */
 function pickAsset(p: SimTradeAsset): TradeCardAsset {
-  const a = simScaleAsset(p);
-  return { key: a.key, player: a.player, pickLabel: a.pickLabel, detail: a.detail, pickId: a.pickLabel ? p.id : undefined };
+  const pick = p as SimPickAsset;
+  return { key: pick.id, pickLabel: simPickShortLabel(pick), pickDetail: simPickViaLine(pick), pickId: pick.id };
 }
 
+/** One side of the expanded offer: sized to its content (no stretch), full width so a pick label never clips. */
 function Side({ label, tone, assets, onOpenPlayer, styles }: { label: string; tone: 'muted' | 'success'; assets: SimTradeAsset[]; onOpenPlayer: (p: SimGamePlayer) => void; styles: ReturnType<typeof createStyles> }) {
   const { colors } = useThemeMode();
+  const players = assets.filter((a) => !simIsPick(a));
+  const picks = assets.filter((a) => simIsPick(a));
   return (
-    <View style={styles.side}>
+    <View style={styles.side} testID={`sim-offer-side-${tone === 'success' ? 'get' : 'give'}`}>
       <AppText style={[styles.eyebrow, { color: tone === 'success' ? colors.success : colors.textTertiary }]}>{label}</AppText>
-      {assets.map((a) =>
-        simIsPick(a) ? (
-          <View key={a.id} style={{ alignSelf: 'stretch' }}>
-            <TradeAssetCard asset={pickAsset(a)} mode="sim" stacked />
-          </View>
-        ) : (
-          <SimFaceTile key={a.id} player={a as SimGamePlayer} size={56} meta={simFaceMeta(a as SimGamePlayer)} onOpen={onOpenPlayer} />
-        ),
-      )}
+      {players.length > 0 ? (
+        <View style={styles.faces}>
+          {players.map((a) => (
+            <SimFaceTile key={a.id} player={a as SimGamePlayer} size={56} meta={simFaceMeta(a as SimGamePlayer)} onOpen={onOpenPlayer} />
+          ))}
+        </View>
+      ) : null}
+      {picks.map((a) => (
+        <TradeAssetCard key={a.id} asset={pickAsset(a)} mode="sim" />
+      ))}
     </View>
   );
 }
 
-/** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Decline. Mirrors web SimOfferCard. */
-export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpots = 0, onRespond, onOpenPlayer }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; canTrade: boolean; roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onOpenPlayer: (p: SimGamePlayer) => void }) {
+/** One AI offer: who is asking, their note, both sides with faces, the chips for what it does to your roster, Accept / Counter / Decline; compact by default, tap to expand. Mirrors web SimOfferCard. */
+export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpots = 0, onRespond, onCounter, onOpenPlayer, defaultOpen = false }: { item: SimInboxItem; week: number; me?: SimLeagueRosterTeam; partner?: SimLeagueRosterTeam; busy: boolean; canTrade: boolean; roomSpots?: number; onRespond: (item: SimInboxItem, action: 'accept' | 'decline') => void; onCounter: (item: SimInboxItem) => void; onOpenPlayer: (p: SimGamePlayer) => void; defaultOpen?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const [open, setOpen] = useState(defaultOpen);
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
   return (
@@ -61,11 +67,20 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
         </View>
       </View>
       {item.message ? <AppText style={styles.note}>{`“${item.message}”`}</AppText> : null}
-      <View style={styles.sides}>
-        <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} styles={styles} />
-        <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
-        <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} styles={styles} />
-      </View>
+      <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`Give ${simOfferSideLine(item.you_give)}. Get ${simOfferSideLine(item.you_get)}. ${open ? 'Collapse' : 'Expand'} details`} onPress={() => setOpen((v) => !v)} style={styles.toggle} testID="sim-offer-toggle">
+        <View style={styles.grow}>
+          <AppText style={styles.line} testID="sim-offer-give-line"><AppText style={[styles.lineLabel, { color: colors.textTertiary }]}>Give </AppText>{simOfferSideLine(item.you_give)}</AppText>
+          <AppText style={styles.line} testID="sim-offer-get-line"><AppText style={[styles.lineLabel, { color: colors.success }]}>Get </AppText>{simOfferSideLine(item.you_get)}</AppText>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.textTertiary} />
+      </Pressable>
+      <Collapse open={open} testID="sim-offer-details">
+        <View style={styles.details}>
+          <Side label="You give" tone="muted" assets={item.you_give} onOpenPlayer={onOpenPlayer} styles={styles} />
+          <View style={styles.swap}><Icon name="swap" size="lg" color={colors.accent} /></View>
+          <Side label="You get" tone="success" assets={item.you_get} onOpenPlayer={onOpenPlayer} styles={styles} />
+        </View>
+      </Collapse>
       {chips.length > 0 ? (
         <View style={styles.chips} testID="sim-offer-chips">
           {chips.map((c) => (c.delta !== undefined ? <Delta key="delta" pill value={c.delta} decimals={1} label="proj / game" testID="sim-offer-delta" /> : <ToneBadge key={c.label} label={c.label} color={simToneColor(c.tone, colors)} />))}
@@ -78,6 +93,7 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
       ) : null}
       <View style={styles.buttons}>
         <View style={styles.grow}><Button size="sm" label="Accept" loading={busy} disabled={!canTrade} onPress={() => onRespond(item, 'accept')} /></View>
+        <View style={styles.grow}><Button size="sm" variant="secondary" accent label="Counter" disabled={busy || !canTrade} onPress={() => onCounter(item)} /></View>
         <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" disabled={busy} onPress={() => onRespond(item, 'decline')} /></View>
       </View>
     </GlassCard>
@@ -92,9 +108,13 @@ function createStyles(colors: ThemeColors) {
     caption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center' },
     note: { fontSize: FS.bodySm, fontStyle: 'italic', color: colors.textSecondary },
     eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
-    sides: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-    side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, backgroundColor: colors.glassInset },
-    swap: { alignSelf: 'center', fontSize: FS.title },
+    toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset },
+    line: { fontSize: FS.bodySm, color: colors.textPrimary },
+    lineLabel: { fontWeight: '800' },
+    details: { gap: spacing.sm },
+    side: { minWidth: 0, gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset },
+    faces: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', gap: spacing.md },
+    swap: { alignSelf: 'center' },
     face: { alignItems: 'center', gap: 2 },
     faceName: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },

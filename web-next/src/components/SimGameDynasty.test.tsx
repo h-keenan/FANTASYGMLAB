@@ -348,9 +348,19 @@ describe("picks in trades", () => {
 
   it("an inbox offer renders a pick as a pick row, not a player", async () => {
     await openTrades();
+    // Compact by default: the pick is a short line, and the pick row appears on tap.
+    expect(await screen.findByTestId("sim-offer-get-line")).toHaveTextContent("Get 2028 Round 2");
+    fireEvent.click(screen.getByTestId("sim-offer-toggle"));
     const row = await screen.findByTestId("trade-pick-row");
     expect(row).toHaveTextContent("2028 Round 2");
     expect(row).not.toHaveTextContent(/trade value/i);
+  });
+
+  it("Counter opens the builder pre-filled with their offer", async () => {
+    mocked.previewSimTrade.mockResolvedValue({ ok: true, reason: "", verdict: { decision: "accept", reason: "Fair.", chips: [] } });
+    await openTrades();
+    fireEvent.click(await screen.findByRole("button", { name: "Counter" }));
+    await waitFor(() => expect(mocked.previewSimTrade).toHaveBeenCalledWith("g1", { partner: "7", give: ["1"], get: ["pick:2028:2:7"] }));
   });
 
   it("the builder's sheet has a Picks group on each side, grouped by year, and toggles pick ids", async () => {

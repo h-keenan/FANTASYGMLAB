@@ -2063,6 +2063,8 @@ export interface SimTradeSeed {
   partner: string;
   give?: string;
   get?: string;
+  /** Counter an offer: replaces both sides with exactly these ids (their offer, ready to edit). */
+  fill?: { give: string[]; get: string[] };
 }
 
 /**
@@ -2080,6 +2082,7 @@ export function simTradeSeedFor(player: Pick<SimGamePlayer, "id" | "owner"> & { 
 
 /** Apply a seed to a draft. Idempotent: adding a player already in the offer leaves it there. */
 export function simApplyTradeSeed(draft: SimTradeDraft, seed: SimTradeSeed, max: number = SIM_TRADE_MAX_PER_SIDE): SimTradeDraft {
+  if (seed.fill) return { partner: seed.partner || draft.partner, give: [...new Set(seed.fill.give)].slice(0, max), get: [...new Set(seed.fill.get)].slice(0, max) };
   let next = seed.partner && seed.partner !== draft.partner ? { partner: seed.partner, give: draft.give, get: [] as string[] } : draft;
   if (seed.give && !next.give.includes(seed.give) && next.give.length < max) next = { ...next, give: [...next.give, seed.give] };
   if (seed.get && !next.get.includes(seed.get) && next.get.length < max) next = { ...next, get: [...next.get, seed.get] };
@@ -3552,6 +3555,19 @@ export function simPickLabelText(pick: Pick<SimPickAsset, "id"> & Partial<Pick<S
   if (season == null || round == null) return "Draft pick";
   const hint = pick.slot_hint ? ` (${HINT_WORD[pick.slot_hint]})` : "";
   return `${pick.season_label || season} Round ${round}${hint}`;
+}
+
+/**
+ * "2027 Round 1 · Early": the short pick label that never clips at phone width (year, round, and early / mid / late only when
+ * the engine knows the slot, which is the next draft). Without a slot hint it is just "2027 Round 1": no position is invented.
+ */
+export function simPickShortLabel(pick: Pick<SimPickAsset, "id"> & Partial<Pick<SimPickAsset, "season" | "round" | "slot_hint">>): string {
+  const parsed = simParsePickId(pick.id);
+  const season = pick.season ?? parsed?.season;
+  const round = pick.round ?? parsed?.round;
+  if (season == null || round == null) return "Draft pick";
+  const hint = pick.slot_hint ? ` · ${HINT_WORD[pick.slot_hint][0].toUpperCase()}${HINT_WORD[pick.slot_hint].slice(1)}` : "";
+  return `${season} Round ${round}${hint}`;
 }
 
 /** "2029 R3 (early)": the compact form for a trade-side chip, where the full label gets cut off at phone width. */
