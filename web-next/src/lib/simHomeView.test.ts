@@ -16,6 +16,10 @@ import {
   simWaiverRowView,
   simOfferRowView,
   simStandingRowView,
+  simLeagueStandingRowView,
+  simRecapInjuryRowView,
+  simRecapWaiverRowView,
+  simPickRowView,
   simCoreScorers,
   simFeedFilter,
   simFeedItems,
@@ -301,5 +305,22 @@ describe("Home lower modules on the kit", () => {
     expect(simSpotlightPlayerView({ ...face("5", "Cee Lamb"), role: "get" }).badge).toBe("get");
     expect(simFeedRowView({ lead: "A", text: "b", label: "Trade", week: 3 }, true).badge).toBe("Wk 3");
     expect(simFeedRowView({ lead: "", text: "b", label: "Trade", week: null }).title).toBe("b");
+  });
+  it("builds League standings, recap and pick rows", () => {
+    const st = simLeagueStandingRowView(row(2, "me", { is_you: true, streak: "W3", pf: 700, pa: 650.5 }), 4, "Clinched");
+    expect(st.title).toBe("Team me (you)");
+    expect(st.subtitle).toBe("Rank 2 · W3 · 700.0 PF · 650.5 PA");
+    expect(st.valueLabel).toBe("Clinched");
+    expect(simLeagueStandingRowView(row(1, "a"), 4).valueLabel).toBeUndefined();
+    const inj = simRecapInjuryRowView({ player: face("3", "Hurt Harry"), weeks: 3, injury: "Knee", is_yours: true });
+    expect(inj.badge).toContain("Knee");
+    expect(inj.subtitle).toBe("WR · CIN · Your team");
+    const won = simRecapWaiverRowView({ add: face("9", "Wally Wire"), ok: true, drop: face("8", "Dan Drop") });
+    expect(won.badge).toBe("Won");
+    expect(won.subtitle).toBe("WR · CIN · drops D. Drop");
+    expect(simRecapWaiverRowView({ add: face("9", "Wally Wire"), ok: false, reason: "lost_priority" }).subtitle).toBe("WR · CIN · lost priority");
+    const pick = simPickRowView({ id: "pick:2027:1:t1", season: 2027, round: 1, orig_team_id: "t1", orig_team_name: "Me", own: true, owner: "t1", slot_hint: null } as never, null);
+    expect(pick.badge).toBe("R1");
+    expect(pick.label).toBe(pick.title);
   });
 });

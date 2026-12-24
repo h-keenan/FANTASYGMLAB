@@ -3,6 +3,10 @@ import { StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AccentCard from './AccentCard';
+import GlassCard from './GlassCard';
+import ListRow from './ListRow';
+import { SimFace } from './SimHomeParts';
+import { simRecapInjuryRowView, simRecapWaiverRowView } from '../lib/simHomeView';
 import { SimAchievementsModule } from './SimAchievements';
 import type { SimAchievementsPayload } from '../lib/simAchievements';
 import AppText from './AppText';
@@ -171,34 +175,49 @@ export function SimWeekRecapView({
       {(recap.injuries ?? []).length > 0 ? (
         <View style={common.stack}>
           <SectionHeading title="Injuries" icon={REVIEW_ICON.injury} />
-          {recap.injuries!.map((inj, i) => (
-            <AccentCard key={i} accent={inj.is_yours ? colors.danger : colors.borderStrong} compact>
-              <SimPlayerChip player={{ ...inj.player, status: 'out', out_weeks: inj.weeks, injury: inj.injury }} />
-              <View style={common.row}>
-                <AppText style={[common.small, { color: colors.danger, fontWeight: '600' }]}>
-                  {inj.injury ? `${inj.injury} · out` : 'Out'} {inj.weeks} week{inj.weeks === 1 ? '' : 's'}
-                </AppText>
-                {inj.is_yours ? <SimToneBadge label="Your team" tone="danger" /> : null}
-              </View>
-            </AccentCard>
-          ))}
+          <GlassCard padding="none">
+            {recap.injuries!.map((inj, i) => {
+              const v = simRecapInjuryRowView(inj);
+              const player = { ...inj.player, status: 'out' as const, out_weeks: inj.weeks, injury: inj.injury };
+              return (
+                <ListRow
+                  key={i}
+                  avatar={<SimFace player={inj.player} size={40} />}
+                  title={v.title}
+                  subtitle={v.subtitle}
+                  trailing={<SimToneBadge label={v.badge ?? ''} tone="danger" />}
+                  onPress={() => ctx.openPlayer(player)}
+                  accessibilityLabel={v.spoken}
+                  divider={i < recap.injuries!.length - 1}
+                  testID="recap-injury-row"
+                />
+              );
+            })}
+          </GlassCard>
         </View>
       ) : null}
 
       {myWaivers.length > 0 ? (
         <View style={common.stack}>
           <SectionHeading title="Your waiver claims" icon={REVIEW_ICON.waiver} />
-          {myWaivers.map((w, i) => (
-            <AccentCard key={i} accent={w.ok ? colors.success : colors.borderStrong} compact>
-              <SimPlayerChip player={w.add} />
-              <View style={common.wrapRow}>
-                <SimToneBadge label={w.ok ? 'Won' : 'Lost'} tone={w.ok ? 'success' : 'muted'} />
-                {w.drop ? <AppText style={[common.small, { color: colors.textSecondary, fontWeight: '600' }]}>dropping</AppText> : null}
-                {w.drop ? <SimPlayerChip player={w.drop} size={24} /> : null}
-                {!w.ok && w.reason ? <AppText style={common.muted}>({w.reason.replace(/_/g, ' ')})</AppText> : null}
-              </View>
-            </AccentCard>
-          ))}
+          <GlassCard padding="none">
+            {myWaivers.map((w, i) => {
+              const v = simRecapWaiverRowView(w);
+              return (
+                <ListRow
+                  key={i}
+                  avatar={<SimFace player={w.add} size={40} />}
+                  title={v.title}
+                  subtitle={v.subtitle}
+                  trailing={<SimToneBadge label={v.badge ?? ''} tone={w.ok ? 'success' : 'muted'} />}
+                  onPress={() => ctx.openPlayer(w.add)}
+                  accessibilityLabel={v.spoken}
+                  divider={i < myWaivers.length - 1}
+                  testID="recap-waiver-row"
+                />
+              );
+            })}
+          </GlassCard>
         </View>
       ) : null}
 

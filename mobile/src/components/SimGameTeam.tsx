@@ -15,7 +15,9 @@ import Toggle from './Toggle';
 import { ReviewGlyphChip } from './SeasonReviewSections';
 import SegmentedTabBar from './SegmentedTabBar';
 import { SkeletonCard } from './Skeleton';
-import { SimPickLine, useSimPicks } from './SimGameDynastyParts';
+import { useSimPicks } from './SimGameDynastyParts';
+import { PickTap } from './PlayerOpenContext';
+import { simPickRowView } from '../lib/simHomeView';
 import { useBottomPillContext } from '../lib/useBottomPillContext.ts';
 import { SimPlayerBrowser } from './SimGamePlayers';
 import { SimReserveGroups, useSimRosterMoves, type SimRowMoveOptions } from './SimGameReserves';
@@ -367,9 +369,14 @@ export function SimYourPicks({ picks, draftYear }: { picks: SimPickAsset[]; draf
             <AppText style={[common.small, { fontWeight: '700', paddingTop: spacing.xs }]}>{group.label}</AppText>
             {group.rounds
               .flatMap((r) => r.picks)
-              .map((pick) => (
-                <SimPickLine key={pick.id} pick={pick} draftYear={draftYear} />
-              ))}
+              .map((pick, i, all) => {
+                const v = simPickRowView(pick, draftYear);
+                return (
+                  <PickTap key={pick.id} id={pick.id} label={v.label} detail={v.detail}>
+                    <ListRow title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge} tone="accent" />} chevron divider={i < all.length - 1} testID="pick-row" />
+                  </PickTap>
+                );
+              })}
           </View>
         ))
       )}

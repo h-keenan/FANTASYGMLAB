@@ -7,6 +7,8 @@ import { createSingleFlight } from "@/lib/latestRequest";
 import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { ListRow } from "@/components/ui/kit";
+import { PickTap } from "@/components/ui/PickTap";
+import { simPickRowView } from "@/lib/simHomeView";
 import { EmptyState } from "@/components/EmptyState";
 import { Select } from "@/components/Input";
 import { PillRow } from "@/components/PillRow";
@@ -14,7 +16,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { SimGlyph } from "@/components/SimGlyph";
 import { Toggle } from "@/components/Toggle";
 import { SimPlayerBrowser } from "@/components/SimGamePlayers";
-import { SimPickLine, useSimPicks } from "@/components/SimGameDynastyParts";
+import { useSimPicks } from "@/components/SimGameDynastyParts";
 import { SimReserveGroups, useSimRosterMoves, type SimRowMoveOptions } from "@/components/SimGameReserves";
 import type { SimMoveHandle } from "@/components/SimMoveStrip";
 import { SimFold, SimPlayerChip, SimPlayerNameTap, SimRosterLine, SimSectionTitle, SimSheet, SimToneBadge, type SimCtx } from "@/components/SimGameParts";
@@ -615,9 +617,18 @@ export function SimYourPicks({ picks, draftYear }: { picks: SimPickAsset[]; draf
         groups.map((group) => (
           <div key={group.season} className="flex flex-col">
             <p className="pt-1 text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>{group.label}</p>
-            {group.rounds.flatMap((r) => r.picks).map((pick) => (
-              <SimPickLine key={pick.id} pick={pick} draftYear={draftYear} />
-            ))}
+              <ul className="flex flex-col" aria-label={group.label}>
+                {group.rounds.flatMap((r) => r.picks).map((pick, i, all) => {
+                  const v = simPickRowView(pick, draftYear);
+                  return (
+                    <li key={pick.id} data-testid="pick-row" style={i < all.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
+                      <PickTap id={pick.id} label={v.label} detail={v.detail}>
+                        <ListRow title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge} tone="accent" />} chevron divider={false} />
+                      </PickTap>
+                    </li>
+                  );
+                })}
+              </ul>
           </div>
         ))
       )}

@@ -6,6 +6,9 @@ import type { SimAchievementsPayload } from "@/lib/simAchievements";
 import { useEffect, useState } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { SimFace } from "@/components/SimHomeParts";
+import { simRecapInjuryRowView, simRecapWaiverRowView } from "@/lib/simHomeView";
 import { Confetti, CountUp } from "@/components/Motion";
 import { BottomDock } from "@/components/ui/BottomDock";
 import { Button } from "@/components/Button";
@@ -13,7 +16,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { PillRow } from "@/components/PillRow";
-import { SimPlayerChip, SimPlayerNameTap, SimPlayerLine, SimStat, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
+import { SimPlayerChip, SimPlayerLine, SimStat, SimToneBadge, simToneColor, useSimWide, type SimCtx } from "@/components/SimGameParts";
 import { SimDynastyResult } from "@/components/SimGameDynasty";
 import { SimStandingsList } from "@/components/SimGameLeague";
 import { SkeletonCard } from "@/components/Skeleton";
@@ -43,6 +46,8 @@ import {
 } from "@/lib/simGame";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
+const ROW_RULE = { borderBottom: "var(--border-width-default) solid var(--color-border)" } as const;
+
 /** One week's recap: the score lands first, then your starters, the league and what changed. */
 export function SimWeekRecapView({
   recap,
@@ -66,6 +71,7 @@ export function SimWeekRecapView({
   const slotLabels = game ? simSlotLabels(game.starters.map((s) => ({ slot: s.slot }))) : [];
   const last = index + 1 >= total;
   const tone = simResultTone(game?.result);
+  const mine = (recap.waivers ?? []).filter((w) => w.team_id === youId);
   return (
     <div className="flex flex-col gap-3 md:pb-2" data-testid="week-recap">
       <AccentCard accent={simToneColor(tone)} as="section" glow={game?.result === "win"}>
@@ -156,31 +162,37 @@ export function SimWeekRecapView({
       {(recap.injuries ?? []).length > 0 ? (
         <section className="flex flex-col gap-1" aria-label="Injuries">
           <SectionHeading><span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="injury" tone="danger" size={24} />Injuries</span></SectionHeading>
-          {recap.injuries!.map((inj, i) => (
-            <AccentCard key={i} accent={inj.is_yours ? "var(--color-danger)" : "var(--color-border-strong)"} compact as="div">
-              <SimPlayerChip player={{ ...inj.player, status: "out", out_weeks: inj.weeks, injury: inj.injury }} />
-              <p className="flex flex-wrap items-center gap-2 text-xs font-semibold" style={{ color: "var(--color-danger)" }}>
-                <span>{inj.injury ? `${inj.injury} · out` : "Out"} {inj.weeks} week{inj.weeks === 1 ? "" : "s"}</span>
-                {inj.is_yours ? <SimToneBadge label="Your team" tone="danger" /> : null}
-              </p>
-            </AccentCard>
-          ))}
+          <Surface padding="none">
+            <ul className="flex flex-col" aria-label="Injured players">
+              {recap.injuries!.map((inj, i) => {
+                const v = simRecapInjuryRowView(inj);
+                const player = { ...inj.player, status: "out" as const, out_weeks: inj.weeks, injury: inj.injury };
+                return (
+                  <li key={i} data-testid="recap-injury-row" style={i < recap.injuries!.length - 1 ? ROW_RULE : undefined}>
+                    <ListRow avatar={<SimFace player={inj.player} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(player)} ariaLabel={v.spoken} divider={false} />
+                  </li>
+                );
+              })}
+            </ul>
+          </Surface>
         </section>
       ) : null}
 
-      {(recap.waivers ?? []).filter((w) => w.team_id === youId).length > 0 ? (
+      {mine.length > 0 ? (
         <section className="flex flex-col gap-1" aria-label="Your waiver claims">
           <SectionHeading><span className="inline-flex items-center gap-2"><ReviewGlyphChip glyph="waiver" tone="success" size={24} />Your waiver claims</span></SectionHeading>
-          {recap.waivers!.filter((w) => w.team_id === youId).map((w, i) => (
-            <AccentCard key={i} accent={w.ok ? "var(--color-success)" : "var(--color-border-strong)"} compact as="div">
-              <SimPlayerChip player={w.add} />
-              <p className="flex flex-wrap items-center gap-2 text-xs">
-                <SimToneBadge label={w.ok ? "Won" : "Lost"} tone={w.ok ? "success" : "muted"} />
-                {w.drop ? <span className="font-semibold" style={{ color: "var(--color-text-secondary)" }}>dropping <SimPlayerNameTap player={w.drop}>{w.drop.name}</SimPlayerNameTap></span> : null}
-                {!w.ok && w.reason ? <span style={{ color: "var(--color-text-muted)" }}>({w.reason.replace(/_/g, " ")})</span> : null}
-              </p>
-            </AccentCard>
-          ))}
+          <Surface padding="none">
+            <ul className="flex flex-col" aria-label="Waiver claims">
+              {mine.map((w, i) => {
+                const v = simRecapWaiverRowView(w);
+                return (
+                  <li key={i} data-testid="recap-waiver-row" style={i < mine.length - 1 ? ROW_RULE : undefined}>
+                    <ListRow avatar={<SimFace player={w.add} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone={w.ok ? "success" : "muted"} />} onPress={() => ctx.openPlayer(w.add)} ariaLabel={v.spoken} divider={false} />
+                  </li>
+                );
+              })}
+            </ul>
+          </Surface>
         </section>
       ) : null}
 
