@@ -179,3 +179,15 @@ def test_commissioner_lineup_does_not_flag_a_locked_hurt_starter():
     )
     assert [f["player"] for f in row["flags"]] == ["open"]
     assert [i["player"] for i in row["info"]] == ["locked"]
+
+
+def test_doubtful_starter_before_kickoff_is_an_actionable_hole():
+    p = {"status": "Active", "injury_status": "Doubtful", "ruled_out": False, "game_started": False}
+    assert lineup_lock.is_actionable_issue(p) is True
+
+
+def test_questionable_starter_is_not_a_hole_and_locked_doubtful_is_not_actionable():
+    q = {"status": "Active", "injury_status": "Questionable", "ruled_out": False, "game_started": False}
+    assert lineup_lock.is_actionable_issue(q) is False
+    d = {"status": "Active", "injury_status": "Doubtful", "ruled_out": False, "game_started": True}
+    assert lineup_lock.is_actionable_issue(d) is False

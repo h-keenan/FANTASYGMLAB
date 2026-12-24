@@ -91,6 +91,7 @@ export interface LineupFaceInput extends FacePlayer {
   lineup_points?: number | null;
   lineup_points_basis?: "projection" | "value_estimate" | "value" | null;
   injury_label?: string | null;
+  injury_status?: string | null;
   ruled_out?: boolean | null;
   on_bye?: boolean | null;
   start_ineligible_reason?: string | null;
@@ -115,15 +116,21 @@ function lastName(name: string | null): string {
   return suffix.test(last) && parts.length > 2 ? `${parts[parts.length - 2]} ${last}` : parts.length === 1 || suffix.test(last) ? parts[0] : last;
 }
 
+/** Doubtful counts as a hole like Out (same rule as lib/lineupLock.ts isDoubtful; this file stays import-free). */
+const isDoubtful = (p: { injury_status?: string | null; injury_label?: string | null }): boolean =>
+  [p.injury_status, p.injury_label].some((v) => (v ?? "").trim().toLowerCase() === "doubtful");
+
 /** A starter's flag: locked + hurt is information ("Left game"), an unfixed Out/bye is "Out"/"Bye"; both amber. */
 export function lineupFlag(p: LineupFaceInput): string | null {
   const locked = !(p.on_bye || p.start_ineligible_reason === "Bye") && (p.game_started === true || p.game_locked === true);
   const left = typeof p.left_game === "boolean" ? p.left_game : locked && Boolean(p.ruled_out || (p.injury_label && p.injury_label.trim()));
   if (left) return "Left game";
   const fixable = new Set(["Bye", "Out", "IR", "PUP", "Suspended"]);
-  const issue = typeof p.lineup_issue === "boolean" ? p.lineup_issue : !locked && Boolean(p.ruled_out || p.on_bye || (p.start_ineligible_reason && fixable.has(p.start_ineligible_reason)));
+  const issue = typeof p.lineup_issue === "boolean" ? p.lineup_issue : !locked && Boolean(p.ruled_out || isDoubtful(p) || p.on_bye || (p.start_ineligible_reason && fixable.has(p.start_ineligible_reason)));
   if (!issue) return null;
-  return p.on_bye || p.start_ineligible_reason === "Bye" ? "Bye" : p.start_ineligible_reason && p.start_ineligible_reason !== "Out" ? p.start_ineligible_reason : "Out";
+  if (p.on_bye || p.start_ineligible_reason === "Bye") return "Bye";
+  if (p.start_ineligible_reason && p.start_ineligible_reason !== "Out") return p.start_ineligible_reason;
+  return !p.ruled_out && isDoubtful(p) ? "Doubtful" : "Out";
 }
 
 export function buildLineupFaces(starters: ReadonlyArray<LineupFaceInput>): LineupFace[] {
