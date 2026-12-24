@@ -106,7 +106,10 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
       </div>
       <div className="flex flex-col gap-2">
         {bars.map((bar, i) => {
-          const color = positionColorVar(bar.position) ?? "var(--color-accent)";
+          // positionColorVar returns the bare custom-property NAME ("--color-position-qb"); it must be wrapped in var() before it goes
+          // into a gradient, or the whole background declaration is invalid and the fill paints nothing.
+          const colorVar = positionColorVar(bar.position);
+          const color = colorVar ? `var(${colorVar})` : "var(--color-accent)";
           const cls = positionTextClass(bar.position);
           return (
             <div key={bar.position} className="flex flex-col gap-1" data-testid={`room-bar-${bar.position}`}>
