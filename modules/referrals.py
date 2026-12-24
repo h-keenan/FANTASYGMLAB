@@ -273,7 +273,7 @@ def with_referral_connection_recorded(
     referred_user_id: str,
     now: datetime | None = None,
 ) -> dict:
-    """Pure reward computation — the single source of truth for the 5-referral
+    """Pure reward computation, the single source of truth for the 5-referral
     threshold and the 3-free-month cap. ``grant_referral_credit`` persists
     exactly what this returns; keep the two in lockstep.
 
