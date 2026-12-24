@@ -21,8 +21,12 @@ Principles
 
 What Sleeper's public API cannot tell us (stated in ``limits`` too): who was
 injured or inactive in a given past week, the league's draft-order rule, and
-what managers agreed to off-platform. Those are handled by excluding what we
-can (bye weeks, zero-point players) and by labelling the rest as unknown.
+what managers agreed to off-platform. Injuries come from our own weekly record
+(``injury_status``: official reports plus FantasyDesk status snapshots): a
+starter ruled Out/Doubtful/IR that week, or a bench player who could not have
+been started, is never counted as a mistake. Questionable never excuses. A week
+with no injury record falls back to bye/zero-score handling and is labelled
+"injury status unknown".
 """
 
 from __future__ import annotations
@@ -120,9 +124,29 @@ _SLOT_ELIGIBLE: dict[str, frozenset[str]] = {
     "IDP_FLEX": frozenset({"DL", "LB", "DB"}),
 }
 
+INJURY_OUT = "out"  # ruled Out / Doubtful / IR that week (excuses a starter)
+INJURY_HEALTHY = "healthy"  # the week has a record and he was not ruled out (Questionable does not excuse)
+INJURY_UNKNOWN = "unknown"  # no injury record for that week
+INJURY_STATUS_NONE = "Sleeper's public API does not say who was injured in a past week, and we have no injury record for it: injury status unknown. We exclude bye weeks and players who scored zero, but a late scratch can still look like a lineup mistake."
+INJURY_LIMIT_KNOWN = (
+    "A starter ruled Out, Doubtful or on IR in that week's injury record is not counted as a lineup mistake, and neither is a "
+    "bench player who was ruled out. Questionable does not excuse anyone, and a Sunday inactive or late scratch after the final "
+    "report can still look like a mistake."
+)
+
+
+def _injury_limit(unknown_weeks: Sequence[int]) -> str:
+    if not unknown_weeks:
+        return INJURY_LIMIT_KNOWN
+    weeks = ", ".join(str(w) for w in unknown_weeks[:8])
+    return (
+        INJURY_LIMIT_KNOWN + f" Injury status unknown for week(s) {weeks}: there we only exclude bye weeks and players "
+        "who scored zero."
+    )
+
+
 LIMITS = [
-    "Sleeper's public API does not say who was injured or inactive in a past week. We exclude bye weeks and "
-    "players who scored zero, but a late scratch can still look like a lineup mistake.",
+    INJURY_STATUS_NONE,
     "Sleeper does not publish your league's draft-order rule, so context defaults to \"unknown\" unless you set it.",
     "Trade value uses current player values and the same round-level pick prices as the Trade Analyzer, not the "
     "values at trade time or the exact draft slot. Three-team trades are scored per team on what each side received versus sent; "
@@ -235,6 +259,7 @@ def _analyse_entry(
     typical: Mapping[str, float],
     on_bye: Callable[[str, int], bool],
     excluded: set[str],
+    injury_status: Callable[[str, int], str] | None = None,
 ) -> dict[str, Any]:
     points = _entry_points(entry)
     starters = [str(s) for s in (entry.get("starters") or [])]
@@ -261,11 +286,18 @@ def _analyse_entry(
     if len(starters) < len(slots):
         empty_slots += len(slots) - len(starters)
 
+    def injury(pid: str) -> str:
+        return injury_status(pid, week) if injury_status else INJURY_UNKNOWN
+
     bench = [pid for pid in roster_ids if pid not in starter_set]
-    live_bench = [pid for pid in bench if points.get(pid, 0.0) > 0.0 and pos_of(pid)]
+    # A bench player ruled out that week could not have been started instead.
+    out_bench = {pid for pid in bench if injury(pid) == INJURY_OUT}
+    live_bench = [pid for pid in bench if points.get(pid, 0.0) > 0.0 and pos_of(pid) and pid not in out_bench]
 
     dead_alt: list[str] = []
     bye_alt: list[str] = []
+    injured_starters: list[str] = []
+    injury_unknown = False
     for idx, pid in enumerate(starters):
         if not pid or pid == "0":
             continue
@@ -275,7 +307,12 @@ def _analyse_entry(
         if on_bye(team_of(pid), week):
             bye_alt.append(pid)
         elif points.get(pid, 0.0) == 0.0:
-            dead_alt.append(pid)
+            state = injury(pid)
+            if state == INJURY_OUT:
+                injured_starters.append(pid)  # ruled out that week: not the manager's mistake
+            else:
+                dead_alt.append(pid)
+                injury_unknown = injury_unknown or state == INJURY_UNKNOWN
 
     # Ex-ante view: typical scores known before the week. Bench players who
     # scored zero are assumed unavailable (benefit of the doubt).
@@ -287,7 +324,7 @@ def _analyse_entry(
         pid: (pos_of(pid), typical[pid])
         for pid in roster_ids
         if pid in typical and pos_of(pid) and pid not in bye_alt
-        and not on_bye(team_of(pid), week)
+        and not on_bye(team_of(pid), week) and pid not in out_bench
         and (points.get(pid, 0.0) != 0.0 or pid in starter_set)
     }
     if typ_cands and any(s in typical for s in starter_set):
@@ -304,7 +341,10 @@ def _analyse_entry(
             if pid in starter_set:
                 continue
             pos = pos_of(pid)
-            rivals = [s for s in starter_set if s in typical and pos_of(s) == pos]
+            rivals = [
+                s for s in starter_set
+                if s in typical and pos_of(s) == pos and s not in injured_starters
+            ]
             if rivals:
                 weakest = min(rivals, key=lambda s: typical[s])
                 diff = typical[pid] - typical[weakest]
@@ -327,6 +367,8 @@ def _analyse_entry(
         "empty_slots": empty_slots,
         "dead_starters": [pid for pid in dead_alt],
         "bye_starters": [pid for pid in bye_alt],
+        "injured_starters": injured_starters,
+        "injury_unknown": injury_unknown,
         "exante_gap": round(exante_gap, 2),
         "exante_best": round(best_typ, 2),
         "exante_available": ex_ante_available,
@@ -705,8 +747,12 @@ def build_league_integrity(
     on_bye: Callable[[str, int], bool] | None = None,
     draft_rule: str = DRAFT_RULE_UNKNOWN,
     current_week: int | None = None,
+    injury_status: Callable[[str, int], str] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the per-team integrity report. See module docstring."""
+    """Assemble the per-team integrity report. See module docstring.
+
+    ``injury_status(player_id, week)`` returns ``INJURY_OUT`` / ``INJURY_HEALTHY``
+    / ``INJURY_UNKNOWN``; without it every week is "injury status unknown"."""
 
     values = values or {}
     on_bye = on_bye or (lambda team, week: False)
@@ -763,7 +809,7 @@ def build_league_integrity(
             rid = str(entry.get("roster_id"))
             facts.setdefault(rid, {})[week] = _analyse_entry(
                 entry, week=week, slots=slots, meta=player_meta, typical=typical,
-                on_bye=on_bye, excluded=excluded_by_roster.get(rid, set()),
+                on_bye=on_bye, excluded=excluded_by_roster.get(rid, set()), injury_status=injury_status,
             )
     for week in played_weeks:
         sevs = [f[week]["severity"] for f in facts.values() if week in f]
@@ -771,6 +817,12 @@ def build_league_integrity(
         for f in facts.values():
             if week in f:
                 f[week]["adjusted"] = max(0.0, f[week]["severity"] - baseline)
+
+    injury_unknown_weeks = sorted(
+        w for w in played_weeks if any(f.get(w, {}).get("injury_unknown") for f in facts.values())
+    )
+    if injury_status is not None:
+        base["limits"] = [_injury_limit(injury_unknown_weeks)] + base["limits"][1:]
 
     # Context per week.
     context: dict[int, dict[str, str]] = {}
@@ -808,6 +860,11 @@ def build_league_integrity(
         "teams": teams,
         "weeks_evaluated": len(played_weeks),
         "last_week": played_weeks[-1],
+        "injury": {
+            "checked": injury_status is not None,
+            "unknown_weeks": injury_unknown_weeks if injury_status is not None else list(played_weeks),
+            "excused_starters": sum(len(w.get("injured_starters") or []) for f in facts.values() for w in f.values()),
+        },
         "regular_season_weeks": reg_weeks or None,
         "collusion": collusion_pairs(legs, team_names),
         "inactive": _inactive_managers(facts, transactions, team_names, owner_names, played_weeks),
@@ -941,6 +998,10 @@ def _score_team(
         else:
             break
 
+    injury_notes = [
+        {"week": w, "text": _injury_note(w, weeks[w])}
+        for w in ordered if weeks[w].get("injured_starters")
+    ]
     f = len(flagged)
     persistence = _clamp(0.5 * min(1.0, longest / 3) + 0.5 * min(1.0, (f / n) / 0.5)) if n else 0.0
     if f < MIN_FLAGGED_FOR_LOOK:
@@ -1008,7 +1069,11 @@ def _score_team(
         "confidence": confidence,
         "interpretation": interpretation,
         "context": dominant,
-        "weeks": {"evaluated": n, "flagged": f, "longest_streak": longest, "latest_streak": latest},
+        "weeks": {
+            "evaluated": n, "flagged": f, "longest_streak": longest, "latest_streak": latest,
+            "injury_excused": len(injury_notes),
+        },
+        "injury_notes": injury_notes[-6:],
         "factors": {
             "lineup": {"score": round(lineup, 3), "persistence": round(persistence, 3)},
             "roster": {
@@ -1027,6 +1092,12 @@ def _score_team(
             for w in ordered
         ],
     }
+
+
+def _injury_note(week: int, f: Mapping[str, Any]) -> str:
+    names = f.get("names") or {}
+    who = ", ".join(names.get(p, p) for p in (f.get("injured_starters") or [])[:3])
+    return f"Week {week}: started {who}, ruled out that week. Injured, so not counted as a lineup mistake."
 
 
 def _week_line(week: int, f: Mapping[str, Any]) -> str:
@@ -1083,7 +1154,7 @@ def _innocent(
 ) -> list[str]:
     if band in {BAND_FINE, BAND_NOT_ENOUGH}:
         return []
-    out = ["Late injury or inactive designations after the manager last set the lineup look identical in saved data."]
+    out = ["A late scratch or Sunday inactive after the final injury report looks identical in saved data."]
     if any(weeks[w].get("bye_starters") for w in flagged):
         out.append("A bye-week conflict at a thin position.")
     if any(weeks[w].get("empty_slots") for w in flagged):

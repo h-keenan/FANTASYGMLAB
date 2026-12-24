@@ -30,6 +30,12 @@ export interface IntegritySeriesPoint {
   flagged: boolean;
 }
 
+/** A week where a starter was ruled out (Out, Doubtful or IR): shown as a note, never counted as a mistake. */
+export interface IntegrityInjuryNote {
+  week: number;
+  text: string;
+}
+
 export interface IntegrityTeam {
   roster_id: number;
   team_name: string;
@@ -42,7 +48,9 @@ export interface IntegrityTeam {
   confidence: "low" | "medium" | "high";
   interpretation: "none" | "possible_tanking" | "possible_inactivity" | "possible_resting" | "unclear";
   context: "eliminated" | "clinched" | "alive" | "unknown";
-  weeks: { evaluated: number; flagged: number; longest_streak: number; latest_streak: number };
+  weeks: { evaluated: number; flagged: number; longest_streak: number; latest_streak: number; injury_excused?: number };
+  /** Additive: weeks a starter was injured that week, so they were not counted against the manager. */
+  injury_notes?: IntegrityInjuryNote[];
   evidence: IntegrityEvidence[];
   innocent_explanations: string[];
   series: IntegritySeriesPoint[];
@@ -184,7 +192,10 @@ export function integritySummaryLine(resp: CommissionerIntegrityResponse): strin
 }
 /** The muted line under a team name: "5 of 6 weeks flagged" (empty until a week has been evaluated). */
 export function weeksFlaggedLine(team: Pick<IntegrityTeam, "weeks">): string {
-  return team.weeks.evaluated ? `${team.weeks.flagged} of ${team.weeks.evaluated} weeks flagged` : "";
+  if (!team.weeks.evaluated) return "";
+  const base = `${team.weeks.flagged} of ${team.weeks.evaluated} weeks flagged`;
+  const injured = team.weeks.injury_excused ?? 0;
+  return injured ? `${base} · ${injured === 1 ? "1 injured week" : `${injured} injured weeks`} not counted` : base;
 }
 
 /** Short summary for the teams with no flag, so a clean league is one line, not a wall of identical cards. */

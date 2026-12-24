@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import concurrent.futures
 import time
+from pathlib import Path
 from typing import Any, Callable
 
 from modules import (
@@ -14,6 +15,7 @@ from modules import (
     league_integrity,
     league_value_settings,
     nfl_schedule,
+    player_injury_record,
     redis_cache,
     sleeper,
 )
@@ -44,6 +46,46 @@ def _bye_checker(season: int) -> Callable[[str, int], bool]:
         return cache[team] == week
 
     return on_bye
+
+
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+# Final designations that mean he was not expected to play (Questionable never counts).
+_OUT_REPORT_STATUSES = {"out", "doubtful"}
+
+
+def _injury_checker(
+    season: int, players: dict[str, Any], root: Path | None = None
+) -> Callable[[str, int], str]:
+    """(player_id, week) -> out / healthy / unknown from our own weekly record:
+    the official nflverse reports (regular season, back to 2021) plus FantasyDesk's
+    status snapshots (current season, weeks we captured). A week is "healthy"
+    only when a record covers it; otherwise it is "unknown", never assumed."""
+
+    root = root or _REPO_ROOT
+    reports = player_injury_record.load_season(root, season)
+    snaps = player_injury_record.load_snapshots(root, season)
+    snap_weeks = snaps.covered_weeks if snaps is not None else set()
+
+    def status(pid: str, week: int) -> str:
+        directory = players.get(str(pid)) or {}
+        gsis = str(directory.get("gsis_id") or "")
+        team = str(directory.get("team") or "").upper()
+        known = week in snap_weeks
+        if snaps is not None:
+            row = snaps.player_weeks(str(pid)).get(week)
+            if row is not None and player_injury_record._snapshot_status(row):
+                return league_integrity.INJURY_OUT
+        if reports is not None:
+            for row in reports.player_rows(str(pid), gsis):
+                if player_injury_record._week(row) != week:
+                    continue
+                known = True
+                if player_injury_record._text(row.get("report_status")).lower() in _OUT_REPORT_STATUSES:
+                    return league_integrity.INJURY_OUT
+            known = known or week in reports.team_weeks.get(team, set())
+        return league_integrity.INJURY_HEALTHY if known else league_integrity.INJURY_UNKNOWN
+
+    return status
 
 
 def calendar_payload(league: dict[str, Any]) -> dict[str, Any]:
@@ -135,6 +177,7 @@ def _build(league_id: str, draft_rule: str, players_db_path: str, _bucket: int) 
     report = league_integrity.build_league_integrity(
         league=league, rosters=rosters, weekly=weekly, player_meta=meta, profiles=profiles,
         transactions=transactions, values=values, on_bye=_bye_checker(season) if season else None,
+        injury_status=_injury_checker(season, players) if season else None,
         draft_rule=draft_rule, current_week=leg if in_season else None,
     )
     report["week"] = leg if in_season else None

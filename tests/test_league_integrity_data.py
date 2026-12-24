@@ -95,3 +95,55 @@ def test_calendar_and_lineup_week_share_one_definition():
         assert cal.season_phase(league) == payload["season_phase"] == phase
         assert (lineup_week or None) == cal.live_week(league)
         assert (payload["current_week"] if payload["in_season"] else None) == (lineup_week or None)
+
+
+# --- injury checker: real report/snapshot files in a temp root ---------------------------------------------------
+
+def _injury_root(tmp_path):
+    from modules import injury_history as ih
+    from modules import nflverse_injury_reports as reports
+
+    def row(week, team, sid, status):
+        return {
+            "season": "2026", "season_type": "REG", "week": str(week), "team": team, "gsis_id": f"g{sid}",
+            "sleeper_id": sid, "position": "RB", "full_name": "X", "report_status": status,
+            "report_primary_injury": "", "report_secondary_injury": "", "practice_status": "",
+            "practice_primary_injury": "", "practice_secondary_injury": "", "date_modified": "",
+        }
+
+    path = reports.report_path(tmp_path, 2026)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(reports.serialize([
+        row(3, "KC", "1", "Out"), row(3, "KC", "2", "Questionable"), row(3, "KC", "3", "Doubtful"),
+        row(4, "KC", "9", "Questionable"),
+    ]))
+    ih.append_rows(ih.snapshots_path(tmp_path, 2026), [{
+        "snapshot_key": "k5", "captured_at": "2026-11-05T12:00:00Z", "season": "2026", "week": "5", "player_id": "4",
+        "team": "KC", "position": "RB", "status": "Inactive", "injury_status": "IR", "body_part": "Knee",
+        "practice": "", "practice_desc": "", "source": "sleeper_snapshot",
+    }], ih.SNAPSHOT_COLUMNS)
+    ih.append_rows(ih.index_path(tmp_path), [{
+        "snapshot_key": "k5", "captured_at": "x", "season": "2026", "week": "5", "tracked_players": "1", "rows": "1",
+    }], ih.INDEX_COLUMNS)
+
+
+def test_injury_checker_out_doubtful_ir_excuse_questionable_does_not_and_gaps_are_unknown(tmp_path):
+    from modules import league_integrity as li
+
+    _injury_root(tmp_path)
+    players = {str(i): {"team": "KC", "gsis_id": f"g{i}"} for i in (1, 2, 3, 4, 5)}
+    status = data._injury_checker(2026, players, root=tmp_path)
+    assert status("1", 3) == li.INJURY_OUT
+    assert status("3", 3) == li.INJURY_OUT  # Doubtful
+    assert status("2", 3) == li.INJURY_HEALTHY  # Questionable never excuses
+    assert status("5", 3) == li.INJURY_HEALTHY  # team filed reports that week, he was not listed
+    assert status("4", 5) == li.INJURY_OUT  # IR from our own snapshot (official reports drop IR)
+    assert status("5", 5) == li.INJURY_HEALTHY  # snapshot week covered, he was absent
+    assert status("5", 9) == li.INJURY_UNKNOWN  # no report and no snapshot for that week
+
+
+def test_injury_checker_without_any_files_is_all_unknown(tmp_path):
+    from modules import league_integrity as li
+
+    status = data._injury_checker(2026, {"1": {"team": "KC"}}, root=tmp_path)
+    assert status("1", 3) == li.INJURY_UNKNOWN

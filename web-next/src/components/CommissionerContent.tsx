@@ -167,6 +167,7 @@ export function IntegrityTeamRow({ team, leagueId }: { team: IntegrityTeam; leag
           </TeamNameLink>
           <Bullets title="Evidence" items={team.evidence.map((e) => e.text)} icon="alert" color={bandColor(team.band)} />
           <EfficiencyBars team={team} />
+          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} icon="info" color={INNOCENT_COLOR} />
           <Bullets title="Could be innocent" items={team.innocent_explanations} icon="info" color={INNOCENT_COLOR} />
         </>
       ) : null}

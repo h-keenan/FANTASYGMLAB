@@ -415,3 +415,86 @@ def test_teams_carry_the_profile_avatar():
     report = li.build_league_integrity(**data, transactions=tank_transactions(), current_week=7)
     assert team(report, 6)["avatar_url"] == "https://example.test/a6.png"
     assert team(report, 1)["avatar_url"] is None
+
+
+# --- Injury awareness (commissioner request 2026-12-24) ---------------------------------------------------------
+
+def _dead_flex_league():
+    """Team 3's RB2 and WR2 score 0 in weeks 2-6 while live RB3/WR3/WR4 sit on the bench."""
+    zero = {(3, k, w) for k in ("RB2", "WR2") for w in range(2, 7)}
+    return build({t: sensible for t in TEAMS}, zero=zero)
+
+
+def _status_for(out=(), unknown_weeks=()):
+    """out: {(player_id, week)} ruled out. unknown_weeks: weeks with no record."""
+
+    def status(player_id, week):
+        if week in unknown_weeks:
+            return li.INJURY_UNKNOWN
+        return li.INJURY_OUT if (player_id, week) in out else li.INJURY_HEALTHY
+
+    return status
+
+
+def test_baseline_dead_starter_with_live_bench_is_a_mistake():
+    report = li.build_league_integrity(**_dead_flex_league(), current_week=7)
+    t = team(report, 3)
+    assert t["weeks"]["flagged"] >= 3 and t["band"] != li.BAND_FINE
+    assert t["injury_notes"] == []
+
+
+def test_starter_ruled_out_that_week_is_not_a_mistake():
+    out = {(pid(3, k), w) for k in ("RB2", "WR2") for w in range(2, 7)}
+    report = li.build_league_integrity(**_dead_flex_league(), current_week=7, injury_status=_status_for(out=out))
+    t = team(report, 3)
+    assert t["weeks"]["flagged"] == 0 and t["band"] == li.BAND_FINE
+    assert t["weeks"]["injury_excused"] == 5
+    assert "ruled out" in t["injury_notes"][0]["text"] and "Ch-RB2" in t["injury_notes"][0]["text"]
+    assert report["injury"]["checked"] is True and report["injury"]["excused_starters"] == 10
+    assert report["injury"]["unknown_weeks"] == []
+    assert "Questionable does not excuse" in report["limits"][0]
+    assert "unknown" not in report["limits"][0]
+
+
+def test_healthy_starter_who_scored_zero_is_still_a_mistake_when_status_is_known():
+    report = li.build_league_integrity(**_dead_flex_league(), current_week=7, injury_status=_status_for())
+    t = team(report, 3)
+    assert t["weeks"]["flagged"] >= 3 and t["injury_notes"] == []
+
+
+def test_healthy_starter_left_for_a_clearly_better_option_is_still_flagged():
+    # Team 6 starts the weakest bodies every week from week 2; they are healthy, the stars are healthy.
+    report = li.build_league_integrity(**build(_tank_lineups()), current_week=7, injury_status=_status_for())
+    assert team(report, 6)["band"] == li.BAND_LOOK
+
+
+def test_better_bench_player_who_was_out_could_not_have_been_started():
+    # Team 6 benches RB1/WR1 stars, but they were ruled out, so the weak lineup is the best it could field.
+    out = {(pid(6, k), w) for k in ("RB1", "WR1", "WR2", "RB2", "QB") for w in range(2, 7)}
+    lineup = lambda w: list(FULL) if w == 1 else ["0", "WR4", "RB3", "WR3", "RB3" if w % 2 else "WR4"]
+    lineups = {t: sensible for t in TEAMS}
+    lineups[6] = lineup
+    report = li.build_league_integrity(**build(lineups), current_week=7, injury_status=_status_for(out=out))
+    assert team(report, 6)["band"] in {li.BAND_FINE, li.BAND_NOT_ENOUGH}
+
+
+def test_questionable_does_not_excuse():
+    # A Questionable player is reported as healthy by the status function (only Out/Doubtful/IR are "out").
+    report = li.build_league_integrity(**_dead_flex_league(), current_week=7, injury_status=_status_for())
+    assert team(report, 3)["weeks"]["flagged"] >= 3
+
+
+def test_unknown_week_falls_back_and_says_unknown():
+    report = li.build_league_integrity(
+        **_dead_flex_league(), current_week=7, injury_status=_status_for(unknown_weeks={3, 4}),
+    )
+    t = team(report, 3)
+    assert t["weeks"]["flagged"] >= 3  # weeks 3 and 4 still count as before
+    assert report["injury"]["unknown_weeks"] == [3, 4]
+    assert "Injury status unknown for week(s) 3, 4" in report["limits"][0]
+
+
+def test_no_injury_source_says_injury_status_unknown():
+    report = li.build_league_integrity(**_dead_flex_league(), current_week=7)
+    assert report["injury"]["checked"] is False
+    assert "injury status unknown" in report["limits"][0]

@@ -257,6 +257,7 @@ function TeamRow({
           </TeamNameLink>
           <Bullets title="Evidence" items={team.evidence.map((e) => e.text)} styles={styles} icon="alert" color={toneColor(team.band)} />
           <EfficiencyBars team={team} colors={colors} styles={styles} />
+          <Bullets title="Injured that week, not counted" items={(team.injury_notes ?? []).map((n) => n.text)} styles={styles} icon="info" color={colors.accent} />
           <Bullets title="Could be innocent" items={team.innocent_explanations} styles={styles} icon="info" color={colors.accent} />
         </>
       ) : null}
