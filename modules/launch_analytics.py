@@ -30,7 +30,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Mapping, MutableMapping
 
-import requests
+from modules import supabase_http
 
 from modules import build_identity
 from modules.app_config import config_bool, config_value, is_managed_cloud_host
@@ -552,7 +552,7 @@ def _write_event_supabase(config: AnalyticsSupabaseConfig, row: Mapping[str, Any
     # for good). Runs on the background thread, so the delay is free.
     for attempt in range(2):
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{ANALYTICS_SUPABASE_TABLE}",
                 headers=_analytics_supabase_headers(config, prefer="return=minimal"),
                 json=dict(row),
@@ -666,7 +666,7 @@ def _fetch_events_supabase_meta(
         page_size = min(SUPABASE_PAGE_SIZE, cap - len(out))
         params = {**base_params, "limit": str(page_size), "offset": str(offset)}
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 f"{config.url}/rest/v1/{ANALYTICS_SUPABASE_TABLE}",
                 headers=_analytics_supabase_headers(config),
                 params=params,

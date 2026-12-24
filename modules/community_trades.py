@@ -109,7 +109,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import app_config
 
@@ -182,7 +182,7 @@ def fetch_interesting_trade_outcomes(config: CommunityFeedConfig) -> list[dict[s
         return []
     verdicts = ",".join(INTERESTING_VERDICTS)
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{TRADE_OUTCOMES_TABLE}",
             headers=_headers(config),
             params={
@@ -219,7 +219,7 @@ def fetch_opted_out_user_ids(config: CommunityFeedConfig) -> set[str]:
     if not config.configured:
         return set()
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{USER_SETTINGS_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,settings"},
@@ -258,7 +258,7 @@ def fetch_reaction_rows(config: CommunityFeedConfig, outcome_ids: Iterable[str])
     if not config.configured or not ids:
         return []
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{COMMUNITY_REACTIONS_TABLE}",
             headers=_headers(config),
             params={

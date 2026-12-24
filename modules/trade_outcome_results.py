@@ -74,7 +74,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 import pandas as pd
-import requests
+from modules import supabase_http
 
 from modules import app_config, league_value_settings, player_eligibility, rankings, sleeper
 from modules.coerce import float_nan_to_none
@@ -146,7 +146,7 @@ def fetch_pending_trade_outcome_results(config: ResultSweepConfig) -> list[dict[
         return []
     cutoff = (datetime.now(timezone.utc) - timedelta(days=RESULT_DELAY_DAYS)).isoformat()
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{TRADE_OUTCOMES_TABLE}",
             headers=_headers(config),
             params={
@@ -175,7 +175,7 @@ def store_trade_outcome_result(config: ResultSweepConfig, *, outcome_id: str, re
     if not config.configured or not outcome_id:
         return
     try:
-        requests.patch(
+        supabase_http.patch(
             f"{config.url}/rest/v1/{TRADE_OUTCOMES_TABLE}",
             headers=_headers(config, prefer="return=minimal"),
             params={"id": f"eq.{outcome_id}"},

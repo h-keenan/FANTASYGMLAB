@@ -102,7 +102,7 @@ def test_default_off_returns_identical_frame_and_never_calls_network(monkeypatch
     def boom(*a, **k):
         raise AssertionError("network used while flag is off")
 
-    monkeypatch.setattr(live_injury.requests, "get", boom)
+    monkeypatch.setattr(live_injury.supabase_http, "get", boom)
     df = _frame()
     assert live_injury.apply_live_overlay(df, environ={}) is df
     assert live_injury.apply_live_overlay(df, environ={"LIVE_INJURY_TABLE": "0"}) is df
@@ -110,9 +110,9 @@ def test_default_off_returns_identical_frame_and_never_calls_network(monkeypatch
 
 def test_unreachable_table_falls_back_to_players_db_frame(monkeypatch):
     def down(*a, **k):
-        raise live_injury.requests.ConnectionError("down")
+        raise __import__("requests").ConnectionError("down")
 
-    monkeypatch.setattr(live_injury.requests, "get", down)
+    monkeypatch.setattr(live_injury.supabase_http, "get", down)
     df = _frame()
     out = live_injury.apply_live_overlay(df, environ=ENV_ON, now=1.0)
     assert out is df
@@ -128,14 +128,14 @@ def test_overlay_applies_status_only_and_keeps_valuation(monkeypatch):
         def json(self):
             return rows
 
-    monkeypatch.setattr(live_injury.requests, "get", lambda *a, **k: Resp())
+    monkeypatch.setattr(live_injury.supabase_http, "get", lambda *a, **k: Resp())
     out = live_injury.apply_live_overlay(_frame(), environ=ENV_ON, now=1.0)
     assert list(out["injury_status"]) == ["", "Out"]
     assert list(out["value"]) == [10, 20]
 
 
 def test_fetch_live_rows_returns_none_not_empty_on_error(monkeypatch):
-    monkeypatch.setattr(live_injury.requests, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
+    monkeypatch.setattr(live_injury.supabase_http, "get", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
     cfg = live_injury.load_config(ENV_ON)
     assert live_injury.fetch_live_rows(cfg) is None
 

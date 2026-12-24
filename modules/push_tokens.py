@@ -18,6 +18,7 @@ from typing import Any, Deque, Iterable, Mapping
 from urllib.parse import quote
 
 import requests
+from modules import supabase_http
 
 from modules import account_store, app_config, auth_supabase, experimental_graduation
 
@@ -74,7 +75,7 @@ def _current_owner(config: Mapping[str, Any], key: str, token: str) -> str | Non
     """Service-role lookup of who owns `token` now. None = no row or lookup failed (never blocks registering)."""
 
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(dict(config), TOKENS_TABLE, f"select=user_id&expo_push_token=eq.{quote(token, safe='')}&limit=1"),
             headers={"apikey": key, "Authorization": f"Bearer {key}"},
             timeout=8,
@@ -202,7 +203,7 @@ def _service_reown(config: Mapping[str, Any], payload: dict[str, Any], tz_name: 
     attempts = ([{"timezone": tz_name}] if tz_name else []) + [{}]
     for extra in attempts:
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 auth_supabase.rest_api_url(dict(config), TOKENS_TABLE, "on_conflict=expo_push_token"),
                 headers={
                     "apikey": key,

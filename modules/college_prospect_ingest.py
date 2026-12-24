@@ -61,6 +61,7 @@ import unicodedata
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 import requests
+from modules import supabase_http
 
 from modules import prospect_rating
 
@@ -486,7 +487,7 @@ def select_existing(url: str, key: str, *, extended: bool) -> Tuple[List[Dict[st
     Returns (rows, extended_columns_available)."""
 
     cols = list(BASE_COLUMNS) + (["drafted"] if extended else [])
-    r = requests.get(_table_url(url, f"select={','.join(cols)}&limit=10000"), headers=_headers(key), timeout=30)
+    r = supabase_http.get(_table_url(url, f"select={','.join(cols)}&limit=10000"), headers=_headers(key), timeout=30)
     if r.status_code >= 400 and extended:
         return select_existing(url, key, extended=False)[0], False
     r.raise_for_status()
@@ -499,7 +500,7 @@ def upsert_rows(url: str, key: str, rows: Sequence[Mapping[str, Any]], *, batch:
     sent = 0
     for i in range(0, len(rows), batch):
         chunk = list(rows[i : i + batch])
-        r = requests.post(_table_url(url, "on_conflict=id"), headers=_headers(key, upsert=True), data=json.dumps(chunk), timeout=60)
+        r = supabase_http.post(_table_url(url, "on_conflict=id"), headers=_headers(key, upsert=True), data=json.dumps(chunk), timeout=60)
         r.raise_for_status()
         sent += len(chunk)
     return sent
@@ -739,7 +740,7 @@ def _stats_url(url: str, query: str = "") -> str:
 def select_existing_stats(url: str, key: str) -> Optional[Dict[str, Dict[str, Any]]]:
     """Stored stats rows by prospect id, or None when the table is not migrated yet."""
 
-    r = requests.get(_stats_url(url, "select=prospect_id,seasons,game_log,recruiting&limit=10000"), headers=_headers(key), timeout=30)
+    r = supabase_http.get(_stats_url(url, "select=prospect_id,seasons,game_log,recruiting&limit=10000"), headers=_headers(key), timeout=30)
     if r.status_code >= 400:
         return None
     return {str(row["prospect_id"]): row for row in r.json() if isinstance(row, dict) and row.get("prospect_id")}
@@ -756,7 +757,7 @@ def upsert_stats(url: str, key: str, rows: Sequence[Mapping[str, Any]], *, batch
     for group in groups.values():
         for i in range(0, len(group), batch):
             chunk = list(group[i : i + batch])
-            r = requests.post(_stats_url(url, "on_conflict=prospect_id"), headers=_headers(key, upsert=True), data=json.dumps(chunk), timeout=60)
+            r = supabase_http.post(_stats_url(url, "on_conflict=prospect_id"), headers=_headers(key, upsert=True), data=json.dumps(chunk), timeout=60)
             r.raise_for_status()
             sent += len(chunk)
     return sent

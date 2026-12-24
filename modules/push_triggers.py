@@ -29,7 +29,7 @@ from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any, Mapping
 
 import pandas as pd
-import requests
+from modules import supabase_http
 
 import hashlib
 import time
@@ -176,7 +176,7 @@ def fetch_push_recipients(config: PushTriggerConfig) -> dict[str, list[str]]:
     if not config.configured:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{PUSH_TOKENS_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,expo_push_token,updated_at"},
@@ -208,7 +208,7 @@ def fetch_archived_league_ids(config: PushTriggerConfig, user_ids: list[str]) ->
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/saved_leagues",
             headers=_headers(config),
             params={
@@ -244,7 +244,7 @@ def fetch_sleeper_usernames(config: PushTriggerConfig, user_ids: list[str]) -> d
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{PROFILES_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,sleeper_username", "user_id": f"in.({','.join(ids)})"},
@@ -290,7 +290,7 @@ def fetch_push_settings(
     if not config.configured or not ids:
         return {}, {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{USER_SETTINGS_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,settings", "user_id": f"in.({','.join(ids)})"},
@@ -358,7 +358,7 @@ def fetch_gm_stance_leagues(config: PushTriggerConfig, user_ids: list[str]) -> d
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{team_stance.STANCE_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,league_id", "user_id": f"in.({','.join(ids)})"},
@@ -405,7 +405,7 @@ def fetch_gm_targets_untouchable_ids(
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{gm_targets.TARGETS_TABLE}",
             headers=_headers(config),
             params={
@@ -480,7 +480,7 @@ def already_notified_batch(config: PushTriggerConfig, *, user_id: str, recommend
     if len(safe_ids) != len(ids):
         return set(ids)
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
             headers=_headers(config),
             params={
@@ -583,7 +583,7 @@ def reset_injury_realerts(
     if not config.configured or not user_id or not (healthy_ids or unavailable_ids):
         return []
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
             headers=_headers(config),
             params={
@@ -611,7 +611,7 @@ def reset_injury_realerts(
     )
     try:
         if create:
-            requests.post(
+            supabase_http.post(
                 f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
                 headers=_headers(config, prefer="return=minimal,resolution=ignore-duplicates"),
                 json=[{"user_id": user_id, "recommendation_id": rid, "league_id": ""} for rid in create],
@@ -620,7 +620,7 @@ def reset_injury_realerts(
         for rid in dict.fromkeys(delete):
             if "," in rid or ")" in rid:
                 continue
-            requests.delete(
+            supabase_http.delete(
                 f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
                 headers=_headers(config, prefer="return=minimal"),
                 params={"user_id": f"eq.{user_id}", "recommendation_id": f"eq.{rid}"},
@@ -678,7 +678,7 @@ def fetch_sim_week_items(config: PushTriggerConfig, user_ids: list[str], *, now:
     if not config.configured or not ids:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{SIM_GAMES_TABLE}",
             headers=_headers(config),
             params={
@@ -718,7 +718,7 @@ def delete_invalid_push_tokens(config: PushTriggerConfig, tokens: list[str]) -> 
     # exact eq filter so no value ever needs in.(...) escaping.
     for token in clean:
         try:
-            requests.delete(
+            supabase_http.delete(
                 f"{config.url}/rest/v1/{PUSH_TOKENS_TABLE}",
                 headers=_headers(config, prefer="return=minimal"),
                 params={"expo_push_token": f"eq.{token}"},
@@ -732,7 +732,7 @@ def record_notification(config: PushTriggerConfig, *, user_id: str, recommendati
     if not config.configured or not user_id or not recommendation_id:
         return
     try:
-        requests.post(
+        supabase_http.post(
             f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
             headers=_headers(config, prefer="return=minimal,resolution=ignore-duplicates"),
             json={"user_id": user_id, "recommendation_id": recommendation_id, "league_id": _safe_text(league_id)},
@@ -767,7 +767,7 @@ def fetch_push_timezones(config: PushTriggerConfig) -> dict[str, str]:
     if not config.configured:
         return {}
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{PUSH_TOKENS_TABLE}",
             headers=_headers(config),
             params={"select": "user_id,timezone,updated_at", "order": "updated_at.asc"},
@@ -826,7 +826,7 @@ def count_recent_pushes(
         return None
     cutoff = ((now or _utcnow()) - window).isoformat()
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
             headers=_headers(config),
             params={
@@ -934,7 +934,7 @@ def record_notifications(config: PushTriggerConfig, *, user_id: str, entries: li
     if not config.configured or not user_id or not rows:
         return
     try:
-        requests.post(
+        supabase_http.post(
             f"{config.url}/rest/v1/{NOTIFICATION_LOG_TABLE}",
             headers=_headers(config, prefer="return=minimal,resolution=ignore-duplicates"),
             json=rows,
@@ -2091,7 +2091,7 @@ def fetch_pending_trade_outcome_followups(config: PushTriggerConfig) -> list[dic
         return []
     cutoff = (datetime.now(timezone.utc) - timedelta(hours=TRADE_OUTCOME_FOLLOWUP_DELAY_HOURS)).isoformat()
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{TRADE_OUTCOMES_TABLE}",
             headers=_headers(config),
             params={
@@ -2123,7 +2123,7 @@ def mark_trade_outcome_followup_pushed(config: PushTriggerConfig, *, outcome_id:
     if not config.configured or not outcome_id:
         return
     try:
-        requests.patch(
+        supabase_http.patch(
             f"{config.url}/rest/v1/{TRADE_OUTCOMES_TABLE}",
             headers=_headers(config, prefer="return=minimal"),
             params={"id": f"eq.{outcome_id}"},

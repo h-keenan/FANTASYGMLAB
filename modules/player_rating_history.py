@@ -64,7 +64,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping, Sequence
 
 import pandas as pd
-import requests
+from modules import supabase_http
 
 from modules import app_config, player_eligibility, player_quick_view, rankings
 
@@ -252,7 +252,7 @@ def store_daily_snapshot(
     for start in range(0, len(rows), _UPSERT_CHUNK_SIZE):
         chunk = rows[start : start + _UPSERT_CHUNK_SIZE]
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{RATING_SNAPSHOTS_TABLE}",
                 headers=_headers(config, prefer="resolution=merge-duplicates,return=minimal"),
                 params={"on_conflict": "player_id,snapshot_date"},
@@ -287,7 +287,7 @@ def fetch_rating_history(config: RatingSnapshotConfig, player_id: str, *, limit:
     if not config.configured or not _safe_text(player_id):
         return []
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{RATING_SNAPSHOTS_TABLE}",
             headers=_headers(config),
             params={
@@ -391,7 +391,7 @@ def _get_rows(config: RatingSnapshotConfig, params: Mapping[str, str]) -> list[d
     if not config.configured:
         return None
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{RATING_SNAPSHOTS_TABLE}",
             headers=_headers(config),
             params=dict(params),

@@ -27,6 +27,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Mapping
 
 import requests
+from modules import supabase_http
 
 from modules import app_config, player_names
 from modules.coerce import float_nan_to_none
@@ -253,7 +254,7 @@ def store_rows(config: AdpConfig, rows: list[dict[str, Any]]) -> dict[str, Any]:
     for start in range(0, len(rows), _UPSERT_CHUNK):
         chunk = rows[start : start + _UPSERT_CHUNK]
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{ADP_TABLE}",
                 headers=_headers(config, prefer="resolution=merge-duplicates,return=minimal"),
                 params={"on_conflict": "source,format,snapshot_date,ffc_player_id"},
@@ -321,7 +322,7 @@ _cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 def _get(config: AdpConfig, params: dict[str, str]) -> list[dict[str, Any]] | None:
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{ADP_TABLE}", headers=_headers(config), params=params, timeout=6
         )
         if response.status_code != 200:

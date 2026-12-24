@@ -38,7 +38,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Iterable, Mapping, Protocol
 from urllib.parse import urlsplit
 
-import requests
+from modules import supabase_http
 
 from modules import app_config, news, news_signal
 
@@ -226,7 +226,7 @@ class SupabaseNewsStore:
 
     def _get(self, table: str, params: Mapping[str, str]) -> list[dict[str, Any]]:
         try:
-            resp = requests.get(f"{self.url}/rest/v1/{table}", headers=self._headers(), params=dict(params), timeout=20)
+            resp = supabase_http.get(f"{self.url}/rest/v1/{table}", headers=self._headers(), params=dict(params), timeout=20)
         except Exception as exc:  # noqa: BLE001
             raise StoreError(f"{table} read failed: {exc}") from exc
         if resp.status_code >= 400:
@@ -238,7 +238,7 @@ class SupabaseNewsStore:
         for start in range(0, len(rows), _CHUNK):
             prefer = ("resolution=ignore-duplicates" if ignore else "resolution=merge-duplicates") + ",return=minimal"
             try:
-                resp = requests.post(
+                resp = supabase_http.post(
                     f"{self.url}/rest/v1/{table}",
                     headers=self._headers(prefer),
                     params={"on_conflict": conflict},

@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-import requests
+from modules import supabase_http
 
 from modules import decision_log as dl
 from modules import trade_outcome_results as tor
@@ -102,7 +102,7 @@ def _summary_overall(items: list[tuple[str, str | None]]) -> dict[str, Any]:
 
 def _get_rows(config: tor.ResultSweepConfig, table: str, params: dict[str, str]) -> list[dict[str, Any]]:
     try:
-        response = requests.get(f"{config.url}/rest/v1/{table}", headers=tor._headers(config), params=params, timeout=15)
+        response = supabase_http.get(f"{config.url}/rest/v1/{table}", headers=tor._headers(config), params=params, timeout=15)
         rows = response.json() if response.status_code < 400 else []
     except Exception:
         return []

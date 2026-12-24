@@ -55,7 +55,7 @@ def test_fetch_all_prospects_filters_fake_supabase_defensive_row(monkeypatch):
             return fake_rows
 
     monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
-    monkeypatch.setattr(cs.requests, "get", lambda *args, **kwargs: _FakeResponse())
+    monkeypatch.setattr(cs.supabase_http, "get", lambda *args, **kwargs: _FakeResponse())
 
     prospects, error = cs.fetch_all_prospects({}, "token")
     assert error == ""
@@ -85,7 +85,7 @@ def test_fetch_all_prospects_returns_empty_not_fabricated_when_unreachable(monke
     def _raise(*args, **kwargs):
         raise ConnectionError("boom")
 
-    monkeypatch.setattr(cs.requests, "get", _raise)
+    monkeypatch.setattr(cs.supabase_http, "get", _raise)
     prospects, error = cs.fetch_all_prospects({}, "token")
     assert prospects == []
     assert error == "not_available"
@@ -103,7 +103,7 @@ def test_fetch_all_prospects_legitimately_empty_table_is_not_an_error(monkeypatc
             return []
 
     monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
-    monkeypatch.setattr(cs.requests, "get", lambda *args, **kwargs: _FakeResponse())
+    monkeypatch.setattr(cs.supabase_http, "get", lambda *args, **kwargs: _FakeResponse())
     prospects, error = cs.fetch_all_prospects({}, "token")
     assert prospects == []
     assert error == ""
@@ -126,7 +126,7 @@ def test_build_prospect_views_never_returns_non_fantasy_position(monkeypatch):
             return fake_rows
 
     monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
-    monkeypatch.setattr(cs.requests, "get", lambda *args, **kwargs: _FakeResponse())
+    monkeypatch.setattr(cs.supabase_http, "get", lambda *args, **kwargs: _FakeResponse())
 
     prospects, _ = cs.fetch_all_prospects({}, "token")
     rows = cs.build_prospect_views(prospects, [])
@@ -236,7 +236,7 @@ def test_get_cached_all_prospects_does_not_refetch_within_the_ttl_window(monkeyp
         calls["n"] += 1
         return _fake_response([{"id": "p1", "name": "QB1", "position": "QB", "school": "X", "draft_year": 2026}])
 
-    monkeypatch.setattr(cs.requests, "get", _get)
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
 
     first, first_error = cs.get_cached_all_prospects({}, "token", now=1000.0)
     second, second_error = cs.get_cached_all_prospects({}, "token", now=1000.0 + cs.CACHE_TTL_SECONDS - 1)
@@ -256,7 +256,7 @@ def test_get_cached_all_prospects_refetches_once_the_ttl_expires(monkeypatch):
         calls["n"] += 1
         return _fake_response([{"id": "p1", "name": "QB1", "position": "QB", "school": "X", "draft_year": 2026}])
 
-    monkeypatch.setattr(cs.requests, "get", _get)
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
 
     cs.get_cached_all_prospects({}, "token", now=1000.0)
     cs.get_cached_all_prospects({}, "token", now=1000.0 + cs.CACHE_TTL_SECONDS + 1)
@@ -277,7 +277,7 @@ def test_get_cached_all_prospects_does_not_cache_a_failed_fetch(monkeypatch):
         calls["n"] += 1
         raise ConnectionError("boom")
 
-    monkeypatch.setattr(cs.requests, "get", _get)
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
 
     cs.get_cached_all_prospects({}, "token", now=1000.0)
     cs.get_cached_all_prospects({}, "token", now=1000.1)
@@ -295,7 +295,7 @@ def test_get_cached_all_scouting_reports_does_not_refetch_within_the_ttl_window(
         calls["n"] += 1
         return _fake_response([{"user_id": "u1", "prospect_id": "p1", "grade": 4}])
 
-    monkeypatch.setattr(cs.requests, "get", _get)
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
 
     cs.get_cached_all_scouting_reports({}, "token", now=2000.0)
     cs.get_cached_all_scouting_reports({}, "token", now=2000.0 + cs.CACHE_TTL_SECONDS - 1)
@@ -392,8 +392,8 @@ def test_scouting_aggregate_uses_rpc_and_never_reads_the_reports_table(monkeypat
     def _get(*args, **kwargs):
         raise AssertionError("table read must not happen when the RPC works")
 
-    monkeypatch.setattr(cs.requests, "post", _post)
-    monkeypatch.setattr(cs.requests, "get", _get)
+    monkeypatch.setattr(cs.supabase_http, "post", _post)
+    monkeypatch.setattr(cs.supabase_http, "get", _get)
 
     agg, error = cs.get_cached_scouting_aggregate({}, "token", now=1000.0)
     again, _ = cs.get_cached_scouting_aggregate({}, "token", now=1001.0)
@@ -428,9 +428,9 @@ def test_scouting_aggregate_falls_back_to_table_read_when_rpc_is_missing_or_erro
     for failing_post in _failing_rpc_cases():
         cs._reset_cache_for_tests()
         monkeypatch.setattr(cs.auth_supabase, "is_configured", lambda config: True)
-        monkeypatch.setattr(cs.requests, "post", failing_post)
+        monkeypatch.setattr(cs.supabase_http, "post", failing_post)
         monkeypatch.setattr(
-            cs.requests,
+            cs.supabase_http,
             "get",
             lambda *a, **k: _fake_response(
                 [
@@ -453,8 +453,8 @@ def test_scouting_aggregate_reports_error_when_both_paths_fail(monkeypatch):
     def _raise(*args, **kwargs):
         raise ConnectionError("boom")
 
-    monkeypatch.setattr(cs.requests, "post", _raise)
-    monkeypatch.setattr(cs.requests, "get", _raise)
+    monkeypatch.setattr(cs.supabase_http, "post", _raise)
+    monkeypatch.setattr(cs.supabase_http, "get", _raise)
     agg, error = cs.get_cached_scouting_aggregate({}, "token", now=1000.0)
     assert agg == {} and error == "not_available"
     cs._reset_cache_for_tests()

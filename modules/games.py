@@ -26,6 +26,7 @@ from urllib.parse import quote
 
 import pandas as pd
 import requests
+from modules import supabase_http
 
 from modules import app_config, auth_supabase, team_eval
 from modules.coerce import float_or_default
@@ -346,7 +347,7 @@ def fetch_my_picks(config: dict, token: str, user_id: str, league_id: str, seaso
         f"&user_id=eq.{quote(user_id, safe='')}&league_id=eq.{quote(league_id, safe='')}&season=eq.{quote(season, safe='')}&limit=1000"
     )
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, PICKS_TABLE, query),
             headers=auth_supabase.auth_headers(config, token),
             timeout=15,
@@ -362,7 +363,7 @@ def upsert_pick(config: dict, token: str, row: dict[str, Any]) -> None:
     headers = auth_supabase.auth_headers(config, token)
     headers["Prefer"] = "return=minimal,resolution=merge-duplicates"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, PICKS_TABLE, "on_conflict=user_id,league_id,season,week,matchup_id"),
             headers=headers,
             json=row,
@@ -389,7 +390,7 @@ def fetch_league_picks(league_id: str, season: str) -> list[dict[str, Any]] | No
         f"&league_id=eq.{quote(league_id, safe='')}&season=eq.{quote(season, safe='')}&limit=10000"
     )
     try:
-        response = requests.get(
+        response = supabase_http.get(
             f"{url.rstrip('/')}/rest/v1/{PICKS_TABLE}?{query}",
             headers={"apikey": key, "Authorization": f"Bearer {key}"},
             timeout=15,

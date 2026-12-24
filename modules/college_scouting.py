@@ -33,7 +33,7 @@ import time
 from collections import defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Mapping, Sequence, Tuple
 
-import requests
+from modules import supabase_http
 from urllib.parse import quote
 
 from modules import auth_supabase, prospect_rating
@@ -412,7 +412,7 @@ def fetch_all_prospects(
         "select=id,name,position,school,draft_year",
     ):
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 auth_supabase.rest_api_url(config, PROSPECTS_TABLE, select),
                 headers=auth_supabase.auth_headers(config, access_token),
                 timeout=timeout,
@@ -452,7 +452,7 @@ def fetch_all_scouting_reports(
         (SCOUTING_REPORTS_TABLE, "prospect_id,grade,round_projection,note"),
     ):
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 auth_supabase.rest_api_url(config, table, f"select={columns}"),
                 headers=auth_supabase.auth_headers(config, access_token),
                 timeout=timeout,
@@ -584,7 +584,7 @@ def fetch_scouting_aggregates_rpc(
     if not auth_supabase.is_configured(config):
         return None, "not_configured"
     try:
-        response = requests.post(
+        response = supabase_http.post(
             auth_supabase.rest_api_url(config, f"rpc/{SCOUTING_AGGREGATES_RPC}"),
             headers=auth_supabase.auth_headers(config, access_token),
             json={},
@@ -693,7 +693,7 @@ def fetch_prospect_row(config: dict, access_token: str, prospect_id: str, *, tim
         "select=id,name,position,school,draft_year",
     ):
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 auth_supabase.rest_api_url(config, PROSPECTS_TABLE, f"{select}&id=eq.{quote(prospect_id, safe='')}&limit=1"),
                 headers=auth_supabase.auth_headers(config, access_token),
                 timeout=timeout,
@@ -714,7 +714,7 @@ def fetch_all_prospect_stats(config: dict, access_token: str, *, timeout: float 
         return {}, "not_configured"
     select = "select=prospect_id,class_year,height_in,weight_lb,school_logo_url,seasons,advanced,recruiting&limit=5000"
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, STATS_TABLE, select),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=timeout,
@@ -753,7 +753,7 @@ def fetch_prospect_stats_row(config: dict, access_token: str, prospect_id: str, 
     if not auth_supabase.is_configured(config) or not prospect_id:
         return None
     try:
-        response = requests.get(
+        response = supabase_http.get(
             auth_supabase.rest_api_url(config, STATS_TABLE, f"select=*&prospect_id=eq.{quote(prospect_id, safe='')}&limit=1"),
             headers=auth_supabase.auth_headers(config, access_token),
             timeout=timeout,

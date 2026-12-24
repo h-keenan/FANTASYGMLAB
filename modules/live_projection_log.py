@@ -23,7 +23,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
-import requests
+from modules import supabase_http
 
 from modules import app_config, matchup_win_probability
 from modules.coerce import float_finite_or_none as _num
@@ -132,7 +132,7 @@ def _post(config: Config, rows: list[dict[str, Any]]) -> None:
     for start in range(0, len(rows), _CHUNK):
         chunk = rows[start:start + _CHUNK]
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{TABLE}", headers=_headers(config, "resolution=ignore-duplicates,return=minimal"),
                 params={"on_conflict": "league_id,season,week,roster_a,roster_b,player_id,clock_bucket"}, json=chunk, timeout=10)
             ok = response.status_code < 400
@@ -253,7 +253,7 @@ def fetch_rows(config: Config, since: str) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     offset = 0
     while True:
-        response = requests.get(
+        response = supabase_http.get(
             f"{config.url}/rest/v1/{TABLE}", headers=_headers(config), timeout=30,
             params={"select": "*", "snapshot_at": f"gte.{since}", "order": "snapshot_at.asc", "limit": "1000", "offset": str(offset)})
         response.raise_for_status()
@@ -267,8 +267,8 @@ def fetch_rows(config: Config, since: str) -> list[dict[str, Any]]:
 def prune(config: Config, *, today: date | None = None) -> bool:
     cutoff = ((today or datetime.now(timezone.utc).date()) - timedelta(days=RETENTION_DAYS)).isoformat()
     try:
-        r1 = requests.delete(f"{config.url}/rest/v1/{TABLE}", headers=_headers(config, "return=minimal"), params={"snapshot_at": f"lt.{cutoff}"}, timeout=30)
-        r2 = requests.delete(f"{config.url}/rest/v1/{REPORT_TABLE}", headers=_headers(config, "return=minimal"), params={"scored_at": f"lt.{cutoff}"}, timeout=30)
+        r1 = supabase_http.delete(f"{config.url}/rest/v1/{TABLE}", headers=_headers(config, "return=minimal"), params={"snapshot_at": f"lt.{cutoff}"}, timeout=30)
+        r2 = supabase_http.delete(f"{config.url}/rest/v1/{REPORT_TABLE}", headers=_headers(config, "return=minimal"), params={"scored_at": f"lt.{cutoff}"}, timeout=30)
     except Exception:
         return False
     return r1.status_code < 400 and r2.status_code < 400
@@ -297,7 +297,7 @@ def run_weekly_scoring(*, environ: dict | None = None, lookback_days: int = 9) -
         parts.append(render_markdown(season, week, scored))
         payload = {"season": season, "week": week, "scored_at": datetime.now(timezone.utc).isoformat(), "metrics": scored}
         try:
-            response = requests.post(f"{config.url}/rest/v1/{REPORT_TABLE}", headers=_headers(config, "resolution=merge-duplicates,return=minimal"),
+            response = supabase_http.post(f"{config.url}/rest/v1/{REPORT_TABLE}", headers=_headers(config, "resolution=merge-duplicates,return=minimal"),
                                      params={"on_conflict": "season,week"}, json=[payload], timeout=30)
             if response.status_code >= 400:
                 stats["errors"].append(f"report upsert {season}-{week}: status {response.status_code}")

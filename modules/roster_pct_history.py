@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Mapping, Sequence
 
-import requests
+from modules import supabase_http
 
 from modules import app_config, public_roster_percentages, sleeper
 from modules.player_rating_history import load_global_rating_pool
@@ -92,7 +92,7 @@ def store_daily_snapshot(config: Config, rows: Sequence[dict[str, Any]]) -> dict
     for start in range(0, len(payload), _CHUNK):
         chunk = payload[start:start + _CHUNK]
         try:
-            response = requests.post(
+            response = supabase_http.post(
                 f"{config.url}/rest/v1/{TABLE}",
                 headers=_headers(config, prefer="resolution=merge-duplicates,return=minimal"),
                 params={"on_conflict": "player_id,source,snapshot_date"},
@@ -117,7 +117,7 @@ def prune_old_snapshots(config: Config, *, today: date | None = None, retention_
         stats["errors"].append("Supabase service-role is not configured.")
         return stats
     try:
-        response = requests.delete(
+        response = supabase_http.delete(
             f"{config.url}/rest/v1/{TABLE}", headers=_headers(config, prefer="return=minimal"),
             params={"snapshot_date": f"lt.{cutoff}"}, timeout=30,
         )
@@ -223,7 +223,7 @@ def get_roster_pct_trend(player_ids: Sequence[str], days: int = 7, *, config: Co
     for start in range(0, len(ids), 100):
         chunk = ids[start:start + 100]
         try:
-            response = requests.get(
+            response = supabase_http.get(
                 f"{config.url}/rest/v1/{TABLE}", headers=_headers(config), timeout=15,
                 params={"select": "player_id,snapshot_date,roster_pct", "source": f"eq.{SOURCE}",
                         "snapshot_date": f"gte.{since}", "player_id": "in.(" + ",".join(chunk) + ")",

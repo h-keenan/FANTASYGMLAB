@@ -217,9 +217,9 @@ def test_push_archived_lookup_groups_by_user_and_fails_open(monkeypatch):
         sent.update(params)
         return R(200, [{"user_id": "u1", "league_id": "L1"}, {"user_id": "u1", "league_id": "L2"}, {"user_id": "u2", "league_id": "L3"}])
 
-    monkeypatch.setattr(push_triggers.requests, "get", fake_get)
+    monkeypatch.setattr(push_triggers.supabase_http, "get", fake_get)
     out = push_triggers.fetch_archived_league_ids(cfg, ["u1", "u2"])
     assert out == {"u1": {"L1", "L2"}, "u2": {"L3"}}
     assert sent["archived_at"] == "not.is.null"
-    monkeypatch.setattr(push_triggers.requests, "get", lambda *a, **k: R(400, {}))
+    monkeypatch.setattr(push_triggers.supabase_http, "get", lambda *a, **k: R(400, {}))
     assert push_triggers.fetch_archived_league_ids(cfg, ["u1"]) == {}

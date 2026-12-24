@@ -116,3 +116,83 @@ def test_migrated_modules_make_no_bare_requests_http_calls():
         text = (ROOT / rel).read_text(encoding="utf-8")
         assert not pattern.search(text), f"{rel} must call modules.supabase_http, not bare requests.<verb>"
         assert "supabase_http" in text
+
+
+# --- guard: no bare requests.<verb> to Supabase anywhere in modules/ or services/ ---------------------------------
+# Files that still make bare requests.<verb> calls, and why. Every call in them targets a third-party API, never Supabase.
+# A NEW file making bare calls fails the second guard below until it is added here with a justification.
+NON_SUPABASE_BARE_REQUESTS = {
+    "modules/college_prospect_ingest.py": "CFBD, Sleeper players and nflverse draft-pick public APIs",
+    "modules/fantasycalc.py": "FantasyCalc values API",
+    "modules/fleaflicker_leagues.py": "Fleaflicker API",
+    "modules/game_weather.py": "Open-Meteo forecast API",
+    "modules/league_roster_snapshots.py": "Sleeper league probe (the Supabase calls use supabase_http)",
+    "modules/live_draft.py": "Sleeper draft API",
+    "modules/live_scoreboard.py": "ESPN scoreboard",
+    "modules/mfl_leagues.py": "MyFantasyLeague API",
+    "modules/news.py": "public RSS feeds",
+    "modules/nfl_schedule.py": "nflverse games CSV",
+    "modules/nflverse_contracts.py": "nflverse contracts CSV",
+    "modules/player_images.py": "public player image CDN",
+    "modules/public_roster_percentages.py": "public roster-percentage source (streamed)",
+    "modules/push_tokens.py": "Expo push + receipts API (the Supabase calls use supabase_http)",
+    "modules/rookie_adp.py": "FantasyCalc API (the Supabase calls use supabase_http)",
+    "modules/season_clock.py": "Sleeper state API",
+    "modules/sleeper.py": "Sleeper API",
+    "modules/sleeper_leagues.py": "Sleeper API",
+    "modules/yahoo_leagues.py": "Yahoo Fantasy API",
+}
+_SUPABASE_HINT = re.compile(
+    r"supabase|/rest/v1|/auth/v1|/storage/v1|/functions/v1|rest_api_url|auth_headers|_headers\(\s*(config|cfg)|config\.url|\.url\}/",
+    re.IGNORECASE,
+)
+
+
+def _bare_requests_calls():
+    import ast
+
+    for base in ("modules", "services"):
+        for path in sorted((ROOT / base).rglob("*.py")):
+            rel = path.relative_to(ROOT).as_posix()
+            if rel == "modules/supabase_http.py":
+                continue
+            source = path.read_text(encoding="utf-8")
+            for node in ast.walk(ast.parse(source)):
+                if (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and node.func.attr in {"get", "post", "put", "patch", "delete", "request", "head", "options"}
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "requests"
+                ):
+                    yield rel, node.lineno, ast.get_source_segment(source, node) or ""
+
+
+def test_no_bare_requests_call_targets_supabase():
+    offenders = [f"{rel}:{line}" for rel, line, seg in _bare_requests_calls() if _SUPABASE_HINT.search(seg)]
+    assert not offenders, f"use modules.supabase_http instead of bare requests.<verb> for Supabase calls: {offenders}"
+
+
+def test_bare_requests_only_in_allowlisted_non_supabase_files():
+    offenders = sorted({rel for rel, _, _ in _bare_requests_calls() if rel not in NON_SUPABASE_BARE_REQUESTS})
+    assert not offenders, (
+        f"bare requests.<verb> in {offenders}: Supabase calls must use modules.supabase_http; for a genuine "
+        "third-party call add the file to NON_SUPABASE_BARE_REQUESTS with a justification"
+    )
+    stale = sorted(set(NON_SUPABASE_BARE_REQUESTS) - {rel for rel, _, _ in _bare_requests_calls()})
+    assert not stale, f"allowlist entries with no bare requests calls left: {stale}"
+
+
+def test_migrated_module_calls_reach_the_pooled_session_with_same_url_headers_and_timeout():
+    """roster_pct_history.prune_old_snapshots (migrated) goes through the helper's Session with unchanged request args."""
+    from datetime import date
+
+    from modules import roster_pct_history as rph
+
+    config = rph.Config(url="https://x.supabase.co", service_role_key="k")
+    with patch.object(requests.Session, "request", return_value=Mock(status_code=204)) as request:
+        rph.prune_old_snapshots(config, today=date(2026, 12, 24))
+    assert request.call_args.args == ("DELETE", f"https://x.supabase.co/rest/v1/{rph.TABLE}")
+    assert request.call_args.kwargs["timeout"] == 30
+    assert request.call_args.kwargs["params"]["snapshot_date"].startswith("lt.")
+    assert request.call_args.kwargs["headers"]["Prefer"] == "return=minimal"

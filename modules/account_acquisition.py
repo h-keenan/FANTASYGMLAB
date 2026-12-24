@@ -20,7 +20,7 @@ import threading
 import time
 from typing import Any, Mapping
 
-import requests
+from modules import supabase_http
 
 from modules import launch_analytics as la
 
@@ -97,7 +97,7 @@ def _write(config: la.AnalyticsSupabaseConfig, row: dict[str, Any]) -> bool:
     global _disabled_until
     user_id = row["user_id"]
     try:
-        resp = requests.post(
+        resp = supabase_http.post(
             f"{config.url}/rest/v1/{TABLE}",
             headers=_headers(config, "resolution=ignore-duplicates,return=minimal"),
             json=row,
@@ -117,7 +117,7 @@ def _write(config: la.AnalyticsSupabaseConfig, row: dict[str, Any]) -> bool:
                 # Last touch at the moment of registration (first touch is kept from the first insert).
                 **{k: v for k, v in row.items() if k.startswith("lt_")},
             }
-            requests.patch(
+            supabase_http.patch(
                 f"{config.url}/rest/v1/{TABLE}",
                 headers=_headers(config, "return=minimal"),
                 params={"user_id": f"eq.{user_id}", "is_guest": "eq.true"},
@@ -184,7 +184,7 @@ def fetch_accounts(since_ts: float | None, *, limit: int = 100_000) -> list[dict
         offset = 0
         while len(out) < limit:
             page = min(la.SUPABASE_PAGE_SIZE, limit - len(out))
-            resp = requests.get(
+            resp = supabase_http.get(
                 f"{config.url}/rest/v1/{TABLE}",
                 headers=la._analytics_supabase_headers(config),
                 params={**base, "limit": str(page), "offset": str(offset)},
