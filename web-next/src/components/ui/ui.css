@@ -1652,7 +1652,10 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
+  align-self: center;
   flex: 0 0 auto;
+  white-space: nowrap;
 }
 .kit-row-value {
   font-size: var(--text-title-sm);

@@ -73,7 +73,7 @@ import {
 } from '../lib/connectFlow';
 import { glanceRecordParts, glanceSectionState, type LeagueGlance } from '../lib/leaguesGlance';
 import { isCacheableGlance } from '../lib/glanceCache';
-import { continueInStats, LEAGUE_ROW_COPY, leagueStatusTone } from '../lib/leagueRowView';
+import { continueInStats, LEAGUE_ROW_COPY, leagueStatusLabel, leagueStatusTone } from '../lib/leagueRowView';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { joinSubParts } from '../lib/uiPrimitives';
 import HeroCard from '../components/HeroCard';
@@ -1167,7 +1167,7 @@ function ContinueInHero({
       kicker={LEAGUE_ROW_COPY.continueIn}
       title={league.league_name || league.league_id}
       leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={52} />}
-      tag={status ? { label: status, tone: leagueStatusTone(status) } : undefined}
+      tag={status ? { label: leagueStatusLabel(status), tone: leagueStatusTone(status) } : undefined}
       stats={stats}
       primaryLabel={LEAGUE_ROW_COPY.openLeague}
       onPrimary={onOpen}

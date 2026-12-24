@@ -32,7 +32,7 @@ import {
   type LeagueGlance,
   type LeaguesGlanceResponse,
 } from '../lib/leaguesGlance';
-import { LEAGUE_ROW_COPY, leagueNewsRow, leagueRowSub, leagueStatusTone } from '../lib/leagueRowView';
+import { LEAGUE_ROW_COPY, leagueNewsRow, leagueRowSub, leagueStatusLabel, leagueStatusTone } from '../lib/leagueRowView';
 import { shortPlayerName } from '../lib/playerNameDisplay';
 import { joinSubParts } from '../lib/uiPrimitives';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -243,7 +243,7 @@ function GlanceCard({
         avatar={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={40} />}
         title={league.league_name}
         subtitle={leagueRowSub([league.team_name, record, rank]) || undefined}
-        trailing={status ? <Tag label={status} tone={leagueStatusTone(status)} /> : undefined}
+        trailing={status ? <Tag label={leagueStatusLabel(status)} tone={leagueStatusTone(status)} /> : undefined}
         onPress={() => onOpen(league, 'record')}
         accessibilityLabel={`Open ${league.league_name} dashboard`}
       />
@@ -281,7 +281,7 @@ function GlanceCard({
         avatar={<IconCircle name={news.hasInjury ? 'medkit-outline' : 'newspaper-outline'} color={news.hasInjury ? colors.danger : colors.textSecondary} size={40} iconSize={20} />}
         title={news.title}
         subtitle={news.subtitle}
-        value={news.value}
+        trailing={<Tag label={news.value} tone="neutral" count />}
         onPress={() => onOpen(league, 'news')}
         accessibilityLabel={badge.accessibilityLabel}
       />
