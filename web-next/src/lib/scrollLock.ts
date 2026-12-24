@@ -42,6 +42,19 @@ export function lockScroll(doc: Document = document): void {
   notify();
 }
 
+/**
+ * The page under the pop-up just became a DIFFERENT page (the player picked another Fantasy Sim page from the navigator
+ * menu, which is itself a pop-up): the offset the lock will restore belongs to the page they left. Re-aim it, so the
+ * release lands the new page at `top` instead of at the old page's offset. Returns false when nothing is locked (the
+ * caller's own `window.scrollTo` already did the job).
+ */
+export function retargetLockedScroll(top = 0, doc: Document = document): boolean {
+  if (depth === 0 || !saved) return false;
+  saved.scrollY = Math.max(0, top);
+  doc.body.style.top = `${-saved.scrollY}px`;
+  return true;
+}
+
 export function unlockScroll(doc: Document = document): void {
   if (depth === 0) return;
   depth -= 1;

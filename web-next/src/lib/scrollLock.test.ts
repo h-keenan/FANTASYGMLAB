@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { __resetScrollLock, isScrollLocked, lockScroll, subscribeScrollLock, unlockScroll } from "./scrollLock";
+import { __resetScrollLock, isScrollLocked, lockScroll, retargetLockedScroll, subscribeScrollLock, unlockScroll } from "./scrollLock";
 
 afterEach(() => {
   __resetScrollLock();
@@ -50,5 +50,19 @@ describe("scroll lock state", () => {
     expect(isScrollLocked()).toBe(false);
     stop();
     expect(seen).toEqual([true, false]);
+  });
+
+  it("retargets the offset it will restore when the page under the pop-up changed", () => {
+    Object.defineProperty(window, "scrollY", { value: 640, configurable: true });
+    const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    lockScroll();
+    expect(retargetLockedScroll(0)).toBe(true);
+    expect(document.body.style.top).toBe("0px");
+    unlockScroll();
+    expect(scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 0 }));
+  });
+
+  it("retargeting with nothing locked does nothing", () => {
+    expect(retargetLockedScroll(0)).toBe(false);
   });
 });
