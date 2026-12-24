@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { Button } from "@/components/Button";
+import { ListRow } from "@/components/ui/kit";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerName } from "@/components/PlayerName";
 import { SimProgressBar } from "@/components/SimGameParts";
@@ -15,6 +16,7 @@ import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {
   simFeedOpenLabel,
+  simFeedRowView,
   simFeedTarget,
   type SimArcModel,
   type SimChip,
@@ -27,7 +29,6 @@ import { SimAchievementBadge } from "@/components/SimAchievements";
 import { SimRaceBlock } from "@/components/SimArcParts";
 import type { SimArc } from "@/lib/simGame";
 import { simAchievementColor } from "@/lib/simAchievements";
-import { Icon } from "@/components/ui/Icon";
 
 /** The glass card every identity-home block sits on (existing `glass-surface` token; no new surface). */
 const CARD = "glass-surface flex flex-col gap-3 p-4";
@@ -197,27 +198,19 @@ function FeedMark({ item, names, size }: { item: SimFeedItem; names: Record<stri
  * One compact line of the league feed, tappable as a whole: mark, bold lead + text, kind chip and a trailing chevron. It is one real
  * button (keyboard focus, pressed state, 44px) that opens the story (simFeedTarget); the story sheet leads on to each player and team.
  */
-export function SimFeedRow({ item, names, onOpen, first = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; first?: boolean; showWeek?: boolean }) {
-  const body = (
-    <>
-      <FeedMark item={item} names={names} size={40} />
-      <span className="min-w-0 flex-1 text-sm leading-snug">
-        {item.lead ? <span className="font-bold">{item.lead} </span> : null}
-        <span style={{ color: "var(--color-text-secondary)" }}>{item.text}</span>
-      </span>
-      <ToneBadge label={showWeek && item.week != null ? `Wk ${item.week}` : item.label} color={simToneColor(showWeek ? "muted" : item.tone)} size="sm" />
-      {onOpen ? <span className="shrink-0" style={{ color: "var(--color-text-muted)" }} aria-hidden="true"><Icon name="chevron-right" size="sm" /></span> : null}
-    </>
-  );
+export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; last?: boolean; showWeek?: boolean }) {
+  const v = simFeedRowView(item, showWeek);
   return (
-    <li style={first ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
-      {onOpen ? (
-        <button type="button" className="flex w-full items-center gap-3 py-2 text-left" style={{ minHeight: 56, background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }} aria-label={simFeedOpenLabel(item)} onClick={() => onOpen(item)}>
-          {body}
-        </button>
-      ) : (
-        <div className="flex items-center gap-3 py-2">{body}</div>
-      )}
+    <li style={last ? undefined : { borderBottom: "var(--border-width-default) solid var(--color-border)" }} data-testid="sim-feed-row" data-kind={item.kind}>
+      <ListRow
+        avatar={<FeedMark item={item} names={names} size={40} />}
+        title={v.title}
+        trailing={<ToneBadge label={v.badge} color={simToneColor(showWeek ? "muted" : item.tone)} size="sm" />}
+        onPress={onOpen ? () => onOpen(item) : undefined}
+        ariaLabel={onOpen ? simFeedOpenLabel(item) : undefined}
+        divider={false}
+        testId="sim-feed-row-button"
+      />
     </li>
   );
 }
@@ -264,7 +257,7 @@ export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek =
   return (
     <>
       <ul className="flex flex-col" aria-label={label}>
-        {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} first={i === 0} showWeek={showWeek} />)}
+        {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} last={i === items.length - 1} showWeek={showWeek} />)}
       </ul>
       {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
     </>
@@ -278,7 +271,7 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onOpenTeam, onFull 
     <section className={CARD} aria-label="Around the league" data-testid="sim-home-feed">
       <div className="flex items-center justify-between gap-2">
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-accent)" }}>Around the league</span>
-        <button type="button" className="tap-link text-sm font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} onClick={onFull} data-testid="sim-home-feed-full">Full feed <Icon name="chevron-right" size="sm" /></button>
+        <Button variant="ghost" onClick={onFull} data-testid="sim-home-feed-full">Full feed</Button>
       </div>
       <SimFeedList items={items} names={names} onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam} />
     </section>
@@ -298,14 +291,13 @@ export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: S
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "var(--color-accent)" }}>Season arc</span>
         {model.chip ? <SimChipPill chip={model.chip} /> : null}
       </div>
-      <button type="button" className="flex w-full items-end justify-between gap-3 text-left" onClick={onOpen}>
-        <span className="flex items-baseline gap-2">
-          {model.rank != null ? <span className="text-display font-extrabold leading-none tabular-nums">{`#${model.rank}`}</span> : null}
-          <Delta value={model.rankDelta} hideFlat label={model.rankDelta != null && model.rankDelta !== 0 ? (Math.abs(model.rankDelta) === 1 ? "spot" : "spots") : undefined} testId="sim-arc-delta" />
-        </span>
-        <span className="min-w-0 pb-1 text-right text-sm" style={{ color: "var(--color-text-secondary)" }}>{model.line}</span>
-        <span className="sr-only">. Open the season arc</span>
-      </button>
+      <ListRow
+        title={model.rank != null ? `#${model.rank}${model.line ? ` · ${model.line}` : ""}` : model.line}
+        trailing={model.rankDelta ? <Delta value={model.rankDelta} hideFlat label={Math.abs(model.rankDelta) === 1 ? "spot" : "spots"} testId="sim-arc-delta" /> : undefined}
+        onPress={onOpen}
+        ariaLabel={`Season arc. ${model.rank != null ? `Rank ${model.rank}. ` : ""}${model.line}. Open the season arc`}
+        divider={false}
+      />
       {arc ? <SimRaceBlock arc={arc} /> : null}
     </section>
   );

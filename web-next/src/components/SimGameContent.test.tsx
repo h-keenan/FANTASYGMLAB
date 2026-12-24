@@ -208,7 +208,7 @@ describe("SimGameContent", () => {
     fireEvent.click(await screen.findByTestId("auto-lineup"));
     expect(await screen.findByText(/Swapped Hurt Harry for Wally Wire, \+8\.0 proj/)).toBeInTheDocument();
     expect(mocked.autoSimLineup).toHaveBeenCalledTimes(1);
-    expect((await screen.findAllByText("Wally Wire", { selector: "span" }))[0]).toBeInTheDocument();
+    expect((await screen.findAllByText("W. Wire", { selector: "span" }))[0]).toBeInTheDocument();
     fireEvent.click(await screen.findByTestId("auto-lineup"));
     await waitFor(() => expect(mocked.autoSimLineup).toHaveBeenCalledTimes(2));
     expect(await screen.findByRole("button", { name: /Lineup is optimal/ })).toBeDisabled();

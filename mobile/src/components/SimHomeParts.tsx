@@ -5,11 +5,11 @@ import AppText from './AppText';
 import Button from './Button';
 import Delta from './Delta';
 import GlassCard from './GlassCard';
+import ListRow from './ListRow';
 import PlayerAvatar from './PlayerAvatar';
 import PlayerName from './PlayerName';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { SimRaceBlock } from './SimArcParts';
-import PressableScale from './PressableScale';
 import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
 import ToneBadge, { withAlpha } from './ToneBadge';
@@ -17,9 +17,8 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
 import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
-import { simFeedOpenLabel, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
+import { simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
-import { Icon } from './Icon';
 
 /** Fantasy Sim identity home (phase 1). Mirrors web-next components/SimHomeParts.tsx; the view models live in lib/simHomeView.ts. */
 
@@ -162,27 +161,21 @@ function faceOf(p: SimTransactionPlayer): Pick<SimGamePlayer, 'id' | 'headshot_i
  * trailing chevron. The mark is not its own button here (no button inside a button): the row opens the story (simFeedTarget) and the story
  * sheet leads on to each player and team.
  */
-export function SimFeedRow({ item, names, onOpen, first = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; first?: boolean; showWeek?: boolean }) {
-  const { colors, styles } = useStyles();
+export function SimFeedRow({ item, names, onOpen, last = false, showWeek = false }: { item: SimFeedItem; names: Record<string, string>; onOpen?: (item: SimFeedItem) => void; last?: boolean; showWeek?: boolean }) {
+  const { colors } = useStyles();
   const p = item.players[0];
   const id = item.score?.winnerId ?? item.teamIds[0];
-  const body = (
-    <>
-      {p ? <SimFace player={faceOf(p)} size={40} /> : <SimTeamLogo name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} size="row" />}
-      <AppText style={[styles.small, styles.grow, { color: colors.textSecondary }]}>
-        {item.lead ? <AppText style={styles.bold}>{`${item.lead} `}</AppText> : null}
-        {item.text}
-      </AppText>
-      <ToneBadge label={showWeek && item.week != null ? `Wk ${item.week}` : item.label} color={simToneColor(showWeek ? 'muted' : item.tone, colors)} />
-      {onOpen ? <Icon name="chevron-right" size="sm" color={colors.textTertiary} /> : null}
-    </>
-  );
-  const rowStyle = [styles.feedRow, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }];
-  if (!onOpen) return <View style={rowStyle} testID="sim-feed-row">{body}</View>;
+  const v = simFeedRowView(item, showWeek);
   return (
-    <PressableScale onPress={() => onOpen(item)} accessibilityRole="button" accessibilityLabel={simFeedOpenLabel(item)} style={rowStyle} testID="sim-feed-row">
-      {body}
-    </PressableScale>
+    <ListRow
+      avatar={p ? <SimFace player={faceOf(p)} size={40} /> : <SimTeamLogo name={(id ? names[id] : undefined) ?? item.lead ?? 'Team'} size="row" />}
+      title={v.title}
+      trailing={<ToneBadge label={v.badge} color={simToneColor(showWeek ? 'muted' : item.tone, colors)} />}
+      onPress={onOpen ? () => onOpen(item) : undefined}
+      accessibilityLabel={onOpen ? simFeedOpenLabel(item) : undefined}
+      divider={!last}
+      testID="sim-feed-row"
+    />
   );
 }
 
@@ -228,7 +221,7 @@ export function SimFeedList({ items, names, onOpenPlayer, onOpenTeam, showWeek =
   };
   return (
     <>
-      {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} first={i === 0} showWeek={showWeek} />)}
+      {items.map((item, i) => <SimFeedRow key={item.id} item={item} names={names} onOpen={open} last={i === items.length - 1} showWeek={showWeek} />)}
       {story ? <SimFeedSheet item={story} names={names} onOpenPlayer={onOpenPlayer} onClose={() => setStory(null)} /> : null}
     </>
   );
@@ -242,9 +235,7 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onOpenTeam, onFull 
     <GlassCard testID="sim-home-feed">
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Around the league</AppText>
-        <PressableScale onPress={onFull} accessibilityRole="button" accessibilityLabel="Full feed" testID="sim-home-feed-full" style={{ minHeight: 44, justifyContent: 'center' }}>
-          <AppText style={[styles.bold, { color: colors.accent }]}>Full feed <Icon name="chevron-right" size="sm" color={colors.accent} /></AppText>
-        </PressableScale>
+        <Button label="Full feed" variant="ghost" onPress={onFull} testID="sim-home-feed-full" />
       </View>
       <SimFeedList items={items} names={names} onOpenPlayer={onOpenPlayer} onOpenTeam={onOpenTeam} />
     </GlassCard>
@@ -261,13 +252,13 @@ export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: S
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Season arc</AppText>
         {model.chip ? <SimChipPill chip={model.chip} /> : null}
       </View>
-      <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`Season arc. ${model.rank != null ? `Rank ${model.rank}. ` : ''}${model.line}. Open the season arc`} style={styles.arcRow}>
-        <View style={styles.dotRow}>
-          {model.rank != null ? <AppText style={styles.record}>{`#${model.rank}`}</AppText> : null}
-          <Delta value={model.rankDelta} hideFlat label={model.rankDelta != null && model.rankDelta !== 0 ? (Math.abs(model.rankDelta) === 1 ? 'spot' : 'spots') : undefined} testID="sim-arc-delta" />
-        </View>
-        <AppText style={[styles.small, styles.grow, { textAlign: 'right' }]}>{model.line}</AppText>
-      </Pressable>
+      <ListRow
+        title={model.rank != null ? `#${model.rank}${model.line ? ` · ${model.line}` : ''}` : model.line}
+        trailing={model.rankDelta ? <Delta value={model.rankDelta} hideFlat label={Math.abs(model.rankDelta) === 1 ? 'spot' : 'spots'} testID="sim-arc-delta" /> : undefined}
+        onPress={onOpen}
+        accessibilityLabel={`Season arc. ${model.rank != null ? `Rank ${model.rank}. ` : ''}${model.line}. Open the season arc`}
+        divider={false}
+      />
       {arc ? <SimRaceBlock arc={arc} /> : null}
     </GlassCard>
   );
@@ -317,8 +308,6 @@ function createStyles(colors: ThemeColors) {
     fill: { height: 6, borderRadius: radii.pill },
     faces: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     buttons: { flexDirection: 'row', gap: spacing.sm },
-    feedRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
-    arcRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md, minHeight: 44 },
     milestone: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   });
 }

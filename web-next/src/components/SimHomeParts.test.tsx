@@ -16,13 +16,13 @@ const items: SimFeedItem[] = [
 ];
 
 describe("Around the league preview rows are tappable", () => {
-  it("every row is a real button with a spoken story and action, a chevron and a 56px floor", () => {
+  it("every row is a real button with a spoken story and action, a chevron and the kit row (44px floor in ui.css)", () => {
     render(<SimFeedPreview items={items} names={NAMES} onOpenPlayer={vi.fn()} onOpenTeam={vi.fn()} onFull={vi.fn()} />);
     const rows = screen.getAllByTestId("sim-feed-row");
     expect(rows).toHaveLength(4);
     for (const row of rows) {
       const button = within(row).getByRole("button");
-      expect(button).toHaveStyle({ minHeight: "56px" });
+      expect(button).toHaveClass("kit-row");
       expect(row.querySelector("svg")).not.toBeNull();
     }
     expect(screen.getByRole("button", { name: "Trade. End Zone Elite sends X to Rovers for Y. Open story" })).toBeInTheDocument();

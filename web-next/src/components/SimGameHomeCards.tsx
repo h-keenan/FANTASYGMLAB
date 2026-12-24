@@ -1,30 +1,23 @@
 "use client";
 
-import { Icon } from "@/components/ui/Icon";
 import { ListRow } from "@/components/ui/kit";
 import { Button } from "@/components/Button";
-import { PositionBadge } from "@/components/PositionBadge";
 import { SimGlyph } from "@/components/SimGlyph";
 import {
   SimFold,
-  SimMiniPlayer,
   SimPlayerChip,
-  SimPlayerNameTap,
   SimSeeAll,
   SimSheet,
   SimSectionTitle,
   SimTeamLink,
   SimToneBadge,
-  SimTrend,
   type SimCtx,
 } from "@/components/SimGameParts";
-import { SimFeedList } from "@/components/SimHomeParts";
+import { SimFace, SimFeedList } from "@/components/SimHomeParts";
 import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
 import { useState } from "react";
 import {
-  simFmtPts,
-  simProjNote,
   simMarginLine,
   simPlayoffStatusLabel,
   simStandingsWindow,
@@ -33,13 +26,24 @@ import {
   type SimHomeResponse,
   type SimTrendRow,
   type SimWaiverSuggestion,
-  simOutLine,
 } from "@/lib/simGame";
 import { compactCount } from "@/lib/compactModule";
 import type { SimTab } from "@/lib/simGameFlow";
 import { simByeParts, simInboxParts, simInjuryParts, simStandingsParts, simWaiverParts } from "@/lib/simSummaries";
 import { simPreview } from "@/lib/simLayout";
-import { simOfferRowView, simStandingRowView, simTransactionFeedItem } from "@/lib/simHomeView";
+import {
+  simByeRowView,
+  simCoverRowView,
+  simInjuryRowView,
+  simOfferRowView,
+  simRowName,
+  simSpotlightPlayerView,
+  simSpotlightRowView,
+  simStandingRowView,
+  simTransactionFeedItem,
+  simTrendRowView,
+  simWaiverRowView,
+} from "@/lib/simHomeView";
 
 type OnTab = (tab: SimTab) => void;
 
@@ -48,6 +52,15 @@ function LinkButton({ children, onClick }: { children: React.ReactNode; onClick:
     <Button variant="ghost" onClick={onClick}>
       {children}
     </Button>
+  );
+}
+
+/** The one action under a player row: a claim, as a full-height button (the row above opens the player). */
+function ClaimAction({ player, onClaim, variant = "secondary" }: { player: SimGamePlayer; onClaim: (p: SimGamePlayer) => void; variant?: "primary" | "secondary" }) {
+  return (
+    <div className="flex justify-end px-4 pb-2">
+      <Button size="sm" variant={variant} onClick={() => onClaim(player)} aria-label={`Claim ${player.name}`}>{`Claim ${simRowName(player)}`}</Button>
+    </div>
   );
 }
 
@@ -65,36 +78,38 @@ export function SimByeCard({ ctx, alerts, onTab, onClaim }: { ctx: SimCtx; alert
       title="Bye-week cover"
       parts={simByeParts(alerts)}
     >
-      <ul className="flex flex-col gap-3" aria-label="Bye week alerts">
-        {shown.map((a) => (
-          <li key={`${a.week}-${a.player.id}`} className="flex flex-col gap-1.5" data-testid="bye-alert">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <ToneBadge label={a.weeks_away === 0 ? "This week" : `Week ${a.week}`} color={"var(--color-warning)"} size="xs" />
-              <PositionBadge position={a.player.pos} label={a.pos_label} />
-              <ToneBadge label={a.covered ? "Covered" : "Needs cover"} color={a.covered ? "var(--color-success)" : "var(--color-warning)"} size="xs" />
-            </div>
-            <SimPlayerChip player={{ ...a.player, status: "bye" }} size={28} hidePosition quick />
-            <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{a.message}</p>
-            {a.covered && a.covered_by ? (
-              <div className="flex items-center gap-2 text-xs" style={{ color: "var(--color-success)" }}>
-                <SimGlyph name="check" size={14} />
-                <SimMiniPlayer player={a.covered_by} onOpen={ctx.openPlayer} />
-              </div>
-            ) : a.replacements.length > 0 ? (
-              <ul className="flex flex-col gap-1" aria-label="Free agents who could fill in">
-                {a.replacements.slice(0, all ? undefined : 1).map((r) => (
-                  <li key={r.id} className="flex items-center justify-between gap-2">
-                    <SimMiniPlayer player={r} onOpen={ctx.openPlayer} />
-                    <span className="flex shrink-0 items-center gap-2">
-                      <span className="text-xs font-bold tabular-nums">{simProjNote(r) ?? `${simFmtPts(r.projection)} proj`}</span>
-                      <Button size="sm" onClick={() => onClaim(r)} aria-label={`Claim ${r.name}`}>Claim</Button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </li>
-        ))}
+      <ul className="flex flex-col gap-2" aria-label="Bye week alerts">
+        {shown.map((a) => {
+          const v = simByeRowView(a);
+          const fill = a.covered ? [] : a.replacements.slice(0, all ? undefined : 1);
+          const cover = a.covered && a.covered_by ? simCoverRowView(a.covered_by, "Covers") : null;
+          return (
+            <li key={`${a.week}-${a.player.id}`} data-testid="bye-alert">
+              <ListRow
+                avatar={<SimFace player={a.player} size={40} />}
+                title={v.title}
+                subtitle={v.subtitle}
+                trailing={<ToneBadge label={v.badge ?? ""} color={"var(--color-warning)"} size="xs" />}
+                onPress={() => ctx.openPlayer(a.player)}
+                ariaLabel={v.spoken}
+                divider={false}
+              />
+              {a.covered_by && cover ? (
+                <ListRow avatar={<SimFace player={a.covered_by} size={40} />} title={cover.title} subtitle={cover.subtitle} value={cover.value} valueLabel={cover.valueLabel} onPress={() => ctx.openPlayer(a.covered_by as SimGamePlayer)} ariaLabel={cover.spoken} divider={false} />
+              ) : (
+                fill.map((r) => {
+                  const c = simCoverRowView(r, "Free agent");
+                  return (
+                    <div key={r.id}>
+                      <ListRow avatar={<SimFace player={r} size={40} />} title={c.title} subtitle={c.subtitle} value={c.value} valueLabel={c.valueLabel} onPress={() => ctx.openPlayer(r)} ariaLabel={c.spoken} divider={false} />
+                      <ClaimAction player={r} onClaim={onClaim} />
+                    </div>
+                  );
+                })
+              )}
+            </li>
+          );
+        })}
       </ul>
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
       {uncovered ? <LinkButton onClick={() => onTab("players")}>Open the waiver wire</LinkButton> : null}
@@ -118,35 +133,17 @@ export function SimWaiverCard({ ctx, suggestions, onClaim, onTab }: { ctx: SimCt
       {suggestions.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Nothing on the wire beats your roster right now. Check back after the next games.</p>
       ) : (
-        <ul className="flex flex-col gap-3" aria-label="Waiver suggestions">
-          {shown.map((s) => (
-            <li key={s.player.id} className="flex flex-col gap-1" data-testid="waiver-suggestion">
-              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                <div className="min-w-[9rem] flex-1">
-                  <SimPlayerChip player={s.player} size={32} />
-                </div>
-                <span className="flex shrink-0 flex-col items-end leading-tight">
-                  <SimTrend delta={Math.max(s.gain_now, s.gain_ros)} />
-                  <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{s.gain_now >= s.gain_ros ? "this week" : "per week"}</span>
-                </span>
-                <Button size="sm" onClick={() => onClaim(s.player)} aria-label={`Claim ${s.player.name}`}>Claim</Button>
-              </div>
-              <ul className="flex flex-col gap-0.5 pl-1">
-                {s.reasons.slice(0, all ? undefined : 1).map((r) => (
-                  <li key={r} className="flex items-start gap-1.5 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                    <span aria-hidden="true" style={{ color: "var(--color-success)" }}><Icon name="plus" size="sm" /></span>
-                    <span className="min-w-0">{r}</span>
-                  </li>
-                ))}
-                {s.drop ? (
-                  <li className="flex items-start gap-1.5 text-xs" style={{ color: "var(--color-text-muted)" }}>
-                    <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>-</span>
-                    <span className="min-w-0">Your roster is full: drop <SimPlayerNameTap player={s.drop}>{s.drop.name}</SimPlayerNameTap> ({s.drop.pos})</span>
-                  </li>
-                ) : null}
-              </ul>
-            </li>
-          ))}
+        <ul className="flex flex-col gap-2" aria-label="Waiver suggestions">
+          {shown.map((s) => {
+            const v = simWaiverRowView(s, all);
+            return (
+              <li key={s.player.id} data-testid="waiver-suggestion">
+                <ListRow avatar={<SimFace player={s.player} size={40} />} title={v.title} subtitle={v.subtitle} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(s.player)} ariaLabel={v.spoken} divider={false} />
+                {s.drop ? <p className="px-4 pb-1 text-xs" style={{ color: "var(--color-text-muted)" }}>{`Your roster is full: drop ${simRowName(s.drop)} (${s.drop.pos})`}</p> : null}
+                <ClaimAction player={s.player} onClaim={onClaim} />
+              </li>
+            );
+          })}
         </ul>
       )}
       <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
@@ -204,18 +201,15 @@ export function SimInjuriesCard({ ctx, injuries }: { ctx: SimCtx; injuries: SimH
       {list.length === 0 ? (
         <p className="flex items-center gap-2 text-sm" style={{ color: "var(--color-success)" }}><SimGlyph name="check" size={14} />Everyone on your roster is healthy.</p>
       ) : (
-        <ul className="flex flex-col gap-2" aria-label="Injuries on your roster">
-          {list.map((i) => (
-            <li key={i.player.id} className="flex items-center justify-between gap-2" data-testid="home-injury">
-              <div className="min-w-0 flex-1">
-                <SimPlayerChip player={i.player} size={28} />
-              </div>
-              <span className="flex shrink-0 flex-col items-end gap-1">
-                <SimToneBadge label={i.player.injury ? simOutLine({ out_weeks: i.out_weeks, injury: i.player.injury }) : `Out ${i.out_weeks} wk`} tone="warning" />
-                <span className="text-caption" style={{ color: i.starting ? "var(--color-warning)" : "var(--color-text-muted)" }}>{i.starting ? "In your lineup" : i.note}</span>
-              </span>
-            </li>
-          ))}
+        <ul className="flex flex-col" aria-label="Injuries on your roster">
+          {list.map((i, idx) => {
+            const v = simInjuryRowView(i);
+            return (
+              <li key={i.player.id} data-testid="home-injury" style={idx < list.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
+                <ListRow avatar={<SimFace player={i.player} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<SimToneBadge label={v.badge ?? ""} tone="danger" />} onPress={() => ctx.openPlayer(i.player)} ariaLabel={v.spoken} divider={false} />
+              </li>
+            );
+          })}
         </ul>
       )}
     </SimFold>
@@ -261,34 +255,35 @@ export function SimStandingsCard({ ctx, standings, onTab }: { ctx: SimCtx; stand
   );
 }
 
-/** A horizontally scrolling strip of compact player tiles: one row of chips instead of a tall list. */
-function TrendStrip({ list, ctx, onClaim, claim = false }: { list: SimTrendRow[]; ctx: SimCtx; onClaim: (p: SimGamePlayer) => void; claim?: boolean }) {
+/** Last week's best and worst, as kit rows: the whole row opens the player; a wire row adds one claim button. */
+function TrendList({ list, ctx, onClaim, claim = false }: { list: SimTrendRow[]; ctx: SimCtx; onClaim: (p: SimGamePlayer) => void; claim?: boolean }) {
   return (
-    <ul className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1" aria-label="Players">
-      {list.map((t) => (
-        <li key={t.player.id} className="flex w-36 shrink-0 snap-start flex-col gap-1 p-2" style={{ borderRadius: "var(--radius-card, 12px)", border: "var(--border-width-default) solid var(--color-border)" }} data-testid="trend-row">
-          <SimMiniPlayer player={t.player} onOpen={ctx.openPlayer} size={24} />
-          <span className="flex items-center justify-between text-xs">
-            <span className="tabular-nums font-bold">{simFmtPts(t.last_week)}</span>
-            <SimTrend delta={t.delta} />
-          </span>
-          {claim ? <Button size="sm" variant="secondary" onClick={() => onClaim(t.player)} aria-label={`Claim ${t.player.name}`}>Claim</Button> : null}
-        </li>
-      ))}
+    <ul className="flex flex-col" aria-label="Players">
+      {list.map((t, idx) => {
+        const v = simTrendRowView(t);
+        return (
+          <li key={t.player.id} data-testid="trend-row" style={!claim && idx < list.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
+            <ListRow avatar={<SimFace player={t.player} size={40} />} title={v.title} subtitle={v.subtitle} value={v.value} valueLabel={v.valueLabel} onPress={() => ctx.openPlayer(t.player)} ariaLabel={v.spoken} divider={false} />
+            {claim ? <ClaimAction player={t.player} onClaim={onClaim} /> : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-/** Your hottest and coldest players, and who is hot on the wire (swipeable strips). */
+/** Your hottest and coldest players, and who is hot on the wire: three short lists of kit rows. */
 export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold: SimHomeResponse["hot_cold"]; onClaim: (p: SimGamePlayer) => void }) {
+  const [all, setAll] = useState(false);
   if (!hotCold) return null;
   const { hot, cold, wire } = hotCold;
   if (hot.length + cold.length + wire.length === 0) return null;
+  const hidden = [hot, cold, wire].reduce((n, list) => n + Math.max(0, list.length - 3), 0);
   const strip = (list: SimTrendRow[], glyph: "hot" | "cold" | "waiver", title: string, tone: "danger" | "accent" | "success", claim = false) =>
     list.length === 0 ? null : (
       <div className="flex flex-col gap-1" key={title}>
         <SimSectionTitle glyph={glyph} tone={tone}>{title}</SimSectionTitle>
-        <TrendStrip list={list} ctx={ctx} onClaim={onClaim} claim={claim} />
+        <TrendList list={all ? list : list.slice(0, 3)} ctx={ctx} onClaim={onClaim} claim={claim} />
       </div>
     );
   return (
@@ -296,6 +291,7 @@ export function SimHotColdCard({ ctx, hotCold, onClaim }: { ctx: SimCtx; hotCold
       {strip(hot, "hot", "Heating up", "danger")}
       {strip(cold, "cold", "Cooling off", "accent")}
       {strip(wire, "waiver", "Hot on the wire", "success", true)}
+      <SimSeeAll hidden={hidden} expanded={all} onToggle={() => setAll((v) => !v)} />
     </SimFold>
   );
 }
@@ -309,6 +305,7 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
   if (!spot && league.recent.length === 0) return null;
   const { shown, hidden } = simPreview(league.recent, all, 3);
   const moves = shown.map((m, i) => simTransactionFeedItem(m, i, names));
+  const spotRow = spot ? simSpotlightRowView(spot) : null;
   const spotTeams = spot ? (
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
       <SimTeamLink teamId={spot.team_a.team_id} name={spot.team_a.name} isYou={spot.team_a.is_you} size="row" stacked />
@@ -318,27 +315,30 @@ export function SimLeagueMovesCard({ ctx, league, names, onTab }: { ctx: SimCtx;
   ) : null;
   return (
     <SimFold id="home.league" glyph="league" tone="accent" title="Around the league" openOnPhone={Boolean(spot)} parts={[spot ? { key: "spot", text: "Trade to know", tone: "accent", strong: true } : null, { key: "mv", text: compactCount(league.recent.length, "move"), tone: "muted" }]}>
-      {spot ? (
-        <div className="flex flex-col gap-2 p-2" style={{ borderRadius: "var(--radius-card, 12px)", background: "color-mix(in srgb, var(--color-premium) 10%, transparent)" }} data-testid="trade-spotlight">
-          <button
-            type="button"
-            className="flex w-full flex-col gap-2 text-left"
-            style={{ minHeight: "var(--touch-target-min)", background: "none", border: 0, color: "inherit", font: "inherit", cursor: "pointer" }}
-            aria-haspopup="dialog"
-            aria-label={`Trade to know, week ${spot.week}. ${spot.headline}. ${spot.team_a.name} and ${spot.team_b.name}. Open trade`}
-            onClick={() => setSpotOpen(true)}
-            data-testid="trade-spotlight-open"
-          >
-            <span className="flex items-center gap-2"><SimGlyph name="spark" size={14} /><ToneBadge label="Trade to know" color="var(--color-premium)" size="xs" /><span className="flex-1 text-xs" style={{ color: "var(--color-text-muted)" }}>Week {spot.week}</span><span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span></span>
-            <span className="text-sm font-bold">{spot.headline}</span>
-            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{spot.text}</span>
-          </button>
-          {spotTeams}
-          <div className="flex flex-wrap gap-2">
-            {spot.players.map((p) => (
-              <span key={`${p.role}-${p.id}`} className="flex items-center gap-1"><ToneBadge label={p.role} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" /><SimPlayerChip player={p} size={24} quick /></span>
-            ))}
-          </div>
+      {spot && spotRow ? (
+        <div data-testid="trade-spotlight">
+          <ListRow
+            avatar={<SimGlyph name="spark" size={20} />}
+            title={spotRow.title}
+            subtitle={spotRow.subtitle}
+            value={spotRow.value}
+            valueLabel="Trade to know"
+            onPress={() => setSpotOpen(true)}
+            ariaLabel={spotRow.spoken}
+            testId="trade-spotlight-open"
+            divider={false}
+          />
+          <div className="py-2">{spotTeams}</div>
+          <ul className="flex flex-col">
+            {spot.players.map((p, idx) => {
+              const v = simSpotlightPlayerView(p);
+              return (
+                <li key={`${p.role}-${p.id}`} style={idx < spot.players.length - 1 ? { borderBottom: "var(--border-width-default) solid var(--color-border)" } : undefined}>
+                  <ListRow avatar={<SimFace player={{ ...p, team: p.team ?? null }} size={40} />} title={v.title} subtitle={v.subtitle} trailing={<ToneBadge label={v.badge ?? ""} color={p.role === "get" ? "var(--color-success)" : "var(--color-text-muted)"} size="xs" />} onPress={() => ctx.openPlayer(p as unknown as SimGamePlayer)} ariaLabel={v.spoken} divider={false} />
+                </li>
+              );
+            })}
+          </ul>
           {spotOpen ? (
             <SimSheet title={spot.headline} onClose={() => setSpotOpen(false)}>
               <div className="flex flex-col gap-3 pt-1" data-testid="trade-spotlight-sheet">
