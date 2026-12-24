@@ -569,7 +569,7 @@ function createStyles(colors: ThemeColors) {
     ringRecord: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700', color: colors.textPrimary },
     photoRing: { alignSelf: 'center', padding: spacing.sm, borderRadius: radii.pill, borderWidth: 3 },
     split: { flexDirection: 'row', gap: spacing.sm },
-    splitCell: { padding: spacing.md, gap: 2 },
+    splitCell: { padding: spacing.md, gap: spacing.xs },
     splitValue: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.textPrimary },
     splitNote: { fontSize: FS.caption, color: colors.textSecondary },
     vs: { height: 300, borderRadius: radii.lg, overflow: 'hidden', borderWidth: 1, borderColor: colors.border, flexDirection: 'column' },
@@ -586,7 +586,7 @@ function createStyles(colors: ThemeColors) {
     pickup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     gaugeNum: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700' },
     gaugeUnit: { fontSize: FS.label, color: colors.textSecondary },
-    medal: { alignSelf: 'center', width: 176, height: 176, borderRadius: radii.pill, borderWidth: 5, alignItems: 'center', justifyContent: 'center', gap: 2 },
+    medal: { alignSelf: 'center', width: 176, height: 176, borderRadius: radii.pill, borderWidth: 5, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
     medalLetter: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700' },
   });
 }

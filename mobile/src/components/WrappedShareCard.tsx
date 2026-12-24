@@ -50,12 +50,12 @@ export function WrappedPosterShareCard({ poster, shareRef }: { poster: WrappedPo
   return (
     <View style={{ position: 'absolute', left: -2000, top: 0 }} pointerEvents="none">
       <ShareCardChrome ref={shareRef as React.RefObject<View>} kind="Season Wrapped" height={WRAPPED_POSTER_HEIGHT}>
-        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', letterSpacing: 2, marginTop: 6 }}>{poster.eyebrow}</AppText>
-        <AppText style={{ color: colors.textPrimary, fontSize: FS.title, fontWeight: '900', marginTop: 2 }}>{poster.teamName}</AppText>
+        <AppText style={{ color: colors.accent, fontSize: FS.caption, fontWeight: '800', letterSpacing: 2, marginTop: 8 }}>{poster.eyebrow}</AppText>
+        <AppText style={{ color: colors.textPrimary, fontSize: FS.title, fontWeight: '900', marginTop: 4 }}>{poster.teamName}</AppText>
         <AppText style={{ color: colors.textPrimary, fontSize: FS.hero, lineHeight: 48, fontWeight: '900', marginTop: 4 }}>{poster.record}</AppText>
         {poster.outcomeLine ? <AppText style={{ color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' }}>{poster.outcomeLine}</AppText> : null}
         {poster.mvp ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 16 }}>
             <PlayerAvatar playerId={poster.mvp.player.headshot_id} name={poster.mvp.player.name} position={poster.mvp.player.pos} team={poster.mvp.player.team} size={56} monogramOnly />
             <View>
               <AppText style={{ color: colors.success, fontSize: FS.caption, fontWeight: '800' }}>MVP</AppText>
@@ -66,7 +66,7 @@ export function WrappedPosterShareCard({ poster, shareRef }: { poster: WrappedPo
         ) : null}
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 16 }}>
           {poster.tiles.map((t) => (
-            <View key={t.label} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+            <View key={t.label} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
               <AppText style={{ color: t.tone === 'good' ? colors.success : colors.textPrimary, fontSize: FS.title, fontWeight: '900' }}>{t.value}</AppText>
               <AppText style={{ color: colors.textTertiary, fontSize: FS.caption, fontWeight: '600', textAlign: 'center' }}>{t.label}</AppText>
             </View>

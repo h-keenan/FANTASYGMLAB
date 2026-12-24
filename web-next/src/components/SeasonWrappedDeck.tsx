@@ -371,7 +371,7 @@ function PosterSlide({ poster }: { poster: WrappedPoster }) {
         {poster.outcomeLine ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{poster.outcomeLine}</p> : null}
         {poster.mvp ? (
           <div className="flex items-center gap-3">
-            <span className="wrapped-mvp-photo" style={{ padding: 3, borderWidth: 2 }}><Face player={poster.mvp.player} size={72} /></span>
+            <span className="wrapped-mvp-photo" style={{ padding: 4, borderWidth: 2 }}><Face player={poster.mvp.player} size={72} /></span>
             <div className="min-w-0">
               <span className="wrapped-chip" data-tone="good">{WRAPPED_COPY.posterMvp}</span>
               <p className="text-body font-bold">{wrappedShortName(poster.mvp.player.name)}</p>
