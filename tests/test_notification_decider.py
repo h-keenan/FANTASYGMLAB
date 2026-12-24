@@ -156,3 +156,30 @@ def test_validate_patch_is_strict():
     assert ok({"category_modes": {"injury": "digest"}}, valid_categories=cats)
     assert ok({"category_modes": {"bogus": "digest"}}, valid_categories=cats)
     assert ok({"quiet_hours_enabled": "yes"}, valid_categories=cats)
+
+
+def test_lineup_lock_is_never_held_by_the_volume_caps_but_other_critical_alerts_still_are():
+    # Four pushes this week (the cap) and two today (the daily cap): a lineup-lock reminder still goes out, with
+    # quiet hours and mute still applying; an injury alert is held as before.
+    def decide(items, **kw):
+        return nd.decide(
+            items, prefs={**np_.default_prefs(), **kw.get("prefs", {})}, now=NOW, local_hour=kw.get("hour", 12),
+            sent_this_week_fn=lambda: 4, sent_today_fn=lambda: 2, default_cap=4, daily_cap=2,
+        )
+
+    lock = _item("lineup_lock", rid="lineup_lock:L1:16:out:p1:out")
+    assert decide([lock]).allowed == [lock]
+    assert decide([_item("injury", rid="i")]).held == "capped"
+    mixed = decide([lock, _item("watch", rid="w")])
+    assert mixed.allowed == [lock]
+    assert decide([lock], hour=23).held == "quiet_hours"
+    assert decide([lock], prefs={"league_overrides": {"L1": "mute"}}).suppressed == [(lock, "league_muted")]
+
+
+def test_lineup_lock_still_sends_when_the_push_counts_are_unreadable():
+    lock = _item("lineup_lock", rid="lineup_lock:L1:16:out:p1:out")
+    decision = nd.decide(
+        [lock], prefs=np_.default_prefs(), now=NOW, local_hour=12,
+        sent_this_week_fn=lambda: None, sent_today_fn=lambda: None, default_cap=4,
+    )
+    assert decision.allowed == [lock]

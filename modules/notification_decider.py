@@ -42,6 +42,8 @@ CRITICAL = notification_prefs.CRITICAL_CATEGORIES
 # Categories that are only ever about a player on YOUR roster: dropped when
 # the player is not on the user's roster in that league.
 ROSTER_SCOPED_CATEGORIES = frozenset({"injury"})
+# Categories the rolling push-volume caps never hold back (see decide()).
+CAP_EXEMPT_CATEGORIES = frozenset({"lineup_lock"})
 # Pushes per rolling 24h (one more slot is reserved for critical categories).
 DEFAULT_DAILY_CAP = 2
 # When the user's timezone is unknown the sweep reads the clock in US Eastern.
@@ -159,34 +161,58 @@ def decide(
             decision.held = "quiet_hours"
             return decision
 
+    # A lineup-lock reminder is only useful in the minutes before kickoff and carries its own expiry, so a volume cap
+    # that spent itself on earlier pushes must never swallow it: a Thursday alert would otherwise silence Sunday's.
+    # It still obeys quiet hours, the category toggle and league mute (all above), and the sweep dedupes it per
+    # starter/day, so its volume is bounded by real lineup problems, not by this cap.
+    exempt = [item for item in ready if item.get("category") in CAP_EXEMPT_CATEGORIES]
+    counted = [item for item in ready if item.get("category") not in CAP_EXEMPT_CATEGORIES]
+    allowed: list[dict[str, Any]] = []
+    held = ""
+    if counted:
+        allowed, held = _apply_volume_caps(
+            counted, decision, prefs, sent_this_week_fn, sent_today_fn, default_cap, daily_cap
+        )
+    allowed = exempt + allowed
+    if not allowed:
+        decision.held = held or "capped"
+        return decision
+    decision.allowed = allowed
+    return decision
+
+
+def _apply_volume_caps(
+    ready: list[dict[str, Any]],
+    decision: Decision,
+    prefs: Mapping[str, Any],
+    sent_this_week_fn: Callable[[], int | None],
+    sent_today_fn: Callable[[], int | None] | None,
+    default_cap: int,
+    daily_cap: int,
+) -> tuple[list[dict[str, Any]], str]:
+    """The rolling-24h and rolling-7-day caps. Returns (allowed, held-reason)."""
+
     if sent_today_fn is not None:
         today = sent_today_fn()
         if today is None:
-            decision.held = "count_unavailable"
-            return decision
+            return [], "count_unavailable"
         daily_ok = cap_filter(ready, sent_this_week=today, cap=daily_cap)
         for item in ready:
             if item not in daily_ok:
                 decision.suppressed.append((item, "daily_capped"))
         ready = daily_ok
         if not ready:
-            decision.held = "capped"
-            return decision
+            return [], "capped"
 
     sent = sent_this_week_fn()
     if sent is None:
-        decision.held = "count_unavailable"
-        return decision
+        return [], "count_unavailable"
     cap = int(prefs.get("weekly_cap") or default_cap)
     allowed = cap_filter(ready, sent_this_week=sent, cap=cap)
     for item in ready:
         if item not in allowed:
             decision.suppressed.append((item, "capped"))
-    if not allowed:
-        decision.held = "capped"
-        return decision
-    decision.allowed = allowed
-    return decision
+    return allowed, ("" if allowed else "capped")
 
 
 # --- deep links -----------------------------------------------------------
