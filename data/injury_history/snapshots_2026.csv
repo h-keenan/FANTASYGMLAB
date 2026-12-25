@@ -2425,3 +2425,197 @@ snapshot_key,captured_at,season,week,player_id,team,position,status,injury_statu
 2026-12-22-tue,2026-12-22T18:10:26Z,2026,16,9508,TEN,RB,Inactive,IR,Knee,,,sleeper_snapshot
 2026-12-22-tue,2026-12-22T18:10:26Z,2026,16,9509,ATL,RB,Active,Questionable,Knee,,,sleeper_snapshot
 2026-12-22-tue,2026-12-22T18:10:26Z,2026,16,9753,SEA,RB,Active,Out,Concussion,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10212,GB,TE,Inactive,IR,Concussion,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10214,LAR,TE,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10220,IND,TE,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10222,GB,WR,Inactive,IR,Neck,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10228,NYG,WR,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10232,ARI,WR,Inactive,IR,Neck,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,10867,SEA,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11034,ARI,WR,Inactive,IR,Wrist,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11058,LAR,K,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11273,KC,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11292,NE,QB,Active,Questionable,Chest,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11299,CHI,RB,Inactive,IR,Wrist,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11371,NE,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11508,DAL,TE,Inactive,IR,Knee - ACL + MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11557,PHI,QB,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11559,ATL,QB,Inactive,IR,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11564,NE,QB,Active,Out,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11577,PHI,RB,Active,Out,Oblique,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11584,TB,RB,Active,Out,Personal,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11589,ARI,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11592,CIN,TE,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11595,KC,TE,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11610,MIA,WR,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11623,LAR,WR,Inactive,IR,Back,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11626,CAR,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11629,BAL,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11636,PHI,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11638,SF,WR,Inactive,IR,Knee - PCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11646,CAR,WR,Active,Questionable,Quadriceps,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11647,LAC,RB,Active,Questionable,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11648,ARI,QB,Active,Out,Abdomen,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11650,WAS,WR,Inactive,IR,Neck,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11651,SF,RB,Inactive,PUP,Pectoral,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11716,ARI,TE,Active,PUP,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11895,NO,WR,Active,PUP,Groin,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,11994,TB,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12048,SEA,RB,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12113,GB,TE,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12171,HOU,RB,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12455,KC,RB,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12474,HOU,RB,Active,Questionable,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12480,NO,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12484,HOU,WR,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12487,LAR,TE,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12490,JAX,RB,Active,Questionable,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12500,JAX,QB,Active,Questionable,Hip,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12504,GB,RB,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12505,KC,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12508,NYG,QB,Inactive,IR,Knee - Meniscus,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12509,LAC,WR,Active,Out,Back,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12521,SEA,TE,Inactive,IR,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12529,NE,RB,Inactive,IR,Illness,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12534,CHI,RB,Active,Out,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12536,HOU,WR,Inactive,IR,Toe,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12539,NYJ,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12540,TEN,WR,Inactive,IR,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12544,JAX,RB,Active,Questionable,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12545,NO,QB,Active,Out,Shoulder - AC Joint,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12641,WAS,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12656,SEA,RB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12699,NYG,WR,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12700,MIN,TE,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12705,HOU,QB,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12735,DEN,TE,Inactive,IR,Lower Body,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,12765,BUF,TE,Active,Out,Thumb,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13047,SEA,RB,Active,Out,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13150,PHI,WR,Active,Out,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13173,KC,WR,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13277,NO,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13279,TEN,WR,Active,Out,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13286,SEA,RB,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13287,ARI,RB,Active,Questionable,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13307,HOU,TE,Active,Out,Concussion,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13315,LAR,RB,Inactive,IR,Hand,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13321,LAR,TE,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13342,KC,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13347,MIN,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13353,CAR,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13380,LAC,WR,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13392,KC,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13402,BUF,WR,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13407,IND,TE,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13412,DET,WR,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13417,SF,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13422,TEN,TE,Inactive,IR,Pectoral,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13429,MIA,TE,Inactive,IR,Calf,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13435,CLE,TE,Active,PUP,Personal,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13437,HOU,RB,Active,Out,Quadriceps,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13438,NYJ,RB,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13477,CIN,WR,Active,Questionable,Ribs,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13533,NO,WR,Active,Out,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13577,DEN,TE,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13597,LAR,QB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13726,DAL,WR,Active,Questionable,Collarbone,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13890,MIN,WR,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13964,NE,RB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,13968,WAS,K,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,1642,NYG,TE,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,1737,CHI,QB,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,2118,PIT,TE,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,2133,LAR,WR,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,2216,SF,WR,Active,Out,Achilles,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,2505,CAR,TE,Active,Doubtful,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,3048,NYG,TE,Active,Questionable,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,3702,NYG,WR,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4017,CLE,QB,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4033,LAC,TE,Active,Questionable,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4054,IND,TE,Inactive,IR,Groin,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4137,ARI,RB,Inactive,IR,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4219,WAS,RB,Inactive,IR,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4349,NYG,RB,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4451,ARI,WR,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4454,ARI,WR,Inactive,IR,Lower Leg,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4866,PHI,RB,Inactive,IR,Neck,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4881,BAL,QB,Inactive,IR,Thumb,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4950,SF,WR,Inactive,IR,Knee - Meniscus,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,4972,PIT,QB,Active,Out,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5008,BAL,TE,Inactive,IR,Achilles,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5121,NYG,WR,Inactive,IR,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5282,CHI,WR,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5288,TEN,TE,Inactive,Questionable,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5409,CIN,TE,Inactive,IR,Pectoral,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5854,SEA,QB,Inactive,IR,Elbow,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5859,NE,WR,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5872,SF,WR,Active,Out,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5892,HOU,RB,Inactive,IR,Foot,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5927,WAS,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5957,GB,TE,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,5973,MIN,TE,Active,IR,Biceps,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6011,ARI,QB,Inactive,IR,Elbow,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6012,PIT,RB,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6167,MIA,RB,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6451,CHI,TE,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6453,IND,WR,Inactive,IR,Abdomen,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6465,CHI,WR,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6540,GB,WR,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6588,DET,WR,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6677,KC,WR,Practice Squad,NA,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6699,NYG,WR,Inactive,IR,Achilles,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6798,MIA,WR,Active,Out,Groin,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6803,WAS,WR,Active,Questionable,Lower Body,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6826,CHI,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6904,PHI,QB,Inactive,IR,Calf,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6918,CHI,RB,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,6992,DET,RB,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7083,BAL,QB,Inactive,IR,Toe,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7090,NYG,WR,Active,Questionable,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7093,DEN,RB,Inactive,,,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7204,NE,RB,Active,Out,Wrist,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7531,CAR,TE,Inactive,IR,Wrist,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7547,DET,WR,Active,Questionable,Ribs,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7567,TB,RB,Inactive,IR,Shoulder,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7571,BAL,WR,Active,NA,Personal,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7583,DEN,QB,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7587,WAS,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7593,ATL,RB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7600,PIT,TE,Active,Questionable,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7610,LAC,QB,Inactive,IR,Groin,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7611,NE,RB,Active,Questionable,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7670,BUF,WR,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,7757,PIT,WR,Inactive,IR,Calf,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8107,CHI,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8110,DAL,TE,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8112,ATL,WR,Active,Out,Concussion,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8125,NYG,WR,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8126,TEN,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8135,WAS,WR,Active,Out,Quadriceps,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8142,IND,WR,Inactive,IR,Heel,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8145,NYJ,TE,Active,Questionable,Elbow,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8177,PHI,TE,Active,Out,Coach's Decision,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8188,KC,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8205,DET,RB,Active,Questionable,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8206,BAL,QB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8207,DAL,RB,Inactive,IR,Knee - ACL + MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8214,MIA,TE,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8227,ARI,TE,Inactive,IR,Hamstring,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8230,NO,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8423,CHI,RB,Inactive,IR,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8583,NO,TE,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8698,SF,TE,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8800,DAL,RB,Inactive,IR,Hip,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8849,NE,TE,Active,Out,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,8861,SEA,WR,Active,Questionable,Ribs,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9224,CIN,RB,Active,Questionable,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9226,MIA,RB,Inactive,IR,Knee - ACL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9481,GB,TE,Active,PUP,Undisclosed,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9482,LV,TE,Active,Questionable,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9484,GB,TE,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9486,PHI,WR,Inactive,IR,Ankle,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9493,LAR,WR,Inactive,IR,Knee - MCL,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9502,HOU,WR,Active,Out,Abdomen,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9508,TEN,RB,Inactive,IR,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9509,ATL,RB,Active,Out,Knee,,,sleeper_snapshot
+2026-12-25-fri,2026-12-25T22:06:31Z,2026,16,9753,SEA,RB,Active,Out,Concussion,,,sleeper_snapshot
