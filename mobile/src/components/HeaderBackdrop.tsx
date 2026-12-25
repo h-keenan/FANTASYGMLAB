@@ -25,6 +25,8 @@ export default function HeaderBackdrop() {
         <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
       ) : null}
       <LinearGradient colors={[solid, solid, clear]} locations={[0, 0.82, 1]} style={StyleSheet.absoluteFill} />
+      {/* Liquid Glass phase 1: static top-down sheen (no rim: the backdrop fades out by design). */}
+      <LinearGradient colors={[colors.glassSheen, 'rgba(255,255,255,0)']} locations={[0, 0.6]} style={StyleSheet.absoluteFill} />
     </View>
   );
 }

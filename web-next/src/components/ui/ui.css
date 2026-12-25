@@ -40,8 +40,8 @@
   -webkit-backdrop-filter: var(--sheet-glass-blur);
   border: 1px solid rgba(255, 255, 255, 0.14);
   border-bottom: 0;
-  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), var(--shadow-overlay);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  box-shadow: inset 0 1px 0 var(--glass-specular), var(--shadow-overlay);
   /* Spring from the bottom (the gentle preset, 300ms); the scrim fades 180ms below; the finger-follow and release velocity are useSheetDragDismiss. */
   animation: ui-sheet-rise var(--motion-slow) var(--spring-gentle) both;
 }
@@ -66,6 +66,7 @@
   font-size: var(--text-title-sm);
   font-weight: 800;
   line-height: 1.25;
+  letter-spacing: var(--letter-spacing-tight);
   color: var(--color-text-primary);
 }
 .ui-sheet-eyebrow {
@@ -906,12 +907,12 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
    two chromes match. Still inside the in-flow sticky .bottom-stack: the pill is margin inside the stack, never fixed. */
 .bottom-tab-bar {
   /* Frosted glass over the page background: translucent surface tint, strong blur, a lit top hairline, a soft shadow. */
-  background: var(--pill-glass-bg);
+  background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--pill-glass-bg);
   -webkit-backdrop-filter: var(--pill-glass-blur);
   backdrop-filter: var(--pill-glass-blur);
   border: var(--border-width-default) solid var(--glass-border, var(--color-border));
   border-radius: 999px;
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-shade), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
   margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
   padding: 5px;
 }
@@ -1001,12 +1002,12 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .action-pill {
     margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
     /* Same frosted glass as .bottom-tab-bar so the site shell and Fantasy Sim footers match. */
-    background: var(--pill-glass-bg);
+    background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--pill-glass-bg);
     -webkit-backdrop-filter: var(--pill-glass-blur);
     backdrop-filter: var(--pill-glass-blur);
     border: 1px solid var(--glass-border, var(--color-border));
     border-radius: 28px;
-    box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 10%, transparent), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
+    box-shadow: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-shade), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
   }
   .action-pill button:not(.tap-link), .action-pill a { border-radius: 999px; }
   /* The orb sits in the pill: its badge hugs the orb's corner so nothing pokes past the pill edge. */

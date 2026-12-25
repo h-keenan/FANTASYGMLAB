@@ -578,10 +578,14 @@ export const rhythm = {
 /** One open height for every bottom sheet (PQV, percentile explorer, share previews, the sim's sheets): never up under the header, steady while content loads. */
 export const sheetHeight = { min: '56%', max: '80%' } as const;
 
+/** Title tracking on glass (-0.015em at the 20pt section-title size; web `--letter-spacing-tight` is -0.02em). */
+export const tracking = { tight: -0.3 };
+
 export const radii = {
   sm: 10,
   md: 14,
   lg: 20,
+  sheet: 28, // top corners of a bottom sheet (web --radius-sheet)
   pill: 999,
   tile: 20,
   input: 14,

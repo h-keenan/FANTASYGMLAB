@@ -4,12 +4,13 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
+import GlassEdges from './GlassEdges';
 import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS } from '../lib/motion';
 import { useOverlay } from '../lib/useOverlay';
 import { useReducedMotion } from '../lib/useMotion';
-import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
+import { radii, scrim, spacing, tracking, type ThemeColors, FS } from '../theme';
 import { SheetHeader } from './SheetChrome';
 import Icon from './Icon';
 
@@ -113,6 +114,7 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
           enterFromBottom
           exiting={leaving}
         >
+          <GlassEdges radius={radii.sheet} />
           {shown.backTitle ? (
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`Back to ${shown.backTitle}`} style={styles.back} hitSlop={8} testID="overlay-back">
               <AppText style={styles.backText}><Icon name="chevron-left" size="sm" color={colors.accent} /> Back to {shown.backTitle}</AppText>
@@ -144,8 +146,8 @@ function createStyles(colors: ThemeColors) {
     avoid: { flex: 1, justifyContent: 'flex-end' },
     sheet: {
       backgroundColor: colors.surface,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
+      borderTopLeftRadius: radii.sheet,
+      borderTopRightRadius: radii.sheet,
       borderWidth: 1,
       borderBottomWidth: 0,
       borderColor: colors.glassBorder,
@@ -155,7 +157,7 @@ function createStyles(colors: ThemeColors) {
     back: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xs, minHeight: 44, justifyContent: 'center' },
     backText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     headerText: { flex: 1, minWidth: 0 },
-    title: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    title: { fontSize: FS.title, fontWeight: '800', letterSpacing: tracking.tight, color: colors.textPrimary },
     description: { fontSize: FS.label, color: colors.textTertiary, marginTop: 2 },
     srOnly: { position: 'absolute', width: 1, height: 1, opacity: 0 },
     close: {

@@ -5,6 +5,8 @@ import type { HapticIntent } from '../lib/hapticCore';
 import { buttonHaptic } from '../lib/pressHaptics';
 
 import AppText from './AppText';
+import GlassEdges from './GlassEdges';
+import { LinearGradient } from 'expo-linear-gradient';
 import PremiumGlow from './PremiumGlow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { disabledOpacity, radii, spacing, type ThemeColors, FS } from '../theme';
@@ -80,6 +82,8 @@ export default function Button({
             : variantLook === 'dangerOutline'
               ? colors.danger
               : colors.accent;
+  // Liquid Glass phase 1: live primary (gradient + specular), secondary (glass fill + specular) and danger (specular only).
+  const glassy = !showDisabled && (variantLook === 'primary' || variantLook === 'danger' || variantLook === 'secondary');
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
   const button = (
     <PressableScale
@@ -98,6 +102,12 @@ export default function Button({
       haptic={buttonHaptic(variantLook, haptic)}
       disabled={disabled || loading}
     >
+      {glassy ? (
+        <>
+          {variantLook === 'primary' ? <LinearGradient pointerEvents="none" colors={[...colors.btnPrimaryGradient]} style={styles.fill} /> : null}
+          <GlassEdges radius={radii.md} specular={variantLook === 'primary' ? colors.btnSpecularPrimary : colors.btnSpecularSecondary} />
+        </>
+      ) : null}
       {loading ? (
         <ActivityIndicator color={inkColor} />
       ) : (
@@ -133,10 +143,12 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
       paddingHorizontal: spacing.lg,
       alignItems: 'center',
       justifyContent: 'center',
+      overflow: 'hidden',
     },
+    fill: { ...StyleSheet.absoluteFillObject },
     baseSm: { minHeight: 44, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
     primary: { backgroundColor: colors.accentStrong },
-    secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.borderStrong },
+    secondary: { backgroundColor: colors.glassInput, borderWidth: 1, borderColor: colors.borderStrong },
     ghost: { backgroundColor: 'transparent' },
     premium: { backgroundColor: colors.premiumFill },
     premiumOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.premium },
@@ -147,7 +159,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     primaryDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
     premiumDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
     dangerDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
-    secondaryDisabled: {},
+    secondaryDisabled: { backgroundColor: 'transparent' },
     ghostDisabled: {},
     premiumOutlineDisabled: { borderColor: colors.borderStrong },
     dangerOutlineDisabled: { borderColor: colors.borderStrong },

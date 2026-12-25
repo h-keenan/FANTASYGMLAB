@@ -11,6 +11,7 @@ import ToneBadge from './ToneBadge';
 import { isSelectionAction, normalizePillContext, pillActiveIndex, tabShowsPro, pillPrimaryCompact, pillScrollTarget, pillTabText, type PillContext } from '../lib/bottomNav';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
+import GlassEdges from './GlassEdges';
 import { radii, type ThemeColors, FS } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
@@ -64,6 +65,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   const compactChip = context ? pillPrimaryCompact(context, layerW - 8) : false;
   return (
     <View style={[bare ? styles.bare : styles.pill, styles.line, style]} testID={testID}>
+      {bare ? null : <GlassEdges radius={28} sheen shade />}
       {orb}
       <View style={styles.cells}>
       {context ? (
