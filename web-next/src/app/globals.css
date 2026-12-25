@@ -681,7 +681,7 @@ body {
     --glass-bg:
       linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
       linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
-    --glass-border: rgba(255, 255, 255, 0.8);
+    --glass-border: rgba(255, 255, 255, 0.45);
     --glass-shadow:
       inset 0 1px 0 #fff,
       0 0 0 1px rgba(10, 30, 45, 0.1),
@@ -712,7 +712,7 @@ body {
   --glass-bg:
     linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
     linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
-  --glass-border: rgba(255, 255, 255, 0.8);
+  --glass-border: rgba(255, 255, 255, 0.45);
   --glass-shadow:
     inset 0 1px 0 #fff,
     0 0 0 1px rgba(10, 30, 45, 0.1),

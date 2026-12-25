@@ -12,7 +12,7 @@ describe("light mode keeps the Liquid Glass look (same animated background and b
 
   it("light aurora, glass fill and primary gradient are the approved values in both the media query and the manual override", () => {
     expect(css.match(/rgba\(0, 170, 205, 0\.3\), transparent 70%\), radial-gradient\(46% 52% at 74% 22%, rgba\(110, 100, 240, 0\.3\)/g)).toHaveLength(2);
-    expect(css.match(/--glass-border: rgba\(255, 255, 255, 0\.8\);/g)).toHaveLength(2);
+    expect(css.match(/--glass-border: rgba\(255, 255, 255, 0\.45\);/g)).toHaveLength(2);
     expect(css.match(/rgba\(255, 255, 255, 0\.78\), rgba\(236, 246, 252, 0\.74\)/g)).toHaveLength(2);
     expect(css).not.toContain("--btn-primary-gradient: linear-gradient(180deg, #00505f, #00505f)");
   });

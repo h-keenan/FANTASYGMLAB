@@ -71,7 +71,7 @@ export const lightGlass: GlassTokens = {
   // per-card blur, so the fill is denser (0.80) than web's 0.74-0.78; AA over the brightest light aurora is asserted in glass.test.ts.
   glass: 'rgba(255,255,255,0.80)',
   glassInset: 'rgba(10,30,45,0.05)',
-  glassBorder: 'rgba(255,255,255,0.8)',
+  glassBorder: 'rgba(255,255,255,0.45)',
   glassInput: 'rgba(255,255,255,0.7)',
   glassInputBorder: 'rgba(10,30,45,0.38)',
   glassHighlight: 'rgba(255,255,255,0.55)',
