@@ -168,7 +168,7 @@ function createStyles(colors: ThemeColors) {
     points: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     pointsLabel: { fontSize: FS.bodySm, color: colors.textSecondary },
     vs: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, marginTop: spacing.xl },
-    track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glassBorder, overflow: 'hidden' },
+    track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.glassDivider, overflow: 'hidden' },
     fill: { height: 8, borderRadius: radii.pill, backgroundColor: colors.accent },
     section: { gap: spacing.sm },
     link: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent },

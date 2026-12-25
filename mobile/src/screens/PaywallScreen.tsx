@@ -722,7 +722,7 @@ function createStyles(colors: ThemeColors) {
     paddingTop: spacing.md,
     backgroundColor: colors.glass,
     borderTopWidth: StyleSheet.hairlineWidth * 1.5,
-    borderTopColor: colors.glassBorder,
+    borderTopColor: colors.glassDivider,
   },
   stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },

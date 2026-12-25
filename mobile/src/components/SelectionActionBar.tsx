@@ -38,7 +38,7 @@ function createStyles(colors: ThemeColors) {
     bar: {
       backgroundColor: colors.glass,
       borderTopWidth: StyleSheet.hairlineWidth * 1.5,
-      borderTopColor: colors.glassBorder,
+      borderTopColor: colors.glassDivider,
       paddingHorizontal: spacing.lg,
       paddingTop: spacing.sm,
     },

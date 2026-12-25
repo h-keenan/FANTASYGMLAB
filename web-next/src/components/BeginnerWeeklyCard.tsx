@@ -53,7 +53,7 @@ export function BeginnerWeeklyCard({ items, leagueId, leagueName }: { items: rea
                 {item.player ? (
                   <PlayerAvatarSlot player={item.player} tier="row" nonInteractive="the row is the link" />
                 ) : (
-                  <span aria-hidden="true" className="flex items-center justify-center font-extrabold" style={{ width: 36, height: 36, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", border: "1px solid var(--glass-border)" }}>
+                  <span aria-hidden="true" className="flex items-center justify-center font-extrabold" style={{ width: 36, height: 36, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", border: "1px solid var(--glass-nested-border)" }}>
                     vs
                   </span>
                 )}

@@ -217,7 +217,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
         paddingBottom: "max(var(--space-md), env(safe-area-inset-bottom))",
         background: "var(--glass-bg)",
         backdropFilter: "blur(28px) saturate(180%)",
-        borderTop: "1px solid var(--glass-border)",
+        borderTop: "1px solid var(--glass-divider)",
       }}
     >
       {warning ? <p className="text-label" role="status" style={{ color: "var(--color-warning)" }}>{warning}</p> : null}

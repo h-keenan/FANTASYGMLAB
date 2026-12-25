@@ -191,7 +191,7 @@ function createStyles(colors: ThemeColors) {
     help: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     toggleGroup: { borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, paddingHorizontal: spacing.md, backgroundColor: colors.accentMuted },
     toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
-    toggleDivider: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
+    toggleDivider: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     stepper: { flexDirection: 'row', gap: spacing.sm },
     step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder },
     stepOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
@@ -211,7 +211,7 @@ function createStyles(colors: ThemeColors) {
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     chip: { paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
     chipText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint },
-    bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
+    bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     warning: { fontSize: FS.label, color: colors.warning },
   });

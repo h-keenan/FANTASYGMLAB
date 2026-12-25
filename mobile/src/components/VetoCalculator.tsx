@@ -101,7 +101,7 @@ function SideCard({ side, hurt, otherName, styles, leagueId }: { side: VetoSide;
   const standing = vetoStandingLine(side);
   const worst = vetoWorstPositionLine(side);
   return (
-    <AccentCard accent={hurt ? colors.warning : colors.glassBorder}>
+    <AccentCard accent={hurt ? colors.warning : colors.glassDivider}>
       <View style={styles.cardHead}>
         <View style={styles.flex}>
           <TeamNameLink leagueId={leagueId} rosterId={side.roster_id} name={side.team_name} textStyle={styles.teamName} />
@@ -173,7 +173,7 @@ function VetoResult({ result, styles, leagueId }: { result: VetoCheckResponse; s
         />
       ))}
       {result.reasons?.length ? (
-        <AccentCard accent={colors.glassBorder}>
+        <AccentCard accent={colors.glassDivider}>
           <SectionHeading title="Why" />
           {result.reasons.map((reason) => (
             <AppText key={reason} style={styles.bullet}>
@@ -511,7 +511,7 @@ export default function VetoCalculator({ leagueId, lens }: { leagueId: string; l
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    section: { marginTop: spacing.xl, marginBottom: spacing.xl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder, gap: spacing.md },
+    section: { marginTop: spacing.xl, marginBottom: spacing.xl, paddingTop: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassDivider, gap: spacing.md },
     stack: { gap: spacing.md },
     flex: { flex: 1 },
     spinner: { padding: spacing.xl },
@@ -519,7 +519,7 @@ function createStyles(colors: ThemeColors) {
     badgeEnd: { flex: 1, alignItems: 'flex-end' },
     scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
     meter: { height: 8, justifyContent: 'center' },
-    meterTrack: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: colors.glassBorder },
+    meterTrack: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: colors.glassDivider },
     meterFill: { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 4 },
     meterTick: { position: 'absolute', top: -2, bottom: -2, width: 2, backgroundColor: colors.textTertiary, opacity: 0.6 },
     sendBox: { gap: spacing.xs, padding: spacing.md, borderRadius: 12, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass },

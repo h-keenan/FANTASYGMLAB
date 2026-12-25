@@ -251,7 +251,7 @@ function OfferCard({ item, busy, canTrade, roomSpots, resolved, onRespond, onCou
     <FadeInView>
       <PresenceSwap swapKey={resolved ?? 'open'}>
       {resolved ? (
-        <AccentCard accent={resolved === 'accepted' ? colors.success : colors.glassBorder} compact>
+        <AccentCard accent={resolved === 'accepted' ? colors.success : colors.glassDivider} compact>
           <TradeResolvedRow kind={resolved} label={resolved === 'accepted' ? `Trade completed with ${item.from.name}` : `Declined ${item.from.name}'s offer`} />
         </AccentCard>
       ) : (

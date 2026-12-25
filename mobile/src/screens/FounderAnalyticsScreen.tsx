@@ -257,7 +257,7 @@ function createStyles(colors: ThemeColors) {
       paddingHorizontal: spacing.md,
       paddingVertical: spacing.sm,
     },
-    rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassBorder },
+    rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.glassDivider },
     rowLabel: { flexShrink: 1, fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
     rowValue: { flexShrink: 1, fontSize: FS.label, color: colors.textTertiary, textAlign: 'right' },
   });

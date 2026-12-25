@@ -188,6 +188,7 @@ test('liquid glass phase 1 tokens match web in dark and light', async () => {
   for (const [mode, block, g] of [['dark', darkGlassCss, darkGlass], ['light', lightGlassCss, lightGlass]] as const) {
     assert.equal(norm(g.glassSpecular), cssVar(block, 'glass-specular'), `${mode} specular`);
     assert.equal(norm(g.glassShade), cssVar(block, 'glass-shade'), `${mode} shade`);
+    assert.equal(norm(g.glassDivider), cssVar(block, 'glass-divider'), `${mode} divider`);
     assert.equal(norm(g.glassSheen), cssVar(block, 'glass-sheen'), `${mode} sheen`);
     assert.equal(norm(g.btnSpecularPrimary), cssVar(block, 'btn-specular-primary'), `${mode} btn primary specular`);
     assert.equal(norm(g.btnSpecularSecondary), cssVar(block, 'btn-specular-secondary'), `${mode} btn secondary specular`);
