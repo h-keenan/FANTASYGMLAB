@@ -462,7 +462,7 @@ export default function TodayOverview({
   const alsoGroup =
     also.length > 0 ? (
       <View style={styles.also} testID="today-also">
-        <SectionHeading title="Also today" />
+        <SectionHeading title="Also today" sentenceCase />
         <View style={styles.alsoSurface}>
           {also.map((row, i) => {
             const r = byKey.get(row.key) as OverviewRow;

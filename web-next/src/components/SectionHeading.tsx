@@ -24,6 +24,7 @@ export function SectionHeading({
   className = "flex flex-col gap-1",
   action,
   help,
+  sentenceCase = false,
 }: {
   children: ReactNode;
   /** Small accent label above the title (e.g. "Head-to-Head"). */
@@ -37,10 +38,16 @@ export function SectionHeading({
   action?: ReactNode;
   /** Inline help (<InfoMark label=...>) placed directly after the title it explains, never at the far edge. */
   help?: ReactNode;
+  /** Sentence-case, accent-colored label ("Also today") instead of the uppercase title. */
+  sentenceCase?: boolean;
 }) {
   const font = "var(--type-app-section-title)";
   const title = (
-    <h2 id={id} className="uppercase" style={{ font, letterSpacing: "0.02em" }}>
+    <h2
+      id={id}
+      className={sentenceCase ? undefined : "uppercase"}
+      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: "0.02em" }}
+    >
       {children}
     </h2>
   );

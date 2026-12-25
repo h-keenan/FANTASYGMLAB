@@ -47,6 +47,26 @@ test('muted and secondary text stay AA on dark glass over the brightest ambient 
   }
 });
 
+test('muted and secondary text stay AA on light glass over the brightest light aurora (cyan + indigo overlap on the page wash)', () => {
+  // Light AppBackground peaks: cyan (0,170,205) 0.30 and indigo (110,100,240) 0.30, overlapping at the top, over #d9e3ea.
+  const base = [0xd9, 0xe3, 0xea];
+  const over = (rgb: number[], a: number, under: number[]) => rgb.map((c, i) => c * a + under[i] * (1 - a));
+  const peak = over([110, 100, 240], 0.3, over([0, 170, 205], 0.3, base)).map(Math.round);
+  const hex = '#' + peak.map((c) => c.toString(16).padStart(2, '0')).join('');
+  for (const bg of [hex, '#9fd3e0', '#b9b6ee']) {
+    const fill = compositeOver(lightGlass.glass, bg);
+    assert.ok(contrastRatio([0x3b, 0x4a, 0x56], fill) >= 4.5, `light secondary on aurora ${bg}`);
+    assert.ok(contrastRatio([0x57, 0x64, 0x6f], fill) >= 4.5, `light muted on aurora ${bg}`);
+    assert.ok(contrastRatio([0x10, 0x18, 0x20], fill) >= 7, `light primary on aurora ${bg}`);
+  }
+});
+
+test('primary button gradient and ink are the same dark-ink cyan in light and dark', () => {
+  assert.deepEqual(lightGlass.btnPrimaryGradient, darkGlass.btnPrimaryGradient);
+  assert.equal(lightGlass.btnPrimaryInk, darkGlass.btnPrimaryInk);
+  assert.ok(contrastRatio([0x0b, 0x12, 0x20], [0x22, 0xd3, 0xee]) >= 7);
+});
+
 test('glow tokens exist in both themes', () => {
   for (const tokens of [darkGlass, lightGlass]) {
     assert.ok(parseRgba(tokens.glassGlowBorder).a >= 0.4);

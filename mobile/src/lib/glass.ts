@@ -39,8 +39,10 @@ export interface GlassTokens {
   btnSpecularPrimary: string;
   /** Secondary button top highlight. Web `--btn-specular-secondary`. */
   btnSpecularSecondary: string;
-  /** Primary button fill, top to bottom (same cyan family). Web `--btn-primary-gradient`. Light mode stays solid. */
+  /** Primary button fill, top to bottom (same cyan family). Web `--btn-primary-gradient`. Same in light. */
   btnPrimaryGradient: readonly [string, string, string];
+  /** Ink on the primary button: dark in dark AND light (web `--btn-primary-ink`). */
+  btnPrimaryInk: string;
 }
 
 export const darkGlass: GlassTokens = {
@@ -61,25 +63,28 @@ export const darkGlass: GlassTokens = {
   btnSpecularPrimary: 'rgba(255,255,255,0.65)',
   btnSpecularSecondary: 'rgba(255,255,255,0.28)',
   btnPrimaryGradient: ['#7ceefc', '#22d3ee', '#1bb8d2'],
+  btnPrimaryInk: '#0b1220',
 };
 
 export const lightGlass: GlassTokens = {
-  glass: 'rgba(255,255,255,0.85)',
+  // 2026-12-25 light = same Liquid Glass look as dark (coridian_): tinted white glass over the visible aurora. Native has no
+  // per-card blur, so the fill is denser (0.80) than web's 0.74-0.78; AA over the brightest light aurora is asserted in glass.test.ts.
+  glass: 'rgba(255,255,255,0.80)',
   glassInset: 'rgba(10,30,45,0.05)',
-  glassBorder: 'rgba(10,30,45,0.3)',
+  glassBorder: 'rgba(255,255,255,0.45)',
   glassInput: 'rgba(255,255,255,0.7)',
   glassInputBorder: 'rgba(10,30,45,0.38)',
-  glassHighlight: 'rgba(255,255,255,0.7)',
+  glassHighlight: 'rgba(255,255,255,0.55)',
   glassGlowBorder: 'rgba(0,118,140,0.55)',
   glassGlowShadow: '#00768c',
   sheetBacking: '#f8fbfd',
   glassSpecular: 'rgba(255,255,255,0.9)',
   glassShade: 'rgba(10,30,45,0.12)',
   glassSheen: 'rgba(255,255,255,0.6)',
-  btnSpecularPrimary: 'rgba(255,255,255,0.35)',
+  btnSpecularPrimary: 'rgba(255,255,255,0.65)',
   btnSpecularSecondary: 'rgba(255,255,255,0.9)',
-  // Light mode keeps the solid deep-cyan fill (white ink needs it); the three stops are equal.
-  btnPrimaryGradient: ['#00505f', '#00505f', '#00505f'],
+  btnPrimaryGradient: ['#7ceefc', '#22d3ee', '#1bb8d2'],
+  btnPrimaryInk: '#0b1220',
 };
 
 export function parseRgba(value: string): { r: number; g: number; b: number; a: number } {

@@ -56,12 +56,15 @@ function linePath(periodPx: number, width: number, height: number): string {
 
 const CYAN = '#22d3ee';
 const INDIGO = '#8b93ff';
+// Light-mode aurora hues mirror web (rgba(0,170,205) / rgba(110,100,240)).
+const CYAN_LIGHT = '#00aacd';
+const INDIGO_LIGHT = '#6e64f0';
 const AURORA = [
-  { id: 'auroraTopA', color: CYAN, cx: 0.28, cy: 0.12, rx: 0.62, ry: 0.28, dark: 0.3, light: 0.12 },
-  { id: 'auroraTopB', color: INDIGO, cx: 0.78, cy: 0.1, rx: 0.6, ry: 0.26, dark: 0.3, light: 0.12 },
-  { id: 'auroraMid', color: INDIGO, cx: 0.2, cy: 0.52, rx: 0.5, ry: 0.14, dark: 0.16, light: 0 },
-  { id: 'auroraLowA', color: CYAN, cx: 0.72, cy: 0.92, rx: 0.62, ry: 0.22, dark: 0.22, light: 0.08 },
-  { id: 'auroraLowB', color: INDIGO, cx: 0.2, cy: 0.96, rx: 0.5, ry: 0.2, dark: 0.22, light: 0.08 },
+  { id: 'auroraTopA', color: CYAN, cx: 0.28, cy: 0.12, rx: 0.62, ry: 0.28, dark: 0.3, light: 0.3 },
+  { id: 'auroraTopB', color: INDIGO, cx: 0.78, cy: 0.1, rx: 0.6, ry: 0.26, dark: 0.3, light: 0.3 },
+  { id: 'auroraMid', color: INDIGO, cx: 0.2, cy: 0.52, rx: 0.5, ry: 0.14, dark: 0.16, light: 0.16 },
+  { id: 'auroraLowA', color: CYAN, cx: 0.72, cy: 0.92, rx: 0.62, ry: 0.22, dark: 0.22, light: 0.24 },
+  { id: 'auroraLowB', color: INDIGO, cx: 0.2, cy: 0.96, rx: 0.5, ry: 0.2, dark: 0.22, light: 0.24 },
 ] as const;
 
 export default function AppBackground() {
@@ -101,12 +104,14 @@ export default function AppBackground() {
   }));
 
   const wash = isDark ? gradients.hero : lightGradients.headerWash;
-  const ink = isDark ? '255,255,255' : '16,24,32';
-  const majorOpacity = isDark ? 0.1 : 0.07;
-  const minorOpacity = isDark ? 0.035 : 0.025;
-  const fieldOpacity = (isDark ? 0.4 : 0.5) * glow;
-  const peak = (isDark ? 0.1 : 0.08) * glow;
-  const edge = (isDark ? 0.05 : 0.04) * glow;
+  // Light mirrors web: field lines in blue-grey ink (16,40,70), sweep a white sheen (same speeds and motion as dark).
+  const ink = isDark ? '255,255,255' : '16,40,70';
+  const sweepInk = '255,255,255';
+  const majorOpacity = isDark ? 0.1 : 0.1;
+  const minorOpacity = isDark ? 0.035 : 0.04;
+  const fieldOpacity = (isDark ? 0.4 : 0.7) * glow;
+  const peak = (isDark ? 0.1 : 0.45) * glow;
+  const edge = (isDark ? 0.05 : 0.18) * glow;
 
   const majorD = useMemo(() => linePath(MAJOR_PERIOD, width, height), [width, height]);
   const minorD = useMemo(() => linePath(MINOR_PERIOD, width, height), [width, height]);
@@ -133,8 +138,8 @@ export default function AppBackground() {
           <React.Fragment key={a.id}>
             <Defs>
               <RadialGradient id={a.id} cx="0.5" cy="0.5" r="0.5">
-                <Stop offset="0" stopColor={a.color} stopOpacity={isDark ? a.dark * glow : a.light} />
-                <Stop offset="1" stopColor={a.color} stopOpacity={0} />
+                <Stop offset="0" stopColor={isDark ? a.color : a.color === CYAN ? CYAN_LIGHT : INDIGO_LIGHT} stopOpacity={isDark ? a.dark * glow : a.light} />
+                <Stop offset="1" stopColor={isDark ? a.color : a.color === CYAN ? CYAN_LIGHT : INDIGO_LIGHT} stopOpacity={0} />
               </RadialGradient>
             </Defs>
             <Ellipse cx={a.cx * width} cy={a.cy * height} rx={a.rx * width} ry={a.ry * height} fill={`url(#${a.id})`} />
@@ -158,11 +163,11 @@ export default function AppBackground() {
           start={{ x: 0, y: 0 }}
           end={{ x: 1, y: 0 }}
           colors={[
-            `rgba(${ink},0)`,
-            `rgba(${ink},${edge})`,
-            `rgba(${ink},${peak})`,
-            `rgba(${ink},${edge})`,
-            `rgba(${ink},0)`,
+            `rgba(${sweepInk},0)`,
+            `rgba(${sweepInk},${edge})`,
+            `rgba(${sweepInk},${peak})`,
+            `rgba(${sweepInk},${edge})`,
+            `rgba(${sweepInk},0)`,
           ]}
           locations={[0, 0.45, 0.5, 0.55, 1]}
         />

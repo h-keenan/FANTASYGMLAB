@@ -56,6 +56,7 @@ export function CompactModule({
   loading = false,
   summaryWhenCollapsed = false,
   wrapSummary = false,
+  wrapTitle = false,
 }: {
   /** Stable key for remembering the open state, e.g. "draft.clock". */
   id: string;
@@ -92,6 +93,8 @@ export function CompactModule({
   summaryWhenCollapsed?: boolean;
   /** Wrap the summary line instead of truncating it (the parts name teams or players). */
   wrapSummary?: boolean;
+  /** Let the title wrap instead of truncating. */
+  wrapTitle?: boolean;
 }) {
   const key = simOpenKey(id);
   const bodyId = useId();
@@ -161,6 +164,7 @@ export function CompactModule({
             open={open && expandIn === "inline"}
             showChevron={hasBody}
             wrapSummary={wrapSummary}
+            wrapTitle={wrapTitle}
             summary={
               shown.length > 0
                 ? shown.map((part, i) => (

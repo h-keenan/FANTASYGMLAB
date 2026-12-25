@@ -13,7 +13,7 @@ describe("shared UI modules", () => {
   it("Button primary uses dark ink on the accent, never white", () => {
     render(<Button>Analyze</Button>);
     const style = screen.getByRole("button", { name: "Analyze" }).style;
-    expect(style.color).toBe("var(--color-on-accent)");
+    expect(style.color).toBe("var(--btn-primary-ink)");
     expect(style.background).toBe("var(--color-accent-strong)");
   });
 

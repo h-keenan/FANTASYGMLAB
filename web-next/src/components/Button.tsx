@@ -31,7 +31,8 @@ function palette(variant: ButtonVariant, disabled: boolean, outline: boolean, ac
       return {
         // Disabled = the shared glass-input tint (not an opaque near-black slab), edged by the hairline below.
         background: disabled ? "var(--glass-input-bg)" : "var(--color-accent-strong)",
-        color: disabled ? muted : "var(--color-on-accent)",
+        // Same cyan gradient (.btn-primary-glass) and dark ink in dark and light.
+        color: disabled ? muted : "var(--btn-primary-ink)",
       };
     case "premium":
       if (outline) return outlined("var(--color-premium)", disabled);

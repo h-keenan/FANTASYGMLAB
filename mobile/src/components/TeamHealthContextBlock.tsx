@@ -41,7 +41,7 @@ export default function TeamHealthContextBlock({
     <View style={[styles.healthBlock, !last && styles.groupDivider]}>
       <View style={styles.cardHeaderRow}>
         <Ionicons name="pulse-outline" size={15} color={colors.danger} style={styles.cardIcon} />
-        <AppText style={[styles.cardLabel, { color: colors.danger }]} numberOfLines={1}>
+        <AppText style={[styles.cardLabel, { color: colors.danger }]}>
           {teamHealthTitle(snapshot).toUpperCase()}
         </AppText>
       </View>
@@ -78,7 +78,7 @@ function createStyles(colors: ThemeColors) {
     healthBlock: { paddingVertical: spacing.md, gap: spacing.sm },
     cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     cardIcon: { marginRight: spacing.xs },
-    cardLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    cardLabel: { flexShrink: 1, fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
     healthSummary: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     detailListGroup: { gap: spacing.sm },
     detailListLabel: {

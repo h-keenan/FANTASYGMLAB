@@ -25,6 +25,7 @@ export default function SectionHeading({
   right,
   info,
   topGap = 0,
+  sentenceCase = false,
 }: {
   title: string;
   icon?: IconName;
@@ -35,6 +36,8 @@ export default function SectionHeading({
   /** The module's one InfoMark ("?"), rendered inline directly after the title. */
   info?: React.ReactNode;
   topGap?: number;
+  /** Sentence-case, accent-colored label ("Also today") instead of the uppercase title. */
+  sentenceCase?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -42,7 +45,7 @@ export default function SectionHeading({
     <View style={[styles.wrap, { marginTop: topGap }]}>
       <View style={styles.row}>
         {icon ? <Ionicons name={icon} size={16} color={iconColor ?? colors.accent} style={styles.icon} /> : null}
-        <AppText style={styles.title} numberOfLines={1} accessibilityRole="header">
+        <AppText style={[styles.title, sentenceCase && styles.titleSentence]} numberOfLines={1} accessibilityRole="header">
           {title}
         </AppText>
         {info}
@@ -68,6 +71,7 @@ function createStyles(colors: ThemeColors) {
       textTransform: 'uppercase',
       letterSpacing: 0.35,
     },
+    titleSentence: { textTransform: 'none', letterSpacing: 0, color: colors.accent },
     right: { marginLeft: 'auto' },
     caption: { fontSize: FS.label, color: colors.textTertiary },
   });
