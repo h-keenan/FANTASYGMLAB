@@ -1794,3 +1794,4 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-24T22:39:14Z,2026,16,9753,SEA,RB,Active,Out,Concussion,,,sleeper_live
 2026-12-25T02:57:06Z,2026,16,8177,PHI,TE,Active,Out,Coach's Decision,,,sleeper_live
 2026-12-25T02:57:06Z,2026,16,9502,HOU,WR,Active,Out,Abdomen,,,sleeper_live
+2026-12-25T10:12:12Z,2026,16,12474,HOU,RB,Active,Questionable,Ankle,,,sleeper_live
