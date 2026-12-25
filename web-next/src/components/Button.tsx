@@ -31,7 +31,6 @@ function palette(variant: ButtonVariant, disabled: boolean, outline: boolean, ac
       return {
         // Disabled = the shared glass-input tint (not an opaque near-black slab), edged by the hairline below.
         background: disabled ? "var(--glass-input-bg)" : "var(--color-accent-strong)",
-        backgroundImage: disabled ? undefined : "var(--btn-primary-gradient)",
         color: disabled ? muted : "var(--color-on-accent)",
       };
     case "premium":
@@ -66,7 +65,7 @@ function buttonLook(
   style?: CSSProperties,
 ) {
   return {
-    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" && !outline ? "premium-glow" : ""} ${className}`.trim(),
+    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" && !outline ? "premium-glow" : ""} ${variant === "primary" && !disabled ? "btn-primary-glass" : ""} ${className}`.trim(),
     style: {
       ...palette(variant, disabled, outline, accent),
       fontWeight: "var(--font-weight-button)",

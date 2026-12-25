@@ -739,6 +739,7 @@ body {
   box-shadow: var(--glass-glow-shadow), inset 0 -1px 0 var(--glass-shade);
 }
 /* A row/chip nested inside glass: lighter tint + catch-light, NO backdrop-filter of its own (one blur per stack). */
+.btn-primary-glass { background-image: var(--btn-primary-gradient); }
 .glass-nested {
   background: var(--glass-nested-bg);
   border: 1px solid var(--glass-nested-border);
