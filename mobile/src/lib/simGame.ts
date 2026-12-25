@@ -273,6 +273,7 @@ export interface SimGameSettings {
   superflex?: boolean;
   /** Flex eligibility; omitted on every save made with the standard RB/WR/TE flex. */
   flex_type?: SimFlexType;
+  wr_slots?: SimWrSlots;
   /** 1 = kickers and defenses can be traded; older saves omit it and never could. */
   kd_v?: number;
   /** 1 = a kicker / defense trades like any position (valued by the upgrade, the worse one cut, blockable); older saves omit it. */
@@ -491,6 +492,7 @@ export interface SimGameOptionsResponse extends SimGameEnvelope {
     te_premium?: { values: number[]; default: number };
     superflex?: { default: boolean };
     flex_type?: { values: SimFlexType[]; default: SimFlexType; slots?: Record<SimFlexType, SimSlot> };
+    wr_slots?: { values: SimWrSlots[]; default: SimWrSlots };
     include_k?: { default: boolean };
     include_def?: { default: boolean };
     bench?: { min: number; max: number; default: number };
@@ -556,6 +558,7 @@ export interface SimGameCreateBody {
   te_premium?: number;
   superflex?: boolean;
   flex_type?: SimFlexType;
+  wr_slots?: SimWrSlots;
   include_k?: boolean;
   include_def?: boolean;
   bench?: number;
@@ -2475,6 +2478,7 @@ export const SIM_SETUP_FALLBACK = {
   te_premium: 0,
   superflex: false,
   flex_type: "flex" as SimFlexType,
+  wr_slots: 2 as SimWrSlots,
   include_k: true,
   include_def: false,
   tiebreaker: "points_for" as SimTiebreaker,
@@ -2500,6 +2504,8 @@ export interface SimSetupState {
   superflex: boolean;
   /** Flex eligibility: "flex" = RB/WR/TE (default), "rb_wr" = RB/WR only. */
   flexType: SimFlexType;
+  /** Starting WR slots: 2 (default) or 3. */
+  wrSlots: SimWrSlots;
   includeK: boolean;
   includeDef: boolean;
   tiebreaker: SimTiebreaker;
@@ -2537,6 +2543,10 @@ export const SIM_NAME_CUSTOM = "__custom__";
 export const SIM_TEAM_NAME_MAX = 40;
 
 /** Every field at its quick-start default (from the API's options when loaded). */
+/** How many wide receivers start: 2 (default) or 3 (server: wr_slots). */
+export type SimWrSlots = 2 | 3;
+export const SIM_WR_SLOTS_LABELS: Record<SimWrSlots, string> = { 2: "2 WR", 3: "3 WR" };
+
 export function simSetupDefaults(options: SimGameOptionsResponse | null | undefined): SimSetupState {
   const o = options?.options;
   return {
@@ -2548,6 +2558,7 @@ export function simSetupDefaults(options: SimGameOptionsResponse | null | undefi
     tePremium: o?.te_premium?.default ?? SIM_SETUP_FALLBACK.te_premium,
     superflex: o?.superflex?.default ?? SIM_SETUP_FALLBACK.superflex,
     flexType: o?.flex_type?.default ?? SIM_SETUP_FALLBACK.flex_type,
+    wrSlots: o?.wr_slots?.default ?? SIM_SETUP_FALLBACK.wr_slots,
     includeK: o?.include_k?.default ?? SIM_SETUP_FALLBACK.include_k,
     includeDef: o?.include_def?.default ?? SIM_SETUP_FALLBACK.include_def,
     tiebreaker: o?.tiebreaker?.default ?? SIM_SETUP_FALLBACK.tiebreaker,
@@ -2573,7 +2584,7 @@ export function simSetupDefaults(options: SimGameOptionsResponse | null | undefi
 /** True when any "Advanced options" field differs from its default (so a collapsed section can say so). */
 export function simSetupAdvancedChanged(state: SimSetupState, defaults: SimSetupState): number {
   const keys: (keyof SimSetupState)[] = [
-    "scoring", "tePremium", "superflex", "flexType", "includeK", "includeDef", "tiebreaker", "bench", "teams",
+    "scoring", "tePremium", "superflex", "flexType", "wrSlots", "includeK", "includeDef", "tiebreaker", "bench", "teams",
     "mode", "seasons", "rookieRounds", "irSlots", "taxiSlots", "taxiYears",
   ];
   return keys.filter((key) => state[key] !== defaults[key]).length;
@@ -2582,15 +2593,16 @@ export function simSetupAdvancedChanged(state: SimSetupState, defaults: SimSetup
 /**
  * Starting slots, roster size and draft rounds from the lineup toggles. Mirrors
  * modules/sim/game_types.py derive_layout (tests pin both to the same table):
- * QB, 2 RB, 2 WR, TE, FLEX, then SUPER_FLEX / K / DEF; roster = starters +
+ * QB, 2 RB, 2 or 3 WR, TE, FLEX, then SUPER_FLEX / K / DEF; roster = starters +
  * bench; the draft leaves `spare` spots open for the wire.
  */
 export function simDeriveLayout(
-  s: Pick<SimSetupState, "superflex" | "includeK" | "includeDef" | "bench"> & Partial<Pick<SimSetupState, "flexType">>,
+  s: Pick<SimSetupState, "superflex" | "includeK" | "includeDef" | "bench"> & Partial<Pick<SimSetupState, "flexType" | "wrSlots">>,
   baseSlots: SimSlot[] = ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX"],
   spare: number = SIM_SETUP_FALLBACK.draftSpareSpots,
 ): { slots: SimSlot[]; rosterLimit: number; rounds: number } {
   const slots: SimSlot[] = baseSlots.map((slot) => (slot === "FLEX" && s.flexType === "rb_wr" ? "WRRB_FLEX" : slot));
+  if (s.wrSlots === 3) slots.splice(slots.lastIndexOf("WR") + 1, 0, "WR");
   if (s.superflex) slots.push("SUPER_FLEX");
   if (s.includeK) slots.push("K");
   if (s.includeDef) slots.push("DEF");
@@ -2641,6 +2653,7 @@ export function simSetupBody(state: SimSetupState): SimGameCreateBody {
     te_premium: state.tePremium,
     superflex: state.superflex,
     ...(state.flexType !== "flex" ? { flex_type: state.flexType } : {}), // the default is never sent, like the server never saves it
+    ...(state.wrSlots !== 2 ? { wr_slots: state.wrSlots } : {}), // likewise: two WR is the default
     include_k: state.includeK,
     include_def: state.includeDef,
     bench: state.bench,
@@ -2704,6 +2717,7 @@ export function simSettingsSummary(settings: Partial<SimGameSettings> | undefine
   if (settings.te_premium) parts.push(`TE premium +${settings.te_premium}`);
   if (settings.superflex) parts.push("Superflex");
   if (settings.flex_type === "rb_wr") parts.push("RB/WR flex");
+  if (settings.wr_slots === 3) parts.push("3 WR");
   if (settings.include_def) parts.push("DEF");
   if (settings.include_k === false) parts.push("No kickers");
   if (settings.tiebreaker === "head_to_head") parts.push("Head-to-head tiebreak");

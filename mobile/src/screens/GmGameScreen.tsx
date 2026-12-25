@@ -95,8 +95,10 @@ import {
   type SimDifficulty,
   type SimMode,
   type SimFlexType,
+  type SimWrSlots,
   type SimTiebreaker,
   SIM_FLEX_TYPE_LABELS,
+  SIM_WR_SLOTS_LABELS,
   SIM_TIEBREAKER_LABELS,
   type SimDraftRecap,
   type SimGame,
@@ -980,6 +982,13 @@ function SetupForm({
                       options={(opts?.flex_type?.values ?? ['flex', 'rb_wr']).map((v) => ({ key: v, label: SIM_FLEX_TYPE_LABELS[v] }))}
                       active={state.flexType}
                       onChange={(key) => set('flexType', key as SimFlexType)}
+                    />
+                  </SetupField>
+                  <SetupField label="Receivers" note="How many wide receivers start. Two is the standard.">
+                    <SegmentedTabBar<string>
+                      options={(opts?.wr_slots?.values ?? [2, 3]).map((v) => ({ key: String(v), label: SIM_WR_SLOTS_LABELS[v] }))}
+                      active={String(state.wrSlots)}
+                      onChange={(key) => set('wrSlots', Number(key) as SimWrSlots)}
                     />
                   </SetupField>
                   <SetupToggleGroup>

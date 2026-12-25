@@ -94,6 +94,10 @@ DEFAULT_SLOTS = ("QB", "RB", "RB", "WR", "WR", "TE", "FLEX", "K")
 FLEX_TYPES = ("flex", "rb_wr")
 DEFAULT_FLEX_TYPE = "flex"
 FLEX_SLOT_FOR_TYPE = {"flex": "FLEX", "rb_wr": "WRRB_FLEX"}
+# Starting wide receiver slots, picked at setup. 2 is the default and is never serialized; 3 adds a third WR slot (and one
+# roster spot). A save made before the option has no wr_slots and replays exactly as it was.
+WR_SLOT_CHOICES = (2, 3)
+DEFAULT_WR_SLOTS = 2
 # Owner decision 2026-11-15: Fantasy Sim is free for ONE full season (the draft, every week, the playoffs and the final
 # grade). A second season, dynasty mode and a start from the league's current point need Pro. The allowance belongs to
 # the account (``sim_free_season_claims``), not to a game, so deleting and recreating a game does not restart it.
@@ -153,12 +157,13 @@ def playoff_rounds(playoff_teams: int) -> int:
 
 
 def derive_layout(
-    *, superflex: bool, include_k: bool, include_def: bool, bench: int, flex_type: str = DEFAULT_FLEX_TYPE
+    *, superflex: bool, include_k: bool, include_def: bool, bench: int, flex_type: str = DEFAULT_FLEX_TYPE,
+    wr_slots: int = DEFAULT_WR_SLOTS,
 ) -> tuple[tuple[str, ...], int, int]:
     """(starting slots, roster limit, draft rounds) from the lineup toggles.
     The draft fills every roster but ``DRAFT_SPARE_SPOTS`` spots."""
 
-    slots = ["QB", "RB", "RB", "WR", "WR", "TE", FLEX_SLOT_FOR_TYPE[flex_type]]
+    slots = ["QB", "RB", "RB", *(["WR"] * wr_slots), "TE", FLEX_SLOT_FOR_TYPE[flex_type]]
     if superflex:
         slots.append("SUPER_FLEX")
     if include_k:
@@ -213,6 +218,7 @@ class GameSettings:
     te_premium: float = 0.0  # extra points per TE reception
     superflex: bool = False
     flex_type: str = DEFAULT_FLEX_TYPE  # "flex" (RB/WR/TE) or "rb_wr" (RB/WR only); serialized only when not the default
+    wr_slots: int = DEFAULT_WR_SLOTS  # starting WR slots (2 or 3); serialized only when not the default
     include_k: bool = True
     include_def: bool = False
     bench: int = DEFAULT_BENCH
@@ -445,6 +451,9 @@ class GameSettings:
         flex_type = raw.get("flex_type", DEFAULT_FLEX_TYPE)
         if flex_type not in FLEX_TYPES:
             raise ValueError("flex_type must be one of: " + ", ".join(FLEX_TYPES))
+        wr_slots = raw.get("wr_slots", DEFAULT_WR_SLOTS)
+        if isinstance(wr_slots, bool) or not isinstance(wr_slots, int) or wr_slots not in WR_SLOT_CHOICES:
+            raise ValueError("wr_slots must be one of: " + ", ".join(str(t) for t in WR_SLOT_CHOICES))
         include_k = _flag(raw, "include_k", True)
         include_def = _flag(raw, "include_def", False)
         bench = raw.get("bench", DEFAULT_BENCH)
@@ -480,12 +489,13 @@ class GameSettings:
         if isinstance(taxi_years, bool) or not isinstance(taxi_years, int) or taxi_years not in (1, 2, 3, 4):
             raise ValueError("taxi_years must be 1, 2, 3 or 4")
         slots, limit, rounds = derive_layout(
-            superflex=superflex, include_k=include_k, include_def=include_def, bench=bench, flex_type=flex_type
+            superflex=superflex, include_k=include_k, include_def=include_def, bench=bench, flex_type=flex_type,
+            wr_slots=wr_slots,
         )
         return cls(
             teams=teams, scoring=scoring, difficulty=difficulty, user_slot=slot, auto_lineup=auto,
             slots=slots, rounds=rounds, roster_limit=limit, playoff_teams=4 if teams <= 8 else 6,
-            mode=mode, te_premium=float(te_premium), superflex=superflex, flex_type=flex_type, include_k=include_k,
+            mode=mode, te_premium=float(te_premium), superflex=superflex, flex_type=flex_type, wr_slots=wr_slots, include_k=include_k,
             include_def=include_def, bench=bench, tiebreaker=tiebreaker,
             reserve_v=RESERVE_VERSION, block_v=BLOCK_VERSION, kd_v=KD_VERSION, ir_slots=ir_slots, taxi_slots=taxi_slots, taxi_years=taxi_years, ai_v=AI_VERSION, limit_v=LIMIT_VERSION, hint_v=HINT_VERSION, world_v=WORLD_VERSION, econ_v=ECON_VERSION, stability_v=STABILITY_VERSION, vorp_v=VORP_VERSION, advice_v=ADVICE_VERSION, pos_v=POS_VERSION, incumbent_v=INCUMBENT_VERSION, defense_v=DEFENSE_VERSION, injury_v=INJURY_VERSION, wire_v=WIRE_VERSION, need_v=NEED_VERSION, cap_v=CAP_VERSION, posture_v=POSTURE_VERSION, cover_v=COVER_VERSION, wrapped_v=WRAPPED_VERSION, watch_v=WATCH_VERSION if watch else 0, watch_waivers=watch_waivers, watch_trades=watch_trades,
             seasons=seasons, start_year=start_year, rookie_rounds=rookie_rounds,
@@ -512,6 +522,8 @@ class GameSettings:
                         "taxi_years": self.taxi_years})
         if self.flex_type != DEFAULT_FLEX_TYPE:  # the default flex never serializes, so every older save and digest is unchanged
             out["flex_type"] = self.flex_type
+        if self.wr_slots != DEFAULT_WR_SLOTS:  # likewise: the default two-WR lineup never serializes
+            out["wr_slots"] = self.wr_slots
         if self.ai_v:  # saves from before the AI generation serialize exactly as before
             out["ai_v"] = self.ai_v
         if self.block_v:
@@ -587,6 +599,7 @@ class GameSettings:
             mode=str(raw.get("mode") or DEFAULT_MODE), te_premium=float(raw.get("te_premium") or 0.0),
             superflex=bool(raw.get("superflex", "SUPER_FLEX" in slots)),
             flex_type=str(raw.get("flex_type") or DEFAULT_FLEX_TYPE),
+            wr_slots=int(raw.get("wr_slots") or slots.count("WR") or DEFAULT_WR_SLOTS),
             include_k=bool(raw.get("include_k", "K" in slots)),
             include_def=bool(raw.get("include_def", "DEF" in slots)),
             bench=int(raw.get("bench", limit - len(slots))), start=str(raw.get("start") or START_FRESH),
@@ -970,7 +983,7 @@ __all__ = [
     "GAME_ENGINE_VERSION", "DIFFICULTIES", "TEAM_COUNTS", "SCORING_NAMES", "DEFAULT_SLOTS",
     "FREE_SEASONS", "MAX_GAMES_PRO", "MAX_GAMES_FREE", "SCORING_PRESETS", "POOL_CAPS",
     "TE_PREMIUMS", "BENCH_RANGE", "DEFAULT_BENCH", "DEFAULT_TEAMS", "DEFAULT_SCORING", "IMPORT_TEAM_COUNTS",
-    "KD_VERSION", "HINT_VERSION", "WORLD_VERSION", "AGING_VERSION", "ECON_VERSION", "STABILITY_VERSION", "VORP_VERSION", "ADVICE_VERSION", "POS_VERSION", "INCUMBENT_VERSION", "DEFENSE_VERSION", "INJURY_VERSION", "POSTURE_VERSION", "COVER_VERSION", "WATCH_VERSION", "WATCH_WAIVERS", "WATCH_TRADES", "WRAPPED_VERSION", "CAP_VERSION", "NEED_VERSION", "WIRE_VERSION", "ROOKIE_VERSION", "FLEX_TYPES", "DEFAULT_FLEX_TYPE", "FLEX_SLOT_FOR_TYPE", "START_FRESH", "START_LEAGUE", "START_KINDS", "SINGLETON_POSITIONS", "NON_TRADABLE", "FLEX_SHARE",
+    "KD_VERSION", "HINT_VERSION", "WORLD_VERSION", "AGING_VERSION", "ECON_VERSION", "STABILITY_VERSION", "VORP_VERSION", "ADVICE_VERSION", "POS_VERSION", "INCUMBENT_VERSION", "DEFENSE_VERSION", "INJURY_VERSION", "POSTURE_VERSION", "COVER_VERSION", "WATCH_VERSION", "WATCH_WAIVERS", "WATCH_TRADES", "WRAPPED_VERSION", "CAP_VERSION", "NEED_VERSION", "WIRE_VERSION", "ROOKIE_VERSION", "FLEX_TYPES", "DEFAULT_FLEX_TYPE", "WR_SLOT_CHOICES", "DEFAULT_WR_SLOTS", "FLEX_SLOT_FOR_TYPE", "START_FRESH", "START_LEAGUE", "START_KINDS", "SINGLETON_POSITIONS", "NON_TRADABLE", "FLEX_SHARE",
     "DRAFT_SPARE_SPOTS", "derive_layout", "scoring_label", "GAME_POSITIONS", "GAME_STRICT_SLOTS",
     "ImportedTeam", "RealWeek", "LeagueImport", "START_POINTS", "START_POINT_PRESEASON", "START_POINT_CURRENT", "MIN_START_WEEK", "LeagueTeamChoice", "LeagueTeams", "GameError", "GameSettings", "GamePlayer", "GameTeam", "GameSnapshot", "slot_positions",
     "playoff_rounds", "POSITIONS", "STRICT_SLOTS", "FLEX_SLOTS",

@@ -473,6 +473,7 @@ def test_options_expose_quick_start_defaults_advanced_options_and_start_modes():
     assert o["superflex"]["default"] is False and o["include_k"]["default"] is True and o["include_def"]["default"] is False
     assert data["layout"] == {"base_slots": ["QB", "RB", "RB", "WR", "WR", "TE", "FLEX"], "draft_spare_spots": 2}
     assert o["flex_type"] == {"values": ["flex", "rb_wr"], "default": "flex", "slots": {"flex": "FLEX", "rb_wr": "WRRB_FLEX"}}
+    assert o["wr_slots"] == {"values": [2, 3], "default": 2}
     modes = {m["id"]: m for m in data["start_modes"]}
     assert modes["fresh"]["available"] and modes["league"]["available"]
     assert modes["season_start"] == {"id": "season_start", "available": False, "reason": "no_roster_history"}
@@ -783,6 +784,36 @@ def test_rb_wr_flex_option_changes_only_the_flex_slot_and_round_trips():
     assert GameSettings.from_dict(s.to_dict()) == s
     with pytest.raises(ValueError):
         GameSettings.parse({"flex_type": "te_only"})
+
+
+def test_three_wr_option_adds_one_wr_slot_and_round_trips():
+    base = GameSettings.parse({})
+    assert base.wr_slots == 2 and "wr_slots" not in base.to_dict()
+    s = GameSettings.parse({"wr_slots": 3})
+    assert s.slots == ("QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "K")
+    assert (s.roster_limit, s.rounds) == (base.roster_limit + 1, base.rounds + 1)
+    assert s.to_dict()["wr_slots"] == 3
+    assert GameSettings.from_dict(s.to_dict()) == s
+    old = GameSettings.from_dict({k: v for k, v in base.to_dict().items() if k != "wr_slots"})
+    assert old.wr_slots == 2
+    for bad in (1, 4, "3", True, 2.5):
+        with pytest.raises(ValueError):
+            GameSettings.parse({"wr_slots": bad})
+
+
+def test_three_wr_league_fills_three_wr_slots_and_scores_and_replays():
+    snap = snapshot(seed=11, wr_slots=3)
+    state, em = play_draft(snap)
+    for _ in range(4):
+        advance(em, snap, state, 11)
+    assert replay_game(snap, 11, em.events, strict=True).digest() == state.digest()
+    assert state.lineups
+    for tid, row in state.lineups.items():
+        assert [s for s, _ in row].count("WR") == 3
+        wrs = [snap.players[p].pos for s, p in row if s == "WR" and p]
+        assert all(pos == "WR" for pos in wrs)
+        assert len(wrs) == 3  # every team's draft left it three receivers to start
+        assert len({p for _, p in row if p}) == len([p for _, p in row if p])  # nobody starts twice
 
 
 def test_rb_wr_flex_never_starts_a_tight_end_and_lineup_rules_enforce_it():
