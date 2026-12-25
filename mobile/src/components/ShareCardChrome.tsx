@@ -4,13 +4,10 @@ import AppText from './AppText';
 import QRCode from 'react-native-qrcode-svg';
 
 import { colors, radii, spacing } from '../theme';
+import { SHARE_DOMAIN, SHARE_QR_URL } from '../lib/shareLinks';
 
 const CARD_WIDTH = 360;
 const CARD_HEIGHT = 540;
-// Tagged so scans show up as utm_source=share on the landing page (same URL as
-// modules/share_card_qr.py's SHARE_QR_TRACKED_URL and web's qr-site.png).
-const SHARE_QR_URL = 'https://fantasygmlab.com/?utm_source=share&utm_medium=qr&utm_campaign=share_card';
-const SHARE_DOMAIN = 'fantasygmlab.com';
 const QR_SIZE = 52;
 /** assets/share-lockup-white.png is web-next's public/share-card/lockup-white.png
  * (the real FantasyDesk mark + wordmark, white), 1102x160. */
@@ -51,7 +48,7 @@ export function ShareConfidenceBars({ level, label }: { level: number; label: st
  * Shared chrome for every branded share-card PNG: the FantasyDesk lockup
  * header (with an optional `kind` kicker under it, e.g. "TRADE", and an
  * optional per-card right-side slot — a TierBadge, a league name, etc.), the
- * compact glass QR footer ("fantasygmlab.com / Scan to try FantasyDesk"). Every share surface (player, compare, trade,
+ * compact glass QR footer ("fantasydesk.app / Scan to try FantasyDesk"). Every share surface (player, compare, trade,
  * portfolio, recap) renders this exact header/footer so they read as one
  * family — same "shared primitive, card supplies the content" convention the
  * rest of the app uses for list rows (see UI_HIERARCHY_DIRECTIVE.md §9-10),

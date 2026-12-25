@@ -853,10 +853,8 @@ def describe_share_layout(card: share.ShareRecommendationCard, *, width: int = s
 
 def _draw_brand_footer(Image, draw, canvas, card, y, width, pad, s, footer_font, brand_font, destination: str | None = None):
     qr_size = 64 * s
-    if destination == share_card_qr.FANTASYDESK_URL:
-        qr_url, domain = share_card_qr.FANTASYDESK_TRACKED_URL, share_card_qr.FANTASYDESK_DOMAIN
-    else:
-        qr_url, domain = None, brand_identity.PRODUCT_DOMAIN
+    # One destination for every card; `destination` only varies the cache key.
+    qr_url, domain = share_card_qr.SHARE_QR_TRACKED_URL, share_card_qr.SHARE_SITE_DOMAIN
     qr_bytes = share_card_qr.share_qr_png_bytes(box_size=max(4, 3 * s), border=4, url=qr_url)
     qr_img = Image.open(BytesIO(qr_bytes)).convert("RGB")
     resample = getattr(getattr(Image, "Resampling", Image), "NEAREST", Image.NEAREST)

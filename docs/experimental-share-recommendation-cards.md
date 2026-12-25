@@ -43,7 +43,7 @@ Deferred: Today's Game Plan item share, My Team roster decision, GM Targets.
 - `card_type`, `title`, `action`, `reason`, `confidence`, `value_change`
 - `acquire_lines` / `send_lines` (labels + optional player_id for portraits)
 - `metrics`, `scoring_format`, `fingerprint`, `generated_at`
-- brand footer + `fantasygmlab.com`
+- brand footer + `fantasydesk.app`
 
 Builders:
 
@@ -126,7 +126,7 @@ v1 still always offers **Save image**.
 
 Every share PNG embeds one canonical QR owned by `modules/share_card_qr.py`.
 
-- URL: `https://fantasygmlab.com` only
+- URL: `https://fantasydesk.app` only
 - High-contrast black-on-white with quiet zone (`border=4`)
 - Bottom-right, labeled “Scan to try FantasyDesk”
 - Not generated per-surface
@@ -135,7 +135,7 @@ Every share PNG embeds one canonical QR owned by `modules/share_card_qr.py`.
 
 Dark executive theme; actual FGL Arc Monogram raster (not plain “FGL” text);
 Acquire vs Send stacked with proportional value bars; large names;
-restrained cyan accent; FantasyDesk + QR + fantasygmlab.com footer.
+restrained cyan accent; FantasyDesk + QR + fantasydesk.app footer.
 Founder Beta is not used as share-card chrome.
 
 

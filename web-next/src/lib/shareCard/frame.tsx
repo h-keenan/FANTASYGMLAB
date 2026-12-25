@@ -13,7 +13,8 @@
 
 import type { CSSProperties, ReactNode } from "react";
 
-import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
+import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import { positionBadgeLabel } from "@/lib/playerPresentation";
 
 import { SHARE_TOKEN_HEX as T, mixHex, overallRatingTintHex, positionHex, shareRadius, tierHex, withAlpha } from "./tokens";
@@ -151,7 +152,7 @@ function ShareFooter({ brand }: { brand: ShareBrandAssets }) {
     <div style={{ ...glassStyle(), alignItems: "center", gap: 24, padding: "14px 24px" }}>
       <ShareQr brand={brand} size={84} />
       <div style={{ display: "flex", flexDirection: "column", gap: 2, flexGrow: 1 }}>
-        <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{BRAND_DOMAIN}</div>
+        <div style={{ display: "flex", fontSize: 36, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
         <div style={{ display: "flex", fontSize: 24, fontWeight: 500, color: T["--color-text-muted"] }}>{`Scan to try ${BRAND_NAME}`}</div>
       </div>
     </div>

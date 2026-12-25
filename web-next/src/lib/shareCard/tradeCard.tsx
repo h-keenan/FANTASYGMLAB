@@ -30,7 +30,8 @@ import {
 } from "./frame";
 import { TRADE_SHARE_COPY, plainTradeWhy } from "./tradeCopy";
 import { SHARE_TOKEN_HEX as T, resolveTokenColor, shareRadius, withAlpha } from "./tokens";
-import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
+import { SHARE_DOMAIN } from "@/lib/shareLinks";
 
 export interface TradeCardImages {
   /** player_id -> headshot data URI (null when Sleeper has no photo). */
@@ -442,7 +443,7 @@ export function TradeShareCard({
           <div style={{ ...glassStyle(), flexShrink: 0, alignItems: "center", gap: 16, padding: "14px 20px" }}>
             <ShareQr brand={brand} size={92} />
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <div style={{ display: "flex", fontSize: 22, fontWeight: 800 }}>{BRAND_DOMAIN}</div>
+              <div style={{ display: "flex", fontSize: 22, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
               <div style={{ display: "flex", fontSize: 16, fontWeight: 500, color: T["--color-text-muted"] }}>{`Scan to try ${BRAND_NAME}`}</div>
             </div>
           </div>

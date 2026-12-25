@@ -8,7 +8,8 @@
  */
 
 import type { RankedPlayer, UsageTrend } from "@/lib/api";
-import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
+import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import { formatPlayersPercentile, formatPlayersStatValue } from "@/lib/playersPresentation";
 import { resolvePlayerTier } from "@/lib/playerTier";
 
@@ -150,7 +151,7 @@ export function PlayerShareCard({
           {usage ? <UsageBlock trend={usage} compact /> : null}
           <div style={{ ...glassStyle(), flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 6, padding: "12px 18px" }}>
             <ShareQr brand={brand} size={84} />
-            <div style={{ display: "flex", fontSize: 16, fontWeight: 800 }}>{BRAND_DOMAIN}</div>
+            <div style={{ display: "flex", fontSize: 16, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
             <div style={{ display: "flex", fontSize: 13, fontWeight: 500, color: T["--color-text-muted"] }}>{`Scan to try ${BRAND_NAME}`}</div>
           </div>
         </div>

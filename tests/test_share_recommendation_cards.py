@@ -194,7 +194,7 @@ def test_share_qr_encodes_canonical_site_and_survives_resize():
 
     from modules import share_card_qr
 
-    assert share_card_qr.canonical_share_url() == "https://fantasygmlab.com"
+    assert share_card_qr.canonical_share_url() == "https://fantasydesk.app"
     qr_png = share_card_qr.share_qr_png_bytes()
     qr_img = Image.open(BytesIO(qr_png)).convert("RGB")
     # Quiet zone: corners should be white.
@@ -269,7 +269,7 @@ def test_contract_doc_exists():
     )
     assert "DYNASTYGM_EXPERIMENTAL_SHARE_CARDS" in doc
     assert "2160" in doc and "2400" in doc
-    assert "https://fantasygmlab.com" in doc
+    assert "https://fantasydesk.app" in doc
     assert "Pillow" in doc or "pillow" in doc.casefold()
     assert "no football" in doc.casefold() or "Presentation only" in doc
 
@@ -625,3 +625,18 @@ def test_share_cards_never_fetch_player_headshots():
     with patch("modules.player_images.fetch_player_headshot_bytes") as fetch:
         assert share.fetch_portrait_bytes("4046") is None
     fetch.assert_not_called()
+
+
+def test_every_server_card_builder_uses_the_shared_share_destination():
+    """One constant (share_card_qr.SHARE_SITE_URL) feeds the QR and the footer domain on every card."""
+    from modules import share_card_qr
+
+    assert share_card_qr.SHARE_SITE_URL == "https://fantasydesk.app"
+    assert share_card_qr.SHARE_QR_TRACKED_URL == (
+        "https://fantasydesk.app/?utm_source=share&utm_medium=qr&utm_campaign=share_card"
+    )
+    assert share_card_qr.QR_LABEL == "Scan to try FantasyDesk"
+    renderer = (ROOT / "modules" / "share_card_renderer.py").read_text(encoding="utf-8")
+    assert "fantasygmlab" not in renderer and "fantasydesk.app" not in renderer
+    assert "share_card_qr.SHARE_QR_TRACKED_URL" in renderer
+    assert "share_card_qr.SHARE_SITE_DOMAIN" in renderer
