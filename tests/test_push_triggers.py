@@ -1601,3 +1601,64 @@ def test_lineup_lock_counts_a_released_starter_with_no_team_as_a_bad_slot():
     )
     assert [i["recommendation_id"] for i in items] == ["lineup_lock:L1:7:slots:2026-10-25"]
     assert "1 empty or invalid" in items[0]["headline"]
+
+
+def _detail_push(starter_ids=None, other_slot_ids=None, **row):
+    players_df = pd.DataFrame([{"player_id": "p1", "name": "Kaleb Johnson", **row}])
+    (item,) = push_triggers.injury_status_push_items(
+        league_id="l1",
+        league_name="L",
+        roster_player_ids={"p1"},
+        players_df=players_df,
+        starter_ids=starter_ids,
+        other_slot_ids=other_slot_ids,
+    )
+    title, body, data = push_triggers.build_batched_message([item])
+    print(repr(title), repr(body))
+    return item, title, body, data
+
+
+def test_injury_push_expanded_body_for_starter_with_injury_detail():
+    item, title, body, data = _detail_push(
+        starter_ids={"p1"}, injury_status="Out", injury_body_part="Hamstring - strain"
+    )
+    assert title == "Injury Update"
+    assert body == "Kaleb Johnson is now Out (hamstring)\nInjury: hamstring (strain)\nIn your starting lineup."
+    assert item["recommendation_id"] == "injury:p1:out"
+    assert data["player_id"] == "p1"
+
+
+def test_injury_push_expanded_body_bench_doubtful():
+    _, title, body, _ = _detail_push(starter_ids={"p2"}, injury_status="Doubtful", injury_body_part="")
+    assert title == "Injury Update"
+    assert body == "Kaleb Johnson is now Doubtful\nOn your bench."
+
+
+def test_injury_push_ir_slot_is_not_called_bench():
+    _, _, body, _ = _detail_push(
+        starter_ids={"p2"}, other_slot_ids={"p1"}, status="Injured Reserve", injury_status=""
+    )
+    assert body == "Kaleb Johnson is now Injured Reserve"
+
+
+def test_injury_push_non_physical_with_lineup_keeps_availability_title():
+    _, title, body, _ = _detail_push(
+        starter_ids={"p1"}, injury_status="Out", injury_body_part="Personal"
+    )
+    assert title == "Availability Update"
+    assert body == "Kaleb Johnson is now Out (personal)\nIn your starting lineup."
+
+
+def test_injury_push_no_extra_detail_stays_single_line():
+    item, _, body, _ = _detail_push(injury_status="Out", injury_body_part="")
+    assert body == "Kaleb Johnson is now Out"
+    assert "detail" not in item
+
+
+def test_injury_push_detail_with_more_updates_keeps_count_on_first_line():
+    item, _, _, _ = _detail_push(starter_ids={"p1"}, injury_status="Out")
+    other = {**item, "category": "waiver_steal", "headline": "x", "recommendation_id": "w1"}
+    other.pop("detail")
+    _, body, _ = push_triggers.build_batched_message([item, other])
+    print(repr(body))
+    assert body == "Kaleb Johnson is now Out (+1 more update)\nIn your starting lineup."
