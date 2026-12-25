@@ -57,6 +57,7 @@ export const IDENTICAL = [
   "dataSourcesCopy.ts",
   "prospectProfile.ts",
   "appHeader.ts",
+  "headerContext.model.ts",
   "leagueCrest.ts",
   "simHomeView.ts",
   "simAnalytics.ts",
