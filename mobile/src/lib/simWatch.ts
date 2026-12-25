@@ -40,6 +40,7 @@ export interface SimWatchSettingsLike {
   include_def?: boolean;
   bench?: number;
   flex_type?: string;
+  wr_slots?: number;
 }
 
 /** The game's Draft & Watch sliders, or null for an ordinary game. */
@@ -74,6 +75,7 @@ export function simWatchRerunBody(settings: SimWatchSettingsLike, sameSlot: bool
     ...(typeof settings.include_def === "boolean" ? { include_def: settings.include_def } : {}),
     ...(typeof settings.bench === "number" ? { bench: settings.bench } : {}),
     ...(settings.flex_type && settings.flex_type !== "flex" ? { flex_type: settings.flex_type } : {}),
+    ...(settings.wr_slots === 3 ? { wr_slots: 3 } : {}),
     random_team_name: true,
     user_slot: sameSlot && settings.user_slot ? settings.user_slot : null,
   };

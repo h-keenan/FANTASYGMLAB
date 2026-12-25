@@ -66,6 +66,8 @@ from modules.sim.game_types import (
     DEFAULT_FLEX_TYPE,
     FLEX_SLOT_FOR_TYPE,
     FLEX_TYPES,
+    WR_SLOT_CHOICES,
+    DEFAULT_WR_SLOTS,
     DEFAULT_SCORING,
     DEFAULT_TEAMS,
     DEFAULT_TIEBREAKER,
@@ -539,6 +541,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
                 "superflex": {"default": False},
                 # Flex eligibility: "flex" = RB/WR/TE (default), "rb_wr" = RB/WR only (no TE).
                 "flex_type": {"values": list(FLEX_TYPES), "default": DEFAULT_FLEX_TYPE, "slots": dict(FLEX_SLOT_FOR_TYPE)},
+                # Starting wide receivers: 2 (default) or 3.
+                "wr_slots": {"values": list(WR_SLOT_CHOICES), "default": DEFAULT_WR_SLOTS},
                 "include_k": {"default": True},
                 "include_def": {"default": False},
                 "bench": {"min": BENCH_RANGE[0], "max": BENCH_RANGE[1], "default": DEFAULT_BENCH},

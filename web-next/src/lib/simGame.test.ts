@@ -465,6 +465,10 @@ describe("league settings and start modes (setup)", () => {
     expect(simSetupBody(d)).not.toHaveProperty("flex_type");
     const s = { ...d, flexType: "rb_wr" as const };
     expect(simSetupBody(s)).toMatchObject({ flex_type: "rb_wr" });
+    expect(d.wrSlots).toBe(2);
+    expect(simSetupBody(d)).not.toHaveProperty("wr_slots");
+    expect(simSetupBody({ ...d, wrSlots: 3 })).toMatchObject({ wr_slots: 3 });
+    expect(simDeriveLayout({ ...d, wrSlots: 3 }).slots).toEqual(["QB", "RB", "RB", "WR", "WR", "WR", "TE", "FLEX", "K"]);
     expect(simSetupAdvancedChanged(s, d)).toBe(1);
     expect(simDeriveLayout(s).slots).toEqual(["QB", "RB", "RB", "WR", "WR", "TE", "WRRB_FLEX", "K"]);
     expect(simSlotAccepts("WRRB_FLEX", "TE")).toBe(false);
@@ -473,6 +477,7 @@ describe("league settings and start modes (setup)", () => {
     expect(simFilterPositionsFor(["QB", "WRRB_FLEX"]).find((p) => p.label === "FLEX")?.value).toBe("WRRB_FLEX");
     expect(simPosMatches("TE", "WRRB_FLEX")).toBe(false);
     expect(simSettingsSummary({ flex_type: "rb_wr" })).toBe("RB/WR flex");
+    expect(simSettingsSummary({ wr_slots: 3 })).toBe("3 WR");
   });
 
   it("bench swap lists only the lineup slots his position fits; the IR/taxi move shows only when it could happen", () => {
