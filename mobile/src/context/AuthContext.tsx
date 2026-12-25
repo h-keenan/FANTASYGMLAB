@@ -10,6 +10,7 @@ import React, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { trackEvent } from '../lib/analytics';
+import { trackLoginCompleted, trackSignupStarted } from '../lib/milestoneAnalytics';
 import { api } from '../lib/api';
 import { detectAccountEvent } from '../lib/accountEvents';
 import { hasAppleIdentity, requestAccountDeletion } from '../lib/accountDeletion';
@@ -247,6 +248,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       signIn: async (email, password) => {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
+        // Same login_completed as web's signIn (password sign-ins only; no-op while analytics is off).
+        if (!error) trackLoginCompleted();
         return { error: error?.message ?? null };
       },
       signUp: async (email, password) => {
@@ -255,11 +258,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // switch for someone who started signing up on mobile. This at
         // least opens back into this app; Apple/Google sign-in (no email
         // confirmation step at all) is the real fix for that flow.
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: { emailRedirectTo: 'fantasygmlab://' },
         });
+        // Same as web's signUp: a confirmation email pending is signup_started (an auto-confirmed session reports
+        // signup_completed through detectAccountEvent), and Supabase's empty-identities reply means the account
+        // already existed, which is not a new signup.
+        if (!error && !data.session && !(data.user && data.user.identities && data.user.identities.length === 0)) {
+          trackSignupStarted();
+        }
         return { error: error?.message ?? null };
       },
       resetPassword: async (email) => {
