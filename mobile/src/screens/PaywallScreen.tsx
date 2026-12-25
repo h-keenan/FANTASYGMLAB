@@ -36,6 +36,14 @@ import {
   type PremiumComparisonRow,
 } from '../lib/premiumComparison';
 import { trackUse } from '../lib/analytics';
+import {
+  checkoutIntervalOf,
+  trackCheckoutCancelled,
+  trackCheckoutCompleted,
+  trackCheckoutStarted,
+  trackPremiumCtaClicked,
+  trackPremiumViewed,
+} from '../lib/milestoneAnalytics';
 import { useOrbClearance } from '../lib/orbLayout';
 import {
   getCurrentOffering,
@@ -281,6 +289,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
     trackUse('paywall', 'viewed', { tier: 'free' });
   }, []);
 
+  // Same premium_viewed as web's Pro page: the viewer's current plan, re-sent when the plan read resolves.
+  useEffect(() => {
+    if (loading) return;
+    trackPremiumViewed(isPro ? 'pro' : 'free');
+  }, [isPro, loading]);
+
   const onPurchase = async (pack: PurchasesPackage) => {
     if (isGuest) {
       setCreateAccountOpen(true);
@@ -289,8 +303,13 @@ export default function PaywallScreen({ navigation, route }: Props) {
     setPurchaseError(null);
     setPurchasing(true);
     trackUse('paywall', 'purchase_started', { tier: 'free' });
+    const interval = checkoutIntervalOf(pack.packageType, pack.identifier);
+    trackPremiumCtaClicked(interval);
+    trackCheckoutStarted(interval);
     const outcome = await purchasePackage(pack);
     setPurchasing(false);
+    if (outcome.purchased) trackCheckoutCompleted(interval);
+    else if (outcome.cancelled) trackCheckoutCancelled(interval);
     trackUse('paywall', 'purchase_finished', {
       props: { result: outcome.purchased ? 'purchased' : outcome.cancelled ? 'cancelled' : 'error' },
     });
