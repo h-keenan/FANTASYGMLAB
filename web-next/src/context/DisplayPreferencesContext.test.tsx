@@ -10,6 +10,7 @@ import {
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
   OLED_STORAGE_KEY,
+  DEFAULT_THEME_MODE,
   THEME_BOOT_SCRIPT,
   THEME_OPTIONS,
   THEME_STORAGE_KEY,
@@ -89,20 +90,27 @@ describe("displayPreferences helpers", () => {
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   });
 
-  it("boot script opens public pages dark unless a choice (Auto included) is saved", () => {
+  it("boot script opens dark on every page when no choice is saved, and keeps a saved Auto", () => {
     window.localStorage.clear();
-    window.history.pushState({}, "", "/sample-league");
+    for (const path of ["/sample-league", "/portfolio", "/"]) {
+      window.history.pushState({}, "", path);
+      document.documentElement.removeAttribute("data-theme");
+      new Function(THEME_BOOT_SCRIPT)();
+      expect(document.documentElement.getAttribute("data-theme")).toBe(DEFAULT_THEME_MODE);
+    }
+    window.localStorage.setItem(THEME_STORAGE_KEY, "garbage");
+    document.documentElement.removeAttribute("data-theme");
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     document.documentElement.removeAttribute("data-theme");
     window.localStorage.setItem(THEME_STORAGE_KEY, "auto");
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    window.localStorage.clear();
-    window.history.pushState({}, "", "/portfolio");
-    new Function(THEME_BOOT_SCRIPT)();
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     window.history.pushState({}, "", "/");
+  });
+
+  it("defaults to dark", () => {
+    expect(DEFAULT_THEME_MODE).toBe("dark");
   });
 });
 
@@ -114,15 +122,15 @@ describe("DisplayPreferencesProvider", () => {
     vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs());
   });
 
-  it("ignores the server's fallback theme when the account never picked one", async () => {
+  it("keeps the dark default when the account never picked a theme", async () => {
     vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact" }));
     render(
       <DisplayPreferencesProvider>
         <Probe />
       </DisplayPreferencesProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on"));
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|dark|on"));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 
   it("adopts a theme the account picked elsewhere (the app)", async () => {
