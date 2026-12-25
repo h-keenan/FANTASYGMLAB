@@ -24,6 +24,8 @@ export function TodayHealthModule({ snapshot }: { snapshot: TeamSnapshot | null 
         label={title}
         icon="roster"
         tone="danger"
+        wrapTitle
+        wrapSummary
         parts={[{ key: "key", text: keyInjuries || fallback }]}
       >
         <div className="flex flex-col gap-2">

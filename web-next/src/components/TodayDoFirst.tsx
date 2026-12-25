@@ -70,7 +70,7 @@ export function TodayAlsoSection({ decisions, leagueId, leagueName }: { decision
   if (rows.length === 0) return null;
   return (
     <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-also">
-      <SectionHeading>{TODAY_COPY.alsoToday}</SectionHeading>
+      <SectionHeading sentenceCase>{TODAY_COPY.alsoToday}</SectionHeading>
       <Surface padding="none">
         {rows.map((row, i) => (
           <ListRow

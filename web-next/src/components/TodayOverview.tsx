@@ -389,7 +389,7 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
 function AlsoTodayGroup({ rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { rows: AlsoTodayRow[]; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
   return (
     <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid="today-also">
-      <SectionHeading id="today-also-heading">Also today</SectionHeading>
+      <SectionHeading id="today-also-heading" sentenceCase>Also today</SectionHeading>
       <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby="today-also-heading">
         {rows.map((row, i) => {
           const r = byKey.get(row.key) as OverviewRow;

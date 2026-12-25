@@ -668,6 +668,7 @@ body {
   --btn-specular-primary: rgba(255, 255, 255, 0.65);
   --btn-specular-secondary: rgba(255, 255, 255, 0.28);
   --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
+  --btn-primary-ink: #0b1220;
   --glass-glow-border: rgba(103, 232, 249, 0.45);
   --glass-glow-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.34),
@@ -677,12 +678,15 @@ body {
 }
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.96), rgba(240, 246, 250, 0.94));
-    --glass-border: rgba(10, 30, 45, 0.3);
+    --glass-bg:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
+      linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
+    --glass-border: rgba(255, 255, 255, 0.8);
     --glass-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.9),
-      0 2px 4px rgba(15, 40, 60, 0.18),
-      0 14px 30px rgba(15, 40, 60, 0.2);
+      inset 0 1px 0 #fff,
+      0 0 0 1px rgba(10, 30, 45, 0.1),
+      0 2px 4px rgba(15, 40, 60, 0.08),
+      0 14px 30px rgba(40, 70, 120, 0.16);
     --glass-input-bg: rgba(255, 255, 255, 0.95);
     --glass-input-border: rgba(10, 30, 45, 0.38);
     --glass-nested-bg: rgba(10, 30, 45, 0.05);
@@ -691,21 +695,29 @@ body {
     --glass-specular: rgba(255, 255, 255, 0.9);
     --glass-shade: rgba(10, 30, 45, 0.12);
     --glass-sheen: rgba(255, 255, 255, 0.6);
-    --btn-specular-primary: rgba(255, 255, 255, 0.35);
+    --btn-specular-primary: rgba(255, 255, 255, 0.65);
     --btn-specular-secondary: rgba(255, 255, 255, 0.9);
-    --btn-primary-gradient: linear-gradient(180deg, #00505f, #00505f);
+    --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
     --glass-glow-border: rgba(0, 118, 140, 0.55);
-    --glass-glow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 118, 140, 0.18), 0 6px 22px rgba(0, 118, 140, 0.18);
+    --glass-glow-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 0 44px rgba(0, 170, 205, 0.1),
+      0 0 0 1px rgba(0, 118, 140, 0.3),
+      0 0 30px rgba(0, 170, 205, 0.22),
+      0 14px 30px rgba(40, 70, 120, 0.16);
   }
 }
 /* Manual Day override (Account > Theme); same rules as the media query above. */
 :root[data-theme="light"] {
-  --glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.96), rgba(240, 246, 250, 0.94));
-  --glass-border: rgba(10, 30, 45, 0.3);
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
+  --glass-border: rgba(255, 255, 255, 0.8);
   --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 4px rgba(15, 40, 60, 0.18),
-    0 14px 30px rgba(15, 40, 60, 0.2);
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(10, 30, 45, 0.1),
+    0 2px 4px rgba(15, 40, 60, 0.08),
+    0 14px 30px rgba(40, 70, 120, 0.16);
   --glass-input-bg: rgba(255, 255, 255, 0.95);
   --glass-input-border: rgba(10, 30, 45, 0.38);
   --glass-nested-bg: rgba(10, 30, 45, 0.05);
@@ -714,11 +726,16 @@ body {
   --glass-specular: rgba(255, 255, 255, 0.9);
   --glass-shade: rgba(10, 30, 45, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.6);
-  --btn-specular-primary: rgba(255, 255, 255, 0.35);
+  --btn-specular-primary: rgba(255, 255, 255, 0.65);
   --btn-specular-secondary: rgba(255, 255, 255, 0.9);
-  --btn-primary-gradient: linear-gradient(180deg, #00505f, #00505f);
+  --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
   --glass-glow-border: rgba(0, 118, 140, 0.55);
-  --glass-glow-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 118, 140, 0.18), 0 6px 22px rgba(0, 118, 140, 0.18);
+  --glass-glow-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 44px rgba(0, 170, 205, 0.1),
+    0 0 0 1px rgba(0, 118, 140, 0.3),
+    0 0 30px rgba(0, 170, 205, 0.22),
+    0 14px 30px rgba(40, 70, 120, 0.16);
 }
 /* Write backdrop-filter WITHOUT a hand-written -webkit- twin: with both, the
    production CSS optimizer kept only the -webkit- one, so Chrome/Firefox/
@@ -897,13 +914,13 @@ body {
   .app-background-aurora { animation: none; }
 }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 150, 180, 0.14), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 230, 0.14), transparent 70%); }
-  :where(:root:not([data-theme="dark"])) .app-background-aurora--mid { display: none; }
-  :where(:root:not([data-theme="dark"])) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 150, 180, 0.1), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 230, 0.1), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 170, 205, 0.3), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 240, 0.3), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--mid { background: radial-gradient(40% 60% at 25% 50%, rgba(110, 100, 240, 0.16), transparent 70%), radial-gradient(40% 60% at 80% 50%, rgba(0, 170, 205, 0.16), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 170, 205, 0.24), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 240, 0.24), transparent 70%); }
 }
-:where(:root[data-theme="light"]) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 150, 180, 0.14), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 230, 0.14), transparent 70%); }
-:where(:root[data-theme="light"]) .app-background-aurora--mid { display: none; }
-:where(:root[data-theme="light"]) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 150, 180, 0.1), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 230, 0.1), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 170, 205, 0.3), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 240, 0.3), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--mid { background: radial-gradient(40% 60% at 25% 50%, rgba(110, 100, 240, 0.16), transparent 70%), radial-gradient(40% 60% at 80% 50%, rgba(0, 170, 205, 0.16), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 170, 205, 0.24), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 240, 0.24), transparent 70%); }
 .app-background-field {
   inset: 0 0 0 -480px;
   opacity: 0.55;
@@ -958,24 +975,24 @@ body {
 }
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) .app-background-field {
-    opacity: 0.5;
+    opacity: 0.7;
     background:
-      repeating-linear-gradient(112deg, rgba(16, 24, 32, 0.07) 0px, rgba(16, 24, 32, 0.07) 3px, transparent 3px, transparent 96px),
-      repeating-linear-gradient(112deg, rgba(16, 24, 32, 0.025) 0px, rgba(16, 24, 32, 0.025) 1.5px, transparent 1.5px, transparent 24px);
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
   }
   :where(:root:not([data-theme="dark"])) .app-background-sweep {
-    background: linear-gradient(90deg, transparent, rgba(16, 24, 32, 0.04) 45%, rgba(16, 24, 32, 0.08) 50%, rgba(16, 24, 32, 0.04) 55%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
   }
 }
 /* Manual Day override (Account > Theme); same rules as the media query above. */
 :where(:root[data-theme="light"]) .app-background-field {
-  opacity: 0.5;
+  opacity: 0.7;
   background:
-    repeating-linear-gradient(112deg, rgba(16, 24, 32, 0.07) 0px, rgba(16, 24, 32, 0.07) 3px, transparent 3px, transparent 96px),
-    repeating-linear-gradient(112deg, rgba(16, 24, 32, 0.025) 0px, rgba(16, 24, 32, 0.025) 1.5px, transparent 1.5px, transparent 24px);
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
 }
 :where(:root[data-theme="light"]) .app-background-sweep {
-  background: linear-gradient(90deg, transparent, rgba(16, 24, 32, 0.04) 45%, rgba(16, 24, 32, 0.08) 50%, rgba(16, 24, 32, 0.04) 55%, transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
 }
 
 /* Real FD brand mark (Zach, 2026-10-18 — finally unblocking the "FD
@@ -4794,14 +4811,9 @@ main > header:has(> h1.sr-only:only-child) {
    flatter card elevation. */
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 40, 60, 0.14), 0 4px 12px rgba(15, 40, 60, 0.1);
     --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
     --color-premium-glow: rgba(190, 125, 0, 0.25);
     --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
-  }
-  :root:not([data-theme="dark"]) .app-background-field,
-  :root:not([data-theme="dark"]) .app-background-sweep {
-    display: none;
   }
   :root:not([data-theme="dark"]) .premium-glow-card {
     box-shadow: 0 0 0 1px var(--color-premium-glow-soft), 0 2px 8px rgba(15, 40, 60, 0.1);
@@ -4812,7 +4824,6 @@ main > header:has(> h1.sr-only:only-child) {
   }
 }
 :root[data-theme="light"] {
-  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 40, 60, 0.14), 0 4px 12px rgba(15, 40, 60, 0.1);
   --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
   --color-premium-glow: rgba(190, 125, 0, 0.25);
   --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
@@ -4822,10 +4833,6 @@ main > header:has(> h1.sr-only:only-child) {
   --color-injury-glow: rgba(179, 18, 42, 0.55);
   --color-injury-q: #7a5200;
   --color-injury-q-soft: rgba(160, 110, 0, 0.2);
-}
-:root[data-theme="light"] .app-background-field,
-:root[data-theme="light"] .app-background-sweep {
-  display: none;
 }
 :root[data-theme="light"] .premium-glow-card {
   box-shadow: 0 0 0 1px var(--color-premium-glow-soft), 0 2px 8px rgba(15, 40, 60, 0.1);

@@ -493,7 +493,7 @@ export const gradients = {
 
 export const lightGradients = {
   hero: ['#FFFFFF', '#EAF3F8'] as const,
-  accent: ['#056e7c', '#08616e'] as const,
+  accent: ['#67e8f9', '#22d3ee'] as const,
   /**
    * GridBackground's full-screen wash, light mode only — deliberately NOT
    * `hero` above (coridian_, verbal, 2026-10-06: "the header becomes

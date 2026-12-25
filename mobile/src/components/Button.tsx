@@ -71,7 +71,9 @@ export default function Button({
   const variantLook: LookKey =
     variant === 'danger' && outline ? 'dangerOutline' : variant === 'premium' && outline ? 'premiumOutline' : variant === 'secondary' && accent ? 'accentOutline' : variant;
   const liveInk =
-    variantLook === 'primary' || variantLook === 'danger'
+    variantLook === 'primary'
+      ? colors.btnPrimaryInk
+      : variantLook === 'danger'
       ? colors.onAccent
       : variantLook === 'premium'
         ? colors.onPremium

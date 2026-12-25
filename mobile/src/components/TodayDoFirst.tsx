@@ -78,7 +78,7 @@ export function TodayAlsoSection({ decisions, onOpen }: { decisions: ReadonlyArr
   if (rows.length === 0) return null;
   return (
     <View style={styles.also} testID="today-also">
-      <SectionHeading title={TODAY_COPY.alsoToday} />
+      <SectionHeading title={TODAY_COPY.alsoToday} sentenceCase />
       <Surface padding="none">
         {rows.map((row, i) => (
           <ListRow

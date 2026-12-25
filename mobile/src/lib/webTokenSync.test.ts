@@ -192,6 +192,7 @@ test('liquid glass phase 1 tokens match web in dark and light', async () => {
     assert.equal(norm(g.btnSpecularPrimary), cssVar(block, 'btn-specular-primary'), `${mode} btn primary specular`);
     assert.equal(norm(g.btnSpecularSecondary), cssVar(block, 'btn-specular-secondary'), `${mode} btn secondary specular`);
     assert.equal(gradient(g.btnPrimaryGradient), cssVar(block, 'btn-primary-gradient'), `${mode} primary gradient`);
+    assert.equal(norm(g.btnPrimaryInk), cssVar(darkGlassCss, 'btn-primary-ink'), `${mode} primary ink`);
   }
   assert.equal(cssVar(darkCss, 'radius-sheet'), '28px');
 });

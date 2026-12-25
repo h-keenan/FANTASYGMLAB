@@ -70,6 +70,7 @@ export function ExpandHeaderFace({
   leading,
   info,
   wrapSummary = false,
+  wrapTitle = false,
 }: {
   icon: TabIconName;
   /** A custom glyph drawn inside the tile instead of `icon`. */
@@ -86,13 +87,15 @@ export function ExpandHeaderFace({
   info?: ReactNode;
   /** Let the summary wrap onto more lines instead of truncating (summaries that name teams or players, never cut off). */
   wrapSummary?: boolean;
+  /** Let the title wrap instead of truncating (a long alert headline must read in full). */
+  wrapTitle?: boolean;
 }) {
   return (
     <>
       {leading ?? <IconTile icon={icon} tone={tone}>{iconNode}</IconTile>}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="min-w-0 truncate text-body font-semibold leading-tight" style={{ color: "var(--color-text-primary)" }}>
+          <span className={`min-w-0 ${wrapTitle ? "break-words" : "truncate"} text-body font-semibold leading-tight`} style={{ color: "var(--color-text-primary)" }}>
             {title}
           </span>
           {info}
