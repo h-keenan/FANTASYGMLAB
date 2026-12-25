@@ -11,6 +11,7 @@ export const WAIVER_TAB_LABELS = {
 
 export const WAIVER_COPY = {
   title: "Waivers",
+  headerModuleTitle: "Free agents",
   heroKicker: "Best add for your roster",
   stealKicker: "Steal available now",
   suggestedBid: "Suggested bid",

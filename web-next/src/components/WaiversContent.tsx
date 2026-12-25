@@ -699,7 +699,7 @@ export function WaiversContent({
         <CompactModule
           id="waivers.header"
           testId="waivers-header-module"
-          title="Free agents"
+          title={WAIVER_COPY.headerModuleTitle}
           icon="addDrop"
           tone="accent"
           value={waiversHeaderValue(teamNeedStat(data))?.text}
