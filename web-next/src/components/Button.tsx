@@ -48,7 +48,8 @@ function palette(variant: ButtonVariant, disabled: boolean, outline: boolean, ac
     case "secondary":
       if (accent) return outlined("var(--color-accent)", disabled);
       return {
-        background: "transparent",
+        // Glass fill + rim (Liquid Glass phase 1); the specular comes from buttonLook.
+        background: disabled ? "transparent" : "var(--glass-input-bg)",
         color: disabled ? muted : "var(--color-text-primary)",
         border: "var(--border-width-default) solid var(--color-border-strong)",
       };
@@ -64,7 +65,7 @@ function buttonLook(
   style?: CSSProperties,
 ) {
   return {
-    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" && !outline ? "premium-glow" : ""} ${className}`.trim(),
+    className: `${size === "sm" ? "px-3 py-1.5 text-xs" : "px-4 py-2 text-sm"} min-h-[var(--touch-target-min)] inline-flex items-center justify-center font-bold ${fullWidth ? "w-full" : "self-start"} ${variant === "premium" && !outline ? "premium-glow" : ""} ${variant === "primary" && !disabled ? "btn-primary-glass" : ""} ${className}`.trim(),
     style: {
       ...palette(variant, disabled, outline, accent),
       fontWeight: "var(--font-weight-button)",
@@ -73,6 +74,10 @@ function buttonLook(
       // A disabled filled button is a muted fill on a near-black page: without an edge it reads as a loose label
       // ("Find Realistic Trades"). A hairline keeps it a button.
       ...(disabled && (variant === "primary" || variant === "premium" || variant === "danger") ? { boxShadow: "inset 0 0 0 var(--border-width-default) var(--color-border-strong)" } : null),
+      // Liquid Glass phase 1: a static top specular on live primary (bright), secondary (glass) and danger fills.
+      ...(!disabled && !outline && variant === "primary" ? { boxShadow: "inset 0 1px 0 var(--btn-specular-primary)" } : null),
+      ...(!disabled && !outline && variant === "secondary" && !accent ? { boxShadow: "inset 0 1px 0 var(--btn-specular-secondary)" } : null),
+      ...(!disabled && !outline && variant === "danger" ? { boxShadow: "inset 0 1px 0 var(--btn-specular-secondary)" } : null),
       // The outlined danger / premium forms already have their own border: no extra hairline.
       ...(outline ? { boxShadow: "none" } : null),
       ...style,

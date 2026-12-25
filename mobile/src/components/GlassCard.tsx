@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 
+import GlassEdges from './GlassEdges';
 import PressableScale from './PressableScale';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { normalizeSurfacePadding, normalizeSurfaceVariant, PRIMITIVE_TEST_IDS, type SurfacePadding, type SurfaceVariant } from '../lib/uiPrimitives';
@@ -72,6 +73,7 @@ export default function GlassCard({
         locations={[0, 0.34]}
         style={[styles.highlight, radius === 'md' && styles.radiusMd]}
       />
+      <GlassEdges radius={radius === 'md' ? radii.md : radii.lg} shade />
       {children}
     </>
   );

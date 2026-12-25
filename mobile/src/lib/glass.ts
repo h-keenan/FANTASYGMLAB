@@ -29,6 +29,18 @@ export interface GlassTokens {
   glassGlowShadow: string;
   /** The ONE solid-enough backing for every overlay (sheet, modal, floating prompt, popover). Web `--sheet-backing`. */
   sheetBacking: string;
+  /** Liquid Glass phase 1 (static). Top-edge 1px highlight on bars, cards and sheets. Web `--glass-specular`. */
+  glassSpecular: string;
+  /** Bottom inner 1px shade that gives a glass card its thickness. Web `--glass-shade`. */
+  glassShade: string;
+  /** Top-down sheen start color (fades to transparent). Web `--glass-sheen`. */
+  glassSheen: string;
+  /** Primary button top highlight. Web `--btn-specular-primary`. */
+  btnSpecularPrimary: string;
+  /** Secondary button top highlight. Web `--btn-specular-secondary`. */
+  btnSpecularSecondary: string;
+  /** Primary button fill, top to bottom (same cyan family). Web `--btn-primary-gradient`. Light mode stays solid. */
+  btnPrimaryGradient: readonly [string, string, string];
 }
 
 export const darkGlass: GlassTokens = {
@@ -43,6 +55,12 @@ export const darkGlass: GlassTokens = {
   glassGlowBorder: 'rgba(103,232,249,0.45)',
   glassGlowShadow: '#22d3ee',
   sheetBacking: '#23262b',
+  glassSpecular: 'rgba(255,255,255,0.28)',
+  glassShade: 'rgba(0,0,0,0.35)',
+  glassSheen: 'rgba(255,255,255,0.14)',
+  btnSpecularPrimary: 'rgba(255,255,255,0.65)',
+  btnSpecularSecondary: 'rgba(255,255,255,0.28)',
+  btnPrimaryGradient: ['#7ceefc', '#22d3ee', '#1bb8d2'],
 };
 
 export const lightGlass: GlassTokens = {
@@ -55,6 +73,13 @@ export const lightGlass: GlassTokens = {
   glassGlowBorder: 'rgba(0,118,140,0.55)',
   glassGlowShadow: '#00768c',
   sheetBacking: '#f8fbfd',
+  glassSpecular: 'rgba(255,255,255,0.9)',
+  glassShade: 'rgba(10,30,45,0.12)',
+  glassSheen: 'rgba(255,255,255,0.6)',
+  btnSpecularPrimary: 'rgba(255,255,255,0.35)',
+  btnSpecularSecondary: 'rgba(255,255,255,0.9)',
+  // Light mode keeps the solid deep-cyan fill (white ink needs it); the three stops are equal.
+  btnPrimaryGradient: ['#00505f', '#00505f', '#00505f'],
 };
 
 export function parseRgba(value: string): { r: number; g: number; b: number; a: number } {
