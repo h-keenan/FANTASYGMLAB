@@ -1,8 +1,8 @@
 // Pure core of the in-app effects settings (Settings: "Haptics", "Reduced effects"). Storage is injected so the
 // persistence rules are testable in node; `effectsPrefs.ts` binds AsyncStorage.
 
-export type EffectsPrefs = { haptics: boolean; reducedEffects: boolean };
-export const DEFAULT_EFFECTS_PREFS: EffectsPrefs = { haptics: true, reducedEffects: false };
+export type EffectsPrefs = { haptics: boolean; reducedEffects: boolean; oledBlack: boolean };
+export const DEFAULT_EFFECTS_PREFS: EffectsPrefs = { haptics: true, reducedEffects: false, oledBlack: false };
 export const EFFECTS_PREFS_KEY = 'fgl:effects-prefs:v1';
 
 /** Tolerant parse: a missing, corrupt or partial value falls back to the defaults field by field. */
@@ -13,6 +13,7 @@ export function parseEffectsPrefs(raw: string | null | undefined): EffectsPrefs 
     return {
       haptics: typeof v?.haptics === 'boolean' ? v.haptics : DEFAULT_EFFECTS_PREFS.haptics,
       reducedEffects: typeof v?.reducedEffects === 'boolean' ? v.reducedEffects : DEFAULT_EFFECTS_PREFS.reducedEffects,
+      oledBlack: typeof v?.oledBlack === 'boolean' ? v.oledBlack : DEFAULT_EFFECTS_PREFS.oledBlack,
     };
   } catch {
     return { ...DEFAULT_EFFECTS_PREFS };

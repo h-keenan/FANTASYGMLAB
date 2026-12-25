@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +9,7 @@ import { api } from "@/lib/api";
 import {
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
+  OLED_STORAGE_KEY,
   THEME_BOOT_SCRIPT,
   THEME_OPTIONS,
   THEME_STORAGE_KEY,
@@ -14,6 +17,7 @@ import {
   normalizeThemeMode,
   themeAttribute,
 } from "@/lib/displayPreferences";
+import { OLED_GLOW_SCALE } from "@/lib/oledBlackCopy";
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ session: { user: { id: "user-1" } } }),
@@ -161,5 +165,48 @@ describe("OptionRadioGroup", () => {
     expect(screen.getByRole("radio", { name: /Guided/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /Compact/ }));
     expect(onChange).toHaveBeenCalledWith("compact");
+  });
+});
+
+function OledProbe() {
+  const { oledBlack, setOledBlack } = useDisplayPreferences();
+  return <button onClick={() => setOledBlack(!oledBlack)}>{`oled-${oledBlack}`}</button>;
+}
+
+describe("OLED black", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("data-oled");
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs());
+  });
+
+  it("is off by default, then sets data-oled and persists when switched on and off", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <OledProbe />
+      </DisplayPreferencesProvider>,
+    );
+    fireEvent.click(screen.getByText("oled-false"));
+    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
+    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("on");
+    fireEvent.click(screen.getByText("oled-true"));
+    expect(document.documentElement.hasAttribute("data-oled")).toBe(false);
+    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("off");
+  });
+
+  it("restores a saved choice on mount", () => {
+    window.localStorage.setItem(OLED_STORAGE_KEY, "on");
+    render(
+      <DisplayPreferencesProvider>
+        <OledProbe />
+      </DisplayPreferencesProvider>,
+    );
+    expect(screen.getByText("oled-true")).toBeTruthy();
+    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
+  });
+
+  it("keeps the CSS glow scale in step with the shared constant", () => {
+    const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toContain(`--oled-glow: ${OLED_GLOW_SCALE};`);
   });
 });
