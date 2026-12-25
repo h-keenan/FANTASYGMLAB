@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ShellHeader } from "./ShellHeader";
 import { resetHeaderChips, setHeaderChips } from "@/lib/headerContext";
+import { HEADER_SPORTS } from "@/lib/headerContext.model";
 import { supabase } from "@/lib/supabase";
 
 /** UI pass 7: the shell header is league identity + a context ribbon on tab pages (no page title), a titled header on detail pages, and the switcher is a sheet. */
@@ -22,7 +23,7 @@ vi.mock("@/context/ValuationLensContext", async () => {
   return { ...actual, useValuationLens: () => ({ lens: "Dynasty", setLens: vi.fn() }) };
 });
 
-function saved(rows: { league_id: string; league_name: string | null }[], error: unknown = null) {
+function saved(rows: { league_id: string; league_name: string | null; sport?: string | null }[], error: unknown = null) {
   vi.mocked(supabase.from).mockReturnValue({ select: vi.fn().mockResolvedValue({ data: rows, error }) } as never);
 }
 
@@ -43,6 +44,29 @@ describe("ShellHeader", () => {
     // The page name is for screen readers only (the bottom pill names the page).
     expect(screen.getByTestId("shell-title")).toHaveClass("sr-only");
     await waitFor(() => expect(supabase.from).toHaveBeenCalled());
+  });
+
+  it("football output is unchanged: subline, aria-label, no switcher, no ribbon", async () => {
+    render(<ShellHeader actions={null} />);
+    const identity = screen.getByTestId("league-identity");
+    expect(identity).toHaveAttribute("aria-label", "The Revivalry Dynasty Superflex League of Champions, Dynasty lens. Switch league");
+    expect(identity.querySelector(".text-caption")?.textContent?.trim()).toBe("Dynasty lens");
+    expect(screen.queryByTestId("sport-switcher")).toBeNull();
+    expect(screen.queryByTestId("header-ribbon")).toBeNull();
+    await waitFor(() => expect(supabase.from).toHaveBeenCalled());
+  });
+
+  it("a fixture second sport shows the switcher, and a lens-less league omits the lens", async () => {
+    HEADER_SPORTS.push({ id: "fixture", label: "Fixture", hasData: true, hasLens: false, identitySubline: () => null, staticChips: () => [] });
+    try {
+      saved([{ league_id: "L1", league_name: "Donk", sport: "fixture" }]);
+      render(<ShellHeader actions={null} />);
+      expect(screen.getByTestId("sport-switcher")).toHaveTextContent("Football");
+      await waitFor(() => expect(screen.getByTestId("league-identity")).not.toHaveTextContent("lens"));
+      expect(screen.getByTestId("league-identity").getAttribute("aria-label")).not.toMatch(/lens/);
+    } finally {
+      HEADER_SPORTS.pop();
+    }
   });
 
   it("the ribbon shows the chips the page registered, and folds on scroll", async () => {

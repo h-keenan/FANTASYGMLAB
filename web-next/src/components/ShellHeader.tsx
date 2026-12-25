@@ -10,6 +10,7 @@ import { LeagueCrest } from "@/components/LeagueCrest";
 import { SHELL_PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
 import { headerShowsTitle, headerSlotsFor, headerTemplateFor, ribbonCollapsed, type HeaderChip } from "@/lib/appHeader";
 import { useHeaderChips } from "@/lib/headerContext";
+import { headerContextFor, headerSportEntry, identitySublineFor, showSportSwitcher, staticChipsFor, type HeaderContext } from "@/lib/headerContext.model";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { shellLeagueContext, shellParent } from "@/lib/shellNav";
 import { TERMS } from "@/lib/terms";
@@ -78,6 +79,12 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
   const slots = headerSlotsFor(template);
   const resolvedName = (paramName && paramName !== UNNAMED_LEAGUE ? paramName : null) || saved.rows.find((r) => r.league_id === leagueId)?.league_name || null;
   const leagueName = resolvedName || "Your league";
+  // One context (sport + mode) feeds the identity subline, the static chips and the sport switcher. Football: no extra chips, no switcher.
+  const savedSport = (saved.rows.find((r) => r.league_id === leagueId) as { sport?: string | null } | undefined)?.sport;
+  const headerCtx = headerContextFor(pathname, savedSport);
+  const staticChips = staticChipsFor(headerCtx);
+  const ribbonChips = staticChips.length ? [...chips, ...staticChips] : chips;
+  const sportSwitcher = showSportSwitcher();
   return (
     <header className="shell-header md:hidden" data-testid="shell-header" data-template={template} data-collapsed={collapsed ? "true" : "false"}>
       <div className="shell-header-row">
@@ -90,7 +97,7 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
           </Link>
         ) : null}
         {leagueId && template === "root" ? (
-          <LeagueIdentity leagueId={leagueId} name={leagueName} onOpen={() => setSwitcherOpen(true)} />
+          <LeagueIdentity leagueId={leagueId} name={leagueName} ctx={headerCtx} onOpen={() => setSwitcherOpen(true)} />
         ) : template === "root" ? (
           <Link href="/" aria-label="FantasyDesk home" className="shell-header-brand">
             <Image src="/brand-mark.png" alt="" width={28} height={28} className="brand-mark-icon" style={{ objectFit: "contain" }} />
@@ -123,32 +130,38 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
         ) : null}
         {slots.actions ? <div className="flex shrink-0 items-center">{actions}</div> : null}
       </div>
-      {template === "root" && chips.length > 0 ? <Ribbon chips={chips} /> : null}
+      {template === "root" && (ribbonChips.length > 0 || sportSwitcher) ? <Ribbon chips={ribbonChips} sportLabel={sportSwitcher ? headerSportEntry(headerCtx.sport)?.label ?? null : null} /> : null}
       {leagueId && (switcherOpen || switcherSeen) ? <LeagueSwitcherSheet open={switcherOpen} onClose={() => setSwitcherOpen(false)} leagueId={leagueId} leagueName={leagueName} leagues={saved.rows} status={saved.status} onRetry={saved.reload} /> : null}
     </header>
   );
 }
 
-export function LeagueIdentity({ leagueId, name, onOpen }: { leagueId: string; name: string; onOpen: () => void }) {
+export function LeagueIdentity({ leagueId, name, onOpen, ctx }: { leagueId: string; name: string; onOpen: () => void; ctx?: HeaderContext }) {
   const { lens } = useValuationLens(leagueId);
   const lensLabel = VALUATION_LENS_OPTIONS.find((o) => o.value === lens)?.label ?? "Dynasty";
+  const subline = identitySublineFor(ctx ?? headerContextFor(null), lensLabel);
   return (
-    <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-label={`${name}, ${lensLabel} lens. Switch league`} className="shell-header-identity" data-testid="league-identity">
+    <button type="button" onClick={onOpen} aria-haspopup="dialog" aria-label={subline ? `${name}, ${subline}. Switch league` : `${name}. Switch league`} className="shell-header-identity" data-testid="league-identity">
       <LeagueCrest leagueId={leagueId} name={name} size={32} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="shell-header-league break-words">{name}</span>
         <span className="text-caption font-bold leading-tight" style={{ color: "var(--color-text-muted)" }}>
-          {lensLabel} lens <Icon name="chevron-down" size="sm" />
+          {subline} <Icon name="chevron-down" size="sm" />
         </span>
       </span>
     </button>
   );
 }
 
-function Ribbon({ chips }: { chips: HeaderChip[] }) {
+function Ribbon({ chips, sportLabel }: { chips: HeaderChip[]; sportLabel: string | null }) {
   return (
     <div className="shell-header-ribbon" data-testid="header-ribbon" role="group" aria-label="This page at a glance">
       <div className="shell-header-ribbon-inner" tabIndex={0}>
+        {sportLabel ? (
+          <span className="shell-header-chip" data-testid="sport-switcher" style={{ color: CHIP_COLOR.accent }}>
+            {sportLabel}
+          </span>
+        ) : null}
         {chips.map((chip) => (
           <span key={chip.key} className="shell-header-chip" style={{ color: CHIP_COLOR[chip.tone ?? "muted"] }}>
             {chip.text}

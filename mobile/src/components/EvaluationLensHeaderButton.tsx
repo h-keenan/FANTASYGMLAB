@@ -8,6 +8,7 @@ import Icon from './Icon';
 import type { ValuationLens } from '../lib/api';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
+import { headerContextFor, sportHasLens } from '../lib/headerContext.model';
 import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
 import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 
@@ -34,12 +35,14 @@ const LENS_OPTIONS: { value: ValuationLens; label: string; hint: string }[] = [
  * showing this button agrees on the same chosen lens instead of each one
  * defaulting to its own local "Dynasty" guess.
  */
-export default function EvaluationLensHeaderButton({ leagueId }: { leagueId: string }) {
+export default function EvaluationLensHeaderButton({ leagueId, sport }: { leagueId: string; sport?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { lens, setLens } = useValuationLens(leagueId);
   const [open, setOpen] = useState(false);
   const current = LENS_OPTIONS.find((option) => option.value === lens);
+  // The lens is a football idea: a sport without one omits the control. Football (and old rows with no sport) render exactly as before.
+  if (!sportHasLens(headerContextFor(null, sport))) return null;
 
   return (
     <>
