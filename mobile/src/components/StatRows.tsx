@@ -138,7 +138,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1, color: colors.textTertiary },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     row: { paddingVertical: spacing.sm, gap: 4 },
-    rowBorder: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassBorder },
+    rowBorder: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     top: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     label: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     value: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },

@@ -18,6 +18,8 @@ export interface GlassTokens {
   glass: string;
   glassInset: string;
   glassBorder: string;
+  /** Thin rules, row separators and bar tracks. Equals the dark rim; light uses ink because its rim is a white highlight. Web `--glass-divider`. */
+  glassDivider: string;
   /** Text input / small control fill + rim (web `.glass-input`). */
   glassInput: string;
   glassInputBorder: string;
@@ -51,6 +53,7 @@ export const darkGlass: GlassTokens = {
   glass: 'rgba(34,39,48,0.56)', // was rgba(28,32,40,0.58)
   glassInset: 'rgba(255,255,255,0.07)', // was 0.06
   glassBorder: 'rgba(255,255,255,0.16)', // was 0.14
+  glassDivider: 'rgba(255,255,255,0.16)',
   glassInput: 'rgba(255,255,255,0.07)', // was 0.05
   glassInputBorder: 'rgba(255,255,255,0.16)', // was 0.14
   glassHighlight: 'rgba(255,255,255,0.08)',
@@ -72,6 +75,7 @@ export const lightGlass: GlassTokens = {
   glass: 'rgba(255,255,255,0.80)',
   glassInset: 'rgba(10,30,45,0.05)',
   glassBorder: 'rgba(255,255,255,0.45)',
+  glassDivider: 'rgba(10,30,45,0.3)',
   glassInput: 'rgba(255,255,255,0.7)',
   glassInputBorder: 'rgba(10,30,45,0.38)',
   glassHighlight: 'rgba(255,255,255,0.55)',

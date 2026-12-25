@@ -88,7 +88,7 @@ function FaceStack({ players, more = 0, size = 28 }: { players: OverviewPlayer[]
         </span>
       ))}
       {more > 0 ? (
-        <span className="flex shrink-0 items-center justify-center text-caption font-extrabold" style={{ marginLeft: -8, width: size, height: size, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)", color: "var(--color-text-secondary)", border: "1px solid var(--glass-border)" }}>
+        <span className="flex shrink-0 items-center justify-center text-caption font-extrabold" style={{ marginLeft: -8, width: size, height: size, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)", color: "var(--color-text-secondary)", border: "1px solid var(--glass-nested-border)" }}>
           +{more}
         </span>
       ) : null}

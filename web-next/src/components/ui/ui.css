@@ -1057,7 +1057,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 /* A page action in the Sim row (Auto-set) keeps its 44px target but drops its label below 360px so Advance never clips. */
 @media (max-width: 359px) { .pill-inline-action .pill-inline-label { display: none; } .pill-inline-action { min-width: var(--bar-button-min-height); padding-inline: 0; } }
-.pill-divider { flex: 0 0 1px; height: 24px; margin: 0 4px; background: var(--glass-border, var(--color-border)); }
+.pill-divider { flex: 0 0 1px; height: 24px; margin: 0 4px; background: var(--glass-divider, var(--color-border)); }
 .pill-tabs {
   position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 2px;
   overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain;
