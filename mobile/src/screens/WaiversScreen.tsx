@@ -446,10 +446,10 @@ export default function WaiversScreen({ route, navigation }: Props) {
         <CompactModule
           id="waivers.header"
           testID="waivers-header-module"
-          title="Waivers"
+          title={WAIVER_COPY.headerModuleTitle}
           info={
             <InfoMark
-              label="Waivers"
+              label={WAIVER_COPY.headerModuleTitle}
               lines={[needsModel ? needsBreakdownText(needsModel) : null, copy.help('waiversIntro')]}
             />
           }
@@ -523,12 +523,14 @@ export default function WaiversScreen({ route, navigation }: Props) {
       <PageFamilyTabs family="team" active="waivers" leagueId={leagueId} leagueName={leagueName} />
       {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
       <View style={styles.controlRow} testID="waiver-controls">
-        <SegmentedControl<WaiverTab>
-          options={TAB_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
-          active={tab}
-          onChange={setTab}
-          testID="waivers-view-select"
-        />
+        <View style={styles.viewSelectFull}>
+          <SegmentedControl<WaiverTab>
+            options={TAB_OPTIONS.map((o) => ({ key: o.key, label: o.label }))}
+            active={tab}
+            onChange={setTab}
+            testID="waivers-view-select"
+          />
+        </View>
         {tab === 'recommended' && secondaryPriority.length > 0 ? (
           <ViewTabs<string>
             label="Recommendation filter"
@@ -1153,6 +1155,7 @@ function createStyles(colors: ThemeColors) {
   statRow: { marginHorizontal: spacing.lg, marginBottom: spacing.md },
   headerSubtitle: { fontSize: FS.bodySm, color: colors.textSecondary, flexShrink: 1 },
   sleeperLink: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
+  viewSelectFull: { width: '100%' },
   controlRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingHorizontal: spacing.lg, marginBottom: spacing.sm },
   filterPills: { marginBottom: spacing.sm },
   freeAgentTrailingChips: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' },
