@@ -28,6 +28,7 @@ import TeamAvatar from '../components/TeamAvatar';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
+import { OLED_BLACK_DESCRIPTION, OLED_BLACK_LABEL } from '../lib/oledBlackCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
 import { PUBLIC_SITE_URL } from '../lib/publicSite';
 import { supabase } from '../lib/supabase';
@@ -702,6 +703,12 @@ export default function MoreScreen({ navigation, route }: Props) {
               ))}
             </View>
           ) : null}
+          <SettingsRow
+            label={OLED_BLACK_LABEL}
+            description={OLED_BLACK_DESCRIPTION}
+            showDivider
+            right={<Toggle value={effects.oledBlack} onValueChange={(v) => { effectsPrefs.set({ oledBlack: v }); }} label={OLED_BLACK_LABEL} />}
+          />
           <SettingsRow
             label="Haptics"
             description="Taps and snaps you can feel. Never on live scores."

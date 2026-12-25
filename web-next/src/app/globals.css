@@ -930,6 +930,32 @@ body {
     animation: none;
   }
 }
+/* OLED black (Account > OLED black): the base is already pure black, so the setting only dims the ambient glow, field lines
+   and sweep to --oled-glow of their strength (pinned to OLED_GLOW_SCALE in lib/oledBlackCopy.ts). Dark only: Day ignores it. */
+:root[data-oled="on"][data-theme="dark"] {
+  --oled-glow: 0.3;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-oled="on"]:not([data-theme="light"]) {
+    --oled-glow: 0.3;
+  }
+}
+:root[data-oled="on"][data-theme="dark"] .app-background-aurora,
+:root[data-oled="on"][data-theme="dark"] .app-background-sweep {
+  opacity: var(--oled-glow);
+}
+:root[data-oled="on"][data-theme="dark"] .app-background-field {
+  opacity: calc(0.55 * var(--oled-glow));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-aurora,
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-sweep {
+    opacity: var(--oled-glow);
+  }
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-field {
+    opacity: calc(0.55 * var(--oled-glow));
+  }
+}
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) .app-background-field {
     opacity: 0.5;

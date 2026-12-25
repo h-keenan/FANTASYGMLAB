@@ -115,6 +115,7 @@ export const USER_KEYED_KEEP_PREFIXES: readonly string[] = [
 export const DEVICE_LEVEL_KEYS: ReadonlyArray<{ key: string; why: string }> = [
   { key: "fgl:theme-mode", why: "Appearance of this device; no account data." },
   { key: "fgl:ui-density", why: "Appearance of this device; no account data." },
+  { key: "fgl:oled-black", why: "Appearance of this device; no account data." },
   { key: "fgl:effects-prefs:v1", why: "Motion and effects choice for this device." },
   { key: "fgl:orb-horizontal-fraction", why: "Where the orb sits on this screen." },
   { key: "fgl:player-list-view-mode:", why: "List or grid layout per screen; no account data." },

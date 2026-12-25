@@ -10,11 +10,11 @@ function memory(initial?: string) {
 }
 
 test('defaults: haptics on, reduced effects off', () => {
-  assert.deepEqual(DEFAULT_EFFECTS_PREFS, { haptics: true, reducedEffects: false });
+  assert.deepEqual(DEFAULT_EFFECTS_PREFS, { haptics: true, reducedEffects: false, oledBlack: false });
   assert.deepEqual(parseEffectsPrefs(null), DEFAULT_EFFECTS_PREFS);
   assert.deepEqual(parseEffectsPrefs('not json'), DEFAULT_EFFECTS_PREFS);
-  assert.deepEqual(parseEffectsPrefs('{"haptics":false}'), { haptics: false, reducedEffects: false });
-  assert.deepEqual(parseEffectsPrefs('{"haptics":"no","reducedEffects":true}'), { haptics: true, reducedEffects: true });
+  assert.deepEqual(parseEffectsPrefs('{"haptics":false}'), { haptics: false, reducedEffects: false, oledBlack: false });
+  assert.deepEqual(parseEffectsPrefs('{"haptics":"no","reducedEffects":true}'), { haptics: true, reducedEffects: true, oledBlack: false });
 });
 
 test('set persists and notifies; a new store loads it back', async () => {
@@ -28,12 +28,12 @@ test('set persists and notifies; a new store loads it back', async () => {
   await Promise.resolve();
   const b = createEffectsPrefs(storage);
   await b.load();
-  assert.deepEqual(b.get(), { haptics: false, reducedEffects: false });
+  assert.deepEqual(b.get(), { haptics: false, reducedEffects: false, oledBlack: false });
 });
 
 test('a toggle made before the saved value finishes loading wins', async () => {
   const s = createEffectsPrefs(memory('{"haptics":false,"reducedEffects":true}'));
-  s.set({ reducedEffects: false });
+  s.set({ reducedEffects: false, oledBlack: false });
   await s.load();
   assert.equal(s.get().reducedEffects, false);
 });
@@ -43,4 +43,10 @@ test('storage failures never throw', async () => {
   await s.load();
   assert.doesNotThrow(() => s.set({ haptics: false }));
   assert.equal(s.get().haptics, false);
+});
+
+test('OLED black is off by default and round-trips', () => {
+  assert.equal(DEFAULT_EFFECTS_PREFS.oledBlack, false);
+  assert.equal(parseEffectsPrefs('{"oledBlack":true}').oledBlack, true);
+  assert.equal(parseEffectsPrefs('{"oledBlack":"yes"}').oledBlack, false);
 });
