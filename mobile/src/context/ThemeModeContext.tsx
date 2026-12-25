@@ -3,16 +3,16 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { useColorScheme } from 'react-native';
 
 import { api } from '../lib/api';
+import { DEFAULT_THEME_MODE, type ThemeMode } from '../lib/themeCopy';
 import { darkColors, lightColors, type ThemeColors } from '../theme';
 
-export type ThemeMode = 'light' | 'dark' | 'auto';
+export type { ThemeMode };
 
 const KEY = 'fgl:theme-mode';
-// Matches every screen's pre-existing hardcoded behavior (the static
-// `colors` export in theme.ts) until a screen migrates to `useThemeMode()`
-// — changing this default would silently relight every unmigrated screen
-// wrong, since only migrated screens can actually respond to the toggle.
-const DEFAULT_MODE: ThemeMode = 'dark';
+// Dark until the person picks otherwise (the same default web uses, from the
+// shared lib/themeCopy.ts). Only a tap on a theme option, or the account's
+// saved choice, ever writes a stored value, so a stored 'auto' is a real choice.
+const DEFAULT_MODE: ThemeMode = DEFAULT_THEME_MODE;
 
 interface ThemeModeContextValue {
   mode: ThemeMode;

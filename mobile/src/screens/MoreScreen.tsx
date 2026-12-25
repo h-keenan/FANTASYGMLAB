@@ -29,6 +29,7 @@ import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCateg
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
 import { OLED_BLACK_DESCRIPTION, OLED_BLACK_LABEL } from '../lib/oledBlackCopy';
+import { THEME_OPTIONS } from '../lib/themeCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
 import { PUBLIC_SITE_URL } from '../lib/publicSite';
 import { supabase } from '../lib/supabase';
@@ -102,12 +103,6 @@ const EXPERIENCE_OPTIONS: Array<{ value: ExperienceLevel; label: string; descrip
   label: EXPERIENCE_LEVEL_OPTIONS[value].title,
   description: EXPERIENCE_LEVEL_OPTIONS[value].body,
 }));
-
-const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; description: string }> = [
-  { value: 'dark', label: 'Night', description: 'OLED black: always dark' },
-  { value: 'light', label: 'Day', description: 'Glacier ice white: always light' },
-  { value: 'auto', label: 'Auto', description: "Match this device's system setting" },
-];
 
 const PUSH_CATEGORY_LABELS: Array<{ value: PushCategory; label: string; description: string }> = [
   { value: 'top_priority', label: 'Top Priority moves', description: 'The single most urgent recommendation for your roster' },
