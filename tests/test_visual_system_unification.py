@@ -221,7 +221,9 @@ def _assert_stack_safe(labels, *, left_title=None):
         else:
             assert xy[0] > mid + 20
     assert "WHY" in texts
-    assert "fantasygmlab.com" in texts or any("fantasygmlab.com" in t for t in texts)
+    from modules import share_card_qr
+
+    assert share_card_qr.SHARE_SITE_DOMAIN in texts or any(share_card_qr.SHARE_SITE_DOMAIN in t for t in texts)
 
 
 def test_share_mixed_package_matrix(tmp_path):

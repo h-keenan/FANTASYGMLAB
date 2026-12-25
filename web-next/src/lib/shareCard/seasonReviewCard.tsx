@@ -9,7 +9,8 @@
 
 import type { CSSProperties } from "react";
 
-import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
+import { SHARE_DOMAIN } from "@/lib/shareLinks";
 import { simCrestArt, simCrestSpec } from "@/lib/simCrest";
 import { splitReviewGrade, type ReviewGlyph, type ReviewShareModel, type ReviewTone } from "@/lib/simReview";
 
@@ -257,7 +258,7 @@ export function SeasonReviewShareCard({
       </div>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>{BRAND_DOMAIN}</div>
+          <div style={{ display: "flex", fontSize: 28, fontWeight: 800 }}>{SHARE_DOMAIN}</div>
           <div style={{ display: "flex", fontSize: 20, fontWeight: 500, color: T["--color-text-muted"] }}>{`Play Fantasy Sim in ${BRAND_NAME}`}</div>
         </div>
         <ShareQr brand={brand} size={84} />

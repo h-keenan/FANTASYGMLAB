@@ -9,6 +9,7 @@
  * myTeamPresentation.ts already is for My Team.
  */
 
+import { shareLink } from "./shareLinks";
 import { notReadyReasonMessage } from "./notReadyMessages";
 import { badgeTone, type ValueTone } from "./tradeValueBands.generated";
 import type { RecordTradeShareAsset, RecordTradeShareBody, TradeAsset, TradeIdea } from "./api";
@@ -180,7 +181,7 @@ export function tradeIdeaShareText(idea: TradeIdea): string {
     `You get: ${receive}\n` +
     `Balance: ${formatTradeGain(idea.trade_gain)}\n` +
     // Attribution-tagged so shares show up as utm_source=share on the landing.
-    `https://fantasygmlab.com/?utm_source=share&utm_medium=text&utm_campaign=trade`
+    shareLink("trade")
   );
 }
 
