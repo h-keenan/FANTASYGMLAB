@@ -37,6 +37,7 @@ export default function SimHub({
   creating,
   onManage,
   onGoPro,
+  onPlayWithFriends,
   onOpen,
   onDelete,
   onStart,
@@ -52,6 +53,8 @@ export default function SimHub({
   creating: boolean;
   onManage: () => void;
   onGoPro: () => void;
+  /** Opens the friend lobbies (public list, join with a code, create). */
+  onPlayWithFriends: () => void;
   onOpen: (id: string) => void;
   onDelete: (id: string) => Promise<boolean>;
   onStart: (body: SimGameCreateBody) => void;
@@ -67,6 +70,7 @@ export default function SimHub({
         <AppText style={styles.pageTitle} accessibilityRole="header">Fantasy Sim</AppText>
         <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
       </View>
+      <Button label="Play with friends" variant="secondary" accent onPress={onPlayWithFriends} />
       {block ? (
         <View style={styles.tight}>
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>

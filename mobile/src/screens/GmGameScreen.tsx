@@ -758,6 +758,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
         creating={creating}
         onManage={() => setManaging(true)}
         onGoPro={goPaywall}
+        onPlayWithFriends={() => navigation.navigate('SimLobby')}
         onOpen={(id) => void openGame(id)}
         onDelete={deleteSaved}
         onStart={(body) => void createGame(body)}

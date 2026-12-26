@@ -166,6 +166,10 @@ class SimApiDeps:
     resolve_roster_id: Callable[[dict[str, Any], str], str] | None = None
     # Exception ``is_pro`` raises when the plan could not be read (not a Free verdict).
     plan_unverified_exc: type[Exception] | None = None
+    # Friend lobbies read other people's rows, so they use the service role: the service hands over {"url", "service_role_key"}
+    # (never read here: this package imports no real config module). ``lobby_backend`` overrides it (tests).
+    lobby_service_role: Callable[[], dict] | None = None
+    lobby_backend: Callable[[], Any] | None = None
 
 
 class CreateWorldRequest(BaseModel):
@@ -237,6 +241,23 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     )
     game_api.add_routes(router, game_ctx)
     game_api.add_preview_route(router, game_ctx)
+
+    def lobby_free_season_used(user: dict[str, Any]) -> bool:
+        try:
+            return game_store_for(user).free_season_claim(str(user.get("id") or "")) is not None
+        except SimStoreError:
+            return False  # storage trouble reads as "not yet", like the game options
+
+    def lobby_backend():
+        if deps.lobby_backend is not None:
+            return deps.lobby_backend()
+        config = deps.lobby_service_role() if deps.lobby_service_role else {}
+        if not config.get("url") or not config.get("service_role_key"):
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return sim_backend.ServiceRoleLobbyBackend(str(config["url"]), str(config["service_role_key"]))
+
+    game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
+                              free_season_used=lobby_free_season_used, backend_factory=lobby_backend)
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

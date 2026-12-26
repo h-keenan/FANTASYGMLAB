@@ -6,6 +6,7 @@ import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupEr
 import { normalizeProspectProfile, type ProspectLastSeason, type ProspectProfileResponse } from "./prospectProfile";
 import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normalizeCommissionerIntegrity, normalizeCommunityTrades, normalizeLeagueRosters, normalizeLeagueTeamProfiles, normalizeSharedCommunityTrades } from "./apiDefaults";
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
+import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import { env } from "./env";
 import type { TradeCaution } from "./tradeCautions";
 import type { VerdictAssumptions, VerdictFeedbackReason, VerdictReportContext } from "@/lib/verdictTrust";
@@ -5512,6 +5513,19 @@ export const api = {
   // Fantasy Sim: the GM Game (standalone, turn-based). docs/fantasy-sim-api.md
   // "GM game". Mutating calls answer 200 `reason: "premium_required"` once the
   // free preview is used up; callers classify with simGameGate().
+  // Friend lobbies (invite and public): modules/sim/lobby.py. Answers 200 with `ok` and a `reason` like the rest of the sim.
+  getSimLobbyOptions: () => authorizedRequest<SimLobbyOptions>("/v1/sim/lobbies/options"),
+  listSimLobbies: (weekHours = 0) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
+  getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
+  createSimLobby: (body: SimLobbyCreateBody) =>
+    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
+  joinSimLobby: (code: string, teamName: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
+  leaveSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+  deleteSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),

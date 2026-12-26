@@ -1,0 +1,370 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
+import { Input } from "@/components/Input";
+import { LeagueCrest } from "@/components/LeagueCrest";
+import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonCard } from "@/components/Skeleton";
+import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
+import { Tag } from "@/components/ui/Tag";
+import { api } from "@/lib/api";
+import {
+  LOBBY_TABS,
+  LOBBY_WHO,
+  lobbyCodeReady,
+  lobbyCreateBlock,
+  lobbyEmptyCopy,
+  lobbyFreeSeasonLine,
+  lobbyJoinLink,
+  lobbyMembersShown,
+  lobbyNormalizeCode,
+  lobbyOpenSeatsLine,
+  lobbyPremiumNote,
+  lobbyReasonMessage,
+  lobbySeatsFilled,
+  lobbySeatsLine,
+  lobbyShareMessage,
+  lobbyTabHours,
+  lobbyWeekChip,
+  lobbyWeekNote,
+  lobbyWeekOptions,
+  lobbyWhoNote,
+  type SimLobby,
+  type SimLobbyEnvelope,
+  type SimLobbyOptions,
+  type SimLobbyTab,
+  type SimLobbyVisibility,
+} from "@/lib/simLobby";
+
+/**
+ * Fantasy Sim friend lobbies (invite and public), built from the UI kit. Mobile twin: mobile/src/screens/SimLobby*.tsx. Copy and logic:
+ * lib/simLobby.ts. Three views: the public list with "Join with a code", the create form, and one lobby (invite code, seats, who is in).
+ */
+const muted = { color: "var(--color-text-secondary)" } as const;
+
+function failureText(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Could not reach Fantasy Sim. Try again.";
+}
+
+function LobbyRow({ lobby, onOpen }: { lobby: SimLobby; onOpen: () => void }) {
+  return (
+    <ListRow
+      avatar={<LeagueCrest leagueId={lobby.code} name={lobby.name} size={40} />}
+      title={lobby.name}
+      subtitle={lobbySeatsLine(lobby)}
+      trailing={<Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />}
+      onPress={onOpen}
+      ariaLabel={`${lobby.name}, ${lobbySeatsLine(lobby)}, ${lobbyWeekChip(lobby.week_hours)}`}
+    />
+  );
+}
+
+export function SimLobbyHub() {
+  const router = useRouter();
+  const [tab, setTab] = useState<SimLobbyTab>("all");
+  const [lobbies, setLobbies] = useState<SimLobby[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .listSimLobbies(lobbyTabHours(tab))
+      .then((res) => {
+        if (cancelled) return;
+        if (!res.ok) setError(lobbyReasonMessage(res.reason));
+        else {
+          setError(null);
+          setLobbies(res.lobbies ?? []);
+        }
+      })
+      .catch((e) => !cancelled && setError(failureText(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, attempt]);
+
+  const empty = lobbyEmptyCopy(tab);
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-extrabold">Public leagues</h1>
+        <Button size="sm" onClick={() => router.push("/sim-lobby/new")}>Create</Button>
+      </div>
+      <Surface>
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (lobbyCodeReady(code)) router.push(`/sim-lobby/${lobbyNormalizeCode(code)}`);
+          }}
+        >
+          <label htmlFor="lobby-code" className="text-label font-semibold" style={muted}>Join with a code</label>
+          <div className="flex gap-2">
+            <Input id="lobby-code" className="flex-1 min-w-0" value={code} maxLength={12} autoCapitalize="characters" autoComplete="off" placeholder="K7QX2M" onChange={(e) => setCode(lobbyNormalizeCode(e.target.value))} />
+            <Button type="submit" variant="secondary" accent disabled={!lobbyCodeReady(code)}>Find league</Button>
+          </div>
+        </form>
+      </Surface>
+      <SegmentedControl ariaLabel="Week length" options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />
+      {error ? (
+        <ErrorState compact message={error} onRetry={() => { setError(null); setLobbies(null); setAttempt((n) => n + 1); }} />
+      ) : lobbies === null ? (
+        <SkeletonCard lines={4} />
+      ) : lobbies.length === 0 ? (
+        <EmptyState title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onAction={() => router.push("/sim-lobby/new")} />
+      ) : (
+        <Surface padding="none">
+          {lobbies.map((lobby) => (
+            <LobbyRow key={lobby.code} lobby={lobby} onOpen={() => router.push(`/sim-lobby/${lobby.code}`)} />
+          ))}
+        </Surface>
+      )}
+    </main>
+  );
+}
+
+export function SimLobbyCreate() {
+  const router = useRouter();
+  const [options, setOptions] = useState<SimLobbyOptions | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [visibility, setVisibility] = useState<SimLobbyVisibility>("invite");
+  const [hours, setHours] = useState<number | null>(null);
+  const [teams, setTeams] = useState<number | null>(null);
+  const [name, setName] = useState("");
+  const [teamName, setTeamName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getSimLobbyOptions()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.reason) setError(lobbyReasonMessage(res.reason));
+        else setOptions(res);
+      })
+      .catch((e) => !cancelled && setError(failureText(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+
+  if (error) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!options) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+
+  const weekOptions = lobbyWeekOptions(options);
+  const weekHours = hours ?? options.default_week_hours;
+  const seatCount = teams ?? options.default_teams;
+  const week = weekOptions.find((w) => w.hours === weekHours) ?? weekOptions[0];
+  const block = lobbyCreateBlock(name) ?? (options.can_create ? null : lobbyReasonMessage("premium_required"));
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res: SimLobbyEnvelope = await api.createSimLobby({ name: name.trim(), visibility, week_hours: weekHours, teams: seatCount, team_name: teamName.trim() || undefined });
+      if (res.ok && res.lobby) router.replace(`/sim-lobby/${res.lobby.code}`);
+      else {
+        setError(lobbyReasonMessage(res.reason));
+        setBusy(false);
+      }
+    } catch (e) {
+      setError(failureText(e));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <h1 className="text-xl font-extrabold">New sim league</h1>
+      <div className="flex flex-col gap-2">
+        <SectionHeading>Who can join</SectionHeading>
+        <SegmentedControl ariaLabel="Who can join" options={LOBBY_WHO} active={visibility} onChange={setVisibility} />
+        <p className="text-sm" style={muted}>{lobbyWhoNote(visibility)}</p>
+      </div>
+      <div className="flex flex-col gap-2">
+        <SectionHeading>Week length</SectionHeading>
+        <SegmentedControl ariaLabel="Week length" options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
+        {week ? <p className="text-sm" style={muted}>{lobbyWeekNote(week.hours, week.days)}</p> : null}
+      </div>
+      <Surface>
+        <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            League name
+            <Input value={name} maxLength={options.name_max} placeholder="Sunday Scaries" onChange={(e) => setName(e.target.value)} />
+            <span className="self-end text-caption" style={muted}>{name.length}/{options.name_max}</span>
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            Your team name
+            <Input value={teamName} maxLength={options.team_name_max} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
+          </label>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold">Teams</span>
+            <SegmentedControl ariaLabel="Teams" options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
+          </div>
+        </div>
+      </Surface>
+      <Surface>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold">Creating a league needs Pro</h2>
+          <Tag label="Pro" tone="caution" />
+        </div>
+        <p className="mt-2 text-sm" style={muted}>{lobbyPremiumNote()}</p>
+        <p className="mt-2 text-sm font-semibold">{lobbyFreeSeasonLine(options)}</p>
+      </Surface>
+      <Button fullWidth loading={busy} disabled={Boolean(block)} disabledReason={block ?? undefined} onClick={create}>Create league</Button>
+    </main>
+  );
+}
+
+export function SimLobbyDetail({ code }: { code: string }) {
+  const router = useRouter();
+  const [lobby, setLobby] = useState<SimLobby | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [teamName, setTeamName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getSimLobby(code)
+      .then((res) => {
+        if (cancelled) return;
+        if (res.lobby) setLobby(res.lobby);
+        else if (res.reason === "lobby_not_found") setNotFound(true);
+        else setError(lobbyReasonMessage(res.reason));
+      })
+      .catch((e) => !cancelled && setError(failureText(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [code, attempt]);
+
+  const act = useCallback(async (run: () => Promise<SimLobbyEnvelope>, done: (res: SimLobbyEnvelope) => void) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await run();
+      if (res.ok || res.reason === "already_joined") done(res);
+      else if (res.lobby) {
+        setLobby(res.lobby);
+        setError(lobbyReasonMessage(res.reason));
+      } else setError(lobbyReasonMessage(res.reason));
+    } catch (e) {
+      setError(failureText(e));
+    }
+    setBusy(false);
+  }, []);
+
+  const share = async () => {
+    if (!lobby) return;
+    const text = lobbyShareMessage(lobby);
+    try {
+      if (typeof navigator.share === "function") await navigator.share({ text });
+      else await navigator.clipboard.writeText(text);
+    } catch {
+      // Dismissed or unavailable: the code and link are on screen.
+    }
+  };
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(lobbyJoinLink(code));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // No clipboard permission: the link is selectable on screen.
+    }
+  };
+
+  if (notFound) {
+    return (
+      <main className="page-shell">
+        <EmptyState title="League not found" subtitle={lobbyReasonMessage("lobby_not_found")} actionLabel="Public leagues" onAction={() => router.push("/sim-lobby")} centered />
+      </main>
+    );
+  }
+  if (error && !lobby) return <main className="page-shell"><ErrorState compact message={error} onRetry={() => { setError(null); setAttempt((n) => n + 1); }} /></main>;
+  if (!lobby) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+
+  const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-xl font-extrabold">{lobby.name}</h1>
+        <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+      </div>
+      <Surface variant="primary">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <span className="text-label font-semibold" style={muted}>Invite code</span>
+          <span className="text-4xl font-extrabold tabular-nums" style={{ letterSpacing: "0.18em" }} data-testid="lobby-code">{lobby.code}</span>
+          <span className="text-sm select-all" style={muted}>{lobbyJoinLink(lobby.code)}</span>
+          <div className="flex w-full gap-2">
+            <Button className="flex-1" onClick={share}>Share link</Button>
+            <Button variant="secondary" onClick={copy}>{copied ? "Copied" : "Copy"}</Button>
+          </div>
+        </div>
+      </Surface>
+      <Surface>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-base font-bold">Seats filled</h2>
+          <span className="text-base font-bold tabular-nums">{lobbySeatsFilled(lobby)}</span>
+        </div>
+        <p className="mt-1 text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
+      </Surface>
+      <SectionHeading>Who is in</SectionHeading>
+      <Surface padding="none">
+        {shown.map((m) => (
+          <ListRow
+            key={`${m.team_name}-${m.is_host}-${m.is_you}`}
+            avatar={<LeagueCrest leagueId={m.team_name} name={m.team_name} size={40} />}
+            title={m.team_name}
+            subtitle={m.is_you ? (m.is_host ? "You, commissioner" : "You") : m.is_host ? "Commissioner" : undefined}
+            trailing={m.is_host ? <Tag label="Host" tone="accent" /> : undefined}
+          />
+        ))}
+        {lobby.seats_open > 0 ? <ListRow title={lobbyOpenSeatsLine(lobby.seats_open)} /> : null}
+      </Surface>
+      {hidden > 0 || expanded ? (
+        <Button variant="ghost" onClick={() => setExpanded((v) => !v)}>{expanded ? "Show fewer" : `Show all ${lobby.members.length}`}</Button>
+      ) : null}
+      {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
+      {!lobby.is_member ? (
+        <Surface>
+          <div className="flex flex-col gap-3">
+            <label className="flex flex-col gap-2 text-sm font-semibold">
+              Your team name
+              <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
+            </label>
+            <Button fullWidth loading={busy} disabled={lobby.seats_open <= 0} disabledReason={lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
+              onClick={() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))}>
+              Join league
+            </Button>
+          </div>
+        </Surface>
+      ) : lobby.is_host ? (
+        <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+          onConfirm={async () => {
+            const res = await api.deleteSimLobby(lobby.code);
+            if (!res.ok) return false;
+            router.replace("/sim-lobby");
+          }} />
+      ) : (
+        <Button variant="secondary" loading={busy} onClick={() => act(() => api.leaveSimLobby(lobby.code), () => router.replace("/sim-lobby"))}>Leave league</Button>
+      )}
+    </main>
+  );
+}

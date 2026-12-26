@@ -1,0 +1,208 @@
+"""Fantasy Sim friend lobbies: invite-code and public lobbies (``/v1/sim/lobbies*``).
+
+The smallest slice of the multiplayer league plan (docs/audits/2026-11-public-sim-leagues.md): create a lobby,
+share its six-letter code, let people take a seat, list the public ones. Starting the league (draft, the shared
+clock, AI GMs in empty seats) is not built here.
+
+A lobby is read by people who do not own it, so unlike the per-user ``sim_*`` tables this store talks to a
+``LobbyBackend`` that is not scoped to one user: the service role in production, an in-memory twin in tests.
+Every authorisation decision is made in this module, never left to the client.
+"""
+
+from __future__ import annotations
+
+import copy
+import secrets
+import threading
+import uuid
+from datetime import datetime, timezone
+from typing import Any, Mapping, Protocol
+
+from modules.sim.game_types import MAX_GAMES_PRO, TEAM_COUNTS
+from modules.sim.store import CONFLICT, SimStoreError
+
+LOBBIES = "sim_lobbies"
+MEMBERS = "sim_lobby_members"
+
+WEEK_HOURS = (24, 48, 72)
+DEFAULT_WEEK_HOURS = 48
+DEFAULT_TEAMS = 12
+SEASON_WEEKS = 17  # 14 regular weeks plus 3 playoff rounds, the length the sim plays
+VISIBILITIES = ("invite", "public")
+NAME_MAX = 30
+TEAM_NAME_MAX = 40
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I
+CODE_LENGTH = 6
+MAX_HOSTED_FREE = 1
+MAX_HOSTED_PRO = MAX_GAMES_PRO
+PUBLIC_LIST_LIMIT = 50
+
+WEEK_LABELS = {24: "Fast", 48: "Standard", 72: "Slow"}
+
+UPSELL_HOST = {
+    "title": "Creating a league needs Pro",
+    "body": "Joining is free. You get 1 free sim season to try it, then Pro to keep creating leagues.",
+}
+
+
+class LobbyBackend(Protocol):
+    def select(self, table: str, *, filters: Mapping[str, str] | None = None, order: str = "",
+               limit: int = 0) -> tuple[list[dict[str, Any]], str]: ...
+
+    def insert(self, table: str, row: Mapping[str, Any]) -> tuple[bool, str]: ...
+
+    def delete(self, table: str, *, filters: Mapping[str, str]) -> tuple[bool, str]: ...
+
+
+def _match(row_value: Any, expr: str) -> bool:
+    if expr.startswith("in.(") and expr.endswith(")"):
+        return str(row_value) in {p for p in expr[4:-1].split(",") if p}
+    return str(row_value) == str(expr)
+
+
+class InMemoryLobbyBackend:
+    """Test/dev backend with the same contract as the service-role one."""
+
+    def __init__(self, *, fail: bool = False) -> None:
+        self.tables: dict[str, list[dict[str, Any]]] = {}
+        self.fail = fail
+        self._lock = threading.RLock()
+
+    _KEYS = {LOBBIES: ("id",), MEMBERS: ("lobby_id", "user_id")}
+    _UNIQUE = {LOBBIES: ("code",)}
+
+    def select(self, table, *, filters=None, order="", limit=0):
+        with self._lock:
+            if self.fail:
+                return [], "Supabase tables are not set up yet."
+            rows = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in (filters or {}).items())]
+            if order:
+                name, _, direction = order.partition(".")
+                rows.sort(key=lambda r: str(r.get(name)), reverse=direction == "desc")
+            if limit:
+                rows = rows[:limit]
+            return copy.deepcopy(rows), ""
+
+    def insert(self, table, row):
+        with self._lock:
+            if self.fail:
+                return False, "Supabase tables are not set up yet."
+            rows = self.tables.setdefault(table, [])
+            for keys in (self._KEYS.get(table, ()), self._UNIQUE.get(table, ())):
+                if keys and any(all(r.get(k) == row.get(k) for k in keys) for r in rows):
+                    return False, CONFLICT
+            rows.append(copy.deepcopy(dict(row)))
+            return True, ""
+
+    def delete(self, table, *, filters):
+        with self._lock:
+            if self.fail:
+                return False, "Supabase tables are not set up yet."
+            self.tables[table] = [
+                r for r in self.tables.get(table, []) if not all(_match(r.get(k), v) for k, v in filters.items())
+            ]
+            return True, ""
+
+
+def clean_text(value: Any, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def season_days(week_hours: int) -> int:
+    return round(SEASON_WEEKS * week_hours / 24)
+
+
+def new_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
+
+def normalize_code(raw: Any) -> str:
+    code = "".join(ch for ch in str(raw or "").upper() if ch.isalnum())
+    if len(code) != CODE_LENGTH or any(ch not in CODE_ALPHABET for ch in code):
+        return ""
+    return code
+
+
+class LobbyStore:
+    def __init__(self, backend: LobbyBackend) -> None:
+        self.b = backend
+
+    def _rows(self, table: str, **kw: Any) -> list[dict[str, Any]]:
+        rows, err = self.b.select(table, **kw)
+        if err:
+            raise SimStoreError(err)
+        return rows
+
+    def by_code(self, code: str) -> dict[str, Any] | None:
+        rows = self._rows(LOBBIES, filters={"code": code}, limit=1)
+        return rows[0] if rows else None
+
+    def members(self, lobby_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
+        out: dict[str, list[dict[str, Any]]] = {i: [] for i in lobby_ids}
+        if not lobby_ids:
+            return out
+        for row in self._rows(MEMBERS, filters={"lobby_id": f"in.({','.join(lobby_ids)})"}, order="joined_at.asc"):
+            out.setdefault(str(row["lobby_id"]), []).append(row)
+        return out
+
+    def hosted_count(self, user_id: str) -> int:
+        return len(self._rows(LOBBIES, filters={"host_user_id": user_id}))
+
+    def create(self, host_id: str, *, name: str, visibility: str, week_hours: int, teams: int, team_name: str) -> dict[str, Any]:
+        for _ in range(8):
+            row = {"id": str(uuid.uuid4()), "code": new_code(), "host_user_id": host_id, "name": name,
+                   "visibility": visibility, "week_hours": week_hours, "teams": teams,
+                   "created_at": datetime.now(timezone.utc).isoformat()}
+            ok, err = self.b.insert(LOBBIES, row)
+            if ok:
+                self.add_member(row["id"], host_id, team_name)
+                return row
+            if err != CONFLICT:
+                raise SimStoreError(err)
+        raise SimStoreError("Could not allocate a lobby code.")
+
+    def add_member(self, lobby_id: str, user_id: str, team_name: str) -> None:
+        ok, err = self.b.insert(MEMBERS, {"lobby_id": lobby_id, "user_id": user_id, "team_name": team_name,
+                                          "joined_at": datetime.now(timezone.utc).isoformat()})
+        if not ok:
+            raise SimStoreError(err)
+
+    def remove_member(self, lobby_id: str, user_id: str) -> None:
+        ok, err = self.b.delete(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id})
+        if not ok:
+            raise SimStoreError(err)
+
+    def delete_lobby(self, lobby_id: str) -> None:
+        self.b.delete(MEMBERS, filters={"lobby_id": lobby_id})
+        ok, err = self.b.delete(LOBBIES, filters={"id": lobby_id})
+        if not ok:
+            raise SimStoreError(err)
+
+    def memberships(self, user_id: str) -> list[dict[str, Any]]:
+        return self._rows(MEMBERS, filters={"user_id": user_id})
+
+    def by_ids(self, ids: list[str]) -> list[dict[str, Any]]:
+        return self._rows(LOBBIES, filters={"id": f"in.({','.join(ids)})"}, order="created_at.desc") if ids else []
+
+    def public_open(self, week_hours: int | None) -> list[dict[str, Any]]:
+        filters = {"visibility": "public", **({"week_hours": str(week_hours)} if week_hours else {})}
+        return self._rows(LOBBIES, filters=filters, order="created_at.desc", limit=PUBLIC_LIST_LIMIT)
+
+
+def lobby_view(row: Mapping[str, Any], members: list[dict[str, Any]], user_id: str) -> dict[str, Any]:
+    teams = int(row["teams"])
+    hours = int(row["week_hours"])
+    host = str(row["host_user_id"])
+    return {
+        "code": row["code"], "name": row["name"], "visibility": row["visibility"], "week_hours": hours,
+        "week_label": WEEK_LABELS.get(hours, ""), "season_days": season_days(hours), "teams": teams,
+        "seats_filled": len(members), "seats_open": max(0, teams - len(members)),
+        "is_host": host == user_id, "is_member": any(str(m["user_id"]) == user_id for m in members),
+        "members": [{"team_name": m["team_name"], "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id}
+                    for m in members],
+        "created_at": row.get("created_at"),
+    }
+
+
+def reply(reason: str = "", **extra: Any) -> dict[str, Any]:
+    return {"ok": not reason, "reason": reason, **extra}

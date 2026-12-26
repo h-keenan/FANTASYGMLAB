@@ -15,6 +15,7 @@ import type { TradeCaution } from './tradeCautions';
 import { supabase } from './supabase';
 import { simDynastyPaths } from './simPaths';
 import type * as SimGameTypes from './simGame';
+import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from './simLobby';
 import type { SimForecastResponse } from './simPresentation';
 import type { CandidateCompare, MoveRange } from './startSitRange';
 import type { OpponentProfileResponse } from './opponentProfile';
@@ -4774,6 +4775,19 @@ export const api = {
   // Fantasy Sim: the GM Game (standalone, turn-based). docs/fantasy-sim-api.md
   // "GM game". Mutating calls answer 200 `reason: "premium_required"` once the
   // free preview is used up; callers classify with simGameGate().
+  // Friend lobbies (invite and public): modules/sim/lobby.py. Answers 200 with `ok` and a `reason` like the rest of the sim.
+  getSimLobbyOptions: () => authorizedRequest<SimLobbyOptions>("/v1/sim/lobbies/options"),
+  listSimLobbies: (weekHours = 0) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies${weekHours ? `?week_hours=${weekHours}` : ""}`),
+  getSimLobby: (code: string) => authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`),
+  createSimLobby: (body: SimLobbyCreateBody) =>
+    authorizedRequest<SimLobbyEnvelope>("/v1/sim/lobbies", { method: "POST", jsonBody: body }),
+  joinSimLobby: (code: string, teamName: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
+  leaveSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+  deleteSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),
   getSimLeagueTeams: (leagueId: string) =>
     authorizedRequest<SimGameTypes.SimLeagueTeamsResponse>(`/v1/sim/games/league-teams?league_id=${encodeURIComponent(leagueId)}`),

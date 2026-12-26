@@ -192,3 +192,55 @@ class SupabaseSimBackend:
 
 def backend_for(config: dict, access_token: str) -> Any:
     return SupabaseSimBackend(config, access_token)
+
+
+# ---------------------------------------------------------------- friend lobbies (cross-user, service role)
+# The lobby tables (docs/supabase_sim_lobby.sql) are read by people who do not own a lobby, so unlike the per-user
+# sim_* tables they are reached with the service role the service hands in (never the user's JWT). Server only.
+
+from modules.sim.store import CONFLICT  # noqa: E402
+
+
+class ServiceRoleLobbyBackend:
+    """PostgREST with the service role key (server only; the tables have RLS on and no policy)."""
+
+    def __init__(self, url: str, service_role_key: str, session: Any = None) -> None:
+        self.base = url.rstrip("/")
+        self.headers = {"apikey": service_role_key, "Authorization": f"Bearer {service_role_key}",
+                        "Content-Type": "application/json"}
+        self.session = session
+
+    def _query(self, filters: Mapping[str, str] | None) -> list[str]:
+        return [f"{k}={v if str(v).startswith('in.(') else 'eq.' + str(v)}" for k, v in (filters or {}).items()]
+
+    def select(self, table, *, filters=None, order="", limit=0):
+        parts = self._query(filters) + ([f"order={order}"] if order else []) + ([f"limit={int(limit)}"] if limit else [])
+        try:
+            res = (self.session or _session()).get(f"{self.base}/rest/v1/{table}?{'&'.join(parts)}", headers=self.headers, timeout=15)
+        except Exception:  # noqa: BLE001 - any transport failure is "storage unavailable"
+            return [], "Could not reach Supabase table storage."
+        if res.status_code >= 400:
+            return [], f"Supabase tables are not set up yet. ({res.status_code})"
+        try:
+            rows = res.json()
+        except Exception:  # noqa: BLE001
+            return [], "Supabase returned invalid JSON."
+        return (rows if isinstance(rows, list) else []), ""
+
+    def insert(self, table, row):
+        try:
+            res = (self.session or _session()).post(f"{self.base}/rest/v1/{table}", headers={**self.headers, "Prefer": "return=minimal"},
+                                    json=dict(row), timeout=15)
+        except Exception:  # noqa: BLE001
+            return False, "Could not reach Supabase table storage."
+        if res.status_code == 409:
+            return False, CONFLICT
+        return (True, "") if res.status_code < 400 else (False, f"Supabase insert failed. ({res.status_code})")
+
+    def delete(self, table, *, filters):
+        try:
+            res = (self.session or _session()).delete(f"{self.base}/rest/v1/{table}?{'&'.join(self._query(filters))}",
+                                      headers=self.headers, timeout=15)
+        except Exception:  # noqa: BLE001
+            return False, "Could not reach Supabase table storage."
+        return (True, "") if res.status_code < 400 else (False, f"Supabase delete failed. ({res.status_code})")
