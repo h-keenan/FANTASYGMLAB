@@ -12,6 +12,7 @@ import { ValuationLensProvider } from "@/context/ValuationLensContext";
 import { AppContentShell } from "@/components/AppContentShell";
 import { DesktopSidebar } from "@/components/DesktopSidebar";
 import { OfflineBanner } from "@/components/OfflineBanner";
+import { ServerUnreachableGate } from "@/components/ServerUnreachableGate";
 import { GmOrb } from "@/components/GmOrb";
 import { PasswordRecoveryGate } from "@/components/PasswordRecoveryGate";
 import { PrivacyPill } from "@/components/PrivacyMode";
@@ -76,6 +77,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <div className="app-background-sweep" aria-hidden="true" />
         <RouteAnalytics />
         <OfflineBanner />
+        <ServerUnreachableGate />
         <AuthProvider>
           <ExperienceLevelProvider>
             <DisplayPreferencesProvider>

@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { BACK_ONLINE_TEXT, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
-import { isOffline, setOffline, subscribeConnectivity } from '../lib/connectivity';
+import { BACK_ONLINE_TEXT, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_TEXT } from '../lib/badDayCopy';
+import { isOffline, reportRequestOutcome, subscribeConnectivity } from '../lib/connectivity';
 import { env } from '../lib/env';
 import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from '../lib/offlineToday';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -48,12 +48,17 @@ export default function OfflineBanner() {
     [],
   );
 
+  // Any answer from /health proves the server is reachable; the banner and the full-screen state both clear from it.
+  const checkNow = () => {
+    fetch(`${env.apiBaseUrl}/health`, { method: 'GET' })
+      .then(() => reportRequestOutcome({ responded: true }))
+      .catch(() => undefined);
+  };
+
   useEffect(() => {
     if (!offline) return undefined;
     const timer = setInterval(() => {
-      fetch(`${env.apiBaseUrl}/health`, { method: 'GET' })
-        .then(() => setOffline(false))
-        .catch(() => undefined);
+      checkNow();
     }, RECOVERY_POLL_MS);
     return () => clearInterval(timer);
   }, [offline]);
@@ -67,6 +72,11 @@ export default function OfflineBanner() {
       testID="offline-banner"
     >
       <AppText style={styles.text}>{offline ? OFFLINE_BANNER_TEXT : BACK_ONLINE_TEXT}</AppText>
+      {offline ? (
+        <Pressable onPress={checkNow} accessibilityRole="button" accessibilityLabel={OFFLINE_BANNER_RETRY_LABEL} hitSlop={8} testID="offline-banner-retry">
+          <AppText style={styles.retry}>{OFFLINE_BANNER_RETRY_LABEL}</AppText>
+        </Pressable>
+      ) : null}
       {offline && shownAt !== null ? (
         <AppText style={styles.age} testID="offline-last-updated">
           {lastUpdatedText(shownAt, Math.max(tick, shownAt))}
@@ -82,6 +92,7 @@ function createStyles(colors: ThemeColors) {
     offline: { backgroundColor: colors.surface, borderBottomColor: colors.warning },
     online: { backgroundColor: colors.surface, borderBottomColor: colors.success },
     text: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    retry: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textAlign: 'center', paddingVertical: 2 },
     age: { fontSize: FS.caption, fontWeight: '400', color: colors.textTertiary, textAlign: 'center' },
   });
 }

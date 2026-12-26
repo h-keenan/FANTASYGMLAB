@@ -1,4 +1,5 @@
 // `.ts` extension on the import: this file is run directly by Node's test loader (see backgroundRetry.ts).
+import { recordServerOutcome, resetServerReachabilityForTests } from './serverReachability.ts';
 import { isAbortOrTimeoutError, isTransportError } from './transportError.ts';
 
 /**
@@ -44,12 +45,18 @@ export function looksOffline(err: unknown): boolean {
 
 /** Called by api.ts for every request: a response of any status means online, a dead transport means offline. */
 export function reportRequestOutcome(outcome: { responded: true } | { error: unknown }): void {
-  if ('responded' in outcome) setOffline(false);
-  else if (looksOffline(outcome.error)) setOffline(true);
+  if ('responded' in outcome) {
+    setOffline(false);
+    recordServerOutcome(true);
+  } else if (looksOffline(outcome.error)) {
+    setOffline(true);
+    recordServerOutcome(false);
+  }
 }
 
 /** Test helper: back to the initial state. */
 export function resetConnectivityForTests(): void {
   offline = false;
   listeners.clear();
+  resetServerReachabilityForTests();
 }

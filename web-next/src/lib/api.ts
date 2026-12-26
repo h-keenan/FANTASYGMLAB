@@ -8,6 +8,7 @@ import { normalizeCollegeProspects, normalizeLeagueRankings, normalizeMe, normal
 import type { SimNotificationsResponse } from "@/lib/simNotifications";
 import type { SimLobbyCreateBody, SimLobbyEnvelope, SimLobbyOptions } from "@/lib/simLobby";
 import { env } from "./env";
+import { recordServerOutcome } from "./serverReachability";
 import type { TradeCaution } from "./tradeCautions";
 import type { VerdictAssumptions, VerdictFeedbackReason, VerdictReportContext } from "@/lib/verdictTrust";
 import type { reportBody } from "@/lib/reportProblem";
@@ -125,11 +126,13 @@ async function performRequestOnce<T>(
         signal: controller.signal,
       }),
     );
+    recordServerOutcome(true);
   } catch (error) {
     reportApiFailure(0);
     if (error instanceof DOMException && error.name === "AbortError") {
       throw new ApiError(0, "The request timed out. Check your connection and try again.");
     }
+    recordServerOutcome(false);
     throw new ApiError(0, OFFLINE_ERROR_MESSAGE);
   } finally {
     clearTimeout(timeoutId);

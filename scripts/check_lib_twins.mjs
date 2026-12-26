@@ -218,6 +218,7 @@ export const IDENTICAL = [
   "accountSections.ts",
   "simErrorCopy.ts",
   "badDayCopy.ts",
+  "serverReachability.ts",
   "requestTimeouts.ts",
   "latestRequest.ts",
   "accountScope.ts",

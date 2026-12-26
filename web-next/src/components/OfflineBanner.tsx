@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { BACK_ONLINE_TEXT, OFFLINE_BANNER_TEXT } from "@/lib/badDayCopy";
+import { checkApiReachable } from "@/components/ServerUnreachableGate";
+import { BACK_ONLINE_TEXT, OFFLINE_BANNER_RETRY_LABEL, OFFLINE_BANNER_TEXT } from "@/lib/badDayCopy";
 import { getTodayShownAt, lastUpdatedText, subscribeTodayShownAt } from "@/lib/offlineToday";
 
 /**
@@ -46,6 +47,12 @@ export function OfflineBanner() {
       clearTimeout(hide);
     };
   }, [online]);
+  // "Retry" asks the server directly (the browser's online flag can lag); an answer reloads so every screen refetches.
+  const retry = () => {
+    void checkApiReachable().then((ok) => {
+      if (ok) window.location.reload();
+    });
+  };
   if (online && !recovered) return null;
   return (
     <div
@@ -60,6 +67,11 @@ export function OfflineBanner() {
       }}
     >
       {online ? BACK_ONLINE_TEXT : OFFLINE_BANNER_TEXT}
+      {!online ? (
+        <button type="button" onClick={retry} data-testid="offline-banner-retry" className="ml-3 font-bold underline" style={{ color: "var(--color-accent)" }}>
+          {OFFLINE_BANNER_RETRY_LABEL}
+        </button>
+      ) : null}
       {!online && shownAt !== null ? (
         <span data-testid="offline-last-updated" className="block text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>
           {lastUpdatedText(shownAt, Math.max(tick, shownAt))}
