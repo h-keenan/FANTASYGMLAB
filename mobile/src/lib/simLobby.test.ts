@@ -11,6 +11,8 @@ import {
   lobbyReasonMessage,
   lobbySeatsLine,
   lobbyShareMessage,
+  lobbyStatusChip,
+  lobbyStatusNote,
   lobbyTabHours,
   lobbyWeekNote,
   type SimLobbyMember,
@@ -44,5 +46,20 @@ test('create block and reasons carry no em-dash or emoji', () => {
   assert.equal(lobbyCreateBlock('Sunday Scaries'), null);
   for (const r of ['lobby_not_found', 'lobby_full', 'already_joined', 'host_cannot_leave', 'not_host', 'lobby_limit_reached', 'premium_required', 'sim_storage_unavailable', 'x']) {
     assert.doesNotMatch(lobbyReasonMessage(r), /—|…|\p{Extended_Pictographic}/u);
+  }
+});
+
+test('waiting vs started copy and the start reasons', () => {
+  const base = { started: false, ai_seats: 10, is_host: true, can_start: true };
+  assert.equal(lobbyStatusChip({ started: false }), 'Waiting');
+  assert.equal(lobbyStatusChip({ started: true }), 'Started');
+  assert.equal(lobbyStatusNote(base), 'Starting locks the lobby. 10 AI GMs fill the empty seats.');
+  assert.match(lobbyStatusNote({ ...base, can_start: false }), /needs 2 teams/);
+  assert.match(lobbyStatusNote({ ...base, is_host: false }), /Waiting for the host/);
+  assert.equal(lobbyStatusNote({ ...base, started: true, ai_seats: 1 }), 'League started. 1 AI GM holds the empty seat.');
+  assert.equal(lobbySeatsLine({ seats_open: 4, teams: 8, started: true }), 'Started, 8 teams');
+  for (const r of ['not_enough_members', 'lobby_started', 'lobby_not_started', 'not_member', 'game_limit_reached', 'sim_busy']) {
+    assert.notEqual(lobbyReasonMessage(r), lobbyReasonMessage('nope'));
+    assert.doesNotMatch(lobbyReasonMessage(r), /—|…/u);
   }
 });

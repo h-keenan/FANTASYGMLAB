@@ -15,6 +15,8 @@ import { ListRow, SegmentedControl, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import {
+  LOBBY_OPEN_LABEL,
+  LOBBY_START_LABEL,
   LOBBY_TABS,
   LOBBY_WHO,
   lobbyCodeReady,
@@ -30,6 +32,8 @@ import {
   lobbySeatsFilled,
   lobbySeatsLine,
   lobbyShareMessage,
+  lobbyStatusChip,
+  lobbyStatusNote,
   lobbyTabHours,
   lobbyWeekChip,
   lobbyWeekNote,
@@ -58,7 +62,7 @@ function LobbyRow({ lobby, onOpen }: { lobby: SimLobby; onOpen: () => void }) {
       avatar={<LeagueCrest leagueId={lobby.code} name={lobby.name} size={40} />}
       title={lobby.name}
       subtitle={lobbySeatsLine(lobby)}
-      trailing={<Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />}
+      trailing={<Tag label={lobby.started ? lobbyStatusChip(lobby) : lobbyWeekChip(lobby.week_hours)} tone={lobby.started ? "positive" : "accent"} />}
       onPress={onOpen}
       ariaLabel={`${lobby.name}, ${lobbySeatsLine(lobby)}, ${lobbyWeekChip(lobby.week_hours)}`}
     />
@@ -269,6 +273,14 @@ export function SimLobbyDetail({ code }: { code: string }) {
     setBusy(false);
   }, []);
 
+  // Start (host) or re-open (member) the league: both answer with the lobby carrying the caller's own save, which is the draft.
+  const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
+    act(run, (res) => {
+      if (res.lobby) setLobby(res.lobby);
+      const gameId = res.lobby?.game_id;
+      if (gameId) router.push(`/gm-game?game=${encodeURIComponent(gameId)}`);
+    });
+
   const share = async () => {
     if (!lobby) return;
     const text = lobbyShareMessage(lobby);
@@ -301,11 +313,22 @@ export function SimLobbyDetail({ code }: { code: string }) {
   if (!lobby) return <main className="page-shell"><SkeletonCard lines={6} /></main>;
 
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
+  const deleteControl = (
+    <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+      onConfirm={async () => {
+        const res = await api.deleteSimLobby(lobby.code);
+        if (!res.ok) return false;
+        router.replace("/sim-lobby");
+      }} />
+  );
   return (
     <main className="page-shell flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-xl font-extrabold">{lobby.name}</h1>
-        <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        <div className="flex items-center gap-2">
+          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? "positive" : "neutral"} />
+          <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        </div>
       </div>
       <Surface variant="primary">
         <div className="flex flex-col items-center gap-2 text-center">
@@ -324,6 +347,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
           <span className="text-base font-bold tabular-nums">{lobbySeatsFilled(lobby)}</span>
         </div>
         <p className="mt-1 text-sm" style={muted}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</p>
+        {lobby.is_member ? <p className="mt-1 text-sm" style={muted} data-testid="lobby-status-note">{lobbyStatusNote(lobby)}</p> : null}
       </Surface>
       <SectionHeading>Who is in</SectionHeading>
       <Surface padding="none">
@@ -349,19 +373,23 @@ export function SimLobbyDetail({ code }: { code: string }) {
               Your team name
               <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
             </label>
-            <Button fullWidth loading={busy} disabled={lobby.seats_open <= 0} disabledReason={lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
+            <Button fullWidth loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage("lobby_started") : lobby.seats_open <= 0 ? lobbyReasonMessage("lobby_full") : undefined}
               onClick={() => act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))}>
               Join league
             </Button>
           </div>
         </Surface>
+      ) : lobby.started ? (
+        <>
+          <Button fullWidth loading={busy} onClick={() => lobby.game_id ? router.push(`/gm-game?game=${encodeURIComponent(lobby.game_id)}`) : openDraft(() => api.enterSimLobby(lobby.code))}>{LOBBY_OPEN_LABEL}</Button>
+          {lobby.is_host ? deleteControl : null}
+        </>
       ) : lobby.is_host ? (
-        <ConfirmInPlace variant="button" label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
-          onConfirm={async () => {
-            const res = await api.deleteSimLobby(lobby.code);
-            if (!res.ok) return false;
-            router.replace("/sim-lobby");
-          }} />
+        <>
+          <Button fullWidth loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage("not_enough_members")}
+            onClick={() => openDraft(() => api.startSimLobby(lobby.code))}>{LOBBY_START_LABEL}</Button>
+          {deleteControl}
+        </>
       ) : (
         <Button variant="secondary" loading={busy} onClick={() => act(() => api.leaveSimLobby(lobby.code), () => router.replace("/sim-lobby"))}>Leave league</Button>
       )}

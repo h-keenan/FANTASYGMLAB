@@ -154,7 +154,7 @@ const UPSELL_FALLBACK = {
  * game yet, the hub opens straight into a Quick preset game. The usual limits still apply: a used free season or a full
  * saved-games list keeps the hub (with its own notice) and the server enforces the same gate.
  */
-export function SimGameContent({ quickStart = false }: { quickStart?: boolean } = {}) {
+export function SimGameContent({ quickStart = false, openGameId = "" }: { quickStart?: boolean; openGameId?: string } = {}) {
   useSimWarmChunks();
   const [flow, dispatch] = useReducer(simFlowReducer, SIM_FLOW_INITIAL);
   const [options, setOptions] = useState<SimGameOptionsResponse | null>(null);
@@ -482,6 +482,14 @@ export function SimGameContent({ quickStart = false }: { quickStart?: boolean } 
     void createGame(simSetupBody(quick.state));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quickStart, flow.view, options, games]);
+
+  // Deep link /gm-game?game=<id> (a started friend league): open that save once the hub has loaded.
+  const deepOpened = useRef(false);
+  useEffect(() => {
+    if (!openGameId || deepOpened.current || flow.view !== "hub") return;
+    deepOpened.current = true;
+    void openGame(openGameId);
+  }, [openGameId, flow.view, openGame]);
 
   // ----------------------------------------------------------------- views
   if (flow.view === "loading") {

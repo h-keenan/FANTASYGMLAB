@@ -15,6 +15,8 @@ const apiMock = vi.hoisted(() => ({
   joinSimLobby: vi.fn(),
   leaveSimLobby: vi.fn(),
   deleteSimLobby: vi.fn(),
+  startSimLobby: vi.fn(),
+  enterSimLobby: vi.fn(),
 }));
 vi.mock("@/lib/api", () => ({ api: apiMock }));
 
@@ -23,7 +25,7 @@ import { SimLobbyCreate, SimLobbyDetail, SimLobbyHub } from "./SimLobbyContent";
 function lobby(over: Partial<SimLobby> = {}): SimLobby {
   return {
     code: "K7QX2M", name: "Sunday Scaries", visibility: "invite", week_hours: 48, week_label: "Standard", season_days: 34, teams: 12,
-    seats_filled: 1, seats_open: 11, is_host: true, is_member: true,
+    seats_filled: 1, seats_open: 11, is_host: true, is_member: true, started: false, ai_seats: 11, can_start: false, game_id: null,
     members: [{ team_name: "scaredy cat", is_host: true, is_you: true }], ...over,
   };
 }
@@ -146,5 +148,69 @@ describe("lobby detail", () => {
     apiMock.getSimLobby.mockResolvedValue({ ok: false, reason: "lobby_not_found" });
     render(<SimLobbyDetail code="ABCDEF" />);
     expect(await screen.findByText("League not found")).toBeInTheDocument();
+  });
+});
+
+describe("start league", () => {
+  const two = [{ team_name: "scaredy cat", is_host: true, is_you: true }, { team_name: "Late Joiner", is_host: false, is_you: false }];
+
+  it("keeps Start league off until a second team has joined, with the reason", async () => {
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: lobby() });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByRole("button", { name: "Start league" })).toBeDisabled();
+    expect(screen.getByText("Waiting")).toBeInTheDocument();
+    expect(screen.getByTestId("lobby-status-note")).toHaveTextContent("Starting needs 2 teams");
+  });
+
+  it("starts the league for the host and opens their draft", async () => {
+    const waiting = lobby({ seats_filled: 2, seats_open: 10, ai_seats: 10, can_start: true, members: two });
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: waiting });
+    apiMock.startSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: { ...waiting, started: true, can_start: false, game_id: "g-1" } });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByTestId("lobby-status-note")).toHaveTextContent("10 AI GMs fill the empty seats");
+    fireEvent.click(screen.getByRole("button", { name: "Start league" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/gm-game?game=g-1"));
+    expect(apiMock.startSimLobby).toHaveBeenCalledWith("K7QX2M");
+    expect(screen.getByText("Started")).toBeInTheDocument();
+  });
+
+  it("shows a clear error and stays put when the start is refused", async () => {
+    const waiting = lobby({ seats_filled: 2, seats_open: 10, can_start: true, members: two });
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: waiting });
+    apiMock.startSimLobby.mockResolvedValue({ ok: false, reason: "not_host" });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Start league" }));
+    expect(await screen.findByText("Only the host can do that.")).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("shows the retry state when storage is unavailable", async () => {
+    apiMock.getSimLobby.mockResolvedValue({ ok: false, reason: "sim_storage_unavailable" });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByRole("button", { name: /retry|try again/i })).toBeInTheDocument();
+  });
+
+  it("lets a member of a started league open the draft, creating their save the first time", async () => {
+    const started = lobby({ is_host: false, started: true, seats_filled: 2, seats_open: 10, members: two });
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: started });
+    apiMock.enterSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: { ...started, game_id: "g-2" } });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByText("Started")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Leave league" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open draft" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/gm-game?game=g-2"));
+  });
+
+  it("goes straight to a save the member already has, and blocks a new visitor from joining", async () => {
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: lobby({ started: true, game_id: "g-3", members: two }) });
+    const { unmount } = render(<SimLobbyDetail code="K7QX2M" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Open draft" }));
+    expect(push).toHaveBeenCalledWith("/gm-game?game=g-3");
+    expect(apiMock.enterSimLobby).not.toHaveBeenCalled();
+    unmount();
+    apiMock.getSimLobby.mockResolvedValue({ ok: true, reason: "", lobby: lobby({ is_host: false, is_member: false, started: true }) });
+    render(<SimLobbyDetail code="K7QX2M" />);
+    expect(await screen.findByRole("button", { name: "Join league" })).toBeDisabled();
+    expect(screen.getByText("This league has already started.")).toBeInTheDocument();
   });
 });

@@ -211,7 +211,7 @@ export type RootStackParamList = {
   // saved league at once, not one league's context.
   Portfolio: undefined;
   // quickStart (deep link fantasygmlab://gm-game?quickstart=1): open straight into a Quick game, no league needed.
-  GmGame: { quickStart?: boolean } | undefined;
+  GmGame: { quickStart?: boolean; gameId?: string } | undefined;
   // Fantasy Sim friend lobbies: the public list, the create form and one lobby by its six letter code.
   SimLobby: undefined;
   SimLobbyCreate: undefined;

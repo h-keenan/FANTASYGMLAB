@@ -14,7 +14,9 @@ import { useSearchParams } from "@/lib/useSearchParams";
 // (a signed-out visitor gets a disposable guest session first, like Connect).
 function GmGameEntry() {
   const { session, loading, signInAsGuest } = useAuth();
-  const quickStart = useSearchParams().get("quickstart") === "1";
+  const searchParams = useSearchParams();
+  const quickStart = searchParams.get("quickstart") === "1";
+  const openGameId = searchParams.get("game") ?? "";
   const [guest, setGuest] = useState<"idle" | "pending" | "failed">("idle");
   const needsGuest = quickStart && !loading && !session;
   useEffect(() => {
@@ -37,7 +39,7 @@ function GmGameEntry() {
       </main>
     );
   }
-  return <SimGameContent quickStart={quickStart} />;
+  return <SimGameContent quickStart={quickStart} openGameId={openGameId} />;
 }
 
 export default function GmGamePage() {

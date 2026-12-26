@@ -211,7 +211,7 @@ class ServiceRoleLobbyBackend:
         self.session = session
 
     def _query(self, filters: Mapping[str, str] | None) -> list[str]:
-        return [f"{k}={v if str(v).startswith('in.(') else 'eq.' + str(v)}" for k, v in (filters or {}).items()]
+        return [f"{k}={v if str(v).startswith(('in.(', 'is.')) else 'eq.' + str(v)}" for k, v in (filters or {}).items()]
 
     def select(self, table, *, filters=None, order="", limit=0):
         parts = self._query(filters) + ([f"order={order}"] if order else []) + ([f"limit={int(limit)}"] if limit else [])
@@ -236,6 +236,21 @@ class ServiceRoleLobbyBackend:
         if res.status_code == 409:
             return False, CONFLICT
         return (True, "") if res.status_code < 400 else (False, f"Supabase insert failed. ({res.status_code})")
+
+    def update(self, table, *, filters, values):
+        try:
+            res = (self.session or _session()).patch(f"{self.base}/rest/v1/{table}?{'&'.join(self._query(filters))}",
+                                                     headers={**self.headers, "Prefer": "return=representation"},
+                                                     json=dict(values), timeout=15)
+        except Exception:  # noqa: BLE001
+            return [], "Could not reach Supabase table storage."
+        if res.status_code >= 400:
+            return [], f"Supabase update failed. ({res.status_code})"
+        try:
+            rows = res.json()
+        except Exception:  # noqa: BLE001
+            return [], "Supabase returned invalid JSON."
+        return (rows if isinstance(rows, list) else []), ""
 
     def delete(self, table, *, filters):
         try:

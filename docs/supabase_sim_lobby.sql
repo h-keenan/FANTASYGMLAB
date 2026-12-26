@@ -2,7 +2,7 @@
 -- (docs/audits/2026-11-public-sim-leagues.md). Applied by hand like the other sim_* migrations.
 --
 -- A lobby is a name, a join code, a visibility (invite or public), a week length and a seat count. Members
--- claim a seat with a team name. Starting the league (draft, clock, AI GMs in empty seats) is NOT built yet.
+-- claim a seat with a team name. Starting locks the lobby (started_at, seed); each member's own sim save is recorded as game_id.
 --
 -- Both tables are written and read only by the API with the service role, because a lobby is read by people
 -- who do not own it (the code holder, the public list). RLS is on with no policy, so a user JWT sees nothing.
@@ -35,3 +35,9 @@ alter table public.sim_lobbies enable row level security;
 alter table public.sim_lobby_members enable row level security;
 revoke all on public.sim_lobbies from anon, authenticated;
 revoke all on public.sim_lobby_members from anon, authenticated;
+
+-- Start league: the lobby locks when started_at is set, the seed fixes the shared league world, and each member's
+-- own sim save (sim_games.id) is linked here. Safe to re-run.
+alter table public.sim_lobbies add column if not exists started_at timestamptz;
+alter table public.sim_lobbies add column if not exists seed bigint;
+alter table public.sim_lobby_members add column if not exists game_id uuid;
