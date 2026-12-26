@@ -76,3 +76,20 @@
   background: var(--color-accent-soft);
   border: 1px solid var(--color-accent);
 }
+.bb-card-warn {
+  border-color: color-mix(in srgb, var(--color-warning) 45%, transparent);
+}
+.bb-status {
+  margin: 0;
+}
+.bb-status-ok {
+  color: var(--color-money);
+}
+.bb-status-warn {
+  color: var(--color-warning);
+}
+.bb-notice {
+  padding: var(--space-md);
+  border-radius: 14px;
+  min-width: 0;
+}

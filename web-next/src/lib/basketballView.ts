@@ -50,6 +50,28 @@ export const BB_COPY = {
   unavailableBody: "This feature is not turned on for your account.",
   signIn: "Sign in to see your week",
   tipUnknown: "time to be set",
+  lockedNote: "Tip-off passed. This pick cannot change.",
+  voidedStatus: "Pick voided",
+  voidedChoose: "Choose another game",
+  voidedNoGame: "No game left this week",
+  voidedTail: "Choose another game. Nothing is lost.",
+  voidedNoGameTail: "No games are left this week, so this player scores 0.",
+  voidedDnp: "did not play, so that game does not count.",
+  voidedScratch: "was ruled out before tip-off, so that game does not count.",
+  voidedCancelled: "The game was cancelled, so it does not count.",
+  voidedOther: "That game does not count.",
+  postponedStatus: "Game postponed",
+  postponedTitle: "This game was postponed",
+  postponedBody: "Your pick is open again until the new tip-off. If there is no new game this week, choose another game.",
+  reopenedStatus: "Pick reopened",
+  reopenedTitle: "This pick was reopened",
+  reopenedBody: "You can change it until tip-off.",
+  rulesTitle: "What happens when",
+  rules: [
+    { title: "A player does not play", body: "If a player is on the floor for 0 minutes, we void that pick and reopen it. You pick again from the games that have not started." },
+    { title: "A late scratch before tip-off", body: "If a player is ruled out before the game starts, the pick reopens right away. If no games are left, the player scores 0." },
+    { title: "A game is postponed", body: "The pick reopens too, until the new tip-off. If the game is replayed this week you can pick it again. Otherwise choose another game." },
+  ],
 } as const;
 
 export type BasketballLevel = "new_to_fantasy" | "beginner" | "advanced" | null | undefined;
@@ -157,6 +179,18 @@ export function bbInjuryChip(pick: Pick<BasketballPick, "availability">): Injury
   return null;
 }
 
+/** A state line on a card. "ok" is the green of a locked pick; "warn" is the yellow of a pick that needs another look. */
+export interface BbStatus {
+  text: string;
+  tone: "ok" | "warn";
+}
+
+/** The framed explanation on a voided, postponed or reopened pick. */
+export interface BbNotice {
+  title: string;
+  body: string;
+}
+
 export interface BbCardView {
   playerId: string;
   name: string;
@@ -170,8 +204,14 @@ export interface BbCardView {
   sourceTag: string;
   /** Settled points ("+38.4"), shown in money green. */
   points: string;
+  /** True for a 0 score (a voided pick with no game left), drawn plain instead of in money green. */
+  pointsIsZero: boolean;
   action: string;
   canAct: boolean;
+  status: BbStatus | null;
+  notice: BbNotice | null;
+  /** "Tip-off passed. This pick cannot change." on a locked pick. */
+  note: string;
 }
 
 function pointsLabel(n: number | null | undefined): string {
@@ -180,16 +220,55 @@ function pointsLabel(n: number | null | undefined): string {
   return `${r >= 0 ? "+" : ""}${r}`;
 }
 
+function voidedBody(pick: BasketballPick): string {
+  switch (pick.void_reason) {
+    case "dnp":
+      return `${pick.name} ${BB_COPY.voidedDnp}`;
+    case "late_scratch":
+      return `${pick.name} ${BB_COPY.voidedScratch}`;
+    case "cancelled":
+      return BB_COPY.voidedCancelled;
+    default:
+      return BB_COPY.voidedOther;
+  }
+}
+
+/** The status line and framed notice for a locked, voided, postponed or reopened pick (all from the response). */
+function stateView(pick: BasketballPick, tz?: string): { status: BbStatus | null; notice: BbNotice | null; note: string } {
+  if (pick.state === "locked") return { status: { text: BB_COPY.locked, tone: "ok" }, notice: null, note: BB_COPY.lockedNote };
+  if (pick.state === "voided") {
+    const day = parts(pick.game?.tip_utc, tz)?.day;
+    return {
+      status: { text: BB_COPY.voidedStatus, tone: "warn" },
+      notice: {
+        title: day ? `Your ${day} pick was voided` : "Your pick was voided",
+        body: `${voidedBody(pick)} ${pick.can_change ? BB_COPY.voidedTail : BB_COPY.voidedNoGameTail}`,
+      },
+      note: "",
+    };
+  }
+  if (pick.state === "open" && pick.game?.status === "postponed") {
+    return { status: { text: BB_COPY.postponedStatus, tone: "warn" }, notice: { title: BB_COPY.postponedTitle, body: BB_COPY.postponedBody }, note: "" };
+  }
+  if (pick.state === "open" && pick.reopened) {
+    return { status: { text: BB_COPY.reopenedStatus, tone: "warn" }, notice: { title: BB_COPY.reopenedTitle, body: BB_COPY.reopenedBody }, note: "" };
+  }
+  return { status: null, notice: null, note: "" };
+}
+
 export function bbCardView(pick: BasketballPick, level: BasketballLevel, tz?: string): BbCardView {
   const advanced = bbIsAdvanced(level);
   const hasGame = pick.game != null && pick.state !== "no_pick" && pick.state !== "no_game";
   const final = pick.state === "locked" || pick.state === "settled";
+  const voided = pick.state === "voided";
+  const postponed = pick.state === "open" && pick.game?.status === "postponed";
   let headline: string = BB_COPY.noGame;
-  if (hasGame && pick.game) headline = bbGameLine(pick.game, tz);
+  if (voided) headline = pick.can_change ? BB_COPY.voidedChoose : BB_COPY.voidedNoGame;
+  else if (hasGame && pick.game) headline = bbGameLine(pick.game, tz);
   else if (pick.state === "no_pick") headline = BB_COPY.choose;
-  let reason = "";
-  if (pick.state === "voided") reason = pick.void_reason;
-  else if (hasGame && !final) reason = pick.reason_text;
+  const reason = hasGame && !final && !voided && !postponed ? pick.reason_text : "";
+  const state = stateView(pick, tz);
+  const zeroVoid = voided && !pick.can_change;
   const sourceTag = advanced && hasGame && pick.source ? (pick.source === "user" ? BB_COPY.manual : BB_COPY.auto) : "";
   return {
     playerId: pick.player_id,
@@ -198,11 +277,13 @@ export function bbCardView(pick: BasketballPick, level: BasketballLevel, tz?: st
     chip: bbInjuryChip(pick),
     headline,
     reason,
-    countdown: pick.state === "open" ? bbLocksIn(pick.locks_in_seconds) : pick.state === "locked" ? BB_COPY.locked : "",
+    countdown: pick.state === "open" && !postponed ? bbLocksIn(pick.locks_in_seconds) : "",
     sourceTag,
-    points: pick.state === "settled" ? pointsLabel(pick.points) : "",
+    points: pick.state === "settled" ? pointsLabel(pick.points) : zeroVoid ? "0" : "",
+    pointsIsZero: zeroVoid || (pick.state === "settled" && pick.points === 0),
     action: pick.state === "no_pick" ? BB_COPY.choose : BB_COPY.change,
     canAct: pick.can_change,
+    ...state,
   };
 }
 

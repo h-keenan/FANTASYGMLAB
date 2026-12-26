@@ -13,6 +13,7 @@ import GridBackground from '../components/GridBackground';
 import InjuryChip from '../components/InjuryChip';
 import PlayerLine from '../components/PlayerLine';
 import { Sheet } from '../components/Sheet';
+import { withAlpha } from '../components/ToneBadge';
 import { SkeletonRows } from '../components/Skeleton';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -41,13 +42,22 @@ type Styles = ReturnType<typeof createStyles>;
 
 function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles }) {
   return (
-    <View style={styles.card} testID="basketball-card">
+    <View style={[styles.card, card.status?.tone === 'warn' && styles.cardWarn]} testID="basketball-card">
       <View style={styles.top}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
         </View>
         {card.chip ? <InjuryChip chip={card.chip} /> : null}
       </View>
+      {card.status ? (
+        <AppText style={card.status.tone === 'ok' ? styles.statusOk : styles.statusWarn} testID="basketball-status">{card.status.text}</AppText>
+      ) : null}
+      {card.notice ? (
+        <View style={styles.notice} testID="basketball-notice">
+          <AppText style={styles.game}>{card.notice.title}</AppText>
+          <AppText style={styles.reason}>{card.notice.body}</AppText>
+        </View>
+      ) : null}
       <View style={styles.pickRow}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <AppText style={styles.game}>
@@ -55,7 +65,8 @@ function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: Ba
             {card.sourceTag ? <AppText style={styles.tag}>{`  ${card.sourceTag}`}</AppText> : null}
           </AppText>
           {card.reason ? <AppText style={styles.reason}>{card.reason}</AppText> : null}
-          {card.points ? <AppText style={styles.points}>{`${card.points} points`}</AppText> : null}
+          {card.points ? <AppText style={card.pointsIsZero ? styles.pointsZero : styles.points}>{`${card.points} points`}</AppText> : null}
+          {card.note ? <AppText style={styles.reason}>{card.note}</AppText> : null}
           {card.countdown ? <AppText style={styles.lock}>{card.countdown}</AppText> : null}
         </View>
         {card.canAct ? <Button label={card.action} variant="secondary" size="sm" accessibilityLabel={`${card.action}, ${card.name}`} onPress={() => onOpen(pick)} testID="basketball-change" /> : null}
@@ -187,6 +198,15 @@ export default function BasketballScreen() {
                   />
                 ))}
               </GlassCard>
+              <GlassCard padding="md" style={{ gap: spacing.sm }} testID="basketball-rules">
+                <AppText style={styles.label} accessibilityRole="header">{BB_COPY.rulesTitle}</AppText>
+                {BB_COPY.rules.map((rule) => (
+                  <View key={rule.title} style={styles.notice}>
+                    <AppText style={styles.game}>{rule.title}</AppText>
+                    <AppText style={styles.reason}>{rule.body}</AppText>
+                  </View>
+                ))}
+              </GlassCard>
             </>
           )}
         </>,
@@ -231,6 +251,11 @@ function createStyles(colors: ThemeColors) {
     tag: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     reason: { fontSize: FS.bodySm, color: colors.textSecondary },
     points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.money },
+    pointsZero: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },
+    cardWarn: { borderColor: withAlpha(colors.warning, 0.45) },
+    statusOk: { fontSize: FS.label, fontWeight: '700', color: colors.money },
+    statusWarn: { fontSize: FS.label, fontWeight: '700', color: colors.warning },
+    notice: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
     lock: { fontSize: FS.caption, fontWeight: '700', color: BB_ACCENT.accent, marginTop: spacing.xs },
   });
 }

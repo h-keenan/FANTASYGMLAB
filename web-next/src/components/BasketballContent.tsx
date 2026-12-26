@@ -34,13 +34,26 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 
 function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void }) {
   return (
-    <div className="bb-card glass-nested" data-testid="basketball-card">
+    <div className={`bb-card glass-nested${card.status?.tone === "warn" ? " bb-card-warn" : ""}`} data-testid="basketball-card">
       <div className="bb-card-top">
         <div className="min-w-0 flex-1">
           <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
         </div>
         {card.chip ? <InjuryChip chip={card.chip} /> : null}
       </div>
+      {card.status ? (
+        <p className={`bb-status bb-status-${card.status.tone} text-label font-bold`} data-testid="basketball-status">
+          {card.status.text}
+        </p>
+      ) : null}
+      {card.notice ? (
+        <div className="bb-notice glass-nested" data-testid="basketball-notice">
+          <p className="text-body-sm font-bold">{card.notice.title}</p>
+          <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {card.notice.body}
+          </p>
+        </div>
+      ) : null}
       <div className="bb-card-pick">
         <div className="bb-card-main">
           <p className="text-body-sm font-bold">
@@ -57,8 +70,13 @@ function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: Basketball
             </p>
           ) : null}
           {card.points ? (
-            <p className="text-body-sm font-bold" style={{ color: "var(--color-money)" }}>
+            <p className="text-body-sm font-bold" style={{ color: card.pointsIsZero ? "var(--color-text-secondary)" : "var(--color-money)" }}>
               {card.points} points
+            </p>
+          ) : null}
+          {card.note ? (
+            <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {card.note}
             </p>
           ) : null}
           {card.countdown ? <p className="bb-lock text-caption">{card.countdown}</p> : null}
@@ -191,6 +209,19 @@ export function BasketballContent() {
                   setOpen(p.player_id);
                 }}
               />
+            ))}
+          </Surface>
+          <Surface padding="md" className="flex flex-col gap-2" testId="basketball-rules">
+            <h2 className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }}>
+              {BB_COPY.rulesTitle}
+            </h2>
+            {BB_COPY.rules.map((rule) => (
+              <div key={rule.title} className="bb-notice glass-nested">
+                <p className="text-body-sm font-bold">{rule.title}</p>
+                <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+                  {rule.body}
+                </p>
+              </div>
             ))}
           </Surface>
         </>

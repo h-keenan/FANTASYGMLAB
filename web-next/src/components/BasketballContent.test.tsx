@@ -94,6 +94,31 @@ describe("BasketballContent", () => {
     expect(screen.getByTestId("basketball-pick-sheet")).toBeInTheDocument();
   });
 
+  it("draws locked, voided and postponed picks and the What happens when card, with one Change button only where a change is allowed", async () => {
+    const postponed = game("pp", "2027-01-07T11:00:00Z", { status: "postponed", can_pick: false });
+    bb().getWeek.mockResolvedValue(
+      week([
+        pick("p1", "Andre Kimura", { state: "locked", can_change: false, locks_in_seconds: null }),
+        pick("p2", "Dario Tesfaye", { state: "voided", void_reason: "dnp", points: 0 }),
+        pick("p3", "Sam Ortega", { state: "voided", void_reason: "late_scratch", can_change: false, options: [], points: 0 }),
+        pick("p4", "Lena Park", { game: postponed, options: [postponed], reopened: true }),
+      ]),
+    );
+    render(<BasketballContent />);
+    const cards = await screen.findAllByTestId("basketball-card");
+    expect(within(cards[0]).getByText("Locked")).toBeInTheDocument();
+    expect(within(cards[0]).getByText("Tip-off passed. This pick cannot change.")).toBeInTheDocument();
+    expect(within(cards[0]).queryByRole("button")).toBeNull();
+    expect(within(cards[1]).getByText("Your Thu pick was voided")).toBeInTheDocument();
+    expect(within(cards[1]).getByRole("button", { name: "Change, Dario Tesfaye" })).toBeInTheDocument();
+    expect(within(cards[2]).getByText("0 points")).toBeInTheDocument();
+    expect(within(cards[2]).queryByRole("button")).toBeNull();
+    expect(within(cards[3]).getByText("This game was postponed")).toBeInTheDocument();
+    const rules = within(screen.getByTestId("basketball-rules"));
+    expect(rules.getByText("What happens when")).toBeInTheDocument();
+    expect(rules.getByText("A game is postponed")).toBeInTheDocument();
+  });
+
   it("renders the no-season and empty-squad states", async () => {
     bb().getWeek.mockResolvedValue({ ok: true, reason: "no_season", picks: [] });
     const { unmount } = render(<BasketballContent />);

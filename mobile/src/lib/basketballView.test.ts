@@ -63,13 +63,29 @@ test('Questionable is yellow, Out is red, healthy has no chip', () => {
 });
 
 test('card states and the Keep our pick rule', () => {
-  assert.equal(bbCardView(pick('a', 'A', { state: 'locked', can_change: false, locks_in_seconds: null }), null, TZ).countdown, 'Locked');
+  assert.deepEqual(bbCardView(pick('a', 'A', { state: 'locked', can_change: false, locks_in_seconds: null }), null, TZ).status, { text: 'Locked', tone: 'ok' });
   assert.equal(bbCardView(pick('a', 'A', { state: 'settled', points: 38.44, can_change: false }), null, TZ).points, '+38.4');
   assert.equal(bbSheetView(pick('a', 'A'), TZ).canKeep, true);
   assert.equal(bbSheetView(pick('a', 'A', { confirmed: true }), TZ).canKeep, false);
   assert.equal(bbSheetView(pick('a', 'A'), TZ).whyTitle, 'Why we picked Thursday');
   const w = bbReplacePick(week([pick('a', 'A'), pick('b', 'B')]), pick('b', 'B', { confirmed: true }));
   assert.deepEqual(w.picks.map((p) => p.player_id), ['a', 'b']);
+});
+
+test('voided, postponed and reopened picks explain themselves', () => {
+  const dnp = bbCardView(pick('a', 'Dario Tesfaye', { state: 'voided', void_reason: 'dnp', points: 0 }), null, TZ);
+  assert.deepEqual(dnp.notice, { title: 'Your Thu pick was voided', body: 'Dario Tesfaye did not play, so that game does not count. Choose another game. Nothing is lost.' });
+  assert.equal(dnp.headline, 'Choose another game');
+  const none = bbCardView(pick('a', 'A', { state: 'voided', void_reason: 'late_scratch', can_change: false, options: [], points: 0 }), null, TZ);
+  assert.match(none.notice?.body ?? '', /No games are left this week, so this player scores 0\./);
+  assert.equal(none.points, '0');
+  const g = game('pp', '2027-01-07T11:00:00Z', { status: 'postponed', can_pick: false });
+  const post = bbCardView(pick('a', 'A', { game: g, options: [g], reopened: true, locks_in_seconds: 5 }), null, TZ);
+  assert.equal(post.status?.text, 'Game postponed');
+  assert.equal(post.countdown, '');
+  assert.equal(bbCardView(pick('a', 'A', { reopened: true }), null, TZ).status?.text, 'Pick reopened');
+  assert.equal(bbCardView(pick('a', 'A'), null, TZ).notice, null);
+  assert.equal(BB_COPY.rules.length, 3);
 });
 
 test('shared copy has no em-dashes and no projection words', () => {
