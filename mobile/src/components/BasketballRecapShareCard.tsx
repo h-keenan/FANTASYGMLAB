@@ -38,7 +38,7 @@ const BasketballRecapShareCard = forwardRef<View, { recap: BbRecap }>(({ recap }
                 <AppText style={[styles.avatarText, { color: ring }]}>{initials(row.name)}</AppText>
               </View>
               <View style={styles.flex}>
-                <AppText style={styles.name} numberOfLines={1}>{abbreviatePlayerName(row.name)}</AppText>
+                <AppText style={styles.name}>{abbreviatePlayerName(row.name)}</AppText>
                 <AppText style={styles.meta} numberOfLines={1}>{[row.pos, row.game].filter(Boolean).join(' · ')}</AppText>
               </View>
               {row.best || row.repicked ? (
