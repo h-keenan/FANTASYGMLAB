@@ -78,6 +78,7 @@ export const IDENTICAL = [
   "swipeTabs.ts",
   "todayDismiss.ts",
   "referralCopy.ts",
+  "simLobby.ts",
   "pushKeepPrompt.ts",
   "seasonMomentsView.ts",
   "playoffBracket.ts",

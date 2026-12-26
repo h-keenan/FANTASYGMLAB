@@ -63,6 +63,7 @@ export function SimHub({
         <h2 className="text-xl font-extrabold">Fantasy Sim</h2>
         <Button disabled={Boolean(block)} onClick={() => setSheetOpen(true)}>New game</Button>
       </div>
+      <ButtonLink href="/sim-lobby" variant="secondary" accent fullWidth>Play with friends</ButtonLink>
       {block ? (
         <div className="flex flex-col gap-2">
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="new-game-block">{block}</p>

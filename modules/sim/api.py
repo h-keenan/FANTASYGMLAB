@@ -28,6 +28,7 @@ from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
 from modules.sim import game_api
+from modules.sim import lobby
 from modules.sim.game_store import GameStore
 from modules.sim.version import ENGINE_VERSION
 from modules.sim.inputs import MODES, RealSimInputs, SimInputs
@@ -166,6 +167,8 @@ class SimApiDeps:
     resolve_roster_id: Callable[[dict[str, Any], str], str] | None = None
     # Exception ``is_pro`` raises when the plan could not be read (not a Free verdict).
     plan_unverified_exc: type[Exception] | None = None
+    # Service-role backend for the friend lobbies (cross-user tables); None builds it from the environment.
+    lobby_backend: Callable[[], Any] | None = None
 
 
 class CreateWorldRequest(BaseModel):
@@ -237,6 +240,15 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     )
     game_api.add_routes(router, game_ctx)
     game_api.add_preview_route(router, game_ctx)
+
+    def lobby_free_season_used(user: dict[str, Any]) -> bool:
+        try:
+            return game_store_for(user).free_season_claim(str(user.get("id") or "")) is not None
+        except SimStoreError:
+            return False  # storage trouble reads as "not yet", like the game options
+
+    lobby.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
+                           free_season_used=lobby_free_season_used, backend_factory=deps.lobby_backend)
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

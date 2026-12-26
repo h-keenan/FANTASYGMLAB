@@ -96,6 +96,9 @@ const MyTeamScreen = lazyScreen(() => require('../screens/MyTeamScreen'));
 const MatchupScreen = lazyScreen(() => require('../screens/MatchupScreen'));
 const CollegeProspectsScreen = lazyScreen(() => require('../screens/CollegeProspectsScreen'));
 const GmGameScreen = lazyScreen(() => require('../screens/GmGameScreen'));
+const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
+const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
+const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
 const FounderAnalyticsScreen = lazyScreen(() => require('../screens/FounderAnalyticsScreen'));
 const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/GuessThePlayerLeaderboardScreen'));
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -209,6 +212,10 @@ export type RootStackParamList = {
   Portfolio: undefined;
   // quickStart (deep link fantasygmlab://gm-game?quickstart=1): open straight into a Quick game, no league needed.
   GmGame: { quickStart?: boolean } | undefined;
+  // Fantasy Sim friend lobbies: the public list, the create form and one lobby by its six letter code.
+  SimLobby: undefined;
+  SimLobbyCreate: undefined;
+  SimLobbyDetail: { code: string };
   // Founder-only (server enforces founder_ops; the screen also bounces non-founders).
   FounderAnalytics: undefined;
   // Sleeper-only (gated like the other league screens) — read-only draft room.
@@ -564,6 +571,9 @@ export default function RootNavigator() {
           <AppStack.Screen name="Features" component={FeaturesScreen} options={{ title: 'What FantasyDesk can do' }} />
           <AppStack.Screen name="Portfolio" component={PortfolioRedirect} />
           <AppStack.Screen name="GmGame" component={GmGameScreen} options={{ title: 'Fantasy Sim' }} />
+          <AppStack.Screen name="SimLobby" component={SimLobbyScreen} options={{ title: 'Public leagues' }} />
+          <AppStack.Screen name="SimLobbyCreate" component={SimLobbyCreateScreen} options={{ title: 'New sim league' }} />
+          <AppStack.Screen name="SimLobbyDetail" component={SimLobbyDetailScreen} options={{ title: 'Friend league' }} />
           <AppStack.Screen name="FounderAnalytics" component={FounderAnalyticsScreen} options={{ title: 'Founder Analytics' }} />
           <AppStack.Screen name="LiveDraft" component={LiveDraftRedirect} />
           <AppStack.Screen name="GuessThePlayerLeaderboard" component={EspnGuessLeaderboardScreen} />
