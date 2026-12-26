@@ -9,7 +9,7 @@ import {
   DELETE_ACCOUNT_SUMMARY,
 } from "@/lib/accountDeletionCopy";
 import { PageTitle } from "@/components/PageTitle";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import type { MeResponse, PushCategory, ReferralStatusResponse } from "@/lib/api";
 import { TeamAvatar } from "@/components/TeamAvatar";
@@ -38,6 +38,9 @@ import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { supportMailto } from "@/lib/support";
+import { api } from "@/lib/api";
+import { basketballData } from "@/lib/basketball";
+import { BB_COPY, BB_PATH } from "@/lib/basketballView";
 import { ReportProblemSheet } from "@/components/ReportProblemSheet";
 import { REPORT_COPY } from "@/lib/reportProblem";
 
@@ -593,13 +596,31 @@ const LEGAL_LINKS: Array<{ pageKey: string; label: string }> = [
   { pageKey: "no_affiliation", label: "No-Affiliation Disclaimer" },
 ];
 
+/** True only when the server's basketball flag is on (the week answers ok): with it off there is no entry point at all. */
+function useBasketballEntry(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    // The api object may be partial in tests; a missing client or a failed read just means no entry.
+    Promise.resolve(api.basketball?.getWeek())
+      .then((body) => live && setOn(basketballData(body ?? null) !== null))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
+  return on;
+}
+
 function HelpAndLegalGroup() {
   const [replaying, setReplaying] = useState(false);
   const [reporting, setReporting] = useState(false);
+  const basketball = useBasketballEntry();
   return (
     <SettingsGroup id="account-help-heading" title="Help & legal">
       <RowList>
         {[
+          ...(basketball ? [<SettingsRow key="basketball" icon="grid" label={BB_COPY.entry} copy={BB_COPY.entryHint} href={BB_PATH} testId="basketball-entry" />] : []),
           <SettingsRow key="features" icon="grid" label="See everything FantasyDesk can do" href="/features" />,
           <SettingsRow
             key="tour"

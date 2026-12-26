@@ -1,0 +1,78 @@
+/* Basketball's own accent (orange), scoped so nothing else in the app changes. Values mirror lib/basketballView.ts BB_ACCENT.
+   Money stays green and injury chips keep their own red / yellow tokens. */
+.bb-scope {
+  --color-accent: #ff8a50;
+  --color-accent-strong: #f26a1b;
+  --color-accent-soft: rgba(255, 138, 80, 0.14);
+  --btn-primary-gradient: linear-gradient(180deg, #ff9a5c, #f26a1b 70%, #d9560f);
+  --btn-primary-ink: #1a0f00;
+  --glass-glow-border: rgba(255, 138, 80, 0.45);
+  --glass-glow-shadow: 0 0 26px rgba(242, 106, 27, 0.22), 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+.bb-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-lg);
+  border-radius: var(--radius-panel);
+  min-width: 0;
+}
+.bb-card-top {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.bb-card-pick {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-md);
+  min-width: 0;
+}
+.bb-card-main {
+  flex: 1;
+  min-width: 0;
+}
+.bb-lock {
+  color: var(--color-accent);
+  font-weight: var(--font-weight-bold);
+}
+.bb-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 56px;
+  padding: var(--space-md);
+  border-radius: 14px;
+  text-align: left;
+  background: var(--glass-nested-bg);
+  border: 1px solid var(--glass-nested-border);
+  color: var(--color-text-primary);
+}
+.bb-option[aria-checked="true"] {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.bb-option:disabled {
+  opacity: var(--opacity-disabled);
+}
+.bb-radio {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--color-border-strong);
+}
+.bb-option[aria-checked="true"] .bb-radio {
+  border-color: var(--color-accent-strong);
+  background: radial-gradient(circle, var(--color-accent-strong) 0 4px, transparent 5px);
+}
+.bb-badge {
+  flex: none;
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--radius-pill);
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+  border: 1px solid var(--color-accent);
+}

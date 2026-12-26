@@ -1,0 +1,222 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
+import { InjuryChip } from "@/components/InjuryChip";
+import { LoadingScreen } from "@/components/LoadingScreen";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { BasketballPickSheet } from "@/components/BasketballPickSheet";
+import { Sheet } from "@/components/ui/Sheet";
+import { Surface } from "@/components/ui/kit";
+import { useExperienceLevel } from "@/context/ExperienceLevelContext";
+import { api } from "@/lib/api";
+import { trackUse } from "@/lib/analytics";
+import { basketballData, isBasketballUnavailable, type BasketballPick, type BasketballWeek } from "@/lib/basketball";
+import {
+  BB_COPY,
+  bbActionMessage,
+  bbCardView,
+  bbHeadline,
+  bbIntro,
+  bbPickOutcome,
+  bbReplacePick,
+  bbScreen,
+  bbWeekLabel,
+  type BbCardView,
+} from "@/lib/basketballView";
+
+import "./basketball.css";
+
+type Load = { status: "loading" } | { status: "error"; message: string } | { status: "unavailable" } | { status: "ready"; week: BasketballWeek };
+
+function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void }) {
+  return (
+    <div className="bb-card glass-nested" data-testid="basketball-card">
+      <div className="bb-card-top">
+        <PlayerAvatar playerId={null} name={card.name} position={pick.pos} size={40} />
+        <div className="min-w-0 flex-1">
+          <p className="text-body font-bold break-words">{card.name}</p>
+          <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>
+            {card.meta}
+          </p>
+        </div>
+        {card.chip ? <InjuryChip chip={card.chip} /> : null}
+      </div>
+      <div className="bb-card-pick">
+        <div className="bb-card-main">
+          <p className="text-body-sm font-bold">
+            {card.headline}
+            {card.sourceTag ? (
+              <span className="text-caption font-bold" style={{ color: "var(--color-text-secondary)", marginLeft: 8 }}>
+                {card.sourceTag}
+              </span>
+            ) : null}
+          </p>
+          {card.reason ? (
+            <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {card.reason}
+            </p>
+          ) : null}
+          {card.points ? (
+            <p className="text-body-sm font-bold" style={{ color: "var(--color-money)" }}>
+              {card.points} points
+            </p>
+          ) : null}
+          {card.countdown ? <p className="bb-lock text-caption">{card.countdown}</p> : null}
+        </div>
+        {card.canAct ? (
+          <Button variant="secondary" size="sm" aria-label={`${card.action}, ${card.name}`} onClick={() => onOpen(pick)}>
+            {card.action}
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/** Basketball "My week": the per-player pick cards and the pick sheet. Mobile twin: screens/BasketballScreen.tsx. */
+export function BasketballContent() {
+  const { level } = useExperienceLevel();
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [open, setOpen] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const viewed = useRef(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const body = await api.basketball.getWeek();
+      if (isBasketballUnavailable(body)) return setLoad({ status: "unavailable" });
+      const week = basketballData(body);
+      setLoad(week ? { status: "ready", week } : { status: "error", message: BB_COPY.loadFailed });
+    } catch (e) {
+      setLoad({ status: "error", message: bbActionMessage(e) === BB_COPY.actionFailed ? BB_COPY.loadFailed : bbActionMessage(e) });
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one read on mount
+    void refresh();
+  }, [refresh]);
+
+  useEffect(() => {
+    if (load.status === "ready" && !viewed.current) {
+      viewed.current = true;
+      trackUse("basketball", "week_viewed");
+    }
+  }, [load.status]);
+
+  const run = useCallback(
+    async (call: () => Promise<Parameters<typeof bbPickOutcome>[0]>, event: string) => {
+      setBusy(true);
+      setActionError("");
+      try {
+        const out = bbPickOutcome(await call());
+        if ("pick" in out) {
+          const next = out.pick;
+          setLoad((cur) => (cur.status === "ready" ? { status: "ready", week: bbReplacePick(cur.week, next) } : cur));
+          trackUse("basketball", event);
+          setOpen(null);
+        } else {
+          setActionError(out.message);
+          void refresh();
+        }
+      } catch (e) {
+        setActionError(bbActionMessage(e));
+        void refresh();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refresh],
+  );
+
+  if (load.status === "loading") return <LoadingScreen label="My week" layout="list" />;
+  if (load.status === "error") {
+    return (
+      <main className="page-shell bb-scope">
+        <ErrorState message={load.message} onRetry={() => { setLoad({ status: "loading" }); void refresh(); }} />
+      </main>
+    );
+  }
+  if (load.status === "unavailable") {
+    return (
+      <main className="page-shell bb-scope">
+        <EmptyState title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} centered />
+      </main>
+    );
+  }
+
+  const week = load.week;
+  const screen = bbScreen(week);
+  const openPick = open ? week.picks.find((p) => p.player_id === open) ?? null : null;
+  const empty =
+    screen === "no_season"
+      ? { title: BB_COPY.noSeasonTitle, body: BB_COPY.noSeasonBody }
+      : screen === "skip"
+        ? { title: BB_COPY.skipTitle, body: BB_COPY.skipBody }
+        : screen === "empty"
+          ? { title: BB_COPY.emptyTitle, body: BB_COPY.emptyBody }
+          : null;
+
+  return (
+    <main className="page-shell bb-scope flex flex-col gap-3" data-testid="basketball-week">
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-headline font-bold">{BB_COPY.title}</h1>
+        <Button variant="ghost" aria-label={BB_COPY.infoTitle} onClick={() => setInfo(true)}>
+          How it works
+        </Button>
+      </div>
+      {empty ? (
+        <EmptyState title={empty.title} subtitle={empty.body} centered />
+      ) : (
+        <>
+          <Surface variant="primary" padding="lg">
+            <p className="text-label font-bold" style={{ color: "var(--color-text-secondary)" }}>
+              {bbWeekLabel(week.period)}
+            </p>
+            <p className="text-title font-bold">{bbHeadline(week.picks)}</p>
+            <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+              {bbIntro(level)}
+            </p>
+          </Surface>
+          <Surface padding="sm" className="flex flex-col gap-2">
+            {week.picks.map((pick) => (
+              <PlayerCard
+                key={pick.player_id}
+                pick={pick}
+                card={bbCardView(pick, level)}
+                onOpen={(p) => {
+                  setActionError("");
+                  setOpen(p.player_id);
+                }}
+              />
+            ))}
+          </Surface>
+        </>
+      )}
+      {openPick ? (
+        <BasketballPickSheet
+          key={openPick.player_id}
+          pick={openPick}
+          busy={busy}
+          error={actionError}
+          onClose={() => setOpen(null)}
+          onKeep={(id) => void run(() => api.basketball.keepPick(id), "pick_kept")}
+          onChoose={(id, game) => void run(() => api.basketball.changePick(id, game), "pick_changed")}
+        />
+      ) : null}
+      <Sheet open={info} onClose={() => setInfo(false)} title={BB_COPY.infoTitle} size="sm" className="bb-scope">
+        <ul className="flex flex-col gap-2 text-body">
+          {BB_COPY.infoLines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      </Sheet>
+    </main>
+  );
+}

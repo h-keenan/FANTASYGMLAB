@@ -1,3 +1,4 @@
+import { createBasketballClient } from './basketball';
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
 import type { WaiverBoard } from './waiverBoard';
 import { reportRequestOutcome } from './connectivity';
@@ -4630,6 +4631,8 @@ export const FOUNDER_ANALYTICS_WINDOWS: Array<{ value: string; label: string }> 
 ];
 
 export const api = {
+  /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
+  basketball: createBasketballClient(authorizedRequest),
   /**
    * Arms/disarms showcase-mode masking of every response this client
    * returns. Called by ShowcaseModeProvider — nothing else should touch it.

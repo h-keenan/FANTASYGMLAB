@@ -85,6 +85,7 @@ export const IDENTICAL = [
   "statusHeader.ts",
   "lineupLock.ts",
   "basketball.ts",
+  "basketballView.ts",
   "myTeamCompact.ts",
   "myTeamRooms.ts",
   "connectFlow.ts",
@@ -228,6 +229,7 @@ export const IDENTICAL = [
 
 // Same code, differing only in comments / import specifiers / quote style.
 export const MIRRORED = [
+  "basketballFixtures.ts", // made-up My week test data; quote style differs
   "archivedLeagues.ts", // imports ./leaguePlatform (mobile needs the .ts extension for node strip-types tests)
   "useAfterFullDashboard.ts",
   "offlineToday.ts", // Last updated age wording + shown-at stamp (mobile import needs the .ts extension)
