@@ -157,7 +157,8 @@ describe("searchNavDestinations", () => {
 
   it("inherits Pro from the page unless the tab overrides it", () => {
     const find = (q: string, label: string) => searchNavDestinations(dests, q).find((d) => d.label === label)!;
-    expect(find("scouting", "Players > Prospects").pro).toBe(true);
+    expect(find("scouting", "Players > Prospects").pro).toBeFalsy();
+    expect(find("picks", "Draft > Picks").pro).toBe(true);
     expect(find("alerts", "Today > Alerts").pro).toBeFalsy();
     expect(find("finder", "Trade Hub > Finder").pro).toBe(true);
     expect(find("analyzer", "Trade Hub > Grade a trade").pro).toBeFalsy();

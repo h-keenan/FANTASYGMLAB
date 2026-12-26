@@ -14,6 +14,7 @@ import { SkeletonText } from '../components/Skeleton';
 import GridBackground from '../components/GridBackground';
 import TeamNameLink from '../components/TeamNameLink';
 import { api, type PlayoffOddsTeam } from '../lib/api';
+import { isProOrNull } from '../lib/plan';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -56,8 +57,18 @@ export default function PlayoffOddsPanel({ leagueId, leagueName }: { leagueId: s
 
       async function load() {
         try {
+          // Same as web: a confirmed Free account sees the Pro lock as soon as the plan is known, without waiting on
+          // the odds run (the server still gates it). An unreadable plan falls through to the server's answer.
+          const oddsPromise = api.getLeaguePlayoffOdds(leagueId);
+          oddsPromise.catch(() => undefined);
+          const me = await api.getMe().catch(() => null);
+          if (cancelled) return;
+          if (isProOrNull(me?.user) === false) {
+            setLocked({ title: '', body: '' });
+            return;
+          }
           const [oddsResult, myRosterResult] = await Promise.all([
-            api.getLeaguePlayoffOdds(leagueId),
+            oddsPromise,
             api.getMyRoster(leagueId).catch(() => ({ ok: true as const, roster: null, reason: '' as const })),
           ]);
           if (cancelled) return;

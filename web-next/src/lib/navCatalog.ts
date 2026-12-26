@@ -73,7 +73,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
     ] },
   { key: "players", label: "Players", subtitle: "Search, rankings, player insights, and college prospects", group: "core", leagueScoped: true,
     tabs: [
-      { label: "Prospects", subtitle: "Grade incoming college prospects", keywords: ["college", "scouting", "college scouting", "rookies", "draft class"], pro: true },
+      { label: "Prospects", subtitle: "Grade incoming college prospects", keywords: ["college", "scouting", "college scouting", "rookies", "draft class"] },
     ] },
 
   { key: "trade-hub", label: "Trade Hub", subtitle: "Trade ideas, the finder, and a way to grade any deal", group: "tools", leagueScoped: true,
@@ -91,11 +91,11 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
       { label: "Watchlist", subtitle: "Players you are targeting", keywords: ["watching", "targets", "gm targets"] },
       { label: "Season Forecast", subtitle: "Your playoff odds, projected record and title odds, and what swings them", keywords: ["forecast", "playoff odds", "championship odds", "title odds", "projection", "projected record", "simulation", "fantasy sim", "rest of season"], pro: true },
     ] },
-  { key: "draft-center", label: "Draft", subtitle: "Your picks, draft stance, and the live draft room", group: "tools", leagueScoped: true, pro: true,
+  { key: "draft-center", label: "Draft", subtitle: "Your picks, draft stance, and the live draft room", group: "tools", leagueScoped: true,
     tabs: [
       { label: "Overview", subtitle: "Draft stance and pick decisions", keywords: ["posture", "capital", "draft center"] },
-      { label: "Picks", subtitle: "Every pick you own", keywords: ["draft picks", "order"] },
-      { label: "Live room", subtitle: "Real-time draft room (appears while a draft is live)", keywords: ["live draft", "draft room", "on the clock", "mock"] },
+      { label: "Picks", subtitle: "Every pick you own", keywords: ["draft picks", "order"], pro: true },
+      { label: "Live room", subtitle: "Real-time draft room (appears while a draft is live)", keywords: ["live draft", "draft room", "on the clock", "mock"], pro: true },
     ] },
   { key: "games", label: "Games", subtitle: "What-if simulator and weekly pick'em", group: "tools", leagueScoped: true,
     tabs: [

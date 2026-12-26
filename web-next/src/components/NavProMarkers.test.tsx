@@ -43,7 +43,7 @@ describe("nav Pro lock markers and account rows", () => {
     signIn("free");
     render(<DesktopSidebar />);
     await waitFor(() => expect(screen.getAllByTestId("nav-pro-marker").length).toBeGreaterThan(0));
-    for (const label of ["Draft", "Commissioner"]) {
+    for (const label of ["Commissioner"]) {
       expect(screen.getByText(label).closest("a")?.querySelector("[data-testid='nav-pro-marker']")).not.toBeNull();
     }
     expect(screen.getByText("Trade Hub").closest("a")?.querySelector("[data-testid='nav-pro-marker']")).toBeNull();

@@ -12,6 +12,7 @@ import { InfoMark } from "@/components/ui/InfoMark";
 import { ToneBadge } from "@/components/ToneBadge";
 import { ExpandRow, ExpandRowGroup } from "@/components/ui/ExpandRow";
 import { api } from "@/lib/api";
+import { shortPlayerName } from "@/lib/playerNameDisplay";
 import {
   flagText,
   flagTone,
@@ -96,9 +97,9 @@ function TeamRow({ team, leagueId, leagueName }: { team: LineupCheckTeam; league
           {team.starters.map((s, i) => (
             <div key={`${s.player_id}-${i}`} className="flex items-center gap-2 text-sm">
               <PlayerAvatarSlot player={{ id: s.player_id, name: s.name ?? "Unknown player", position: s.position, team: s.team }} tier="row" />
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1">
                 <span style={{ color: "var(--color-text-muted)" }}>{s.slot ? `${s.slot} ` : ""}</span>
-                {s.name ?? "Unknown player"}
+                {shortPlayerName(s.name ?? "Unknown player")}
               </span>
               {s.availability ? <ToneBadge label={s.availability === "bye" ? "Bye" : s.availability === "ir" ? "IR" : "Out"} color={TONE_COLOR[s.availability === "bye" ? "information" : "warning"]} size="xs" /> : null}
               {s.locked ? <ToneBadge label="Locked" color={TONE_COLOR.muted} size="xs" /> : null}

@@ -54,11 +54,11 @@ export const FEATURE_ITEMS: readonly FeatureItem[] = [
   { id: "gm-plan", group: "lineup", name: "GM Plan", line: "Set rebuilding, competing or balanced and get a roadmap.", extra: "Pro unlocks the whole roadmap.", segment: "gm-plan", leagueScoped: true, glyph: "gmPlan", color: accentVar("gm-plan") },
 
   { id: "waivers", group: "pickup", name: "Waivers", line: "Ranked pickups for your roster, with FAAB bid guidance.", extra: "Pro adds the FAAB shortlist and usage stats.", segment: "waivers", leagueScoped: true, glyph: "waivers", color: accentVar("waivers") },
-  { id: "draft-center", group: "pickup", name: "Draft Center", line: "Your picks, draft stance and college scouting in one place.", pro: true, segment: "draft-center", leagueScoped: true, glyph: "draftCenter", color: accentVar("draft-center") },
+  { id: "draft-center", group: "pickup", name: "Draft Center", line: "Your picks, draft stance and college scouting in one place.", extra: "Pro adds your draft stance, pick values and trade partners.", segment: "draft-center", leagueScoped: true, glyph: "draftCenter", color: accentVar("draft-center") },
   { id: "live-draft", group: "pickup", name: "Live Draft", line: "Pick recommendations while your Sleeper draft is running.", pro: true, segment: "live-draft", leagueScoped: true, glyph: "liveDraft", color: accentVar("live-draft") },
 
   { id: "players", group: "scout", name: "Players", line: "Search any player for value, stats, trends and news.", segment: "players", leagueScoped: true, glyph: "players", color: accentVar("players") },
-  { id: "college-scouting", group: "scout", name: "College Scouting", line: "Grade incoming prospects and follow the ones you like.", pro: true, segment: "college-scouting", leagueScoped: false, glyph: "collegeScouting", color: accentVar("college-scouting") },
+  { id: "college-scouting", group: "scout", name: "College Scouting", line: "Grade incoming prospects and follow the ones you like.", segment: "college-scouting", leagueScoped: false, glyph: "collegeScouting", color: accentVar("college-scouting") },
   { id: "league-rankings", group: "scout", name: "League Rankings", line: "Power rankings for every team in your league.", segment: "league-rankings", leagueScoped: true, glyph: "leagueRankings", color: accentVar("league-rankings") },
 
   { id: "commissioner", group: "league", name: "Commissioner", line: "League integrity, plus a trade veto calculator.", pro: true, segment: "commissioner", leagueScoped: true, glyph: "commissioner", color: accentVar("commissioner") },
