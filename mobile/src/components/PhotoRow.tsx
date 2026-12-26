@@ -33,6 +33,7 @@ export default function PhotoRow({
   leading,
   trailingValue,
   trailingLabel,
+  trailingNote,
   trailingMoney,
   trailingTag,
   trailingChip,
@@ -50,6 +51,8 @@ export default function PhotoRow({
   /** Right-aligned value, e.g. "+150" (tabular). */
   trailingValue?: string | null;
   trailingLabel?: string | null;
+  /** A quiet muted line under the label ("21.4 last wk"). */
+  trailingNote?: string | null;
   /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
   trailingMoney?: boolean;
   trailingTag?: { label: string; tone?: TagTone };
@@ -101,6 +104,7 @@ export default function PhotoRow({
         <View style={styles.trailing}>
           <AppText style={[styles.value, trailingMoney && styles.money]}>{trailingValue}</AppText>
           {trailingLabel ? <AppText style={styles.valueLabel}>{trailingLabel}</AppText> : null}
+          {trailingNote ? <AppText style={styles.valueNote} testID="row-trailing-note">{trailingNote}</AppText> : null}
         </View>
       ) : trailingChip ? (
         <View style={styles.trailingTag}>{trailingChip}</View>
@@ -127,6 +131,7 @@ function createStyles(colors: ThemeColors) {
     trailingTag: { alignSelf: 'center' },
     value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     money: { color: colors.success },
+    valueNote: { fontSize: FS.label, color: colors.textTertiary, fontVariant: ['tabular-nums'] },
     valueLabel: { fontSize: FS.label, color: colors.textSecondary },
   });
 }

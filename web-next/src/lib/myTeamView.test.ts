@@ -104,3 +104,11 @@ it('an offseason-framed need leads with "Offseason target" and the server reason
   expect(isOffseasonNeed({ framing: 'current' })).toBe(false);
   expect(isOffseasonNeed(null)).toBe(false);
 });
+
+it('roster rows carry a quiet "last wk" note only when last week points are real', () => {
+  const base = { player_id: '1', name: 'Jalen Hurts', position: 'QB', team: 'PHI', overall_rating: 94.2 };
+  expect(rosterRowView({ ...base, last_week_points: 21.44 }).trailingNote).toBe('21.4 last wk');
+  expect(rosterRowView({ ...base, last_week_points: 0 }).trailingNote).toBe('0.0 last wk');
+  expect(rosterRowView({ ...base, last_week_points: null }).trailingNote).toBe(null);
+  expect(rosterRowView(base).trailingNote).toBe(null);
+});

@@ -63,6 +63,8 @@ export interface RosterPlayerLike {
   overall_rating?: number | null;
   /** Model value; shown only where no overall rating exists (IDP). */
   score?: number | null;
+  /** PPR points in the last completed week (desk roster API); null/absent on bye, not played, week 1. */
+  last_week_points?: number | null;
 }
 
 export interface HeroTile {
@@ -220,9 +222,16 @@ export interface RosterRowView {
   sub: string;
   trailingValue: string | null;
   trailingLabel: string | null;
+  /** Quiet muted line under the trailing number ("21.4 last wk"); null when the value is missing. */
+  trailingNote: string | null;
   trailingTag: { label: string; tone: "caution" } | null;
   /** The real status (IR, Out, Questionable ...) as the injury chip; when set, trailingTag is null. */
   trailingInjury: RosterInjuryChip | null;
+}
+
+/** "21.4 last wk" from last completed week's points; null when missing (bye, not played, week 1). */
+export function lastWeekNote(points: number | null | undefined): string | null {
+  return typeof points === "number" && Number.isFinite(points) ? `${points.toFixed(1)} last wk` : null;
 }
 
 /** One roster row: "J. Surname", "POS · TM · note", then the plain overall number, or the real status as the injury chip (amber "Check status" only for a status we cannot read). */
@@ -251,6 +260,7 @@ export function rosterRowView(p: RosterPlayerLike, opts: { keeper?: boolean; val
     sub,
     trailingValue: flagged ? null : overall != null ? String(Math.round(overall)) : modelValue,
     trailingLabel: flagged ? null : overall != null ? MY_TEAM_COPY.overall : modelValue ? MY_TEAM_COPY.value : null,
+    trailingNote: lastWeekNote(p.last_week_points),
     trailingInjury: chip,
     trailingTag: flagged && !chip ? { label: MY_TEAM_COPY.checkStatus, tone: "caution" } : null,
   };
