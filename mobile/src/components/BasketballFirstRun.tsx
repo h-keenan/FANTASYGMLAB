@@ -56,7 +56,7 @@ function createStyles(colors: ThemeColors) {
     dayCounted: { borderColor: BB_ACCENT.accent, backgroundColor: BB_ACCENT.soft },
     dayLetter: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     dayLetterCounted: { color: colors.textPrimary },
-    dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.border },
+    dot: { width: 10, height: 10, borderRadius: radii.pill, backgroundColor: colors.border },
     dotGame: { backgroundColor: colors.textTertiary },
     dotCounted: { backgroundColor: BB_ACCENT.strong },
   });
