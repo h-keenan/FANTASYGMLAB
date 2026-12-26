@@ -45,3 +45,24 @@ test('connectivity: a transport failure raises offline, a timeout does not chang
   assert.equal(looksOffline(new TypeError('Cannot read properties of undefined')), false);
   resetConnectivityForTests();
 });
+
+test('connectivity feeds the unreachable state: needs repeated transport failures, any response clears it', async () => {
+  const reach = await import('./serverReachability.ts');
+  resetConnectivityForTests();
+  for (let i = 0; i < reach.UNREACHABLE_AFTER_FAILURES - 1; i++) reportRequestOutcome({ error: new Error('Network request failed') });
+  assert.equal(reach.isServerUnreachable(), false);
+  // A timeout is slow, not unreachable: it is not counted.
+  reportRequestOutcome({ error: Object.assign(new Error('x'), { name: 'AbortError' }) });
+  assert.equal(reach.isServerUnreachable(), false);
+  reportRequestOutcome({ error: new Error('Network request failed') });
+  assert.equal(reach.isServerUnreachable(), true);
+  reportRequestOutcome({ responded: true });
+  assert.equal(reach.isServerUnreachable(), false);
+});
+
+test('unreachable copy is plain: no em-dashes, no jargon', async () => {
+  const copy = await import('./badDayCopy.ts');
+  const all = [copy.UNREACHABLE_TITLE, copy.UNREACHABLE_BODY, copy.UNREACHABLE_STILL_DOWN, copy.UNREACHABLE_AUTO_NOTE, copy.OFFLINE_BANNER_RETRY_LABEL].join(' ');
+  assert.doesNotMatch(all, /[—–]/);
+  assert.doesNotMatch(all, /\b(error|exception|timeout|502|530|tunnel|cloudflare)\b/i);
+});

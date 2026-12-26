@@ -99,3 +99,12 @@ export function staleNote(updatedAtMs: number, opts: { offline?: boolean; now?: 
   if (!opts.offline && !stale) return "";
   return asOfLabel(updatedAtMs, now);
 }
+
+/** The full-screen "cannot reach the server" state (web and app). Plain wording, no blame, no promised time. */
+export const UNREACHABLE_TITLE = "Can't reach FantasyDesk";
+export const UNREACHABLE_BODY = "We could not connect to our servers. It may be your connection, or we may be doing maintenance. Your data is safe.";
+export const UNREACHABLE_RETRY_LABEL = "Try again";
+export const UNREACHABLE_STILL_DOWN = "Still cannot connect. We will keep trying.";
+export const UNREACHABLE_AUTO_NOTE = "This checks again on its own every 30 seconds.";
+/** The slim offline banner's retry action. */
+export const OFFLINE_BANNER_RETRY_LABEL = "Retry";
