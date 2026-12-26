@@ -382,7 +382,7 @@ export function simWeekShareModel(recap: SimWeekRecap, youName: string, youId: s
     gradeTone: tone,
     teamName: youName,
     outcome: "none",
-    headline: day.result === "win" ? "Victory" : day.result === "tie" ? "Tie" : "Next week",
+    headline: day.result === "win" ? "Victory" : day.result === "tie" ? "Tie" : recap.kind === "playoff" ? "Eliminated" : "Loss", // a playoff loss ends the run (single elimination); never "Next week"
     subline: `${simFmtPts(day.yourPts)} to ${simFmtPts(day.oppPts)} · ${day.margin}`,
     record: day.record ?? "",
     tags: day.chips.slice(0, 3),

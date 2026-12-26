@@ -160,4 +160,11 @@ describe("game day", () => {
     expect(m.highlights.map((h) => h.label)).toEqual(["Top performance", "Lineup efficiency"]);
     expect(m.highlights[0].player).toMatchObject({ name: "Ja'Marr Chase", pos: "WR" });
   });
+  it("words the share headline Loss in the regular season and Eliminated in the playoffs, never Next week", () => {
+    const lost = { ...recap, your_game: { ...recap.your_game!, result: "loss", your_pts: 100, opp_pts: 110 } } as unknown as SimWeekRecap;
+    expect(simWeekShareModel(lost, "Handcuff Heroes", "t2")!.headline).toBe("Loss");
+    const out = simWeekShareModel({ ...lost, kind: "playoff" } as unknown as SimWeekRecap, "Handcuff Heroes", "t2")!;
+    expect(out.headline).toBe("Eliminated");
+    expect(simWeekShareModel({ ...recap, kind: "playoff" } as unknown as SimWeekRecap, "Handcuff Heroes", "t2")!.headline).toBe("Victory");
+  });
 });
