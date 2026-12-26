@@ -1832,3 +1832,5 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-26T02:32:58Z,2026,16,4464,SEA,QB,Active,Out,Coach's Decision,,,sleeper_live
 2026-12-26T02:32:58Z,2026,16,8861,SEA,WR,Active,Out,Ribs,,,sleeper_live
 2026-12-26T02:32:58Z,2026,16,9482,LV,TE,Active,Out,Knee,,,sleeper_live
+2026-12-26T09:38:04Z,2026,16,10236,BUF,TE,Active,Questionable,Leg,,,sleeper_live
+2026-12-26T09:38:04Z,2026,16,4983,BUF,WR,Active,Questionable,Knee,,,sleeper_live
