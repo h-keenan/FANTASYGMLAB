@@ -276,8 +276,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
   // how many active options exist at that position.
   const bestAvailable = useMemo(() => {
     if (!freeAgents || freeAgents.length === 0) return [];
-    const activeAgents = freeAgents.filter((p) => !p.stale_free_agent && (p.score ?? 0) > 0);
-    const source = activeAgents.length > 0 ? activeAgents : freeAgents;
+    const recommendable = freeAgents.filter((p) => p.recommendable !== false);
+    const activeAgents = recommendable.filter((p) => !p.stale_free_agent && (p.score ?? 0) > 0);
+    const source = activeAgents.length > 0 ? activeAgents : recommendable;
     return BEST_AVAILABLE_POSITIONS.map((pos) => {
       const group = source.filter((p) => p.position === pos);
       if (group.length === 0) return null;

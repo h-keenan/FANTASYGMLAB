@@ -30,7 +30,7 @@ from typing import Any, Mapping
 
 import pandas as pd
 
-from modules import league_calendar, nfl_schedule
+from modules import league_calendar, nfl_schedule, waiver_never_played
 from modules.injury_status import is_ruled_out
 from modules.team_eval import lineup_open_slots, suggest_optimal_lineup
 
@@ -126,6 +126,7 @@ def build_bye_cover_tile(
     league_settings: Mapping[str, Any] | None,
     score_field: str,
     games: pd.DataFrame | None = None,
+    players_frame: pd.DataFrame | None = None,
 ) -> dict[str, Any] | None:
     """The Bye Week Cover tile (dashboard_engine tile shape), or None."""
 
@@ -205,7 +206,9 @@ def build_bye_cover_tile(
 
         suggestions: list[dict[str, str]] = []
         if free_agents_df is not None and not free_agents_df.empty and "position" in free_agents_df.columns:
-            pool = free_agents_df[free_agents_df["position"].isin(eligible)]
+            # The shared waiver rule: nobody with no recorded game is suggested without real news.
+            pool = waiver_never_played.gate(free_agents_df, players=players_frame)
+            pool = pool[pool["position"].isin(eligible)]
             if score_field in pool.columns:
                 pool = pool.assign(_s=pd.to_numeric(pool[score_field], errors="coerce").fillna(0)).sort_values("_s", ascending=False)
             for _, fa in pool.iterrows():

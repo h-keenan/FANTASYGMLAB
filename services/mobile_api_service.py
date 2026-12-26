@@ -320,6 +320,7 @@ from modules import model_status
 from modules import drop_candidates, roster_value_model
 from modules import usage_trends
 from modules import waiver_board
+from modules import waiver_never_played
 from modules import waiver_board_cache
 from modules import bye_cover, gm_plan_outlook
 from modules import team_profile as team_profile_module
@@ -7157,7 +7158,7 @@ def _lineup_hole_waiver_options(
         return {}
     from modules.rankings import injury_level
 
-    pool = pool.sort_values(score_field, ascending=False)
+    pool = waiver_never_played.gate(pool).sort_values(score_field, ascending=False)
     out: dict[str, list[str]] = {}
     for pos in positions:
         names = [
@@ -15803,6 +15804,7 @@ def _gm_plan_outlook_items(
                         free_agents_df=free_agents,
                         league_settings=settings,
                         score_field=score_field,
+                        players_frame=valued,
                     )
                 except Exception:
                     bye_tile = None
@@ -19095,6 +19097,8 @@ def _secondary_waiver_sections(
     dynasty asset; an under-24 kicker used to top the list on raw value), and
     in the watchlist and FAAB shortlist they rank below skill players.
     """
+    # Stash / watchlist / FAAB picks follow the same "never played, no real news" rule as Priority Adds.
+    free_agents = waiver_never_played.gate(free_agents)
     positions = free_agents["position"].fillna("").astype(str).str.upper()
     is_non_skill = positions.isin(_NON_SKILL_WAIVER_POSITIONS)
     pid = free_agents["player_id"].astype(str)
@@ -19193,6 +19197,24 @@ def _project_waiver_row(
     }
 
 
+def _project_waiver_list_row(
+    row: pd.Series,
+    score_field: str,
+    opponent_by_team: dict[str, dict[str, Any]] | None = None,
+    defense_strength_by_position: dict[str, dict[str, dict[str, Any]]] | None = None,
+) -> dict[str, Any]:
+    """``_project_waiver_row`` plus the shared never-played verdict (modules.waiver_never_played) the clients read.
+
+    ``recommendable`` is False for a player with no recorded NFL game and no real news that he will play: clients never
+    offer him as a "best available" pick. ``zero_game_news`` is the one clause saying why a no-game player IS
+    recommended ("" for everyone else). Kept out of ``_project_waiver_row`` so the waiver board's item shape is unchanged."""
+
+    projected = _project_waiver_row(row, score_field, opponent_by_team, defense_strength_by_position)
+    projected["recommendable"] = not bool(row.get(waiver_never_played.BLOCKED_COLUMN) or False)
+    projected["zero_game_news"] = _clean_json_value(row.get(waiver_never_played.NEWS_COLUMN)) or ""
+    return projected
+
+
 def _project_priority_add(
     row: pd.Series,
     score_field: str,
@@ -19202,7 +19224,7 @@ def _project_priority_add(
     season_stats: dict[str, Any] | None = None,
     pro: bool = False,
 ) -> dict[str, Any]:
-    projected = _project_waiver_row(row, score_field, opponent_by_team, defense_strength_by_position)
+    projected = _project_waiver_list_row(row, score_field, opponent_by_team, defense_strength_by_position)
     # Display-only usage explanation (modules.usage_trends). It never touches
     # the score, rank, recommendation label or FAAB math above/below; the
     # status says why a flag is absent ("unavailable" = no weekly stats loaded).
@@ -19233,6 +19255,10 @@ def _project_priority_add(
     # already-computed signals rank_priority_add_candidates used to rank it
     # (see waivers_logic.waiver_confidence_label), shown with Trade Ideas'
     # High/Medium/Low confidence language rather than no signal at all.
+    news = projected.get("zero_game_news") or ""
+    if news:
+        # He has no game on record, so the card says why he is recommended anyway, in plain words.
+        reason = f"{news}. {reason}" if reason else f"{news}."
     projected["confidence_label"] = confidence_label
     projected["confidence_reason"] = reason if confidence_label else ""
     projected["recommendation_reason"] = reason
@@ -19752,10 +19778,13 @@ def _league_waivers_payload(
     free_agents = acquisition_status.annotate_league_wire(
         free_agents, league_id, league, current_week=current_week, season=season_for_acquisition
     )
+    # The shared "never played, no real news" rule (modules.waiver_never_played): flags every row once; the ranker, the
+    # board, the secondary sections and the clients' best-available tiles all read it.
+    free_agents = waiver_never_played.annotate(free_agents, players=valued)
 
     limited = free_agents.head(max(1, min(limit, 300)))
     players = [
-        _project_waiver_row(row, score_field, opponent_by_team, defense_strength_by_position)
+        _project_waiver_list_row(row, score_field, opponent_by_team, defense_strength_by_position)
         for row in frame_records(limited)
     ]
 
