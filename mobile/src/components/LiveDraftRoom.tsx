@@ -13,6 +13,14 @@ import PlayerAvatarSlot from './PlayerAvatarSlot';
 import { adpSignals, mySlotLabel, teamValueLine } from '../lib/dataSurface';
 import CompactModule from './CompactModule';
 import CompactPlayerCard from './CompactPlayerCard';
+import { SegmentedControl } from './kit';
+import {
+  AUTO_DRAFT_COPY,
+  AUTO_DRAFT_DEFAULT_MODE,
+  AUTO_DRAFT_MODES,
+  livePreviewPick,
+  type AutoDraftMode,
+} from '../lib/autoDraft';
 import { SkeletonList } from './Skeleton';
 import Button from './Button';
 import EmptyState from './EmptyState';
@@ -49,6 +57,7 @@ import {
   teamRanksById,
   type LiveDraftRankFilter,
 } from '../lib/liveDraft';
+import { shortPlayerName } from '../lib/playerNameDisplay';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
@@ -391,6 +400,8 @@ function DraftBoard({
         <AppText style={styles.muted}>Recent run: {state.positional_run}</AppText>
       </AnimatedCard>
 
+      {state.status !== 'complete' ? <AutoDraftPreview state={state} styles={styles} /> : null}
+
       {state.draft_context ? (
         <CompactModule
           id="live-draft.context"
@@ -509,6 +520,41 @@ function DraftBoard({
         Last updated: {state.last_updated} · Polls every 12s
       </AppText>
     </View>
+  );
+}
+
+/**
+ * AUTO DRAFT in a Sleeper draft room: read-only. We cannot submit a pick to Sleeper, so this only SHOWS who auto draft
+ * would take (never "picked"), in the chosen mode. The pick itself is made in Sleeper. Web twin: LiveDraftContent.tsx.
+ */
+function AutoDraftPreview({ state, styles }: { state: LiveDraftStateResponse; styles: Styles }) {
+  const [mode, setMode] = useState<AutoDraftMode>(AUTO_DRAFT_DEFAULT_MODE);
+  const pick = livePreviewPick(state.recommendations, state.rankings, mode);
+  return (
+    <CompactModule
+      id="live-draft.auto"
+      title={AUTO_DRAFT_COPY.title}
+      persist={false}
+      parts={[
+        { key: 't', text: pick ? `Would take ${shortPlayerName(pick.name)}` : 'Nothing to show yet', strong: true },
+        { key: 'm', text: AUTO_DRAFT_MODES.find((m) => m.value === mode)?.label ?? '', tone: 'muted' },
+      ]}
+    >
+      <View style={styles.recList} testID="live-auto-draft">
+        <SegmentedControl options={AUTO_DRAFT_MODES.map((m) => ({ key: m.value, label: m.label }))} active={mode} onChange={(key) => setMode(key as AutoDraftMode)} />
+        {pick ? (
+          <CompactPlayerCard
+            player={{ id: pick.player_id, name: pick.name || `Player ${pick.player_id}`, position: pick.position, team: pick.team }}
+            detail={[pick.position, pick.team].filter(Boolean).join(' · ')}
+            nonInteractive="a read-only preview; the pick is made in Sleeper"
+            testID="live-draft-auto-player"
+          />
+        ) : null}
+        <AppText style={styles.muted}>
+          {AUTO_DRAFT_COPY.sleeper} {pick ? AUTO_DRAFT_COPY.sleeperNote : ''}
+        </AppText>
+      </View>
+    </CompactModule>
   );
 }
 

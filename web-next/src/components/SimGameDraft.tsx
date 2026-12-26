@@ -6,6 +6,7 @@ import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { PillRow } from "@/components/PillRow";
+import { Toggle } from "@/components/Toggle";
 import { useBottomPillContext } from "@/lib/useBottomPillContext";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimDraftBoard } from "@/components/SimDraftBoard";
@@ -22,6 +23,18 @@ import { SimDraftBar } from "@/components/SimDraftBar";
 import { SimPickBanner } from "@/components/SimMoments";
 import { useSimCelebrations } from "@/lib/useSimCelebrations";
 import { api } from "@/lib/api";
+import {
+  AUTO_DRAFT_COPY,
+  AUTO_DRAFT_DEFAULT_MODE,
+  AUTO_DRAFT_MODES,
+  AUTO_DRAFT_STEP_MS,
+  SIM_PICK_CLOCK_SECONDS,
+  clockExpired,
+  clockSecondsLeft,
+  clockText,
+  shouldAutoDraftNow,
+  type AutoDraftMode,
+} from "@/lib/autoDraft";
 import { simDraftBarModel, simDraftNeedPills, simDraftSummaryParts, simDraftSurvival, simRecentPickCards } from "@/lib/simDraft";
 import { simGradeOf } from "@/lib/simGrade";
 import { simBannerPush } from "@/lib/simMoments";
@@ -31,7 +44,6 @@ import {
   simFmtPts,
   simQueueReducer,
   simFilterPositionsFor,
-  simAutoPickConfirmText,
   simPositionsFor,
   simRosterNeeds,
   simValueOverAdpLabel,
@@ -49,8 +61,9 @@ type Panel = "board" | "queue" | "roster" | "picks";
 
 /**
  * The draft room: ONE compact clock module (a dense status line with the pick action, expanding to needs, best
- * available and auto-pick), who has been drafted (recent picks + mini board) always on the page, and ONE tab row:
- * Players (search, one filter/sort row), your queue, your roster by need and the pick log. There is no pick clock. A
+ * available and AUTO DRAFT), who has been drafted (recent picks + mini board) always on the page, and ONE tab row:
+ * Players (search, one filter/sort row), your queue, your roster by need and the pick log. The pick clock runs only while you are on the
+ * turn; at zero, and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A
  * pick resolves every AI pick up to your next turn in one call.
  */
 export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (recap: SimDraftRecap | null) => void }) {
@@ -66,7 +79,13 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   // Optimistic pick: the player the user just tapped, shown as drafted until the server answers.
   const [optimistic, setOptimistic] = useState<SimGamePlayer | null>(null);
   const pickInFlight = useRef(false);
-  const [confirmAuto, setConfirmAuto] = useState(false);
+  // The pick number an auto pick already fired for, so a clock that is still at zero cannot fire twice for one turn.
+  const autoFiredFor = useRef<number | null>(null);
+  // AUTO DRAFT: one switch, usable at any time (the server makes each pick: queue first, then the mode).
+  const [autoOn, setAutoOn] = useState(false);
+  const [autoMode, setAutoMode] = useState<AutoDraftMode>(AUTO_DRAFT_DEFAULT_MODE);
+  const [turnStart, setTurnStart] = useState<{ pickNo: number; at: number }>({ pickNo: -1, at: 0 });
+  const [now, setNow] = useState(() => Date.now());
   const [freshPickNos, setFreshPickNos] = useState<number[]>([]);
   // The players that just landed on YOUR roster (kept until the next pick), and whether the sim picked them.
   const [landed, setLanded] = useState<{ ids: string[]; auto: boolean }>({ ids: [], auto: false });
@@ -193,13 +212,49 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     }
   }
 
-  async function autoDraft() {
-    setConfirmAuto(false);
+  /** One auto pick for the turn on the clock (the clock ran out, or AUTO DRAFT is on). Never the whole draft. */
+  const autoPickOnce = useCallback(async () => {
+    if (pickInFlight.current || autoFiredFor.current === draft?.pick_no) return;
+    autoFiredFor.current = draft?.pick_no ?? null;
+    pickInFlight.current = true;
     setBusy("auto");
-    const body = await call(() => api.simDraftAuto(gameId));
+    const body = await call(() => api.simDraftAuto(gameId, { mode: autoMode, once: true, pickNo: draft?.pick_no }));
     setBusy(null);
-    if (body) applyResult(body, true);
-  }
+    pickInFlight.current = false;
+    if (body) {
+      applyResult(body, true);
+    } else {
+      autoFiredFor.current = null;
+      setAutoOn(false); // a failed auto pick hands control back instead of retrying in a loop
+      setTurnStart({ pickNo: draft?.pick_no ?? -1, at: Date.now() });
+    }
+  }, [call, gameId, autoMode, draft?.pick_no, applyResult]);
+
+  const turnNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === "in_progress";
+  const completeNow = draft?.status === "complete";
+  // The clock ticks once a second while the draft runs, and every turn of yours starts a fresh one (derived from the pick number).
+  useEffect(() => {
+    if (completeNow) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [completeNow]);
+  if (turnNow && draft && turnStart.pickNo !== draft.pick_no) setTurnStart({ pickNo: draft.pick_no, at: now });
+  const secondsLeft = turnStart.pickNo === draft?.pick_no ? clockSecondsLeft(turnStart.at, now) : SIM_PICK_CLOCK_SECONDS;
+  const busyNow = busy !== null;
+  // The clock ran out: the queue first, then your mode.
+  useEffect(() => {
+    if (!clockExpired({ secondsLeft, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
+    const id = window.setTimeout(() => void autoPickOnce(), 0);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [secondsLeft, turnNow, completeNow, busyNow]);
+  // AUTO DRAFT on: every turn of yours is picked for you after a short pause. Switching it off hands control straight back.
+  useEffect(() => {
+    if (!shouldAutoDraftNow({ enabled: autoOn, onClock: turnNow, complete: completeNow, busy: busyNow })) return;
+    const id = window.setTimeout(() => void autoPickOnce(), AUTO_DRAFT_STEP_MS);
+    return () => window.clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOn, turnNow, completeNow, busyNow, draft?.pick_no]);
 
   const teamNames = useMemo(() => {
     const map: Record<string, string> = {};
@@ -226,7 +281,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           ],
           activeKey: panel,
           onSelect: (key) => setPanel(key as Panel),
-          primary: draftChip ?? { key: "auto-pick", label: "Auto-pick", glyph: "recommended", disabled: draft.status === "complete" || busy === "pick", onPress: () => setConfirmAuto(true) },
+          primary: draftChip ?? { key: "auto-pick", label: autoOn ? "Auto draft on" : "Auto draft", glyph: "recommended", disabled: draft.status === "complete" || busy === "pick", onPress: () => setAutoOn((v) => !v) },
         }
       : null,
   );
@@ -410,6 +465,18 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         (
           <div className="flex flex-col gap-2" data-testid="draft-pinned">
             {draft.status !== "complete" && barPlayer ? <SimDraftBar model={simDraftBarModel(barPlayer, need)} onOpen={() => ctx.openPlayer(barPlayer)} grade={simGradeOf(barPlayer)} action={onClock && hint ? <Button size="sm" loading={busy === "pick"} onClick={() => pick(hint.player)}>Draft {draftLast}</Button> : null} /> : null}
+            {draft.status !== "complete" ? (
+              <div className="flex items-center justify-between gap-2" data-testid="auto-draft-bar">
+                {onClock ? (
+                  <span className="text-sm font-bold" data-testid="pick-clock" style={{ color: secondsLeft <= 10 ? "var(--color-warning)" : "var(--color-accent)" }}>
+                    On the clock {clockText(secondsLeft)}
+                  </span>
+                ) : (
+                  <span className="text-sm font-bold">{AUTO_DRAFT_COPY.title}</span>
+                )}
+                <Toggle checked={autoOn} onChange={setAutoOn} label="Auto draft" stateLabel={onClock ? `${AUTO_DRAFT_COPY.title} ${autoOn ? "on" : "off"}` : autoOn ? "On" : "Off"} />
+              </div>
+            ) : null}
             <SimRecentStrip
               cards={recentCards}
               onOpenPlayer={(card) => { const found = players[card.player.id]; if (found) ctx.openPlayer(found); }}
@@ -428,19 +495,12 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         </div>
       ) : null}
       <SimDraftHero gameId={gameId} draft={draft} teams={game.settings.teams} slots={game.settings.slots} positions={simPositionsFor(game.settings.slots)} tick={ctx.tick} onOpen={ctx.openPlayer} />
-      <div className="flex flex-wrap items-center gap-2">
-        {confirmAuto ? (
-          <>
-            <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>{simAutoPickConfirmText(game.settings)}</span>
-            <Button size="sm" onClick={autoDraft}>Yes, auto-pick</Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirmAuto(false)}>Cancel</Button>
-          </>
-        ) : (
-          <Button size="sm" variant="secondary" loading={busy === "auto"} disabled={draft.status === "complete" || busy === "pick"} onClick={() => setConfirmAuto(true)}>
-            Auto-pick the rest
-          </Button>
-        )}
-      </div>
+      <section className="flex flex-col gap-2" aria-label="Auto draft mode" data-testid="auto-draft">
+        <PillRow ariaLabel="Auto draft mode" options={AUTO_DRAFT_MODES.map((m) => ({ label: m.label, value: m.value }))} active={autoMode} onSelect={(value) => setAutoMode(value as AutoDraftMode)} />
+        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+          {autoOn ? AUTO_DRAFT_COPY.on : AUTO_DRAFT_COPY.off} {AUTO_DRAFT_COPY.order}
+        </p>
+      </section>
     </CompactModule>
   );
 
