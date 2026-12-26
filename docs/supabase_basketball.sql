@@ -91,10 +91,12 @@ create table if not exists public.bb_pick (
     locked_at timestamptz,
     points numeric,
     reopened boolean not null default false,
+    confirmed boolean not null default false,  -- user kept an auto pick
     scoring_version text not null default '',
     superseded_by bigint references public.bb_pick(id),
     created_at timestamptz not null default now()
 );
+alter table public.bb_pick add column if not exists confirmed boolean not null default false;
 -- One live (not superseded) pick per user, player and period.
 create unique index if not exists bb_pick_one_live_idx
     on public.bb_pick (user_id, period_id, player_id) where superseded_by is null;

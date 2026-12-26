@@ -8824,6 +8824,22 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
     )
 
 
+# Basketball weekly picks (modules/nba): routes always present, but each answers the
+# standard not-available body unless BASKETBALL_ENABLED is on (default off).
+from modules.nba import api as basketball_api
+from modules.nba import repo as basketball_repo
+
+basketball_api.mount(
+    app,
+    basketball_api.BasketballDeps(
+        require_user=require_user,
+        repo_for=lambda user: basketball_repo.SupabaseRepo(
+            basketball_repo.PostgrestClient(auth_supabase.get_supabase_config(), str(user.get("_access_token") or ""))
+        ),
+    ),
+)
+
+
 def _role_change_notes(assets: list[dict[str, Any]]) -> list[str]:
     """Display-only role-change lines for the players in a package (Pro only;
     callers decide). Never feeds a score, verdict or ranking."""

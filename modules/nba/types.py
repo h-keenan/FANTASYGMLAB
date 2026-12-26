@@ -76,3 +76,4 @@ class Pick:
     points: Optional[float] = None
     reopened: bool = False
     superseded: bool = False
+    confirmed: bool = False  # user tapped "keep our pick" on an auto pick
