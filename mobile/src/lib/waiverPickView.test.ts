@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { gainChip, heroPickView, maxPickGain, moreCountLabel, pickRowView, seeAllLabel, topCountLabel, type PickLike } from './waiverPickView.ts';
+import { gainChip, heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickRowView, seeAllLabel, topCountLabel, type PickLike } from './waiverPickView.ts';
 
 const short = (n: string | null | undefined) => (n ? `${n[0]}. ${n.split(' ').slice(1).join(' ')}` : 'Player');
 
@@ -48,4 +48,10 @@ test('top-3 header and See all row copy', () => {
   assert.equal(seeAllLabel('dynasty upside', 6, 3, false), 'See all 6 dynasty upside');
   assert.equal(seeAllLabel('dynasty upside', 6, 3, true), 'Show fewer');
   assert.equal(moreCountLabel(6), '3 more');
+});
+
+test('labels a dynasty stash with no NFL game in a neutral chip, and nobody else', () => {
+  assert.deepEqual(neverPlayedChip({ never_played: true }), { label: "Hasn't played an NFL game yet", tone: 'neutral' });
+  assert.equal(neverPlayedChip({}), null);
+  assert.equal(neverPlayedChip({ never_played: false }), null);
 });

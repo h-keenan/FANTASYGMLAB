@@ -11,7 +11,7 @@ import { Collapse } from './Presence';
 import { SectionTitle } from './TitleKit';
 import { abbreviatePlayerName } from '../lib/formatPlayerName';
 import type { TagTone } from '../lib/uiPrimitives';
-import { heroPickView, maxPickGain, moreCountLabel, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from '../lib/waiverPickView';
+import { heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from '../lib/waiverPickView';
 import CompactPlayerCard from './CompactPlayerCard';
 import GlassCard from './GlassCard';
 import PlayerIdentityRow from './PlayerIdentityRow';
@@ -177,6 +177,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
   const matchup = chips.find((c) => c.key === 'matchup');
   const rest = chips.filter((c) => c.key !== 'matchup');
   const detail = pickDetailChips(item);
+  const neverPlayed = neverPlayedChip(item);
   return (
     <GlassCard padding="md" testID="board-item">
       <View style={styles.pickHead}>
@@ -195,6 +196,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
       </View>
       <View style={styles.chipRow}>
         {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testID="pick-gain" /> : null}
+        {neverPlayed ? <Tag label={neverPlayed.label} tone={TAG_TONE[neverPlayed.tone]} testID="pick-never-played" /> : null}
         {matchup ? <SurfaceChipPill chip={matchup} testID="board-chip-matchup" /> : null}
         <View style={{ flex: 1 }} />
         <Button label={WAIVER_PICK_COPY.review} variant="secondary" accent size="sm" onPress={() => onOpen(item)} />

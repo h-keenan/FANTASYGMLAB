@@ -297,6 +297,18 @@ def test_dynasty_upside_lists_young_valuable_low_production_players_with_reasons
     assert item["add_drop"]["add"]["player_id"] == "FA_RB_neal"
 
 
+def test_dynasty_upside_flags_zero_game_players_so_clients_can_label_them():
+    played = _r("FA_RB_played", "RB", 4500, None, "WAS", age=22, overall_rating=61, depth_chart_order=2, depth_chart_position="RB", years_exp=1)
+    played["prior_games_played"] = 9
+    board, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL, played])
+    items = {i["player_id"]: i for i in board["categories"]["dynasty_upside"]["items"]}
+    assert items["FA_RB_neal"].get("never_played") is True
+    if "FA_RB_played" in items:
+        assert "never_played" not in items["FA_RB_played"]
+    others = [i for c in board["categories"].values() for i in c["items"] if i["category"] != "dynasty_upside"]
+    assert all("never_played" not in i for i in others)
+
+
 def test_dynasty_upside_is_dynasty_only_and_skips_producers_and_old_players():
     redraft, *_ = _board(strategy="rebuild", window=OFFSEASON, in_season=False, limit=40, extra_pool=[NEAL], dynasty=False)
     assert redraft["categories"]["dynasty_upside"]["items"] == []

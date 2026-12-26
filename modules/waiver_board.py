@@ -937,6 +937,9 @@ def build_waiver_board(
                 # No game on record: the card says in plain words why he is on the board anyway.
                 item["zero_game_news"] = news
                 item["why"] = f"{news}. {item.get('why') or ''}".strip()
+            if cat == "dynasty_upside" and not waiver_never_played.has_played(row):
+                # Dynasty stash with no NFL game on record (same definition as the weekly rule): both clients label him.
+                item["never_played"] = True
             item["has_role"] = has_real_role(item, row)
             item["priority"] = round(max(0.0, priority_for(
                 cat, {**extra, "value_delta": item["value_delta"]}, weight=weight, effective_weeks=eff_weeks,
