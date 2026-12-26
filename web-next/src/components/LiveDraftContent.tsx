@@ -13,6 +13,14 @@ import { Collapse } from "@/components/ui/Presence";
 import { adpSignals, mySlotLabel, teamValueLine } from "@/lib/dataSurface";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import { useMemo, useState } from "react";
+import { PillRow } from "@/components/PillRow";
+import {
+  AUTO_DRAFT_COPY,
+  AUTO_DRAFT_DEFAULT_MODE,
+  AUTO_DRAFT_MODES,
+  livePreviewPick,
+  type AutoDraftMode,
+} from "@/lib/autoDraft";
 
 import type {
   AdpSource,
@@ -65,6 +73,40 @@ import { Icon } from "@/components/ui/Icon";
  * website to view the full live draft" was this page's last deep link out
  * to the classic Streamlit page; there's no remaining reason to leave it.
  */
+
+/**
+ * AUTO DRAFT in a Sleeper draft room: read-only. We cannot submit a pick to Sleeper, so this only SHOWS who auto draft
+ * would take (never "picked"), in the chosen mode. The pick itself is made in Sleeper.
+ */
+function AutoDraftPreview({ state }: { state: LiveDraftStateResponse }) {
+  const [mode, setMode] = useState<AutoDraftMode>(AUTO_DRAFT_DEFAULT_MODE);
+  const pick = livePreviewPick(state.recommendations, state.rankings, mode);
+  return (
+    <CompactModule
+      id="live-draft.auto"
+      title={AUTO_DRAFT_COPY.title}
+      persist={false}
+      parts={[
+        { key: "t", text: pick ? `Would take ${abbreviatePlayerName(pick.name)}` : "Nothing to show yet", strong: true },
+        { key: "m", text: AUTO_DRAFT_MODES.find((m) => m.value === mode)?.label ?? "", tone: "muted" },
+      ]}
+    >
+      <div className="flex flex-col gap-2" data-testid="live-auto-draft">
+        <PillRow ariaLabel="Auto draft mode" options={AUTO_DRAFT_MODES.map((m) => ({ label: m.label, value: m.value }))} active={mode} onSelect={(value) => setMode(value as AutoDraftMode)} />
+        {pick ? (
+          <CompactPlayerCard
+            player={{ id: pick.player_id, name: pick.name || `Player ${pick.player_id}`, position: pick.position, team: pick.team }}
+            detail={[pick.position, pick.team].filter(Boolean).join(" · ")}
+            testId="live-draft-auto-player"
+          />
+        ) : null}
+        <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+          {AUTO_DRAFT_COPY.sleeper} {pick ? AUTO_DRAFT_COPY.sleeperNote : ""}
+        </p>
+      </div>
+    </CompactModule>
+  );
+}
 
 function RecommendationCard({ rec, primary }: { rec: LiveDraftRecommendation; primary: boolean }) {
   return (
@@ -586,6 +628,8 @@ export function LiveDraftContent({
                 </div>
                 </div>
               </CompactModule>
+
+              {state.status !== "complete" ? <AutoDraftPreview state={state} /> : null}
 
               {state.draft_context ? (
                 <CompactModule

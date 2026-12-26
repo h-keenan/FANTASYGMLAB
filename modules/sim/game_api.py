@@ -21,7 +21,7 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, replace
-from typing import Any, Callable, ContextManager, Mapping
+from typing import Any, Callable, ContextManager, Literal, Mapping
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import JSONResponse
@@ -157,6 +157,15 @@ class PickBody(BaseModel):
     # The pick the client believes is on the clock (1-based). Optional so old
     # clients keep working; when sent, a stale value is a 409 `already_picked`
     # so a double tap can never draft two players.
+    pick_no: int | None = None
+
+
+class AutoBody(BaseModel):
+    # "team": biggest roster need first, then best value (the default). "value": best value left, ignoring need.
+    mode: Literal["team", "value"] = "team"
+    # True: only the pick on the clock (AUTO DRAFT and an expired pick clock); False: the rest of the draft.
+    once: bool = False
+    # The pick the client believes is on the clock (1-based), as on PickBody: a stale timer is a 409 `already_picked`.
     pick_no: int | None = None
 
 
@@ -811,8 +820,10 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
 
     @router.post("/games/{game_id}/draft/auto")
     @guarded
-    def draft_auto(game_id: str, user: dict[str, Any] = Depends(require_user)):
-        return _run_draft_command(user, game_id, lambda dctx, em, seed: draft.auto_for_user(dctx, em, seed))
+    def draft_auto(game_id: str, body: AutoBody | None = None, user: dict[str, Any] = Depends(require_user)):
+        body = body or AutoBody()
+        return _run_draft_command(user, game_id, lambda dctx, em, seed: draft.auto_for_user(dctx, em, seed, body.mode, body.once),
+                                  expect_pick_no=body.pick_no)
 
     @router.put("/games/{game_id}/draft/queue")
     @guarded

@@ -4801,8 +4801,12 @@ export const api = {
     authorizedRequest<SimGameTypes.SimDraftResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft?${query}`, { signal }),
   simDraftPick: (gameId: string, playerId: string, pickNo?: number) =>
     authorizedRequest<SimGameTypes.SimDraftPickResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/pick`, { method: "POST", jsonBody: pickNo != null ? { player_id: playerId, pick_no: pickNo } : { player_id: playerId } }),
-  simDraftAuto: (gameId: string) =>
-    authorizedRequest<SimGameTypes.SimDraftPickResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/auto`, { method: "POST", jsonBody: {} }),
+  /** No options: auto-pick the rest of the draft. `once` is AUTO DRAFT / an expired clock: just the pick on the clock (queue first, then `mode`). */
+  simDraftAuto: (gameId: string, opts?: { mode?: "team" | "value"; once?: boolean; pickNo?: number }) =>
+    authorizedRequest<SimGameTypes.SimDraftPickResponse>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/auto`, {
+      method: "POST",
+      jsonBody: opts ? { mode: opts.mode ?? "team", once: opts.once ?? false, ...(opts.pickNo != null ? { pick_no: opts.pickNo } : {}) } : {},
+    }),
   putSimDraftQueue: (gameId: string, playerIds: string[]) =>
     authorizedRequest<SimGameTypes.SimGameEnvelope & { queue?: string[] }>(`/v1/sim/games/${encodeURIComponent(gameId)}/draft/queue`, { method: "PUT", jsonBody: { player_ids: playerIds } }),
   getSimGamePlayers: (gameId: string, query: string, signal?: AbortSignal) =>

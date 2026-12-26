@@ -243,6 +243,30 @@ describe("LiveDraftContent", () => {
     expect(screen.getByText("Already Drafted")).toBeInTheDocument();
   });
 
+  it("Auto draft in a Sleeper room only previews the pick and says it is read-only, and switches mode", () => {
+    render(
+      <LiveDraftContent
+        leagueId="league-1"
+        leagueName="Dynasty Overlords"
+        discovery={DISCOVERY_ONE_LIVE}
+        selectedDraftId="draft-1"
+        onSelectDraft={vi.fn()}
+        state={STATE}
+        stateError={null}
+        onRefresh={vi.fn()}
+      />,
+    );
+    expandAll();
+    const preview = screen.getByTestId("live-auto-draft");
+    expect(preview).toHaveTextContent("Sleeper drafts are read-only");
+    expect(preview).toHaveTextContent("Make this pick in Sleeper.");
+    expect(preview).toHaveTextContent("Star Wideout");
+    expect(screen.queryByRole("switch", { name: "Auto draft" })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Best for my team" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Best value" }));
+    expect(screen.getByRole("tab", { name: "Best value" })).toHaveAttribute("aria-selected", "true");
+  });
+
   it("shows the draft context summary and why-notes on the primary pick", () => {
     const withContext: LiveDraftStateResponse = {
       ...STATE,

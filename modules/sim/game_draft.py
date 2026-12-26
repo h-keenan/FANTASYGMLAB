@@ -430,14 +430,38 @@ def advice_reason(ctx: DraftContext, pid: str) -> str:
     return f"Best available by ADP{tail}"
 
 
-def best_for_user(ctx: DraftContext, seed: int) -> str:
-    """Queue first, else best value for need (hint_v 1+: best ADP for need, public information only)."""
+AUTO_MODES = ("team", "value")
 
+
+def choose_value(ctx: DraftContext, tid: str, n: int) -> str:
+    """Best value left, ignoring roster need: the highest value (lowest public ADP once ``hint_v`` is on, the shown number)
+    among the same legal candidates every pick uses (no early K, position caps)."""
+
+    snap = ctx.snap
+    cands = _candidates(ctx, tid, n)
+    if not cands:  # nothing passed the rules (tiny pool): best remaining by ADP
+        taken = ctx.taken()
+        cands = [p for p in ctx.by_adp if p not in taken][:1]
+        if not cands:
+            raise GameError("pool_exhausted", "No players left to draft.")
+    if snap.settings.hint_v:
+        return min(cands, key=lambda pid: (snap.players[pid].adp, pid))
+    return min(cands, key=lambda pid: (-snap.players[pid].value, pid))
+
+
+def best_for_user(ctx: DraftContext, seed: int, mode: str = "team") -> str:
+    """Queue first, else the chosen auto-draft mode: ``team`` (default) is the biggest roster need first, then best value
+    (hint_v 1+: best ADP for need, public information only); ``value`` is the best value left, ignoring need."""
+
+    if mode not in AUTO_MODES:
+        raise ValueError("mode must be team or value.")
     taken = ctx.taken()
     for pid in ctx.state.queue:
         if pid in ctx.snap.players and pid not in taken:
             return pid
     user = ctx.snap.user_team.tid
+    if mode == "value":
+        return choose_value(ctx, user, ctx.state.pick_index)
     if ctx.snap.settings.advice:
         pid = advice_pick(ctx, user, ctx.state.pick_index)
         if pid is not None:
@@ -447,15 +471,18 @@ def best_for_user(ctx: DraftContext, seed: int) -> str:
     return choose_pick(ctx, user, ctx.state.pick_index, seed, human=True)
 
 
-def auto_for_user(ctx: DraftContext, em: Emitter, seed: int) -> list[dict[str, Any]]:
-    """Auto-pick for the user until the draft ends."""
+def auto_for_user(ctx: DraftContext, em: Emitter, seed: int, mode: str = "team", once: bool = False) -> list[dict[str, Any]]:
+    """Auto-pick for the user: until the draft ends, or (``once``) just the pick on the clock, which is what AUTO DRAFT
+    and an expired pick clock use so the user can switch back to hand picks at any time."""
 
     if ctx.state.status != "drafting" or ctx.state.pick_index >= ctx.total:
         raise GameError("wrong_phase", "The draft is not in progress.", phase=ctx.state.status)
     made: list[dict[str, Any]] = []
     made.extend(run_ai_picks(ctx, em, seed))
     while ctx.state.pick_index < ctx.total:
-        made.extend(user_pick(ctx, em, best_for_user(ctx, seed), seed, auto=True))
+        made.extend(user_pick(ctx, em, best_for_user(ctx, seed, mode), seed, auto=True))
+        if once:
+            break
     return made
 
 

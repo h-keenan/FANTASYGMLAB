@@ -620,6 +620,55 @@ describe("SimGameContent", () => {
     expect(await screen.findByTestId("game-heading")).toHaveTextContent("Week 1 of 14");
   });
 
+  describe("auto draft", () => {
+    async function openDraft() {
+      const drafting = game({ status: "drafting", week: 0, phase: "draft", this_week: null, pending: null, you: { team_id: "3", name: "My Team", wins: 0, losses: 0, ties: 0, pf: 0, pa: 0, rank: null, seed: null } });
+      const star = player("10", "RB", "Rory Runner");
+      const draftState = {
+        status: "in_progress" as const, pick_no: 3, round: 1, total_picks: 168, on_the_clock: { team_id: "3", name: "My Team", is_you: true },
+        your_pick_numbers: [3], picks_until_you: 0, queue: [], your_roster: [], picks: [], teams: [{ team_id: "3", name: "My Team", is_you: true }],
+      };
+      mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(drafting)] });
+      mocked.getSimGame.mockResolvedValue({ ok: true, reason: "", game: drafting });
+      mocked.getSimDraft.mockResolvedValue({ ok: true, reason: "", draft: draftState, available: { items: [], total: 0, page: 1, page_size: 1 }, hint: { player: star, why: "Best available for your need: RB" } });
+      mocked.getSimGamePlayers.mockResolvedValue({ ok: true, reason: "", items: [star], total: 1, page: 1, page_size: 40 });
+      mocked.simDraftAuto.mockResolvedValue({
+        ok: true, reason: "", picks: [{ pick_no: 3, round: 1, team_id: "3", player: star, adp: 3, value_over_adp: 2, auto: true }],
+        draft: { ...draftState, pick_no: 4, on_the_clock: { team_id: "4", name: "Other", is_you: false } }, completed: false, recap: null, game: game({ status: "drafting" }),
+      });
+      render(<SimGameContent />);
+      await openFirstGame();
+      await screen.findByTestId("draft-clock-module");
+    }
+
+    it("switching Auto draft on makes the pick on the clock with the chosen mode; off makes none", async () => {
+      await openDraft();
+      const bar = await screen.findByTestId("auto-draft-bar");
+      expect(screen.getByTestId("pick-clock")).toHaveTextContent(/^On the clock \d\d:\d\d$/);
+      const toggle = within(bar).getByRole("switch", { name: /Auto draft/ });
+      fireEvent.click(toggle);
+      fireEvent.click(toggle); // off again straight away: control is back with the user
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(mocked.simDraftAuto).not.toHaveBeenCalled();
+      fireEvent.click(toggle);
+      await waitFor(() => expect(mocked.simDraftAuto).toHaveBeenCalledTimes(1), { timeout: 3000 });
+      expect(mocked.simDraftAuto).toHaveBeenCalledWith("g1", { mode: "team", once: true, pickNo: 3 });
+    });
+
+    it("an expired pick clock auto picks once, with your queue and mode on the server", async () => {
+      await openDraft();
+      expect(mocked.simDraftAuto).not.toHaveBeenCalled();
+      const real = Date.now();
+      const spy = vi.spyOn(Date, "now").mockImplementation(() => real + 200_000);
+      try {
+        await waitFor(() => expect(mocked.simDraftAuto).toHaveBeenCalledTimes(1), { timeout: 3500 });
+        expect(mocked.simDraftAuto).toHaveBeenCalledWith("g1", { mode: "team", once: true, pickNo: 3 });
+      } finally {
+        spy.mockRestore();
+      }
+    });
+  });
+
   describe("hub: New game sheet", () => {
     it("first-timer: explainer open, nudge to New game; Start Quick creates a game from the preset", async () => {
       mocked.getSimGameOptions.mockResolvedValue(options({}));
