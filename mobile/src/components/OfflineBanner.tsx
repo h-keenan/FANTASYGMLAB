@@ -92,7 +92,7 @@ function createStyles(colors: ThemeColors) {
     offline: { backgroundColor: colors.surface, borderBottomColor: colors.warning },
     online: { backgroundColor: colors.surface, borderBottomColor: colors.success },
     text: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
-    retry: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textAlign: 'center', paddingVertical: 2 },
+    retry: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textAlign: 'center', paddingVertical: spacing.xs / 2 },
     age: { fontSize: FS.caption, fontWeight: '400', color: colors.textTertiary, textAlign: 'center' },
   });
 }
