@@ -37,7 +37,7 @@ from modules.team_eval import (
     team_strategy_label,
     team_strategy_mode,
 )
-from modules import posture_model, season_clock
+from modules import manager_start_rate, posture_model, season_clock
 from modules import roster_value_model
 from modules.roster_needs import SHALLOW_POSITIONS, assessment_from_model, room_records, true_shallow_position_needs
 from modules.rankings import (
@@ -2048,6 +2048,33 @@ def partner_acceptance_context(
     gives_picks = bool(_pick_assets(receive_assets))
     gets_picks = bool(_pick_assets(send_assets))
 
+    # Rarely-started signal (partner side only): what the partner gives up is
+    # counted a little lower for a player he keeps benching. Capped, silent on
+    # any problem, and it never changes a base value, grade or market value.
+    start_note = ""
+    try:
+        rare_map = shape.get("manager_start_rates") or {}
+        if rare_map and receive_score > 0:
+            trim = 0.0
+            best = None
+            for asset in _player_assets(receive_assets):
+                entry = rare_map.get(str(asset.get("player_id")))
+                share = manager_start_rate.discount_for(entry)
+                if share > 0:
+                    trim += share * max(0, int(asset.get("score") or 0))
+                    if best is None or share > best[0]:
+                        best = (share, asset, entry)
+            trim = min(trim, manager_start_rate.MAX_ADJUST * receive_score)
+            if trim > 0 and best is not None:
+                receive_score = int(round(receive_score - trim))
+                start_note = manager_start_rate.note_for(
+                    str(best[1].get("label") or best[1].get("name") or "He"),
+                    best[2],
+                    str(shape.get("manager_team_name") or ""),
+                )
+    except Exception:
+        start_note = ""
+
     user_edge = int(receive_score) - int(send_score)
     ratio = (user_edge / receive_score) if receive_score > 0 else 0.0
 
@@ -2122,7 +2149,7 @@ def partner_acceptance_context(
     if incoming_players and not need_hits and ratio > 0.02:
         penalty += 4
 
-    return {
+    result = {
         "user_edge": user_edge,
         "user_edge_ratio": round(float(ratio), 4),
         "edge_cap": round(float(cap), 4),
@@ -2138,6 +2165,9 @@ def partner_acceptance_context(
         "incoming_age": incoming_age,
         "context_adjust": context_adjust,
     }
+    if start_note:
+        result["rarely_started_note"] = start_note
+    return result
 
 
 def partner_reason_text(context: Mapping[str, Any]) -> str:
@@ -2161,6 +2191,9 @@ def partner_reason_text(context: Mapping[str, Any]) -> str:
     context_note = str((context.get("context_adjust") or {}).get("note") or "")
     if context_note:
         parts.append(context_note)
+    start_note = str(context.get("rarely_started_note") or "")
+    if start_note:
+        parts.append(start_note)
     return " · ".join(parts)
 
 
@@ -4774,11 +4807,45 @@ def _partner_complement_score(
     my_needs: List[str],
     my_surplus: List[str],
     league_needs: "roster_value_model.LeagueNeeds | None",
+    start_rates: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> int:
     """Cheap partner order for reduced Dashboard search — not a second scorer."""
 
     partner_needs, partner_surplus = _model_room_sets(league_needs, partner_roster_id)
-    return len(set(my_needs) & set(partner_surplus)) * 2 + len(set(my_surplus) & set(partner_needs))
+    score = len(set(my_needs) & set(partner_surplus)) * 2 + len(set(my_surplus) & set(partner_needs))
+    # A partner who keeps benching a player at a position I need is a slightly
+    # more realistic partner: one point, once, never more.
+    try:
+        rare = (start_rates or {}).get(str(partner_roster_id)) or {}
+        if any(str(e.get("position")) in set(my_needs) for e in rare.values()):
+            score += 1
+    except Exception:
+        pass
+    return score
+
+
+def _start_rates_for(league_id: Any, df_players: pd.DataFrame) -> Mapping[str, Mapping[str, Mapping[str, Any]]]:
+    """Rarely-started map for the league; empty on any failure (silent by design)."""
+
+    try:
+        return manager_start_rate.league_rates(str(league_id or ""), df_players)
+    except Exception:
+        return {}
+
+
+def _attach_start_rates(
+    shape: Dict[str, Any],
+    start_rates: Mapping[str, Mapping[str, Mapping[str, Any]]] | None,
+    roster_id: Any,
+    team_name: Any = "",
+) -> None:
+    try:
+        rare = (start_rates or {}).get(str(_safe_int(roster_id)))
+        if rare:
+            shape["manager_start_rates"] = {str(k): dict(v) for k, v in rare.items()}
+            shape["manager_team_name"] = str(team_name or "")
+    except Exception:
+        pass
 
 
 def build_trade_ideas(
@@ -5523,9 +5590,12 @@ def _build_trade_ideas_impl(
         if not _partner_is_managed(partner_row):
             continue
         partner_rows.append(partner_row)
+    start_rates = _start_rates_for(league_id, df_players)
     if dashboard_budget:
         partner_rows.sort(
-            key=lambda row: _partner_complement_score(_safe_int(row["roster_id"]), my_needs, my_surplus, league_needs),
+            key=lambda row: _partner_complement_score(
+                _safe_int(row["roster_id"]), my_needs, my_surplus, league_needs, start_rates
+            ),
             reverse=True,
         )
         partner_rows = partner_rows[:partner_cap]
@@ -5558,6 +5628,7 @@ def _build_trade_ideas_impl(
             league_needs=league_needs,
         )
         _attach_partner_context(partner_shape, partner_contexts, partner_roster_id)
+        _attach_start_rates(partner_shape, start_rates, partner_roster_id, partner_name)
         partner_mode = str(partner_shape.get("mode") or partner_mode)
         partner_profile = partner_row.to_dict() if hasattr(partner_row, "to_dict") else {}
 
@@ -7849,6 +7920,7 @@ def _build_my_player_fallback_ideas(
     team_frames: Dict[int, pd.DataFrame] | None = None,
     league_needs: "roster_value_model.LeagueNeeds | None" = None,
     partner_contexts: Mapping[int, Mapping[str, Any]] | None = None,
+    start_rates: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None,
 ) -> tuple[List[Dict[str, Any]], Dict[str, int]]:
     partner_contexts = partner_contexts or {}
     diagnostics = _empty_player_search_funnel()
@@ -8173,6 +8245,7 @@ def _build_my_player_fallback_ideas(
             league_needs=league_needs,
         )
         _attach_partner_context(partner_shape, partner_contexts, partner_roster_id)
+        _attach_start_rates(partner_shape, start_rates, partner_roster_id, partner_name)
         _add_stage_ms(diagnostics, "stage_ms_team_shape", shape_started)
         partner_mode = str(partner_shape.get("mode") or partner_row.get("mode") or "")
         partner_profile = partner_row.to_dict() if hasattr(partner_row, "to_dict") else {}
@@ -8720,6 +8793,7 @@ def build_player_trade_hub_ideas(
                 team_frames=team_frames,
                 league_needs=league_needs,
                 partner_contexts=partner_contexts,
+                start_rates=_start_rates_for(league_id, df_players),
             )
             combined_diag = dict(diagnostics)
             _universe_keys = {
@@ -8852,6 +8926,9 @@ def build_player_trade_hub_ideas(
     )
     # The main target-player search also reads the partner's shared team
     # profile (age, picks, habits) behind its own flag; off = shape unchanged.
+    _attach_start_rates(
+        partner_shape, _start_rates_for(league_id, df_players), target_roster_id, partner_name
+    )
     if partner_context.surface_enabled(partner_context.SEARCH_ENV_KEY):
         _attach_partner_context(partner_shape, partner_contexts, target_roster_id)
     partner_mode = str(partner_shape.get("mode") or "")
