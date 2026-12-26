@@ -79,7 +79,7 @@ const styles = StyleSheet.create({
   avatarText: { fontSize: FS.caption, fontWeight: '800' },
   name: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
   meta: { fontSize: FS.caption, color: colors.textSecondary },
-  tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+  tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
   tagText: { fontSize: FS.caption, fontWeight: '800' },
   points: { fontSize: FS.titleSm, fontWeight: '900', color: colors.textPrimary },
   lesson: { padding: spacing.md, gap: spacing.xs, marginTop: spacing.sm },

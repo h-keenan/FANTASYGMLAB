@@ -154,7 +154,7 @@ function createStyles(colors: ThemeColors) {
     average: { fontSize: FS.bodySm, color: colors.textSecondary },
     row: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
     tags: { flexDirection: 'row', gap: spacing.sm },
-    tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+    tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     tagText: { fontSize: FS.caption, fontWeight: '700' },
     lessonTitle: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     lesson: { fontSize: FS.body, color: colors.textPrimary },
