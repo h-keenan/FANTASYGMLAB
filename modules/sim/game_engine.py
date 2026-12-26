@@ -735,7 +735,7 @@ def run_week(em: Emitter, snap: GameSnapshot, state: GameState, seed: int) -> di
         if S.reserves:
             ai_manage_reserves(em, ev, tid)
         em.emit(W, tid, "lineup_set", team=tid, slots=ai_lineup(ev, tid, W, seed), auto=True)
-    if S.watch_v and auto_manage_on(snap, state) and state.lineups[user]:  # the week's trades and adds are in: set the best lineup now
+    if S.watch_v and auto_manage_on(snap, state) and state.lineups[user] and state.manual_lineup_week != W:  # the week's trades and adds are in: set the best lineup now
         slots, _ = ev.best_lineup(state.rosters[user], W)
         em.emit(W, "engine", "lineup_set", team=user, slots=slots, auto=True)
     auto_filled = fill_empty_slots(em, ev, user, W)
