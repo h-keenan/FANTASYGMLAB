@@ -32,6 +32,14 @@ describe("LineupCheckView", () => {
     expect(screen.getByRole("button", { name: /About what this can and can't tell you/i })).toBeTruthy();
   });
 
+  it("shows starter names as J. Surname with no truncation", () => {
+    const starters = [{ player_id: "7", name: "Saquon Barkley", position: "RB", team: "PHI", slot: "RB", points: 10, availability: null, injury_label: "", locked: false }];
+    render(<LineupCheckView data={{ ...base, teams: [team({ starters })] }} />);
+    fireEvent.click(screen.getByTestId("lineup-team-1-toggle"));
+    const name = screen.getByText("S. Barkley");
+    expect(name.className).not.toMatch(/truncate/);
+  });
+
   it("explains an empty state when there are no projections or no week", () => {
     render(<LineupCheckView data={{ ...base, reason: "no_current_week", teams: [] }} />);
     expect(screen.getByText(/no live week yet/i)).toBeTruthy();

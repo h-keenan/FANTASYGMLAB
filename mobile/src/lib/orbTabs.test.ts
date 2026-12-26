@@ -77,7 +77,8 @@ test('Pro and needsLeague follow the page unless the tab overrides', () => {
   const find = (q: string, label: string) => searchOrbDestinations(pages, q).find((h) => h.label === label)!;
   assert.equal(find('live room', 'Draft > Live room').pro, true);
   assert.equal(find('live room', 'Draft > Live room').needsLeague, true);
-  assert.equal(find('scouting', 'Players > Prospects').pro, true);
+  assert.equal(find('scouting', 'Players > Prospects').pro, false);
+  assert.equal(find('picks', 'Draft > Picks').pro, true);
   assert.equal(find('finder', 'Trade Hub > Finder').pro, true);
   assert.equal(find('analyzer', 'Trade Hub > Grade a trade').pro, false);
   assert.equal(find('playoff odds', 'League Rankings > Playoff Odds').pro, true);

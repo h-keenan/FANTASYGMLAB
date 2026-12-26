@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 
 import AppText from './AppText';
+import { shortPlayerName } from '../lib/playerNameDisplay';
 import EmptyState from './EmptyState';
 import { ExpandRow, ExpandRowGroup } from './ExpandRow';
 import IconRow from './IconRow';
@@ -91,9 +92,9 @@ function TeamRow({ team, leagueId, leagueName, styles }: { team: LineupCheckTeam
           {team.starters.map((s, i) => (
             <View key={`${s.player_id}-${i}`} style={styles.starter}>
               <PlayerAvatarSlot player={{ id: s.player_id, name: s.name ?? 'Unknown player', position: s.position, team: s.team }} tier="row" />
-              <AppText style={styles.starterName} numberOfLines={1}>
+              <AppText style={styles.starterName}>
                 <AppText style={styles.muted}>{s.slot ? `${s.slot} ` : ''}</AppText>
-                {s.name ?? 'Unknown player'}
+                {shortPlayerName(s.name ?? 'Unknown player')}
               </AppText>
               {s.availability ? <ToneBadge label={s.availability === 'bye' ? 'Bye' : s.availability === 'ir' ? 'IR' : 'Out'} color={toneColor(s.availability === 'bye' ? 'information' : 'warning')} /> : null}
               {s.locked ? <ToneBadge label="Locked" color={toneColor('muted')} /> : null}

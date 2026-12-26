@@ -1,5 +1,6 @@
 "use client";
 
+import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { AdpCredit, AdpInline } from "@/components/AdpInline";
 import { CompactModule } from "@/components/ui/CompactModule";
 import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from "@/lib/adpPresentation";
@@ -35,8 +36,8 @@ export function RookieAdpBoard({ board }: { board: RookieAdpBoardData | undefine
         {board.rows.map((row) => (
           <div key={row.player_id} className="py-2 flex flex-col gap-0.5" style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}>
             <div className="flex items-center justify-between gap-3 text-sm">
-              <span className="font-bold truncate">
-                #{row.our_rank} {row.name}
+              <span className="font-bold min-w-0">
+                #{row.our_rank} {shortPlayerName(row.name)}
                 <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>{` ${row.position} · ${row.team || "FA"}`}</span>
               </span>
               <span className="text-xs shrink-0" style={{ color: "var(--color-text-secondary)" }}>

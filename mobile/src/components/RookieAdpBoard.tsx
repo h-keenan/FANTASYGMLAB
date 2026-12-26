@@ -8,6 +8,7 @@ import CompactModule from './CompactModule';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { deltaText, ROOKIE_BOARD_NO_ADP_NOTE, ROOKIE_BOARD_TITLE, rookieBoardSummaryParts } from '../lib/adpPresentation';
 import type { RookieAdpBoard as RookieAdpBoardData } from '../lib/api';
+import { shortPlayerName } from '../lib/playerNameDisplay';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 const VERDICT_LABEL: Record<string, string> = { value: 'Value', aligned: 'Aligned', reach: 'Reach' };
@@ -25,7 +26,7 @@ export default function RookieAdpBoard({ board }: { board: RookieAdpBoardData | 
         {board.rows.map((row, index) => (
           <View key={row.player_id} style={[styles.row, index < board.rows.length - 1 && styles.divider]}>
             <AppText style={styles.name}>
-              #{row.our_rank} {row.name} · {row.position} {row.team || 'FA'}
+              #{row.our_rank} {shortPlayerName(row.name)} · {row.position} {row.team || 'FA'}
             </AppText>
             {row.adp != null ? (
               <>

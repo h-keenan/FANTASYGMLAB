@@ -51,6 +51,13 @@ describe("feature catalog (What FantasyDesk can do)", () => {
     expect(matched).toBeGreaterThan(10);
   });
 
+  it("does not tag free-by-design surfaces Pro (College Scouting list and Draft Center Prospects tab are free)", () => {
+    const byId = new Map(FEATURE_ITEMS.map((i) => [i.id, i]));
+    expect(byId.get("college-scouting")?.pro).toBeFalsy();
+    expect(byId.get("draft-center")?.pro).toBeFalsy();
+    expect(byId.get("draft-center")?.extra).toMatch(/^Pro adds/);
+  });
+
   it("matches the mobile catalog (ids, order, names, Pro flags)", () => {
     const src = readFileSync(MOBILE_CATALOG, "utf8");
     const mobileIds = [...src.matchAll(/\{ id: '([a-z-]+)', group: /g)].map((m) => m[1]);

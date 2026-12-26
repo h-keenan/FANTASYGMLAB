@@ -54,3 +54,10 @@ test('league items need a league; others open with no params', () => {
   const waivers = FEATURE_ITEMS.find((i) => i.id === 'waivers')!;
   assert.deepEqual(featureTarget(waivers, league), { name: 'Waivers', params: league });
 });
+
+test('College Scouting and Draft Center are not tagged Pro (free list and Prospects tab); Draft Center says what Pro adds', () => {
+  const byId = new Map(FEATURE_ITEMS.map((i) => [i.id, i]));
+  assert.ok(!byId.get('college-scouting')?.pro);
+  assert.ok(!byId.get('draft-center')?.pro);
+  assert.match(byId.get('draft-center')?.extra ?? '', /^Pro adds/);
+});
