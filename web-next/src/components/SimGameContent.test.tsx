@@ -605,8 +605,9 @@ describe("SimGameContent", () => {
     expect(await within(await screen.findByTestId("draft-clock-module")).findByTestId("compact-summary")).toHaveTextContent(/R1 P3 · You're up/);
     expect(screen.getByTestId("draft-overview")).toBeInTheDocument();
     expect(screen.getByTestId("mini-board")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Players", "Roster", "Picks"]));
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(expect.arrayContaining(["Clock", "Best", "Queue", "Recap"]));
     expect(screen.queryByRole("tab", { name: "Board" })).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Best" }));
     expect(screen.getByTestId("draft-filters")).toBeInTheDocument();
     expect(screen.queryByText(/trade value/i)).toBeNull();
     const draftButton = await screen.findByRole("button", { name: "Draft Rory Runner" });
@@ -618,6 +619,31 @@ describe("SimGameContent", () => {
     expect(mocked.simDraftPick).toHaveBeenCalledWith("g1", "10", 3);
     fireEvent.click(screen.getByRole("button", { name: "Start the season" }));
     expect(await screen.findByTestId("game-heading")).toHaveTextContent("Week 1 of 14");
+  });
+
+  it("shows one live draft board at desktop widths and the Clock, Best, Queue, Recap tabs on phones", async () => {
+    const drafting = game({ status: "drafting", week: 0, phase: "draft", this_week: null, pending: null, you: { team_id: "3", name: "My Team", wins: 0, losses: 0, ties: 0, pf: 0, pa: 0, rank: null, seed: null } });
+    const star = player("10", "RB", "Rory Runner");
+    const draftState = {
+      status: "in_progress" as const, pick_no: 3, round: 1, total_picks: 168, on_the_clock: { team_id: "3", name: "My Team", is_you: true },
+      your_pick_numbers: [3], picks_until_you: 0, queue: [], your_roster: [], picks: [], teams: [{ team_id: "3", name: "My Team", is_you: true }],
+    };
+    mocked.listSimGames.mockResolvedValue({ ok: true, reason: "", games: [lite(drafting)] });
+    mocked.getSimGame.mockResolvedValue({ ok: true, reason: "", game: drafting });
+    mocked.getSimDraft.mockResolvedValue({ ok: true, reason: "", draft: draftState, available: { items: [], total: 0, page: 1, page_size: 1 }, hint: { player: star, why: "Best available for your need: RB" } });
+    mocked.getSimGamePlayers.mockResolvedValue({ ok: true, reason: "", items: [star], total: 1, page: 1, page_size: 40 });
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("1100px"), media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false })) as typeof window.matchMedia;
+    try {
+      render(<SimGameContent />);
+      await openFirstGame();
+      expect(await screen.findByTestId("draft-desktop-board")).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Best available" })).toBeInTheDocument();
+      expect(screen.getByRole("region", { name: "Your queue" })).toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: "Recap" })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 
   describe("auto draft", () => {
