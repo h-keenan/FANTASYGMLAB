@@ -73,7 +73,7 @@ test('alsoToday: waiver add (bid chip), trade (value chip) and news, in model or
   assert.equal(trade.chip?.value, 450);
   assert.equal(trade.players.length, 2);
   assert.equal(news.title, 'Reyes ruled OUT for Sunday');
-  assert.equal(news.sub, '2h ago · 1 new');
+  assert.equal(news.sub, 'Injury · 2h ago · 1 new');
   assert.equal(news.chip, null);
 });
 
