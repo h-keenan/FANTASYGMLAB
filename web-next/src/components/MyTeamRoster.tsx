@@ -112,6 +112,7 @@ export function RosterSection({
           photo={{ playerId: isDefense ? null : player.player_id, name: player.name || "Player", position: player.position, team: player.team, tier: player.tier }}
           trailingValue={row.trailingValue}
           trailingLabel={row.trailingLabel}
+          trailingNote={row.trailingNote}
           trailingTag={row.trailingTag ?? undefined}
           trailingChip={row.trailingInjury ? <InjuryChip chip={row.trailingInjury} testId="roster-injury-chip" /> : undefined}
           onPress={isDefense ? undefined : () => onOpen(player)}

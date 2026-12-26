@@ -107,3 +107,11 @@ test('an offseason-framed need leads with "Offseason target" and the server reas
   assert.equal(isOffseasonNeed({ framing: 'current' }), false);
   assert.equal(isOffseasonNeed(null), false);
 });
+
+test('roster rows carry a quiet "last wk" note only when last week points are real', () => {
+  const base = { player_id: '1', name: 'Jalen Hurts', position: 'QB', team: 'PHI', overall_rating: 94.2 };
+  assert.equal(rosterRowView({ ...base, last_week_points: 21.44 }).trailingNote, '21.4 last wk');
+  assert.equal(rosterRowView({ ...base, last_week_points: 0 }).trailingNote, '0.0 last wk');
+  assert.equal(rosterRowView({ ...base, last_week_points: null }).trailingNote, null);
+  assert.equal(rosterRowView(base).trailingNote, null);
+});

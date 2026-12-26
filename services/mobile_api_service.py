@@ -16156,6 +16156,23 @@ def _lineup_ppg(value: Any) -> float | None:
     return round(number, 1) if number == number and 0 < number < float("inf") else None
 
 
+def _last_week_points(weekly_stats: dict[str, Any] | None, player_id: str, week: int | None) -> float | None:
+    """PPR fantasy points the player scored in the last completed week (``week - 1``), from the weekly rows the request
+    already loaded. None when there is no such week, he did not play it (bye, inactive, rookie not yet active) or the
+    row carries no points: never a guess."""
+
+    if not week or int(week) < 2:
+        return None
+    record = (weekly_stats or {}).get(str(player_id))
+    rows = record.get("weekly") if isinstance(record, dict) else None
+    for row in rows or []:
+        if not isinstance(row, dict) or int(row.get("week") or 0) != int(week) - 1:
+            continue
+        points = sleeper.week_row_fantasy_points_ppr(row)
+        return round(float(points), 1) if points is not None and points == points and abs(points) != float("inf") else None
+    return None
+
+
 def _project_lineup_row(
     row: pd.Series, score_field: str, *, reserve_ids: set[str], taxi_ids: set[str]
 ) -> dict[str, Any]:
@@ -16571,6 +16588,10 @@ def _suggested_lineup_split(
     if projection_context is not None:
         for player in players:
             player["projection"] = projections_by_id.get(str(player.get("player_id") or ""))
+            # Additive: last completed week's PPR points (null on bye / not played / week 1), for the roster row's quiet line.
+            player["last_week_points"] = _last_week_points(
+                projection_context.weekly_stats, str(player.get("player_id") or ""), projection_context.week
+            )
     starters = [p for p in players if p["suggested_starter"]]
     starters.sort(
         key=lambda p: _LINEUP_SLOT_ORDER.index(p["slot"]) if p["slot"] in _LINEUP_SLOT_ORDER else len(_LINEUP_SLOT_ORDER)

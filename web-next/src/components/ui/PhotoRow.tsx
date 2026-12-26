@@ -29,6 +29,7 @@ export function PhotoRow({
   leading,
   trailingValue,
   trailingLabel,
+  trailingNote,
   trailingMoney,
   trailingTag,
   trailingChip,
@@ -47,6 +48,8 @@ export function PhotoRow({
   leading?: ReactNode;
   trailingValue?: string | null;
   trailingLabel?: string | null;
+  /** A quiet muted line under the label ("21.4 last wk"). */
+  trailingNote?: string | null;
   /** Money is the only thing drawn green. Anything else is a plain white tabular number. */
   trailingMoney?: boolean;
   trailingTag?: { label: string; tone?: TagTone };
@@ -95,6 +98,7 @@ export function PhotoRow({
         <span className="flex shrink-0 flex-col items-end">
           <span className="text-title font-bold tabular-nums" style={{ color: trailingMoney ? "var(--color-success)" : "var(--color-text-primary)" }}>{trailingValue}</span>
           {trailingLabel ? <span className="text-label" style={{ color: "var(--color-text-secondary)" }}>{trailingLabel}</span> : null}
+          {trailingNote ? <span className="text-label tabular-nums" style={{ color: "var(--color-text-muted)" }} data-testid="row-trailing-note">{trailingNote}</span> : null}
         </span>
       ) : trailingChip ? (
         <span className="flex shrink-0 items-center">{trailingChip}</span>

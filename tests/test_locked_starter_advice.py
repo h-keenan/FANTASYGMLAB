@@ -191,3 +191,22 @@ def test_questionable_starter_is_not_a_hole_and_locked_doubtful_is_not_actionabl
     assert lineup_lock.is_actionable_issue(q) is False
     d = {"status": "Active", "injury_status": "Doubtful", "ruled_out": False, "game_started": True}
     assert lineup_lock.is_actionable_issue(d) is False
+
+
+def test_last_week_points_come_from_the_prior_weekly_row_and_hide_when_unknown():
+    from services import mobile_api_service as svc
+
+    stats = {
+        "a": {"weekly": [{"week": 4, "games_played": 1, "fantasy_points_ppr": 21.44}, {"week": 5, "games_played": 1, "fantasy_points_ppr": 3.0}]},
+        "bye": {"weekly": [{"week": 3, "games_played": 1, "fantasy_points_ppr": 9.0}]},
+        "zero": {"weekly": [{"week": 4, "games_played": 1}]},
+        "inactive": {"weekly": [{"week": 4}]},
+    }
+    assert svc._last_week_points(stats, "a", 5) == 21.4
+    assert svc._last_week_points(stats, "bye", 5) is None
+    assert svc._last_week_points(stats, "zero", 5) == 0.0
+    assert svc._last_week_points(stats, "inactive", 5) is None
+    assert svc._last_week_points(stats, "missing", 5) is None
+    assert svc._last_week_points(stats, "a", 1) is None
+    assert svc._last_week_points(stats, "a", 0) is None
+    assert svc._last_week_points(None, "a", 5) is None

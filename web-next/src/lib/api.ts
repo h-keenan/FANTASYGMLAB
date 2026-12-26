@@ -835,6 +835,8 @@ export interface LineupPlayer {
   /** League-wide rank at his position (canonical, value based); null/absent when the pool has no rank for him. */
   /** Season points per game from the same player pool; absent/null with no games played. */
   ppg?: number | null;
+  /** PPR points in the last completed week; null/absent on bye, not played, or week 1. */
+  last_week_points?: number | null;
   position_rank?: number | null;
   overall_rating: number | null;
   /** In-season weekly lineup gate: "Bye" / "Out" / "IR" / "PUP" /
