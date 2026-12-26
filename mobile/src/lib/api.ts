@@ -2460,6 +2460,51 @@ export interface RoundupSwap {
   benched_projection: RoundupProjection | null;
 }
 
+export interface RoundupBenchPlayer {
+  player_id: string;
+  /** "J. Surname". */
+  name: string;
+  position: string;
+  team: string;
+  points: number;
+}
+
+/** Card 1: a bench player in the top third of his position in your league that week. */
+export interface RoundupDecentBenchItem extends RoundupBenchPlayer {
+  rank: number;
+  of: number;
+  /** "Top 2 of 12 quarterbacks" / "5th among receivers". */
+  rank_phrase: string;
+}
+
+/** Card 2: a bench player who outscored a starter he could have replaced. */
+export interface RoundupBeatStarterItem extends RoundupBenchPlayer {
+  margin: number;
+  beat: RoundupBenchPlayer & { slot: string; slot_label: string };
+}
+
+export interface RoundupBenchHighlights {
+  decent: RoundupDecentBenchItem[];
+  beat_starter: RoundupBeatStarterItem[];
+}
+
+/** Only present on a lost matchup where lost_by < left_on_bench. */
+export interface RoundupBenchCallout {
+  week: number;
+  lost_by: number;
+  left_on_bench: number;
+  your_score: number;
+  opponent_score: number;
+  /** Benched players whose swaps would have overturned the loss (may be empty). */
+  flip_players: { player_id: string; name: string; position: string; points: number }[];
+}
+
+export interface RoundupPositionDistribution {
+  count: number;
+  median: number;
+  top_third_cutoff: number | null;
+}
+
 export interface RoundupLineupSlot {
   slot: string;
   actual: RoundupPlayer;
@@ -2479,6 +2524,10 @@ export interface WeeklyRoundup {
   swaps_total?: number;
   unattributed_points: number;
   takeaway: string;
+  /** Absent on older backends; the bench cards hide when missing or empty. */
+  bench_highlights?: RoundupBenchHighlights;
+  bench_callout?: RoundupBenchCallout | null;
+  position_week_distribution?: Record<string, RoundupPositionDistribution>;
 }
 
 export interface RoundupSeasonWeek {

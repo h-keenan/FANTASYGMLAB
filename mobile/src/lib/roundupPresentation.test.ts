@@ -6,7 +6,13 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  BENCH_CARD_COPY,
   PREDICTABILITY_LABEL,
+  beatMarginLabel,
+  beatStarterNote,
+  benchCardItems,
+  calloutDetail,
+  calloutNumbers,
   formatPoints,
   predictabilityToken,
   regretBarPercent,
@@ -53,4 +59,35 @@ test('web twin has the same copy and tag labels', () => {
     assert.ok(web.includes(title.replace(/'/g, "\\'")) || web.includes(title), title);
     assert.ok(web.includes(subtitle), subtitle);
   }
+});
+
+test('tags are never red', () => {
+  for (const tag of ['foreseeable', 'coin_flip', 'unforeseeable'] as const) assert.notEqual(predictabilityToken(tag), 'danger');
+});
+
+test('bench cards hide when empty and cap at three', () => {
+  assert.deepEqual(benchCardItems(undefined), []);
+  assert.deepEqual(benchCardItems(null), []);
+  assert.deepEqual(benchCardItems([]), []);
+  assert.deepEqual(benchCardItems([1, 2, 3, 4, 5]), [1, 2, 3]);
+});
+
+test('beat-a-starter lines and callout sentence', () => {
+  const item = { name: 'D. Kessler', points: 17.3, margin: 8.24, beat: { name: 'T. Brandt', points: 9.1, slot_label: 'Flex' } };
+  assert.equal(beatStarterNote(item), 'Started T. Brandt at Flex, scored 9.1');
+  assert.equal(beatMarginLabel(item), '+8.2 over starter');
+  const base = { week: 9, lost_by: 3.2, left_on_bench: 13.2, your_score: 118.4, opponent_score: 121.6 };
+  assert.deepEqual(calloutNumbers({ ...base, flip_players: [] }), { lostBy: '3.2', left: '13.2' });
+  assert.equal(
+    calloutDetail({ ...base, flip_players: [{ name: 'J. Marlowe' }, { name: 'D. Kessler' }] }),
+    'Starting J. Marlowe and D. Kessler instead of two of your starters would have flipped Week 9 into a win. Final: 118.4 to 121.6.',
+  );
+  assert.match(calloutDetail({ ...base, flip_players: [{ name: 'J. Marlowe' }] }), /instead of one of your starters/);
+  assert.equal(calloutDetail({ ...base, flip_players: [] }), 'Your best possible lineup would have flipped Week 9 into a win. Final: 118.4 to 121.6.');
+});
+
+test('copy has no em dashes or all caps words', () => {
+  const text = JSON.stringify(BENCH_CARD_COPY);
+  assert.ok(!text.includes('\u2014'));
+  assert.ok(!/\b[A-Z]{4,}\b/.test(text));
 });

@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import math
 from typing import Any, Iterable, Mapping, Sequence
-from modules.coerce import float_finite_or_default
+from modules.coerce import float_finite_or_default, float_finite_or_none
+from modules.player_names import short_player_name
 
 FORESEEABLE = "foreseeable"
 COIN_FLIP = "coin_flip"
@@ -175,6 +176,252 @@ def optimal_lineup(
             pid = None
         out.append((slot, pid))
     return out
+
+
+# --- bench cards -------------------------------------------------------------
+
+# Card 1 judges a bench player against everyone rostered at his position in this
+# league that week. A position needs a real sample before "top third" means
+# anything; below it the position is skipped (never pooled across positions).
+MIN_POSITION_SAMPLE = 6
+MAX_BENCH_CARD_ITEMS = 3
+
+_POSITION_NOUN = {
+    "QB": "quarterbacks",
+    "RB": "running backs",
+    "WR": "receivers",
+    "TE": "tight ends",
+    "K": "kickers",
+    "DEF": "defenses",
+    "DL": "defensive linemen",
+    "LB": "linebackers",
+    "DB": "defensive backs",
+}
+_SLOT_LABEL = {
+    "FLEX": "Flex",
+    "SUPER_FLEX": "Superflex",
+    "REC_FLEX": "Rec flex",
+    "WRRB_FLEX": "W/R flex",
+    "WR/RB": "W/R flex",
+    "IDP_FLEX": "IDP flex",
+}
+
+
+def position_week_distribution(
+    matchup_rows: Iterable[Mapping[str, Any]],
+    meta: Mapping[str, Mapping[str, Any]],
+) -> dict[str, list[float]]:
+    """``{position: [points, best first]}`` for every rostered player in the league
+    that week, in the league's own scoring (Sleeper ``players_points``). Players
+    with no points (did not play) and players with an unknown position are left
+    out, so the counts read as "how many scored"."""
+
+    out: dict[str, list[float]] = {}
+    for row in matchup_rows or []:
+        pp = row.get("players_points") if isinstance(row, Mapping) else None
+        if not isinstance(pp, Mapping):
+            continue
+        for pid, raw in pp.items():
+            pos = normalize_position((meta.get(str(pid)) or {}).get("position"))
+            pts = float_finite_or_default(raw)
+            if pos and pts > 0:
+                out.setdefault(pos, []).append(pts)
+    return {pos: sorted(vals, reverse=True) for pos, vals in out.items()}
+
+
+def distribution_summary(distribution: Mapping[str, Sequence[float]]) -> dict[str, dict[str, Any]]:
+    """Payload view of the distribution: sample size, median and the points a
+    player needs to be in the top third (``None`` when the sample is too small)."""
+
+    out: dict[str, dict[str, Any]] = {}
+    for pos, vals in distribution.items():
+        n = len(vals)
+        if not n:
+            continue
+        ordered = sorted(vals, reverse=True)
+        median = (ordered[(n - 1) // 2] + ordered[n // 2]) / 2
+        cut = n // 3
+        out[pos] = {
+            "count": n,
+            "median": round(median, 1),
+            "top_third_cutoff": round(ordered[cut - 1], 1) if n >= MIN_POSITION_SAMPLE and cut >= 1 else None,
+        }
+    return out
+
+
+def _ordinal(n: int) -> str:
+    if 10 <= n % 100 <= 20:
+        return f"{n}th"
+    suffix = {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    return f"{n}{suffix}"
+
+
+def position_rank_phrase(rank: int, count: int, position: str) -> str:
+    noun = _POSITION_NOUN.get(position, position)
+    if rank == 1:
+        return f"Best of {count} {noun}"
+    if rank <= 3:
+        return f"Top {rank} of {count} {noun}"
+    return f"{_ordinal(rank)} among {noun}"
+
+
+def _slot_labels(slots: Sequence[str]) -> list[str]:
+    """Reader label per starting slot: "Flex", and "RB1"/"RB2" when a slot repeats."""
+
+    totals = {slot: slots.count(slot) for slot in set(slots)}
+    seen: dict[str, int] = {}
+    out: list[str] = []
+    for slot in slots:
+        seen[slot] = seen.get(slot, 0) + 1
+        base = _SLOT_LABEL.get(slot, slot)
+        out.append(f"{base}{seen[slot]}" if totals[slot] > 1 and slot not in _SLOT_LABEL else base)
+    return out
+
+
+def _bench_player(pid: str, meta: Mapping[str, Mapping[str, Any]], points: Mapping[str, float]) -> dict[str, Any]:
+    info = meta.get(pid) or {}
+    return {
+        "player_id": pid,
+        "name": short_player_name(_text(info.get("name")) or pid),
+        "position": normalize_position(info.get("position")),
+        "team": _text(info.get("team")),
+        "points": round(points.get(pid, 0.0), 1),
+    }
+
+
+def bench_highlights(
+    *,
+    slots: Sequence[str],
+    starters: Sequence[Any],
+    players_points: Mapping[str, Any],
+    meta: Mapping[str, Mapping[str, Any]],
+    distribution: Mapping[str, Sequence[float]],
+    excluded_ids: Iterable[str] = (),
+) -> dict[str, list[dict[str, Any]]]:
+    """The two bench cards for the user's team.
+
+    ``decent``: bench players (IR/taxi excluded) in the top third of their
+    position among everyone rostered in the league that week (rank <= n // 3,
+    positions with fewer than MIN_POSITION_SAMPLE scorers skipped, 0.0 never),
+    best points first, at most 3.
+    ``beat_starter``: a bench player who outscored, by at least
+    MIN_SWAP_GAIN_PTS, one of the user's starters in a slot he was eligible for
+    (the same slot rules as the hindsight lineup); each bench player is paired
+    with the starter he beat by the most; biggest margin first, at most 3.
+    A player shown in ``beat_starter`` is dropped from ``decent``. An empty list
+    means the client hides that card.
+    """
+
+    points = {str(pid): float_finite_or_default(pts) for pid, pts in players_points.items()}
+    slot_list = list(slots)
+    labels = _slot_labels(slot_list)
+    started = [(_text(pid) if _text(pid) not in {"", "0"} else None) for pid in list(starters)[: len(slot_list)]]
+    started += [None] * (len(slot_list) - len(started))
+    started_ids = {pid for pid in started if pid}
+    excluded = {str(x) for x in excluded_ids}
+    bench = [
+        pid
+        for pid, pts in points.items()
+        if pid not in started_ids
+        and pid not in excluded
+        and pts > 0
+        and normalize_position((meta.get(pid) or {}).get("position"))
+    ]
+
+    beat: list[dict[str, Any]] = []
+    for pid in bench:
+        pos = normalize_position(meta[pid].get("position"))
+        best: tuple[float, int] | None = None
+        for i, sid in enumerate(started):
+            if not sid or not slot_accepts(slot_list[i], pos):
+                continue
+            margin = points[pid] - points.get(sid, 0.0)
+            if margin >= MIN_SWAP_GAIN_PTS and (best is None or margin > best[0]):
+                best = (margin, i)
+        if best is not None:
+            margin, i = best
+            sid = started[i] or ""
+            beat.append(
+                {
+                    **_bench_player(pid, meta, points),
+                    "margin": round(margin, 1),
+                    "beat": {**_bench_player(sid, meta, points), "slot": slot_list[i], "slot_label": labels[i]},
+                }
+            )
+    beat.sort(key=lambda item: (-item["margin"], -item["points"], item["player_id"]))
+    beat = beat[:MAX_BENCH_CARD_ITEMS]
+    beat_ids = {item["player_id"] for item in beat}
+
+    decent: list[dict[str, Any]] = []
+    for pid in sorted(bench, key=lambda p: (-points[p], p)):
+        if pid in beat_ids:
+            continue
+        pos = normalize_position(meta[pid].get("position"))
+        field = list(distribution.get(pos) or [])
+        n = len(field)
+        if n < MIN_POSITION_SAMPLE:
+            continue
+        rank = 1 + sum(1 for v in field if v > points[pid] + 1e-9)
+        if rank > n // 3:
+            continue
+        decent.append({**_bench_player(pid, meta, points), "rank": rank, "of": n, "rank_phrase": position_rank_phrase(rank, n, pos)})
+        if len(decent) >= MAX_BENCH_CARD_ITEMS:
+            break
+    return {"decent": decent, "beat_starter": beat}
+
+
+def bench_callout(
+    *,
+    my_points: Any,
+    opponent_points: Any,
+    left_on_bench: float,
+    week: int,
+    swaps: Sequence[Mapping[str, Any]],
+) -> dict[str, Any] | None:
+    """Only for a lost matchup where ``0 < lost_by < left_on_bench``: the bench
+    held more than the margin. ``flip_players`` are the benched players of the
+    fewest biggest swaps whose gains would have overturned the loss."""
+
+    if my_points is None or opponent_points is None:
+        return None
+    mine, theirs = float_finite_or_none(my_points), float_finite_or_none(opponent_points)
+    if mine is None or theirs is None:
+        return None
+    lost_by = round(theirs - mine, 1)
+    left = round(float_finite_or_default(left_on_bench), 1)
+    if not (0 < lost_by < left):
+        return None
+    flip: list[dict[str, Any]] = []
+    total = 0.0
+    for swap in sorted(swaps, key=lambda s: -float_finite_or_default(s.get("gain"))):
+        flip.append(
+            {
+                "player_id": swap["benched"]["player_id"],
+                "name": short_player_name(swap["benched"]["name"]),
+                "position": swap["benched"]["position"],
+                "points": swap["benched"]["points"],
+            }
+        )
+        total += float_finite_or_default(swap.get("gain"))
+        if total > lost_by:
+            break
+    else:
+        flip = []
+    return {
+        "week": int(week),
+        "lost_by": lost_by,
+        "left_on_bench": left,
+        "your_score": round(mine, 1),
+        "opponent_score": round(theirs, 1),
+        "flip_players": flip[:3],
+    }
+
+
+def _opponent_row(rows: Sequence[Mapping[str, Any]], mine: Mapping[str, Any]) -> Mapping[str, Any] | None:
+    mid = mine.get("matchup_id")
+    if mid is None:
+        return None
+    return next((m for m in rows if m is not mine and m.get("matchup_id") == mid and str(m.get("roster_id")) != str(mine.get("roster_id"))), None)
 
 
 # --- projections -------------------------------------------------------------
@@ -517,7 +764,7 @@ def build_roundup(
             scoring=scoring,
             baseline_fn=baseline_fn,
         )
-        return build_week_roundup(
+        result = build_week_roundup(
             week=w,
             slots=slots,
             starters=mine["starters"],
@@ -526,6 +773,32 @@ def build_roundup(
             projections=projections,
             excluded_ids=excluded,
         )
+        # Additive bench-card fields. A failure here must never take down the roundup.
+        try:
+            rows = list(matchups_by_week.get(w) or [])
+            distribution = position_week_distribution(rows, meta)
+            opp = _opponent_row(rows, mine)
+            result["position_week_distribution"] = distribution_summary(distribution)
+            result["bench_highlights"] = bench_highlights(
+                slots=slots,
+                starters=mine["starters"],
+                players_points=pts,
+                meta=meta,
+                distribution=distribution,
+                excluded_ids=excluded,
+            )
+            result["bench_callout"] = bench_callout(
+                my_points=mine.get("points"),
+                opponent_points=opp.get("points") if opp else None,
+                left_on_bench=result["left_on_bench"],
+                week=w,
+                swaps=result["swaps"],
+            )
+        except Exception:  # noqa: BLE001 - degrade to "no cards"
+            result["position_week_distribution"] = {}
+            result["bench_highlights"] = {"decent": [], "beat_starter": []}
+            result["bench_callout"] = None
+        return result
 
     results = {w: r for w in sorted(matchups_by_week) if w <= week and (r := one_week(w)) is not None}
     return {
@@ -583,7 +856,9 @@ def build_for_league(
     if latest <= 0:
         return {"max_completed_week": 0, "week": 0, "roundup": None, "season": None, "method": METHOD_NOTE, "reason": "no_completed_week"}
     target = latest if week is None else max(1, min(int(week), latest))
+    # The user's roster for every week (season tally) plus EVERY roster in the target week (bench cards).
     ids = {str(pid) for rows in matchups.values() for m in rows if str(m.get("roster_id")) == str(roster.get("roster_id")) for pid in (m.get("players_points") or {})}
+    ids |= {str(pid) for m in matchups.get(target) or [] for pid in (m.get("players_points") or {})}
     meta = _meta_from_sleeper_players(sleeper.get_players() or {}, ids)
     try:
         season = int(league.get("season") or sleeper.default_player_stats_season())

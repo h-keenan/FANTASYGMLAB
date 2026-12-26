@@ -9,10 +9,10 @@ export const PREDICTABILITY_LABEL: Record<RoundupPredictability, string> = {
   unforeseeable: "Unforeseeable",
 };
 
-/** One fixed semantic color per tag, never reused for anything else here:
- * foreseeable = danger (a lesson), coin flip = warning, unforeseeable = information. */
+/** One fixed semantic color per tag, never reused for anything else here, and never red (no red verdicts):
+ * foreseeable = diagnostic, coin flip = warning, unforeseeable = information. */
 export function predictabilityColorVar(tag: RoundupPredictability): string {
-  if (tag === "foreseeable") return "var(--color-danger)";
+  if (tag === "foreseeable") return "var(--color-diagnostic)";
   if (tag === "coin_flip") return "var(--color-warning)";
   return "var(--color-information)";
 }
@@ -67,3 +67,66 @@ export function regretBarPercent(left: number, worst: number): number {
   if (!(worst > 0) || !(left > 0)) return 0;
   return Math.max(4, Math.min(100, Math.round((left / worst) * 100)));
 }
+
+// SHARED BEGIN roundup-bench-cards
+export interface BenchCardPlayerInput {
+  name: string;
+  points: number;
+}
+
+export interface BenchCardBeatInput extends BenchCardPlayerInput {
+  margin: number;
+  beat: BenchCardPlayerInput & { slot_label: string };
+}
+
+export interface BenchCalloutInput {
+  week: number;
+  lost_by: number;
+  left_on_bench: number;
+  your_score: number;
+  opponent_score: number;
+  flip_players: { name: string }[];
+}
+
+export const BENCH_CARD_COPY = {
+  decent: {
+    title: "Bench players with decent scores",
+    subtitle: "Judged against what each position scored in your league this week.",
+  },
+  beat: {
+    title: "Bench players who beat a starter",
+    subtitle: "Only players who could have taken that starting spot.",
+  },
+  calloutKicker: "Points left on the bench",
+};
+
+export const MAX_BENCH_CARD_ITEMS = 3;
+
+/** The items a bench card shows: nothing when the server sent none (older backends, quiet weeks), never more than three. */
+export function benchCardItems<T>(items: readonly T[] | null | undefined): T[] {
+  return Array.isArray(items) ? items.slice(0, MAX_BENCH_CARD_ITEMS) : [];
+}
+
+export function beatStarterNote(item: BenchCardBeatInput): string {
+  return `Started ${item.beat.name} at ${item.beat.slot_label}, scored ${formatPoints(item.beat.points)}`;
+}
+
+export function beatMarginLabel(item: BenchCardBeatInput): string {
+  return `+${formatPoints(item.margin)} over starter`;
+}
+
+/** The two numbers in "You lost by X and left Y on the bench." The client colors them: X plain, Y green. */
+export function calloutNumbers(callout: BenchCalloutInput): { lostBy: string; left: string } {
+  return { lostBy: formatPoints(callout.lost_by), left: formatPoints(callout.left_on_bench) };
+}
+
+export function calloutDetail(callout: BenchCalloutInput): string {
+  const names = callout.flip_players.map((p) => p.name);
+  const final = `Final: ${formatPoints(callout.your_score)} to ${formatPoints(callout.opponent_score)}.`;
+  const flipped = `would have flipped Week ${callout.week} into a win.`;
+  if (names.length === 0) return `Your best possible lineup ${flipped} ${final}`;
+  const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  const count = ["", "one of your starters", "two of your starters", "three of your starters"][Math.min(names.length, 3)];
+  return `Starting ${who} instead of ${count} ${flipped} ${final}`;
+}
+// SHARED END roundup-bench-cards

@@ -71,6 +71,9 @@ def test_free_gets_headline_and_top_swap_only(monkeypatch):
     assert body["roundup"]["left_on_bench"] == 15.0
     assert len(body["roundup"]["swaps"]) == 1 and body["roundup"]["lineup"] == []
     assert body["season"] is None
+    # Bench cards are basic stats about your own team: free keeps them.
+    assert set(body["roundup"]["bench_highlights"]) == {"decent", "beat_starter"}
+    assert "bench_callout" in body["roundup"] and "position_week_distribution" in body["roundup"]
 
 
 def test_explicit_week_and_clamp(monkeypatch):
