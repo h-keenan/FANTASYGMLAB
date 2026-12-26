@@ -314,6 +314,149 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
   );
 }
 
+function BenchSlide({ body, colors, styles }: { body: Body<'bench'>; colors: ThemeColors; styles: Styles }) {
+  const pct = Math.round(body.fraction * 100);
+  return (
+    <View style={styles.slide} testID="wrapped-bench">
+      <Rise i={0}>
+        <GlassCard padding="lg" variant="primary" style={{ gap: spacing.md }}>
+          <View style={styles.lineRow}>
+            <Counted value={body.left} style={[styles.big, { color: colors.success }]} />
+            <AppText style={styles.lineText}>pts</AppText>
+          </View>
+          <View style={styles.meter} accessibilityRole="progressbar" accessibilityLabel={`${pct}% of your best lineup`}>
+            <View style={[styles.meterFill, { width: `${pct}%`, backgroundColor: colors.success }]} />
+          </View>
+        </GlassCard>
+      </Rise>
+      <Tiles tiles={body.tiles} colors={colors} styles={styles} />
+      {body.miss ? (
+        <Rise i={4}>
+          <GlassCard padding="md">
+            <View style={styles.pickup}>
+              <View style={[styles.ringed, { borderColor: colors.borderStrong }]}><Face player={body.miss.player} size={56} /></View>
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.name}>{wrappedShortName(body.miss.player.name)}</AppText>
+                <AppText style={styles.muted}>{[body.miss.player.pos, body.miss.player.team].filter(Boolean).join(' · ')}</AppText>
+                <AppText style={styles.lineText}>{body.miss.line}</AppText>
+              </View>
+            </View>
+          </GlassCard>
+        </Rise>
+      ) : null}
+    </View>
+  );
+}
+
+function PlayoffsSlide({ body, colors, styles }: { body: Body<'playoffs'>; colors: ThemeColors; styles: Styles }) {
+  return (
+    <View style={styles.slide} testID="wrapped-playoffs">
+      <Rise i={0}>
+        <GlassCard padding="md" variant="primary" style={{ gap: spacing.md }}>
+          <View style={styles.path}>
+            {body.steps.map((st, i) => (
+              <View key={`${st.label}-${i}`} style={styles.step}>
+                <View style={[styles.stepMark, { borderColor: st.tone === 'good' ? colors.success : colors.borderStrong }]}>
+                  <AppText style={[styles.chipText, { color: toneColor(colors, st.tone) }]}>{st.mark}</AppText>
+                </View>
+                <AppText style={styles.tileLabel}>{st.label}</AppText>
+              </View>
+            ))}
+          </View>
+          <View style={styles.chip}><AppText style={styles.chipText}>{body.outcome}</AppText></View>
+        </GlassCard>
+      </Rise>
+      {body.rounds.map((r, i) => (
+        <Rise key={r.title} i={i + 1}>
+          <GlassCard padding="md" style={{ gap: spacing.xs }}>
+            <AppText style={styles.eyebrow}>{r.title}</AppText>
+            {r.result === 'bye' ? (
+              <AppText style={styles.name}>{WRAPPED_COPY.playoffsBye}</AppText>
+            ) : (
+              <>
+                <View style={styles.rowBetween}>
+                  <AppText style={[styles.nameSmall, { flex: 1 }]}>{r.opponent ? `vs ${r.opponent}` : ''}</AppText>
+                  <View style={styles.lineRow}>
+                    <AppText style={[styles.tileValue, { color: r.result === 'win' ? colors.success : colors.textPrimary }]}>{r.mine}</AppText>
+                    <AppText style={styles.lineText}>{r.theirs}</AppText>
+                  </View>
+                </View>
+                {r.lead ? (
+                  <View style={styles.pickup}>
+                    <Face player={r.lead.player} size={36} />
+                    <AppText style={[styles.lineText, { flex: 1 }]}>{`${wrappedShortName(r.lead.player.name)} ${r.lead.line}`}</AppText>
+                  </View>
+                ) : null}
+                {r.note ? <AppText style={styles.muted}>{r.note}</AppText> : null}
+              </>
+            )}
+          </GlassCard>
+        </Rise>
+      ))}
+    </View>
+  );
+}
+
+function BestMoveSlide({ body, colors, styles }: { body: Body<'bestmove'>; colors: ThemeColors; styles: Styles }) {
+  const m = body.move;
+  const where = (p: WrappedPlayer) => [p.pos, p.team].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.slide} testID="wrapped-bestmove">
+      <Rise i={0}>
+        <GlassCard padding="md" variant="primary" style={{ gap: spacing.sm }}>
+          <View style={styles.rowBetween}>
+            <AppText style={[styles.eyebrow, { color: colors.success }]}>{m.label}</AppText>
+            {m.grade ? (
+              <View style={[styles.chip, { borderColor: colors.success }]}><AppText style={[styles.chipText, { color: colors.success }]}>{m.grade}</AppText></View>
+            ) : null}
+          </View>
+          <View style={{ alignItems: 'center' }}>
+            <Counted value={m.net} style={[styles.big, { color: colors.success }]} />
+            <AppText style={styles.muted}>{m.unit}</AppText>
+          </View>
+          {m.player ? (
+            <View style={styles.pickup}>
+              <View style={[styles.ringed, { borderColor: colors.success }]}><Face player={m.player} size={56} /></View>
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.name}>{wrappedShortName(m.player.name)}</AppText>
+                <AppText style={styles.muted}>{where(m.player)}</AppText>
+                {m.dropped ? <AppText style={styles.muted}>{`Dropped ${wrappedShortName(m.dropped.name)}`}</AppText> : null}
+              </View>
+            </View>
+          ) : null}
+          {m.got.map((pl) => (
+            <View key={`g${pl.id}`} style={styles.pickup}>
+              <Face player={pl} size={40} />
+              <AppText style={[styles.lineText, { flex: 1 }]}>{`${wrappedShortName(pl.name)}  ${WRAPPED_COPY.got} · ${where(pl)}`}</AppText>
+            </View>
+          ))}
+          {m.sent.map((pl) => (
+            <View key={`s${pl.id}`} style={styles.pickup}>
+              <Face player={pl} size={40} />
+              <AppText style={[styles.lineText, { flex: 1 }]}>{`${wrappedShortName(pl.name)}  ${WRAPPED_COPY.gave} · ${where(pl)}`}</AppText>
+            </View>
+          ))}
+        </GlassCard>
+      </Rise>
+      {body.runnerUp ? (
+        <Rise i={1}>
+          <GlassCard padding="md">
+            <View style={styles.pickup}>
+              {body.runnerUp.player ? <Face player={body.runnerUp.player} size={40} /> : null}
+              <View style={{ flex: 1 }}>
+                <AppText style={styles.eyebrow}>{`${WRAPPED_COPY.moveRunnerUp} · ${body.runnerUp.label}`}</AppText>
+                {body.runnerUp.player ? <AppText style={styles.nameSmall}>{wrappedShortName(body.runnerUp.player.name)}</AppText> : null}
+              </View>
+              <AppText style={[styles.nameSmall, { color: colors.success }]}>{body.runnerUp.net}</AppText>
+            </View>
+          </GlassCard>
+        </Rise>
+      ) : null}
+      <AppText style={styles.foot}>{body.foot}</AppText>
+    </View>
+  );
+}
+
 const GAUGE = { cx: 150, cy: 150, outer: 128, inner: 92 };
 const arc = (radius: number) => `M${GAUGE.cx - radius} ${GAUGE.cy} A${radius} ${radius} 0 0 1 ${GAUGE.cx + radius} ${GAUGE.cy}`;
 
@@ -468,6 +611,9 @@ function SlideBody({ slide, colors, styles }: { slide: WrappedSlide; colors: The
     case 'weeks': return <WeeksSlide body={b} colors={colors} styles={styles} />;
     case 'rival': return <RivalSlide body={b} colors={colors} styles={styles} />;
     case 'moves': return <MovesSlide body={b} colors={colors} styles={styles} />;
+    case 'bench': return <BenchSlide body={b} colors={colors} styles={styles} />;
+    case 'playoffs': return <PlayoffsSlide body={b} colors={colors} styles={styles} />;
+    case 'bestmove': return <BestMoveSlide body={b} colors={colors} styles={styles} />;
     case 'luck': return <LuckSlide body={b} colors={colors} styles={styles} />;
     case 'journey': return <JourneySlide body={b} colors={colors} styles={styles} />;
     case 'grade': return <GradeSlide body={b} colors={colors} styles={styles} />;
@@ -584,6 +730,11 @@ function createStyles(colors: ThemeColors) {
     swapMid: { width: 44, height: 44, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
     ringed: { padding: spacing.xs, borderRadius: radii.pill, borderWidth: 3 },
     pickup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    meter: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, overflow: 'hidden' },
+    meterFill: { height: '100%', borderRadius: radii.pill },
+    path: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.xs },
+    step: { flex: 1, alignItems: 'center', gap: spacing.xs },
+    stepMark: { width: 44, height: 44, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
     gaugeNum: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700' },
     gaugeUnit: { fontSize: FS.label, color: colors.textSecondary },
     medal: { alignSelf: 'center', width: 176, height: 176, borderRadius: radii.pill, borderWidth: 5, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },

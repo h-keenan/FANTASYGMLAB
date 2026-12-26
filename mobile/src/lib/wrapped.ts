@@ -265,6 +265,31 @@ export function wrappedView(card: WrappedCard): WrappedView {
       const missLine = mp ? `${weekLabel(miss.week)} · ${wrappedFmt(miss.pts)} on the bench${wrappedNum(miss.proj) !== null ? `, ${wrappedFmt(Number(miss.pts) - Number(miss.proj))} from the starter` : ""}` : null;
       return { kind: "blocks", blocks, rows, miss: mp, missLine };
     }
+    case "bench": {
+      const left = wrappedNum(d.left_total);
+      if (left === null) return { kind: "locked", teaser: "" };
+      const miss = rec(d.miss);
+      const costWins = wrappedNum(d.cost_wins) ?? 0;
+      const pct = wrappedNum(d.started_pct);
+      const rows: WrappedRow[] = [{ label: "Per week", value: `${wrappedFmt(d.per_week)} pts` }];
+      if (costWins > 0) rows.push({ label: "Weeks it cost a win", value: String(costWins) });
+      const mp = player(miss.player);
+      return { kind: "hero", player: mp, hero: wrappedFmt(left), unit: "pts", chip: pct === null ? null : `${Math.round(pct)}% of your best lineup`, chipTone: "good", rows, foot: mp ? `${weekLabel(miss.week)} · sat on your bench and scored ${wrappedFmt(miss.pts)}` : null, second: null, secondLabel: null };
+    }
+    case "playoffs": {
+      const rounds = Array.isArray(d.rounds) ? d.rounds.map(rec).filter((r) => r.result === "win" || r.result === "loss") : [];
+      if (!rounds.length) return { kind: "locked", teaser: "" };
+      const blocks: WrappedBlock[] = rounds.map((r) => ({ label: String(r.round ?? ""), badge: [r.result === "win" ? "Win" : "Loss", weekLabel(r.week)].join(" · "), hero: wrappedFmt(r.pts), unit: "pts", sub: typeof r.opponent === "string" && r.opponent ? `vs ${r.opponent}` : null, tone: r.result === "win" ? ("good" as WrappedTone) : ("neutral" as WrappedTone) }));
+      return { kind: "blocks", blocks, rows: [{ label: "Seed", value: String(d.seed ?? "-") }, { label: "Result", value: String(d.outcome ?? "") }], miss: null, missLine: null };
+    }
+    case "bestmove": {
+      const net = `${wrappedSigned(d.net)} pts net`;
+      if (d.type === "trade") return { kind: "trades", sides: [{ grade: String(d.grade ?? "-"), week: Number(d.week) || 0, got: players(d.got), sent: players(d.sent), net }] };
+      const p = player(d.player);
+      if (!p) return { kind: "locked", teaser: "" };
+      const dropped = player(d.dropped);
+      return { kind: "hero", player: p, hero: wrappedSigned(d.net), unit: "pts", chip: `Pickup ${weekLabel(d.week)}`.trim(), chipTone: "good", rows: [], foot: null, second: dropped, secondLabel: dropped ? "Dropped" : null };
+    }
     case "luck": {
       const actual = Number(d.actual_wins) || 0;
       const expected = Number(d.expected_wins) || 0;

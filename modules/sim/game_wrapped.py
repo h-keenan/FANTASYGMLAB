@@ -22,6 +22,7 @@ from modules.sim.game_review import _sum_from, _total
 from modules.sim.game_state import GameState
 from modules.sim.game_types import GameSnapshot
 from modules.sim.game_rival import rival_data
+from modules.sim.game_wrapped_extras import bench_card, best_move_card, playoff_card
 
 PRO_CARDS = ("steal", "trades")
 MIN_WEEKS = 2  # fewer played weeks than this and there is nothing to wrap yet
@@ -133,7 +134,7 @@ def build_wrapped(
     def add(cid: str, eyebrow: str, title: str, sub: str | None, body: dict[str, Any] | None) -> None:
         if body is None:
             return
-        pro = cid in PRO_CARDS
+        pro = cid in PRO_CARDS or (cid == "bestmove" and body["type"] == "trade")  # a trade reveals the Pro trade card's numbers
         locked = pro and not is_pro
         cards.append({"id": cid, "eyebrow": eyebrow, "title": title, "sub": sub, "pro": pro, "locked": locked, "data": None if locked else body})
 
@@ -238,6 +239,17 @@ def build_wrapped(
              "won_by": None if won is None else {"margin": _r(won[0]), "week": won[1]},
              "bench_pts": bench["total"], "left_on_bench": bench["left_total"], "complete": bench["complete"],
              "miss": None if not big else {"player": big["player"], "week": big["week"], "pts": big["pts"], "proj": big.get("proj")}})
+
+    # 9b. lineup calls: the best lineup in hindsight against the one started
+    add("bench", "LINEUP CALLS", "Points left on the bench", "Your best lineup in hindsight vs the one you started", bench_card(state, games))
+
+    # 9c. the road through the playoffs
+    po_card = playoff_card(snap, state)
+    add("playoffs", "POSTSEASON", "Your road to the final" if po_card and po_card["rounds"][-1]["round"] == "Final" else "Your playoff run",
+        (f"Seed {po_card['seed']}" + (", first-round bye" if po_card["bye"] else "")) if po_card else None, po_card)
+
+    # 9d. best move of the year: the trade or pickup that gained the most points
+    add("bestmove", "BEST MOVE", "Your best move of the year", "Picked from every trade and pickup you made", best_move_card(snap, trades, waivers, _assets, _net_letter))
 
     # 10. luck
     luck = data["luck"]

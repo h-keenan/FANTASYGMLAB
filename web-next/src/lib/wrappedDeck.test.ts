@@ -140,3 +140,64 @@ describe("wrapped helpers", () => {
     expect(j.tiles.map((t) => t.value)).toEqual(["6th", "1st", "2nd"]);
   });
 });
+
+describe("wrapped extras: lineup calls, playoff path, best move", () => {
+  const Q = { id: "2", headshot_id: "2", name: "Dan Okafor", pos: "WR", team: "SEA" };
+  const bench = card("bench", { left_total: 86.4, per_week: 6.2, weeks: 14, started_pct: 94, cost_wins: 2, cost_weeks: [3, 9], miss: { player: Q, week: 9, pts: 24.6 } });
+  const playoffs = card("playoffs", {
+    seed: 3,
+    bye: true,
+    outcome: "Lost in the final by 3.8",
+    rounds: [
+      { week: 15, round: "Quarterfinal", result: "bye", pts: null, opp_pts: null, opponent: null, mvp: null, left_on_bench: null },
+      { week: 16, round: "Semifinal", result: "win", pts: 132.4, opp_pts: 118.9, opponent: "Gridiron Ghosts", mvp: { player: P, pts: 31.2 }, left_on_bench: null },
+      { week: 17, round: "Final", result: "loss", pts: 101.7, opp_pts: 105.5, opponent: "Bye Week Bandits", mvp: null, left_on_bench: 9.1 },
+    ],
+  });
+  const trade = card("bestmove", { type: "trade", week: 5, net: 58.3, grade: "A", got: [P], sent: [Q], runner_up: { type: "pickup", week: 3, net: 41, player: Q, dropped: null } });
+  const sim = (extra: WrappedCard[]) => deck([...realCards, ...extra], { kind: "sim" });
+
+  it("adds the three slides in story order, each with its own share card", () => {
+    const slides = wrappedSlides(sim([bench, playoffs, trade]))!;
+    expect(slides.map((s) => s.key)).toEqual(["intro", "mvp", "weeks", "rival", "bench", "playoffs", "bestmove", "luck", "journey", "share"]);
+    expect(slides.filter((s) => ["bench", "playoffs", "bestmove"].includes(s.key)).map((s) => s.cardId)).toEqual(["bench", "playoffs", "bestmove"]);
+  });
+
+  it("formats the bench slide from real fields only and hides the wins tile at zero", () => {
+    const b = wrappedSlides(sim([bench]))!.find((s) => s.key === "bench")!.body;
+    if (b.kind !== "bench") throw new Error("shape");
+    expect(b.left).toBe("86.4");
+    expect(b.tiles.map((t) => [t.label, t.value])).toEqual([["Per week", "6.2"], ["Of your best lineup", "94%"], ["Weeks it cost a win", "2"]]);
+    expect(b.miss?.line).toBe("Wk 9 · sat on your bench, scored 24.6");
+    const none = wrappedSlides(sim([card("bench", { left_total: 12, per_week: 1.2, weeks: 10, started_pct: 98, cost_wins: 0, miss: null })]))!.find((s) => s.key === "bench")!.body;
+    if (none.kind !== "bench") throw new Error("shape");
+    expect(none.tiles.map((t) => t.label)).toEqual(["Per week", "Of your best lineup"]);
+    expect(none.miss).toBeNull();
+  });
+
+  it("draws the playoff path with a bye step, green wins and a neutral loss", () => {
+    const b = wrappedSlides(sim([playoffs]))!.find((s) => s.key === "playoffs")!.body;
+    if (b.kind !== "playoffs") throw new Error("shape");
+    expect(b.steps.map((s) => s.mark)).toEqual(["3", "B", "W", "L"]);
+    expect(b.steps.map((s) => s.tone)).toEqual(["good", "good", "good", "neutral"]);
+    expect(b.outcome).toBe("Lost in the final by 3.8");
+    expect(b.rounds[1]).toMatchObject({ title: "Semifinal · Wk 16", mine: "132.4", theirs: "118.9", opponent: "Gridiron Ghosts" });
+    expect(b.rounds[1].lead?.line).toBe("led you with 31.2");
+    expect(b.rounds[2].note).toBe("9.1 pts sat on your bench that week");
+  });
+
+  it("shows the best move and its runner-up; drops it when the numbers or players are missing", () => {
+    const b = wrappedSlides(sim([trade]))!.find((s) => s.key === "bestmove")!.body;
+    if (b.kind !== "bestmove") throw new Error("shape");
+    expect(b.move).toMatchObject({ label: "Trade · Wk 5", net: "+58.3", grade: "A" });
+    expect(b.runnerUp).toMatchObject({ label: "Pickup · Wk 3", net: "+41.0 pts" });
+    const bad = card("bestmove", { type: "pickup", week: 3, net: 41, player: null });
+    expect(wrappedSlides(sim([bad]))!.some((s) => s.key === "bestmove")).toBe(false);
+    expect(wrappedSlides(sim([card("bestmove", { type: "trade", week: 5, net: 9, grade: "B", got: [P], sent: [] }, { locked: true, data: null })]))!.some((s) => s.key === "bestmove")).toBe(false);
+  });
+
+  it("carries no em-dash in any of the new copy", () => {
+    const slides = wrappedSlides(sim([bench, playoffs, trade]))!;
+    expect(JSON.stringify(slides.filter((s) => ["bench", "playoffs", "bestmove"].includes(s.key)))).not.toContain("\u2014");
+  });
+});

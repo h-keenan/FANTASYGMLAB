@@ -255,6 +255,133 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
   );
 }
 
+function BenchSlide({ body }: { body: Body<"bench"> }) {
+  return (
+    <div className="wrapped-slide" data-testid="wrapped-bench">
+      <Surface padding="lg" variant="primary" className="wrapped-rise">
+        <p className="flex items-baseline justify-center gap-2">
+          <Counted value={body.left} className="wrapped-big wrapped-tone-good" />
+          <span className="text-body" style={{ color: "var(--color-text-secondary)" }}>pts</span>
+        </p>
+        <div className="wrapped-meter" role="img" aria-label={`${Math.round(body.fraction * 100)}% of your best lineup`}>
+          <i style={{ width: `${Math.round(body.fraction * 100)}%` }} />
+        </div>
+      </Surface>
+      <Tiles tiles={body.tiles} />
+      {body.miss ? (
+        <Surface padding="md" className="wrapped-rise" style={rise(4)}>
+          <div className="wrapped-pickup">
+            <span className="wrapped-ringed"><Face player={body.miss.player} size={56} /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-body font-bold">{wrappedShortName(body.miss.player.name)}</p>
+              <p className="text-caption" style={{ color: "var(--color-text-muted)" }}>{[body.miss.player.pos, body.miss.player.team].filter(Boolean).join(" · ")}</p>
+              <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>{body.miss.line}</p>
+            </div>
+          </div>
+        </Surface>
+      ) : null}
+    </div>
+  );
+}
+
+function PlayoffsSlide({ body }: { body: Body<"playoffs"> }) {
+  return (
+    <div className="wrapped-slide" data-testid="wrapped-playoffs">
+      <Surface padding="md" variant="primary" className="wrapped-rise">
+        <div className="wrapped-path">
+          {body.steps.map((st, i) => (
+            <div key={`${st.label}-${i}`} className="wrapped-step">
+              <span className={`wrapped-step-mark ${toneClass(st.tone)}`} data-tone={st.tone}>{st.mark}</span>
+              <span className="wrapped-tile-label">{st.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="flex justify-center" style={{ marginTop: "var(--space-md)" }}><span className="wrapped-chip">{body.outcome}</span></p>
+      </Surface>
+      {body.rounds.map((r, i) => (
+        <Surface key={r.title} padding="md" className="wrapped-rise" style={rise(i + 1)}>
+          <span className="wrapped-eyebrow">{r.title}</span>
+          {r.result === "bye" ? (
+            <p className="text-body font-bold">{WRAPPED_COPY.playoffsBye}</p>
+          ) : (
+            <>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 text-body font-bold">{r.opponent ? `vs ${r.opponent}` : ""}</span>
+                <span className="flex items-baseline gap-2 tabular-nums">
+                  <span className={`wrapped-tile-value ${r.result === "win" ? "wrapped-tone-good" : ""}`}>{r.mine}</span>
+                  <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.theirs}</span>
+                </span>
+              </div>
+              {r.lead ? (
+                <div className="flex items-center gap-3" style={{ marginTop: "var(--space-sm)" }}>
+                  <Face player={r.lead.player} size={36} />
+                  <p className="text-body-sm"><span className="font-bold">{wrappedShortName(r.lead.player.name)}</span> {r.lead.line}</p>
+                </div>
+              ) : null}
+              {r.note ? <p className="text-caption" style={{ color: "var(--color-text-muted)", marginTop: "var(--space-xs)" }}>{r.note}</p> : null}
+            </>
+          )}
+        </Surface>
+      ))}
+    </div>
+  );
+}
+
+function BestMoveSlide({ body }: { body: Body<"bestmove"> }) {
+  const m = body.move;
+  return (
+    <div className="wrapped-slide" data-testid="wrapped-bestmove">
+      <Surface padding="md" variant="primary" className="wrapped-rise" style={rise(0)}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="wrapped-eyebrow wrapped-tone-good">{m.label}</span>
+          {m.grade ? <span className="wrapped-chip" data-tone="good">{m.grade}</span> : null}
+        </div>
+        <p className="flex flex-col items-center" style={{ marginTop: "var(--space-sm)" }}>
+          <Counted value={m.net} className="wrapped-big wrapped-tone-good" />
+          <span className="text-caption" style={{ color: "var(--color-text-secondary)" }}>{m.unit}</span>
+        </p>
+        <div className="flex flex-col gap-2" style={{ marginTop: "var(--space-md)" }}>
+          {m.player ? (
+            <div className="wrapped-pickup">
+              <span className="wrapped-ringed" data-tone="good"><Face player={m.player} size={56} /></span>
+              <div className="min-w-0">
+                <p className="text-body font-bold">{wrappedShortName(m.player.name)}</p>
+                <p className="text-caption" style={{ color: "var(--color-text-muted)" }}>{[m.player.pos, m.player.team].filter(Boolean).join(" · ")}</p>
+                {m.dropped ? <p className="text-caption" style={{ color: "var(--color-text-muted)" }}>{`Dropped ${wrappedShortName(m.dropped.name)}`}</p> : null}
+              </div>
+            </div>
+          ) : null}
+          {m.got.map((p) => (
+            <div key={`g${p.id}`} className="wrapped-pickup">
+              <Face player={p} size={40} />
+              <p className="text-body-sm"><span className="font-bold">{wrappedShortName(p.name)}</span> <span style={{ color: "var(--color-text-muted)" }}>{`${WRAPPED_COPY.got} · ${[p.pos, p.team].filter(Boolean).join(" · ")}`}</span></p>
+            </div>
+          ))}
+          {m.sent.map((p) => (
+            <div key={`s${p.id}`} className="wrapped-pickup">
+              <Face player={p} size={40} />
+              <p className="text-body-sm"><span className="font-bold">{wrappedShortName(p.name)}</span> <span style={{ color: "var(--color-text-muted)" }}>{`${WRAPPED_COPY.gave} · ${[p.pos, p.team].filter(Boolean).join(" · ")}`}</span></p>
+            </div>
+          ))}
+        </div>
+      </Surface>
+      {body.runnerUp ? (
+        <Surface padding="md" className="wrapped-rise" style={rise(1)}>
+          <div className="wrapped-pickup">
+            {body.runnerUp.player ? <Face player={body.runnerUp.player} size={40} /> : null}
+            <div className="min-w-0 flex-1">
+              <p className="wrapped-eyebrow">{`${WRAPPED_COPY.moveRunnerUp} · ${body.runnerUp.label}`}</p>
+              {body.runnerUp.player ? <p className="text-body-sm font-bold">{wrappedShortName(body.runnerUp.player.name)}</p> : null}
+            </div>
+            <span className="text-body font-bold wrapped-tone-good tabular-nums">{body.runnerUp.net}</span>
+          </div>
+        </Surface>
+      ) : null}
+      <p className="wrapped-foot">{body.foot}</p>
+    </div>
+  );
+}
+
 const GAUGE = { cx: 150, cy: 150, outer: 128, inner: 92 };
 
 function arc(radius: number): string {
@@ -394,6 +521,9 @@ function SlideBody({ slide }: { slide: WrappedSlide }) {
     case "weeks": return <WeeksSlide body={b} />;
     case "rival": return <RivalSlide body={b} />;
     case "moves": return <MovesSlide body={b} />;
+    case "bench": return <BenchSlide body={b} />;
+    case "playoffs": return <PlayoffsSlide body={b} />;
+    case "bestmove": return <BestMoveSlide body={b} />;
     case "luck": return <LuckSlide body={b} />;
     case "journey": return <JourneySlide body={b} />;
     case "grade": return <GradeSlide body={b} />;

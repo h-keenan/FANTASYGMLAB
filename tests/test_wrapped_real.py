@@ -51,3 +51,47 @@ def test_weeks_series_and_rival_come_from_played_games_only():
     assert (rival["wins"], rival["losses"]) == (2, 1)
     assert rival["my_pts"] == 280.0 and rival["their_pts"] == 270.0
     assert rival["closest_win"] == {"week": 1, "margin": 10.0} and rival["closest_loss"] == {"week": 2, "margin": 30.0}
+
+
+def _bench_week(my_pts, opp_pts, starters, players_points):
+    return [
+        {"roster_id": 1, "matchup_id": 1, "points": my_pts, "starters": starters, "players_points": players_points},
+        {"roster_id": 2, "matchup_id": 1, "points": opp_pts, "starters": [], "players_points": None},
+    ]
+
+
+BENCH_LOOKUP = {
+    "11": {"name": "Jalen Pruitt", "position": "WR", "team": "CIN"}, "12": {"name": "Dan Okafor", "position": "WR", "team": "SEA"},
+    "13": {"name": "Eli Vasquez", "position": "WR", "team": "NYJ"}, "14": {"name": "Gus Hale", "position": "QB", "team": "BUF"},
+}
+
+
+def _bench_deck(weeks, lookup=BENCH_LOOKUP, positions=("QB", "WR", "WR", "BN", "BN")):
+    return build_real_wrapped(weeks, 1, season="2026", team_name="Lake City Comets", profiles={}, lookup=lookup, partial=False, roster_positions=list(positions))
+
+
+def test_real_bench_card_uses_league_slots_and_counts_a_cost_win():
+    weeks = [
+        _bench_week(50.0, 55.0, ["14", "11", "12"], {"14": 20.0, "11": 20.0, "12": 10.0, "13": 25.0}),  # 25 sat while 10 started: lost by 5, left 15
+        _bench_week(60.0, 40.0, ["14", "11", "12"], {"14": 20.0, "11": 20.0, "12": 20.0, "13": 5.0}),  # perfect lineup
+    ]
+    deck = _bench_deck(weeks)
+    card = next(c for c in deck["cards"] if c["id"] == "bench")
+    d = card["data"]
+    assert d["left_total"] == 15.0 and d["weeks"] == 2 and d["per_week"] == 7.5
+    assert d["cost_wins"] == 1 and d["cost_weeks"] == [1]
+    assert d["started_pct"] == round(100 * 110 / 125)
+    assert d["miss"]["week"] == 1 and d["miss"]["pts"] == 25.0 and d["miss"]["player"]["name"] == "Eli Vasquez"
+    assert not card["pro"] and not card["locked"]
+
+
+def test_real_bench_card_hidden_without_slots_positions_or_loss():
+    weeks = [
+        _bench_week(50.0, 55.0, ["14", "11", "12"], {"14": 20.0, "11": 20.0, "12": 10.0, "13": 25.0}),
+        _bench_week(60.0, 40.0, ["14", "11", "12"], {"14": 20.0, "11": 20.0, "12": 20.0, "13": 5.0}),
+    ]
+    assert "bench" not in [c["id"] for c in build_real_wrapped(weeks, 1, season="2026", team_name="T", profiles={}, lookup=BENCH_LOOKUP, partial=False)["cards"]]
+    unknown = {k: v for k, v in BENCH_LOOKUP.items() if k != "13"}  # a scoring player with no known position: those weeks are skipped, not guessed
+    assert "bench" not in [c["id"] for c in _bench_deck(weeks, lookup=unknown)["cards"]]
+    perfect = [_bench_week(60.0, 40.0, ["14", "11", "12"], {"14": 20.0, "11": 20.0, "12": 20.0, "13": 5.0})] * 2
+    assert "bench" not in [c["id"] for c in _bench_deck(perfect)["cards"]]

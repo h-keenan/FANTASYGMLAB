@@ -48,4 +48,35 @@ describe("SeasonWrapped deck", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close Season wrapped" }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("renders the lineup calls, playoff path and best move slides with real avatars and cyan share buttons", () => {
+    const Q = { id: "5001", headshot_id: "5001", name: "Dan Okafor", pos: "WR", team: "SEA" };
+    const extras: WrappedDeck = {
+      ...deck,
+      kind: "sim",
+      cards: [
+        deck.cards[0],
+        card("bench", { left_total: 86.4, per_week: 6.2, weeks: 14, started_pct: 94, cost_wins: 2, cost_weeks: [3, 9], miss: { player: Q, week: 9, pts: 24.6 } }),
+        card("playoffs", { seed: 3, bye: false, outcome: "Won the title", rounds: [{ week: 16, round: "Semifinal", result: "win", pts: 132.4, opp_pts: 118.9, opponent: "Gridiron Ghosts", mvp: { player: P, pts: 31.2 }, left_on_bench: null }] }),
+        card("bestmove", { type: "pickup", week: 3, net: 41, player: Q, dropped: P, runner_up: null }),
+      ],
+    };
+    render(<SeasonWrapped deck={extras} itemId="L1" onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByTestId("wrapped-bench")).toBeTruthy();
+    expect(screen.getByLabelText("86.4")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "94% of your best lineup" })).toBeTruthy();
+    expect(screen.getByTestId("avatar").getAttribute("data-id")).toBe("5001");
+    expect(screen.getByText("D. Okafor")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByTestId("wrapped-playoffs")).toBeTruthy();
+    expect(screen.getByText("Won the title")).toBeTruthy();
+    expect(screen.getByText("vs Gridiron Ghosts")).toBeTruthy();
+    expect(screen.getByText(/B\. Robinson/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    expect(screen.getByTestId("wrapped-bestmove")).toBeTruthy();
+    expect(screen.getByText("Pickup · Wk 3")).toBeTruthy();
+    expect(screen.getByText("Dropped B. Robinson")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Share this card" })).toBeTruthy();
+  });
 });

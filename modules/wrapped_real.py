@@ -1,7 +1,8 @@
 """Season Wrapped for a real (Sleeper) league, from the weekly matchup payloads the app already reads.
 
 Same card ids and shapes as the Sim deck (the Fantasy Sim deck builder) so one client component draws both. Only the cards the
-real data can honestly support are built: record, MVP, best/worst week (plus every week's score), rival, points left on the table, luck, rank journey.
+real data can honestly support are built: record, MVP, best/worst week (plus every week's score), rival, points left on the table, lineup calls
+(bench, needs the league's ``roster_positions``), luck, rank journey.
 Projection history, draft, trade and waiver grading are not stored for real leagues yet, so those cards (bust, steal, trades,
 consistency, grade) are left out rather than invented. Nothing here is Pro-locked for that reason.
 
@@ -14,7 +15,9 @@ from typing import Any, Mapping, Sequence
 
 from modules.wrapped_real_data import roster_season
 from modules.wrapped_rival import rival_data
-from modules.coerce import float_or_default
+from modules.coerce import float_finite_or_none, float_or_default
+from modules.weekly_roundup import normalize_position, optimal_lineup, starting_slots
+from modules.wrapped_bench import bench_card_data
 
 MIN_WEEKS = 2
 
@@ -29,9 +32,50 @@ def _player(pid: str, lookup: Mapping[str, Mapping[str, Any]]) -> dict[str, Any]
             "pos": info.get("position") or "", "team": info.get("team") or ""}
 
 
+def _lineup_calls(
+    played: Sequence[tuple[int, Sequence[Mapping[str, Any]]]], my_roster_id: int, wk_rows: Sequence[Mapping[str, Any]],
+    lookup: Mapping[str, Mapping[str, Any]], roster_positions: Sequence[Any] | None,
+) -> dict[str, Any] | None:
+    """Hindsight-best lineup vs the one started, week by week, from each week's own ``players_points`` and the league's lineup slots.
+    A week is skipped (never estimated) when it carries no per-player points or a scoring player's position is unknown."""
+
+    slots = starting_slots(roster_positions)
+    if not slots:
+        return None
+    by_week = {w["week"]: w for w in wk_rows}
+    weeks: list[dict[str, Any]] = []
+    miss: dict[str, Any] | None = None
+    worst = 0.0
+    for wk, rows in played:
+        row = next((r for r in rows if r.get("roster_id") == my_roster_id), None)
+        pp = (row or {}).get("players_points")
+        if not isinstance(pp, Mapping) or not pp or wk not in by_week:
+            continue
+        points = {str(pid): float_finite_or_none(v) for pid, v in pp.items()}
+        points = {pid: v for pid, v in points.items() if v is not None}
+        positions = {pid: normalize_position((lookup.get(pid) or {}).get("position")) for pid in points}
+        if not points or any(not pos for pid, pos in positions.items() if points[pid] != 0):
+            continue
+        started = {str(s) for s in (row.get("starters") or ()) if str(s) != "0"}
+        actual = sum(points.get(pid, 0.0) for pid in started)
+        lineup = optimal_lineup(slots, points, {pid: pos for pid, pos in positions.items() if pos})
+        best = sum(points[pid] for _, pid in lineup if pid)
+        left = max(0.0, best - actual)
+        entry = by_week[wk]
+        opp_pts = entry["opp_pts"]
+        weeks.append({"week": wk, "pts": actual, "left": left, "margin": None if opp_pts is None else entry["pts"] - opp_pts})
+        gained = [(points[pid], pid) for _, pid in lineup if pid and pid not in started]
+        if left > worst and gained:
+            worst = left
+            top = max(gained)
+            miss = {"player": _player(top[1], lookup), "week": wk, "pts": top[0]}
+    return bench_card_data(weeks, miss)
+
+
 def build_real_wrapped(
     weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, *, season: str, team_name: str,
     profiles: Mapping[str, Mapping[str, Any]], lookup: Mapping[str, Mapping[str, Any]], partial: bool,
+    roster_positions: Sequence[Any] | None = None,
 ) -> dict[str, Any]:
     """``weeks[i]`` is Sleeper's ``/matchups/{i+1}`` list; weeks with no points for anyone (not played yet) are skipped."""
 
@@ -121,6 +165,10 @@ def build_real_wrapped(
              "won_by": min(({"margin": round(w["pts"] - w["opp_pts"], 1), "week": w["week"]} for w in won), key=lambda m: m["margin"], default=None),
              "bench_pts": bench["total"], "left_on_bench": None, "complete": True,
              "miss": None if not miss else {"player": _player(miss["player_id"], lookup), "week": miss["week"], "pts": miss["pts"], "proj": None}})
+
+    calls = _lineup_calls(played, my_roster_id, wk_rows, lookup, roster_positions)
+    if calls:
+        add("bench", "LINEUP CALLS", "Points left on the bench", "Your best lineup in hindsight vs the one you started", calls)
 
     add("luck", "LUCK", "You deserved better" if season_stats["diff"] < -0.4 else "How the season fell", None,
         {"actual_wins": season_stats["actual_wins"], "expected_wins": season_stats["expected_wins"], "diff": season_stats["diff"], "games": season_stats["games"]})

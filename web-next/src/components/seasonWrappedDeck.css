@@ -101,3 +101,11 @@
 @media (prefers-reduced-motion: reduce) {
   .wrapped-rise, .wrapped-draw, .wrapped-fade, .wrapped-pop, .wrapped-photo, .wrapped-from-left, .wrapped-from-right { animation: none; }
 }
+
+/* Lineup calls, playoff path, best move */
+.wrapped-meter { height: 8px; margin-top: var(--space-md); border-radius: var(--radius-pill); background: var(--color-surface-raised); overflow: hidden; }
+.wrapped-meter > i { display: block; height: 100%; border-radius: var(--radius-pill); background: var(--color-success); }
+.wrapped-path { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-xs); }
+.wrapped-step { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: var(--space-xs); text-align: center; }
+.wrapped-step-mark { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--radius-pill); border: 2px solid var(--color-success); font-size: var(--text-label); font-weight: var(--font-weight-bold); background: var(--color-surface-primary); }
+.wrapped-step-mark[data-tone="neutral"] { border-color: var(--color-border-strong); }
