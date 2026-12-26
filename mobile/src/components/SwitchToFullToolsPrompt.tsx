@@ -45,7 +45,7 @@ export default function SwitchToFullToolsPrompt() {
           <Button
             label={SWITCH_PROMPT.accept}
             onPress={() => {
-              setLevel('advanced');
+              setLevel('advanced').catch(() => {}); // the provider restores the previous level on failure
               trackSwitchAccepted(level);
               void settleSwitchOffer(false);
               setOffer(null);
