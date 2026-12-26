@@ -15,6 +15,7 @@ import BrandMark from '../components/BrandMark';
 import AppFooter from '../components/AppFooter';
 import GmOrb from '../components/GmOrb';
 import TradeOutcomePrompt from '../components/TradeOutcomePrompt';
+import PushKeepPrompt from '../components/PushKeepPrompt';
 import { pushTapQueue } from '../lib/pushNotifications';
 import GuessThePlayerPrompt from '../components/GuessThePlayerPrompt';
 import GuessThePlayerNameMatchPrompt from '../components/GuessThePlayerNameMatchPrompt';
@@ -578,6 +579,7 @@ export default function RootNavigator() {
         {/* The smart footer pill (the orb lives inside it on phones); it hides itself on the Sim, modals and tablets. */}
         <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
         {hideFloatingChrome ? null : <TradeOutcomePrompt />}
+        {hideFloatingChrome ? null : <PushKeepPrompt />}
         {hideFloatingChrome ? null : <GuessThePlayerPrompt />}
         {hideFloatingChrome ? null : <GuessThePlayerNameMatchPrompt />}
         </View>

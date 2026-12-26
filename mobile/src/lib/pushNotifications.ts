@@ -8,6 +8,7 @@ import { api, type RankedPlayer } from './api';
 import { navigationRef } from '../navigation/navigationRef';
 import { resolvePushTapTarget } from './pushRouting';
 import { createPushTapQueue } from './pushTapQueue';
+import { announcePushTapCategory } from './pushKeepPromptStore';
 import { PUSH_TOKEN_HANDOFF_ENABLED } from './pushHandoffCore';
 import type { PushPermissionState } from './pushPermissionPrompt';
 
@@ -143,6 +144,7 @@ export async function unregisterCurrentPushToken(): Promise<void> {
 function routeNotificationTap(data: unknown): void {
   const target = resolvePushTapTarget(data);
   if (!target) return;
+  announcePushTapCategory(data);
 
   if (target.screen === 'TradeHistory') {
     navigationRef.navigate('TradeHistory');
