@@ -60,10 +60,44 @@ describe("basketballView", () => {
   });
 
   it("branches the card on state: locked, voided, settled, no game", () => {
-    expect(bbCardView(pick("a", "A", { state: "locked", can_change: false, locks_in_seconds: null }), null, TZ)).toMatchObject({ countdown: "Locked", canAct: false, reason: "" });
-    expect(bbCardView(pick("a", "A", { state: "voided", void_reason: "He was ruled out." }), null, TZ).reason).toBe("He was ruled out.");
+    expect(bbCardView(pick("a", "A", { state: "locked", can_change: false, locks_in_seconds: null }), null, TZ)).toMatchObject({
+      countdown: "",
+      canAct: false,
+      reason: "",
+      status: { text: "Locked", tone: "ok" },
+      note: "Tip-off passed. This pick cannot change.",
+    });
     expect(bbCardView(pick("a", "A", { state: "settled", points: 38.44, can_change: false, locks_in_seconds: null }), null, TZ).points).toBe("+38.4");
     expect(bbCardView(pick("a", "A", { state: "no_game", game: null, options: [], can_change: false }), null, TZ).headline).toBe("No game this week");
+  });
+
+  it("explains a voided pick by its reason code, and says it scores 0 when no game is left", () => {
+    const dnp = bbCardView(pick("a", "Dario Tesfaye", { state: "voided", void_reason: "dnp", points: 0 }), null, TZ);
+    expect(dnp.status).toEqual({ text: "Pick voided", tone: "warn" });
+    expect(dnp.notice).toEqual({ title: "Your Thu pick was voided", body: "Dario Tesfaye did not play, so that game does not count. Choose another game. Nothing is lost." });
+    expect(dnp.headline).toBe("Choose another game");
+    expect(dnp.points).toBe("");
+    const scratch = bbCardView(pick("a", "Dario Tesfaye", { state: "voided", void_reason: "late_scratch" }), null, TZ);
+    expect(scratch.notice?.body).toContain("was ruled out before tip-off");
+    expect(bbCardView(pick("a", "A", { state: "voided", void_reason: "cancelled" }), null, TZ).notice?.body).toContain("cancelled");
+    const none = bbCardView(pick("a", "A", { state: "voided", void_reason: "late_scratch", can_change: false, options: [], points: 0 }), null, TZ);
+    expect(none.notice?.body).toContain("No games are left this week, so this player scores 0.");
+    expect(none).toMatchObject({ canAct: false, points: "0", pointsIsZero: true, headline: "No game left this week" });
+  });
+
+  it("reopens a pick on a postponed game and hides the stale countdown", () => {
+    const g = game("pp", "2027-01-07T11:00:00Z", { status: "postponed", can_pick: false });
+    const v = bbCardView(pick("a", "A", { game: g, options: [g], reopened: true, locks_in_seconds: 5 }), null, TZ);
+    expect(v.status).toEqual({ text: "Game postponed", tone: "warn" });
+    expect(v.notice?.title).toBe("This game was postponed");
+    expect(v.countdown).toBe("");
+    expect(v.reason).toBe("");
+    expect(bbCardView(pick("a", "A", { reopened: true }), null, TZ).status?.text).toBe("Pick reopened");
+    expect(bbCardView(pick("a", "A"), null, TZ)).toMatchObject({ status: null, notice: null, note: "" });
+  });
+
+  it("states the three rules from the shared copy", () => {
+    expect(BB_COPY.rules.map((r) => r.title)).toEqual(["A player does not play", "A late scratch before tip-off", "A game is postponed"]);
   });
 
   it("offers Keep our pick only on an open, unconfirmed automatic pick", () => {
@@ -87,6 +121,6 @@ describe("basketballView", () => {
     const all = JSON.stringify(BB_COPY);
     expect(all).not.toContain("—");
     expect(all).not.toMatch(/\bproj/i);
-    for (const s of Object.values(BB_COPY).flat()) expect(s).not.toMatch(/^[A-Z0-9 ]{4,}$/);
+    for (const s of Object.values(BB_COPY).flatMap((v) => (typeof v === "string" ? [v] : (v as readonly (string | { title: string; body: string })[]).flatMap((x) => (typeof x === "string" ? [x] : [x.title, x.body]))))) expect(s).not.toMatch(/^[A-Z0-9 ]{4,}$/);
   });
 });
