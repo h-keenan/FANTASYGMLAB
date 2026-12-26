@@ -114,6 +114,7 @@ test('busy week: every row says what to do, with avatars and exactly one action 
   assert.equal(trades.players[0].name, 'C. Murray');
   assert.equal(newsRow.status, 'Reyes ruled OUT for Sunday');
   assert.equal(newsRow.note, '2h ago · 1 new');
+  assert.equal(newsRow.caption, 'Injury · 2h ago · 1 new');
   assert.equal(newsRow.action?.label, 'Swap');
   assert.equal(newsRow.action?.target, 'matchup');
   assert.equal(nextWeek.status, 'Dee on bye');

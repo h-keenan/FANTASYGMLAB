@@ -11,6 +11,7 @@
  */
 import { formatMoneyRange } from "./money.ts";
 import { isActionableLineupIssue, type LockAwareStarter } from "./lineupLock.ts";
+import { newsEventLabel } from "./newsFeedView.ts";
 import { playerSurname } from "./playerNameDisplay.ts";
 import { todayAlertRows, tradeGainLabel, type TodayAlertInput, type TodayTradeIdea } from "./todayView.ts";
 import type { Decision, DecisionItem, DecisionSwap, DecisionTradeWindow } from "./decisionQueue";
@@ -444,7 +445,8 @@ function newsRow(input: OverviewNewsInput): OverviewRow {
   const age = overviewAge(newest.published_ts, input.nowMs);
   return row("news", "News", "act", newest.title as string, {
     note: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
-    caption: [age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
+    // The story's kind as a plain label first ("Injury · 2h ago"); no label when the feed gave no event type.
+    caption: [newest.event_type ? newsEventLabel(newest.event_type) : null, age, unread > 0 ? `${unread} new` : null].filter(Boolean).join(" · ") || null,
     players: [player],
     reason: newsRelevance(newest.roster_relationship, newest.matched_player_position),
     action,
