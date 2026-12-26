@@ -198,16 +198,16 @@ export function SimLobbyCreate() {
       </div>
       <Surface>
         <div className="flex flex-col gap-3">
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          <label className="flex flex-col gap-2 text-sm font-semibold">
             League name
             <Input value={name} maxLength={options.name_max} placeholder="Sunday Scaries" onChange={(e) => setName(e.target.value)} />
             <span className="self-end text-caption" style={muted}>{name.length}/{options.name_max}</span>
           </label>
-          <label className="flex flex-col gap-1.5 text-sm font-semibold">
+          <label className="flex flex-col gap-2 text-sm font-semibold">
             Your team name
             <Input value={teamName} maxLength={options.team_name_max} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
           </label>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <span className="text-sm font-semibold">Teams</span>
             <SegmentedControl ariaLabel="Teams" options={options.team_counts.map((n) => ({ key: String(n), label: String(n) }))} active={String(seatCount)} onChange={(key) => setTeams(Number(key))} />
           </div>
@@ -345,7 +345,7 @@ export function SimLobbyDetail({ code }: { code: string }) {
       {!lobby.is_member ? (
         <Surface>
           <div className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+            <label className="flex flex-col gap-2 text-sm font-semibold">
               Your team name
               <Input value={teamName} maxLength={40} placeholder="Your Team" onChange={(e) => setTeamName(e.target.value)} />
             </label>
