@@ -120,6 +120,11 @@ def acceptance_read(idea: Mapping[str, Any]) -> dict[str, str]:
         reason = "It is a stretch for them; expect to negotiate."
     if partner_fit <= 0 and label != ACCEPT_LIKELY:
         reason = "The value works, but this does not fix a clear need on their roster."
+    # The rarely-started line already sits in the partner reason; surface it here too.
+    for part in str(idea.get("hub_partner_reason") or "").split(" · "):
+        if "rarely starts for" in part and label != ACCEPT_LONG_SHOT:
+            reason = f"{reason} {part.strip()}."
+            break
     return {"label": label, "reason": reason}
 
 
