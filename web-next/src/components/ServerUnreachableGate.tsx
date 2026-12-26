@@ -107,7 +107,7 @@ export function ServerUnreachableGate() {
           className="brand-mark-icon"
         />
         <p
-          className="text-xs font-semibold uppercase tracking-widest"
+          className="text-xs font-semibold"
           style={{ color: "var(--color-text-muted)" }}
         >
           {BRAND_NAME}
