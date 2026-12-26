@@ -664,7 +664,9 @@ export default function MoreScreen({ navigation, route }: Props) {
                   label={option.label}
                   description={option.description}
                   active={experienceLevel === option.value}
-                  onPress={() => setExperienceLevel(option.value)}
+                  onPress={() => {
+                    setExperienceLevel(option.value).catch(() => {}); // the provider restores the previous level on failure
+                  }}
                 />
               ))}
             </View>
