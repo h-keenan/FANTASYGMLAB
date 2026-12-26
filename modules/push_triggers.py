@@ -928,6 +928,9 @@ def build_batched_message(
     body = lead["headline"]
     if len(ordered) > 1:
         body = f"{body} (+{len(ordered) - 1} more update{'s' if len(ordered) > 2 else ''})"
+    if lead.get("detail"):
+        # Extra lines show when the alert is expanded; the first line stays as-is.
+        body = f"{body}\n{lead['detail']}"
     data: dict[str, Any] = {
         "league_id": lead.get("league_id", ""),
         "league_name": lead.get("league_name", ""),
@@ -1201,14 +1204,42 @@ def weekly_roundup_push_item(
     }
 
 
+def _injury_push_detail(
+    *,
+    player_id: str,
+    body_part: str,
+    non_physical: bool,
+    starter_ids: set[str] | None,
+    other_slot_ids: set[str] | None,
+) -> str:
+    """Extra expanded-alert lines, built only from data already in the sweep."""
+
+    lines: list[str] = []
+    # The headline already names the body part or non-physical reason; only add the
+    # injury line when the source carries more than that (e.g. "Knee - ACL").
+    _, _, rest = body_part.partition(" - ")
+    if not non_physical and rest.strip():
+        lines.append(f"Injury: {body_part.partition(' - ')[0].strip().casefold()} ({rest.strip()})")
+    if starter_ids and player_id not in (other_slot_ids or set()):
+        lines.append("In your starting lineup." if player_id in starter_ids else "On your bench.")
+    return "\n".join(lines)
+
+
 def injury_status_push_items(
     *,
     league_id: str,
     league_name: str,
     roster_player_ids: set[str],
     players_df: pd.DataFrame,
+    starter_ids: set[str] | None = None,
+    other_slot_ids: set[str] | None = None,
 ) -> list[dict[str, Any]]:
     """Push items for roster players carrying a real availability-risk status.
+
+    Items may carry an optional ``detail`` (extra lines shown when the alert is
+    expanded); ``headline`` is unchanged. ``starter_ids`` is the roster's current
+    starters (None when unknown, e.g. off-season) and ``other_slot_ids`` holds
+    IR/taxi players, who are neither starters nor bench.
 
     Reuses the exact same Out/Doubtful/IR/etc. classification the Alerts
     feed uses (modules.injury_status.is_unavailable) —
@@ -1246,6 +1277,15 @@ def injury_status_push_items(
         # title the push "Availability Update". The dedup id below stays status-only.
         non_physical = bool(injury_table.non_physical_reason(body_part))
         item_extra = {"title": NON_PHYSICAL_PUSH_TITLE} if non_physical else {}
+        detail = _injury_push_detail(
+            player_id=player_id,
+            body_part=body_part,
+            non_physical=non_physical,
+            starter_ids=starter_ids,
+            other_slot_ids=other_slot_ids,
+        )
+        if detail:
+            item_extra["detail"] = detail
         items.append(
             {
                 "league_id": league_id,
@@ -1874,12 +1914,18 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
                 except Exception as exc:
                     stats["errors"].append(f"{user_id}/{league_id}: injury availability failed ({exc})")
                 try:
+                    _starters = {str(p) for p in (my_roster.get("starters") or []) if p and str(p) != "0"}
+                    _other_slots = {
+                        str(p) for key in ("reserve", "taxi") for p in (my_roster.get(key) or []) if p
+                    }
                     push_items.extend(
                         injury_status_push_items(
                             league_id=league_id,
                             league_name=league_name,
                             roster_player_ids=roster_player_ids,
                             players_df=players_df,
+                            starter_ids=_starters or None,
+                            other_slot_ids=_other_slots,
                         )
                     )
                 except Exception as exc:
