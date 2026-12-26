@@ -16,7 +16,7 @@ const PHONE = 390;
 
 // Same rule as simNoHorizontalOverflow.test.ts: nothing on the My week screen may force the page wider than a phone.
 describe("My week cannot widen the page at 390px", () => {
-  it("has no fixed width above the viewport and wraps long names inside a shrinkable column", async () => {
+  it("has no fixed width above the viewport and keeps the player line in a shrinkable column", async () => {
     (api.basketball as unknown as { getWeek: ReturnType<typeof vi.fn> }).getWeek.mockResolvedValue(
       week([pick("p1", "Alexandros Konstantinopoulos-Wolfeschlegelsteinhausen", { availability: "questionable" })]),
     );
@@ -26,9 +26,10 @@ describe("My week cannot widen the page at 390px", () => {
       const w = parseFloat(el.style.width);
       if (!Number.isNaN(w) && el.style.width.endsWith("px")) expect(w).toBeLessThanOrEqual(PHONE);
     }
-    const name = screen.getByText(/Alexandros/);
-    expect(name.className).toContain("break-words");
-    expect(name.parentElement?.className).toContain("min-w-0");
+    // The shared PlayerLine shows "J. Surname" in a min-w-0 column inside a min-w-0 wrapper, so a long name wraps.
+    const line = screen.getByTestId("player-line");
+    expect(line.querySelector(".min-w-0")).not.toBeNull();
+    expect(line.parentElement?.className).toContain("min-w-0");
   });
 
   it("pins the card, the pick row and the option rows to shrink instead of widen", () => {

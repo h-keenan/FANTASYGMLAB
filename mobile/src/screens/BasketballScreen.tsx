@@ -11,7 +11,7 @@ import ErrorState from '../components/ErrorState';
 import GlassCard from '../components/GlassCard';
 import GridBackground from '../components/GridBackground';
 import InjuryChip from '../components/InjuryChip';
-import PlayerAvatar from '../components/PlayerAvatar';
+import PlayerLine from '../components/PlayerLine';
 import { Sheet } from '../components/Sheet';
 import { SkeletonRows } from '../components/Skeleton';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
@@ -43,10 +43,8 @@ function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: Ba
   return (
     <View style={styles.card} testID="basketball-card">
       <View style={styles.top}>
-        <PlayerAvatar playerId={null} name={card.name} position={pick.pos} size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <AppText style={styles.name}>{card.name}</AppText>
-          <AppText style={styles.meta}>{card.meta}</AppText>
+          <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
         </View>
         {card.chip ? <InjuryChip chip={card.chip} /> : null}
       </View>

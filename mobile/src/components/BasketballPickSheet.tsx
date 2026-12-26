@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import InjuryChip from './InjuryChip';
-import PlayerAvatar from './PlayerAvatar';
+import PlayerLine from './PlayerLine';
 import PressableScale from './PressableScale';
 import { Sheet } from './Sheet';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -85,7 +85,7 @@ export default function BasketballPickSheet({
     <Sheet open onClose={onClose} title={view.name} description={view.meta} footer={footer} testID="basketball-pick-sheet">
       <View style={{ gap: spacing.md }}>
         <View style={styles.headRow}>
-          <PlayerAvatar playerId={null} name={pick.name} position={pick.pos} size={40} />
+          <PlayerLine name={pick.name} position={pick.pos} team={pick.team_id} />
           {view.chip ? <InjuryChip chip={view.chip} /> : null}
         </View>
         {view.why ? (

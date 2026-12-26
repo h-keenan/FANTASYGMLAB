@@ -37,10 +37,6 @@ const TEMPLATE_FILES = [
 ];
 // Files allowed to render a raw <PlayerAvatar>/<PlayerName>: path (relative to repo root) -> reason.
 export const RAW_ALLOWLIST = {
-  "web-next/src/components/BasketballContent.tsx": "the basketball player has no football quick view or profile to open (its ids are not Sleeper ids), so the avatar is a plain monogram next to the name; the card's one tap target is the Change button",
-  "web-next/src/components/BasketballPickSheet.tsx": "the basketball player has no football quick view or profile to open (its ids are not Sleeper ids), so the avatar is a plain monogram next to the name; the card's one tap target is the Change button",
-  "mobile/src/components/BasketballPickSheet.tsx": "the basketball player has no football quick view or profile to open (its ids are not Sleeper ids), so the avatar is a plain monogram next to the name; the card's one tap target is the Change button",
-  "mobile/src/screens/BasketballScreen.tsx": "the basketball player has no football quick view or profile to open (its ids are not Sleeper ids), so the avatar is a plain monogram next to the name; the card's one tap target is the Change button",
   "web-next/src/components/ui/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
   "mobile/src/components/PlayerLine.tsx": "the line's avatar is the tappable PlayerAvatarSlot (opens the quick view); the short name is that same player's label, so a second tap target on it would only repeat the avatar's",
   "web-next/src/components/TradeHeroCard.tsx": "the hero side stacks each player's tappable PlayerAvatarSlot (opens the quick view) above the short name; the name is the same player's label, so a second tap target on it would only repeat the avatar's",

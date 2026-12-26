@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { InjuryChip } from "@/components/InjuryChip";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerLine } from "@/components/ui/PlayerLine";
 import { BasketballPickSheet } from "@/components/BasketballPickSheet";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/kit";
@@ -36,12 +36,8 @@ function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: Basketball
   return (
     <div className="bb-card glass-nested" data-testid="basketball-card">
       <div className="bb-card-top">
-        <PlayerAvatar playerId={null} name={card.name} position={pick.pos} size={40} />
         <div className="min-w-0 flex-1">
-          <p className="text-body font-bold break-words">{card.name}</p>
-          <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>
-            {card.meta}
-          </p>
+          <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
         </div>
         {card.chip ? <InjuryChip chip={card.chip} /> : null}
       </div>

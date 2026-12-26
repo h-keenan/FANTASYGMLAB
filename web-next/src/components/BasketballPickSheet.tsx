@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/Button";
 import { InjuryChip } from "@/components/InjuryChip";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerLine } from "@/components/ui/PlayerLine";
 import { Sheet } from "@/components/ui/Sheet";
 import type { BasketballPick } from "@/lib/basketball";
 import { BB_COPY, bbSheetView } from "@/lib/basketballView";
@@ -74,7 +74,7 @@ export function BasketballPickSheet({
     >
       <div className="flex min-w-0 flex-col gap-3">
         <div className="flex items-center gap-3">
-          <PlayerAvatar playerId={null} name={pick.name} position={pick.pos} size={40} />
+          <PlayerLine name={pick.name} position={pick.pos} team={pick.team_id} />
           {view.chip ? <InjuryChip chip={view.chip} /> : null}
         </div>
         {view.why ? (
