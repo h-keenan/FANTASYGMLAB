@@ -1662,3 +1662,20 @@ def test_injury_push_detail_with_more_updates_keeps_count_on_first_line():
     _, body, _ = push_triggers.build_batched_message([item, other])
     print(repr(body))
     assert body == "Kaleb Johnson is now Out (+1 more update)\nIn your starting lineup."
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        "top_priority", "watch", "recap", "injury", "team_situation", "gm_stance_reminder", "lineup_lock",
+        "waiver_reminder", "waiver_steal", "trade_deadline", "weekly_roundup", "sim_week_ready",
+    ],
+)
+def test_every_alert_push_payload_carries_its_category(category):
+    # The tap handlers (app + web service worker) pass `category` to the opened page for the
+    # "Keep getting these alerts?" prompt, so no alert type may ship without it.
+    _title, _body, data = push_triggers.build_batched_message(
+        [{"category": category, "headline": "Something happened", "league_id": "l1", "league_name": "L"}]
+    )
+    assert data["category"] == category
+    assert data["url"].startswith("/")

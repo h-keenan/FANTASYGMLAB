@@ -18,6 +18,7 @@ import { PrivacyPill } from "@/components/PrivacyMode";
 import { AppHeader } from "@/components/AppHeader";
 import { RouteAnalytics } from "@/components/RouteAnalytics";
 import { DeferredTradeOutcomePrompt } from "@/components/DeferredTradeOutcomePrompt";
+import { PushKeepPrompt } from "@/components/PushKeepPrompt";
 import { BRAND_NAME } from "@/lib/brand";
 import { OG_IMAGE } from "@/lib/seo/site";
 import { BootScripts } from "@/components/BootScripts";
@@ -111,6 +112,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                     like mobile's RootNavigator does. Decides for itself
                     whether to show; see that component's doc comment. */}
                 <DeferredTradeOutcomePrompt />
+                <PushKeepPrompt />
                 <PrivacyPill />
                 <PasswordRecoveryGate />
               </PlayerQuickViewProvider>
