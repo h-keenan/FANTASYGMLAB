@@ -62,6 +62,17 @@ export const WRAPPED_COPY = {
   posterVsExpected: "Wins vs expected",
   posterEyebrowPartial: "Season so far",
   posterTitle: "Your season, wrapped",
+  benchPerWeek: "Per week",
+  benchStarted: "Of your best lineup",
+  benchCostWins: "Weeks it cost a win",
+  benchMissed: "Sat on your bench",
+  playoffsBye: "First-round bye",
+  playoffsLeft: "sat on your bench",
+  playoffsLed: "led you with",
+  moveTrade: "Trade",
+  movePickup: "Pickup",
+  moveRunnerUp: "Runner-up",
+  moveFoot: "The top trade or pickup by points gained.",
   closeLabel: "Close Season Wrapped",
   unlock: "Unlock with Pro",
 } as const;
@@ -100,10 +111,34 @@ export type WrappedSlideBody =
   | { kind: "weeks"; series: WrappedChartPoint[]; peak: WrappedChartPoint; valley: WrappedChartPoint; best: { value: string; note: string }; worst: { value: string; note: string } }
   | { kind: "rival"; mine: { name: string; initials: string; pts: string; leads: boolean }; theirs: { name: string; initials: string; pts: string; leads: boolean }; tiles: WrappedTile[] }
   | { kind: "moves"; trade: WrappedTradeSide | null; tradeNet: string | null; tradeLocked: boolean; pickup: { player: WrappedPlayer; net: string; week: number | null; dropped: WrappedPlayer | null } | null }
+  | { kind: "bench"; left: string; fraction: number; tiles: WrappedTile[]; miss: { player: WrappedPlayer; line: string } | null }
+  | { kind: "playoffs"; steps: { mark: string; label: string; tone: WrappedTone }[]; outcome: string; rounds: WrappedPlayoffRound[] }
+  | { kind: "bestmove"; move: WrappedBestMove; runnerUp: { label: string; player: WrappedPlayer | null; net: string } | null; foot: string }
   | { kind: "luck"; diff: string; diffTone: WrappedTone; actual: number; expected: number; max: number; actualText: string; expectedText: string }
   | { kind: "journey"; ranks: number[]; teams: number; lo: number; hi: number; ticks: number[]; tiles: WrappedTile[] }
   | { kind: "grade"; overall: string; persona: string | null; subs: { label: string; letter: string; fraction: number }[]; lines: string[] }
   | { kind: "share"; poster: WrappedPoster };
+
+export interface WrappedPlayoffRound {
+  title: string;
+  mine: string | null;
+  theirs: string | null;
+  opponent: string | null;
+  result: "win" | "loss" | "bye";
+  lead: { player: WrappedPlayer; line: string } | null;
+  note: string | null;
+}
+
+export interface WrappedBestMove {
+  label: string;
+  net: string;
+  unit: string;
+  grade: string | null;
+  got: WrappedPlayer[];
+  sent: WrappedPlayer[];
+  player: WrappedPlayer | null;
+  dropped: WrappedPlayer | null;
+}
 
 export interface WrappedSlide {
   key: string;
@@ -117,6 +152,16 @@ export interface WrappedSlide {
 
 function rec(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+function wrappedPlayerOf(value: unknown): WrappedPlayer | null {
+  const p = rec(value);
+  if (typeof p.id !== "string" || typeof p.name !== "string") return null;
+  return { id: p.id, headshot_id: typeof p.headshot_id === "string" ? p.headshot_id : null, name: p.name, pos: typeof p.pos === "string" ? p.pos : "", team: typeof p.team === "string" ? p.team : "" };
+}
+
+function wrappedPlayersOf(value: unknown): WrappedPlayer[] {
+  return Array.isArray(value) ? value.map(wrappedPlayerOf).filter((p): p is WrappedPlayer => p !== null) : [];
 }
 
 function find(deck: WrappedDeck, id: string): WrappedCard | null {
@@ -304,6 +349,64 @@ export function wrappedSlides(deck: WrappedDeck): WrappedSlide[] | null {
     });
   }
 
+  // 4b. Lineup calls: points left on the bench (the best lineup in hindsight against the one started).
+  const benchCard = find(deck, "bench");
+  if (benchCard) {
+    const d = rec(benchCard.data);
+    const left = wrappedNum(d.left_total);
+    if (left !== null) {
+      const costWins = wrappedNum(d.cost_wins) ?? 0;
+      const pct = wrappedNum(d.started_pct);
+      const miss = rec(d.miss);
+      const mp = wrappedPlayerOf(miss.player);
+      const benchTiles: WrappedTile[] = [{ value: wrappedFmt(d.per_week), label: WRAPPED_COPY.benchPerWeek, tone: "neutral" }];
+      if (pct !== null) benchTiles.push({ value: `${Math.round(pct)}%`, label: WRAPPED_COPY.benchStarted, tone: "good" });
+      if (costWins > 0) benchTiles.push({ value: String(costWins), label: WRAPPED_COPY.benchCostWins, tone: "neutral" });
+      slides.push({
+        key: "bench",
+        label: "Lineup calls",
+        header: header(benchCard),
+        body: {
+          kind: "bench",
+          left: wrappedFmt(left),
+          fraction: pct === null ? 0 : Math.max(0, Math.min(1, pct / 100)),
+          tiles: benchTiles,
+          miss: mp ? { player: mp, line: `${wrappedNum(miss.week) !== null ? `Wk ${wrappedNum(miss.week)} · ` : ""}${WRAPPED_COPY.benchMissed.toLowerCase()}, scored ${wrappedFmt(miss.pts)}` } : null,
+        },
+        cardId: "bench",
+      });
+    }
+  }
+
+  // 4c. The road through the playoffs.
+  const poCard = find(deck, "playoffs");
+  if (poCard) {
+    const d = rec(poCard.data);
+    const rounds = (Array.isArray(d.rounds) ? d.rounds : []).map(rec).filter((r) => r.result === "win" || r.result === "loss" || r.result === "bye");
+    const seed = wrappedNum(d.seed);
+    if (rounds.length && seed !== null) {
+      const steps: { mark: string; label: string; tone: WrappedTone }[] = [{ mark: String(seed), label: `Seed ${seed}`, tone: "good" }];
+      const views: WrappedPlayoffRound[] = rounds.map((r) => {
+        const result = r.result as "win" | "loss" | "bye";
+        const name = String(r.round ?? "");
+        steps.push({ mark: result === "bye" ? "B" : result === "win" ? "W" : "L", label: result === "bye" ? WRAPPED_COPY.playoffsBye : name, tone: result === "loss" ? "neutral" : "good" });
+        const wk = wrappedNum(r.week);
+        const lp = wrappedPlayerOf(rec(r.mvp).player);
+        const left = wrappedNum(r.left_on_bench);
+        return {
+          title: [name, wk !== null ? `Wk ${wk}` : ""].filter(Boolean).join(" · "),
+          mine: result === "bye" ? null : wrappedFmt(r.pts),
+          theirs: result === "bye" ? null : wrappedFmt(r.opp_pts),
+          opponent: typeof r.opponent === "string" && r.opponent ? r.opponent : null,
+          result,
+          lead: lp ? { player: lp, line: `${WRAPPED_COPY.playoffsLed} ${wrappedFmt(rec(r.mvp).pts)}` } : null,
+          note: left !== null ? `${wrappedFmt(left)} pts ${WRAPPED_COPY.playoffsLeft} that week` : null,
+        };
+      });
+      slides.push({ key: "playoffs", label: "Playoffs", header: header(poCard), body: { kind: "playoffs", steps, outcome: String(d.outcome ?? ""), rounds: views }, cardId: "playoffs" });
+    }
+  }
+
   // 5. Moves: best trade and best pickup (Fantasy Sim only; a real league has neither stored).
   const tradesRaw = deck.cards.find((c) => c.id === "trades");
   const tradesCard = find(deck, "trades");
@@ -322,6 +425,43 @@ export function wrappedSlides(deck: WrappedDeck): WrappedSlide[] | null {
       body: { kind: "moves", trade, tradeNet: trade ? wrappedSigned(rec(rec(tradesCard?.data).best).net) : null, tradeLocked: !trade && tradeLocked, pickup },
       cardId: trade ? "trades" : pickup ? "waiver" : null,
     });
+  }
+
+  // 5b. Best move of the year: the single trade or pickup that gained the most points.
+  const bmCard = find(deck, "bestmove");
+  if (bmCard) {
+    const d = rec(bmCard.data);
+    const net = wrappedNum(d.net);
+    const move = (raw: Record<string, unknown>): WrappedBestMove | null => {
+      const wk = wrappedNum(raw.week);
+      const n = wrappedNum(raw.net);
+      if (n === null) return null;
+      const isTrade = raw.type === "trade";
+      const player = wrappedPlayerOf(raw.player);
+      if (!isTrade && !player) return null;
+      return {
+        label: `${isTrade ? WRAPPED_COPY.moveTrade : WRAPPED_COPY.movePickup}${wk !== null ? ` · Wk ${wk}` : ""}`,
+        net: wrappedSigned(n),
+        unit: isTrade ? WRAPPED_COPY.pointsNet : "pts after the pickup",
+        grade: typeof raw.grade === "string" ? raw.grade : null,
+        got: isTrade ? wrappedPlayersOf(raw.got) : [],
+        sent: isTrade ? wrappedPlayersOf(raw.sent) : [],
+        player,
+        dropped: wrappedPlayerOf(raw.dropped),
+      };
+    };
+    const main = net !== null ? move(d) : null;
+    if (main) {
+      const ru = rec(d.runner_up);
+      const runner = move(ru);
+      slides.push({
+        key: "bestmove",
+        label: "Best move",
+        header: header(bmCard),
+        body: { kind: "bestmove", move: main, runnerUp: runner ? { label: runner.label, player: runner.player ?? runner.got[0] ?? null, net: `${runner.net} pts` } : null, foot: WRAPPED_COPY.moveFoot },
+        cardId: "bestmove",
+      });
+    }
   }
 
   // 6. Luck gauge.

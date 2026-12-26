@@ -76,4 +76,23 @@ describe("wrapped lib", () => {
     expect(m.rows.map((r) => r.label)).toEqual(["Your points", "Hawks", "Closest loss"]);
     expect(wrappedView(card("rival", { meetings: 0 })).kind).toBe("locked");
   });
+
+  it("bench, playoff and best-move cards reuse the shared views for the single-card share image", () => {
+    const bench = card("bench", { left_total: 86.4, per_week: 6.2, weeks: 14, started_pct: 94, cost_wins: 2, miss: { player: P, week: 9, pts: 24.6 } });
+    const v = wrappedView(bench);
+    expect(v).toMatchObject({ kind: "hero", hero: "86.4", unit: "pts", chip: "94% of your best lineup" });
+    if (v.kind === "hero") {
+      expect(v.rows).toEqual([{ label: "Per week", value: "6.2 pts" }, { label: "Weeks it cost a win", value: "2" }]);
+      expect(v.foot).toBe("Wk 9 · sat on your bench and scored 24.6");
+    }
+    expect(wrappedShareModel(bench, { season_label: "2026", team_name: "Comets" }).players).toHaveLength(1);
+    expect(wrappedView(card("bench", { left_total: null })).kind).toBe("locked");
+    const po = wrappedView(card("playoffs", { seed: 3, outcome: "Won the title", rounds: [{ week: 16, round: "Semifinal", result: "win", pts: 132.4, opp_pts: 118.9, opponent: "Ghosts" }, { week: 17, round: "Bye", result: "bye" }] }));
+    expect(po.kind === "blocks" && po.blocks.map((b) => [b.label, b.badge, b.hero, b.tone])).toEqual([["Semifinal", "Win · Wk 16", "132.4", "good"]]);
+    expect(wrappedView(card("playoffs", { rounds: [] })).kind).toBe("locked");
+    const trade = wrappedView(card("bestmove", { type: "trade", week: 5, net: 58.3, grade: "A", got: [P], sent: [] }));
+    expect(trade.kind === "trades" && trade.sides[0]).toMatchObject({ grade: "A", week: 5, net: "+58.3 pts net" });
+    const pick = wrappedView(card("bestmove", { type: "pickup", week: 3, net: 41, player: P, dropped: null }));
+    expect(pick).toMatchObject({ kind: "hero", hero: "+41.0", chip: "Pickup Wk 3" });
+  });
 });

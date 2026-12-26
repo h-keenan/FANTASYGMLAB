@@ -8443,6 +8443,7 @@ def get_league_wrapped(
     partial = not (status == "complete" or completed >= regular_end)
     deck = wrapped_real.build_real_wrapped(
         weeks, my_roster_id, season=str(league.get("season") or ""), partial=partial, lookup=lookup, profiles=profiles,
+        roster_positions=league.get("roster_positions") if isinstance(league.get("roster_positions"), list) else None,
         team_name=str((profiles.get(str(my_roster_id)) or {}).get("team_name") or "Your team"),
     )
     return {"ok": True, "wrapped": deck, "reason": ""}
