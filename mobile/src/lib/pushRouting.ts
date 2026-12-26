@@ -34,6 +34,7 @@ export type PushTapTarget =
   | { screen: 'NewsFeed'; leagueId: string; leagueName: string }
   | { screen: 'TradeHistory' }
   | { screen: 'GmGame' }
+  | { screen: 'Basketball' }
   | null;
 
 function str(value: unknown): string {
@@ -54,6 +55,9 @@ export function resolvePushTapTarget(data: unknown): PushTapTarget {
 
   // Fantasy Sim week-ready is league-free: it opens the Sim hub.
   if (str(payload.category) === 'sim_week_ready') return { screen: 'GmGame' };
+
+  // Basketball alerts (pick voided, locks soon, week ready) are league-free: they open My week.
+  if (['bb_pick_voided', 'bb_lock_soon', 'bb_week_ready'].includes(str(payload.category))) return { screen: 'Basketball' };
 
   // An injury push whose payload lost its player id still belongs on the news feed (never a silent Home landing).
   if (str(payload.category) === 'injury' && (!leagueId || !str(payload.player_id))) {
