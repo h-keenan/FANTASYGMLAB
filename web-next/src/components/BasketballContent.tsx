@@ -8,23 +8,29 @@ import { ErrorState } from "@/components/ErrorState";
 import { InjuryChip } from "@/components/InjuryChip";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PlayerLine } from "@/components/ui/PlayerLine";
+import { BasketballFirstRun } from "@/components/BasketballFirstRun";
 import { BasketballPickSheet } from "@/components/BasketballPickSheet";
+import { ShowExplanationsLink } from "@/components/ShowExplanationsLink";
 import { Sheet } from "@/components/ui/Sheet";
 import { Surface } from "@/components/ui/kit";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { api } from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
+import { userGet, userSet } from "@/lib/userStorage";
 import { basketballData, isBasketballUnavailable, type BasketballPick, type BasketballWeek } from "@/lib/basketball";
 import {
   BB_COPY,
+  BB_FIRST_RUN_KEY,
   bbActionMessage,
   bbCardView,
   bbHeadline,
   bbIntro,
+  bbIsAdvanced,
   bbPickOutcome,
   bbReplacePick,
   bbScreen,
   bbWeekLabel,
+  bbWeekScore,
   type BbCardView,
 } from "@/lib/basketballView";
 
@@ -64,6 +70,11 @@ function PlayerCard({ card, pick, onOpen }: { card: BbCardView; pick: Basketball
               </span>
             ) : null}
           </p>
+          {card.choices ? (
+            <p className="text-caption" style={{ color: "var(--color-text-secondary)" }}>
+              {card.choices}
+            </p>
+          ) : null}
           {card.reason ? (
             <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
               {card.reason}
@@ -99,6 +110,7 @@ export function BasketballContent() {
   const [info, setInfo] = useState(false);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [firstRun, setFirstRun] = useState(false);
   const viewed = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -121,8 +133,16 @@ export function BasketballContent() {
     if (load.status === "ready" && !viewed.current) {
       viewed.current = true;
       trackUse("basketball", "week_viewed");
+      // First time here (never finished or skipped the cards): show them once the week is on screen.
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- storage only exists in the browser
+      if (userGet(BB_FIRST_RUN_KEY) !== "1") setFirstRun(true);
     }
   }, [load.status]);
+
+  const finishFirstRun = useCallback(() => {
+    userSet(BB_FIRST_RUN_KEY, "1");
+    setFirstRun(false);
+  }, []);
 
   const run = useCallback(
     async (call: () => Promise<Parameters<typeof bbPickOutcome>[0]>, event: string) => {
@@ -197,6 +217,11 @@ export function BasketballContent() {
             <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
               {bbIntro(level)}
             </p>
+            {bbWeekScore(week, level) ? (
+              <p className="text-body-sm font-bold" style={{ color: "var(--color-money)" }} data-testid="basketball-week-score">
+                {bbWeekScore(week, level)}
+              </p>
+            ) : null}
           </Surface>
           <Surface padding="sm" className="flex flex-col gap-2">
             {week.picks.map((pick) => (
@@ -224,8 +249,10 @@ export function BasketballContent() {
               </div>
             ))}
           </Surface>
+          {bbIsAdvanced(level) ? <ShowExplanationsLink /> : null}
         </>
       )}
+      {firstRun && screen === "list" ? <BasketballFirstRun onDone={finishFirstRun} /> : null}
       {openPick ? (
         <BasketballPickSheet
           key={openPick.player_id}

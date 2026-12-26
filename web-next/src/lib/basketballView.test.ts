@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { bbCardView, bbDateRange, bbHeadline, bbLocksIn, bbScreen, bbSheetView, bbGameLine, BB_COPY, bbIntro, bbReplacePick } from "./basketballView";
+import { bbCardView, bbDateRange, bbHeadline, bbLocksIn, bbScreen, bbSheetView, bbGameLine, BB_COPY, bbIntro, bbReplacePick, bbStepLabel, bbWeekScore } from "./basketballView";
 import { game, pick, week } from "./basketballFixtures";
 
 const TZ = "America/New_York";
@@ -122,5 +122,22 @@ describe("basketballView", () => {
     expect(all).not.toContain("—");
     expect(all).not.toMatch(/\bproj/i);
     for (const s of Object.values(BB_COPY).flatMap((v) => (typeof v === "string" ? [v] : (v as readonly (string | { title: string; body: string })[]).flatMap((x) => (typeof x === "string" ? [x] : [x.title, x.body]))))) expect(s).not.toMatch(/^[A-Z0-9 ]{4,}$/);
+  });
+
+  it("first-run cards: three steps, step labels from the count, no em-dash", () => {
+    expect(BB_COPY.firstRunSteps).toHaveLength(3);
+    expect(bbStepLabel(0, 3)).toBe("Step 1 of 3");
+    expect(JSON.stringify(BB_COPY)).not.toContain("\u2014");
+  });
+
+  it("advanced only: week score once a pick settled, and the game count on an open pick", () => {
+    const settled = pick("a", "A", { state: "settled", can_change: false, points: 38.4 });
+    const w = week([settled, pick("b", "B")], { week_score: 38.4 });
+    expect(bbWeekScore(w, "advanced")).toBe("Week score +38.4 points");
+    expect(bbWeekScore(w, "beginner")).toBe("");
+    expect(bbWeekScore(week([pick("b", "B")]), "advanced")).toBe("");
+    expect(bbCardView(pick("b", "B"), "advanced", TZ).choices).toBe("Chosen from 2 games");
+    expect(bbCardView(pick("b", "B"), "beginner", TZ).choices).toBe("");
+    expect(bbCardView(settled, "advanced", TZ).choices).toBe("");
   });
 });

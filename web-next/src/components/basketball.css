@@ -93,3 +93,50 @@
   border-radius: 14px;
   min-width: 0;
 }
+/* First-run cards: the shared story keeps its layout; only the accent and sentence case come from here. */
+.bb-story .ui-story-kicker {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.bb-first-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+.bb-week-strip {
+  display: flex;
+  gap: var(--space-xs);
+  justify-content: center;
+}
+.bb-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  width: 36px;
+  height: 56px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-caption);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-muted);
+  background: var(--glass-nested-bg);
+  border: 1px solid var(--glass-nested-border);
+}
+.bb-week-day i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text-primary) 20%, transparent);
+}
+.bb-week-day i.bb-week-dot-game {
+  background: color-mix(in srgb, var(--color-text-primary) 55%, transparent);
+}
+.bb-week-day-counted {
+  color: var(--color-text-primary);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+.bb-week-day-counted i {
+  background: var(--color-accent-strong);
+}

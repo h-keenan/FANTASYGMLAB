@@ -11,6 +11,8 @@ vi.hoisted(() => {
 });
 const level = vi.hoisted(() => ({ value: "beginner" as string | null }));
 vi.mock("@/context/ExperienceLevelContext", () => ({ useExperienceLevel: () => ({ level: level.value, setLevel: vi.fn() }) }));
+const store = vi.hoisted(() => ({ seen: "1" as string | null, set: vi.fn() }));
+vi.mock("@/lib/userStorage", () => ({ userGet: () => store.seen, userSet: (_k: string, v: string) => store.set(v) }));
 vi.mock("@/lib/analytics", async (orig) => ({ ...(await orig<typeof import("@/lib/analytics")>()), trackUse: vi.fn() }));
 vi.mock("@/lib/api", async () => {
   const actual = await vi.importActual<typeof import("@/lib/api")>("@/lib/api");
@@ -23,6 +25,7 @@ const sample = () => week([pick("p1", "Jalen Okafor"), pick("p2", "Dario Tesfaye
 describe("BasketballContent", () => {
   beforeEach(() => {
     level.value = "beginner";
+    store.seen = "1";
     vi.clearAllMocks();
   });
 
@@ -127,5 +130,50 @@ describe("BasketballContent", () => {
     bb().getWeek.mockResolvedValue(week([]));
     render(<BasketballContent />);
     expect(await screen.findByText("No players on your squad yet")).toBeInTheDocument();
+  });
+
+  it("first time: shows three cards on the shared story, and finishing remembers it", async () => {
+    store.seen = null;
+    bb().getWeek.mockResolvedValue(sample());
+    render(<BasketballContent />);
+    const story = await screen.findByTestId("basketball-first-run");
+    expect(within(story).getByText("One game per player")).toBeInTheDocument();
+    expect(within(story).getByTestId("basketball-week-strip")).toBeInTheDocument();
+    fireEvent.click(within(story).getByRole("button", { name: "Next page" }));
+    expect(await within(story).findByText("We pick it for you")).toBeInTheDocument();
+    fireEvent.click(within(story).getByRole("button", { name: "Next page" }));
+    fireEvent.click(await within(story).findByTestId("basketball-first-run-done"));
+    expect(store.set).toHaveBeenCalledWith("1");
+    expect(screen.queryByTestId("basketball-first-run")).toBeNull();
+  });
+
+  it("skipping with the X also remembers it, and a returning user sees no cards", async () => {
+    store.seen = null;
+    bb().getWeek.mockResolvedValue(sample());
+    const { unmount } = render(<BasketballContent />);
+    fireEvent.click(await screen.findByRole("button", { name: "Close How basketball works here" }));
+    expect(store.set).toHaveBeenCalledWith("1");
+    unmount();
+    store.seen = "1";
+    render(<BasketballContent />);
+    await screen.findAllByTestId("basketball-card");
+    expect(screen.queryByTestId("basketball-first-run")).toBeNull();
+  });
+
+  it("advanced view adds the week score once picks settled, the game count and the explanations link; beginner gets none", async () => {
+    const settled = pick("p1", "Jalen Okafor", { state: "settled", can_change: false, points: 38.4 });
+    bb().getWeek.mockResolvedValue(week([settled, pick("p2", "Dario Tesfaye")], { week_score: 38.4 }));
+    level.value = "advanced";
+    const { unmount } = render(<BasketballContent />);
+    expect(await screen.findByTestId("basketball-week-score")).toHaveTextContent("Week score +38.4 points");
+    expect(screen.getByText("Chosen from 2 games")).toBeInTheDocument();
+    expect(screen.getByText("Show explanations")).toBeInTheDocument();
+    unmount();
+    level.value = "beginner";
+    render(<BasketballContent />);
+    await screen.findAllByTestId("basketball-card");
+    expect(screen.queryByTestId("basketball-week-score")).toBeNull();
+    expect(screen.queryByText("Chosen from 2 games")).toBeNull();
+    expect(screen.queryByText("Show explanations")).toBeNull();
   });
 });

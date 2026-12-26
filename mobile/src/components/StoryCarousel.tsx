@@ -47,6 +47,8 @@ export default function StoryCarousel({
   onClose,
   initialIndex = 0,
   testID = 'story-carousel',
+  accent,
+  sentenceCase = false,
 }: {
   title: string;
   pages: StoryPage[];
@@ -54,9 +56,13 @@ export default function StoryCarousel({
   onClose: () => void;
   initialIndex?: number;
   testID?: string;
+  /** Progress fill color, for a sport with its own accent. Defaults to the app accent. */
+  accent?: string;
+  /** Keep the eyebrow and kicker in sentence case instead of small caps. */
+  sentenceCase?: boolean;
 }) {
   const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => createStyles(colors, accent, sentenceCase), [colors, accent, sentenceCase]);
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const [state, dispatch] = useReducer(storyReducer, undefined, () => storyInitial(pages.length, initialIndex));
@@ -171,21 +177,22 @@ export default function StoryCarousel({
   );
 }
 
-function createStyles(colors: ThemeColors) {
+function createStyles(colors: ThemeColors, accent?: string, sentenceCase = false) {
+  const caps = sentenceCase ? ({ textTransform: 'none', letterSpacing: 0 } as const) : null;
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.background },
     top: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm, paddingBottom: spacing.xs },
     progress: { flex: 1, flexDirection: 'row', gap: 4 },
     segHit: { flex: 1, paddingVertical: 8 },
     seg: { height: 4, borderRadius: 2, backgroundColor: colors.border, overflow: 'hidden' },
-    segFill: { flex: 1, backgroundColor: colors.accent },
+    segFill: { flex: 1, backgroundColor: accent ?? colors.accent },
     close: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' },
     closeText: { fontSize: FS.title, lineHeight: 24, color: colors.textSecondary },
     head: { paddingHorizontal: spacing.lg, gap: 4 },
-    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, ...caps },
     title: { fontSize: FS.display, lineHeight: 33, fontWeight: '900', color: colors.textPrimary },
     subtitle: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
-    kicker: { paddingHorizontal: spacing.lg, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { paddingHorizontal: spacing.lg, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, ...caps },
     stage: { flex: 1, minHeight: 0 },
     page: { flex: 1, justifyContent: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
     foot: { gap: spacing.sm, paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
