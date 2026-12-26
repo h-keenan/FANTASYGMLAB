@@ -2,7 +2,7 @@
 //
 // Fantasy Sim friend lobbies (invite and public): the response types of /v1/sim/lobbies* and every word the lobby screens
 // show. Pure, no React. Backend: modules/sim/lobby.py. Only what the backend stores is shown here: a lobby has a name, a
-// visibility, a week length, a seat count and members with team names. Starting the league is not built yet.
+// visibility, a week length, a seat count and members with team names. Starting locks the lobby and gives every member their own save of one league; empty seats are AI GMs.
 import { SHARE_SITE_URL } from "./shareLinks.ts";
 
 export type SimLobbyVisibility = "invite" | "public";
@@ -27,6 +27,14 @@ export interface SimLobby {
   is_member: boolean;
   members: SimLobbyMember[];
   created_at?: string | null;
+  started: boolean;
+  started_at?: string | null;
+  /** Seats an AI GM holds when the league starts (or holds now, once started). */
+  ai_seats: number;
+  /** Not started yet and at least LOBBY_MIN_TO_START members. */
+  can_start: boolean;
+  /** The caller's own save of the started league; null until they open it. */
+  game_id?: string | null;
 }
 
 export interface SimLobbyUpsell {
@@ -65,6 +73,7 @@ export interface SimLobbyCreateBody {
 export const LOBBY_SEASON_WEEKS = 17;
 export const LOBBY_CODE_LENGTH = 6;
 export const LOBBY_MEMBERS_SHOWN = 6;
+export const LOBBY_MIN_TO_START = 2;
 
 export type SimLobbyTab = "all" | "24" | "48" | "72";
 
@@ -103,7 +112,8 @@ export function lobbyWeekChip(hours: number): string {
   return `${hours}h weeks`;
 }
 
-export function lobbySeatsLine(lobby: Pick<SimLobby, "seats_open" | "teams">): string {
+export function lobbySeatsLine(lobby: Pick<SimLobby, "seats_open" | "teams"> & { started?: boolean }): string {
+  if (lobby.started) return `Started, ${lobby.teams} teams`;
   const n = lobby.seats_open;
   return n <= 0 ? `Full, ${lobby.teams} of ${lobby.teams} seats taken` : `${n} spot${n === 1 ? "" : "s"} left of ${lobby.teams}`;
 }
@@ -159,7 +169,13 @@ const REASONS: Record<string, string> = {
   lobby_full: "That league is full.",
   already_joined: "You already have a seat in this league.",
   host_cannot_leave: "You host this league. Delete it instead of leaving.",
-  not_host: "Only the host can delete a league.",
+  not_host: "Only the host can do that.",
+  not_enough_members: `A league needs at least ${LOBBY_MIN_TO_START} teams to start. Share the link to get a friend in.`,
+  lobby_started: "This league has already started.",
+  lobby_not_started: "The host has not started this league yet.",
+  not_member: "You need a seat in this league first.",
+  game_limit_reached: "You have the most saved sim games your plan allows. Delete one to open this league.",
+  sim_busy: "The simulator is busy. Try again in a moment.",
   lobby_limit_reached: "You already host the most leagues your plan allows. Delete one to create another.",
   premium_required: "Creating a league needs Pro. Joining is free.",
   sim_storage_unavailable: "Friend leagues are not available yet. Try again later.",
@@ -168,6 +184,23 @@ const REASONS: Record<string, string> = {
 export function lobbyReasonMessage(reason: string): string {
   return REASONS[reason] ?? "Something went wrong. Try again.";
 }
+
+export function lobbyStatusChip(lobby: Pick<SimLobby, "started">): string {
+  return lobby.started ? "Started" : "Waiting";
+}
+
+/** One line under the seat count: what happens at start, or what AI GMs hold now. */
+export function lobbyStatusNote(lobby: Pick<SimLobby, "started" | "ai_seats" | "is_host" | "can_start">): string {
+  const one = lobby.ai_seats === 1;
+  const ai = `${lobby.ai_seats} AI GM${one ? "" : "s"}`;
+  if (lobby.started) return lobby.ai_seats > 0 ? `League started. ${ai} ${one ? "holds the empty seat" : "hold the empty seats"}.` : "League started. Every seat has a manager.";
+  if (!lobby.is_host) return "Waiting for the host to start. Empty seats are filled by AI GMs.";
+  if (!lobby.can_start) return `Starting needs ${LOBBY_MIN_TO_START} teams. Share the link to get a friend in.`;
+  return lobby.ai_seats > 0 ? `Starting locks the lobby. ${ai} ${one ? "fills the empty seat" : "fill the empty seats"}.` : "Starting locks the lobby.";
+}
+
+export const LOBBY_START_LABEL = "Start league";
+export const LOBBY_OPEN_LABEL = "Open draft";
 
 export function lobbyEmptyCopy(tab: SimLobbyTab): { title: string; subtitle: string } {
   return tab === "all"

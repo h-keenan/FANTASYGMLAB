@@ -339,7 +339,7 @@ def clear_pool_cache() -> None:
         _POOL_CACHE.clear()
 
 
-def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
+def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, Any]]:
     require_user = ctx.require_user
 
     def unavailable(exc: SimStoreError | None = None) -> dict[str, Any]:
@@ -729,6 +729,45 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
         row = {**row, "status": state.status}
         return {**_env(pro, state), "game": game_json(row, snap, state, pro),
                 **view.draft_view(snap, state, dctx, seed)}
+
+    def new_lobby_game(user: dict[str, Any], *, seed: int, teams: int, user_slot: int, team_name: str,
+                       claim_free_season: bool) -> dict[str, Any]:
+        """One member's own save of a started lobby's league: the lobby's shared seed and team count, a standard
+        preseason league, the member in seat ``user_slot``, every other seat AI. Returns ``{"game_id"}`` or a lobby
+        reason (``premium_required``, ``game_limit_reached``, ``sim_busy``). Raises SimStoreError on storage trouble."""
+
+        pro = ctx.is_pro(user)
+        uid = str(user.get("id") or "")
+        settings = GameSettings.parse({"teams": teams, "user_slot": user_slot, "auto_lineup": True})
+        store = ctx.store_for(user)
+        limit = MAX_GAMES_PRO if pro else MAX_GAMES_FREE
+        if claim_free_season and not pro and store.free_season_claim(uid) is not None:
+            return {"reason": "premium_required"}
+        if store.count_games(uid) >= limit:
+            return {"reason": "game_limit_reached"}
+        with ctx.compute() as ok:
+            if not ok:
+                return {"reason": "sim_busy"}
+            try:
+                pool = _pool_for(ctx.inputs, settings.scoring_settings)
+                snap = build_snapshot(pool.rows, pool.bye_weeks, settings, seed, user_team_name=team_name or "Your Team",
+                                      scoring_model=default_model().model_id, notes=pool.notes)
+            except SimInputsError:
+                return {"reason": "sim_busy"}
+        try:
+            row = store.create_game(uid, snapshot=snap, seed=seed, max_games=limit)
+        except GameLimitReached:
+            return {"reason": "game_limit_reached"}
+        if claim_free_season and not pro and not store.claim_free_season(uid, row["id"]):
+            store.delete_game(uid, row["id"])
+            return {"reason": "premium_required"}
+        state = GameState(snap)
+        em = Emitter(state, snap)
+        dctx = draft.DraftContext(snap, state)
+        draft.run_ai_picks(dctx, em, seed)
+        commit(store, uid, row["id"], snap, state, em)
+        funnel_events.game_started(ctx.on_event, uid, row["id"])
+        return {"game_id": row["id"]}
 
     @router.get("/games")
     @guarded
@@ -1454,6 +1493,8 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> None:
             return {**_env(pro, state), "result": result, "game": game_json(
                 {**row, "grade_letter": letter}, snap, state, pro), "achievements": _ach(store, uid, gid, snap, state)}
 
+    return new_lobby_game
+
 
 def _role_json(players, role) -> dict[str, Any] | None:
     if role is None or role.kind == "exempt":
@@ -1529,6 +1570,7 @@ def _draft_for_review(snap, events, state):
 def add_lobby_routes(
     router: APIRouter, *, require_user: Callable[..., dict[str, Any]], is_pro: Callable[[dict[str, Any]], bool],
     free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
+    new_game: Callable[..., dict[str, Any]] | None = None,
 ) -> None:
     """``/v1/sim/lobbies*`` (modules/sim/lobby.py holds the rules and storage). Without a ``backend_factory`` (no service role
     configured) every endpoint answers ``sim_storage_unavailable``."""
@@ -1584,7 +1626,7 @@ def add_lobby_routes(
         rows = s.public_open(week_hours or None)
         mem = s.members([str(r["id"]) for r in rows])
         views = [lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows]
-        return lobby.reply(lobbies=[v for v in views if v["seats_open"] > 0 or v["is_member"]])
+        return lobby.reply(lobbies=[v for v in views if (v["seats_open"] > 0 and not v["started"]) or v["is_member"]])
 
     @router.post("/lobbies")
     @guarded
@@ -1636,6 +1678,8 @@ def add_lobby_routes(
         existing = s.members([lid])[lid]
         if any(str(m["user_id"]) == uid for m in existing):
             return lobby.reply("already_joined", lobby=lobby.lobby_view(row, existing, uid))
+        if row.get("started_at"):
+            return lobby.reply("lobby_started", lobby=lobby.lobby_view(row, existing, uid))
         if len(existing) >= int(row["teams"]):
             return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, existing, uid))
         team_name = lobby.clean_text((body or {}).get("team_name"), lobby.TEAM_NAME_MAX + 1) or "Your Team"
@@ -1658,6 +1702,8 @@ def add_lobby_routes(
             return lobby.reply("lobby_not_found")
         if str(row["host_user_id"]) == uid:
             return lobby.reply("host_cannot_leave")
+        if row.get("started_at"):
+            return lobby.reply("lobby_started")
         s.remove_member(str(row["id"]), uid)
         return lobby.reply()
 
@@ -1673,3 +1719,71 @@ def add_lobby_routes(
             return lobby.reply("not_host")
         s.delete_lobby(str(row["id"]))
         return lobby.reply()
+
+    _game_locks: dict[str, threading.Lock] = {}
+    _game_locks_guard = threading.Lock()
+
+    def _member_lock(key: str) -> threading.Lock:
+        with _game_locks_guard:
+            return _game_locks.setdefault(key, threading.Lock())
+
+    def ensure_game(s: lobby.LobbyStore, row: dict[str, Any], user: dict[str, Any]) -> dict[str, Any]:
+        """The caller's own save of the started league: reuse it when linked, else create and link it. The per-seat
+        lock plus the re-read keeps a double tap from making two saves."""
+
+        uid, lid = str(user.get("id") or ""), str(row["id"])
+        with _member_lock(f"{lid}:{uid}"):
+            members = s.members([lid])[lid]
+            seat = next((i for i, m in enumerate(members) if str(m["user_id"]) == uid), None)
+            if seat is None:
+                return lobby.reply("not_member")
+            if members[seat].get("game_id"):
+                return lobby.reply(lobby=lobby.lobby_view(row, members, uid))
+            if new_game is None:
+                raise SimStoreError("Sim games are not available.")
+            made = new_game(user, seed=int(row["seed"]), teams=int(row["teams"]), user_slot=seat + 1,
+                            team_name=str(members[seat]["team_name"]),
+                            claim_free_season=str(row["host_user_id"]) == uid)
+            if made.get("reason"):
+                return lobby.reply(made["reason"], is_premium=is_pro(user),
+                                   upsell=lobby.UPSELL_HOST if made["reason"] == "premium_required" else None)
+            s.set_member_game(lid, uid, made["game_id"])
+            return lobby.reply(lobby=lobby.lobby_view(row, s.members([lid])[lid], uid))
+
+    @router.post("/lobbies/{code}/start")
+    @guarded
+    def start_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+        """Host only. Locks the lobby, fixes its seed and builds the host's save (empty seats are AI GMs). Idempotent:
+        a repeat call, or a retry after a failed first save, returns the started lobby without a second league."""
+
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        if str(row["host_user_id"]) != uid:
+            return lobby.reply("not_host")
+        lid = str(row["id"])
+        members = s.members([lid])[lid]
+        if not row.get("started_at"):
+            if len(members) < lobby.MIN_START_MEMBERS:
+                return lobby.reply("not_enough_members", lobby=lobby.lobby_view(row, members, uid))
+            if s.claim_start(lid, secrets.randbits(62)):
+                row = s.by_code(clean) or row
+            else:  # a parallel call won the flip: fall through as the repeat
+                row = s.by_code(clean) or row
+        return ensure_game(s, row, user)
+
+    @router.post("/lobbies/{code}/enter")
+    @guarded
+    def enter_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+        """A member of a started lobby gets (or re-opens) their own save of its league."""
+
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        if not row.get("started_at"):
+            return lobby.reply("lobby_not_started")
+        return ensure_game(s, row, user)

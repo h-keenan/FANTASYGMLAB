@@ -21,6 +21,8 @@ import { useOrbClearance } from '../lib/orbLayout';
 import {
   LOBBY_TABS,
   LOBBY_WHO,
+  LOBBY_OPEN_LABEL,
+  LOBBY_START_LABEL,
   lobbyCodeReady,
   lobbyCreateBlock,
   lobbyEmptyCopy,
@@ -34,6 +36,8 @@ import {
   lobbySeatsFilled,
   lobbySeatsLine,
   lobbyShareMessage,
+  lobbyStatusChip,
+  lobbyStatusNote,
   lobbyTabHours,
   lobbyWeekChip,
   lobbyWeekNote,
@@ -129,7 +133,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
               avatar={<LeagueCrest leagueId={lobby.code} name={lobby.name} size={40} />}
               title={lobby.name}
               subtitle={lobbySeatsLine(lobby)}
-              trailing={<Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />}
+              trailing={<Tag label={lobby.started ? lobbyStatusChip(lobby) : lobbyWeekChip(lobby.week_hours)} tone={lobby.started ? 'positive' : 'accent'} />}
               onPress={() => onOpen(lobby.code)}
               accessibilityLabel={`${lobby.name}, ${lobbySeatsLine(lobby)}, ${lobbyWeekChip(lobby.week_hours)}`}
             />
@@ -236,7 +240,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
   );
 }
 
-export function SimLobbyDetailView({ code, onGone, onOpenHub }: { code: string; onGone: () => void; onOpenHub: () => void }) {
+export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { code: string; onGone: () => void; onOpenHub: () => void; onOpenDraft: (gameId: string) => void }) {
   const styles = useLobbyStyles();
   const [lobby, setLobby] = useState<SimLobby | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -278,6 +282,13 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub }: { code: string; 
     setBusy(false);
   }, []);
 
+  // Start (host) or re-open (member): both answer with the lobby carrying the caller's own save, which is the draft.
+  const openDraft = (run: () => Promise<SimLobbyEnvelope>) =>
+    act(run, (res) => {
+      if (res.lobby) setLobby(res.lobby);
+      if (res.lobby?.game_id) onOpenDraft(res.lobby.game_id);
+    });
+
   const share = useCallback(async () => {
     if (!lobby) return;
     try {
@@ -298,11 +309,22 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub }: { code: string; 
   if (!lobby) return <LobbyScroll><SkeletonCard /></LobbyScroll>;
 
   const { shown, hidden } = lobbyMembersShown(lobby.members, expanded);
+  const deleteControl = (
+    <ConfirmInPlace label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
+      onConfirm={async () => {
+        const res = await api.deleteSimLobby(lobby.code);
+        if (!res.ok) return false;
+        onGone();
+      }} />
+  );
   return (
     <LobbyScroll>
       <View style={styles.titleRow}>
         <AppText style={[styles.pageTitle, styles.flex]} accessibilityRole="header">{lobby.name}</AppText>
-        <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        <View style={styles.chips}>
+          <Tag label={lobbyStatusChip(lobby)} tone={lobby.started ? 'positive' : 'neutral'} />
+          <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
+        </View>
       </View>
       <Surface variant="primary">
         <View style={styles.center}>
@@ -318,6 +340,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub }: { code: string; 
           <AppText style={styles.cardTitle}>{lobbySeatsFilled(lobby)}</AppText>
         </View>
         <AppText style={styles.body}>{lobbyWeekNote(lobby.week_hours, lobby.season_days)}</AppText>
+        {lobby.is_member ? <AppText style={styles.body} testID="lobby-status-note">{lobbyStatusNote(lobby)}</AppText> : null}
       </Surface>
       <SectionHeading title="Who is in" />
       <Surface padding="none">
@@ -343,17 +366,21 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub }: { code: string; 
               <AppText style={styles.label}>Your team name</AppText>
               <Input value={teamName} maxLength={40} placeholder="Your Team" accessibilityLabel="Your team name" onChangeText={setTeamName} />
             </View>
-            <Button label="Join league" loading={busy} disabled={lobby.seats_open <= 0} disabledReason={lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
+            <Button label="Join league" loading={busy} disabled={lobby.started || lobby.seats_open <= 0} disabledReason={lobby.started ? lobbyReasonMessage('lobby_started') : lobby.seats_open <= 0 ? lobbyReasonMessage('lobby_full') : undefined}
               onPress={() => void act(() => api.joinSimLobby(lobby.code, teamName.trim()), (res) => res.lobby && setLobby(res.lobby))} />
           </View>
         </Surface>
+      ) : lobby.started ? (
+        <>
+          <Button label={LOBBY_OPEN_LABEL} loading={busy} onPress={() => (lobby.game_id ? onOpenDraft(lobby.game_id) : void openDraft(() => api.enterSimLobby(lobby.code)))} />
+          {lobby.is_host ? deleteControl : null}
+        </>
       ) : lobby.is_host ? (
-        <ConfirmInPlace label="Delete league" mode="ask" prompt="Delete this league for everyone?" confirmLabel="Delete" errorText="Could not delete the league."
-          onConfirm={async () => {
-            const res = await api.deleteSimLobby(lobby.code);
-            if (!res.ok) return false;
-            onGone();
-          }} />
+        <>
+          <Button label={LOBBY_START_LABEL} loading={busy} disabled={!lobby.can_start} disabledReason={lobby.can_start ? undefined : lobbyReasonMessage('not_enough_members')}
+            onPress={() => void openDraft(() => api.startSimLobby(lobby.code))} />
+          {deleteControl}
+        </>
       ) : (
         <Button label="Leave league" variant="secondary" loading={busy} onPress={() => void act(() => api.leaveSimLobby(lobby.code), () => onGone())} />
       )}
@@ -367,6 +394,7 @@ function createStyles(colors: ThemeColors) {
     container: { flex: 1, backgroundColor: 'transparent' },
     content: { paddingHorizontal: spacing.lg, gap: spacing.md },
     flex: { flex: 1 },
+    chips: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     stack: { gap: spacing.md },

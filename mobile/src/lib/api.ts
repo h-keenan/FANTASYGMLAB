@@ -4786,6 +4786,10 @@ export const api = {
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/join`, { method: "POST", jsonBody: { team_name: teamName } }),
   leaveSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/leave`, { method: "POST", jsonBody: {} }),
+  startSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/start`, { method: "POST", jsonBody: {} }),
+  enterSimLobby: (code: string) =>
+    authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}/enter`, { method: "POST", jsonBody: {} }),
   deleteSimLobby: (code: string) =>
     authorizedRequest<SimLobbyEnvelope>(`/v1/sim/lobbies/${encodeURIComponent(code)}`, { method: "DELETE" }),
   getSimGameOptions: () => authorizedRequest<SimGameTypes.SimGameOptionsResponse>("/v1/sim/games/options"),

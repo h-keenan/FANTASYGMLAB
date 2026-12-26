@@ -239,7 +239,7 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         inputs=inputs, compute=_compute_slot, sleeper_username=deps.sleeper_username,
         on_event=deps.on_event,
     )
-    game_api.add_routes(router, game_ctx)
+    new_lobby_game = game_api.add_routes(router, game_ctx)
     game_api.add_preview_route(router, game_ctx)
 
     def lobby_free_season_used(user: dict[str, Any]) -> bool:
@@ -257,7 +257,8 @@ def build_router(deps: SimApiDeps) -> APIRouter:
         return sim_backend.ServiceRoleLobbyBackend(str(config["url"]), str(config["service_role_key"]))
 
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
-                              free_season_used=lobby_free_season_used, backend_factory=lobby_backend)
+                              free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
+                              new_game=new_lobby_game)
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

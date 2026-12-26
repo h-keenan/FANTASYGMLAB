@@ -17,6 +17,8 @@ import {
   lobbyReasonMessage,
   lobbySeatsLine,
   lobbyShareMessage,
+  lobbyStatusChip,
+  lobbyStatusNote,
   lobbyTabHours,
   lobbyWeekNote,
   lobbyWeekOptions,
@@ -71,8 +73,20 @@ describe("simLobby copy", () => {
     expect(lobbyCreateBlock("Sunday Scaries")).toBeNull();
   });
 
+  it("says waiting or started, and what AI GMs do", () => {
+    const base = { started: false, ai_seats: 10, is_host: true, can_start: true };
+    expect(lobbyStatusChip({ started: false })).toBe("Waiting");
+    expect(lobbyStatusChip({ started: true })).toBe("Started");
+    expect(lobbyStatusNote(base)).toBe("Starting locks the lobby. 10 AI GMs fill the empty seats.");
+    expect(lobbyStatusNote({ ...base, can_start: false })).toMatch(/needs 2 teams/);
+    expect(lobbyStatusNote({ ...base, is_host: false })).toMatch(/Waiting for the host/);
+    expect(lobbyStatusNote({ ...base, started: true, ai_seats: 1 })).toBe("League started. 1 AI GM holds the empty seat.");
+    expect(lobbyStatusNote({ ...base, started: true, ai_seats: 0 })).toBe("League started. Every seat has a manager.");
+    expect(lobbySeatsLine({ seats_open: 4, teams: 8, started: true })).toBe("Started, 8 teams");
+  });
+
   it("has a message for every reason the backend sends", () => {
-    for (const r of ["lobby_not_found", "lobby_full", "already_joined", "host_cannot_leave", "not_host", "lobby_limit_reached", "premium_required", "sim_storage_unavailable"]) {
+    for (const r of ["lobby_not_found", "lobby_full", "already_joined", "host_cannot_leave", "not_host", "lobby_limit_reached", "premium_required", "sim_storage_unavailable", "not_enough_members", "lobby_started", "lobby_not_started", "not_member", "game_limit_reached", "sim_busy"]) {
       expect(lobbyReasonMessage(r)).not.toBe(lobbyReasonMessage("nope"));
     }
   });
@@ -80,9 +94,9 @@ describe("simLobby copy", () => {
   it("uses no em-dash, emoji or ellipsis in any copy", () => {
     const text = [
       lobbyWhoNote("invite"), lobbyWhoNote("public"), lobbyWeekNote(24, 17), lobbySeatsLine({ seats_open: 0, teams: 8 }),
-      lobbyShareMessage({ name: "A", code: "K7QX2M" }), lobbyEmptyCopy("all").title, lobbyEmptyCopy("all").subtitle,
+      lobbyShareMessage({ name: "A", code: "K7QX2M" }), lobbyStatusNote({ started: false, ai_seats: 4, is_host: true, can_start: true }), lobbyStatusNote({ started: false, ai_seats: 4, is_host: true, can_start: false }), lobbyStatusNote({ started: true, ai_seats: 4, is_host: true, can_start: false }), lobbyEmptyCopy("all").title, lobbyEmptyCopy("all").subtitle,
       lobbyEmptyCopy("48").title, lobbyEmptyCopy("48").subtitle, lobbyFreeSeasonLine(options), lobbyCreateBlock(""),
-      ...["lobby_not_found", "lobby_full", "already_joined", "host_cannot_leave", "not_host", "lobby_limit_reached", "premium_required", "sim_storage_unavailable", "x"].map(lobbyReasonMessage),
+      ...["lobby_not_found", "lobby_full", "already_joined", "host_cannot_leave", "not_host", "lobby_limit_reached", "premium_required", "sim_storage_unavailable", "not_enough_members", "lobby_started", "lobby_not_started", "not_member", "game_limit_reached", "sim_busy", "x"].map(lobbyReasonMessage),
       readFileSync(join(process.cwd(), "src", "lib", "simLobby.ts"), "utf8").split("\n").filter((l) => !l.trim().startsWith("//") && !l.trim().startsWith("*") && !l.trim().startsWith("/*")).join("\n"),
     ].join("\n");
     expect(text).not.toMatch(/—|…|\p{Extended_Pictographic}/u);

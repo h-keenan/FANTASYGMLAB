@@ -156,6 +156,7 @@ export default function GmGameScreen({ navigation, route }: Props) {
   // The pinned notice banner lives at the app root; leaving the Sim never leaves one of its notices behind.
   useEffect(() => () => simNoticeStore.clear(), []);
   const quickStart = route.params?.quickStart === true;
+  const openGameId = route.params?.gameId ?? '';
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const { colors } = useThemeMode();
@@ -358,6 +359,14 @@ export default function GmGameScreen({ navigation, route }: Props) {
     },
     [call],
   );
+
+  // Deep link from a started friend league: open that save once the hub has loaded.
+  const deepOpened = useRef(false);
+  useEffect(() => {
+    if (!openGameId || deepOpened.current || flow.view !== 'hub') return;
+    deepOpened.current = true;
+    void openGame(openGameId);
+  }, [openGameId, flow.view, openGame]);
 
   /** Funnel: `firstWeek` is the first week played, `weeks` how many were played; season_finished once per game. */
   function trackSimProgress(firstWeek: number, weeks: number, finished: boolean) {

@@ -1,8 +1,8 @@
 """Fantasy Sim friend lobbies: invite-code and public lobbies (``/v1/sim/lobbies*``).
 
 The smallest slice of the multiplayer league plan (docs/audits/2026-11-public-sim-leagues.md): create a lobby,
-share its six-letter code, let people take a seat, list the public ones. Starting the league (draft, the shared
-clock, AI GMs in empty seats) is not built here.
+share its six-letter code, let people take a seat, list the public ones. Starting is ``POST /lobbies/{code}/start``: it locks
+the lobby, fixes one seed and gives every member their own save of that league (AI GMs hold the empty seats).
 
 A lobby is read by people who do not own it, so unlike the per-user ``sim_*`` tables this store talks to a
 ``LobbyBackend`` that is not scoped to one user: the service role in production, an in-memory twin in tests.
@@ -36,6 +36,7 @@ CODE_LENGTH = 6
 MAX_HOSTED_FREE = 1
 MAX_HOSTED_PRO = MAX_GAMES_PRO
 PUBLIC_LIST_LIMIT = 50
+MIN_START_MEMBERS = 2
 
 WEEK_LABELS = {24: "Fast", 48: "Standard", 72: "Slow"}
 
@@ -53,8 +54,14 @@ class LobbyBackend(Protocol):
 
     def delete(self, table: str, *, filters: Mapping[str, str]) -> tuple[bool, str]: ...
 
+    def update(self, table: str, *, filters: Mapping[str, str], values: Mapping[str, Any]) -> tuple[list[dict[str, Any]], str]:
+        """Set ``values`` on the matching rows and return the rows that changed (empty when none matched)."""
+        ...
+
 
 def _match(row_value: Any, expr: str) -> bool:
+    if expr == "is.null":
+        return row_value is None
     if expr.startswith("in.(") and expr.endswith(")"):
         return str(row_value) in {p for p in expr[4:-1].split(",") if p}
     return str(row_value) == str(expr)
@@ -93,6 +100,15 @@ class InMemoryLobbyBackend:
                     return False, CONFLICT
             rows.append(copy.deepcopy(dict(row)))
             return True, ""
+
+    def update(self, table, *, filters, values):
+        with self._lock:
+            if self.fail:
+                return [], "Supabase tables are not set up yet."
+            hit = [r for r in self.tables.get(table, []) if all(_match(r.get(k), v) for k, v in filters.items())]
+            for r in hit:
+                r.update(copy.deepcopy(dict(values)))
+            return copy.deepcopy(hit), ""
 
     def delete(self, table, *, filters):
         with self._lock:
@@ -178,6 +194,21 @@ class LobbyStore:
         if not ok:
             raise SimStoreError(err)
 
+    def claim_start(self, lobby_id: str, seed: int) -> bool:
+        """Lock the lobby and fix the league's seed. True only for the one caller that flips it, so a double tap
+        (or two hosts' devices) can never start the league twice."""
+
+        rows, err = self.b.update(LOBBIES, filters={"id": lobby_id, "started_at": "is.null"},
+                                  values={"started_at": datetime.now(timezone.utc).isoformat(), "seed": seed})
+        if err:
+            raise SimStoreError(err)
+        return bool(rows)
+
+    def set_member_game(self, lobby_id: str, user_id: str, game_id: str) -> None:
+        _, err = self.b.update(MEMBERS, filters={"lobby_id": lobby_id, "user_id": user_id}, values={"game_id": game_id})
+        if err:
+            raise SimStoreError(err)
+
     def memberships(self, user_id: str) -> list[dict[str, Any]]:
         return self._rows(MEMBERS, filters={"user_id": user_id})
 
@@ -198,6 +229,9 @@ def lobby_view(row: Mapping[str, Any], members: list[dict[str, Any]], user_id: s
         "week_label": WEEK_LABELS.get(hours, ""), "season_days": season_days(hours), "teams": teams,
         "seats_filled": len(members), "seats_open": max(0, teams - len(members)),
         "is_host": host == user_id, "is_member": any(str(m["user_id"]) == user_id for m in members),
+        "started": bool(row.get("started_at")), "started_at": row.get("started_at"),
+        "ai_seats": max(0, teams - len(members)), "can_start": len(members) >= MIN_START_MEMBERS and not row.get("started_at"),
+        "game_id": next((m.get("game_id") for m in members if str(m["user_id"]) == user_id), None) if row.get("started_at") else None,
         "members": [{"team_name": m["team_name"], "is_host": str(m["user_id"]) == host, "is_you": str(m["user_id"]) == user_id}
                     for m in members],
         "created_at": row.get("created_at"),
