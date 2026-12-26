@@ -17,6 +17,8 @@ import { STORY_SIZE, SHARE_FONT_FAMILY, ShareBackdrop, type ShareBrandAssets } f
 import { TradeShareCard } from "./tradeCard";
 import { MultiTradeShareCard } from "./multiTradeCard";
 import { SeasonReviewShareCard } from "./seasonReviewCard";
+import { BasketballRecapShareCard } from "./basketballRecapCard";
+import type { BbRecap } from "@/lib/basketballRecap";
 import { WrappedPosterCard, WrappedShareCard } from "./wrappedCard";
 import type { WrappedPoster } from "@/lib/wrappedDeck";
 import type { WrappedShareModel } from "@/lib/wrapped";
@@ -306,6 +308,21 @@ export async function renderSeasonReviewCardBlob(model: ReviewShareModel, size: 
   const svg = await renderSeasonReviewCardSvg(model, assets, { size });
   const { width, height } = SEASON_REVIEW_SIZES[size];
   return svgToPngBlob(svg, width, height);
+}
+
+/** The basketball week recap card (1080x1350) as SVG text. Initials only, no photos. */
+export async function renderBasketballRecapCardSvg(recap: BbRecap, assets: ShareStaticAssets): Promise<string> {
+  const satori = await loadSatori(assets.yoga);
+  const { width, height } = STORY_SIZE;
+  const backdrop = svgDataUri(await satori(<ShareBackdrop width={width} height={height} />, { width, height, fonts: assets.fonts }));
+  const brand: ShareBrandAssets = { lockup: assets.lockup, qr: assets.qr, backdrop };
+  return satori(<BasketballRecapShareCard recap={recap} brand={brand} width={width} height={height} />, { width, height, fonts: assets.fonts });
+}
+
+export async function renderBasketballRecapCardBlob(recap: BbRecap): Promise<Blob> {
+  const assets = await loadBrowserAssets();
+  const svg = await renderBasketballRecapCardSvg(recap, assets);
+  return svgToPngBlob(svg, STORY_SIZE.width, STORY_SIZE.height);
 }
 
 /** One Season Wrapped card: players draw initials on the position colour; no real photos are embedded. */

@@ -1,0 +1,162 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useHeaderHeight } from '@react-navigation/elements';
+
+import AppText from '../components/AppText';
+import BasketballRecapShareModal from '../components/BasketballRecapShareModal';
+import Button from '../components/Button';
+import EmptyState from '../components/EmptyState';
+import ErrorState from '../components/ErrorState';
+import GlassCard from '../components/GlassCard';
+import GridBackground from '../components/GridBackground';
+import PlayerLine from '../components/PlayerLine';
+import { SkeletonRows } from '../components/Skeleton';
+import { withAlpha } from '../components/ToneBadge';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { trackUse } from '../lib/analytics';
+import { api } from '../lib/api';
+import { basketballData, isBasketballUnavailable, type BasketballWeek } from '../lib/basketball';
+import { BB_RECAP_COPY, bbBuildRecap } from '../lib/basketballRecap';
+import { abbreviatePlayerName } from '../lib/formatPlayerName';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useOrbClearance } from '../lib/orbLayout';
+import { FS, radii, spacing, type ThemeColors } from '../theme';
+
+type Load = { status: 'loading' } | { status: 'error' } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
+
+/** Basketball week recap, built only from settled picks. Twin of web components/BasketballRecap.tsx. */
+export default function BasketballRecapScreen() {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const navigation = useNavigation<{ goBack: () => void }>();
+  const headerHeight = useHeaderHeight();
+  const orbClearance = useOrbClearance();
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [refreshing, setRefreshing] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const viewed = useRef(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const body = await api.basketball.getWeek();
+      if (isBasketballUnavailable(body)) return setLoad({ status: 'unavailable' });
+      const week = basketballData(body);
+      setLoad(week ? { status: 'ready', week } : { status: 'error' });
+    } catch {
+      setLoad({ status: 'error' });
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const recap = useMemo(() => (load.status === 'ready' ? bbBuildRecap(load.week, abbreviatePlayerName) : null), [load]);
+  if (recap && !viewed.current) {
+    viewed.current = true;
+    trackUse('basketball', 'recap_viewed');
+  }
+
+  const shell = (children: React.ReactNode) => (
+    <View style={styles.root}>
+      <GridBackground />
+      <ScrollView
+        {...FOOTER_SCROLL}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} tintColor={colors.textSecondary} />}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+
+  if (load.status === 'loading') return shell(<SkeletonRows />);
+  if (load.status === 'error') return shell(<ErrorState message={BB_RECAP_COPY.loadFailed} onRetry={() => { setLoad({ status: 'loading' }); void refresh(); }} />);
+  if (load.status === 'unavailable') return shell(<EmptyState icon="basketball-outline" title={BB_RECAP_COPY.unavailableTitle} subtitle={BB_RECAP_COPY.unavailableBody} />);
+
+  return (
+    <>
+      {shell(
+        <>
+          <View style={styles.titleRow}>
+            <AppText style={styles.title} accessibilityRole="header">{BB_RECAP_COPY.title}</AppText>
+            <Button label={BB_RECAP_COPY.back} variant="ghost" onPress={() => navigation.goBack()} />
+          </View>
+          {!recap ? (
+            <EmptyState icon="basketball-outline" title={BB_RECAP_COPY.emptyTitle} subtitle={BB_RECAP_COPY.emptyBody} />
+          ) : (
+            <>
+              <GlassCard variant="primary" padding="lg">
+                <AppText style={styles.label}>{recap.weekLabel || BB_RECAP_COPY.yourWeek}</AppText>
+                <View style={styles.totalRow}>
+                  <AppText style={styles.total} testID="basketball-recap-total">{recap.total}</AppText>
+                  <AppText style={styles.count}>{recap.countLabel}</AppText>
+                </View>
+                <AppText style={styles.average} testID="basketball-recap-average">{recap.average}</AppText>
+              </GlassCard>
+              <GlassCard padding="sm" style={{ gap: spacing.sm }}>
+                {recap.rows.map((row) => (
+                  <View key={row.playerId} style={[styles.row, row.best && { borderColor: withAlpha(colors.premium, 0.6) }]} testID="basketball-recap-row">
+                    <PlayerLine name={row.name} position={row.pos} team={row.team} detail={row.game} value={row.pointsText} />
+                    {row.best || row.repicked ? (
+                      <View style={styles.tags}>
+                        {row.best ? (
+                          <View style={[styles.tag, { borderColor: colors.premium }]}>
+                            <AppText style={[styles.tagText, { color: colors.premium }]}>{BB_RECAP_COPY.bestPick}</AppText>
+                          </View>
+                        ) : null}
+                        {row.repicked ? (
+                          <View style={[styles.tag, { borderColor: colors.borderStrong }]}>
+                            <AppText style={[styles.tagText, { color: colors.textSecondary }]}>{BB_RECAP_COPY.repicked}</AppText>
+                          </View>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                ))}
+              </GlassCard>
+              {recap.lesson ? (
+                <GlassCard padding="md" style={{ gap: spacing.xs }} testID="basketball-recap-lesson">
+                  <AppText style={styles.lessonTitle} accessibilityRole="header">{BB_RECAP_COPY.lessonTitle}</AppText>
+                  <AppText style={styles.lesson}>{recap.lesson}</AppText>
+                </GlassCard>
+              ) : null}
+              <Button
+                label={BB_RECAP_COPY.share}
+                onPress={() => {
+                  trackUse('basketball', 'recap_shared');
+                  setSharing(true);
+                }}
+                testID="basketball-recap-share"
+              />
+            </>
+          )}
+        </>,
+      )}
+      {recap ? <BasketballRecapShareModal visible={sharing} onClose={() => setSharing(false)} recap={recap} /> : null}
+    </>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: 'transparent' },
+    content: { paddingHorizontal: spacing.md, gap: spacing.md },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary },
+    label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+    totalRow: { flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: spacing.sm },
+    total: { fontSize: FS.display, fontWeight: '700', color: colors.textPrimary },
+    count: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary, paddingBottom: spacing.xs },
+    average: { fontSize: FS.bodySm, color: colors.textSecondary },
+    row: { gap: spacing.xs, padding: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    tags: { flexDirection: 'row', gap: spacing.sm },
+    tag: { borderWidth: 1, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+    tagText: { fontSize: FS.caption, fontWeight: '700' },
+    lessonTitle: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
+    lesson: { fontSize: FS.body, color: colors.textPrimary },
+  });
+}

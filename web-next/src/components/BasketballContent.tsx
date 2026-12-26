@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/Button";
+import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { InjuryChip } from "@/components/InjuryChip";
@@ -18,6 +18,7 @@ import { api } from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
 import { userGet, userSet } from "@/lib/userStorage";
 import { basketballData, isBasketballUnavailable, type BasketballPick, type BasketballWeek } from "@/lib/basketball";
+import { BB_RECAP_COPY, BB_RECAP_PATH, bbWeekIsComplete } from "@/lib/basketballRecap";
 import {
   BB_COPY,
   BB_FIRST_RUN_KEY,
@@ -223,6 +224,11 @@ export function BasketballContent() {
               </p>
             ) : null}
           </Surface>
+          {bbWeekIsComplete(week) && week.picks.some((p) => p.state === "settled") ? (
+            <ButtonLink href={BB_RECAP_PATH} variant="secondary" fullWidth data-testid="basketball-recap-link">
+              {BB_RECAP_COPY.entry}
+            </ButtonLink>
+          ) : null}
           <Surface padding="sm" className="flex flex-col gap-2">
             {week.picks.map((pick) => (
               <PlayerCard
