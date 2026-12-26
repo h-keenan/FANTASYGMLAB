@@ -1821,3 +1821,14 @@ captured_at,season,week,player_id,team,position,status,injury_status,body_part,p
 2026-12-25T22:06:31Z,2026,16,7583,DEN,QB,Active,Out,Coach's Decision,,,sleeper_live
 2026-12-25T22:06:31Z,2026,16,8112,ATL,WR,Active,Out,Concussion,,,sleeper_live
 2026-12-25T22:06:31Z,2026,16,9509,ATL,RB,Active,Out,Knee,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,12490,JAX,RB,Active,,,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,12500,JAX,QB,Active,,,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,12544,JAX,RB,Active,Out,Shoulder,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,13011,LAR,WR,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,13275,LAR,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,13287,ARI,RB,Active,,,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,13726,DAL,WR,Active,Out,Collarbone,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,1945,PIT,K,Active,Questionable,Back,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,4464,SEA,QB,Active,Out,Coach's Decision,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,8861,SEA,WR,Active,Out,Ribs,,,sleeper_live
+2026-12-26T02:32:58Z,2026,16,9482,LV,TE,Active,Out,Knee,,,sleeper_live
