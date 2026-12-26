@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
@@ -15,16 +14,17 @@ import {
   KEEP_PROMPT_OFF_FAILED,
   KEEP_PROMPT_OFF_LABEL,
 } from '../lib/pushKeepPrompt';
+import { userStorage } from '../lib/userStorage';
 import { subscribePushTapCategory } from '../lib/pushKeepPromptStore';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, FS, type ThemeColors } from '../theme';
 
 async function readShownDay(prefKey: PushCategory): Promise<string | null> {
-  return AsyncStorage.getItem(keepPromptStorageKey(prefKey));
+  return userStorage.get(keepPromptStorageKey(prefKey));
 }
 
 async function writeShownDay(prefKey: PushCategory, day: string): Promise<void> {
-  await AsyncStorage.setItem(keepPromptStorageKey(prefKey), day);
+  await userStorage.set(keepPromptStorageKey(prefKey), day);
 }
 
 /**

@@ -7,6 +7,7 @@ import { Surface } from "@/components/ui/Surface";
 import { ToastSlot } from "@/components/ui/UndoToast";
 import { useAuth } from "@/context/AuthContext";
 import { api, type PushCategory } from "@/lib/api";
+import { userGet, userSet } from "@/lib/userStorage";
 import {
   claimKeepPrompt,
   keepPromptStorageKey,
@@ -19,20 +20,13 @@ import {
 /** Query param the service worker adds to the URL a push tap opens (push-sw.js); the payload `category` rides in it. */
 export const PUSH_CATEGORY_PARAM = "push";
 
+// Per signed-in user on this device (u:<userId>:...), so the account purge removes it.
 function readShownDay(prefKey: PushCategory): Promise<string | null> {
-  try {
-    return Promise.resolve(window.localStorage.getItem(keepPromptStorageKey(prefKey)));
-  } catch {
-    return Promise.resolve(null);
-  }
+  return Promise.resolve(userGet(keepPromptStorageKey(prefKey)));
 }
 
 function writeShownDay(prefKey: PushCategory, day: string): Promise<void> {
-  try {
-    window.localStorage.setItem(keepPromptStorageKey(prefKey), day);
-  } catch {
-    // Storage blocked: the prompt may show again, which is harmless.
-  }
+  userSet(keepPromptStorageKey(prefKey), day);
   return Promise.resolve();
 }
 

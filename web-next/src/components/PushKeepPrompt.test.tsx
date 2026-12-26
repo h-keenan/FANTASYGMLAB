@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PushKeepPrompt } from "./PushKeepPrompt";
+import { applySessionUser, resetUserStorageForTests } from "@/lib/userStorage";
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -24,6 +25,8 @@ function openFromPush(category: string) {
 describe("PushKeepPrompt", () => {
   beforeEach(() => {
     window.localStorage.clear();
+    resetUserStorageForTests();
+    applySessionUser("u1");
     mocks.get.mockReset().mockResolvedValue({ ok: true, categories: { injury: true, lineup_lock: false } });
     mocks.update.mockReset().mockResolvedValue({ ok: true });
     mocks.auth = { session: { user: { id: "u1" } }, loading: false };
