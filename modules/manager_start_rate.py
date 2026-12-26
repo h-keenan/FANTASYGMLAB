@@ -19,6 +19,7 @@ import math
 import time
 from typing import Any, Iterable, Mapping, Sequence
 
+from modules.coerce import float_finite_or_none
 from modules.weekly_roundup import normalize_position, slot_accepts, starting_slots
 
 logger = logging.getLogger(__name__)
@@ -48,14 +49,6 @@ def _need_at(position: str, slots: Sequence[str]) -> int:
 def _points(row: Mapping[str, Any]) -> Mapping[str, Any]:
     value = row.get("players_points")
     return value if isinstance(value, Mapping) else {}
-
-
-def _num(value: Any) -> float | None:
-    try:
-        number = float(value)
-    except (TypeError, ValueError):
-        return None
-    return number if math.isfinite(number) else None
 
 
 def rates_for_rosters(
@@ -97,7 +90,7 @@ def rates_for_rosters(
                     continue
                 if week in inactive.get(pid, ()):
                     continue
-                score = _num(pts.get(pid))
+                score = float_finite_or_none(pts.get(pid))
                 is_started = pid in started
                 # A benched player with no points was on a bye, out or inactive.
                 if not is_started and not score:
@@ -112,7 +105,7 @@ def rates_for_rosters(
                     cell[1] += 1
                     continue
                 cell[3] += 1
-                mine = _num(pts.get(pid)) or 0.0
+                mine = float_finite_or_none(pts.get(pid)) or 0.0
                 others = [o for o in healthy_by_pos.get(pos, ()) if o[0] != pid]
                 better_starter = any(o[2] and o[1] > mine for o in others)
                 depth = len(others) >= _need_at(pos, slots)
