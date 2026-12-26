@@ -8803,6 +8803,15 @@ def _sim_known_roster_id(user: dict[str, Any], league_id: str) -> str:
     return str((roster or {}).get("roster_id") or "") if roster else ""
 
 
+def _sim_lobby_service_role() -> dict[str, str]:
+    """Friend lobbies are read across accounts, so they use the service role (docs/supabase_sim_lobby.sql: RLS on, no policy)."""
+
+    return {
+        "url": auth_supabase.normalize_supabase_project_url(app_config.config_value("SUPABASE_URL")),
+        "service_role_key": app_config.config_value("SUPABASE_SERVICE_ROLE_KEY"),
+    }
+
+
 # Fantasy Sim (docs/fantasy-sim-api.md): fully isolated under modules/sim, mounted
 # only when SIM_ENABLED is on (default off). The one place real code references it.
 if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
@@ -8820,7 +8829,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             supabase_config=auth_supabase.get_supabase_config,
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
             resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
-            on_event=practice_funnel_emitter.emit,
+            on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role,
         ),
     )
 

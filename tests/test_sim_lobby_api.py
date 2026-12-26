@@ -7,6 +7,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
 from modules.sim import api as sim_api
+from modules.sim import backend as sim_backend
 from modules.sim import lobby
 from modules.sim.store import InMemoryBackend
 
@@ -177,7 +178,7 @@ def test_service_role_backend_builds_postgrest_queries():
             calls.append(url)
             return Resp()
 
-    backend = lobby.ServiceRoleLobbyBackend("https://x.supabase.co/", "k", session=Session())
+    backend = sim_backend.ServiceRoleLobbyBackend("https://x.supabase.co/", "k", session=Session())
     rows, err = backend.select("sim_lobbies", filters={"visibility": "public", "id": "in.(a,b)"}, order="created_at.desc", limit=5)
     assert (rows, err) == ([{"id": "1"}], "")
     assert calls == ["https://x.supabase.co/rest/v1/sim_lobbies?visibility=eq.public&id=in.(a,b)&order=created_at.desc&limit=5"]

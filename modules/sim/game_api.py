@@ -35,6 +35,7 @@ from modules.sim import game_block as blockmod
 from modules.sim import game_history as hist
 from modules.sim import game_story as story
 from modules.sim import game_simto as simto
+from modules.sim import lobby
 from modules.sim import game_funnel_events as funnel_events
 from modules.sim import game_achievements as ach
 from modules.sim import game_home as home
@@ -1512,3 +1513,152 @@ def _draft_for_review(snap, events, state):
 
     found = next((e["payload"]["recap"] for e in events if e["type"] in ("draft_complete", "league_start", "midseason_start")), None)
     return found if found is not None else _draft_from_state(snap, state)
+
+
+def add_lobby_routes(
+    router: APIRouter, *, require_user: Callable[..., dict[str, Any]], is_pro: Callable[[dict[str, Any]], bool],
+    free_season_used: Callable[[dict[str, Any]], bool], backend_factory: Callable[[], lobby.LobbyBackend] | None = None,
+) -> None:
+    """``/v1/sim/lobbies*`` (modules/sim/lobby.py holds the rules and storage). Without a ``backend_factory`` (no service role
+    configured) every endpoint answers ``sim_storage_unavailable``."""
+
+    def store() -> lobby.LobbyStore:
+        if backend_factory is None:
+            raise SimStoreError("Supabase tables are not set up yet.")
+        return lobby.LobbyStore(backend_factory())
+
+    def guarded(fn: Callable[..., Any]) -> Callable[..., Any]:
+        import functools
+
+        @functools.wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            try:
+                return fn(*args, **kwargs)
+            except SimStoreError:
+                return lobby.reply("sim_storage_unavailable")
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from None
+
+        return wrapper
+
+    def one(s: lobby.LobbyStore, code: str, uid: str) -> dict[str, Any] | None:
+        row = s.by_code(code)
+        return None if row is None else lobby.lobby_view(row, s.members([str(row["id"])])[str(row["id"])], uid)
+
+    @router.get("/lobbies/options")
+    @guarded
+    def lobby_options(user: dict[str, Any] = Depends(require_user)):
+        pro = bool(is_pro(user))
+        used = False if pro else bool(free_season_used(user))
+        return {"ok": True, "reason": "", "is_premium": pro, "free_season_used": used,
+                "can_create": pro or not used, "upsell": None if pro or not used else lobby.UPSELL_HOST,
+                "week_hours": [{"hours": h, "label": lobby.WEEK_LABELS[h], "season_days": lobby.season_days(h)} for h in lobby.WEEK_HOURS],
+                "default_week_hours": lobby.DEFAULT_WEEK_HOURS, "team_counts": list(TEAM_COUNTS), "default_teams": lobby.DEFAULT_TEAMS,
+                "name_max": lobby.NAME_MAX, "team_name_max": lobby.TEAM_NAME_MAX}
+
+    @router.get("/lobbies/mine")
+    @guarded
+    def my_lobbies(user: dict[str, Any] = Depends(require_user)):
+        uid, s = str(user.get("id") or ""), store()
+        rows = s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)])
+        mem = s.members([str(r["id"]) for r in rows])
+        return lobby.reply(lobbies=[lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows])
+
+    @router.get("/lobbies")
+    @guarded
+    def public_lobbies(week_hours: int = 0, user: dict[str, Any] = Depends(require_user)):
+        if week_hours and week_hours not in lobby.WEEK_HOURS:
+            raise ValueError("week_hours must be 24, 48 or 72.")
+        uid, s = str(user.get("id") or ""), store()
+        rows = s.public_open(week_hours or None)
+        mem = s.members([str(r["id"]) for r in rows])
+        views = [lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows]
+        return lobby.reply(lobbies=[v for v in views if v["seats_open"] > 0 or v["is_member"]])
+
+    @router.post("/lobbies")
+    @guarded
+    def create_lobby(body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
+        raw = dict(body or {})
+        uid = str(user.get("id") or "")
+        name = lobby.clean_text(raw.get("name"), lobby.NAME_MAX + 1)
+        if not name:
+            raise ValueError("name is required.")
+        if len(name) > lobby.NAME_MAX:
+            raise ValueError(f"name must be at most {lobby.NAME_MAX} characters.")
+        visibility = raw.get("visibility", "invite")
+        if visibility not in lobby.VISIBILITIES:
+            raise ValueError("visibility must be invite or public.")
+        hours = raw.get("week_hours", lobby.DEFAULT_WEEK_HOURS)
+        if isinstance(hours, bool) or hours not in lobby.WEEK_HOURS:
+            raise ValueError("week_hours must be 24, 48 or 72.")
+        teams = raw.get("teams", lobby.DEFAULT_TEAMS)
+        if isinstance(teams, bool) or teams not in TEAM_COUNTS:
+            raise ValueError("teams must be one of: " + ", ".join(str(t) for t in TEAM_COUNTS))
+        team_name = lobby.clean_text(raw.get("team_name"), lobby.TEAM_NAME_MAX + 1) or "Your Team"
+        if len(team_name) > lobby.TEAM_NAME_MAX:
+            raise ValueError(f"team_name must be at most {lobby.TEAM_NAME_MAX} characters.")
+        pro = bool(is_pro(user))
+        if not pro and free_season_used(user):
+            return lobby.reply("premium_required", is_premium=False, upsell=lobby.UPSELL_HOST)
+        s = store()
+        if s.hosted_count(uid) >= (lobby.MAX_HOSTED_PRO if pro else lobby.MAX_HOSTED_FREE):
+            return lobby.reply("lobby_limit_reached", is_premium=pro, upsell=None if pro else lobby.UPSELL_HOST)
+        row = s.create(uid, name=name, visibility=visibility, week_hours=hours, teams=teams, team_name=team_name)
+        return lobby.reply(lobby=one(s, row["code"], uid), is_premium=pro)
+
+    @router.get("/lobbies/{code}")
+    @guarded
+    def get_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+        clean = lobby.normalize_code(code)
+        found = one(store(), clean, str(user.get("id") or "")) if clean else None
+        return lobby.reply(lobby=found) if found else lobby.reply("lobby_not_found")
+
+    @router.post("/lobbies/{code}/join")
+    @guarded
+    def join_lobby(code: str, body: dict[str, Any] | None = Body(default=None), user: dict[str, Any] = Depends(require_user)):
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        lid = str(row["id"])
+        existing = s.members([lid])[lid]
+        if any(str(m["user_id"]) == uid for m in existing):
+            return lobby.reply("already_joined", lobby=lobby.lobby_view(row, existing, uid))
+        if len(existing) >= int(row["teams"]):
+            return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, existing, uid))
+        team_name = lobby.clean_text((body or {}).get("team_name"), lobby.TEAM_NAME_MAX + 1) or "Your Team"
+        if len(team_name) > lobby.TEAM_NAME_MAX:
+            raise ValueError(f"team_name must be at most {lobby.TEAM_NAME_MAX} characters.")
+        s.add_member(lid, uid, team_name)
+        after = s.members([lid])[lid]
+        if len(after) > int(row["teams"]):  # lost a race for the last seat: give it back
+            s.remove_member(lid, uid)
+            return lobby.reply("lobby_full", lobby=lobby.lobby_view(row, [m for m in after if str(m["user_id"]) != uid], uid))
+        return lobby.reply(lobby=lobby.lobby_view(row, after, uid))
+
+    @router.post("/lobbies/{code}/leave")
+    @guarded
+    def leave_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        if str(row["host_user_id"]) == uid:
+            return lobby.reply("host_cannot_leave")
+        s.remove_member(str(row["id"]), uid)
+        return lobby.reply()
+
+    @router.delete("/lobbies/{code}")
+    @guarded
+    def delete_lobby(code: str, user: dict[str, Any] = Depends(require_user)):
+        uid, s = str(user.get("id") or ""), store()
+        clean = lobby.normalize_code(code)
+        row = s.by_code(clean) if clean else None
+        if row is None:
+            return lobby.reply("lobby_not_found")
+        if str(row["host_user_id"]) != uid:
+            return lobby.reply("not_host")
+        s.delete_lobby(str(row["id"]))
+        return lobby.reply()
