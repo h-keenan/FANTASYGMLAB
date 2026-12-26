@@ -837,6 +837,7 @@ def compose_next_move_briefing(
                 free_agents_df=players_df[~players_df["player_id"].astype(str).isin(all_rostered_player_ids)],
                 league_settings=league_settings,
                 score_field=score_field,
+                players_frame=players_df,
             )
         except Exception:
             bye_cover_tile = None

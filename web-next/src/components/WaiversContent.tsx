@@ -594,8 +594,9 @@ export function WaiversContent({
   const bidNote = sharedBidNote(visibleSecondary);
 
   const bestAvailable = useMemo(() => {
-    const activeAgents = data.players.filter((p) => !p.stale_free_agent && (p.score ?? 0) > 0);
-    const source = activeAgents.length > 0 ? activeAgents : data.players;
+    const recommendable = data.players.filter((p) => p.recommendable !== false);
+    const activeAgents = recommendable.filter((p) => !p.stale_free_agent && (p.score ?? 0) > 0);
+    const source = activeAgents.length > 0 ? activeAgents : recommendable;
     return BEST_AVAILABLE_POSITIONS.map((pos) => {
       const group = source.filter((p) => p.position === pos);
       if (group.length === 0) return null;

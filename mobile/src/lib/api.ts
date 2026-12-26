@@ -1505,6 +1505,10 @@ export interface WaiverPlayer {
   acquisition_reason?: string;
   /** Latest time a waiver hold ends (on_waivers only); never guessed for locked players. */
   acquisition_until?: string | null;
+  /** False for a player with no recorded NFL game and no real news that he will play (modules/waiver_never_played.py). Absent on older servers: treat as true. */
+  recommendable?: boolean;
+  /** One plain clause saying why a player with no game on record is recommended anyway; "" otherwise. */
+  zero_game_news?: string;
   /** True when the lineup model says this add fills a need; false for value / stash rows. */
   fills_need?: boolean;
   /** Best stash at the top need when no one on the wire would start there. */

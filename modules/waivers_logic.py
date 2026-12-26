@@ -15,6 +15,7 @@ from modules import player_state_authority
 from modules import league_value_settings
 from modules import rankings
 from modules import waiver_context
+from modules import waiver_never_played
 from modules import redis_cache
 from modules import swr_cache
 from modules import sleeper
@@ -609,6 +610,7 @@ def shared_waiver_adds(
         posture=posture,
         defense_strength=defense_strength,
         bracket_out=bracket_out,
+        players_frame=valued,
     )
 
 
@@ -778,6 +780,7 @@ def rank_priority_add_candidates(
     posture: str = "",
     defense_strength: Mapping[str, Any] | None = None,
     bracket_out: bool = False,
+    players_frame: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Order Priority Adds for THIS roster — not bare dynasty-score tops.
 
@@ -833,6 +836,11 @@ def rank_priority_add_candidates(
         # A player whose game has kicked off is locked until the league's next
         # waiver clear day (modules.acquisition_status): not an add this week.
         candidates = candidates[candidates["acquisition"] != acquisition_status.LOCKED_UNTIL_WAIVERS].copy()
+    if candidates.empty:
+        return candidates
+    # Never recommend a player with no recorded NFL game unless real news backs him (modules.waiver_never_played).
+    # Survivors with zero games carry ``zero_game_news``: the one clause the card shows as his reason.
+    candidates = waiver_never_played.gate(candidates, players=players_frame)
     if candidates.empty:
         return candidates
     settings = league_settings or {}

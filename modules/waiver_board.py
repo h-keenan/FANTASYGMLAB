@@ -33,6 +33,7 @@ from typing import Any, Callable, Mapping, Sequence
 
 import pandas as pd
 
+from modules import waiver_never_played
 from modules import age_profile, drop_candidates as dc, draft_capital, posture_model, roster_value_model as rvm, trade_lineup_model as tlm
 from modules.coerce import float_finite_or_default, float_finite_or_none
 from modules.frame_records import frame_records
@@ -155,11 +156,22 @@ def _availability(rvc: rvm.RosterValueContext, rows: Sequence[Mapping[str, Any]]
     return {p.player_id: sum(p.availability(w, now) for w in span) / len(span) for p in profiles}
 
 
-def _fa_rows(free_agents: pd.DataFrame, played_ids: set[str] | None) -> list[dict[str, Any]]:
-    """Real, actionable free agents: not stale, not role-blocked, not locked, and (when known) with a game played."""
+def _fa_rows(
+    free_agents: pd.DataFrame,
+    played_ids: set[str] | None,
+    players: pd.DataFrame | None = None,
+    *,
+    never_played_rule: bool = True,
+) -> list[dict[str, Any]]:
+    """Real, actionable free agents: not stale, not role-blocked, not locked, and (when known) with a game played.
+
+    Nobody with no recorded NFL game is ever a board item unless real news backs him
+    (``modules.waiver_never_played``, the same rule Priority Adds apply). ``never_played_rule=False`` is only for the
+    dynasty-upside rows, see the note in ``build_waiver_board``."""
 
     rows: list[dict[str, Any]] = []
-    for row in frame_records(free_agents):
+    frame = waiver_never_played.gate(free_agents, players=players) if never_played_rule else free_agents
+    for row in frame_records(frame):
         pid = _text(row.get("player_id"))
         if not pid or row.get("stale_free_agent") or _blocked(row):
             continue
@@ -744,11 +756,14 @@ def build_waiver_board(
     max_items: int = MAX_ITEMS_PER_CATEGORY,
     playoff_odds: float | None = None,
 ) -> dict[str, Any]:
-    rows = _fa_rows(free_agents, played_ids)
+    rows = _fa_rows(free_agents, played_ids, rvc.all_players)
     by_id = {_text(r["player_id"]): r for r in rows}
     # Dynasty upside is about players who have NOT produced yet, so the "has played a game" filter that keeps the weekly
     # categories honest does not apply to it.
-    upside_rows = _fa_rows(free_agents, None) if dynasty else []
+    # OPEN DECISION (not enforced here): the dynasty-upside category exists to list young players with no production
+    # yet, and tests/test_waiver_board.py plus the board golden fixtures assert exactly that (a zero-game second-year
+    # RB). Applying the never-played rule would empty the category, so those tests need a product decision first.
+    upside_rows = _fa_rows(free_agents, None, rvc.all_players, never_played_rule=False) if dynasty else []
     for r in upside_rows:
         by_id.setdefault(_text(r["player_id"]), r)
     checked = int(len(free_agents)) if free_agents is not None else 0
@@ -917,6 +932,11 @@ def build_waiver_board(
                     "cost": (cost_for(row) if cost_for else {}) or {},
                 },
             }
+            news = _text(row.get(waiver_never_played.NEWS_COLUMN))
+            if news:
+                # No game on record: the card says in plain words why he is on the board anyway.
+                item["zero_game_news"] = news
+                item["why"] = f"{news}. {item.get('why') or ''}".strip()
             item["has_role"] = has_real_role(item, row)
             item["priority"] = round(max(0.0, priority_for(
                 cat, {**extra, "value_delta": item["value_delta"]}, weight=weight, effective_weeks=eff_weeks,
