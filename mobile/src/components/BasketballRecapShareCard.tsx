@@ -75,7 +75,7 @@ const styles = StyleSheet.create({
   average: { fontSize: FS.bodySm, color: colors.textSecondary },
   rows: { gap: spacing.xs, marginTop: spacing.sm },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
-  avatar: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  avatar: { width: 36, height: 36, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontSize: FS.caption, fontWeight: '800' },
   name: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
   meta: { fontSize: FS.caption, color: colors.textSecondary },
