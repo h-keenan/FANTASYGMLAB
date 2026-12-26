@@ -66,6 +66,14 @@ export const BB_COPY = {
   reopenedStatus: "Pick reopened",
   reopenedTitle: "This pick was reopened",
   reopenedBody: "You can change it until tip-off.",
+  firstRunTitle: "How basketball works here",
+  firstRunSteps: [
+    { title: "One game per player", body: "Each player plays several games a week. Only one of them counts for you." },
+    { title: "We pick it for you", body: "We pick the best game and tell you why in one line." },
+    { title: "Change it until tip-off", body: "Picks lock at tip-off. Nothing changes after that." },
+  ],
+  firstRunDone: "Show my week",
+  weekScoreLabel: "Week score",
   rulesTitle: "What happens when",
   rules: [
     { title: "A player does not play", body: "If a player is on the floor for 0 minutes, we void that pick and reopen it. You pick again from the games that have not started." },
@@ -74,11 +82,28 @@ export const BB_COPY = {
   ],
 } as const;
 
+/** The week strip on the first card: one letter per day, with the day one game counts on lit (an illustration, not data). */
+export const BB_FIRST_RUN_DAYS = { letters: ["M", "T", "W", "T", "F", "S", "S"], counted: 2, otherGames: [1, 4, 6] } as const;
+
+/** Stored per account (userStorage on both platforms) once the first-run cards were finished or skipped. */
+export const BB_FIRST_RUN_KEY = "fgl:basketball:first-run-seen";
+
+export function bbStepLabel(index: number, count: number): string {
+  return `Step ${index + 1} of ${count}`;
+}
+
 export type BasketballLevel = "new_to_fantasy" | "beginner" | "advanced" | null | undefined;
 
 /** Beginner copy and the one-button card for everyone but an explicit "advanced" (never answered counts as beginner). */
 export function bbIsAdvanced(level: BasketballLevel): boolean {
   return level === "advanced";
+}
+
+/** "Week score +38.4 points", Advanced only and only once a pick has settled (the response's week_score is settled points). */
+export function bbWeekScore(week: Pick<BasketballWeek, "picks" | "week_score">, level: BasketballLevel): string {
+  if (!bbIsAdvanced(level) || !week.picks.some((p) => p.state === "settled")) return "";
+  const label = pointsLabel(week.week_score);
+  return label ? `${BB_COPY.weekScoreLabel} ${label} points` : "";
 }
 
 export function bbIntro(level: BasketballLevel): string {
@@ -202,6 +227,8 @@ export interface BbCardView {
   countdown: string;
   /** Advanced only: "Auto" or "Manual", from the pick's source. */
   sourceTag: string;
+  /** Advanced only: "Chosen from 3 games", from the pick's own game options. */
+  choices: string;
   /** Settled points ("+38.4"), shown in money green. */
   points: string;
   /** True for a 0 score (a voided pick with no game left), drawn plain instead of in money green. */
@@ -279,6 +306,7 @@ export function bbCardView(pick: BasketballPick, level: BasketballLevel, tz?: st
     reason,
     countdown: pick.state === "open" && !postponed ? bbLocksIn(pick.locks_in_seconds) : "",
     sourceTag,
+    choices: advanced && hasGame && pick.state === "open" && pick.options.length > 1 ? `Chosen from ${pick.options.length} games` : "",
     points: pick.state === "settled" ? pointsLabel(pick.points) : zeroVoid ? "0" : "",
     pointsIsZero: zeroVoid || (pick.state === "settled" && pick.points === 0),
     action: pick.state === "no_pick" ? BB_COPY.choose : BB_COPY.change,

@@ -51,6 +51,7 @@ export function StoryCarousel({
   onClose,
   initialIndex = 0,
   testId = "story-carousel",
+  className,
 }: {
   title: string;
   pages: StoryPage[];
@@ -58,6 +59,8 @@ export function StoryCarousel({
   onClose: () => void;
   initialIndex?: number;
   testId?: string;
+  /** A scope class (for example a sport's accent). The story is portaled to <body>, so a parent's scope would not reach it. */
+  className?: string;
 }) {
   const [state, dispatch] = useReducer(storyReducer, undefined, () => storyInitial(pages.length, initialIndex));
   const rootRef = useRef<HTMLDivElement>(null);
@@ -129,7 +132,7 @@ export function StoryCarousel({
         rootRef.current = node;
         sheetRef.current = node;
       }}
-      className="ui-story"
+      className={className ? `ui-story ${className}` : "ui-story"}
       role="dialog"
       aria-modal="true"
       aria-label={title}

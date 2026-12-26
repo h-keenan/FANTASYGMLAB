@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AppText from '../components/AppText';
+import BasketballFirstRun from '../components/BasketballFirstRun';
 import BasketballPickSheet from '../components/BasketballPickSheet';
 import Button from '../components/Button';
 import EmptyState from '../components/EmptyState';
@@ -13,6 +14,7 @@ import GridBackground from '../components/GridBackground';
 import InjuryChip from '../components/InjuryChip';
 import PlayerLine from '../components/PlayerLine';
 import { Sheet } from '../components/Sheet';
+import ShowExplanationsLink from '../components/ShowExplanationsLink';
 import { withAlpha } from '../components/ToneBadge';
 import { SkeletonRows } from '../components/Skeleton';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
@@ -23,18 +25,22 @@ import { basketballData, isBasketballUnavailable, type BasketballPick, type Bask
 import {
   BB_ACCENT,
   BB_COPY,
+  BB_FIRST_RUN_KEY,
   bbActionMessage,
   bbCardView,
   bbHeadline,
   bbIntro,
+  bbIsAdvanced,
   bbPickOutcome,
   bbReplacePick,
   bbScreen,
   bbWeekLabel,
+  bbWeekScore,
   type BbCardView,
 } from '../lib/basketballView';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
+import { userStorage } from '../lib/userStorage';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
@@ -64,6 +70,7 @@ function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: Ba
             {card.headline}
             {card.sourceTag ? <AppText style={styles.tag}>{`  ${card.sourceTag}`}</AppText> : null}
           </AppText>
+          {card.choices ? <AppText style={styles.choices}>{card.choices}</AppText> : null}
           {card.reason ? <AppText style={styles.reason}>{card.reason}</AppText> : null}
           {card.points ? <AppText style={card.pointsIsZero ? styles.pointsZero : styles.points}>{`${card.points} points`}</AppText> : null}
           {card.note ? <AppText style={styles.reason}>{card.note}</AppText> : null}
@@ -88,6 +95,7 @@ export default function BasketballScreen() {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [firstRun, setFirstRun] = useState(false);
   const viewed = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -99,6 +107,8 @@ export default function BasketballScreen() {
       if (week && !viewed.current) {
         viewed.current = true;
         trackUse('basketball', 'week_viewed');
+        // First time here (never finished or skipped the cards): show them once the week is on screen.
+        void userStorage.get(BB_FIRST_RUN_KEY).then((seen) => { if (seen !== '1') setFirstRun(true); }, () => undefined);
       }
     } catch {
       setLoad({ status: 'error', message: BB_COPY.loadFailed });
@@ -135,6 +145,11 @@ export default function BasketballScreen() {
     },
     [refresh],
   );
+
+  const finishFirstRun = useCallback(() => {
+    setFirstRun(false);
+    void userStorage.set(BB_FIRST_RUN_KEY, '1').catch(() => undefined);
+  }, []);
 
   const shell = (children: React.ReactNode) => (
     <View style={styles.root}>
@@ -183,6 +198,7 @@ export default function BasketballScreen() {
                 <AppText style={styles.label}>{bbWeekLabel(week.period)}</AppText>
                 <AppText style={styles.headline}>{bbHeadline(week.picks)}</AppText>
                 <AppText style={styles.intro}>{bbIntro(level)}</AppText>
+                {bbWeekScore(week, level) ? <AppText style={styles.points} testID="basketball-week-score">{bbWeekScore(week, level)}</AppText> : null}
               </GlassCard>
               <GlassCard padding="sm" style={{ gap: spacing.sm }}>
                 {week.picks.map((pick) => (
@@ -207,10 +223,12 @@ export default function BasketballScreen() {
                   </View>
                 ))}
               </GlassCard>
+              {bbIsAdvanced(level) ? <ShowExplanationsLink /> : null}
             </>
           )}
         </>,
       )}
+      {firstRun && screen === 'list' ? <BasketballFirstRun onDone={finishFirstRun} /> : null}
       {openPick ? (
         <BasketballPickSheet
           key={openPick.player_id}
@@ -249,6 +267,7 @@ function createStyles(colors: ThemeColors) {
     pickRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
     game: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     tag: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+    choices: { fontSize: FS.caption, color: colors.textSecondary },
     reason: { fontSize: FS.bodySm, color: colors.textSecondary },
     points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.money },
     pointsZero: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textSecondary },

@@ -13,6 +13,8 @@ import {
   bbReplacePick,
   bbScreen,
   bbSheetView,
+  bbStepLabel,
+  bbWeekScore,
 } from './basketballView.ts';
 import { game, pick, week } from './basketballFixtures.ts';
 
@@ -92,4 +94,20 @@ test('shared copy has no em-dashes and no projection words', () => {
   const all = JSON.stringify(BB_COPY);
   assert.ok(!all.includes('—'));
   assert.ok(!/\bproj/i.test(all));
+});
+
+test('first-run cards: three steps, step labels from the count', () => {
+  assert.equal(BB_COPY.firstRunSteps.length, 3);
+  assert.equal(bbStepLabel(0, 3), 'Step 1 of 3');
+});
+
+test('advanced only: week score once a pick settled, and the game count on an open pick', () => {
+  const settled = pick('a', 'A', { state: 'settled', can_change: false, points: 38.4 });
+  const w = week([settled, pick('b', 'B')], { week_score: 38.4 });
+  assert.equal(bbWeekScore(w, 'advanced'), 'Week score +38.4 points');
+  assert.equal(bbWeekScore(w, 'beginner'), '');
+  assert.equal(bbWeekScore(week([pick('b', 'B')]), 'advanced'), '');
+  assert.equal(bbCardView(pick('b', 'B'), 'advanced', TZ).choices, 'Chosen from 2 games');
+  assert.equal(bbCardView(pick('b', 'B'), 'beginner', TZ).choices, '');
+  assert.equal(bbCardView(settled, 'advanced', TZ).choices, '');
 });
