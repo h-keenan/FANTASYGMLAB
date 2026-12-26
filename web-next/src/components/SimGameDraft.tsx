@@ -10,6 +10,7 @@ import { Toggle } from "@/components/Toggle";
 import { useBottomPillContext } from "@/lib/useBottomPillContext";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SimDraftBoard } from "@/components/SimDraftBoard";
+import { SimDraftGrid } from "@/components/SimDraftGrid";
 import { SimDraftGlyph } from "@/components/SimDraftGlyphs";
 import { SimRosterStrip } from "@/components/SimRosterStrip";
 import { SimDraftOverview, SimFullBoardSheet, SimRecentStrip, SimSurvivalLine } from "@/components/SimDraftOverview";
@@ -57,12 +58,13 @@ import {
 import { playerSurname, shortPlayerName } from "@/lib/playerNameDisplay";
 import { SIM_LOAD_ERROR } from "@/lib/simErrorCopy";
 
-type Panel = "board" | "queue" | "roster" | "picks";
+type Panel = "clock" | "board" | "queue" | "recap";
 
 /**
  * The draft room: ONE compact clock module (a dense status line with the pick action, expanding to needs, best
- * available and AUTO DRAFT), who has been drafted (recent picks + mini board) always on the page, and ONE tab row:
- * Players (search, one filter/sort row), your queue, your roster by need and the pick log. The pick clock runs only while you are on the
+ * available and AUTO DRAFT), who has been drafted (recent picks + mini board), and ONE tab row on phones:
+ * Clock, Best (search, one filter/sort row), your queue and the Recap (your roster by need and the pick log). At desktop
+ * widths the same data becomes one live board: the rounds-by-teams grid beside best available, your queue and recent picks. The pick clock runs only while you are on the
  * turn; at zero, and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A
  * pick resolves every AI pick up to your next turn in one call.
  */
@@ -74,7 +76,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">("loading");
   const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
   const [players, setPlayers] = useState<Record<string, SimGamePlayer>>({});
-  const [panel, setPanel] = useState<Panel>("board");
+  const [panel, setPanel] = useState<Panel>("clock");
   const [busy, setBusy] = useState<"pick" | "auto" | null>(null);
   // Optimistic pick: the player the user just tapped, shown as drafted until the server answers.
   const [optimistic, setOptimistic] = useState<SimGamePlayer | null>(null);
@@ -262,8 +264,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     return map;
   }, [draft?.teams]);
 
-  // Phones (concept A): the draft room's panel tabs live in the bottom pill. On the clock the chip is "Draft T. Okafor" (the pick the
-  // bar suggests) and the strip yields to Players | Queue | Picks (your Roster strip stays in the header); otherwise the four panels + Auto-pick.
+  // Phones (concept A): the draft room's panel tabs live in the bottom pill: Clock, Best, Queue, Recap. On the clock the chip is
+  // "Draft T. Okafor" (the pick the bar suggests); otherwise it is Auto draft.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === "in_progress";
   const hintName = hint?.player.name?.trim() ?? "";
   const hintShort = hintName ? shortPlayerName(hintName) : "";
@@ -274,10 +276,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           id: "sim-draft",
           label: "Draft panels",
           tabs: [
-            { key: "board", label: "Players", glyph: "players" },
+            { key: "clock", label: "Clock", glyph: "history" },
+            { key: "board", label: "Best", glyph: "players" },
             { key: "queue", label: queue.ids.length ? `Queue ${queue.ids.length}` : "Queue", glyph: "queue" },
-            ...(draftChip && panel !== "roster" ? [] : [{ key: "roster", label: "Roster", glyph: "roster" as const }]),
-            { key: "picks", label: "Picks", glyph: "picks" },
+            { key: "recap", label: "Recap", glyph: "recaps" },
           ],
           activeKey: panel,
           onSelect: (key) => setPanel(key as Panel),
@@ -345,7 +347,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     />
   );
 
-  const side = (which: Exclude<Panel, "board">) => {
+  const side = (which: "queue" | "recap") => {
     if (which === "queue") {
       return (
         <section className="flex flex-col gap-2" aria-label="Your queue">
@@ -385,38 +387,38 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         </section>
       );
     }
-    if (which === "roster") {
-      return (
-        <section className="flex flex-col gap-2" aria-label="Your roster">
-          <SectionHeading note={`Starters: ${game.settings.slots.join(", ")}.`}>Your roster</SectionHeading>
-          <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${needs.length}, minmax(0, 1fr))` }} aria-label="Roster needs">
-            {needs.map((n) => (
-              <li key={n.pos} className="glass-surface p-2 text-center">
-                <p className="text-xs font-bold">{n.pos}</p>
-                <p className="text-sm font-extrabold" style={{ color: n.have >= n.starters ? "var(--color-success)" : "var(--color-warning)" }}>
-                  {n.have}/{n.starters}
-                </p>
-              </li>
-            ))}
-          </ul>
-          {draft.your_roster.length === 0 ? (
-            <EmptyState title="No picks yet" subtitle="Your drafted players show up here." />
-          ) : (
-            draft.your_roster.map((player) => {
-              const justLanded = landed.ids.includes(player.id);
-              return (
-                <div key={player.id} className={justLanded ? "enter-pop" : undefined} data-landed={justLanded ? "true" : undefined}>
-                  <SimPlayerLine player={player} onOpen={ctx.openPlayer} trailing={justLanded && landed.auto ? <PulseChip label="Auto-picked" /> : undefined} />
-                </div>
-              );
-            })
-          )}
-        </section>
-      );
-    }
+    const rosterSection = (
+      <section className="flex flex-col gap-2" aria-label="Your roster">
+        <SectionHeading note={`Starters: ${game.settings.slots.join(", ")}.`}>Your roster</SectionHeading>
+        <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${needs.length}, minmax(0, 1fr))` }} aria-label="Roster needs">
+          {needs.map((n) => (
+            <li key={n.pos} className="glass-surface p-2 text-center">
+              <p className="text-xs font-bold">{n.pos}</p>
+              <p className="text-sm font-extrabold" style={{ color: n.have >= n.starters ? "var(--color-success)" : "var(--color-warning)" }}>
+                {n.have}/{n.starters}
+              </p>
+            </li>
+          ))}
+        </ul>
+        {draft.your_roster.length === 0 ? (
+          <EmptyState title="No picks yet" subtitle="Your drafted players show up here." />
+        ) : (
+          draft.your_roster.map((player) => {
+            const justLanded = landed.ids.includes(player.id);
+            return (
+              <div key={player.id} className={justLanded ? "enter-pop" : undefined} data-landed={justLanded ? "true" : undefined}>
+                <SimPlayerLine player={player} onOpen={ctx.openPlayer} trailing={justLanded && landed.auto ? <PulseChip label="Auto-picked" /> : undefined} />
+              </div>
+            );
+          })
+        )}
+      </section>
+    );
     return (
+      <div className="flex flex-col gap-4" data-testid="draft-recap-panel">
+      {rosterSection}
       <section className="flex flex-col gap-2" aria-label="Pick log">
-        <SectionHeading note="Newest first. Steal and reach compare a pick to its ADP.">Picks</SectionHeading>
+        <SectionHeading note="Newest first. Steal and reach compare a pick to its ADP.">Pick log</SectionHeading>
         {recent.length === 0 ? (
           <EmptyState title="No picks yet" subtitle="Picks show up here as the draft moves." />
         ) : (
@@ -440,6 +442,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           ))
         )}
       </section>
+      </div>
     );
   };
 
@@ -504,31 +507,49 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
     </CompactModule>
   );
 
-  const sidePanel = (wide ? (panel === "board" ? "queue" : panel) : panel) as Exclude<Panel, "board">;
   const tabs = [
-    ...(wide ? [] : [{ label: "Players", value: "board", glyph: "players" as const }]),
+    { label: "Clock", value: "clock", glyph: "history" as const },
+    { label: "Best", value: "board", glyph: "players" as const },
     { label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ""}`, value: "queue", glyph: "queue" as const },
-    { label: "Roster", value: "roster", glyph: "roster" as const },
-    { label: "Picks", value: "picks", glyph: "picks" as const },
+    { label: "Recap", value: "recap", glyph: "recaps" as const },
   ];
-  const activeTab = wide && panel === "board" ? "queue" : panel;
+
+  // Desktop widths: one live board. The pick clock and AUTO DRAFT sit in the header module, the rounds-by-teams grid on the
+  // left, best available, your queue and the latest picks on the right (the same Best and Queue logic as the phone tabs).
+  if (wide) {
+    return (
+      <div className="flex flex-col gap-3" data-testid="draft-desktop-board">
+        {header}
+        <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
+        <div className="grid gap-4 items-start" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)" }}>
+          <section className="flex flex-col gap-2" aria-label="Draft board">
+            <SectionHeading note="Rounds by team. Your column is outlined.">Draft board</SectionHeading>
+            <SimDraftGrid draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
+          </section>
+          <div className="flex flex-col gap-4">
+            <section className="flex flex-col gap-2" aria-label="Best available">
+              <SectionHeading>Best available</SectionHeading>
+              {board}
+            </section>
+            {side("queue")}
+            <SimRecentStrip
+              cards={recentCards}
+              onOpenPlayer={(card) => { const found = players[card.player.id]; if (found) ctx.openPlayer(found); }}
+            />
+          </div>
+        </div>
+        {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-3">
-      {header}
-      <SimDraftOverview draft={draft} teams={game.settings.teams} onFullBoard={() => setFullBoard(true)} />
+      {panel === "clock" ? header : null}
+      {panel === "clock" ? <SimDraftOverview draft={draft} teams={game.settings.teams} onFullBoard={() => setFullBoard(true)} /> : null}
       <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
-      {pillOwnsTabs ? null : <PillRow ariaLabel="Draft panels" variant="fill" options={tabs} active={activeTab} onSelect={(value) => setPanel(value as Panel)} />}
-      {wide ? (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)" }}>
-          <div>{board}</div>
-          <div>{side(sidePanel)}</div>
-        </div>
-      ) : panel === "board" ? (
-        board
-      ) : (
-        side(panel as Exclude<Panel, "board">)
-      )}
+      {pillOwnsTabs ? null : <PillRow ariaLabel="Draft panels" variant="fill" options={tabs} active={panel} onSelect={(value) => setPanel(value as Panel)} />}
+      {panel === "board" ? board : panel === "queue" || panel === "recap" ? side(panel) : null}
       {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
     </div>
   );

@@ -62,12 +62,12 @@ import { spacing, type ThemeColors, FS } from '../theme';
 import { playerSurname, shortPlayerName } from '../lib/playerNameDisplay';
 import { SIM_LOAD_ERROR } from '../lib/simErrorCopy';
 
-type Panel = 'board' | 'queue' | 'roster' | 'picks';
+type Panel = 'clock' | 'board' | 'queue' | 'recap';
 
 /**
  * The draft room: ONE compact clock module (a dense status line with the pick action, expanding to needs, best
  * available and auto-pick), who has been drafted (recent picks + mini board) always on the page, and ONE tab row:
- * Players (search, one filter/sort row), queue, roster and the pick log. The pick clock runs only on your turn; at zero,
+ * Clock, Best (search, one filter/sort row), Queue and Recap (your roster by need and the pick log). The pick clock runs only on your turn; at zero,
  * and while AUTO DRAFT is on, your queue goes first and then your chosen mode picks. A pick resolves every AI pick up to your next turn in one call.
  */
 export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (recap: SimDraftRecap | null) => void }) {
@@ -80,7 +80,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [queue, dispatchQueue] = useReducer(simQueueReducer, { ids: [] });
   const [players, setPlayers] = useState<Record<string, SimGamePlayer>>({});
-  const [panel, setPanel] = useState<Panel>('board');
+  const [panel, setPanel] = useState<Panel>('clock');
   const [busy, setBusy] = useState<'pick' | 'auto' | null>(null);
   // Optimistic pick: the player just tapped, shown as drafted until the server answers.
   const [optimistic, setOptimistic] = useState<SimGamePlayer | null>(null);
@@ -268,7 +268,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   }, [draft?.teams]);
 
   // Phones (concept A; web twin: SimGameDraft.tsx): the panel tabs live in the bottom pill. On the clock the chip is "Draft T. Okafor"
-  // (the suggested pick) and the strip yields to Players | Queue | Picks; otherwise the four panels + Auto-pick.
+  // (the suggested pick); otherwise it is Auto draft. Tabs: Clock, Best, Queue, Recap.
   const onClockNow = Boolean(draft?.on_the_clock?.is_you) && draft?.status === 'in_progress';
   const hintName = hint?.player.name?.trim() ?? '';
   const hintShort = hintName ? shortPlayerName(hintName) : '';
@@ -279,10 +279,10 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           id: 'sim-draft',
           label: 'Draft panels',
           tabs: [
-            { key: 'board', label: 'Players', glyph: 'players' },
+            { key: 'clock', label: 'Clock', glyph: 'history' },
+            { key: 'board', label: 'Best', glyph: 'players' },
             { key: 'queue', label: queue.ids.length ? `Queue ${queue.ids.length}` : 'Queue', glyph: 'queue' },
-            ...(draftChip && panel !== 'roster' ? [] : [{ key: 'roster', label: 'Roster', glyph: 'roster' as const }]),
-            { key: 'picks', label: 'Picks', glyph: 'picks' },
+            { key: 'recap', label: 'Recap', glyph: 'recaps' },
           ],
           activeKey: panel,
           onSelect: (key) => setPanel(key as Panel),
@@ -381,35 +381,34 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         </View>
       );
     }
-    if (panel === 'roster') {
-      return (
-        <View style={common.stack}>
-          <SectionHeading title="Your roster" caption={`Starters: ${game.settings.slots.join(', ')}.`} />
-          <View style={styles.needs}>
-            {needs.map((n) => (
-              <View key={n.pos} style={styles.need}>
-                <AppText style={common.bodyStrong}>{n.pos}</AppText>
-                <AppText style={[styles.needValue, { color: n.have >= n.starters ? colors.success : colors.warning }]}>
-                  {n.have}/{n.starters}
-                </AppText>
-              </View>
-            ))}
-          </View>
-          {draft.your_roster.length === 0 ? (
-            <EmptyState icon="people-outline" title="No picks yet" subtitle="Your drafted players show up here." />
-          ) : (
-            draft.your_roster.map((player) => {
-              const justLanded = landed.ids.includes(player.id);
-              const line = <SimPlayerLine key={player.id} player={player} onOpen={ctx.openPlayer} trailing={justLanded && landed.auto ? <PulseChip label="Auto-picked" /> : undefined} />;
-              return justLanded ? <PopIn key={player.id}>{line}</PopIn> : line;
-            })
-          )}
-        </View>
-      );
-    }
-    return (
+    const rosterSection = (
       <View style={common.stack}>
-        <SectionHeading title="Picks" caption="Newest first. Steal and reach compare a pick to its ADP." />
+        <SectionHeading title="Your roster" caption={`Starters: ${game.settings.slots.join(', ')}.`} />
+        <View style={styles.needs}>
+          {needs.map((n) => (
+            <View key={n.pos} style={styles.need}>
+              <AppText style={common.bodyStrong}>{n.pos}</AppText>
+              <AppText style={[styles.needValue, { color: n.have >= n.starters ? colors.success : colors.warning }]}>
+                {n.have}/{n.starters}
+              </AppText>
+            </View>
+          ))}
+        </View>
+        {draft.your_roster.length === 0 ? (
+          <EmptyState icon="people-outline" title="No picks yet" subtitle="Your drafted players show up here." />
+        ) : (
+          draft.your_roster.map((player) => {
+            const justLanded = landed.ids.includes(player.id);
+            const line = <SimPlayerLine key={player.id} player={player} onOpen={ctx.openPlayer} trailing={justLanded && landed.auto ? <PulseChip label="Auto-picked" /> : undefined} />;
+            return justLanded ? <PopIn key={player.id}>{line}</PopIn> : line;
+          })
+        )}
+      </View>
+    );
+    return (
+      <View style={common.stack} testID="draft-recap-panel">
+        {rosterSection}
+        <SectionHeading title="Pick log" caption="Newest first. Steal and reach compare a pick to its ADP." />
         {recent.length === 0 ? (
           <EmptyState icon="time-outline" title="No picks yet" subtitle="Picks show up here as the draft moves." />
         ) : (
@@ -449,6 +448,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
   const survival = simDraftSurvival(draft, survivalTargets, needPills);
   return (
     <View style={common.stack}>
+      {panel === 'clock' ? (
       <CompactModule
         id="draft.clock"
         title={draft.status === 'complete' ? 'Draft' : 'Draft clock'}
@@ -501,21 +501,22 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
           </AppText>
         </View>
       </CompactModule>
-      <SimDraftOverview draft={draft} teams={game.settings.teams} onFullBoard={() => setFullBoard(true)} />
+      ) : null}
+      {panel === 'clock' ? <SimDraftOverview draft={draft} teams={game.settings.teams} onFullBoard={() => setFullBoard(true)} /> : null}
       <SimFullBoardSheet open={fullBoard} onClose={() => setFullBoard(false)} draft={draft} teams={game.settings.teams} onOpen={ctx.openPlayer} />
       {pillOwnsTabs ? null : (
       <SegmentedTabBar<Panel>
         options={[
-          { key: 'board', label: 'Players', glyph: 'players' },
+          { key: 'clock', label: 'Clock', glyph: 'history' },
+          { key: 'board', label: 'Best', glyph: 'players' },
           { key: 'queue', label: `Queue${queue.ids.length ? ` ${queue.ids.length}` : ''}`, glyph: 'queue' },
-          { key: 'roster', label: 'Roster', glyph: 'roster' },
-          { key: 'picks', label: 'Picks', glyph: 'picks' },
+          { key: 'recap', label: 'Recap', glyph: 'recaps' },
         ]}
         active={panel}
         onChange={setPanel}
       />
       )}
-      {panel === 'board' ? board : side()}
+      {panel === 'board' ? board : panel === 'clock' ? null : side()}
       {banner.queue.length ? <SimPickBanner queue={banner.queue} board={banner.board} onQueue={(queue) => setBanner((b) => ({ ...b, queue }))} /> : null}
     </View>
   );
