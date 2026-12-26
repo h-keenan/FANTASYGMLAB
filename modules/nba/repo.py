@@ -112,16 +112,14 @@ class PostgrestClient:
         return "&".join(parts)
 
     def _call(self, method: str, table: str, query: str, **kw):
-        import requests
-
-        from modules import auth_supabase
+        from modules import auth_supabase, supabase_http
 
         if not auth_supabase.is_configured(self.config):
             raise RepoError("accounts_not_configured")
         headers = {**auth_supabase.auth_headers(self.config, self.access_token), **kw.pop("headers", {})}
         try:
-            r = requests.request(method, auth_supabase.rest_api_url(self.config, table, query),
-                                 headers=headers, timeout=15, **kw)
+            r = getattr(supabase_http, method.lower())(
+                auth_supabase.rest_api_url(self.config, table, query), headers=headers, timeout=15, **kw)
         except Exception as exc:  # noqa: BLE001
             raise RepoError("unreachable") from exc
         if r.status_code >= 400:
