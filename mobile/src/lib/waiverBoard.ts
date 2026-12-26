@@ -128,6 +128,8 @@ export interface WaiverBoardItem extends WaiverPlayer {
   signals_total: number;
   stash_kind?: "handcuff";
   upside_reasons?: string[];
+  /** Dynasty upside only: true when he has no recorded NFL game (modules/waiver_never_played.py). */
+  never_played?: boolean;
   depth?: { slot: number; ahead: { name: string; age: number | null } | null } | null;
   stash_for?: { player_id: string; name: string; position: string; ppg: number };
   block_for?: { team_name: string | null; seed: number | null; playoff_probability: number | null; meet_note: string | null; their_ppw: number };

@@ -16,6 +16,7 @@ export const WAIVER_PICK_COPY = {
   whyToggle: "Why this add",
   whyHide: "Hide why",
   valueLabel: "value",
+  neverPlayed: "Hasn't played an NFL game yet",
 } as const;
 
 export type PickTone = "positive" | "accent" | "caution" | "neutral";
@@ -127,6 +128,11 @@ export function pickRowView(item: PickLike, short: (name: string | null | undefi
 /** The biggest positive gain in a list; the bars scale against it. */
 export function maxPickGain(items: ReadonlyArray<Pick<PickLike, "value_delta">>): number {
   return items.reduce((m, i) => Math.max(m, i.value_delta ?? 0), 0);
+}
+
+/** Neutral chip for a dynasty stash with no NFL game on record (server flag `never_played`). Null for everyone else. */
+export function neverPlayedChip(item: { never_played?: boolean | null }): { label: string; tone: PickTone } | null {
+  return item.never_played ? { label: WAIVER_PICK_COPY.neverPlayed, tone: "neutral" } : null;
 }
 
 /** The small reason chips under the expanded why text. Amber and green only, never red. */

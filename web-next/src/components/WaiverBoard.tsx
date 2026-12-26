@@ -13,7 +13,7 @@ import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import type { TagTone } from "@/lib/uiPrimitives";
-import { heroPickView, maxPickGain, moreCountLabel, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from "@/lib/waiverPickView";
+import { heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickDetailChips, pickRowView, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN, WAIVER_PICK_COPY, type PickTone } from "@/lib/waiverPickView";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ToneBadge } from "@/components/ToneBadge";
 import { SurfaceChipPill } from "@/components/ui/SurfaceChips";
@@ -202,6 +202,7 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
   const matchup = chips.find((c) => c.key === "matchup");
   const rest = chips.filter((c) => c.key !== "matchup");
   const detail = pickDetailChips(item);
+  const neverPlayed = neverPlayedChip(item);
   return (
     <div data-testid="board-item" data-category={item.category}>
     <Surface padding="lg" className="flex flex-col gap-3">
@@ -221,6 +222,7 @@ function PickCard({ item, maxGain }: { item: WaiverBoardItem; maxGain: number })
       </div>
       <div className="flex flex-wrap items-center gap-2">
         {view.gain ? <Tag label={view.gain.label} tone={TAG_TONE[view.gain.tone]} testId="pick-gain" /> : null}
+        {neverPlayed ? <Tag label={neverPlayed.label} tone={TAG_TONE[neverPlayed.tone]} testId="pick-never-played" /> : null}
         {matchup ? <SurfaceChipPill chip={matchup} testId="board-chip-matchup" /> : null}
         <span className="flex-1" />
         <Button variant="secondary" accent size="sm" onClick={() => openPlayer({ ...(item as WaiverPlayer), sourceLabel: "Waivers" })}>{WAIVER_PICK_COPY.review}</Button>

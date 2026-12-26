@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { gainChip, heroPickView, maxPickGain, moreCountLabel, pickRowView, seeAllLabel, topCountLabel, type PickLike } from "./waiverPickView";
+import { gainChip, heroPickView, maxPickGain, moreCountLabel, neverPlayedChip, pickRowView, seeAllLabel, topCountLabel, type PickLike } from "./waiverPickView";
 
 const short = (n: string | null | undefined) => (n ? `${n[0]}. ${n.split(" ").slice(1).join(" ")}` : "Player");
 
@@ -53,5 +53,11 @@ describe("waiverPickView", () => {
     expect(seeAllLabel("dynasty upside", 6, 3, true)).toBe("Show fewer");
     expect(seeAllLabel("dynasty upside", 3, 3, false)).toBeNull();
     expect(moreCountLabel(6)).toBe("3 more");
+  });
+
+  it("labels a dynasty stash with no NFL game in a neutral chip, and nobody else", () => {
+    expect(neverPlayedChip({ never_played: true })).toEqual({ label: "Hasn't played an NFL game yet", tone: "neutral" });
+    expect(neverPlayedChip({})).toBeNull();
+    expect(neverPlayedChip({ never_played: false })).toBeNull();
   });
 });
