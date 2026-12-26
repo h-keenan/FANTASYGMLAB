@@ -73,6 +73,7 @@ const SampleLeagueScreen = lazyScreen(() => require('../screens/SampleLeagueScre
 const MoreScreen = lazyScreen(() => require('../screens/MoreScreen'));
 const LegalPageScreen = lazyScreen(() => require('../screens/LegalPageScreen'));
 const BasketballScreen = lazyScreen(() => require('../screens/BasketballScreen'));
+const BasketballRecapScreen = lazyScreen(() => require('../screens/BasketballRecapScreen'));
 const FirstLeagueGuideScreen = lazyScreen(() => require('../screens/FirstLeagueGuideScreen'));
 const HowWeEvaluateScreen = lazyScreen(() => require('../screens/HowWeEvaluateScreen'));
 const PlayersScreen = lazyScreen(() => require('../screens/PlayersScreen'));
@@ -139,6 +140,7 @@ export type RootStackParamList = {
   HowWeEvaluate: undefined;
   FirstLeagueGuide: undefined;
   Basketball: undefined;
+  BasketballRecap: undefined;
   Players: { leagueId: string; leagueName: string; tab?: 'players' | 'prospects' };
   PlayerDetail: {
     player: RankedPlayer;
@@ -534,6 +536,7 @@ export default function RootNavigator() {
           <AppStack.Screen name="SampleLeague" component={SampleLeagueScreen} options={{ title: 'Sample league' }} />
           <AppStack.Screen name="LegalPage" component={LegalPageScreen} />
           <AppStack.Screen name="Basketball" component={BasketballScreen} options={{ title: 'My week' }} />
+          <AppStack.Screen name="BasketballRecap" component={BasketballRecapScreen} options={{ title: 'Week recap' }} />
           <AppStack.Screen name="FirstLeagueGuide" component={FirstLeagueGuideScreen} options={{ title: 'Start your first league' }} />
           <AppStack.Screen
             name="HowWeEvaluate"

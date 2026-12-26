@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AppText from '../components/AppText';
@@ -38,6 +38,7 @@ import {
   bbWeekScore,
   type BbCardView,
 } from '../lib/basketballView';
+import { BB_RECAP_COPY, bbWeekIsComplete } from '../lib/basketballRecap';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
 import { useOrbClearance } from '../lib/orbLayout';
 import { userStorage } from '../lib/userStorage';
@@ -88,6 +89,7 @@ export default function BasketballScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { level } = useExperienceLevel();
   const headerHeight = useHeaderHeight();
+  const navigation = useNavigation<{ navigate: (name: 'BasketballRecap') => void }>();
   const orbClearance = useOrbClearance();
   const [load, setLoad] = useState<Load>({ status: 'loading' });
   const [open, setOpen] = useState<string | null>(null);
@@ -200,6 +202,9 @@ export default function BasketballScreen() {
                 <AppText style={styles.intro}>{bbIntro(level)}</AppText>
                 {bbWeekScore(week, level) ? <AppText style={styles.points} testID="basketball-week-score">{bbWeekScore(week, level)}</AppText> : null}
               </GlassCard>
+              {bbWeekIsComplete(week) && week.picks.some((p) => p.state === 'settled') ? (
+                <Button label={BB_RECAP_COPY.entry} variant="secondary" onPress={() => navigation.navigate('BasketballRecap')} testID="basketball-recap-link" />
+              ) : null}
               <GlassCard padding="sm" style={{ gap: spacing.sm }}>
                 {week.picks.map((pick) => (
                   <PlayerCard

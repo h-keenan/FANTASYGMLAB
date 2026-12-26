@@ -88,6 +88,7 @@ export const IDENTICAL = [
   "lineupLock.ts",
   "basketball.ts",
   "basketballView.ts",
+  "basketballRecap.ts",
   "myTeamCompact.ts",
   "myTeamRooms.ts",
   "connectFlow.ts",

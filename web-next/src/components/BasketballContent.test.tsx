@@ -176,4 +176,16 @@ describe("BasketballContent", () => {
     expect(screen.queryByText("Chosen from 2 games")).toBeNull();
     expect(screen.queryByText("Show explanations")).toBeNull();
   });
+
+  it("links to the week recap only once every pick has settled", async () => {
+    const done = (id: string, name: string) => pick(id, name, { state: "settled", can_change: false, points: 30 });
+    bb().getWeek.mockResolvedValue(week([done("p1", "Jalen Okafor"), done("p2", "Dario Tesfaye")]));
+    const { unmount } = render(<BasketballContent />);
+    expect(await screen.findByTestId("basketball-recap-link")).toHaveAttribute("href", "/basketball/recap");
+    unmount();
+    bb().getWeek.mockResolvedValue(week([done("p1", "Jalen Okafor"), pick("p2", "Dario Tesfaye")]));
+    render(<BasketballContent />);
+    await screen.findAllByTestId("basketball-card");
+    expect(screen.queryByTestId("basketball-recap-link")).toBeNull();
+  });
 });
