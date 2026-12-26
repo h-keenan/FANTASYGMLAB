@@ -1,3 +1,4 @@
+import { createBasketballClient } from "./basketball";
 import type { DraftSignalRow } from "./draftSignals";
 import type { PlayoffBracket } from "./playoffBracket";
 import type { WaiverBoard } from "./waiverBoard";
@@ -4818,6 +4819,8 @@ export interface DevicePreferencesResponse {
 }
 
 export const api = {
+  /** Basketball weekly picks (/v1/basketball/*), behind the server's BASKETBALL_ENABLED flag. */
+  basketball: createBasketballClient(authorizedRequest),
   getMe: () => authorizedRequest<MeResponse>("/v1/me").then(normalizeMe),
 
   /** Cross-device account preferences (GET /v1/preferences). Read by

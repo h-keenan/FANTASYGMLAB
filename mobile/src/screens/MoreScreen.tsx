@@ -25,6 +25,8 @@ import ErrorState from '../components/ErrorState';
 import IconCircle from '../components/IconCircle';
 import LeagueCrest from '../components/LeagueCrest';
 import TeamAvatar from '../components/TeamAvatar';
+import { basketballData } from '../lib/basketball';
+import { BB_COPY } from '../lib/basketballView';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
@@ -163,6 +165,19 @@ export default function MoreScreen({ navigation, route }: Props) {
   const [updatingCategory, setUpdatingCategory] = useState<PushCategory | null>(null);
   const { deleteAccount, session, isGuest } = useAuth();
   const [trialEnd, setTrialEnd] = useState<string | null>(null);
+  // The basketball entry shows only when the server's flag is on (the week answers ok); off means no entry at all.
+  const [basketballOn, setBasketballOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    Promise.resolve(api.basketball?.getWeek())
+      .then((body) => {
+        if (live) setBasketballOn(basketballData(body ?? null) !== null);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, []);
   useEffect(() => {
     let cancelled = false;
     void activeTrialEnd().then((end) => {
@@ -835,6 +850,16 @@ export default function MoreScreen({ navigation, route }: Props) {
             }}
             showDivider
           />
+          {basketballOn ? (
+            <SettingsRow
+              icon="basketball-outline"
+              iconColor={colors.accent}
+              label={BB_COPY.entry}
+              description={BB_COPY.entryHint}
+              onPress={() => navigation.navigate('Basketball')}
+              showDivider
+            />
+          ) : null}
           <SettingsRow
             icon="apps-outline"
             iconColor={colors.accent}

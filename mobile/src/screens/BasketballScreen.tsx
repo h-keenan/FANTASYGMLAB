@@ -1,0 +1,236 @@
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { useHeaderHeight } from '@react-navigation/elements';
+
+import AppText from '../components/AppText';
+import BasketballPickSheet from '../components/BasketballPickSheet';
+import Button from '../components/Button';
+import EmptyState from '../components/EmptyState';
+import ErrorState from '../components/ErrorState';
+import GlassCard from '../components/GlassCard';
+import GridBackground from '../components/GridBackground';
+import InjuryChip from '../components/InjuryChip';
+import PlayerLine from '../components/PlayerLine';
+import { Sheet } from '../components/Sheet';
+import { SkeletonRows } from '../components/Skeleton';
+import { useExperienceLevel } from '../context/ExperienceLevelContext';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { trackUse } from '../lib/analytics';
+import { api } from '../lib/api';
+import { basketballData, isBasketballUnavailable, type BasketballPick, type BasketballWeek } from '../lib/basketball';
+import {
+  BB_ACCENT,
+  BB_COPY,
+  bbActionMessage,
+  bbCardView,
+  bbHeadline,
+  bbIntro,
+  bbPickOutcome,
+  bbReplacePick,
+  bbScreen,
+  bbWeekLabel,
+  type BbCardView,
+} from '../lib/basketballView';
+import { FOOTER_SCROLL } from '../lib/footerScroll';
+import { useOrbClearance } from '../lib/orbLayout';
+import { FS, radii, spacing, type ThemeColors } from '../theme';
+
+type Load = { status: 'loading' } | { status: 'error'; message: string } | { status: 'unavailable' } | { status: 'ready'; week: BasketballWeek };
+type Styles = ReturnType<typeof createStyles>;
+
+function PlayerCard({ card, pick, onOpen, styles }: { card: BbCardView; pick: BasketballPick; onOpen: (p: BasketballPick) => void; styles: Styles }) {
+  return (
+    <View style={styles.card} testID="basketball-card">
+      <View style={styles.top}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <PlayerLine name={card.name} position={pick.pos} team={pick.team_id} />
+        </View>
+        {card.chip ? <InjuryChip chip={card.chip} /> : null}
+      </View>
+      <View style={styles.pickRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <AppText style={styles.game}>
+            {card.headline}
+            {card.sourceTag ? <AppText style={styles.tag}>{`  ${card.sourceTag}`}</AppText> : null}
+          </AppText>
+          {card.reason ? <AppText style={styles.reason}>{card.reason}</AppText> : null}
+          {card.points ? <AppText style={styles.points}>{`${card.points} points`}</AppText> : null}
+          {card.countdown ? <AppText style={styles.lock}>{card.countdown}</AppText> : null}
+        </View>
+        {card.canAct ? <Button label={card.action} variant="secondary" size="sm" accessibilityLabel={`${card.action}, ${card.name}`} onPress={() => onOpen(pick)} testID="basketball-change" /> : null}
+      </View>
+    </View>
+  );
+}
+
+/** Basketball "My week": the per-player pick cards and the pick sheet. Twin of web components/BasketballContent.tsx. */
+export default function BasketballScreen() {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { level } = useExperienceLevel();
+  const headerHeight = useHeaderHeight();
+  const orbClearance = useOrbClearance();
+  const [load, setLoad] = useState<Load>({ status: 'loading' });
+  const [open, setOpen] = useState<string | null>(null);
+  const [info, setInfo] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const viewed = useRef(false);
+
+  const refresh = useCallback(async () => {
+    try {
+      const body = await api.basketball.getWeek();
+      if (isBasketballUnavailable(body)) return setLoad({ status: 'unavailable' });
+      const week = basketballData(body);
+      setLoad(week ? { status: 'ready', week } : { status: 'error', message: BB_COPY.loadFailed });
+      if (week && !viewed.current) {
+        viewed.current = true;
+        trackUse('basketball', 'week_viewed');
+      }
+    } catch {
+      setLoad({ status: 'error', message: BB_COPY.loadFailed });
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const run = useCallback(
+    async (call: () => Promise<Parameters<typeof bbPickOutcome>[0]>, event: string) => {
+      setBusy(true);
+      setActionError('');
+      try {
+        const out = bbPickOutcome(await call());
+        if ('pick' in out) {
+          const next = out.pick;
+          setLoad((cur) => (cur.status === 'ready' ? { status: 'ready', week: bbReplacePick(cur.week, next) } : cur));
+          trackUse('basketball', event);
+          setOpen(null);
+        } else {
+          setActionError(out.message);
+          void refresh();
+        }
+      } catch (e) {
+        setActionError(bbActionMessage(e));
+        void refresh();
+      } finally {
+        setBusy(false);
+      }
+    },
+    [refresh],
+  );
+
+  const shell = (children: React.ReactNode) => (
+    <View style={styles.root}>
+      <GridBackground />
+      <ScrollView
+        {...FOOTER_SCROLL}
+        contentContainerStyle={[styles.content, { paddingTop: headerHeight + spacing.md, paddingBottom: orbClearance }]}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void refresh().finally(() => setRefreshing(false)); }} tintColor={colors.textSecondary} />}
+      >
+        {children}
+      </ScrollView>
+    </View>
+  );
+
+  if (load.status === 'loading') return shell(<SkeletonRows />);
+  if (load.status === 'error') return shell(<ErrorState message={load.message} onRetry={() => { setLoad({ status: 'loading' }); void refresh(); }} />);
+  if (load.status === 'unavailable') {
+    return shell(<EmptyState icon="basketball-outline" title={BB_COPY.unavailableTitle} subtitle={BB_COPY.unavailableBody} />);
+  }
+
+  const week = load.week;
+  const screen = bbScreen(week);
+  const openPick = open ? week.picks.find((p) => p.player_id === open) ?? null : null;
+  const empty =
+    screen === 'no_season'
+      ? { title: BB_COPY.noSeasonTitle, body: BB_COPY.noSeasonBody }
+      : screen === 'skip'
+        ? { title: BB_COPY.skipTitle, body: BB_COPY.skipBody }
+        : screen === 'empty'
+          ? { title: BB_COPY.emptyTitle, body: BB_COPY.emptyBody }
+          : null;
+
+  return (
+    <>
+      {shell(
+        <>
+          <View style={styles.titleRow}>
+            <AppText style={styles.title} accessibilityRole="header">{BB_COPY.title}</AppText>
+            <Button label="How it works" variant="ghost" accessibilityLabel={BB_COPY.infoTitle} onPress={() => setInfo(true)} testID="basketball-info" />
+          </View>
+          {empty ? (
+            <EmptyState icon="basketball-outline" title={empty.title} subtitle={empty.body} />
+          ) : (
+            <>
+              <GlassCard variant="primary" padding="lg" style={{ borderColor: BB_ACCENT.rim }}>
+                <AppText style={styles.label}>{bbWeekLabel(week.period)}</AppText>
+                <AppText style={styles.headline}>{bbHeadline(week.picks)}</AppText>
+                <AppText style={styles.intro}>{bbIntro(level)}</AppText>
+              </GlassCard>
+              <GlassCard padding="sm" style={{ gap: spacing.sm }}>
+                {week.picks.map((pick) => (
+                  <PlayerCard
+                    key={pick.player_id}
+                    pick={pick}
+                    card={bbCardView(pick, level)}
+                    styles={styles}
+                    onOpen={(p) => {
+                      setActionError('');
+                      setOpen(p.player_id);
+                    }}
+                  />
+                ))}
+              </GlassCard>
+            </>
+          )}
+        </>,
+      )}
+      {openPick ? (
+        <BasketballPickSheet
+          key={openPick.player_id}
+          pick={openPick}
+          busy={busy}
+          error={actionError}
+          onClose={() => setOpen(null)}
+          onKeep={(id) => void run(() => api.basketball.keepPick(id), 'pick_kept')}
+          onChoose={(id, game) => void run(() => api.basketball.changePick(id, game), 'pick_changed')}
+        />
+      ) : null}
+      <Sheet open={info} onClose={() => setInfo(false)} title={BB_COPY.infoTitle}>
+        <View style={{ gap: spacing.sm }}>
+          {BB_COPY.infoLines.map((line) => (
+            <AppText key={line} style={styles.intro}>{line}</AppText>
+          ))}
+        </View>
+      </Sheet>
+    </>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    root: { flex: 1, backgroundColor: 'transparent' },
+    content: { paddingHorizontal: spacing.md, gap: spacing.md },
+    titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+    title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary },
+    label: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
+    headline: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
+    intro: { fontSize: FS.bodySm, color: colors.textSecondary },
+    card: { gap: spacing.md, paddingHorizontal: spacing.md, paddingVertical: spacing.md, borderRadius: radii.lg, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.glassInset },
+    top: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.caption, color: colors.textSecondary },
+    pickRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
+    game: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
+    tag: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
+    reason: { fontSize: FS.bodySm, color: colors.textSecondary },
+    points: { fontSize: FS.bodySm, fontWeight: '700', color: colors.money },
+    lock: { fontSize: FS.caption, fontWeight: '700', color: BB_ACCENT.accent, marginTop: spacing.xs },
+  });
+}
