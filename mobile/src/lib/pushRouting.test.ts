@@ -105,6 +105,12 @@ test('Fantasy Sim week-ready push opens the Sim hub with no league', () => {
   assert.deepEqual(resolvePushTapTarget({ category: 'sim_week_ready', week: 4 }), { screen: 'GmGame' });
 });
 
+test('basketball alert pushes open My week with no league', () => {
+  for (const category of ['bb_pick_voided', 'bb_lock_soon', 'bb_week_ready']) {
+    assert.deepEqual(resolvePushTapTarget({ category, player_id: 'p1' }), { screen: 'Basketball' });
+  }
+});
+
 test('payloads with no usable target return null', () => {
   assert.equal(resolvePushTapTarget(null), null);
   assert.equal(resolvePushTapTarget('nope'), null);

@@ -25,6 +25,9 @@ const PREF_KEY_BY_PUSH_CATEGORY: Record<string, PushCategory> = {
   trade_deadline: "trade_deadline",
   weekly_roundup: "weekly_roundup",
   sim_week_ready: "sim_week_ready",
+  bb_pick_voided: "sim_week_ready",
+  bb_lock_soon: "sim_week_ready",
+  bb_week_ready: "sim_week_ready",
 };
 
 const ALERT_NAME: Record<PushCategory, string> = {

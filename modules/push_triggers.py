@@ -65,12 +65,18 @@ PREFERENCE_KEY_BY_CATEGORY = {
     "waiver_steal": "waiver_reminder",
     "gm_stance_reminder": "team_situation",
     "trade_followup": "trade_followup",
+    # Basketball alerts ride the opt-in Fantasy Sim toggle (no separate settings row).
+    "bb_pick_voided": "sim_week_ready",
+    "bb_lock_soon": "sim_week_ready",
+    "bb_week_ready": "sim_week_ready",
 }
 # Highest priority first. Used for ordering a batch and for deciding which
 # items survive the weekly cap.
 PUSH_PRIORITY_ORDER = (
     "injury",
     "lineup_lock",
+    "bb_pick_voided",
+    "bb_lock_soon",
     "trade_deadline",
     "top_priority",
     "watch",
@@ -79,6 +85,7 @@ PUSH_PRIORITY_ORDER = (
     "trade_followup",
     "weekly_roundup",
     "sim_week_ready",
+    "bb_week_ready",
     "recap",
     "gm_stance_reminder",
 )
@@ -131,6 +138,9 @@ PUSH_TITLE_BY_CATEGORY = {
     "trade_deadline": "Trade Deadline",
     "weekly_roundup": "Weekly Roundup",
     "sim_week_ready": "Fantasy Sim",
+    "bb_pick_voided": "Pick voided",
+    "bb_lock_soon": "Pick locks soon",
+    "bb_week_ready": "Basketball week ready",
 }
 NON_PHYSICAL_PUSH_TITLE = "Availability Update"
 DEFAULT_LENS = league_value_settings.DEFAULT_VALUATION_LENS  # per-league lens: default_lens_for_league
@@ -735,6 +745,35 @@ def fetch_sim_week_items(config: PushTriggerConfig, user_ids: list[str], *, now:
         if item:
             out[uid] = item
     return out
+
+
+def fetch_basketball_items(config: PushTriggerConfig, user_ids: list[str], *, now: datetime | None = None,
+                           environ: Mapping[str, str] | None = None) -> dict[str, list[dict[str, Any]]]:
+    """user_id -> basketball alert items (pick voided, locks soon, week ready). Fail-soft: flag off,
+    a read problem, or unapplied bb_* tables all yield no items."""
+
+    from modules.nba import alerts as bb_alerts
+
+    ids = [uid for uid in (_safe_text(u) for u in user_ids) if uid]
+    if not config.configured or not ids:
+        return {}
+
+    def get(table: str, params: Mapping[str, str]) -> list | None:
+        try:
+            response = supabase_http.get(
+                f"{config.url}/rest/v1/{table}", headers=_headers(config), params=dict(params), timeout=15
+            )
+            if response.status_code >= 400:
+                return None
+            rows = response.json()
+        except Exception:
+            return None
+        return [r for r in rows if isinstance(r, Mapping)] if isinstance(rows, list) else None
+
+    try:
+        return bb_alerts.fetch_basketball_items(get, ids, now or _utcnow(), environ=environ)
+    except Exception:
+        return {}
 
 
 def delete_invalid_push_tokens(config: PushTriggerConfig, tokens: list[str]) -> None:
@@ -1791,6 +1830,8 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
     # Sim week-ready is opt-in: only users who switched it on are even looked up.
     sim_opt_in = [uid for uid in recipients if push_item_allowed(preferences, user_id=uid, category="sim_week_ready")]
     sim_week_items = fetch_sim_week_items(config, sim_opt_in) if sim_opt_in else {}
+    # Basketball alerts share that opt-in; the fetch is a no-op unless BASKETBALL_ENABLED is on.
+    basketball_items = fetch_basketball_items(config, sim_opt_in, environ=environ) if sim_opt_in else {}
     timezones = fetch_push_timezones(config)
     gm_stance_leagues = fetch_gm_stance_leagues(config, list(recipients.keys()))
     gm_untouchable_ids = fetch_gm_targets_untouchable_ids(config, list(recipients.keys()))
@@ -1829,20 +1870,22 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         stats["accounts_checked"] += 1
         user_prefs = user_notification_prefs.get(user_id) or notification_prefs.default_prefs()
         sleeper_username = usernames.get(user_id, "")
-        if not sleeper_username:
-            continue
-        try:
-            sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
-        except Exception as exc:
-            stats["errors"].append(f"{user_id}: sleeper lookup failed ({exc})")
-            continue
-        if not sleeper_user_id:
-            continue
-
-        try:
-            leagues = sleeper_leagues.get_user_leagues(sleeper_username)
-        except Exception as exc:
-            stats["errors"].append(f"{user_id}: league lookup failed ({exc})")
+        sleeper_user_id = ""
+        leagues: list = []
+        if sleeper_username:
+            try:
+                sleeper_user_id = sleeper_leagues.resolve_sleeper_user_id(sleeper_username)
+            except Exception as exc:
+                stats["errors"].append(f"{user_id}: sleeper lookup failed ({exc})")
+                continue
+        if sleeper_user_id:
+            try:
+                leagues = sleeper_leagues.get_user_leagues(sleeper_username)
+            except Exception as exc:
+                stats["errors"].append(f"{user_id}: league lookup failed ({exc})")
+                continue
+        elif not (basketball_items.get(user_id) or sim_week_items.get(user_id)):
+            # No Sleeper account and no league-free (Fantasy Sim / basketball) item: nothing to push.
             continue
 
         candidates: list[dict[str, Any]] = []
@@ -2028,6 +2071,11 @@ def run_push_trigger_sweep(*, environ: dict | None = None, secrets: Any = None) 
         sim_item = sim_week_items.get(user_id)
         if sim_item and push_item_allowed(preferences, user_id=user_id, category="sim_week_ready"):
             candidates.append(dict(sim_item))
+        candidates.extend(
+            dict(item)
+            for item in basketball_items.get(user_id, [])
+            if push_item_allowed(preferences, user_id=user_id, category=item["category"])
+        )
         # Hurt -> recovered -> hurt again re-alerts, but only after a healthy period and a minimum gap.
         if healthy_roster_ids or unavailable_roster_ids:
             reset_injury_realerts(
