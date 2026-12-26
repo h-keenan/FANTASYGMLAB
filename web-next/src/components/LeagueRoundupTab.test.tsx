@@ -137,4 +137,51 @@ describe("LeagueRoundupTab season hero", () => {
     expect(await screen.findByTestId("season-summary")).toHaveTextContent("never left points");
     expect(screen.queryByTestId("season-hero")).toBeNull();
   });
+
+  const benchPlayer = (id: string, name: string, points: number) => ({ player_id: id, name, position: "WR", team: "XX", points });
+  const HIGHLIGHTS = {
+    decent: [{ ...benchPlayer("10", "J. Marlowe", 24.6), position: "QB", rank: 2, of: 12, rank_phrase: "Top 2 of 12 quarterbacks" }],
+    beat_starter: [
+      { ...benchPlayer("11", "D. Kessler", 17.3), margin: 8.2, beat: { ...benchPlayer("12", "T. Brandt", 9.1), slot: "FLEX", slot_label: "Flex" } },
+    ],
+  };
+  const CALLOUT = { week: 3, lost_by: 3.2, left_on_bench: 13.2, your_score: 118.4, opponent_score: 121.6, flip_players: [{ player_id: "10", name: "J. Marlowe", position: "QB", points: 24.6 }] };
+
+  it("shows both bench cards and the close-loss callout, with green points and a plain lost-by number", async () => {
+    const base = response();
+    mock.mockResolvedValue(response({ roundup: { ...base.roundup!, bench_highlights: HIGHLIGHTS, bench_callout: CALLOUT } }));
+    render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByText("Bench players with decent scores")).toBeTruthy();
+    expect(screen.getByText("Bench players who beat a starter")).toBeTruthy();
+    expect(screen.getByText(/Top 2 of 12 quarterbacks/)).toBeTruthy();
+    expect(screen.getByText("Started T. Brandt at Flex, scored 9.1")).toBeTruthy();
+    expect(screen.getByText("+8.2 over starter")).toBeTruthy();
+    expect(screen.getByTestId("callout-lost-by").textContent).toBe("3.2");
+    expect(screen.getByTestId("callout-lost-by").getAttribute("style") ?? "").not.toContain("color");
+    expect(screen.getByTestId("callout-left").getAttribute("style")).toContain("--color-success");
+    expect(screen.getByTestId("bench-callout").textContent).toContain("Final: 118.4 to 121.6.");
+  });
+
+  it("hides each bench card when its list is empty and the callout when null, and tolerates older backends", async () => {
+    const base = response();
+    mock.mockResolvedValue(response({ roundup: { ...base.roundup!, bench_highlights: { decent: [], beat_starter: HIGHLIGHTS.beat_starter }, bench_callout: null } }));
+    const { unmount } = render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByText("Bench players who beat a starter")).toBeTruthy();
+    expect(screen.queryByText("Bench players with decent scores")).toBeNull();
+    expect(screen.queryByTestId("bench-callout")).toBeNull();
+    unmount();
+    mock.mockResolvedValue(response());
+    render(<LeagueRoundupTab leagueId="L1" />);
+    expect(await screen.findByText("Week 3")).toBeTruthy();
+    expect(screen.queryByTestId("bench-card-decent")).toBeNull();
+    expect(screen.queryByTestId("bench-card-beat")).toBeNull();
+  });
+
+  it("has no all-caps labels and no red verdict color on the roundup", async () => {
+    mock.mockResolvedValue(response());
+    const { container } = render(<LeagueRoundupTab leagueId="L1" />);
+    await screen.findByText("Week 3");
+    expect(container.innerHTML).not.toContain("uppercase");
+    expect(container.innerHTML).not.toContain("--color-danger");
+  });
 });

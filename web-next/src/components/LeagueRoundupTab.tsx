@@ -2,7 +2,7 @@
 
 import { Delta } from "@/components/ui/Delta";
 import { roundupHero } from "@/lib/computedSurface";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
@@ -12,10 +12,26 @@ import { ViewSelect } from "@/components/ui/ViewSelect";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { SkeletonBlock } from "@/components/Skeleton";
-import { api, type RoundupResponse, type RoundupSwap, type WeeklyRoundup } from "@/lib/api";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PlayerLine } from "@/components/ui/PlayerLine";
+import {
+  api,
+  type RoundupBeatStarterItem,
+  type RoundupBenchCallout,
+  type RoundupDecentBenchItem,
+  type RoundupResponse,
+  type RoundupSwap,
+  type WeeklyRoundup,
+} from "@/lib/api";
 import { trackUse } from "@/lib/analytics";
 import {
+  BENCH_CARD_COPY,
   PREDICTABILITY_LABEL,
+  beatMarginLabel,
+  beatStarterNote,
+  benchCardItems,
+  calloutDetail,
+  calloutNumbers,
   formatPoints,
   predictabilityColorVar,
   regretBarPercent,
@@ -99,6 +115,9 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
         </div>
       ) : null}
       <RoundupSummary roundup={data.roundup} />
+      {data.roundup.bench_callout ? <BenchCallout callout={data.roundup.bench_callout} /> : null}
+      <DecentBenchCard items={benchCardItems(data.roundup.bench_highlights?.decent)} />
+      <BeatStarterCard items={benchCardItems(data.roundup.bench_highlights?.beat_starter)} />
       <SwapsSection roundup={data.roundup} isPremium={data.is_premium} />
       {data.is_premium && data.roundup.lineup.length > 0 ? <LineupSection roundup={data.roundup} /> : null}
       {data.is_premium && data.season ? <SeasonSection season={data.season} /> : null}
@@ -123,11 +142,11 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
 function RoundupSummary({ roundup }: { roundup: WeeklyRoundup }) {
   return (
     <AccentCard accent="var(--color-accent)" as="section">
-      <SectionHeading kicker="Weekly roundup">{`Week ${roundup.week}`}</SectionHeading>
+      <CardHeading kicker="Weekly roundup" title={`Week ${roundup.week}`} />
       <div className="grid grid-cols-3 gap-3 text-center">
         <Stat label="You scored" value={formatPoints(roundup.actual_points)} />
         <Stat label="Best possible" value={formatPoints(roundup.optimal_points)} />
-        <Stat label="Left on bench" value={formatPoints(roundup.left_on_bench)} color={roundup.left_on_bench >= 3 ? "var(--color-danger)" : "var(--color-success)"} />
+        <Stat label="Left on bench" value={formatPoints(roundup.left_on_bench)} />
       </div>
       <p className="text-sm" style={{ color: "var(--color-text-primary)" }}>
         {roundup.takeaway}
@@ -136,13 +155,110 @@ function RoundupSummary({ roundup }: { roundup: WeeklyRoundup }) {
   );
 }
 
+/** Sentence-case card title with a small muted lead-in (the roundup's own, so nothing here is all caps). */
+function CardHeading({ kicker, title }: { kicker: string; title: string }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+        {kicker}
+      </span>
+      <h2 style={{ font: "var(--type-app-section-title)", color: "var(--color-text-primary)" }}>{title}</h2>
+    </div>
+  );
+}
+
+function BenchCallout({ callout }: { callout: RoundupBenchCallout }) {
+  const { lostBy, left } = calloutNumbers(callout);
+  return (
+    <AccentCard accent="var(--color-accent)" as="section" data-testid="bench-callout">
+      <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+        {BENCH_CARD_COPY.calloutKicker}
+      </span>
+      <p className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+        You lost by <span data-testid="callout-lost-by">{lostBy}</span> and left{" "}
+        <span data-testid="callout-left" style={{ color: "var(--color-success)" }}>
+          {left}
+        </span>{" "}
+        on the bench.
+      </p>
+      <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+        {calloutDetail(callout)}
+      </p>
+    </AccentCard>
+  );
+}
+
+function BenchCard({ title, subtitle, testId, children }: { title: string; subtitle: string; testId: string; children: ReactNode }) {
+  return (
+    <section className="glass-surface flex flex-col gap-3 p-4" aria-label={title} data-testid={testId}>
+      <div className="flex flex-col gap-1">
+        <h2 style={{ font: "var(--type-app-section-title)", color: "var(--color-text-primary)" }}>{title}</h2>
+        <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+          {subtitle}
+        </p>
+      </div>
+      <div className="flex flex-col gap-2">{children}</div>
+    </section>
+  );
+}
+
+function DecentBenchCard({ items }: { items: RoundupDecentBenchItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <BenchCard title={BENCH_CARD_COPY.decent.title} subtitle={BENCH_CARD_COPY.decent.subtitle} testId="bench-card-decent">
+      {items.map((item) => (
+        <div key={item.player_id} className="glass-nested p-3" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-decent-row">
+          <PlayerLine
+            playerId={item.player_id}
+            name={item.name}
+            position={item.position}
+            team={null}
+            detail={item.rank_phrase}
+            value={formatPoints(item.points)}
+            valueTone="positive"
+          />
+        </div>
+      ))}
+    </BenchCard>
+  );
+}
+
+function BeatStarterCard({ items }: { items: RoundupBeatStarterItem[] }) {
+  if (items.length === 0) return null;
+  return (
+    <BenchCard title={BENCH_CARD_COPY.beat.title} subtitle={BENCH_CARD_COPY.beat.subtitle} testId="bench-card-beat">
+      {items.map((item) => (
+        <div key={item.player_id} className="glass-nested flex flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-beat-row">
+          <PlayerLine
+            playerId={item.player_id}
+            name={item.name}
+            position={item.position}
+            detail="Bench"
+            value={formatPoints(item.points)}
+            valueTone="positive"
+          />
+          <div className="flex items-center justify-between gap-2 pt-2 text-xs" style={{ borderTop: "1px solid var(--glass-nested-border)" }}>
+            <span className="flex min-w-0 flex-1 items-center gap-2">
+              <PlayerAvatarSlot player={{ id: item.beat.player_id, name: item.beat.name, position: item.beat.position }} tier="dense" />
+              <span style={{ color: "var(--color-text-primary)" }}>{beatStarterNote(item)}</span>
+            </span>
+            <span className="shrink-0 font-bold" style={{ color: "var(--color-success)" }}>
+              {beatMarginLabel(item)}
+            </span>
+          </div>
+        </div>
+      ))}
+    </BenchCard>
+  );
+}
+
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex flex-col gap-1">
       <span className="text-xl font-extrabold" style={{ color: color ?? "var(--color-text-primary)" }}>
         {value}
       </span>
-      <span className="text-xs uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
         {label}
       </span>
     </div>
@@ -160,7 +276,7 @@ function SwapsSection({ roundup, isPremium }: { roundup: WeeklyRoundup; isPremiu
   const hidden = Math.max(0, (roundup.swaps_total ?? roundup.swaps.length) - roundup.swaps.length);
   return (
     <section className="flex flex-col gap-2" aria-label="Missed swaps">
-      <SectionHeading>{isPremium ? "Missed swaps" : "Biggest miss"}</SectionHeading>
+      <SectionHeading sentenceCase>{isPremium ? "Missed swaps" : "Biggest miss"}</SectionHeading>
       {roundup.swaps.map((swap) => (
         <SwapCard key={`${swap.slot}-${swap.started.player_id}-${swap.benched.player_id}`} swap={swap} />
       ))}
@@ -179,8 +295,8 @@ function SwapCard({ swap }: { swap: RoundupSwap }) {
     <AccentCard accent={accent} compact as="article">
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-xs font-extrabold uppercase"
-          style={{ color: accent, letterSpacing: "var(--letter-spacing-badge)" }}
+          className="text-xs font-extrabold"
+          style={{ color: accent }}
           data-testid="swap-tag"
         >
           {PREDICTABILITY_LABEL[swap.predictability]}
@@ -209,9 +325,9 @@ function SwapCard({ swap }: { swap: RoundupSwap }) {
 function LineupSection({ roundup }: { roundup: WeeklyRoundup }) {
   return (
     <section className="flex flex-col gap-2" aria-label="Starters versus optimal lineup">
-      <SectionHeading>Your lineup vs the best one</SectionHeading>
+      <SectionHeading sentenceCase>Your lineup vs the best one</SectionHeading>
       <div className="glass-surface flex flex-col p-3 gap-1">
-        <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
           <span>Slot</span>
           <span>You started</span>
           <span>Best</span>
@@ -240,10 +356,10 @@ function SeasonSection({ season }: { season: NonNullable<RoundupResponse["season
   const hero = roundupHero(season);
   return (
     <section className="flex flex-col gap-2" aria-label="Season bench regret">
-      <SectionHeading kicker="Season to date">Bench regret</SectionHeading>
+      <CardHeading kicker="Season to date" title="Bench regret" />
       <AccentCard accent="var(--color-diagnostic)" as="div">
         {hero ? (
-          <div className="flex flex-col gap-0.5" data-testid="season-hero">
+          <div className="flex flex-col gap-1" data-testid="season-hero">
             <span className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
               <span className="text-display font-extrabold tabular-nums" style={{ color: "var(--color-text-primary)" }} data-testid="season-hero-share">
                 {hero.share}

@@ -5,19 +5,36 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { keepPreviousData, useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AccentCard from './AccentCard';
+import AnimatedCard from './AnimatedCard';
 import AppText from './AppText';
 import EmptyState from './EmptyState';
 import ErrorState from './ErrorState';
 import PositionBadge from './PositionBadge';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
+import PlayerLine from './PlayerLine';
 import PremiumLock from './PremiumLock';
 import PageControlRow, { WeekSelect } from './PageControlRow';
 import SkeletonBlock from './Skeleton';
-import { api, type RoundupResponse, type RoundupSwap, type WeeklyRoundup } from '../lib/api';
+import {
+  api,
+  type RoundupBeatStarterItem,
+  type RoundupBenchCallout,
+  type RoundupDecentBenchItem,
+  type RoundupResponse,
+  type RoundupSwap,
+  type WeeklyRoundup,
+} from '../lib/api';
 import { accentTokenColor } from '../lib/destinationAccent';
 import { toUserErrorMessage } from '../lib/errorMessages';
 import { queryKeys } from '../lib/queryKeys';
 import {
+  BENCH_CARD_COPY,
   PREDICTABILITY_LABEL,
+  beatMarginLabel,
+  beatStarterNote,
+  benchCardItems,
+  calloutDetail,
+  calloutNumbers,
   formatPoints,
   predictabilityToken,
   regretBarPercent,
@@ -120,21 +137,24 @@ function RoundupBody({
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const benchTone = roundup.left_on_bench >= 3 ? colors.danger : colors.success;
   const hidden = Math.max(0, (roundup.swaps_total ?? roundup.swaps.length) - roundup.swaps.length);
 
   return (
     <View style={[styles.stack, dim && { opacity: 0.6 }]}>
       <AccentCard accent={colors.accent}>
-        <AppText style={styles.kicker}>WEEKLY ROUNDUP</AppText>
+        <AppText style={styles.kicker}>Weekly roundup</AppText>
         <AppText style={styles.heading}>Week {roundup.week}</AppText>
         <View style={styles.statRow}>
           <Stat label="You scored" value={formatPoints(roundup.actual_points)} styles={styles} />
           <Stat label="Best possible" value={formatPoints(roundup.optimal_points)} styles={styles} />
-          <Stat label="Left on bench" value={formatPoints(roundup.left_on_bench)} color={benchTone} styles={styles} />
+          <Stat label="Left on bench" value={formatPoints(roundup.left_on_bench)} styles={styles} />
         </View>
         <AppText style={styles.body}>{roundup.takeaway}</AppText>
       </AccentCard>
+
+      {roundup.bench_callout ? <BenchCallout callout={roundup.bench_callout} /> : null}
+      <DecentBenchCard items={benchCardItems(roundup.bench_highlights?.decent)} />
+      <BeatStarterCard items={benchCardItems(roundup.bench_highlights?.beat_starter)} />
 
       {roundup.swaps.length === 0 ? (
         <AppText style={styles.muted}>No swaps would have gained meaningful points this week.</AppText>
@@ -241,6 +261,84 @@ function RoundupBody({
   );
 }
 
+function BenchCallout({ callout }: { callout: RoundupBenchCallout }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { lostBy, left } = calloutNumbers(callout);
+  return (
+    <AccentCard accent={colors.accent}>
+      <AppText style={styles.kicker}>{BENCH_CARD_COPY.calloutKicker}</AppText>
+      <AppText style={styles.calloutLine} testID="bench-callout">
+        You lost by {lostBy} and left <AppText style={[styles.calloutLine, { color: colors.success }]}>{left}</AppText> on the bench.
+      </AppText>
+      <AppText style={styles.small}>{calloutDetail(callout)}</AppText>
+    </AccentCard>
+  );
+}
+
+function BenchCard({ title, subtitle, testID, children }: { title: string; subtitle: string; testID: string; children: React.ReactNode }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  return (
+    <AnimatedCard style={styles.benchCard} testID={testID}>
+      <View style={{ gap: spacing.xs }}>
+        <AppText style={styles.cardTitle}>{title}</AppText>
+        <AppText style={styles.small}>{subtitle}</AppText>
+      </View>
+      <View style={styles.rows}>{children}</View>
+    </AnimatedCard>
+  );
+}
+
+function DecentBenchCard({ items }: { items: RoundupDecentBenchItem[] }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  if (items.length === 0) return null;
+  return (
+    <BenchCard title={BENCH_CARD_COPY.decent.title} subtitle={BENCH_CARD_COPY.decent.subtitle} testID="bench-card-decent">
+      {items.map((item) => (
+        <View key={item.player_id} style={styles.nestedRow}>
+          <PlayerLine
+            playerId={item.player_id}
+            name={item.name}
+            position={item.position}
+            detail={item.rank_phrase}
+            value={formatPoints(item.points)}
+            valueTone="positive"
+          />
+        </View>
+      ))}
+    </BenchCard>
+  );
+}
+
+function BeatStarterCard({ items }: { items: RoundupBeatStarterItem[] }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  if (items.length === 0) return null;
+  return (
+    <BenchCard title={BENCH_CARD_COPY.beat.title} subtitle={BENCH_CARD_COPY.beat.subtitle} testID="bench-card-beat">
+      {items.map((item) => (
+        <View key={item.player_id} style={[styles.nestedRow, { gap: spacing.sm }]}>
+          <PlayerLine
+            playerId={item.player_id}
+            name={item.name}
+            position={item.position}
+            detail="Bench"
+            value={formatPoints(item.points)}
+            valueTone="positive"
+          />
+          <View style={styles.beatRow}>
+            <PlayerAvatarSlot player={{ id: item.beat.player_id, name: item.beat.name, position: item.beat.position }} tier="dense" />
+            <AppText style={styles.beatNote}>{beatStarterNote(item)}</AppText>
+            <AppText style={[styles.beatMargin, { color: colors.success }]}>{beatMarginLabel(item)}</AppText>
+          </View>
+        </View>
+      ))}
+    </BenchCard>
+  );
+}
+
 function Stat({
   label,
   value,
@@ -255,7 +353,7 @@ function Stat({
   return (
     <View style={styles.stat}>
       <AppText style={[styles.statValue, color ? { color } : null]}>{value}</AppText>
-      <AppText style={styles.statLabel}>{label.toUpperCase()}</AppText>
+      <AppText style={styles.statLabel}>{label}</AppText>
     </View>
   );
 }
@@ -267,7 +365,7 @@ function SwapCard({ swap }: { swap: RoundupSwap }) {
   return (
     <AccentCard accent={accent} compact>
       <View style={styles.swapHeader}>
-        <AppText style={[styles.tag, { color: accent }]}>{PREDICTABILITY_LABEL[swap.predictability].toUpperCase()}</AppText>
+        <AppText style={[styles.tag, { color: accent }]}>{PREDICTABILITY_LABEL[swap.predictability]}</AppText>
         <AppText style={styles.gain}>+{formatPoints(swap.gain)} pts</AppText>
       </View>
       <AppText style={styles.swapLine}>{swapLine(swap)}</AppText>
@@ -290,19 +388,27 @@ function createStyles(colors: ThemeColors) {
     flex: { flex: 1 },
     content: { paddingVertical: 0, gap: spacing.md },
     stack: { gap: spacing.md },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     heading: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     statRow: { flexDirection: 'row', justifyContent: 'space-between' },
     stat: { flex: 1, alignItems: 'center', gap: 2 },
     statValue: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
-    statLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.5, color: colors.textTertiary },
+    statLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     body: { fontSize: FS.bodySm, lineHeight: 20, color: colors.textPrimary },
     sectionTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     muted: { fontSize: FS.label, color: colors.textSecondary },
     small: { fontSize: FS.caption, color: colors.textTertiary },
     method: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },
+    calloutLine: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    benchCard: { padding: spacing.lg, gap: spacing.md },
+    cardTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
+    rows: { gap: spacing.sm },
+    nestedRow: { backgroundColor: colors.glassInset, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.md, padding: spacing.md },
+    beatRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingTop: spacing.sm },
+    beatNote: { flex: 1, fontSize: FS.caption, color: colors.textPrimary },
+    beatMargin: { fontSize: FS.caption, fontWeight: '700' },
     swapHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    tag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6 },
+    tag: { fontSize: FS.caption, fontWeight: '800' },
     gain: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     swapLine: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     reasonRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

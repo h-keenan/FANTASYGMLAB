@@ -18,7 +18,6 @@ const WEB_ALLOW: Record<string, string> = {
   "components/SimAchievements.tsx": "TEXT: an inline tappable name (SimPlayerNameTap) inside an achievement sentence",
 };
 const APP_ALLOW: Record<string, string> = {
-  "components/RoundupPanel.tsx": "TEXT: names inside roundup sentences",
   "components/SimAchievements.tsx": "TEXT: an inline tappable name (SimPlayerNameTap) inside an achievement sentence",
 };
 

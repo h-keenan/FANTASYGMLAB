@@ -14,6 +14,7 @@ export function PlayerLine({
   name,
   position,
   team,
+  detail,
   value,
   valueTone = "neutral",
   tier = "row",
@@ -22,11 +23,13 @@ export function PlayerLine({
   name: string;
   position?: string | null;
   team?: string | null;
+  /** Extra words after position and team on the small line (e.g. "Top 2 of 12 quarterbacks"). */
+  detail?: string | null;
   value?: string | null;
   valueTone?: "neutral" | "positive" | "caution";
   tier?: AvatarTier;
 }) {
-  const meta = [position, team].filter(Boolean).join(" · ");
+  const meta = [position, team, detail].filter(Boolean).join(" · ");
   const valueColor =
     valueTone === "positive" ? "var(--color-success)" : valueTone === "caution" ? "var(--color-warning)" : "var(--color-text-secondary)";
   return (
