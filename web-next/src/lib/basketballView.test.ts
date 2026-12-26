@@ -71,8 +71,8 @@ describe("basketballView", () => {
     expect(bbSheetView(pick("a", "A", { confirmed: true }), TZ).canKeep).toBe(false);
     expect(bbSheetView(pick("a", "A", { source: "user" }), TZ).canKeep).toBe(false);
     const v = bbSheetView(pick("a", "A"), TZ);
-    expect(v.whyTitle).toBe("Why we picked Wednesday");
-    expect(v.lockNote).toBe("Locks Wed at 9:00 pm.");
+    expect(v.whyTitle).toBe("Why we picked Thursday");
+    expect(v.lockNote).toBe("Locks Thu at 6:00 am.");
     expect(v.rows[0]).toMatchObject({ badge: "Our pick", isCurrent: true });
   });
 

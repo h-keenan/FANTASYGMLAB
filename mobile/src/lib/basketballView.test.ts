@@ -67,7 +67,7 @@ test('card states and the Keep our pick rule', () => {
   assert.equal(bbCardView(pick('a', 'A', { state: 'settled', points: 38.44, can_change: false }), null, TZ).points, '+38.4');
   assert.equal(bbSheetView(pick('a', 'A'), TZ).canKeep, true);
   assert.equal(bbSheetView(pick('a', 'A', { confirmed: true }), TZ).canKeep, false);
-  assert.equal(bbSheetView(pick('a', 'A'), TZ).whyTitle, 'Why we picked Wednesday');
+  assert.equal(bbSheetView(pick('a', 'A'), TZ).whyTitle, 'Why we picked Thursday');
   const w = bbReplacePick(week([pick('a', 'A'), pick('b', 'B')]), pick('b', 'B', { confirmed: true }));
   assert.deepEqual(w.picks.map((p) => p.player_id), ['a', 'b']);
 });

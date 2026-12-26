@@ -6,7 +6,8 @@ export function game(id: string, tip: string, over: Partial<BasketballGame> = {}
 }
 
 export function pick(id: string, name: string, over: Partial<BasketballPick> = {}): BasketballPick {
-  const g1 = game(`${id}-g1`, '2027-01-07T02:00:00Z');
+  // Midday UTC: the same weekday in every timezone from UTC-11 to UTC+12, so tests do not depend on the runner's zone.
+  const g1 = game(`${id}-g1`, '2027-01-07T11:00:00Z');
   const g2 = game(`${id}-g2`, '2027-01-08T00:30:00Z', { opponent_team_id: 'MIA', is_home: true });
   return {
     player_id: id,

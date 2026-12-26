@@ -5,6 +5,10 @@ import { BasketballContent } from "./BasketballContent";
 import { api } from "@/lib/api";
 import { game, pick, week } from "@/lib/basketballFixtures";
 
+// The sheet names the weekday in the runner's own zone, so pin it: the test must not depend on where CI runs.
+vi.hoisted(() => {
+  process.env.TZ = "America/New_York";
+});
 const level = vi.hoisted(() => ({ value: "beginner" as string | null }));
 vi.mock("@/context/ExperienceLevelContext", () => ({ useExperienceLevel: () => ({ level: level.value, setLevel: vi.fn() }) }));
 vi.mock("@/lib/analytics", async (orig) => ({ ...(await orig<typeof import("@/lib/analytics")>()), trackUse: vi.fn() }));
@@ -58,7 +62,7 @@ describe("BasketballContent", () => {
     render(<BasketballContent />);
     fireEvent.click(await screen.findByRole("button", { name: "Change, Jalen Okafor" }));
     const sheet = await screen.findByTestId("basketball-pick-sheet");
-    expect(within(sheet).getByText("Why we picked Wednesday")).toBeInTheDocument();
+    expect(within(sheet).getByText("Why we picked Thursday")).toBeInTheDocument();
     expect(within(sheet).getByText("Our pick")).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole("button", { name: "Keep our pick" }));
     await waitFor(() => expect(bb().keepPick).toHaveBeenCalledWith("p1"));
