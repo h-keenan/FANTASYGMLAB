@@ -55,7 +55,9 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
           <SectionTitle>{section.label}</SectionTitle>
           <Surface padding="none" className="enter-list px-3" testId="news-section-surface">
             {section.stories.map((story, index) => {
-              const tags = [...story.tags, ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: "accent" as const }] : [])];
+              // An injury is the row's trailing chip (like the roster's status chip); other tags stay above the headline.
+              const injury = story.eventTag?.tone === "caution" ? story.eventTag : null;
+              const tags = [...story.tags.filter((tag) => tag !== injury), ...(story.onRoster ? [{ label: NEWS_COPY.onRoster, tone: "accent" as const }] : [])];
               return (
                 <PhotoRow
                   key={story.key}
@@ -64,6 +66,7 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
                   sub={story.summary}
                   subSecondary={story.anchor || null}
                   tags={tags}
+                  trailingTag={injury ?? undefined}
                   photo={story.players[0] ? photoOf(story.players[0]) : undefined}
                   extraPhoto={story.players[1] ? photoOf(story.players[1]) : undefined}
                   href={story.link ?? undefined}
