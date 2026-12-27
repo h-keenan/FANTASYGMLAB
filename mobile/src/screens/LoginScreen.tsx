@@ -18,7 +18,7 @@ import { SkeletonText } from '../components/Skeleton';
 import BrandMark from '../components/BrandMark';
 import ContentSections, { type ContentSection } from '../components/ContentSections';
 import GridBackground from '../components/GridBackground';
-import ScoreboardHero from '../components/ScoreboardHero';
+import DeskPreview from '../components/DeskPreview';
 import legalContent from '../data/legalContent.json';
 import { useAuth } from '../context/AuthContext';
 import { hasPassedAgeGate } from '../lib/ageGate';
@@ -162,7 +162,7 @@ export default function LoginScreen() {
     const card = ONBOARDING_CARDS.welcome;
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]} testID="login-welcome">
-        <ScoreboardHero />
+        <DeskPreview />
         <View style={[styles.welcomeCopy]}>
           <AppText style={styles.welcomeTitle} accessibilityRole="header">
             {card.title}
