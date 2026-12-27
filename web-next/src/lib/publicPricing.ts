@@ -1,7 +1,6 @@
 import type { BillingPlan } from "@/lib/api";
 import { env } from "@/lib/env";
 import { fetchPublicBillingBody } from "@/lib/publicBillingBody";
-import { formatMoney } from "./money";
 
 /**
  * Plans for a LOGGED-OUT visitor (P0 UX audit, 2026-10-27): /premium used to
@@ -15,8 +14,8 @@ import { formatMoney } from "./money";
  *
  * Resolves to null on any failure, or when NEXT_PUBLIC_BILLING_BACKEND is
  * "fastapi" (that rollback route requires auth)
- * -- callers fall back to FALLBACK_PUBLIC_PLANS so the page still shows
- * something useful instead of breaking.
+ * -- callers show a neutral loading state and a retry, never a number. There is NO fallback price: a price shown to a
+ * visitor must come from the live plans.
  */
 export async function fetchPublicBillingPlans(signal?: AbortSignal): Promise<BillingPlan[] | null> {
   if (process.env.NEXT_PUBLIC_BILLING_BACKEND === "fastapi") return null;
@@ -39,39 +38,3 @@ export async function fetchPublicBillingPlans(signal?: AbortSignal): Promise<Bil
   );
   return plans.length > 0 ? plans : null;
 }
-
-/** Offline/error fallback only -- mirrors supabase/functions/billing-plans's
- * own DEFAULT_PLAN_DETAILS/PREMIUM_FEATURE_LINES. Keep in sync; the server
- * (live Stripe Price lookup) is the source of truth whenever it's reachable. */
-export const FALLBACK_PUBLIC_PLANS: BillingPlan[] = [
-  {
-    tier: "pro",
-    interval: "monthly",
-    label: "Monthly",
-    price: formatMoney(3.99),
-    cadence: "per month",
-    features: [
-      "Your full Today briefing, not just the top 4",
-      "League Pulse leaders: your league's top contender, rebuilder, draft capital, and most active manager",
-      "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
-      "Every Trade Hub idea, not just the first 2",
-      "Watchlist of up to 50 players (Free is capped at 3)",
-      "Portfolio: your record, rank, and top need across every saved league, not just one",
-    ],
-  },
-  {
-    tier: "pro",
-    interval: "annual",
-    label: "Annual",
-    price: formatMoney(19.99),
-    cadence: "per year",
-    features: [
-      "Your full Today briefing, not just the top 4",
-      "League Pulse leaders: your league's top contender, rebuilder, draft capital, and most active manager",
-      "The complete waiver board: stash candidates, watchlist depth, and a FAAB shortlist",
-      "Every Trade Hub idea, not just the first 2",
-      "Watchlist of up to 50 players (Free is capped at 3)",
-      "Portfolio: your record, rank, and top need across every saved league, not just one",
-    ],
-  },
-];

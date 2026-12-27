@@ -1205,6 +1205,22 @@ def test_billing_plans_returns_only_pro(monkeypatch):
     assert len(body["plans"]) == 2
 
 
+def test_billing_plans_lists_no_plan_when_live_prices_are_unavailable(monkeypatch):
+    client = _client(monkeypatch)
+
+    auth_user_response = Mock(status_code=200)
+    auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
+
+    with (
+        patch_http("get", return_value=auth_user_response),
+        patch("modules.stripe_billing.plan_display_details", return_value={}),
+    ):
+        response = client.get("/v1/billing/plans", headers={"Authorization": "Bearer good-token"})
+
+    assert response.status_code == 200
+    assert response.json()["plans"] == []
+
+
 def test_billing_plans_includes_the_publishable_key(monkeypatch):
     client = _client(monkeypatch)
 
@@ -1232,7 +1248,16 @@ def test_billing_plans_feature_list_is_the_shared_premium_benefit_copy(monkeypat
     auth_user_response = Mock(status_code=200)
     auth_user_response.json.return_value = {"id": "user-123", "email": "gm@example.com"}
 
-    with patch_http("get", return_value=auth_user_response):
+    from modules import stripe_billing
+
+    live = {
+        stripe_billing.MONTHLY: ("Monthly", "$1.00", "per month"),
+        stripe_billing.ANNUAL: ("Annual", "$2.00", "per year"),
+    }
+    with (
+        patch_http("get", return_value=auth_user_response),
+        patch("modules.stripe_billing.plan_display_details", return_value=live),
+    ):
         response = client.get("/v1/billing/plans", headers={"Authorization": "Bearer good-token"})
 
     assert response.status_code == 200

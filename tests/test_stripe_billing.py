@@ -251,10 +251,8 @@ class TestStripeBilling(unittest.TestCase):
         config = stripe_billing.StripeBillingConfig()
 
         self.assertIsNone(stripe_billing.fetch_live_plan_details(config))
-        self.assertEqual(
-            stripe_billing.plan_display_details(config),
-            stripe_billing.DEFAULT_PLAN_DETAILS,
-        )
+        # No fallback price: nothing live means no plan details at all.
+        self.assertEqual(stripe_billing.plan_display_details(config), {})
 
     def test_fetch_live_plan_details_reads_real_price_objects(self):
         stripe_billing.reset_price_display_cache_for_tests()
@@ -376,7 +374,7 @@ class TestStripeBilling(unittest.TestCase):
 
         self.assertEqual(retrieve.call_count, 4)
 
-    def test_plan_display_details_falls_back_when_stripe_api_call_fails(self):
+    def test_plan_display_details_is_empty_when_stripe_api_call_fails(self):
         stripe_billing.reset_price_display_cache_for_tests()
         fake_stripe = SimpleNamespace(
             api_key="",
@@ -391,9 +389,9 @@ class TestStripeBilling(unittest.TestCase):
         with patch.dict(sys.modules, {"stripe": fake_stripe}):
             details = stripe_billing.plan_display_details(config)
 
-        self.assertEqual(details, stripe_billing.DEFAULT_PLAN_DETAILS)
+        self.assertEqual(details, {})
 
-    def test_plan_display_details_falls_back_when_stripe_package_missing(self):
+    def test_plan_display_details_is_empty_when_stripe_package_missing(self):
         stripe_billing.reset_price_display_cache_for_tests()
         config = stripe_billing.StripeBillingConfig(
             secret_key="sk_test_missing_pkg",
@@ -404,7 +402,7 @@ class TestStripeBilling(unittest.TestCase):
         with patch.dict(sys.modules, {"stripe": None}):
             details = stripe_billing.plan_display_details(config)
 
-        self.assertEqual(details, stripe_billing.DEFAULT_PLAN_DETAILS)
+        self.assertEqual(details, {})
 
     def test_live_checkout_requires_explicit_live_mode_and_keeps_server_identity(self):
         created = Mock(return_value=SimpleNamespace(url="https://checkout.stripe.com/session"))
@@ -1228,3 +1226,8 @@ class TestThreeTierBilling(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NoFallbackPriceTests(unittest.TestCase):
+    def test_no_default_plan_prices_exist(self):
+        self.assertFalse(hasattr(stripe_billing, "DEFAULT_PLAN_DETAILS"))

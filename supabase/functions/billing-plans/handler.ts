@@ -21,11 +21,8 @@ import { errorResponse, isObj, Json, jsonResponse, pyInt, st } from "../_shared/
 
 type PlanDetail = [label: string, price: string, cadence: string];
 
-/** Fallback display values (modules/stripe_billing.py DEFAULT_PLAN_DETAILS). */
-export const DEFAULT_PLAN_DETAILS: Record<string, PlanDetail> = {
-  [MONTHLY]: ["Monthly", "$3.99", "per month"],
-  [ANNUAL]: ["Annual", "$19.99", "per year"],
-};
+// There are deliberately NO fallback display prices: a price shown to a user must come from the live Stripe Price
+// objects. When they cannot be read a plan is left out (fail closed), never shown with a stale number.
 
 /** Plans offered to new signups (Front Office is intentionally not listed, as in FastAPI). */
 export const BILLING_PLAN_KEYS: [detailKey: string, tier: string, interval: string][] = [
@@ -99,10 +96,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const supabase = loadSupabaseConfig(deps.env);
   const nowMs = (deps.now ?? (() => new Date()))().getTime();
 
-  const details = (await fetchLivePlanDetails(config, deps.fetch, nowMs)) ?? { ...DEFAULT_PLAN_DETAILS };
-  const plans = BILLING_PLAN_KEYS.map(([detailKey, tier, interval]) => {
-    const [label, price, cadence] = details[detailKey] ?? DEFAULT_PLAN_DETAILS[detailKey];
-    return { tier, interval, label, price, cadence, features: PREMIUM_FEATURE_LINES };
+  const details = (await fetchLivePlanDetails(config, deps.fetch, nowMs)) ?? {};
+  const plans = BILLING_PLAN_KEYS.flatMap(([detailKey, tier, interval]) => {
+    const detail = details[detailKey];
+    // A price without a usable amount is as bad as no price: leave the plan out.
+    if (!detail || !detail[1]) return [];
+    const [label, price, cadence] = detail;
+    return [{ tier, interval, label, price, cadence, features: PREMIUM_FEATURE_LINES }];
   });
 
   // Per-account trial eligibility only when a valid user JWT came with the request.
@@ -136,6 +136,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       trial_days: config.trialDays,
     },
     200,
-    { ...cors, "Cache-Control": auth ? "private, no-store" : "public, max-age=60" },
+    { ...cors, "Cache-Control": auth || plans.length === 0 ? "private, no-store" : "public, max-age=60" },
   );
 }

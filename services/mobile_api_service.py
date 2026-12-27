@@ -2263,9 +2263,8 @@ def get_billing_plans(user: dict[str, Any] = Depends(require_user)) -> dict[str,
     """Live Stripe pricing for the Premium page — never hardcoded here.
 
     stripe_billing.plan_display_details() always prefers real Stripe Price
-    objects and only falls back to its own DEFAULT_PLAN_DETAILS constants
-    on a lookup failure, so this can't silently drift from what Stripe
-    actually charges, and can't break the page either.
+    objects. There is no fallback price: when the lookup fails a plan is
+    left out (an empty list) rather than shown with a wrong number.
     """
 
     config = stripe_billing.load_stripe_config()
@@ -2276,7 +2275,10 @@ def get_billing_plans(user: dict[str, Any] = Depends(require_user)) -> dict[str,
     features = premium_benefits.mobile_premium_benefit_lines()
     plans = []
     for detail_key, tier, interval in _BILLING_PLAN_KEYS:
-        label, price, cadence = details.get(detail_key) or stripe_billing.DEFAULT_PLAN_DETAILS[detail_key]
+        detail = details.get(detail_key)
+        if not detail:
+            continue
+        label, price, cadence = detail
         plans.append(
             {
                 "tier": tier,
