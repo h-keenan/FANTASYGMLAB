@@ -137,7 +137,7 @@ export function TradeHubContent({
         hideHeading
       />
       {/* One compact header row: the title and the view switch share a line (route-overflow budget). */}
-      <PageHeaderRow tabsBasis="10.5rem"
+      <PageHeaderRow oneLine tabsBasis="9rem"
         title={<LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>}
         tabs={
           <SegmentedControl<"for_you" | "all_trades">

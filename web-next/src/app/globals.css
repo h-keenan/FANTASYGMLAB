@@ -5582,6 +5582,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .page-head-title { flex: 0 0 auto; }
 .page-head-title h1 { white-space: nowrap; }
 .page-head-tabs { flex: 1 1 15rem; min-width: 0; }
+.page-head[data-one-line] { flex-wrap: nowrap; }
 
 /* Apple dark: a list is plain rows with hairlines between them, no box around it. */
 .open-list { border-top: 1px solid var(--color-border); }
