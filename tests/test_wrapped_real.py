@@ -82,6 +82,9 @@ def test_real_bench_card_uses_league_slots_and_counts_a_cost_win():
     assert d["cost_wins"] == 1 and d["cost_weeks"] == [1]
     assert d["started_pct"] == round(100 * 110 / 125)
     assert d["miss"]["week"] == 1 and d["miss"]["pts"] == 25.0 and d["miss"]["player"]["name"] == "Eli Vasquez"
+    assert d["your_points"] == 110.0 and d["best_possible"] == 125.0
+    assert [(m["week"], m["pts"], m["slot"], m["player"]["name"]) for m in d["top_misses"]] == [(1, 25.0, "WR", "Eli Vasquez")]
+    assert d["week_rows"] == [{"week": 1, "pts": 50.0, "best": 65.0, "left": 15.0}, {"week": 2, "pts": 60.0, "best": 60.0, "left": 0.0}]
     assert not card["pro"] and not card["locked"]
 
 

@@ -386,3 +386,107 @@ export function wrappedShareText(model: WrappedShareModel): string {
 export function wrappedShareKey(model: WrappedShareModel): string {
   return JSON.stringify([model.eyebrow, model.headline, model.unit, model.chip, model.rows, model.players.map((p) => p.id), model.teamName]);
 }
+
+// ---- Season stats: the year-long screen (compact cards) built from the SAME deck the Season Wrapped story reads. ----
+
+export interface SeasonStatsMiss {
+  player: WrappedPlayer;
+  line: string;
+  gain: string;
+}
+
+export interface SeasonStatsWeek {
+  week: number;
+  label: string;
+  pts: string;
+  best: string;
+  left: string;
+}
+
+export interface SeasonStatsBench {
+  chip: string;
+  sub: string;
+  summary: string;
+  yourPoints: string | null;
+  bestPossible: string | null;
+  misses: SeasonStatsMiss[];
+  weeks: SeasonStatsWeek[];
+}
+
+export interface SeasonStatsLuck {
+  chip: string;
+  chipTone: WrappedTone;
+  sub: string;
+  actual: string;
+  expected: string;
+}
+
+export interface SeasonStatsView {
+  team: string;
+  sub: string;
+  bench: SeasonStatsBench | null;
+  luck: SeasonStatsLuck | null;
+}
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/**
+ * The Season stats cards: Coulda-woulda lineup (bench) and Luck index. A card is null when the server did not send its data, and
+ * nothing is estimated. Fields added later (your_points, best_possible, top_misses, week_rows) are optional: an older payload
+ * still draws the headline numbers.
+ */
+export function wrappedSeasonStats(deck: Pick<WrappedDeck, "team_name" | "cards">): SeasonStatsView {
+  const byId = (id: string) => rec(deck.cards.find((c) => c.id === id && !c.locked)?.data);
+  const b = byId("bench");
+  const left = wrappedNum(b.left_total);
+  let bench: SeasonStatsBench | null = null;
+  const weeksPlayed = wrappedNum(b.weeks);
+  if (left !== null) {
+    const costWins = wrappedNum(b.cost_wins) ?? 0;
+    const perWeek = wrappedNum(b.per_week);
+    const misses: SeasonStatsMiss[] = (Array.isArray(b.top_misses) ? b.top_misses : []).flatMap((raw) => {
+      const m = rec(raw);
+      const p = player(m.player);
+      const pts = wrappedNum(m.pts);
+      if (!p || pts === null) return [];
+      const slot = typeof m.slot === "string" && m.slot ? `, ${m.slot}` : "";
+      return [{ player: p, line: `Week ${wrappedNum(m.week) ?? "?"}, sat on your bench${slot}`, gain: `+${pts.toFixed(1)}` }];
+    });
+    const weeks: SeasonStatsWeek[] = (Array.isArray(b.week_rows) ? b.week_rows : []).flatMap((raw) => {
+      const w = rec(raw);
+      const n = wrappedNum(w.week);
+      if (n === null || wrappedNum(w.pts) === null || wrappedNum(w.best) === null || wrappedNum(w.left) === null) return [];
+      return [{ week: n, label: `Week ${n}`, pts: wrappedFmt(w.pts), best: wrappedFmt(w.best), left: wrappedFmt(w.left) }];
+    });
+    bench = {
+      chip: `${left.toFixed(1)} pts`,
+      sub: costWins > 0 ? `Best lineup wins ${plural(costWins, "more game", "more games")}` : "Points left on your bench",
+      summary: `You left ${left.toFixed(1)} points on the bench${perWeek !== null ? `, about ${perWeek.toFixed(1)} a week` : ""}${costWins > 0 ? `, and the best lineup would have won you ${plural(costWins, "more game", "more games")}` : ""}.`,
+      yourPoints: wrappedNum(b.your_points) === null ? null : wrappedFmt(b.your_points),
+      bestPossible: wrappedNum(b.best_possible) === null ? null : wrappedFmt(b.best_possible),
+      misses,
+      weeks,
+    };
+  }
+  const l = byId("luck");
+  let luck: SeasonStatsLuck | null = null;
+  if (wrappedNum(l.actual_wins) !== null && wrappedNum(l.expected_wins) !== null) {
+    const diff = wrappedNum(l.diff) ?? Number(l.actual_wins) - Number(l.expected_wins);
+    const abs = Math.abs(diff);
+    luck = {
+      chip: `${wrappedSigned(diff)} wins`,
+      chipTone: diff > 0 ? "good" : "neutral",
+      sub: abs < 0.05 ? "Right on what your points earned" : `${abs.toFixed(1)} ${diff > 0 ? "more" : "fewer"} wins than expected`,
+      actual: wrappedFmt(l.actual_wins),
+      expected: wrappedFmt(l.expected_wins),
+    };
+  }
+  return {
+    team: deck.team_name,
+    sub: weeksPlayed !== null ? `${plural(weeksPlayed, "week", "weeks")} played` : "",
+    bench,
+    luck,
+  };
+}
