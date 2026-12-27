@@ -65,6 +65,8 @@ def _stub_supabase_and_news(monkeypatch, mobile_api_service, saved_rows):
     monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", lambda *a, **k: ((), ()))
     monkeypatch.setattr(mobile_api_service.news_cache, "schedule_news_cache_refresh", lambda: None)
     monkeypatch.setattr(mobile_api_service.news_cache, "load_cached_news_pool", lambda: [])
+    # The Desk extras have their own tests below; default them to "nothing" so these never touch Sleeper.
+    monkeypatch.setattr(mobile_api_service.league_glance_desk, "build_desk_extras", lambda **_k: {})
 
 
 def test_requires_auth(monkeypatch):
@@ -81,25 +83,17 @@ def test_rejects_an_invalid_lens(monkeypatch):
     assert response.status_code == 422
 
 
-def test_free_user_gets_upsell_and_no_league_work_runs(monkeypatch):
+def test_free_user_with_no_saved_league_gets_only_the_upsell(monkeypatch):
     from services import mobile_api_service
 
-    def _must_not_run(*_a, **_k):
-        raise AssertionError("no per-league glance work may run for a Free caller")
-
-    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", _must_not_run)
-    monkeypatch.setattr(mobile_api_service.account_store, "fetch_saved_leagues", _must_not_run)
-
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [])
     response = _glance_request(_client(monkeypatch), entitlement="free")
 
     assert response.status_code == 200
     body = response.json()
-    assert body["ok"] is True
     assert body["is_premium"] is False
     assert body["leagues"] == []
-    assert body["failed_leagues"] == []
-    assert body["upsell"]["title"]
-    assert body["upsell"]["body"]
+    assert body["upsell"]["title"] and body["upsell"]["body"]
 
 
 def test_free_tier_cap_is_one_league_which_is_why_this_is_premium_only():
@@ -156,7 +150,8 @@ def test_premium_aggregates_in_saved_order_and_isolates_failures(monkeypatch):
     assert first["news"] == {"news_count": 3, "injury_count": 1}
     assert first["need"]["value"] == "TE"
     # Trimmed: none of the heavy Dashboard payload leaks into a card.
-    assert set(first) == {"league_id", "league_name", "team_name", "record", "waiver", "trade", "news", "need"}
+    # The original five fields are unchanged; the Desk adds only optional keys on top (here just the top action).
+    assert set(first) == {"league_id", "league_name", "team_name", "record", "waiver", "trade", "news", "need", "action"}
 
     failed = {row["league_id"]: row["reason"] for row in body["failed_leagues"]}
     assert failed == {"L-skip": "not_a_member_of_league", "L-boom": "unavailable"}
@@ -402,3 +397,225 @@ def test_logs_per_league_timing_miss_then_hit_without_secrets(monkeypatch, caplo
     assert "cache=hit" in rows[1]
     assert not any("good-token" in m for m in rows)
     assert any(r.getMessage().startswith("leagues_glance_request leagues=1") for r in caplog.records)
+
+
+# --- The Desk additions (additive fields, Free's own league, external leagues, timeout, off-season) -------------------
+
+
+_MATCHUP = {
+    "week": 9,
+    "status": "live",
+    "result": "winning",
+    "opponent_name": "Rivals",
+    "points": 57.7,
+    "opponent_points": 49.0,
+    "projected_points": 112.4,
+    "opponent_projected_points": 104.0,
+    "next_kickoff_at": "2026-11-09T01:20:00+00:00",
+}
+_PLAYING = [{"player_id": "p1", "name": "J. Chase", "position": "WR", "team": "CIN", "status": "live", "kickoff_at": None}]
+_LINEUP_RISK = {
+    "key": "lineup",
+    "tone": "risk",
+    "headline": "Check Matchup: J. Chase is out",
+    "why": "A starter who can't play scores zero.",
+    "route": "matchup",
+    "player_id": "p1",
+}
+
+
+def test_premium_row_carries_matchup_action_and_players_today_and_keeps_old_fields(monkeypatch):
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": "L1", "league_name": "First"}])
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", lambda *, league_id, **_k: _glance_ok(league_id))
+    monkeypatch.setattr(
+        mobile_api_service.league_glance_desk,
+        "build_desk_extras",
+        lambda **_k: {"matchup": _MATCHUP, "lineup_row": _LINEUP_RISK, "playing_today": _PLAYING},
+    )
+
+    body = _glance_request(_client(monkeypatch)).json()
+    row = body["leagues"][0]
+
+    # old fields untouched
+    assert row["record"]["record_label"] == "6-2"
+    assert row["waiver"]["name"] == "Waiver Guy" and row["trade"]["headline"] == "Get Star Back"
+    assert row["news"] == {"news_count": 3, "injury_count": 1}
+    # new fields
+    assert row["matchup"]["points"] == 57.7 and row["matchup"]["opponent_name"] == "Rivals"
+    assert row["action"] == {
+        "kind": "lineup",
+        "headline": "Check Matchup: J. Chase is out",
+        "why": "A starter who can't play scores zero.",
+        "route": "matchup",
+        "player_id": "p1",
+    }
+    assert row["playing_today"][0]["name"] == "J. Chase"
+    assert row["lineup"] == {"set": False}  # a lineup problem: not set
+
+
+def test_off_season_or_unreadable_league_leaves_the_desk_slots_out(monkeypatch):
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": "L1", "league_name": "First"}])
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", lambda *, league_id, **_k: _glance_ok(league_id))
+    # build_desk_extras returns {} out of season (see tests/test_league_glance_desk.py)
+
+    row = _glance_request(_client(monkeypatch)).json()["leagues"][0]
+
+    assert "matchup" not in row and "playing_today" not in row
+    assert row["action"]["kind"] == "waiver"  # next best real action, from the existing waiver tile
+    assert row["record"]["record_label"] == "6-2"
+
+
+def test_a_failing_desk_read_keeps_the_league_row(monkeypatch):
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": "L1", "league_name": "First"}])
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", lambda *, league_id, **_k: _glance_ok(league_id))
+
+    def _boom(**_k):
+        raise RuntimeError("schedule feed down")
+
+    monkeypatch.setattr(mobile_api_service.league_glance_desk, "build_desk_extras", _boom)
+
+    body = _glance_request(_client(monkeypatch)).json()
+
+    assert [r["league_id"] for r in body["leagues"]] == ["L1"]
+    assert body["failed_leagues"] == []
+    assert "matchup" not in body["leagues"][0]
+
+
+def test_free_account_gets_its_own_league_without_pro_engines_or_pro_fields(monkeypatch):
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(
+        monkeypatch,
+        mobile_api_service,
+        [{"league_id": "L1", "league_name": "Mine"}, {"league_id": "L2", "league_name": "Second saved"}],
+    )
+    seen: dict = {}
+
+    def _glance(*, league_id, include_pro=True, **_k):
+        seen["include_pro"] = include_pro
+        glance = _glance_ok(league_id)
+        if not include_pro:
+            glance["waiver"] = glance["trade"] = glance["need"] = None
+        return glance
+
+    def _no_pro_reads(*_a, **_k):
+        raise AssertionError("Free must not read Team Situation / GM Targets, which only feed Pro engines")
+
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", _glance)
+    monkeypatch.setattr(mobile_api_service, "_fetch_team_stance", _no_pro_reads)
+    monkeypatch.setattr(mobile_api_service, "_fetch_gm_target_player_ids", _no_pro_reads)
+    monkeypatch.setattr(
+        mobile_api_service.league_glance_desk,
+        "build_desk_extras",
+        lambda **_k: {"matchup": _MATCHUP, "lineup_row": None, "playing_today": _PLAYING},
+    )
+
+    body = _glance_request(_client(monkeypatch), entitlement="free").json()
+
+    assert seen["include_pro"] is False
+    assert body["is_premium"] is False
+    assert body["upsell"]["title"]  # old clients still get their teaser
+    assert [r["league_id"] for r in body["leagues"]] == ["L1"]  # capped at the Free league count
+    row = body["leagues"][0]
+    assert row["record"]["record_label"] == "6-2" and row["matchup"]["points"] == 57.7
+    assert row["waiver"] is None and row["trade"] is None and row["need"] is None
+    assert "action" not in row  # no waiver or trade action for Free; no lineup problem in this fixture
+
+
+def test_free_accounts_lineup_problem_still_shows_as_the_action(monkeypatch):
+    from services import mobile_api_service
+
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": "L1", "league_name": "Mine"}])
+    monkeypatch.setattr(
+        mobile_api_service.league_glance,
+        "build_league_glance",
+        lambda *, league_id, **_k: {**_glance_ok(league_id), "waiver": None, "trade": None, "need": None},
+    )
+    monkeypatch.setattr(
+        mobile_api_service.league_glance_desk, "build_desk_extras", lambda **_k: {"lineup_row": _LINEUP_RISK}
+    )
+
+    row = _glance_request(_client(monkeypatch), entitlement="free").json()["leagues"][0]
+
+    assert row["action"]["kind"] == "lineup"
+
+
+def test_external_league_returns_record_and_score_only(monkeypatch):
+    from services import mobile_api_service
+
+    key = "espn:1:2026"
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": key, "league_name": "Work ESPN"}])
+    monkeypatch.setattr(
+        mobile_api_service,
+        "_resolve_my_espn_roster",
+        lambda *a, **k: ({"roster_id": 3, "settings": {"wins": 4, "losses": 2, "ties": 0}}, ""),
+    )
+    monkeypatch.setattr(mobile_api_service.sleeper, "get_league", lambda _id: {"season": 2026, "name": "x"})
+    monkeypatch.setattr(mobile_api_service, "_external_week_state", lambda *_a: {"week": 9, "pairs": []})
+    monkeypatch.setattr(
+        mobile_api_service.external_matchups,
+        "matchup_entries",
+        lambda *_a: ({"roster_id": 3, "points": 80.5}, {"roster_id": 4, "points": 70.0}),
+    )
+    monkeypatch.setattr(
+        mobile_api_service.sleeper, "get_league_roster_profiles", lambda _id: {"4": {"team_name": "Other Team"}}
+    )
+    called = []
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", lambda **k: called.append(k))
+
+    body = _glance_request(_client(monkeypatch)).json()
+
+    assert called == []  # no Sleeper engine ran
+    assert body["failed_leagues"] == []
+    row = body["leagues"][0]
+    assert row["record"]["record_label"] == "4-2"
+    assert row["matchup"]["points"] == 80.5 and row["matchup"]["opponent_name"] == "Other Team"
+    assert row["matchup"]["result"] == "winning"
+    for omitted in ("action", "playing_today"):
+        assert omitted not in row
+    assert row["waiver"] is None and row["trade"] is None and row["news"] is None
+
+
+def test_external_league_the_connector_cannot_read_stays_a_not_available_failure(monkeypatch):
+    from services import mobile_api_service
+
+    key = "espn:1:2026"
+    _stub_supabase_and_news(monkeypatch, mobile_api_service, [{"league_id": key, "league_name": "Work ESPN"}])
+    monkeypatch.setattr(mobile_api_service, "_resolve_my_espn_roster", lambda *a, **k: (None, "espn_team_not_selected"))
+
+    body = _glance_request(_client(monkeypatch)).json()
+
+    assert body["leagues"] == []
+    assert body["failed_leagues"][0]["reason"] == "espn_not_supported"
+
+
+def test_a_hung_desk_extras_read_times_out_with_the_league_not_the_response(monkeypatch):
+    from services import mobile_api_service
+
+    monkeypatch.setattr(mobile_api_service, "_LEAGUE_GLANCE_FANOUT_TIMEOUT_SECONDS", 0.3)
+    _stub_supabase_and_news(
+        monkeypatch,
+        mobile_api_service,
+        [{"league_id": "L-ok", "league_name": "Fast"}, {"league_id": "L-hung", "league_name": "Hung"}],
+    )
+    monkeypatch.setattr(mobile_api_service.league_glance, "build_league_glance", lambda *, league_id, **_k: _glance_ok(league_id))
+
+    def _desk(*, league_id, **_k):
+        if league_id == "L-hung":
+            time.sleep(2)
+        return {"matchup": _MATCHUP}
+
+    monkeypatch.setattr(mobile_api_service.league_glance_desk, "build_desk_extras", _desk)
+
+    started = time.monotonic()
+    body = _glance_request(_client(monkeypatch)).json()
+
+    assert time.monotonic() - started < 1.5
+    assert [r["league_id"] for r in body["leagues"]] == ["L-ok"]
+    assert body["failed_leagues"] == [{"league_id": "L-hung", "league_name": "Hung", "reason": "timed_out"}]

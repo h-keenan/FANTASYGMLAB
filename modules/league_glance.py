@@ -226,8 +226,12 @@ def build_league_glance(
     team_stance_value: str = "",
     gm_target_player_ids: tuple[str, ...] = (),
     gm_untouchable_player_ids: tuple[str, ...] = (),
+    include_pro: bool = True,
 ) -> dict[str, Any]:
-    """The five trimmed glance fields for the caller's team in `league_id`."""
+    """The five trimmed glance fields for the caller's team in `league_id`.
+
+    `include_pro=False` (a Free account's own league) leaves waiver, trade and need out
+    and skips the engines that would compute them: record and news only."""
 
     if not _text(sleeper_username):
         return {"ok": False, "reason": "no_sleeper_username_linked"}
@@ -269,73 +273,75 @@ def build_league_glance(
     score_field = league_value_settings.valuation_score_field(lens)
     roster_df = valued[valued["player_id"].astype(str).isin(roster_player_ids)].copy()
 
-    league_needs = roster_value_model.league_needs(
-        valued=valued, rosters=rosters, league=league, settings=settings, score_field=score_field
-    )
-    assessment = build_team_needs_assessment(
-        league_needs.for_roster(roster_id), status=league_needs.status
-    )
-    team_needs = league_needs.for_roster(roster_id)
-
-    all_rostered_player_ids: set[str] = set()
-    for roster in rosters:
-        all_rostered_player_ids.update(str(pid) for pid in (roster.get("players") or []))
-    needed_positions = get_needed_positions(assessment, include_fallback=False)
-    free_agents_df = valued[~valued["player_id"].astype(str).isin(all_rostered_player_ids)]
-    # Same posture every trade surface uses (declared > auto > default), and it
-    # also steers the waiver answer so the glance names the add Waivers names.
-    posture = None
-    try:
-        posture = trade_hub_engine.roster_posture(
-            league_id=league_id,
-            roster=my_roster,
-            lens=lens,
-            players_db_path=players_db_path,
-            declared_stance=team_stance_value,
+    need = waiver = trade = None
+    if include_pro:
+        league_needs = roster_value_model.league_needs(
+            valued=valued, rosters=rosters, league=league, settings=settings, score_field=score_field
         )
-    except (TypeError, ValueError):
+        assessment = build_team_needs_assessment(
+            league_needs.for_roster(roster_id), status=league_needs.status
+        )
+        team_needs = league_needs.for_roster(roster_id)
+
+        all_rostered_player_ids: set[str] = set()
+        for roster in rosters:
+            all_rostered_player_ids.update(str(pid) for pid in (roster.get("players") or []))
+        needed_positions = get_needed_positions(assessment, include_fallback=False)
+        free_agents_df = valued[~valued["player_id"].astype(str).isin(all_rostered_player_ids)]
+        # Same posture every trade surface uses (declared > auto > default), and it
+        # also steers the waiver answer so the glance names the add Waivers names.
         posture = None
-    need = project_need_tile(
-        team_need_headline(
-            assessment, team_needs, strategy=posture["key"] if posture else "", league=league, settings=settings
-        )
-    )
-    top_waiver = select_top_waiver_opportunity(
-        free_agents_df, roster_df, settings, score_field, needed_positions=needed_positions,
-        league=league, rosters=rosters, roster_id=roster_id, valued=valued,
-        posture=posture["key"] if posture else "",
-    )
-    waiver = project_waiver_tile(
-        dashboard_engine.build_waiver_tile(
-            top_waiver, league_id=league_id, roster_id=roster_id, score_field=score_field
-        )
-    )
-
-    trade = None
-    try:
-        if posture is None:
-            raise TypeError("posture unavailable")
-        records = trade_hub_engine.generate_trade_idea_records_cached(
-            league_id=league_id,
-            roster_id=int(roster_id),
-            strategy=posture["key"],
-            lens=lens,
-            players_db_path=players_db_path,
-            untouchable_player_ids=gm_untouchable_player_ids,
-            gm_target_player_ids=gm_target_player_ids,
-            team_stance=team_stance_value,
-            posture=posture,
-        )
-    except (TypeError, ValueError):
-        records = None
-    if records:
-        ranked = trade_hub_presentation.order_trade_hub_visible_ideas(list(records))
-        if ranked:
-            trade = project_trade_tile(
-                dashboard_engine.build_trade_tile(
-                    ranked[0], league_id=league_id, roster_id=roster_id, score_field=score_field
-                )
+        try:
+            posture = trade_hub_engine.roster_posture(
+                league_id=league_id,
+                roster=my_roster,
+                lens=lens,
+                players_db_path=players_db_path,
+                declared_stance=team_stance_value,
             )
+        except (TypeError, ValueError):
+            posture = None
+        need = project_need_tile(
+            team_need_headline(
+                assessment, team_needs, strategy=posture["key"] if posture else "", league=league, settings=settings
+            )
+        )
+        top_waiver = select_top_waiver_opportunity(
+            free_agents_df, roster_df, settings, score_field, needed_positions=needed_positions,
+            league=league, rosters=rosters, roster_id=roster_id, valued=valued,
+            posture=posture["key"] if posture else "",
+        )
+        waiver = project_waiver_tile(
+            dashboard_engine.build_waiver_tile(
+                top_waiver, league_id=league_id, roster_id=roster_id, score_field=score_field
+            )
+        )
+
+        trade = None
+        try:
+            if posture is None:
+                raise TypeError("posture unavailable")
+            records = trade_hub_engine.generate_trade_idea_records_cached(
+                league_id=league_id,
+                roster_id=int(roster_id),
+                strategy=posture["key"],
+                lens=lens,
+                players_db_path=players_db_path,
+                untouchable_player_ids=gm_untouchable_player_ids,
+                gm_target_player_ids=gm_target_player_ids,
+                team_stance=team_stance_value,
+                posture=posture,
+            )
+        except (TypeError, ValueError):
+            records = None
+        if records:
+            ranked = trade_hub_presentation.order_trade_hub_visible_ideas(list(records))
+            if ranked:
+                trade = project_trade_tile(
+                    dashboard_engine.build_trade_tile(
+                        ranked[0], league_id=league_id, roster_id=roster_id, score_field=score_field
+                    )
+                )
 
     return {
         "ok": True,

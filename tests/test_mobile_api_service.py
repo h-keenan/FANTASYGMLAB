@@ -8013,6 +8013,7 @@ def test_get_device_preferences_defaults_to_guided_with_no_league(monkeypatch):
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,
+        "desk_layout": None,
         "last_league": None,
     }
 
@@ -8047,6 +8048,7 @@ def test_get_device_preferences_reflects_stored_values(monkeypatch):
         "theme_mode_set": False,
         "experience_level": "advanced",
         "experience_goal": "win_now",
+        "desk_layout": None,
         "last_league": {"league_id": "abc", "league_name": "Dynasty Warriors"},
     }
 
@@ -8261,6 +8263,7 @@ def test_update_device_preferences_merges_without_clobbering_push_categories(mon
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,
+        "desk_layout": None,
         "last_league": {"league_id": "abc", "league_name": "Dynasty Warriors"},
     }
     upserted_settings = mock_post.call_args.kwargs["json"]["settings"]
@@ -8300,6 +8303,7 @@ def test_update_device_preferences_partial_update_only_touches_sent_fields(monke
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,
+        "desk_layout": None,
         "last_league": {"league_id": "xyz", "league_name": "New League"},
     }
 

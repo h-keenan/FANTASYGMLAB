@@ -60,7 +60,7 @@ Deployment topology (Render):
   - GET  /v1/leagues/{id}/dashboard — the caller's "Next Move" briefing
   - GET  /v1/portfolio              — cross-league standing/needs/opportunities, one row per saved league (Premium)
   - GET  /v1/portfolio/exposure     — which players the caller owns across saved leagues, with concentration (Pro)
-  - GET  /v1/leagues-glance        — compact per-league cards (record, top add, top trade, news count, top need), 3-min cache (Premium)
+  - GET  /v1/leagues-glance        — compact per-league cards (record, top add, top trade, news count, top need, plus the Desk: this week matchup, top action, players playing today), 3-min cache; Free gets its own league without the Pro fields
   - GET  /v1/leagues/{id}/trade-hub — real trade ideas for the caller's roster
   - GET  /v1/leagues/{id}/trade-ideas/multi — 3-team trade ideas, every team Fair or better (Pro; Free gets a locked count; docs/multi-team-trade-api.md)
   - POST /v1/leagues/{id}/trade-analyzer/multi — 3-6 team trade, per-team verdicts + league summary (free, not metered; docs/multi-team-trade-api.md)
@@ -213,6 +213,8 @@ from modules import (
     league_format_context,
     league_history,
     league_glance,
+    league_glance_desk,
+    desk_layout,
     league_integrity_data,
     league_integrity,
     commissioner_lineups,
@@ -13538,6 +13540,8 @@ def _device_preferences_from_settings(settings: dict[str, Any]) -> dict[str, Any
         "theme_mode_set": theme_mode_set,
         "experience_level": experience_level,
         "experience_goal": experience_goal,
+        # None until the account saves a Desk layout; clients then use their default (no prompt for existing accounts).
+        "desk_layout": desk_layout.layout_for_response(settings.get("desk_layout")),
         "last_league": (
             {"league_id": last_league_id, "league_name": last_league_name} if last_league_id else None
         ),
@@ -13574,6 +13578,9 @@ class UpdateDevicePreferencesRequest(BaseModel):
     # to unset (same convention last_league_id already uses). Any other
     # value must be one of EXPERIENCE_GOAL_VALUES.
     experience_goal: str | None = None
+    # The Desk's sections (on/off + order). None = not sent, leave untouched. Unknown ids are ignored, missing ones are
+    # added at their default position (modules.desk_layout); last write wins. {"reset": true} clears it to the default.
+    desk_layout: dict[str, Any] | None = None
 
 
 @app.post("/v1/preferences")
@@ -13631,6 +13638,11 @@ def update_device_preferences(
         settings["experience_level"] = body.experience_level
     if body.experience_goal is not None:
         settings["experience_goal"] = body.experience_goal
+    if body.desk_layout is not None:
+        if body.desk_layout.get("reset") is True:
+            settings.pop("desk_layout", None)
+        else:
+            settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
     payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
     ok, error = account_store.upsert_user_settings(config, access_token, payload)
     if not ok:
@@ -15524,6 +15536,8 @@ def _build_league_glance_row(
     lens: str,
     sleeper_username: str,
     news_pool_loader: Any,
+    project_factory: Any,
+    include_pro: bool,
     row: dict[str, Any],
 ) -> dict[str, Any]:
     """One saved league's glance card, through a short-TTL Redis cache.
@@ -15540,12 +15554,7 @@ def _build_league_glance_row(
         return {"status": "skip"}
     league_name = str(row.get("league_name") or "").strip() or league_id
     if external_leagues.is_external_league_key(league_id):
-        return {
-            "status": "failed",
-            "league_id": league_id,
-            "league_name": league_name,
-            "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON,
-        }
+        return _build_external_glance_row(config, user_id, access_token, league_id, league_name)
     # Same fix as _resolve_my_roster/_build_portfolio_row: this row's OWN
     # sleeper_username (captured when this specific league was saved) over
     # the account-wide `sleeper_username` param, which only reflects
@@ -15558,14 +15567,19 @@ def _build_league_glance_row(
     started = time.monotonic()
 
     def _compute() -> dict[str, Any]:
-        t0 = time.monotonic()
-        team_stance_value = _fetch_team_stance(config, user_id, access_token, league_id)
-        sub_ms["team_stance"] = int((time.monotonic() - t0) * 1000)
-        t0 = time.monotonic()
-        gm_target_ids, gm_untouchable_ids = _fetch_gm_target_player_ids(
-            config, user_id, access_token, league_id
-        )
-        sub_ms["gm_targets"] = int((time.monotonic() - t0) * 1000)
+        # A Free account's own league skips the Pro engines, so it also skips the Supabase reads that only feed them.
+        team_stance_value = ""
+        gm_target_ids: tuple[str, ...] = ()
+        gm_untouchable_ids: tuple[str, ...] = ()
+        if include_pro:
+            t0 = time.monotonic()
+            team_stance_value = _fetch_team_stance(config, user_id, access_token, league_id)
+            sub_ms["team_stance"] = int((time.monotonic() - t0) * 1000)
+            t0 = time.monotonic()
+            gm_target_ids, gm_untouchable_ids = _fetch_gm_target_player_ids(
+                config, user_id, access_token, league_id
+            )
+            sub_ms["gm_targets"] = int((time.monotonic() - t0) * 1000)
         t0 = time.monotonic()
         try:
             return league_glance.build_league_glance(
@@ -15577,6 +15591,7 @@ def _build_league_glance_row(
                 team_stance_value=team_stance_value,
                 gm_target_player_ids=gm_target_ids,
                 gm_untouchable_player_ids=gm_untouchable_ids,
+                **({} if include_pro else {"include_pro": False}),
             )
         finally:
             sub_ms["build_glance"] = int((time.monotonic() - t0) * 1000)
@@ -15598,6 +15613,7 @@ def _build_league_glance_row(
             cache_key=redis_cache.build_cache_key(
                 "league_glance_swr",
                 _league_glance_cache_key(user_id, league_id, lens),
+                "pro" if include_pro else "free",
                 league_value_settings.league_state_fingerprint(league_id, PLAYERS_DB_PATH),
             ),
             fresh_ttl_seconds=LEAGUE_GLANCE_TTL_SECONDS,
@@ -15615,17 +15631,178 @@ def _build_league_glance_row(
             reason = "unavailable"
         return {"status": "failed", "league_id": league_id, "league_name": league_name, "reason": reason}
 
-    return {"status": "ok", "league_id": league_id, "league_name": league_name, "glance": glance}
+    desk = _glance_desk_extras(
+        user_id, league_id, lens, row_sleeper_username, project_factory, sub_ms
+    )
+    return {"status": "ok", "league_id": league_id, "league_name": league_name, "glance": glance, "desk": desk}
 
 
-def _project_league_glance(league_id: str, league_name: str, glance: dict[str, Any]) -> dict[str, Any]:
+# This week's score moves while games are live, so the Desk extras live in their own short cache instead of the
+# 3-15 minute glance cache above (a score served from it would be minutes behind the league's own page).
+LEAGUE_GLANCE_DESK_TTL_SECONDS = 60
+
+
+def _glance_desk_extras(
+    user_id: str, league_id: str, lens: str, sleeper_username: str, project_factory: Any, sub_ms: dict[str, int]
+) -> dict[str, Any]:
+    """matchup / lineup_row / playing_today for one Sleeper league. Never raises: a failure here leaves the
+    league's record row intact and simply omits these slots."""
+
+    t0 = time.monotonic()
+
+    def _compute() -> dict[str, Any]:
+        return league_glance_desk.build_desk_extras(
+            league_id=league_id,
+            lens=lens,
+            sleeper_username=sleeper_username,
+            players_db_path=PLAYERS_DB_PATH,
+            project=project_factory() if project_factory is not None else None,
+        )
+
+    try:
+        return redis_cache.redis_single_flight_cache(
+            cache_key=redis_cache.build_cache_key(
+                "league_glance_desk", user_id, league_id, lens, PLAYERS_DB_PATH
+            ),
+            ttl_seconds=LEAGUE_GLANCE_DESK_TTL_SECONDS,
+            compute=_compute,
+        )
+    except Exception:
+        logger.warning("leagues_glance desk extras failed league=%s", league_id, exc_info=True)
+        return {}
+    finally:
+        sub_ms["desk"] = int((time.monotonic() - t0) * 1000)
+
+
+def _glance_projection_factory() -> Any:
+    """One shared projection context per request (built on first use, only when some league misses its cache and is
+    in season), returning `project(player_id, scoring_settings, week) -> mean points | None`."""
+
+    lock = threading.Lock()
+    holder: dict[str, Any] = {}
+
+    def factory() -> Any:
+        def project(player_id: str, scoring_settings: Any, week: int) -> float | None:
+            with lock:
+                if week not in holder:
+                    holder[week] = _build_projection_context(week) if week else None
+                ctx = holder[week]
+            if ctx is None:
+                return None
+            scoped = dataclasses.replace(ctx, scoring_settings=scoring_settings or None)
+            summary = _weekly_projection_for_player(
+                str(player_id),
+                scoped.week,
+                scoped.season,
+                players_lookup=scoped.players_lookup,
+                weekly_stats=scoped.weekly_stats,
+                defense_strength=scoped.defense_strength,
+                team_qb_pass_attempts_by_team=scoped.team_qb_pass_attempts_by_team,
+                scoring_settings=scoped.scoring_settings,
+                prior_weekly_by_player=scoped.prior_weekly_by_player,
+            )
+            if summary.get("status") != "ok":
+                return None
+            value = summary.get("mean_estimate")
+            value = summary.get("point_estimate") if value is None else value
+            return float(value) if isinstance(value, (int, float)) else None
+
+        return project
+
+    return factory
+
+
+def _build_external_glance_row(
+    config: dict, user_id: str, access_token: str, league_id: str, league_name: str
+) -> dict[str, Any]:
+    """An imported (ESPN / Yahoo / Fleaflicker / MFL) league's glance row: the record and this week's score the
+    connector can read, nothing else. No waiver, trade, need, news, projections or players-today (those are Sleeper
+    engines). A league the connector cannot read at all keeps the old "not available" failure."""
+
+    not_available = {
+        "status": "failed",
+        "league_id": league_id,
+        "league_name": league_name,
+        "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON,
+    }
+    try:
+        my_roster, _reason = _resolve_my_espn_roster(config, access_token, user_id, league_id)
+        if my_roster is None:
+            return not_available
+        league = sleeper.get_league(league_id) or {}
+        roster_id = str(my_roster.get("roster_id") or "")
+        settings = my_roster.get("settings") or {}
+        wins = int(settings.get("wins") or 0)
+        losses = int(settings.get("losses") or 0)
+        ties = int(settings.get("ties") or 0)
+        glance: dict[str, Any] = {
+            "ok": True,
+            "team_name": "",
+            "record": {
+                "wins": wins,
+                "losses": losses,
+                "ties": ties,
+                "record_label": league_standings.format_record(wins, losses, ties),
+                "standing_rank": None,
+                "team_count": 0,
+                "playoff_status": "",
+                "standings_available": False,
+            },
+            "waiver": None,
+            "trade": None,
+            "news": None,
+            "need": None,
+        }
+        desk: dict[str, Any] = {}
+        state = _external_week_state(league_id, league) if league else None
+        if state is not None:
+            pair = external_matchups.matchup_entries(league_id, int(roster_id), state)
+            if pair is None:
+                desk["matchup"] = {"week": int(state["week"]), "status": "bye", "opponent_name": ""}
+            else:
+                mine, theirs = pair
+                profiles = sleeper.get_league_roster_profiles(league_id) or {}
+                started = bool(mine.get("points") or theirs.get("points"))
+                desk["matchup"] = {
+                    "week": int(state["week"]),
+                    "status": "live" if started else "unknown",
+                    "result": (
+                        ("winning" if mine["points"] > theirs["points"] else "losing" if mine["points"] < theirs["points"] else "tied")
+                        if started
+                        else None
+                    ),
+                    "opponent_name": str((profiles.get(str(theirs.get("roster_id"))) or {}).get("team_name") or ""),
+                    "points": round(float(mine["points"]), 2) if started else None,
+                    "opponent_points": round(float(theirs["points"]), 2) if started else None,
+                }
+        return {
+            "status": "ok",
+            "league_id": league_id,
+            "league_name": league_name,
+            "glance": glance,
+            "desk": desk,
+            "external": True,
+        }
+    except Exception:
+        return not_available
+
+
+def _project_league_glance(
+    league_id: str,
+    league_name: str,
+    glance: dict[str, Any],
+    desk: dict[str, Any] | None = None,
+    *,
+    external: bool = False,
+) -> dict[str, Any]:
     def _clean_mapping(value: Any) -> dict[str, Any] | None:
         if not isinstance(value, dict):
             return None
         return {key: _clean_json_value(item) for key, item in value.items()}
 
-    news = _clean_mapping(glance.get("news")) or {"news_count": 0, "injury_count": 0}
-    return {
+    # An imported league has no news/injury engine: leave the counts out rather than report a false zero.
+    news = _clean_mapping(glance.get("news")) or (None if external else {"news_count": 0, "injury_count": 0})
+    out = {
         "league_id": league_id,
         "league_name": league_name,
         "team_name": glance.get("team_name") or "",
@@ -15635,6 +15812,26 @@ def _project_league_glance(league_id: str, league_name: str, glance: dict[str, A
         "news": news,
         "need": _clean_mapping(glance.get("need")),
     }
+    # Additive Desk fields (old clients ignore them). A slot with no real data is left out, never null-filled.
+    desk = desk or {}
+    if external:
+        out["platform"] = external_leagues.platform_of(league_id)
+    matchup = _clean_mapping(desk.get("matchup"))
+    if matchup:
+        out["matchup"] = matchup
+    lineup_row = desk.get("lineup_row")
+    if isinstance(lineup_row, dict) and lineup_row.get("tone"):
+        # Whether this week's lineup needs a look: "set" is the Dashboard's own "looks set" verdict.
+        out["lineup"] = {"set": lineup_row.get("tone") != "risk"}
+    action = league_glance_desk.pick_top_action(
+        lineup_row=desk.get("lineup_row"), waiver=glance.get("waiver"), trade=glance.get("trade")
+    )
+    if action:
+        out["action"] = action
+    playing = desk.get("playing_today")
+    if playing:
+        out["playing_today"] = [_clean_mapping(item) for item in playing]
+    return out
 
 
 @app.get("/v1/leagues-glance")
@@ -15683,14 +15880,18 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
         "upsell": None,
         "cache_ttl_seconds": LEAGUE_GLANCE_TTL_SECONDS,
     }
-    if not is_premium:
-        return {**base, "upsell": _LEAGUE_GLANCE_UPSELL}
+    # Free accounts keep the upsell (old clients render it) and now also get their own saved league(s), up to the Free
+    # cap, with the Pro engines left out. Without a user id there is nothing to look up.
+    base_free = {**base, "upsell": _LEAGUE_GLANCE_UPSELL}
     if not user_id:
-        return base
+        return base_free if not is_premium else base
 
     saved_rows, error = _fetch_saved_leagues_cached(config, access_token, user_id)
     if error:
-        return {**base, "reason": "saved_leagues_unavailable"}
+        return {**(base if is_premium else base_free), "reason": "saved_leagues_unavailable"}
+    if not is_premium:
+        base = base_free
+        saved_rows = list(saved_rows or [])[: saved_leagues.max_leagues_for_entitlement(profile.get("entitlement"))]
 
     # The news pool is a disk read shared by every league: load it at most
     # once per request, and only if some league actually misses the cache.
@@ -15705,11 +15906,20 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
             return news_holder["pool"]
 
     sleeper_username = str(profile.get("sleeper_username") or "")
+    project_factory = _glance_projection_factory()
     results: list[dict[str, Any]] = []
     fanout_started = time.monotonic()
     if saved_rows:
         worker = functools.partial(
-            _build_league_glance_row, config, user_id, access_token, lens, sleeper_username, _news_pool_loader
+            _build_league_glance_row,
+            config,
+            user_id,
+            access_token,
+            lens,
+            sleeper_username,
+            _news_pool_loader,
+            project_factory,
+            is_premium,
         )
         max_workers = min(len(saved_rows), _PORTFOLIO_FANOUT_MAX_WORKERS)
         executor = concurrent.futures.ThreadPoolExecutor(
@@ -15766,7 +15976,15 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
                 {"league_id": result["league_id"], "league_name": result["league_name"], "reason": result["reason"]}
             )
             continue
-        leagues.append(_project_league_glance(result["league_id"], result["league_name"], result["glance"]))
+        leagues.append(
+            _project_league_glance(
+                result["league_id"],
+                result["league_name"],
+                result["glance"],
+                result.get("desk"),
+                external=bool(result.get("external")),
+            )
+        )
 
     return {**base, "leagues": leagues, "failed_leagues": failed_leagues}
 
