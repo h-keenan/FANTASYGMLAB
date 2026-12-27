@@ -22,8 +22,7 @@ import {
   EXPERIENCE_LEVEL_OPTIONS,
   type ExperienceLevel,
 } from "@/lib/experienceCopy";
-import { isBeginnerMode } from "@/lib/desk";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { DeskModeSetting } from "@/components/desk/DeskModeSetting";
 import { trialEndLabel } from "@/lib/trialCopy";
 import { APPLE_SUBSCRIPTIONS_URL, BILLING_COPY, GOOGLE_SUBSCRIPTIONS_URL, manageBilling } from "@/lib/billingSource";
 import { Button, ButtonLink } from "@/components/Button";
@@ -80,44 +79,6 @@ const EXPLANATION_OPTIONS: Array<{ value: ExperienceLevel; label: string; descri
  * same /v1/preferences field), so the change applies across the app right
  * away. An unanswered account (null) shows "Not set" with no option
  * selected (it gets beginner-lite help until answered). */
-/** The Desk mode: one row that switches the Beginner Desk and the Advanced Desk at once (tabs included). It is the same account
- * preference as Explanations below (experience level): beginner and new_to_fantasy give the Beginner Desk, advanced or unset the
- * Advanced one. Nothing is lost on a switch: every feature stays in More. */
-function DeskModeSetting() {
-  const { level, setLevel } = useExperienceLevel();
-  const [error, setError] = useState<string | null>(null);
-  const beginner = isBeginnerMode(level);
-  const pick = (next: boolean) => {
-    if (next === beginner) return;
-    setError(null);
-    setLevel(next ? "beginner" : "advanced").catch(() => setError("Couldn't save this setting. Try again."));
-  };
-  return (
-    <div className="flex flex-col gap-2" data-testid="desk-mode-setting">
-      <span id="account-desk-mode-label" className="text-sm font-semibold">
-        Desk
-      </span>
-      <SegmentedControl
-        ariaLabel="Desk"
-        active={beginner ? "beginner" : "advanced"}
-        onChange={(v) => pick(v === "beginner")}
-        options={[
-          { key: "beginner", label: "Beginner" },
-          { key: "advanced", label: "Advanced" },
-        ]}
-      />
-      <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-        Beginner is simpler words and fewer things. Advanced shows every league and lets you edit your Desk.
-      </span>
-      {error ? (
-        <span role="alert" className="text-xs" style={{ color: "var(--color-danger)" }}>
-          {error}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
 function ExplanationsSetting() {
   const { level, setLevel } = useExperienceLevel();
   const [saving, setSaving] = useState(false);

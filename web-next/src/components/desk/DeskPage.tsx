@@ -1,43 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { DeskHeader } from "@/components/desk/DeskHeader";
-import { BeginnerDesk } from "@/components/desk/BeginnerDesk";
-import {
-  ActionRow,
-  DeskList,
-  DeskSection,
-  DestinationRow,
-  IdeaRow,
-  LeagueRow,
-  PlayersOnNow,
-  SkeletonRows,
-} from "@/components/desk/DeskParts";
+import { DeskPanelCard } from "@/components/desk/DeskPanelCard";
+import { DeskPanelSheet } from "@/components/desk/DeskPanelSheet";
+import { DeskList, DestinationRow, SkeletonRows } from "@/components/desk/DeskParts";
 import { useAuth } from "@/context/AuthContext";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
-import {
-  deskActions,
-  deskAvailability,
-  deskLeagueRows,
-  deskNews,
-  deskPlayersOn,
-  deskSummary,
-  deskTradeIdeas,
-  deskWaiverTargets,
-  isBeginnerMode,
-  type GlanceLike,
-} from "@/lib/desk";
-import { visibleSections, type DeskSectionDef } from "@/lib/deskSections";
-import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
-import { MANAGE_LEAGUES_PATH } from "@/lib/retiredRoutes";
+import { deskLeagueRows, deskSummary, isBeginnerMode } from "@/lib/desk";
+import { deskPanels, type DeskPanel } from "@/lib/deskPanels";
 import { useDesk } from "@/lib/useDesk";
 
 import "./desk.css";
-
-/** Sections that live in the wide column on desktop; the rest sit in the narrow one. Phones stack everything in layout order. */
-const WIDE = new Set(["league_scores", "needs_attention", "trade_ideas"]);
 
 function NoLeague() {
   return (
@@ -52,106 +28,63 @@ function NoLeague() {
   );
 }
 
-function sectionBody(def: DeskSectionDef, glance: GlanceLike, onRetry: () => void, now: Date): ReactNode {
-  switch (def.id) {
-    case "league_scores": {
-      const rows = deskLeagueRows(glance, { now });
-      return (
-        <DeskList>
-          {rows.map((r) => (
-            <LeagueRow key={r.leagueId} row={r} onRetry={onRetry} />
-          ))}
-        </DeskList>
-      );
-    }
-    case "needs_attention":
-      return (
-        <DeskList>
-          {deskActions(glance).map((a) => (
-            <ActionRow key={a.id} item={a} />
-          ))}
-        </DeskList>
-      );
-    case "players_on_now":
-      return <PlayersOnNow players={deskPlayersOn(glance)} />;
-    case "trade_ideas":
-      return (
-        <DeskList>
-          {deskTradeIdeas(glance).map((i) => (
-            <IdeaRow key={i.id} item={i} segment="trade-hub" />
-          ))}
-        </DeskList>
-      );
-    case "waiver_targets":
-      return (
-        <DeskList>
-          {deskWaiverTargets(glance).map((i) => (
-            <IdeaRow key={i.id} item={i} segment="waivers" />
-          ))}
-        </DeskList>
-      );
-    case "news":
-      return (
-        <DeskList>
-          {deskNews(glance).map((i) => (
-            <IdeaRow key={i.id} item={i} segment="dashboard" />
-          ))}
-        </DeskList>
-      );
-    default:
-      return null;
-  }
-}
-
-function RowSection({ def }: { def: DeskSectionDef }) {
-  switch (def.id) {
-    case "practice_season":
-      return <DestinationRow title="Practice season" subtitle="Draft a team and play a full season" href="/gm-game" />;
-    case "assistant":
-      return <DestinationRow title="Search FantasyDesk" subtitle="Find any page, player or tool" onPress={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))} />;
-    case "connect_league":
-      return <DestinationRow title="Connect a league" subtitle="Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague" href="/connect-league" />;
-    case "exposure":
-      return <DestinationRow title="Exposure" subtitle="Who you own across every league" href={`${MANAGE_LEAGUES_PATH}?view=exposure`} />;
-    default:
-      return null;
-  }
-}
-
 /**
- * THE DESK: the home of everything. Signed-in landing, first tab. Leagues with scores, what needs attention, players on now,
- * then calm rows. Sections are the person's own (Edit); a section with no data hides itself. The Beginner Desk (experience
- * level beginner or new_to_fantasy) is a separate, simpler page with the same data.
+ * THE DESK: the home of everything. Signed-in landing, first tab. A grid of small panels (title, one big fact, one short line);
+ * tapping one opens its rows in the shared Sheet. Panels are the person's own (Desk settings); a panel with no real data hides
+ * itself. Phone: two columns that fit one screen, one column at 320pt or large text. Desktop: a wider grid beside the side menu.
+ * Home uses only the glance response; nothing else loads until a panel opens. `?panel=<id>` opens a panel (linkable).
  */
+const PANEL_PARAM = "panel";
+
 export function DeskPage() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const { level } = useExperienceLevel();
   const desk = useDesk();
-  const beginner = isBeginnerMode(level);
+  const mode = isBeginnerMode(level) ? "beginner" : "advanced";
   const now = useMemo(() => new Date(), []);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [fromUrl, setFromUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !session) router.replace("/");
   }, [authLoading, session, router]);
 
-  if (authLoading || !session) return <SkeletonRows />;
-  if (beginner) return <BeginnerDesk desk={desk} />;
+  // A linked panel opens once the panels exist; the URL is kept in step without adding history entries (the Sheet owns back).
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the URL once on mount
+    setFromUrl(new URLSearchParams(window.location.search).get(PANEL_PARAM));
+  }, []);
 
   const glance = desk.glance;
-  const rows = glance ? deskLeagueRows(glance, { now }) : [];
-  const summary = glance ? deskSummary(rows) : "";
-  const have = deskAvailability(glance);
-  const sections = glance ? visibleSections(desk.layout, have) : [];
-  const lists = sections.filter((s) => !s.row);
-  const destinations = sections.filter((s) => s.row);
-  const retry = desk.reload;
+  const panels = useMemo(() => (glance ? deskPanels(glance, desk.layout, mode, { now }) : []), [glance, desk.layout, mode, now]);
+  const activeId = openId ?? fromUrl;
+  const active = panels.find((p) => p.id === activeId) ?? null;
+
+  const open = useCallback((panel: DeskPanel) => {
+    setOpenId(panel.id);
+    const url = new URL(window.location.href);
+    url.searchParams.set(PANEL_PARAM, panel.id);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+  const close = useCallback(() => {
+    setOpenId(null);
+    setFromUrl(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(PANEL_PARAM);
+    window.history.replaceState(window.history.state, "", url);
+  }, []);
+
+  if (authLoading || !session) return <SkeletonRows />;
+
+  const rows = glance ? deskLeagueRows(glance, { now, beginner: mode === "beginner" }) : [];
+  const summary = glance ? (mode === "beginner" ? "" : deskSummary(rows)) : "";
 
   return (
     <main className="desk" data-testid="desk" aria-labelledby="desk-title">
-      <DeskHeader summary={summary} editHref={desk.state === "ready" ? "/desk/edit" : undefined} />
+      <DeskHeader summary={summary} settingsHref="/desk/settings" />
 
-      {desk.state === "loading" ? <SkeletonRows /> : null}
+      {desk.state === "loading" ? <SkeletonRows count={4} /> : null}
       {desk.state === "offline" ? (
         <p className="desk-note" role="status" data-testid="desk-offline">
           You are offline. Your leagues will show here when you are back online.
@@ -166,26 +99,14 @@ export function DeskPage() {
               Showing what we had last. Scores update when you are back online.
             </p>
           ) : null}
-          <div className="desk-cols">
-            {[lists.filter((s) => WIDE.has(s.id)), lists.filter((s) => !WIDE.has(s.id))].map((column, i) => (
-              <div className="desk-col" key={i}>
-                {column.map((def) => (
-                  <DeskSection key={def.id} title={def.id === "league_scores" ? "Your leagues" : def.title} testId={`desk-section-${def.id}`}>
-                    {sectionBody(def, glance, retry, now)}
-                  </DeskSection>
-                ))}
-              </div>
+          <div className="desk-grid" data-testid="desk-grid">
+            {panels.map((panel) => (
+              <DeskPanelCard key={panel.id} panel={panel} onOpen={open} />
             ))}
           </div>
-          <DeskList>
-            {destinations.map((def) => (
-              <RowSection key={def.id} def={def} />
-            ))}
-            <DestinationRow title="Manage leagues" subtitle="Add, archive or restore a league and see your standing" href={MANAGE_LEAGUES_PATH} />
-            <DestinationRow title="News" subtitle="NFL news and your league's weekly recap" href="/news" />
-          </DeskList>
         </>
       ) : null}
+      <DeskPanelSheet panel={active} onClose={close} onRetry={desk.reload} />
     </main>
   );
 }

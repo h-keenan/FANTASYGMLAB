@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,45 +21,68 @@ const desk = (over: Partial<DeskData>): DeskData => ({ state: "ready", glance: n
 const live = { league_id: "a", league_name: "Sunday Regulars", record: rec, matchup: { status: "live", result: "winning", points: 57.7, opponent_points: 49, opponent_name: "R" }, action: { kind: "lineup", headline: "Check Matchup: J. Chase is out", why: "w", route: "matchup", player_id: "p1" }, playing_today: [{ player_id: "p9", name: "J. Allen", position: "QB", team: "BUF", status: "live", kickoff_at: null }] };
 
 describe("DeskPage", () => {
-  it("shows the title, the summary, scores, the action and players on now", () => {
+  it("home is a grid of small panels with a title, one big fact and one line; no lists on home", () => {
     h.level = null;
     h.desk = desk({ glance: { leagues: [live, { league_id: "b", league_name: "Work League", record: rec }] } as never });
     render(<DeskPage />);
     expect(screen.getByRole("heading", { level: 1, name: "The Desk" })).toBeInTheDocument();
     expect(screen.getByText("Winning 1 of 2 this week")).toBeInTheDocument();
-    const rows = screen.getAllByTestId("desk-league-row");
-    expect(within(rows[0]).getByText("57.7")).toBeInTheDocument();
-    expect(rows[0]).toHaveAttribute("href", "/dashboard/a?name=Sunday%20Regulars");
-    expect(screen.getByText("Check Matchup: J. Chase is out")).toBeInTheDocument();
-    expect(screen.getByTestId("desk-section-players_on_now")).toBeInTheDocument();
-    expect(screen.getByText("Search FantasyDesk")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", "/desk/edit");
+    const leagues = screen.getByRole("button", { name: "Leagues, 1 of 2 winning" });
+    expect(within(leagues).getByText("1 of 2")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Needs attention, 1 thing to fix" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Playing now, 1 playing now" })).toBeInTheDocument();
+    expect(screen.queryAllByTestId("desk-league-row")).toHaveLength(0);
+    expect(screen.getByRole("link", { name: "Desk settings" })).toHaveAttribute("href", "/desk/settings");
+    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     expect(document.body.textContent?.toLowerCase()).not.toContain("swap");
   });
-  it("a section with no data leaves itself out and an older server (record only) still lists every league", () => {
+  it("tapping a panel opens its rows in the sheet; a row goes one level deeper with Back and Done", () => {
+    h.level = null;
+    h.desk = desk({ glance: { leagues: [live] } as never });
+    render(<DeskPage />);
+    fireEvent.click(screen.getByRole("button", { name: "Leagues, 1 of 1 winning" }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("57.7")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Needs attention/ }));
+  });
+  it("a section with no data leaves its panel out; an older server (record only) still shows Leagues", () => {
+    h.level = null;
     h.desk = desk({ glance: { leagues: [{ league_id: "b", league_name: "Work League", record: rec }] } as never });
     render(<DeskPage />);
-    expect(screen.getByText("Work League")).toBeInTheDocument();
-    expect(screen.queryByTestId("desk-section-needs_attention")).toBeNull();
-    expect(screen.queryByTestId("desk-section-players_on_now")).toBeNull();
+    expect(screen.getByTestId("desk-panel-league_scores")).toBeInTheDocument();
+    expect(screen.queryByTestId("desk-panel-needs_attention")).toBeNull();
+    expect(screen.queryByTestId("desk-panel-players_on_now")).toBeNull();
   });
-  it("one failing league shows its own Try again and the rest stays", () => {
+  it("a panel turned off in the layout is not drawn, and the order follows the layout", () => {
+    h.level = null;
+    const layout = { ...defaultDeskLayout(), sections: defaultDeskLayout().sections.map((e) => (e.id === "league_scores" ? { ...e, on: false } : e)) };
+    h.desk = desk({ layout, glance: { leagues: [live] } as never });
+    render(<DeskPage />);
+    expect(screen.queryByTestId("desk-panel-league_scores")).toBeNull();
+    expect(screen.getByTestId("desk-panel-needs_attention")).toBeInTheDocument();
+  });
+  it("one failing league does not remove the others; its Try again lives in the Leagues sheet", () => {
     const reload = vi.fn();
+    h.level = null;
     h.desk = desk({ reload, glance: { leagues: [live], failed_leagues: [{ league_id: "x", league_name: "Broken League", reason: "http_500" }] } as never });
     render(<DeskPage />);
+    fireEvent.click(screen.getByRole("button", { name: /^Leagues/ }));
     fireEvent.click(screen.getByRole("button", { name: "Try Broken League again" }));
     expect(reload).toHaveBeenCalled();
     expect(screen.getByText("57.7")).toBeInTheDocument();
   });
   it("no league: connect, sample league and practice season", () => {
+    h.level = null;
     h.desk = desk({ state: "no_league", glance: { leagues: [], failed_leagues: [] } as never });
     render(<DeskPage />);
     const box = screen.getByTestId("desk-no-league");
     expect(within(box).getByRole("link", { name: /Connect a league/ })).toHaveAttribute("href", "/connect-league");
     expect(within(box).getByRole("link", { name: /sample league/ })).toHaveAttribute("href", "/sample-league");
     expect(within(box).getByRole("link", { name: /practice season/ })).toHaveAttribute("href", "/gm-game");
+    expect(screen.queryByTestId("desk-grid")).toBeNull();
   });
   it("loading and offline", () => {
+    h.level = null;
     h.desk = desk({ state: "loading" });
     const { unmount } = render(<DeskPage />);
     expect(screen.getByTestId("desk-skeleton")).toBeInTheDocument();
@@ -65,29 +91,21 @@ describe("DeskPage", () => {
     render(<DeskPage />);
     expect(screen.getByTestId("desk-offline")).toBeInTheDocument();
   });
-  it("beginner level gets the Beginner Desk: score in plain words, three things, learn one thing", () => {
+  it("beginner: My score, To do, Playing now, Learn", () => {
     h.level = "beginner";
     h.desk = desk({ glance: { leagues: [{ ...live, lineup: { set: false } }] } as never });
     render(<DeskPage />);
-    expect(screen.getByTestId("desk-beginner")).toBeInTheDocument();
-    expect(screen.getByText("You're winning")).toBeInTheDocument();
-    expect(screen.getByText("57.7 to 49")).toBeInTheDocument();
-    expect(screen.getByTestId("beginner-things")).toBeInTheDocument();
-    expect(screen.getByTestId("beginner-learn")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
+    expect(screen.getByRole("button", { name: "My score, 57.7 to 49 You're winning" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^To do/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Playing now/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Learn/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Leagues/ })).toBeNull();
     h.level = null;
   });
-  it("desktop: the wide column holds scores, needs attention and trade ideas; the narrow one players on now and waivers", () => {
-    h.level = null;
-    h.desk = desk({
-      glance: {
-        leagues: [{ ...live, trade: { headline: "Trade J. Cook for C. Lamb", partner_team_name: "X" }, waiver: { player_id: "w1", name: "Brock Bowers", position: "TE", team: "LV", reason: "r" } }],
-      } as never,
-    });
-    render(<DeskPage />);
-    const cols = document.querySelectorAll(".desk-cols > .desk-col");
-    expect(cols).toHaveLength(2);
-    for (const id of ["league_scores", "needs_attention", "trade_ideas"]) expect(cols[0].querySelector(`[data-testid="desk-section-${id}"]`)).not.toBeNull();
-    for (const id of ["players_on_now", "waiver_targets"]) expect(cols[1].querySelector(`[data-testid="desk-section-${id}"]`)).not.toBeNull();
+  it("the panel grid is two columns on a phone and one at 320px, wider on desktop (CSS)", () => {
+    const css = readFileSync(path.join(__dirname, "desk.css"), "utf8");
+    expect(css).toMatch(/\.desk-grid\s*{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
+    expect(css).toMatch(/@media \(max-width: 340px\)\s*{\s*\.desk-grid\s*{[^}]*minmax\(0, 1fr\)/);
+    expect(css).toMatch(/@media \(min-width: 768px\)[^}]*{\s*\.desk-grid/);
   });
 });

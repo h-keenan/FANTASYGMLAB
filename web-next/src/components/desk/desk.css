@@ -26,6 +26,19 @@
   color: var(--color-text-secondary);
   margin-top: 0.125rem;
 }
+.desk-gear {
+  min-width: var(--touch-target-min);
+  min-height: var(--touch-target-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-secondary);
+  flex: 0 0 auto;
+}
+.desk-gear:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
 .desk-edit {
   min-height: var(--touch-target-min);
   display: inline-flex;
@@ -282,4 +295,92 @@ button.desk-row:focus-visible {
 .desk-learn-body {
   font-size: var(--text-body);
   color: var(--color-text-secondary);
+}
+
+/* Home: a grid of small panels. Two columns on a phone (fits one screen above the bar at normal text size); one column at 320px
+   or large text; wider on desktop. */
+.desk-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+@media (max-width: 340px) {
+  .desk-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (min-width: 768px) {
+  .desk-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+  }
+}
+@media (min-width: 1280px) {
+  .desk-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* The one panel surface. Solid grey from the surface tokens; the frosted look is switched in lib/look.ts (web solid for now). */
+.desk-window {
+  background: var(--color-surface-primary);
+  border-radius: var(--radius-panel);
+  min-width: 0;
+}
+.desk-settings-card {
+  padding: 1rem;
+}
+.desk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  min-height: 7.5rem;
+  padding: 1rem;
+  text-align: left;
+  color: var(--color-text-primary);
+  border-radius: var(--radius-panel);
+}
+.desk-panel:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+.desk-panel-title {
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+}
+.desk-panel-fact {
+  font-size: var(--text-display);
+  line-height: 1.1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.desk-panel-line {
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.desk-deeper {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 0.5rem 0 1rem;
+}
+.desk-deeper-text {
+  font-size: var(--text-body-lg, var(--text-body));
+  color: var(--color-text-primary);
+}
+.desk-deeper-bar {
+  display: flex;
+  justify-content: space-between;
+}
+.desk-cta {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch-target-min);
+  border-radius: var(--radius-panel);
+  background: var(--color-accent-strong, var(--color-accent));
+  color: var(--color-on-accent, #fff);
+  font-weight: 600;
 }
