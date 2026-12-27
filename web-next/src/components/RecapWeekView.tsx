@@ -51,7 +51,7 @@ function YouChip() {
   return (
     <span
       className="inline-flex shrink-0 items-center px-1.5 text-caption font-extrabold uppercase"
-      style={{ height: 18, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", letterSpacing: "var(--letter-spacing-badge)" }}
+      style={{ height: 18, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 10%, transparent)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       You
     </span>

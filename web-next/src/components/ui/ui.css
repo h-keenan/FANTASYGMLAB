@@ -687,7 +687,7 @@
 }
 .ui-fs-option-on {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   color: var(--color-accent);
 }
 .ui-fs-footer {
@@ -895,7 +895,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .game-nav-row[aria-current="page"] {
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 /* The tab bar: a solid grey bar with one hairline rim, the same surface as every card (the "Apple dark" look). It keeps the footer
    geometry shared with the app (lib/bottomBarMetrics.ts: inset 12, offset above the home indicator) so the orb and content clearance
@@ -1312,7 +1312,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-recap-standing[data-status="in"], .ui-recap-standing[data-status="bubble"] { border-left-color: var(--color-success); }
 .ui-recap-standing[data-status="bubble"] { border-left-color: var(--color-warning); }
 .ui-recap-standing[data-status="out"] { opacity: 0.62; }
-.ui-recap-standing[data-you="true"] { background: color-mix(in srgb, var(--color-accent) 14%, transparent); opacity: 1; }
+.ui-recap-standing[data-you="true"] { background: color-mix(in srgb, var(--color-accent) 10%, transparent); opacity: 1; }
 .ui-recap-standing-rank { width: 1.5rem; text-align: center; font-weight: 800; color: var(--color-text-muted); }
 .ui-recap-standing-rec { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--text-label); font-weight: 700; }
 .ui-recap-standing-rec small { font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted); }
@@ -1575,7 +1575,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .kit-chip[aria-pressed="true"] {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   color: var(--color-accent);
   font-weight: var(--font-weight-bold);
 }

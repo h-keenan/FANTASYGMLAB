@@ -10,15 +10,15 @@
 .app-background-aurora--top {
   top: -20%;
   height: 80%;
-  background: radial-gradient(48% 55% at 28% 30%, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 70%);
+  background: radial-gradient(48% 55% at 28% 30%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%);
 }
 .app-background-aurora--mid {
   top: 30%;
   height: 40%;
-  background: radial-gradient(40% 60% at 25% 50%, color-mix(in srgb, var(--color-accent) 16%, transparent), transparent 70%);
+  background: radial-gradient(40% 60% at 25% 50%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%);
 }
 .app-background-aurora--low {
   bottom: -15%;
   height: 55%;
-  background: radial-gradient(50% 55% at 70% 60%, color-mix(in srgb, var(--color-accent) 22%, transparent), transparent 70%);
+  background: radial-gradient(50% 55% at 70% 60%, color-mix(in srgb, var(--color-accent) 10%, transparent), transparent 70%);
 }

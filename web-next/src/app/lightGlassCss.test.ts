@@ -27,7 +27,7 @@ describe("the Apple dark look: plain page, solid surfaces, light follows the dev
   });
 
   it("one blue accent replaces the cyan in both themes", () => {
-    expect(css).toContain("--color-accent: #0a84ff;");
+    expect(css).toContain("--color-accent: #4da3ff;");
     expect(css).toContain("--color-accent: #0066cc;");
     expect(css).not.toContain("#67e8f9");
     expect(css).not.toContain("#22d3ee");

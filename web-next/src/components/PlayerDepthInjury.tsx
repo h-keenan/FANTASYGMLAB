@@ -47,7 +47,7 @@ export function DepthChartSection({ chart, idPrefix = "pqv" }: { chart: DepthCha
               data-kind={kind}
               aria-current={entry.is_self ? "true" : undefined}
               className="rounded-md px-1"
-              style={entry.is_self ? { background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", boxShadow: "inset 2px 0 0 var(--color-accent)" } : undefined}
+              style={entry.is_self ? { background: "color-mix(in srgb, var(--color-accent) 10%, transparent)", boxShadow: "inset 2px 0 0 var(--color-accent)" } : undefined}
             >
               <CompactPlayerCard
                 player={{ id: entry.player_id, name: entry.name, position: entry.position, team: entry.team }}

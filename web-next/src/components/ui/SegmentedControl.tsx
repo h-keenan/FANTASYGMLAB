@@ -60,7 +60,7 @@ export function SegmentedControl<T extends string>({
           width: `calc((100% - 6px) * ${pill.widthPct / 100})`,
           transform: `translateX(${(pill.offsetPct / pill.widthPct) * 100}%)`,
           borderRadius: "var(--radius-pill)",
-          background: "color-mix(in srgb, var(--color-accent) 16%, transparent)",
+          background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
           boxShadow: "inset 0 0 0 1px var(--color-accent)",
         }}
       />

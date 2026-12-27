@@ -45,9 +45,9 @@ never chose). Source drawing: `scratchpad/new_look/A_native_dark.png`. One palet
 | nested tile `--color-surface-raised` / `backgroundElevated` (light: `--color-surface-muted`) | `#2c2c2e` | `#e5e5ea` |
 | separator `--color-border`, stronger `--color-border-strong` | `#38383a`, `#545458` | `#d1d1d6`, `#8e8e93` |
 | text primary / secondary / tertiary (`--color-text-muted`) | `#ffffff`, `#aeaeb2`, `#98989f` | `#000000`, `#48484a`, `#636366` |
-| the one blue: text / filled button | `#0a84ff` / `#0071e3` (white ink) | `#0066cc` / `#0066cc` (white ink) |
+| the one blue: text / filled button | `#4da3ff` / `#0071e3` (white ink) | `#0066cc` / `#0066cc` (white ink) |
 | green: positive and money | `#30d158` | `#1b7f37` |
-| red: Delete and injuries only (`--color-danger`, `--color-injury`) | `#ff453a` | `#d70015` |
+| red: Delete and injuries only (`--color-danger`, `--color-injury`) | `#ff6961` | `#d70015` |
 | yellow: Questionable (`--color-injury-q`) and the mid tone (`--color-action`) | `#ffd60a` | `#7a5200` |
 | radius | 8 (chips, thumbs), 10 (buttons, inputs, tiles), 12 (cards, sheets); a full circle only for avatars and dots | same |
 | type | the system font (`system-ui` / the platform font) and the one type ramp (Type scale section); two weights, 600 and 700 | same |

@@ -36,7 +36,7 @@ describe("share card tokens", () => {
 
   it("resolves var(--token) strings from the shared presentation helpers", () => {
     expect(resolveTokenColor("var(--color-success)")).toBe("#30d158");
-    expect(resolveTokenColor("var(--color-premium)")).toBe("#0a84ff");
+    expect(resolveTokenColor("var(--color-premium)")).toBe("#4da3ff");
     expect(resolveTokenColor("#123456")).toBe("#123456");
   });
 

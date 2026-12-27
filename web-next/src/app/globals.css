@@ -52,7 +52,7 @@
   --border-accent: var(--color-accent);
 
   /* Brand accent (fixed, not themed) */
-  --color-brand-accent: #0a84ff;
+  --color-brand-accent: #4da3ff;
   --color-brand-bg: #000000;
   --color-brand-surface: #1c1c1e;
   --color-brand-mark-ink: #000000;
@@ -63,15 +63,15 @@
   --color-scrim: rgba(0, 0, 0, 0.6);
 
   /* Interaction and meaning */
-  --color-accent: #0a84ff;
+  --color-accent: #4da3ff;
   --color-accent-strong: #0071e3;
-  --color-accent-soft: rgba(10, 132, 255, 0.18);
+  --color-accent-soft: rgba(77, 163, 255, 0.10);
   --color-success: #30d158;
   --color-money: #30d158;
   --color-opportunity: var(--color-success);
   --color-action: #ffd60a;
   --color-warning: #ff9f0a;
-  --color-danger: #ff453a;
+  --color-danger: #ff6961;
   --color-diagnostic: var(--color-accent);
   --color-muted: rgba(235, 235, 245, 0.45);
   /* information/experimental/premium are the same brand hue as
@@ -90,8 +90,8 @@
   --color-premium-glow: transparent;
   --color-premium-glow-soft: transparent;
   /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #ff453a;
-  --color-injury-soft: rgba(255, 69, 58, 0.16);
+  --color-injury: #ff6961;
+  --color-injury-soft: rgba(255, 105, 97, 0.10);
   --color-injury-glow: transparent;
   --color-injury-q: #ffd60a;
   --color-injury-q-soft: rgba(255, 214, 10, 0.16);
@@ -154,7 +154,7 @@
   --color-platform-fleaflicker: #0b7285;
   --color-platform-mfl: #2b7a3e;
   --color-platform-on: #ffffff;
-  --color-danger-soft: rgba(255, 69, 58, 0.16);
+  --color-danger-soft: rgba(255, 105, 97, 0.10);
   --color-information-soft: var(--color-accent-soft);
   --color-diagnostic-soft: var(--color-accent-soft);
   --color-muted-soft: rgba(235, 235, 245, 0.08);
@@ -1660,7 +1660,7 @@ a {
   color: var(--color-text-secondary);
 }
 .pqv-stat-tile--positive .pqv-stat-tile-divider {
-  background: color-mix(in srgb, var(--color-success) 35%, transparent);
+  background: color-mix(in srgb, var(--color-success) 10%, transparent);
 }
 .pqv-stat-tile--warning .pqv-stat-tile-divider {
   background: color-mix(in srgb, var(--color-warning) 35%, transparent);
@@ -2428,7 +2428,7 @@ a {
 }
 .guide-platform[aria-selected="true"] {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
   color: var(--color-text-primary);
 }
 .guide-platform-mark {
@@ -2440,7 +2440,7 @@ a {
   border-radius: 10px;
   font-weight: 800;
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
 }
 .onboarding-topbar {
   display: flex;
@@ -3723,8 +3723,8 @@ select optgroup {
 /* A draft row the user just picked: cyan flash, then slide out and collapse
    (~220ms) while the server call is in flight. Reduced motion: quick fade. */
 @keyframes sim-row-drafted {
-  0% { background: color-mix(in srgb, var(--color-accent) 30%, transparent); max-height: 96px; opacity: 1; transform: none; }
-  45% { background: color-mix(in srgb, var(--color-accent) 22%, transparent); max-height: 96px; opacity: 1; transform: none; }
+  0% { background: color-mix(in srgb, var(--color-accent) 10%, transparent); max-height: 96px; opacity: 1; transform: none; }
+  45% { background: color-mix(in srgb, var(--color-accent) 10%, transparent); max-height: 96px; opacity: 1; transform: none; }
   100% { background: transparent; max-height: 0; opacity: 0; transform: translateX(24px); }
 }
 /* The draft-pick banner cross-fade: opacity only, so reduced motion keeps the same timing. */
@@ -4846,8 +4846,8 @@ main > header:has(> h1.sr-only:only-child) {
 .motion-in[data-motion="in"] { animation: motion-in var(--motion-base) var(--ease-out) both; }
 
 /* A value that just changed: a quick green (up) or red (down) glow behind it. */
-@keyframes motion-flash-up { 0% { background-color: color-mix(in srgb, var(--color-success) 38%, transparent); } 100% { background-color: transparent; } }
-@keyframes motion-flash-down { 0% { background-color: color-mix(in srgb, var(--color-danger) 38%, transparent); } 100% { background-color: transparent; } }
+@keyframes motion-flash-up { 0% { background-color: color-mix(in srgb, var(--color-success) 10%, transparent); } 100% { background-color: transparent; } }
+@keyframes motion-flash-down { 0% { background-color: color-mix(in srgb, var(--color-danger) 10%, transparent); } 100% { background-color: transparent; } }
 .motion-flash-up { animation: motion-flash-up 1100ms var(--ease-out) both; border-radius: 6px; }
 .motion-flash-down { animation: motion-flash-down 1100ms var(--ease-out) both; border-radius: 6px; }
 
@@ -4863,7 +4863,7 @@ main > header:has(> h1.sr-only:only-child) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-accent) 22%, transparent) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-accent) 10%, transparent) 50%, transparent 70%);
   animation: motion-sweep 600ms var(--ease-in-out) both;
 }
 
@@ -5103,7 +5103,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 /* Motion kit 2 (docs/ui-patterns.md, "Motion spec"). Compositor-only: transform and opacity. */
 .progress-fill { transform-origin: left center; transition: transform var(--motion-slow) var(--ease-out); will-change: transform; }
 .rank-chip { display: inline-flex; align-items: center; font-size: var(--text-caption); font-weight: 800; line-height: 1; padding: 0.125rem 0.3rem; border-radius: var(--radius-pill); animation: rank-chip-in var(--motion-base) var(--ease-out) both; }
-.rank-chip[data-dir="up"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 16%, transparent); }
+.rank-chip[data-dir="up"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 10%, transparent); }
 .rank-chip[data-dir="down"] { color: var(--color-text-muted); background: color-mix(in srgb, var(--color-text-muted) 16%, transparent); }
 .rank-chip[data-dir="accent"] { color: var(--color-accent); background: var(--color-accent-soft); }
 @keyframes rank-chip-in { from { opacity: 0; transform: translateY(4px) scale(0.9); } to { opacity: 1; transform: none; } }
