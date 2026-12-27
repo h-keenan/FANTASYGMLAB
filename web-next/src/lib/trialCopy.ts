@@ -13,4 +13,3 @@ export function trialEndLabel(iso: string | null | undefined, now: Date = new Da
   if (Number.isNaN(end.getTime()) || end.getTime() <= now.getTime()) return "";
   return `Trial ends ${end.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
 }
-
