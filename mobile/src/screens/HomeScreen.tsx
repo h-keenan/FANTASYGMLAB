@@ -700,17 +700,18 @@ export default function HomeScreen({ navigation, route }: Props) {
               <View style={styles.headerRow}>
                 <View style={styles.brandRow}>
                   <BrandMark width={44} />
-                  <View>
+                  <View style={styles.brandText}>
                     <AppText style={styles.brandName}>FantasyDesk</AppText>
-                    <AppText style={styles.email}>
+                    <AppText style={styles.email} numberOfLines={1} ellipsizeMode="middle">
                       {session?.user.is_anonymous
                         ? 'Guest'
                         : maskShowcaseText('email', session?.user.email)}
                     </AppText>
                   </View>
                 </View>
-                <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" onConfirm={() => signOut()} />
               </View>
+              {/* Its own row: the armed label ("Tap again to confirm") needs the width, and a long email must not squeeze it. */}
+              <ConfirmInPlace label="Sign out" buttonVariant="ghost" size="sm" style={styles.signOutRow} onConfirm={() => signOut()} />
               {me ? (
                 <PressableScale accessibilityRole="button"
                   disabled={planOf(me) === 'pro'}
@@ -852,7 +853,7 @@ export default function HomeScreen({ navigation, route }: Props) {
             subtitle={
               leaguesError
                 ? 'Pull down to retry.'
-                : 'Add your Sleeper league to start getting GM recommendations.'
+                : 'Connect a league from Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague to start getting GM recommendations.'
             }
             actionLabel={!leaguesError && !atLeagueCap ? 'Add league' : undefined}
             onPressAction={
@@ -1196,7 +1197,9 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.lg,
   },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  brandText: { flex: 1, minWidth: 0 },
+  signOutRow: { alignSelf: 'flex-start', marginTop: spacing.sm },
   brandName: { ...typography.label, color: colors.textSecondary, letterSpacing: 0.4 },
   email: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginTop: 2 },
   entitlementPill: {

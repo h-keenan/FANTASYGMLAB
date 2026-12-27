@@ -596,8 +596,8 @@ export default function RootNavigator() {
         <AppFooter routeName={currentRouteName} routeParams={currentRouteParams} hideChrome={hideFloatingChrome} />
         {hideFloatingChrome ? null : <TradeOutcomePrompt />}
         {hideFloatingChrome ? null : <PushKeepPrompt />}
-        {hideFloatingChrome ? null : <GuessThePlayerPrompt />}
-        {hideFloatingChrome ? null : <GuessThePlayerNameMatchPrompt />}
+        {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerPrompt />}
+        {hideFloatingChrome || onboardingComplete !== true ? null : <GuessThePlayerNameMatchPrompt />}
         </View>
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' } }}>

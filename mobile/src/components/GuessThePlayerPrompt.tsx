@@ -219,6 +219,7 @@ export default function GuessThePlayerPrompt() {
                   accessibilityRole="radio"
                   accessibilityState={{ selected: isSelected }}
                 >
+                  <PlayerAvatar playerId={option.player_id} name={option.name} size={32} />
                   <AppText style={styles.optionText}>{option.name}</AppText>
                 </PressableScale>
               );
@@ -276,12 +277,15 @@ function createStyles(colors: ThemeColors) {
     statValue: { fontWeight: '700', color: colors.textPrimary },
     optionsColumn: { gap: spacing.sm },
     optionButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
       borderWidth: 1,
       borderRadius: radii.md,
       paddingVertical: spacing.md,
       paddingHorizontal: spacing.lg,
     },
-    optionText: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
+    optionText: { ...typography.body, flex: 1, minWidth: 0, fontWeight: '700', color: colors.textPrimary },
     spinner: { marginVertical: spacing.xs },
     resultText: { ...typography.body, fontWeight: '700' },
     errorText: { ...typography.caption, color: colors.warning },

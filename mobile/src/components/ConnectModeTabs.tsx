@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import SegmentedTabBar from './SegmentedTabBar';
-import { CONNECT_MODES, type ConnectMode } from '../lib/connectFlow';
+import { CONNECT_MODES, CONNECT_TAB_LABELS, type ConnectMode } from '../lib/connectFlow';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, FS } from '../theme';
 
@@ -16,7 +16,7 @@ export function ConnectModeTabs({ mode, onChange }: { mode: ConnectMode; onChang
   return (
     <View style={styles.tabs}>
       <SegmentedTabBar<ConnectMode>
-        options={CONNECT_MODES.map((m) => ({ key: m.key, label: m.label }))}
+        options={CONNECT_MODES.map((m) => ({ key: m.key, label: CONNECT_TAB_LABELS[m.key] }))}
         active={mode}
         onChange={onChange}
       />
