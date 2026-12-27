@@ -39,6 +39,7 @@ import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import GlassCard from '../components/GlassCard';
 import ListRow from '../components/ListRow';
+import AddLeagueRow from '../components/AddLeagueRow';
 import LeaguesGlanceSection from '../components/LeaguesGlanceSection';
 import PremiumLock from '../components/PremiumLock';
 import EspnLeagueImport, { platformHelpText } from '../components/EspnLeagueImport';
@@ -798,19 +799,12 @@ export default function HomeScreen({ navigation, route }: Props) {
         ListFooterComponent={
           <>
             {atLeagueCap ? null : (
-              <View style={styles.connectRow}>
-                <GlassCard padding="none">
-                  <ListRow
-                    divider={false}
-                    avatar={<IconCircle name="add" color={colors.accentOnTint} size={36} iconSize={18} />}
-                    title="Connect a league"
-                    onPress={() => {
-                      setAddQuery(me?.sleeper_username ?? '');
-                      setAddOpen(true);
-                    }}
-                  />
-                </GlassCard>
-              </View>
+              <AddLeagueRow
+                onPress={() => {
+                  setAddQuery(me?.sleeper_username ?? '');
+                  setAddOpen(true);
+                }}
+              />
             )}
             <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
@@ -1232,7 +1226,6 @@ function createStyles(colors: ThemeColors) {
     paddingRight: spacing.sm,
   },
   sectionTitleWrap: { paddingHorizontal: spacing.xl },
-  connectRow: { marginTop: spacing.md, paddingHorizontal: spacing.lg },
   capLock: { marginBottom: spacing.sm },
   glanceTeaser: { marginTop: spacing.xl },
   standingSection: { marginTop: spacing.xl },
