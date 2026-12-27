@@ -1,12 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useAuth } from './AuthContext';
+import { decideOnboardingComplete } from '../lib/onboardingGate';
+import { userStorage } from '../lib/userStorage';
+
+/** Per-account flag (stored as `u:<userId>:fgl:onboarding-complete`, kept across sign-out; lib/accountScope.ts). */
 const KEY = 'fgl:onboarding-complete';
 // Armed when a genuine first run finishes; shown as a dismissible card under
 // the first league's Today view (DashboardScreen) and resolved once the person
 // dismisses it or opens the Pro screen. It used to open the Paywall as a
 // full screen right after connect. Persisted so an app kill between
 // onboarding and connect does not silently drop the offer.
+/** The pre-2026-12 device-wide flag: only read, to spare accounts that predate the per-account flag (lib/onboardingGate.ts). */
+const LEGACY_DEVICE_KEY = 'fgl:onboarding-complete';
 const TRIAL_OFFER_KEY = 'fgl:trial-offer-pending';
 
 interface OnboardingContextValue {
@@ -54,10 +61,10 @@ const OnboardingContext = createContext<OnboardingContextValue | undefined>(unde
 /**
  * First-launch intro tutorial gate — shaped like ShowcaseModeContext/
  * DensityContext: a single AsyncStorage-backed flag read once on mount.
- * Deliberately local-only (no /v1/preferences sync): whether *this
- * install* has shown the 5-slide carousel isn't a cross-device account
- * preference, it's per-device first-run state, same category as
- * ShowcaseModeContext's flag.
+ * Stored per account on this device (not synced): a brand-new account
+ * always gets the tutorial on its first sign-in, even on a phone where
+ * another account already finished it, and never sees it again after
+ * completing it. Must sit inside AuthProvider.
  *
  * Re-triggering the tutorial (More screen's "Replay intro tutorial") does
  * NOT go through this context at all — it just pushes the Onboarding
@@ -65,7 +72,13 @@ const OnboardingContext = createContext<OnboardingContextValue | undefined>(unde
  * screen after sign-in is.
  */
 export function OnboardingProvider({ children }: { children: React.ReactNode }) {
-  const [onboardingComplete, setOnboardingComplete] = useState<boolean | null>(null);
+  const { session } = useAuth();
+  const userId = session?.user?.id ?? null;
+  const createdAt = session?.user?.created_at;
+  // The flag is read per signed-in account. `resolved` records whose answer `completeFlag` holds, so a stale answer
+  // from the previous account is never shown to the next one (it reads as null = still loading until resolved).
+  const [resolved, setResolved] = useState<{ userId: string | null; complete: boolean }>({ userId: null, complete: false });
+  const onboardingComplete: boolean | null = userId === null ? true : resolved.userId === userId ? resolved.complete : null;
   const [trialOfferArmed, setTrialOfferArmed] = useState(false);
   // Ref, not state: purely an in-memory, single-use signal consumed within
   // the same app session (never persisted) — no screen needs a re-render
@@ -79,21 +92,27 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   }, []);
 
   useEffect(() => {
+    if (!userId) return;
     let cancelled = false;
-    AsyncStorage.getItem(KEY)
-      .then((raw) => {
-        if (cancelled) return;
-        setOnboardingComplete(raw === '1');
-      })
-      .catch(() => {
-        // Fail open — a broken read should never permanently trap a user
-        // behind a tutorial gate that can't resolve.
-        if (!cancelled) setOnboardingComplete(true);
-      });
+    (async () => {
+      let complete: boolean;
+      try {
+        const scoped = await userStorage.get(KEY);
+        const legacy = scoped === '1' ? null : await AsyncStorage.getItem(LEGACY_DEVICE_KEY);
+        complete = decideOnboardingComplete({ scoped, legacy, accountCreatedAt: createdAt, now: Date.now() });
+        // An older account adopts the device flag once, so it never repeats the tutorial.
+        if (complete && scoped !== '1') void userStorage.set(KEY, '1');
+      } catch {
+        // Fail open: a broken read should never trap a user behind a tutorial gate that can't resolve.
+        complete = true;
+      }
+      if (!cancelled) setResolved({ userId, complete });
+    })();
     return () => {
       cancelled = true;
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per account
+  }, [userId]);
 
   const completeOnboarding = () => {
     // Only a genuine first run arms the trial offer (a replay observes true).
@@ -101,8 +120,8 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       AsyncStorage.setItem(TRIAL_OFFER_KEY, '1').catch(() => {});
       setTrialOfferArmed(true);
     }
-    setOnboardingComplete(true);
-    AsyncStorage.setItem(KEY, '1').catch(() => {});
+    if (userId) setResolved({ userId, complete: true });
+    void userStorage.set(KEY, '1');
   };
 
   const completeOnboardingViaGetStarted = () => {

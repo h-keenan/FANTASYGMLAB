@@ -33,11 +33,24 @@ import Input from '../components/Input';
 
 const LEGAL_PAGES = (legalContent as { pages: Record<string, { title: string; sections: ContentSection[] }> }).pages;
 
-function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
+function TextLink({ label, onPress, block = false }: { label: string; onPress: () => void; block?: boolean }) {
   const { colors } = useThemeMode();
+  // `block`: a line that sits above a field (the back-arrow email). It reserves its own height and gap, so it can
+  // never overlap the field below, and a long email truncates instead of wrapping.
   return (
-    <PressableScale accessibilityRole="button" hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }} onPress={onPress}>
-      <AppText style={{ textAlign: 'center', marginTop: spacing.md, color: colors.textSecondary, fontSize: FS.bodySm }}>{label}</AppText>
+    <PressableScale
+      accessibilityRole="button"
+      hitSlop={{ top: 12, bottom: 12, left: 24, right: 24 }}
+      onPress={onPress}
+      style={block ? { marginBottom: spacing.md, minHeight: 24, justifyContent: 'center' } : undefined}
+    >
+      <AppText
+        numberOfLines={block ? 1 : undefined}
+        ellipsizeMode="middle"
+        style={{ textAlign: 'center', marginTop: block ? 0 : spacing.md, color: colors.textSecondary, fontSize: FS.bodySm }}
+      >
+        {label}
+      </AppText>
     </PressableScale>
   );
 }
@@ -238,7 +251,7 @@ export default function LoginScreen() {
           </>
         ) : (
           <>
-            <TextLink label={`\u2190 ${email}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+            <TextLink block label={`\u2190 ${email}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
             <Input
               style={styles.input}
               placeholder="Password"

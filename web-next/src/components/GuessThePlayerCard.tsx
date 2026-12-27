@@ -210,14 +210,15 @@ export function GuessThePlayerCard({
               aria-checked={isSelected}
               disabled={Boolean(reveal) || submitting}
               onClick={() => handleGuess(option)}
-              className="px-3 py-2 text-left text-sm font-bold"
+              className="flex items-center gap-3 px-3 py-2 text-left text-sm font-bold"
               style={{
                 background,
                 border: `var(--border-width-default) solid ${borderColor}`,
                 opacity: reveal && !isCorrectOption && !isWrongSelection ? 0.6 : 1,
               }}
             >
-              {option.name}
+              <PlayerAvatar playerId={option.player_id} name={option.name} size={32} />
+              <span className="min-w-0 flex-1">{option.name}</span>
             </button>
           );
         })}

@@ -131,8 +131,8 @@ function AppContent() {
                   {/* Outside AuthProvider so the masking flag is armed from
                       storage before the first authorized request goes out. */}
                   <ShowcaseModeProvider>
-                    <OnboardingProvider>
-                      <AuthProvider>
+                    <AuthProvider>
+                      <OnboardingProvider>
                         <CollegeInterestProvider>
                           <LiveActivitySync />
                           <NoticeProvider>
@@ -143,8 +143,8 @@ function AppContent() {
                             <SimNoticeBannerHost />
                           </NoticeProvider>
                         </CollegeInterestProvider>
-                      </AuthProvider>
-                    </OnboardingProvider>
+                      </OnboardingProvider>
+                    </AuthProvider>
                   </ShowcaseModeProvider>
                 </ValuationLensProvider>
               </GmStanceProvider>

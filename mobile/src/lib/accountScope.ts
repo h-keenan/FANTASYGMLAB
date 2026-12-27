@@ -71,6 +71,8 @@ export const LEGACY_SCOPED_BASES: readonly string[] = [
 export const USER_SCOPED_KEEP_BASES: readonly string[] = [
   "fgl:college-football-prompt-answered",
   "fgl:college-football-interest",
+  // app: the intro tutorial is finished per account, so a new account on a used phone still gets it
+  "fgl:onboarding-complete",
 ];
 
 function isKeptUserScopedKey(key: string): boolean {
@@ -126,7 +128,7 @@ export const DEVICE_LEVEL_KEYS: ReadonlyArray<{ key: string; why: string }> = [
   { key: "fgl:age-gate-passed", why: "The person at this device passed the age gate; legal gate, not an account fact." },
   { key: "fd-help-seen:orb-menu", why: "Hint about the orb control itself; same device, same control." },
   { key: "fgl:push-prompt-dismissed-at", why: "The OS permission prompt belongs to the device, not the account." },
-  { key: "fgl:onboarding-complete", why: "Per-install first-run gate (the intro tutorial), device-level by product decision (2026-11): the intro is about this install, so a second account on the phone does not repeat it." },
+  { key: "fgl:onboarding-complete", why: "Legacy device-wide tutorial flag, now only read to spare accounts that predate the per-account flag (u:<id>:fgl:onboarding-complete); never written." },
   { key: "fgl:trial-offer-pending", why: "Arms the first-value offer after this install's first onboarding; the offer itself re-checks the account's plan on the server." },
   { key: "fgl:experience-level", why: "Device display choice (beginner or advanced copy)." },
   { key: "fgl:showcase-mode", why: "Screenshot/demo display mode of this device." },

@@ -4,16 +4,16 @@ import { useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/Button";
 import { PillRow } from "@/components/PillRow";
 import { SampleLeagueButton } from "@/components/SampleLeagueBanner";
-import { CONNECT_MODES, SIM_QUICKSTART_PATH, type ConnectMode } from "@/lib/connectFlow";
+import { CONNECT_MODES, CONNECT_TAB_LABELS, SIM_QUICKSTART_PATH, type ConnectMode } from "@/lib/connectFlow";
 import { trackOnboarding } from "@/lib/onboardingAnalytics";
 import { noteSimStartSource } from "@/lib/simAnalytics";
 
 /**
  * Tab labels are short on purpose: at 320 to 390px the three tabs share one row, and the long labels ("Try a sample
  * league", "Play Fantasy Sim") pushed the third tab off the right edge of a real iPhone. The panel under the tabs
- * keeps the full wording (CONNECT_MODES.action / blurb). Web only: mobile's segmented bar already splits the row.
+ * keeps the full wording (CONNECT_MODES.action / blurb). Shared with the app (lib/connectFlow.ts).
  */
-export const CONNECT_TAB_LABELS: Record<ConnectMode, string> = { connect: "Connect", sample: "Sample", sim: "Fantasy Sim" };
+export { CONNECT_TAB_LABELS };
 
 /**
  * The onboarding connect step's three ways in: connect a league (default), look around a sample league, or play

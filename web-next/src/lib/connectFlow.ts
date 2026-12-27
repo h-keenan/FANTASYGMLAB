@@ -138,5 +138,8 @@ export const CONNECT_MODES: ReadonlyArray<{ key: ConnectMode; label: string; blu
   { key: "sim", label: "Play Fantasy Sim", blurb: "Draft a team and play a season against AI managers. No league needed. Your first season is free.", action: "Start a quick game" },
 ];
 
+/** Short tab labels (the segmented row is narrow on a phone: full wording truncates). The full wording stays in CONNECT_MODES.action / blurb. */
+export const CONNECT_TAB_LABELS: Record<ConnectMode, string> = { connect: "Connect", sample: "Sample", sim: "Fantasy Sim" };
+
 /** Web deep link into a Quick Fantasy Sim game (ads, onboarding). The app twin is fantasygmlab://gm-game?quickstart=1. */
 export const SIM_QUICKSTART_PATH = "/gm-game?quickstart=1";
