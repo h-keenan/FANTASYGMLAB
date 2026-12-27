@@ -11,7 +11,8 @@ import { SectionTitle } from "@/components/ui/TitleKit";
 import type { BillingPlan } from "@/lib/api";
 import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
-import { FALLBACK_PUBLIC_PLANS, fetchPublicBillingPlans } from "@/lib/publicPricing";
+import { SkeletonCard } from "@/components/Skeleton";
+import { fetchPublicBillingPlans } from "@/lib/publicPricing";
 import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn";
 
 /**
@@ -34,18 +35,24 @@ import { storeCurrentPathForReturnAfterSignIn } from "@/lib/protectedRouteReturn
  */
 export function PublicPricingContent() {
   const router = useRouter();
-  const [plans, setPlans] = useState<BillingPlan[]>(FALLBACK_PUBLIC_PLANS);
+  // null = still loading. No fallback price exists: until the live plans arrive the page shows a neutral loading state,
+  // and if they cannot be read it says so with a retry (never a number).
+  const [plans, setPlans] = useState<BillingPlan[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     void fetchPublicBillingPlans(controller.signal).then((live) => {
-      if (live && !controller.signal.aborted) setPlans(live);
+      if (controller.signal.aborted) return;
+      if (live) setPlans(live);
+      else setFailed(true);
     });
     return () => controller.abort();
-  }, []);
+  }, [attempt]);
 
   // Pro plans only: Front Office is not sold here. Annual first (the better deal), selected by default.
-  const proPlans = plans.filter((p) => p.tier === "pro").sort((a, b) => Number(b.interval === "annual") - Number(a.interval === "annual"));
+  const proPlans = (plans ?? []).filter((p) => p.tier === "pro").sort((a, b) => Number(b.interval === "annual") - Number(a.interval === "annual"));
   const [selected, setSelected] = useState<string | null>(null);
   const active = proPlans.find((p) => p.interval === selected) ?? proPlans[0] ?? null;
   const monthly = proPlans.find((p) => p.interval === "monthly") ?? null;
@@ -61,6 +68,23 @@ export function PublicPricingContent() {
         <ProUnlocks rows={FALLBACK_PREMIUM_COMPARISON} />
         <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
           <SectionTitle id="plans-heading">{PRO_PAGE_COPY.planTitle}</SectionTitle>
+          {plans === null && !failed ? <SkeletonCard lines={2} /> : null}
+          {failed && plans === null ? (
+            <div role="alert" className="flex flex-col gap-2">
+              <p className="text-sm m-0" style={{ color: "var(--color-text-secondary)" }}>
+                Plans could not load. Check your connection and try again.
+              </p>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setFailed(false);
+                  setAttempt((n) => n + 1);
+                }}
+              >
+                Try again
+              </Button>
+            </div>
+          ) : null}
           <div role="radiogroup" aria-label="Billing period" className="flex flex-col gap-2">
             {proPlans.map((plan) => (
               <PlanOption

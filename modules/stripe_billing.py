@@ -116,17 +116,8 @@ def launch_week_active(*, now: datetime | None = None) -> bool:
         current = current.replace(tzinfo=timezone.utc)
     return LAUNCH_WEEK_START <= current <= LAUNCH_WEEK_END
 
-# Fallback display values only — used whenever a live Stripe Price lookup is
-# unavailable (billing not configured, package missing, or the API call
-# fails). plan_display_details() always prefers the real Price objects when
-# it can reach them; this dict exists so a pricing-display hiccup never
-# breaks the Premium page. Keep these roughly in sync with the real Stripe
-# Dashboard prices, but they are not the source of truth for what is charged.
-DEFAULT_PLAN_DETAILS: dict[str, tuple[str, str, str]] = {
-    MONTHLY: ("Monthly", "$3.99", "per month"),
-    ANNUAL: ("Annual", "$19.99", "per year"),
-    FRONT_OFFICE_ANNUAL: ("Annual", "$99.99", "per year"),
-}
+# There are deliberately NO fallback display prices. A price shown to a user must come from the live Stripe Price
+# objects (`fetch_live_plan_details`); when that lookup is unavailable the plan is simply not listed (fail closed).
 
 _PRICE_DISPLAY_CACHE_TTL_SECONDS = 5 * 60
 _price_display_cache: dict[str, tuple[float, dict[str, tuple[str, str, str]]]] = {}
@@ -445,10 +436,11 @@ def plan_display_details(config: StripeBillingConfig) -> dict[str, tuple[str, st
 
     Prefers the real Stripe Price objects (`fetch_live_plan_details`, briefly
     cached) so displayed pricing cannot silently drift from what Stripe
-    actually charges; falls back to DEFAULT_PLAN_DETAILS whenever the live
-    lookup is unavailable. Never raises.
+    actually charges. There is no fallback price: when the live lookup is
+    unavailable this returns {} and callers list no plan (fail closed).
+    Never raises.
     """
-    return fetch_live_plan_details(config) or dict(DEFAULT_PLAN_DETAILS)
+    return fetch_live_plan_details(config) or {}
 
 
 def reset_price_display_cache_for_tests() -> None:

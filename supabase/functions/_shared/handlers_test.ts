@@ -449,13 +449,14 @@ Deno.test("billing-plans: prices cached for 5 minutes, refreshed after", async (
   assertEquals(f.calls.length, 4);
 });
 
-Deno.test("billing-plans: Stripe failure or missing config falls back to defaults, never errors", async () => {
+Deno.test("billing-plans: Stripe failure or missing config lists no plan (no fallback price), never errors", async () => {
   resetPriceCacheForTests();
   const bad = fakeFetch({}); // every call unrouted -> 599
   const r1 = await plans(plansReq(), { env: envOf(BASE_ENV), fetch: bad.fn });
   const b1 = await r1.json();
   assertEquals(r1.status, 200);
-  assertEquals(b1.plans.map((p: { price: string }) => p.price), ["$3.99", "$19.99"]);
+  assertEquals(b1.plans, []);
+  assertEquals(r1.headers.get("Cache-Control"), "private, no-store");
   resetPriceCacheForTests();
   const none = fakeFetch({});
   const r2 = await plans(plansReq(), { env: envOf({ SUPABASE_URL: "https://proj.supabase.test" }), fetch: none.fn });
@@ -463,14 +464,15 @@ Deno.test("billing-plans: Stripe failure or missing config falls back to default
   assertEquals(none.calls.length, 0);
 });
 
-Deno.test("billing-plans: price without a usable amount falls back to defaults", async () => {
+Deno.test("billing-plans: a price without a usable amount is left out, never replaced by a default", async () => {
   resetPriceCacheForTests();
   const f = fakeFetch({
     ...priceRoutes(),
     [`GET https://api.stripe.com/v1/prices/${PRICE_PRO_ANNUAL}`]: () => j({ unit_amount: null, currency: "usd" }),
   });
   const body = await (await plans(plansReq(), { env: envOf(BASE_ENV), fetch: f.fn })).json();
-  assertEquals(body.plans.map((p: { price: string }) => p.price), ["$3.99", "$19.99"]);
+  // One unreadable price fails the whole live read, so no plan is listed (never a default price).
+  assertEquals(body.plans, []);
 });
 
 Deno.test("billing-plans: signed-in account with no billing history is trial-eligible; with history is not", async () => {

@@ -16,24 +16,26 @@ beforeEach(() => {
 });
 
 describe("PublicPricingContent", () => {
-  it("renders the offline fallback plans when the public fetch fails", async () => {
+  it("never shows a price when the public fetch fails: a message and Try again, account creation still works", async () => {
     global.fetch = vi.fn().mockResolvedValue({ ok: false });
-    render(<PublicPricingContent />);
+    const { container } = render(<PublicPricingContent />);
 
     expect(screen.getByRole("heading", { name: "Make the right call every week" })).toBeInTheDocument();
-    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
-    const radios = screen.getAllByRole("radio");
-    // Annual first and selected, with the real saving (1 - 19.99 / (3.99 * 12) = 58%) and the per-month equivalent.
-    expect(radios[0]).toHaveTextContent("$19.99");
-    expect(radios[0]).toHaveTextContent("Save 58%");
-    expect(radios[0]).toHaveTextContent("About $1.67 a month, billed yearly");
-    expect(radios[0]).toHaveAttribute("aria-checked", "true");
-    expect(radios[1]).toHaveTextContent("$3.99");
+    expect(await screen.findByText("Plans could not load. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
+    expect(container.textContent).not.toMatch(/\$\d/);
     // The enforced Free vs Pro rows are on the page, not hidden.
     expect(screen.getByText("Trade Hub ideas")).toBeInTheDocument();
-    expect(screen.getByText("Free: first 2")).toBeInTheDocument();
-    fireEvent.click(radios[1]);
-    expect(screen.getAllByRole("radio")[1]).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("button", { name: "Create your account" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(vi.mocked(global.fetch).mock.calls.length).toBeGreaterThanOrEqual(1));
+  });
+
+  it("shows no price while the plans are still loading", () => {
+    global.fetch = vi.fn().mockReturnValue(new Promise(() => {}));
+    const { container } = render(<PublicPricingContent />);
+    expect(container.textContent).not.toMatch(/\$\d/);
+    expect(screen.queryAllByRole("radio")).toHaveLength(0);
   });
 
   it("swaps in live plan data when the public billing-plans function responds", async () => {
