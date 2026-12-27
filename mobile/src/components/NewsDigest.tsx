@@ -41,7 +41,7 @@ function RosterStrip({ players, active, onPick }: { players: NewsStripPlayer[]; 
               onPress={() => onPick(on ? null : p.key)}
               style={styles.chip}
             >
-              <View style={[styles.avatarWrap, on && { borderColor: colors.accent }]}>
+              <View style={styles.avatarWrap}>
                 <PlayerAvatar playerId={p.id} tier={p.tier} size={44} fallbackLabel={p.name.split(/\s+/).map((w) => w[0]).join('').slice(0, 2)} />
                 {p.unread ? <View style={[styles.dot, { backgroundColor: colors.accent, borderColor: colors.background }]} /> : null}
               </View>
@@ -97,7 +97,7 @@ function createStyles(colors: ThemeColors) {
     muted: { fontSize: FS.label, lineHeight: 19, color: colors.textTertiary },
     stripRow: { gap: spacing.sm, paddingBottom: spacing.xs },
     chip: { width: 68, alignItems: 'center', gap: 4, minHeight: 44 },
-    avatarWrap: { borderRadius: 30, borderWidth: 2, borderColor: 'transparent', padding: 1 },
+    avatarWrap: { padding: 1 },
     dot: { position: 'absolute', top: -1, right: -1, width: 11, height: 11, borderRadius: 6, borderWidth: 2 },
     chipName: { fontSize: FS.caption, fontWeight: fontWeights.bold, color: colors.textSecondary, textAlign: 'center' },
   });

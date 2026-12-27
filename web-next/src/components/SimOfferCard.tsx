@@ -88,7 +88,7 @@ export function SimOfferCard({
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" · ") : null;
   return (
-    <div className="glass-surface flex flex-col gap-3 p-4" style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)" }} data-testid="sim-offer-card">
+    <div className="open-section flex flex-col gap-3" data-testid="sim-offer-card">
       <div className="flex items-center gap-3">
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">

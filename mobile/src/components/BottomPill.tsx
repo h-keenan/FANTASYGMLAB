@@ -6,7 +6,6 @@ import AppText from './AppText';
 import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { LinearGradient } from 'expo-linear-gradient';
 import ToneBadge from './ToneBadge';
 import { isSelectionAction, normalizePillContext, pillActiveIndex, tabShowsPro, pillPrimaryCompact, pillScrollTarget, pillTabText, type PillContext } from '../lib/bottomNav';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
@@ -96,7 +95,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
                     onLongPress={tab.shortcut ? () => { haptic('select'); tab.shortcut?.onPress(); } : undefined}
                     accessibilityHint={tab.shortcut ? `Long press for ${tab.shortcut.label}` : undefined}
                     onLayout={(e) => { tabX.current[tab.key] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; }}
-                    style={[styles.tab, segW > 0 && { minWidth: Math.floor((segW - Math.max(0, context.tabs.length - 1)) / context.tabs.length) }, on && styles.tabOn]}
+                    style={[styles.tab, segW > 0 && { minWidth: Math.floor((segW - Math.max(0, context.tabs.length - 1)) / context.tabs.length) }]}
                   >
                     <AppText style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.25}>
                       {pillTabText(tab)}
@@ -106,8 +105,6 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
                 );
               })}
             </ScrollView>
-            {content.w > segW + 1 && content.x + segW < content.w - 1 ? <LinearGradient pointerEvents="none" colors={['transparent', colors.glass]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeEnd} /> : null}
-            {content.w > segW + 1 && content.x > 1 ? <LinearGradient pointerEvents="none" colors={[colors.glass, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeStart} /> : null}
           </View>
           {context.primary ? (
             compactChip ? (
@@ -152,13 +149,10 @@ function createStyles(colors: ThemeColors) {
     layerOff: { position: 'absolute', left: 0, right: 0, top: 0 },
     tabs: { flex: 1, minWidth: 0, overflow: 'hidden' },
     tabsContent: { flexGrow: 1, alignItems: 'center', gap: 1 },
-    fadeEnd: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 18 },
-    fadeStart: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 },
     tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, flexShrink: 0, flexGrow: 1 },
     tabPro: { marginLeft: 4 },
-    tabOn: { backgroundColor: colors.glassInset },
     tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
-    tabTextOn: { color: colors.textPrimary },
+    tabTextOn: { color: colors.accent },
     primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.accentStrong },
     primarySelection: { flex: 1, alignItems: 'center' },
     primaryIcon: { width: 44, height: 44, minHeight: 44, paddingHorizontal: 0, alignItems: 'center' },

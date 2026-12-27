@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { LargeTitle } from "@/components/ui/TitleKit";
+import { LargeTitle, PageHeaderRow } from "@/components/ui/TitleKit";
 import { FilterSheet } from "@/components/ui/FilterSheet";
 import { NEWS_FILTERS, type NewsFilterKey } from "@/lib/newsDigest";
 import { NEWS_COPY, newsEventLabel } from "@/lib/newsFeedView";
@@ -22,7 +22,7 @@ import { LeagueLinkStep } from "@/components/LeagueLinkStep";
 import { AccentCard } from "@/components/AccentCard";
 import { EventTypePill } from "@/components/EventTypeGlyph";
 import { Icon } from "@/components/ui/Icon";
-import { ButtonLink, Surface } from "@/components/ui/kit";
+import { ButtonLink } from "@/components/ui/kit";
 
 /**
  * Ports modules/general_news_ui.py / mobile's NewsScreen.tsx for
@@ -244,11 +244,11 @@ function FeedSections({ items }: { items: NewsItem[] }) {
                 </div>
                 {index === 0 ? <NewsCard item={group.items[0]} hero /> : null}
                 {group.items.length > (index === 0 ? 1 : 0) ? (
-                  <Surface padding="none" className="px-3">
+                  <div className="open-list">
                     {group.items.slice(index === 0 ? 1 : 0).map((item, itemIndex) => (
                       <NewsCard key={item.link ?? `${item.title ?? "item"}-${itemIndex}`} item={item} />
                     ))}
-                  </Surface>
+                  </div>
                 ) : null}
               </div>
             );
@@ -320,12 +320,7 @@ export function NewsContent({
       ) : (
         // The same header row on both tabs (title left, NFL / My league switch right), so the switch never changes place when the tab does.
         // The News type select sits with the feed (components/NewsDigest.tsx), under the roster strip.
-        <header className="flex items-center gap-3" data-testid="news-controls">
-          <div className="min-w-0 flex-1">
-            <LargeTitle>{NEWS_COPY.title}</LargeTitle>
-          </div>
-          <div className="w-[13rem] shrink-0">{section}</div>
-        </header>
+        <PageHeaderRow testId="news-controls" title={<LargeTitle>{NEWS_COPY.title}</LargeTitle>} tabs={section} />
       )}
 
       {!playerName && tab === "league" ? (

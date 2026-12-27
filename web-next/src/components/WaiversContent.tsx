@@ -231,7 +231,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         title={abbreviatePlayerName(player.name) || "Unknown player"}
         subtitle={waiverHeroSub(player)}
         leading={<PlayerAvatarSlot player={{ ...ref, team: player.team }} tier="sheet" eager />}
-        stats={[{ value: bid.primary, label: bid.isBid ? WAIVER_COPY.suggestedBid : bid.secondary, money: bid.isBid }]}
+        stats={[{ value: bid.primary, label: bid.isBid ? WAIVER_COPY.suggestedBid : "", money: bid.isBid }]}
         primaryLabel={acquisition.addNow && addNowHref ? undefined : WAIVER_COPY.reviewAdd}
         onPrimary={review}
       >

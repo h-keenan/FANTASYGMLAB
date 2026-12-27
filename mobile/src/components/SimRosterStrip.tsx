@@ -33,7 +33,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
         <AppText style={styles.kicker}>Your roster</AppText>
         <View style={styles.needs} testID="roster-strip-needs" accessibilityLabel={`Needs: ${needs.join(", ")}`}>
           {needs.slice(0, 3).map((pos) => (
-            <View key={pos} style={[styles.needChip, { borderColor: colors.warning }]}>
+            <View key={pos} style={styles.needChip}>
               <AppText style={[styles.needText, { color: colors.warning }]}>{pos}</AppText>
             </View>
           ))}
@@ -90,7 +90,7 @@ function createStyles(colors: ThemeColors) {
     wrap: { gap: 4 },
     head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     needs: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
-    needChip: { minHeight: 20, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
+    needChip: { minHeight: 20, paddingHorizontal: 6, justifyContent: 'center' },
     needText: { fontSize: FS.caption, fontWeight: '800' },
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     bench: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },

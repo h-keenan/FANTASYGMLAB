@@ -21,7 +21,7 @@ import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from "@/lib/tradeHubGate";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { TradeHeroCard } from "@/components/TradeHeroCard";
-import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
+import { LargeTitle, PageHeaderRow, SectionTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TRADE_HUB_COPY } from "@/lib/tradeHeroView";
 import { tradeHubReasonMessage } from "@/lib/tradeHubPresentation";
@@ -137,9 +137,9 @@ export function TradeHubContent({
         hideHeading
       />
       {/* One compact header row: the title and the view switch share a line (route-overflow budget). */}
-      <div className="flex items-center justify-between gap-3">
-        <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
-        <div className="w-[13.5rem] shrink-0">
+      <PageHeaderRow
+        title={<LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>}
+        tabs={
           <SegmentedControl<"for_you" | "all_trades">
             ariaLabel="Trade hub view"
             options={[
@@ -149,8 +149,8 @@ export function TradeHubContent({
             active={viewMode}
             onChange={setViewMode}
           />
-        </div>
-      </div>
+        }
+      />
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />

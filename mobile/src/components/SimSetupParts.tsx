@@ -30,7 +30,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
   const card = SIM_SETUP_CARDS[id];
   return (
     <MotionIn index={index} count={count}>
-      <GlassCard style={styles.card} testID={`sim-setup-card-${id}`}>
+      <GlassCard open style={styles.card} testID={`sim-setup-card-${id}`}>
         <View style={styles.cardHead}>
           <View style={styles.iconChip}>
             <SimGlyph name={card.glyph} color={colors.accent} size={18} />
@@ -114,7 +114,7 @@ export function SetupSummaryCard({ headline, chips, detail }: { headline: string
   const { styles } = useStyles();
   return (
     <MotionIn>
-      <GlassCard style={[styles.card, styles.hero]} testID="sim-setup-hero">
+      <GlassCard open style={[styles.card, styles.hero]} testID="sim-setup-hero">
         <AppText style={styles.kicker}>Your league</AppText>
         <AppText style={styles.headline} accessibilityLiveRegion="polite">{headline}</AppText>
         <View style={styles.chips}>
@@ -193,14 +193,14 @@ function createStyles(colors: ThemeColors) {
     toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 56 },
     toggleDivider: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     stepper: { flexDirection: 'row', gap: spacing.sm },
-    step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.glassBorder },
+    step: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segment, borderWidth: 1, borderColor: colors.glassBorder },
     stepOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted },
     stepText: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary },
     stepTextOn: { color: colors.accent },
     choice: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
     tiles: { gap: spacing.sm },
     tile: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder },
-    tileOn: { borderColor: colors.accent, backgroundColor: colors.accentMuted, shadowColor: colors.accent, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 0 }, elevation: 3 },
+    tileOn: { borderColor: colors.accent, borderWidth: 2 },
     radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
     radioOn: { borderColor: colors.accent, backgroundColor: colors.accent },
     tagline: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
@@ -209,7 +209,7 @@ function createStyles(colors: ThemeColors) {
     kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.premium },
     headline: { fontSize: FS.titleSm, lineHeight: 24, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    chip: { paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
+    chip: { paddingVertical: 4, paddingHorizontal: spacing.md,},
     chipText: { fontSize: FS.label, fontWeight: '700', color: colors.accentOnTint },
     bar: { paddingTop: spacing.md, paddingHorizontal: spacing.lg, gap: spacing.sm, backgroundColor: colors.backgroundElevated, borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopColor: colors.glassDivider },
     barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

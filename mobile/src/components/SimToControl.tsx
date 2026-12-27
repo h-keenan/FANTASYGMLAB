@@ -314,7 +314,7 @@ function Tile({ label, value }: { label: string; value: string }) {
 
 function createStyles() {
   return StyleSheet.create({
-    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.pill, borderWidth: 1 },
+    bar: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: radii.md, borderWidth: 1 },
     barPrimary: { flex: 1 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
     tile: { flex: 1, alignItems: 'center', paddingVertical: spacing.sm, borderRadius: 12, borderWidth: 1 },

@@ -51,7 +51,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
           <AppText style={[styles.eyebrow, { color: colors.textTertiary }]}>Who is shopping</AppText>
           <View style={styles.shopRow}>
             {shoppers.map((s) => (
-              <GlassCard key={s.teamId} compact style={styles.shopper}>
+              <GlassCard open key={s.teamId} compact style={styles.shopper}>
                 <SimTeamLink teamId={s.teamId} name={s.name} size="card" hideName />
                 <AppText style={styles.shopName}>{s.name}</AppText>
                 <Pressable onPress={() => onOffer(s.teamId)} accessibilityRole="button" accessibilityLabel={`${s.chip.label}. Make an offer to ${s.name}`} style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -63,7 +63,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
         </View>
       ) : null}
       {fits.length > 0 ? (
-        <GlassCard>
+        <GlassCard open>
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>Make an offer {'·'} best fits</AppText>
           {fits.map((f) => (
             <Pressable

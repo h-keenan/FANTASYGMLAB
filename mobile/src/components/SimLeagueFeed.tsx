@@ -8,7 +8,7 @@ import Chip from './Chip';
 import ListRow from './ListRow';
 import { SimFeedList, SimFeedSheet } from './SimHomeParts';
 import { SimSeeAll, SimTeamLink, createSimStyles, type SimCtx } from './SimGameParts';
-import ToneBadge, { withAlpha } from './ToneBadge';
+import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
 import type { SimGamePlayer, SimHomeInjury, SimLeagueResponse } from '../lib/simGame';
@@ -25,7 +25,7 @@ function UpsetHero({ item, names, onOpen }: { item: SimFeedItem; names: Record<s
   const w = names[s.winnerId] ?? 'Winner';
   const l = names[s.loserId] ?? 'Loser';
   return (
-    <GlassCard testID="sim-feed-upset" style={{ borderColor: withAlpha(colors.premium, 0.45) }}>
+    <GlassCard open testID="sim-feed-upset">
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.premium }]}>Upset of the week</AppText>
         {item.week != null ? <AppText style={styles.caption}>{`Week ${item.week}`}</AppText> : null}
@@ -97,7 +97,7 @@ export function SimLeagueFeed({ ctx, league, names }: { ctx: SimCtx; league: Sim
       ) : shown.length === 0 && !showHero ? (
         <EmptyState icon="newspaper-outline" title="Nothing here yet" subtitle="No stories of this kind so far this season." />
       ) : (
-        <GlassCard padding="none">
+        <GlassCard open padding="none">
           <SimFeedList items={page.shown} names={names} onOpenPlayer={ctx.openPlayer} onOpenTeam={ctx.openTeam} showWeek />
         </GlassCard>
       )}

@@ -306,7 +306,7 @@ function SimReservesStrip({ home, onTab }: { home: SimHomeResponse; onTab: (tab:
   const line = simHomeDynastyLine(home);
   if (!line) return null;
   return (
-    <Surface padding="none" testID="home-reserves-strip">
+    <Surface open padding="none" testID="home-reserves-strip">
       <ListRow title={line} onPress={() => onTab('team')} accessibilityLabel={`${line}. Open Team`} divider={false} />
     </Surface>
   );

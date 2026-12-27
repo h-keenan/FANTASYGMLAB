@@ -242,10 +242,7 @@ function AlertRow({
         {!alert.read ? <View style={styles.unreadDot} /> : null}
         {alert.roster_relationship ? (
           <View
-            style={[
-              styles.relationshipPill,
-              { backgroundColor: `${relationshipColors[alert.roster_relationship]}26` },
-            ]}
+            style={styles.relationshipPill}
           >
             <AppText
               style={[styles.relationshipPillText, { color: relationshipColors[alert.roster_relationship] }]}
@@ -291,7 +288,7 @@ function createRowStyles(colors: ThemeColors) {
     rowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.xs },
     unreadDot: { width: 9, height: 9, borderRadius: 4.5, backgroundColor: colors.accent },
-    relationshipPill: { borderRadius: radii.pill, paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
+    relationshipPill: { paddingVertical: 1 },
     relationshipPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
     metaSpacer: { flex: 1 },
     time: { fontSize: FS.caption, color: colors.textTertiary },

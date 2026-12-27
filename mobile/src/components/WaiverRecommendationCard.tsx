@@ -223,7 +223,7 @@ export default function WaiverRecommendationCard({
         title={abbreviatePlayerName(player.name) || 'Unknown player'}
         subtitle={waiverHeroSub(player)}
         leading={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="sheet" />}
-        stats={[{ value: heroBid.primary, label: heroBid.isBid ? WAIVER_COPY.suggestedBid : heroBid.secondary, money: heroBid.isBid }]}
+        stats={[{ value: heroBid.primary, label: heroBid.isBid ? WAIVER_COPY.suggestedBid : '', money: heroBid.isBid }]}
         primaryLabel={addNowButton ? undefined : WAIVER_COPY.reviewAdd}
         onPrimary={onPress}
       >

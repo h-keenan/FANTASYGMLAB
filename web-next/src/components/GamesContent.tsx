@@ -144,7 +144,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
     <div className="flex flex-col gap-8">
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       <section className="flex flex-col gap-3">
-        <div className="glass-surface flex items-center justify-between gap-4 p-4">
+        <div className="open-section flex items-center justify-between gap-4">
           <div className="flex flex-col">
             <span className="text-4xl font-extrabold" style={{ color: percentColorVar(mine.playoff_probability) }}>
               {formatOdds(mine.playoff_probability)}
@@ -168,7 +168,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
               Proj {mine.median_final_wins}-{mine.median_final_losses}
             </span>
             <span>Seed #{mine.median_seed}</span>
-            {status ? <ToneBadge label={status} color={mine.clinched ? "var(--color-success)" : "var(--color-danger)"} /> : null}
+            {status ? <ToneBadge label={status} color={mine.clinched ? "var(--color-success)" : "var(--color-text-secondary)"} /> : null}
           </div>
         </div>
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="games-odds-note">
@@ -198,7 +198,7 @@ function SeasonSimPanel({ leagueId }: { leagueId: string }) {
         <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           Same simulation for every team.
         </p>
-        <div className="glass-surface flex flex-col">
+        <div className="open-list flex flex-col">
           {data.teams.map((team, index) => (
             <RankingRow
               key={team.roster_id}
@@ -284,7 +284,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
       ]}
     >
 
-      <div className="glass-surface flex flex-col gap-1 p-4">
+      <div className="open-section flex flex-col gap-1">
         <span className="text-xs font-bold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
           Drop
         </span>
@@ -293,7 +293,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
         ))}
       </div>
 
-      <div className="glass-surface flex flex-col gap-2 p-4">
+      <div className="open-section flex flex-col gap-2">
         <span className="text-xs font-bold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
           Add
         </span>
@@ -403,7 +403,7 @@ function WhatIfResult({ result }: { result: GamesWhatIfResponse }) {
   const tone = whatIfTone(change);
   const color = tone === "positive" ? "var(--color-success)" : tone === "negative" ? toneColorVar("negative") : "var(--color-text-muted)";
   return (
-    <div className="glass-surface flex flex-col gap-3 p-4" data-testid="what-if-result">
+    <div className="open-section flex flex-col gap-3" data-testid="what-if-result">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-baseline gap-2">
           <span className="text-sm" style={{ color: "var(--color-text-muted)" }}>
@@ -546,7 +546,7 @@ function PickemPanel({ leagueId }: { leagueId: string }) {
         }
       >
         {data.leaderboard && data.leaderboard.length > 0 ? (
-          <div className="glass-surface flex flex-col">
+          <div className="open-list flex flex-col">
             {data.leaderboard.map((row) => (
               <RankingRow
                 key={row.roster_id}
@@ -584,7 +584,7 @@ function MatchupPick({
 }) {
   const showPoints = phase !== "open";
   return (
-    <article className="glass-surface flex flex-col gap-1 p-1" data-testid="pickem-matchup">
+    <article className="open-section flex flex-col gap-1" data-testid="pickem-matchup">
       {/* One card, both teams on ONE row (the shared matchup-row style): no inner bordered boxes; the picked team is a tint. */}
       <div className="flex items-stretch gap-1">
         {matchup.teams.map((team) => {

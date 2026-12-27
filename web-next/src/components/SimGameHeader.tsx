@@ -83,10 +83,7 @@ export function SimStatusChips({ game, onTab }: { game: SimGame; onTab: (tab: Si
             className="inline-flex items-center gap-1.5 px-3 text-xs font-bold"
             style={{
               minHeight: "var(--touch-target-min)",
-              borderRadius: "var(--radius-pill)",
               color,
-              border: `1px solid color-mix(in srgb, ${color} 45%, transparent)`,
-              background: `color-mix(in srgb, ${color} 10%, transparent)`,
             }}
             onClick={() => onTab(chip.tab)}
           >

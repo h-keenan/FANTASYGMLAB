@@ -382,7 +382,7 @@ function createStyles(colors: ThemeColors) {
     bannerName: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     bannerMeta: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     bannerGrade: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
-    moreChip: { borderWidth: 1, borderColor: colors.accent, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 2 },
+    moreChip: { paddingHorizontal: spacing.sm, paddingVertical: 2 },
     dismiss: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     noticeTitle: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     bannerBoard: { gap: spacing.sm, padding: spacing.md, borderTopWidth: 1, borderTopColor: colors.border },

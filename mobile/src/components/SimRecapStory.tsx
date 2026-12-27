@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
+import React, { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -22,12 +22,9 @@ import { recapCardModel, recapRowsFromItems } from '../lib/recapCard';
 import TrophyIcon from './TrophyIcon';
 import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { simAchievementDate, simRecapAchievementModel } from '../lib/simAchievements';
-import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { EASE, HERO_GLOW } from '../lib/motion';
 import { simGradeOf } from '../lib/simGrade';
 import { simFmtPts, simPlayoffRoundLabel, simTeamNameMap, type SimArc, type SimGamePlayer, type SimRecapScore, type SimWeekRecap } from '../lib/simGame';
-import { useReducedMotion } from '../lib/useMotion';
 import { positionColor, spacing, FS } from '../theme';
 import {
   STORY_ITEMS,
@@ -65,26 +62,6 @@ const KICKER: Record<SimRecapPageKey, string> = {
   next: 'Next week',
 };
 
-/** One-shot accent glow behind a hero: concentric translucent discs that fade in and rest (never loops); static under reduced motion. */
-function HeroGlow({ color }: { color: string }) {
-  const reduced = useReducedMotion();
-  const t = useRef(new Animated.Value(reduced ? 1 : 0)).current;
-  useEffect(() => {
-    if (reduced) {
-      t.setValue(1);
-      return;
-    }
-    Animated.timing(t, { toValue: 1, duration: HERO_GLOW.ms, easing: Easing.bezier(...EASE.out), useNativeDriver: true }).start();
-  }, [reduced, t]);
-  return (
-    <Animated.View pointerEvents="none" style={[styles.glow, { opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0, HERO_GLOW.rest] }), transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]} testID="recap-glow">
-      {[1, 0.74, 0.48].map((k, i) => (
-        <View key={i} style={{ position: 'absolute', width: 300 * k, height: 300 * k, borderRadius: 150 * k, backgroundColor: color, opacity: 0.1 + i * 0.07 }} />
-      ))}
-    </Animated.View>
-  );
-}
-
 /** The Grade stat, only when the player carries a letter grade: a chip with a label and no value is never rendered. */
 const gradeStat = (player: SimGamePlayer | null | undefined) => {
   const grade = simGradeOf(player);
@@ -95,13 +72,12 @@ function createStyles() {
   return StyleSheet.create({
     hero: { flex: 1, minHeight: 240, alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
     heroCompact: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingVertical: spacing.md },
-    glow: { position: 'absolute', width: 300, height: 300, alignItems: 'center', justifyContent: 'center' },
     versus: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, alignSelf: 'stretch' },
     fact: { borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8, borderLeftWidth: 3 },
     standing: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 6, paddingHorizontal: 8, borderRadius: 10, borderLeftWidth: 3, borderLeftColor: 'transparent' },
     cut: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: 2 },
     cutLine: { flex: 1, height: 0, borderTopWidth: 1, borderStyle: 'dashed' },
-    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 5 },
+    chip: { flexDirection: 'row', alignItems: 'baseline', gap: 6, paddingHorizontal: 12, paddingVertical: 5 },
   });
 }
 const styles = createStyles();
@@ -187,9 +163,8 @@ export default function SimWeekRecapStory({
   const gold = colors.premium;
   const colorOf = useAchievementColor();
 
-  const HeroZone = ({ tone = colors.accent, glow = true, compact = false, children }: { tone?: string; glow?: boolean; compact?: boolean; children: ReactNode }) => (
+  const HeroZone = ({ compact = false, children }: { tone?: string; compact?: boolean; children: ReactNode }) => (
     <View style={compact ? styles.heroCompact : styles.hero}>
-      {glow ? <HeroGlow color={tone} /> : null}
       {children}
     </View>
   );
@@ -217,7 +192,7 @@ export default function SimWeekRecapStory({
   const ResultChip = ({ text, tone, testID }: { text: string; tone: 'success' | 'muted' | 'warning'; testID?: string }) => {
     const c = tone === 'success' ? colors.success : tone === 'warning' ? colors.warning : colors.textSecondary;
     return (
-      <View style={{ borderRadius: 999, borderWidth: 1, borderColor: withAlpha(c, 0.45), backgroundColor: withAlpha(c, 0.14), paddingHorizontal: 14, paddingVertical: 5 }}>
+      <View style={{ paddingVertical: 5 }}>
         <AppText style={{ color: c, fontSize: FS.label, fontWeight: '800' }} testID={testID}>{text}</AppText>
       </View>
     );

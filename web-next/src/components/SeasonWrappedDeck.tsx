@@ -73,7 +73,7 @@ function Tiles({ tiles }: { tiles: WrappedTile[] }) {
     <div className="wrapped-tiles" data-count={tiles.length}>
       {tiles.map((t, i) => (
         <div key={t.label} className="wrapped-rise" style={rise(i + 1)}>
-          <Surface padding="sm" className="wrapped-tile" style={{ height: "100%" }}>
+          <Surface open padding="sm" className="wrapped-tile" style={{ height: "100%" }}>
             <span className={`wrapped-tile-value ${toneClass(t.tone)}`}>{t.value}</span>
             <span className="wrapped-tile-label">{t.label}</span>
           </Surface>
@@ -93,14 +93,8 @@ function IntroSlide({ body }: { body: Body<"intro"> }) {
     <div className="wrapped-slide" data-testid="wrapped-intro">
       <div className="wrapped-ring">
         <svg viewBox="0 0 240 240" aria-hidden>
-          <defs>
-            <linearGradient id="wrapped-ring-grad" x1="0" y1="1" x2="1" y2="0">
-              <stop offset="0%" stopColor="var(--color-accent-strong)" />
-              <stop offset="100%" stopColor="var(--color-accent)" />
-            </linearGradient>
-          </defs>
           <circle className="wrapped-track" cx="120" cy="120" r={r} strokeWidth="14" />
-          <circle className="wrapped-arc wrapped-draw" cx="120" cy="120" r={r} strokeWidth="14" pathLength={1} transform="rotate(-90 120 120)" style={{ stroke: "url(#wrapped-ring-grad)", ["--arc" as string]: body.fraction }} />
+          <circle className="wrapped-arc wrapped-draw" cx="120" cy="120" r={r} strokeWidth="14" pathLength={1} transform="rotate(-90 120 120)" style={{ stroke: "var(--color-accent)", ["--arc" as string]: body.fraction }} />
         </svg>
         <div className="wrapped-ring-center">
           <span className="wrapped-monogram" aria-hidden>{body.initials}</span>
@@ -159,12 +153,12 @@ function WeeksSlide({ body }: { body: Body<"weeks"> }) {
         </svg>
       ) : null}
       <div className="wrapped-split">
-        <Surface padding="md" className="wrapped-split-cell wrapped-rise" style={rise(1)}>
+        <Surface open padding="md" className="wrapped-split-cell wrapped-rise" style={rise(1)}>
           <span className="wrapped-eyebrow wrapped-tone-good">{WRAPPED_COPY.best}</span>
           <Counted value={body.best.value} className="wrapped-split-value wrapped-tone-good" />
           <span className="wrapped-split-note">{body.best.note}</span>
         </Surface>
-        <Surface padding="md" className="wrapped-split-cell wrapped-rise" style={rise(2)}>
+        <Surface open padding="md" className="wrapped-split-cell wrapped-rise" style={rise(2)}>
           <span className="wrapped-eyebrow">{WRAPPED_COPY.worst}</span>
           <Counted value={body.worst.value} className="wrapped-split-value" />
           <span className="wrapped-split-note">{body.worst.note}</span>
@@ -199,7 +193,7 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
   return (
     <div className="wrapped-slide" data-testid="wrapped-moves">
       {body.trade ? (
-        <Surface padding="md" variant="primary" className="wrapped-rise" style={rise(0)}>
+        <Surface open padding="md" className="wrapped-rise" style={rise(0)}>
           <div className="flex items-center justify-between gap-2">
             <span className="wrapped-eyebrow wrapped-tone-good">{`${WRAPPED_COPY.movesTrade} · Wk ${body.trade.week}`}</span>
             <span className="wrapped-chip" data-tone="good">{body.trade.grade}</span>
@@ -233,13 +227,13 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
           ) : null}
         </Surface>
       ) : body.tradeLocked ? (
-        <Surface padding="md" className="wrapped-rise" style={rise(0)} testId="wrapped-locked">
+        <Surface open padding="md" className="wrapped-rise" style={rise(0)} testId="wrapped-locked">
           <p className="text-body-sm font-semibold">{WRAPPED_COPY.tradeLocked}</p>
-          <ButtonLink href="/premium" variant="primary" fullWidth aria-label="Unlock your best trade with Pro">{WRAPPED_COPY.unlock}</ButtonLink>
+          <ButtonLink href="/premium" fullWidth aria-label="Unlock your best trade with Pro">{WRAPPED_COPY.unlock}</ButtonLink>
         </Surface>
       ) : null}
       {body.pickup ? (
-        <Surface padding="md" className="wrapped-rise" style={rise(1)}>
+        <Surface open padding="md" className="wrapped-rise" style={rise(1)}>
           <div className="wrapped-pickup">
             <span className="wrapped-ringed" data-tone="good"><Face player={body.pickup.player} size={56} /></span>
             <div className="min-w-0 flex-1">
@@ -258,7 +252,7 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
 function BenchSlide({ body }: { body: Body<"bench"> }) {
   return (
     <div className="wrapped-slide" data-testid="wrapped-bench">
-      <Surface padding="lg" variant="primary" className="wrapped-rise">
+      <Surface open padding="lg" className="wrapped-rise">
         <p className="flex items-baseline justify-center gap-2">
           <Counted value={body.left} className="wrapped-big wrapped-tone-good" />
           <span className="text-body" style={{ color: "var(--color-text-secondary)" }}>pts</span>
@@ -269,7 +263,7 @@ function BenchSlide({ body }: { body: Body<"bench"> }) {
       </Surface>
       <Tiles tiles={body.tiles} />
       {body.miss ? (
-        <Surface padding="md" className="wrapped-rise" style={rise(4)}>
+        <Surface open padding="md" className="wrapped-rise" style={rise(4)}>
           <div className="wrapped-pickup">
             <span className="wrapped-ringed"><Face player={body.miss.player} size={56} /></span>
             <div className="min-w-0 flex-1">
@@ -287,7 +281,7 @@ function BenchSlide({ body }: { body: Body<"bench"> }) {
 function PlayoffsSlide({ body }: { body: Body<"playoffs"> }) {
   return (
     <div className="wrapped-slide" data-testid="wrapped-playoffs">
-      <Surface padding="md" variant="primary" className="wrapped-rise">
+      <Surface open padding="md" className="wrapped-rise">
         <div className="wrapped-path">
           {body.steps.map((st, i) => (
             <div key={`${st.label}-${i}`} className="wrapped-step">
@@ -299,7 +293,7 @@ function PlayoffsSlide({ body }: { body: Body<"playoffs"> }) {
         <p className="flex justify-center" style={{ marginTop: "var(--space-md)" }}><span className="wrapped-chip">{body.outcome}</span></p>
       </Surface>
       {body.rounds.map((r, i) => (
-        <Surface key={r.title} padding="md" className="wrapped-rise" style={rise(i + 1)}>
+        <Surface open key={r.title} padding="md" className="wrapped-rise" style={rise(i + 1)}>
           <span className="wrapped-eyebrow">{r.title}</span>
           {r.result === "bye" ? (
             <p className="text-body font-bold">{WRAPPED_COPY.playoffsBye}</p>
@@ -331,7 +325,7 @@ function BestMoveSlide({ body }: { body: Body<"bestmove"> }) {
   const m = body.move;
   return (
     <div className="wrapped-slide" data-testid="wrapped-bestmove">
-      <Surface padding="md" variant="primary" className="wrapped-rise" style={rise(0)}>
+      <Surface open padding="md" className="wrapped-rise" style={rise(0)}>
         <div className="flex items-center justify-between gap-2">
           <span className="wrapped-eyebrow wrapped-tone-good">{m.label}</span>
           {m.grade ? <span className="wrapped-chip" data-tone="good">{m.grade}</span> : null}
@@ -366,7 +360,7 @@ function BestMoveSlide({ body }: { body: Body<"bestmove"> }) {
         </div>
       </Surface>
       {body.runnerUp ? (
-        <Surface padding="md" className="wrapped-rise" style={rise(1)}>
+        <Surface open padding="md" className="wrapped-rise" style={rise(1)}>
           <div className="wrapped-pickup">
             {body.runnerUp.player ? <Face player={body.runnerUp.player} size={40} /> : null}
             <div className="min-w-0 flex-1">
@@ -407,11 +401,11 @@ function LuckSlide({ body }: { body: Body<"luck"> }) {
         </div>
       </div>
       <div className="wrapped-split">
-        <Surface padding="md" className="wrapped-split-cell wrapped-rise" style={rise(1)}>
+        <Surface open padding="md" className="wrapped-split-cell wrapped-rise" style={rise(1)}>
           <span className="wrapped-eyebrow">{WRAPPED_COPY.luckActual}</span>
           <span className="wrapped-split-value">{body.actualText}</span>
         </Surface>
-        <Surface padding="md" className="wrapped-split-cell wrapped-rise" style={rise(2)}>
+        <Surface open padding="md" className="wrapped-split-cell wrapped-rise" style={rise(2)}>
           <span className="wrapped-eyebrow">{WRAPPED_COPY.luckExpected}</span>
           <span className="wrapped-split-value" style={{ color: "var(--color-accent)" }}>{body.expectedText}</span>
         </Surface>
@@ -467,7 +461,7 @@ function GradeSlide({ body }: { body: Body<"grade"> }) {
       {body.subs.length ? (
         <div className="wrapped-subs">
           {body.subs.map((s, i) => (
-            <Surface key={s.label} padding="sm" className="wrapped-sub wrapped-rise" style={rise(i + 1)}>
+            <Surface open key={s.label} padding="sm" className="wrapped-sub wrapped-rise" style={rise(i + 1)}>
               <Ring fraction={s.fraction} letter={s.letter} />
               <span className="wrapped-tile-label">{s.label}</span>
             </Surface>
@@ -475,7 +469,7 @@ function GradeSlide({ body }: { body: Body<"grade"> }) {
         </div>
       ) : null}
       {body.lines.length ? (
-        <Surface padding="md" className="wrapped-rise" style={rise(5)}>
+        <Surface open padding="md" className="wrapped-rise" style={rise(5)}>
           <ul className="flex flex-col gap-1 text-body-sm">
             {body.lines.map((l) => <li key={l}>{l}</li>)}
           </ul>
@@ -488,7 +482,7 @@ function GradeSlide({ body }: { body: Body<"grade"> }) {
 function PosterSlide({ poster }: { poster: WrappedPoster }) {
   return (
     <div className="wrapped-slide" data-testid="wrapped-share">
-      <Surface padding="lg" variant="primary" className="wrapped-poster wrapped-rise">
+      <Surface open padding="lg" className="wrapped-poster wrapped-rise">
         <div className="flex items-baseline justify-between gap-2">
           <span className="wrapped-eyebrow" style={{ color: "var(--color-accent)" }}>{poster.eyebrow}</span>
           <span className="wrapped-eyebrow">FantasyDesk</span>
@@ -546,7 +540,7 @@ function SeasonShareButton({ poster, itemId }: { poster: WrappedPoster; itemId: 
   });
   return (
     <div className="flex flex-col gap-1">
-      <Button variant="primary" fullWidth onClick={share.onClick} disabled={share.busy}>{share.label(WRAPPED_COPY.shareSeason)}</Button>
+      <Button fullWidth onClick={share.onClick} disabled={share.busy}>{share.label(WRAPPED_COPY.shareSeason)}</Button>
       {share.status ? <span role="status" className="text-center text-caption" style={{ color: "var(--color-text-muted)" }}>{share.status}</span> : null}
     </div>
   );

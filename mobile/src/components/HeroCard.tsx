@@ -77,7 +77,7 @@ export default function HeroCard({
           {stats.map((stat) => (
             <View key={stat.label} style={styles.stat}>
               <AppText style={[styles.statValue, stat.money && styles.statMoney]}>{stat.value}</AppText>
-              <AppText style={styles.statLabel}>{stat.label}</AppText>
+              {stat.label ? <AppText style={styles.statLabel}>{stat.label}</AppText> : null}
             </View>
           ))}
         </View>

@@ -320,8 +320,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         type="button"
         aria-pressed={inQueue}
         aria-label={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
-        className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
-        style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
+        className="relative inline-flex items-center gap-1 px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
+        style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: "transparent" }}
         onClick={() => {
           setPlayers((prev) => ({ ...prev, [player.id]: player }));
           dispatchQueue({ type: inQueue ? "remove" : "add", id: player.id });
@@ -461,7 +461,6 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       title={draft.status === "complete" ? "Draft" : "Draft clock"}
       testId="draft-clock-module"
       tone="accent"
-      glow={onClock}
       persist={false}
       parts={simDraftSummaryParts(draft, game.settings.teams, need, { picking: Boolean(optimistic) })}
       preview={

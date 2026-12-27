@@ -49,7 +49,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Who is shopping</span>
           <ul className="grid grid-cols-3 gap-2">
             {shoppers.map((s) => (
-              <li key={s.teamId} className="glass-surface flex flex-col items-center gap-1 p-3 text-center">
+              <li key={s.teamId} className="open-section flex flex-col items-center gap-1 p-3 text-center">
                 <SimTeamLink teamId={s.teamId} name={s.name} size="card" hideName />
                 <span className="break-words text-xs font-extrabold leading-tight">{s.name}</span>
                 <button type="button" className="tap-link" style={{ minHeight: "var(--touch-target-min)" }} onClick={() => onOffer(s.teamId)}>
@@ -62,7 +62,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
         </section>
       ) : null}
       {fits.length > 0 ? (
-        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Best fits">
+        <section className="open-section flex flex-col gap-2" aria-label="Best fits">
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-accent)" }}>Make an offer {"·"} best fits</span>
           <ul className="flex flex-col gap-2">
             {fits.map((f) => (

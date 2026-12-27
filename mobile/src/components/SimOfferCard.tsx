@@ -54,7 +54,7 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(' · ') : null;
   return (
-    <GlassCard testID="sim-offer-card" style={{ borderLeftWidth: 3, borderLeftColor: colors.accent }}>
+    <GlassCard open testID="sim-offer-card">
       <View style={styles.head}>
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <View style={styles.grow}>

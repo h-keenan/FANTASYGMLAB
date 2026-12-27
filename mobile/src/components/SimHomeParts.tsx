@@ -12,10 +12,9 @@ import { SimAchievementBadge, useAchievementColor } from './SimAchievements';
 import { SimRaceBlock } from './SimArcParts';
 import { SimPlayerChip, SimProgressBar, SimSheet, SimTeamLink, simToneColor } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
-import ToneBadge, { withAlpha } from './ToneBadge';
+import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { bandSimNoRedTone, percentBand } from '../lib/verdictTone';
-import { simCrestSpec } from '../lib/simCrest';
 import { simHeadshotId, type SimArc, type SimGamePlayer, type SimTransactionPlayer } from '../lib/simGame';
 import { simFeedOpenLabel, simFeedRowView, simFeedTarget, type SimArcModel, type SimChip, type SimFeedItem, type SimHeroModel, type SimMilestoneModel, type SimThisWeekModel } from '../lib/simHomeView';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
@@ -61,7 +60,6 @@ function useStyles() {
 /** The team-identity hero: crest, name, season and week, record, streak (Delta), rank and the playoff chip. */
 export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: () => void }) {
   const { colors, styles } = useStyles();
-  const tint = simCrestSpec(model.name).primary;
   const body = (
     <View style={styles.heroRow}>
       <SimTeamLogo name={model.name} size="sheet" label />
@@ -83,7 +81,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
     </View>
   );
   return (
-    <GlassCard primary style={{ backgroundColor: withAlpha(tint, 0.2) }} testID="sim-identity-hero">
+    <GlassCard open primary testID="sim-identity-hero">
       {onOpen ? (
         <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`${model.name}. Open team page`}>{body}</Pressable>
       ) : (
@@ -98,7 +96,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
   const { colors, styles } = useStyles();
   if (model.bye || !model.opponentName) {
     return (
-      <GlassCard testID="sim-this-week">
+      <GlassCard open testID="sim-this-week">
         <AppText style={[styles.eyebrow, { color: colors.warning }]}>{`Week ${model.week} · Bye`}</AppText>
         <AppText style={styles.small}>You do not play this week. Use it to work the wire and your trades.</AppText>
       </GlassCard>
@@ -108,7 +106,7 @@ export function SimThisWeekCard({ model, youName, onOpenPlayer, onSetLineup, onM
   const band = bandSimNoRedTone(percentBand(pct));
   const tone = band;
   return (
-    <GlassCard testID="sim-this-week">
+    <GlassCard open testID="sim-this-week">
       <View style={styles.gap}>
         <View style={styles.between}>
           <View style={styles.dotRow}>
@@ -232,7 +230,7 @@ export function SimFeedPreview({ items, names, onOpenPlayer, onOpenTeam, onFull 
   const { colors, styles } = useStyles();
   if (items.length === 0) return null;
   return (
-    <GlassCard testID="sim-home-feed">
+    <GlassCard open testID="sim-home-feed">
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Around the league</AppText>
         <Button label="Full feed" variant="ghost" onPress={onFull} testID="sim-home-feed-full" />
@@ -247,7 +245,7 @@ export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: S
   const { colors, styles } = useStyles();
   if (model.rank == null && !model.line) return null;
   return (
-    <GlassCard testID="sim-season-arc">
+    <GlassCard open testID="sim-season-arc">
       <View style={styles.between}>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Season arc</AppText>
         {model.chip ? <SimChipPill chip={model.chip} /> : null}
@@ -270,7 +268,7 @@ export function SimMilestoneCard({ model }: { model: SimMilestoneModel }) {
   const colorOf = useAchievementColor();
   const color = colorOf(model.achievement);
   return (
-    <GlassCard testID="sim-milestone" style={{ borderColor: withAlpha(color, 0.45) }}>
+    <GlassCard open testID="sim-milestone">
       <View style={styles.milestone}>
         <SimAchievementBadge a={model.achievement} size={44} />
         <View style={styles.grow}>

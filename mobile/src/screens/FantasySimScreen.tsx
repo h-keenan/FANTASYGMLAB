@@ -47,7 +47,7 @@ import {
   type SimUnavailableCause,
   type SimUpsell,
 } from '../lib/simPresentation';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { TERMS } from '../lib/terms';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { FOOTER_SCROLL } from '../lib/footerScroll';
@@ -142,7 +142,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
   );
 
   const gameCard = (
-    <AccentCard accent={colors.premium}>
+    <AccentCard accent={colors.borderStrong}>
       <SectionHeading title={SIM_GAME_CARD.title} caption={SIM_GAME_CARD.body} />
       <Button label={SIM_GAME_CARD.action} variant="secondary" onPress={() => navigation.navigate('GmGame')} />
     </AccentCard>
@@ -244,19 +244,15 @@ export default function FantasySimScreen({ route, navigation }: Props) {
         <AppText style={styles.help}>{SIM_DISCLAIMER}</AppText>
       </View>
 
-      <AccentCard accent={tone} glow>
-        <View style={styles.row}>
-          <View style={[styles.oddsCircle, { borderColor: tone }]} accessibilityLabel={`Playoff odds ${simFormatPercent(forecast.odds.playoffs)}`}>
-            <AppText style={[styles.oddsText, { color: tone }]}>{simFormatPercent(forecast.odds.playoffs)}</AppText>
-          </View>
-          <View style={styles.flex}>
-            <AppText style={styles.help}>{leagueName.toUpperCase()}</AppText>
-            <AppText style={styles.title}>{forecast.team.name}</AppText>
-            <AppText style={styles.help}>Now {simFormatCurrent(forecast.current)}</AppText>
-          </View>
-        </View>
+      <View style={styles.hero}>
+        <AppText style={styles.help}>{leagueName}</AppText>
+        <AppText style={styles.title}>{forecast.team.name}</AppText>
+        <AppText style={styles.help}>Now {simFormatCurrent(forecast.current)}</AppText>
+        <AppText style={[styles.oddsText, { color: tone }]} accessibilityLabel={`Playoff odds ${simFormatPercent(forecast.odds.playoffs)}`}>
+          {simFormatPercent(forecast.odds.playoffs)}
+        </AppText>
         <AppText style={styles.label}>{simHeadline(forecast)}</AppText>
-      </AccentCard>
+      </View>
 
       <View style={styles.grid}>
         {tiles.map(([label, value, sub]) => (
@@ -322,9 +318,9 @@ function createStyles(colors: ThemeColors) {
     label: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     help: { fontSize: FS.label, lineHeight: 19, color: colors.textSecondary },
     title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
-    oddsCircle: { width: 88, height: 88, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-    oddsText: { fontSize: FS.headline, fontWeight: '800' },
+    hero: { gap: spacing.xs },
+    oddsText: { fontSize: FS.display, fontWeight: '800' },
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    tile: { flexBasis: '48%', flexGrow: 1, gap: spacing.xs, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface },
+    tile: { flexBasis: '48%', flexGrow: 1, gap: spacing.xs, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   });
 }

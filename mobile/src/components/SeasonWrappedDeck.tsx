@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, type ReactNode } from 'rea
 import { Animated, Easing, Share, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Stop, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
 import { useReducedMotion } from 'react-native-reanimated';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
@@ -98,7 +98,7 @@ function Tiles({ tiles, colors, styles }: { tiles: WrappedTile[]; colors: ThemeC
     <View style={styles.tiles}>
       {tiles.map((t, i) => (
         <Rise key={t.label} i={i + 1} style={{ flex: 1 }}>
-          <GlassCard padding="none" style={styles.tile}>
+          <GlassCard open padding="none" style={styles.tile}>
             <AppText style={[styles.tileValue, { color: toneColor(colors, t.tone) }]}>{t.value}</AppText>
             <AppText style={styles.tileLabel}>{t.label}</AppText>
           </GlassCard>
@@ -110,7 +110,7 @@ function Tiles({ tiles, colors, styles }: { tiles: WrappedTile[]; colors: ThemeC
 
 function Monogram({ text, size, colors }: { text: string; size: number; colors: ThemeColors }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    <View style={{ width: size, height: size, borderRadius: radii.pill, backgroundColor: colors.accentMuted, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <AppText style={{ color: colors.accent, fontSize: size > 60 ? FS.title : FS.label, fontWeight: '700' }}>{text}</AppText>
     </View>
   );
@@ -126,14 +126,8 @@ function IntroSlide({ body, colors, styles }: { body: Body<'intro'>; colors: The
     <View style={styles.slide} testID="wrapped-intro">
       <View style={{ width: size, height: size, alignSelf: 'center' }}>
         <Svg width={size} height={size} viewBox="0 0 240 240">
-          <Defs>
-            <LinearGradient id="ringGrad" x1="0" y1="1" x2="1" y2="0">
-              <Stop offset="0" stopColor={colors.accent} />
-              <Stop offset="1" stopColor={colors.accent} stopOpacity={0.7} />
-            </LinearGradient>
-          </Defs>
           <Circle cx="120" cy="120" r={r} stroke={colors.backgroundElevated} strokeWidth={14} fill="none" />
-          <Circle cx="120" cy="120" r={r} stroke="url(#ringGrad)" strokeWidth={14} fill="none" strokeLinecap="round" strokeDasharray={[visible, circ]} transform="rotate(-90 120 120)" />
+          <Circle cx="120" cy="120" r={r} stroke={colors.accent} strokeWidth={14} fill="none" strokeLinecap="round" strokeDasharray={[visible, circ]} transform="rotate(-90 120 120)" />
         </Svg>
         <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', gap: spacing.sm }]}>
           <Monogram text={body.initials} size={44} colors={colors} />
@@ -202,14 +196,14 @@ function WeeksSlide({ body, colors, styles }: { body: Body<'weeks'>; colors: The
       ) : null}
       <View style={styles.split}>
         <Rise i={1} style={{ flex: 1 }}>
-          <GlassCard padding="none" style={styles.splitCell}>
+          <GlassCard open padding="none" style={styles.splitCell}>
             <AppText style={[styles.eyebrow, { color: colors.success }]}>{WRAPPED_COPY.best}</AppText>
             <Counted value={body.best.value} style={[styles.splitValue, { color: colors.success }]} />
             <AppText style={styles.splitNote}>{body.best.note}</AppText>
           </GlassCard>
         </Rise>
         <Rise i={2} style={{ flex: 1 }}>
-          <GlassCard padding="none" style={styles.splitCell}>
+          <GlassCard open padding="none" style={styles.splitCell}>
             <AppText style={styles.eyebrow}>{WRAPPED_COPY.worst}</AppText>
             <Counted value={body.worst.value} style={styles.splitValue} />
             <AppText style={styles.splitNote}>{body.worst.note}</AppText>
@@ -251,7 +245,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
     <View style={styles.slide} testID="wrapped-moves">
       {body.trade ? (
         <Rise i={0}>
-          <GlassCard padding="md" variant="primary" style={{ gap: spacing.sm }}>
+          <GlassCard open padding="md" variant="primary" style={{ gap: spacing.sm }}>
             <View style={styles.rowBetween}>
               <AppText style={[styles.eyebrow, { color: colors.success }]}>{`${WRAPPED_COPY.movesTrade} · Wk ${body.trade.week}`}</AppText>
               <View style={[styles.chip, { borderColor: colors.success }]}>
@@ -289,7 +283,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
         </Rise>
       ) : body.tradeLocked ? (
         <Rise i={0}>
-          <GlassCard padding="md" style={{ gap: spacing.sm }}>
+          <GlassCard open padding="md" style={{ gap: spacing.sm }}>
             <AppText style={styles.name}>{WRAPPED_COPY.tradeLocked}</AppText>
             <Button label={WRAPPED_COPY.unlock} variant="primary" onPress={() => navigation.navigate('Paywall')} />
           </GlassCard>
@@ -297,7 +291,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
       ) : null}
       {body.pickup ? (
         <Rise i={1}>
-          <GlassCard padding="md">
+          <GlassCard open padding="md">
             <View style={styles.pickup}>
               <View style={[styles.ringed, { borderColor: colors.success }]}><Face player={body.pickup.player} size={56} /></View>
               <View style={{ flex: 1 }}>
@@ -319,7 +313,7 @@ function BenchSlide({ body, colors, styles }: { body: Body<'bench'>; colors: The
   return (
     <View style={styles.slide} testID="wrapped-bench">
       <Rise i={0}>
-        <GlassCard padding="lg" variant="primary" style={{ gap: spacing.md }}>
+        <GlassCard open padding="lg" variant="primary" style={{ gap: spacing.md }}>
           <View style={styles.lineRow}>
             <Counted value={body.left} style={[styles.big, { color: colors.success }]} />
             <AppText style={styles.lineText}>pts</AppText>
@@ -332,7 +326,7 @@ function BenchSlide({ body, colors, styles }: { body: Body<'bench'>; colors: The
       <Tiles tiles={body.tiles} colors={colors} styles={styles} />
       {body.miss ? (
         <Rise i={4}>
-          <GlassCard padding="md">
+          <GlassCard open padding="md">
             <View style={styles.pickup}>
               <View style={[styles.ringed, { borderColor: colors.borderStrong }]}><Face player={body.miss.player} size={56} /></View>
               <View style={{ flex: 1 }}>
@@ -352,7 +346,7 @@ function PlayoffsSlide({ body, colors, styles }: { body: Body<'playoffs'>; color
   return (
     <View style={styles.slide} testID="wrapped-playoffs">
       <Rise i={0}>
-        <GlassCard padding="md" variant="primary" style={{ gap: spacing.md }}>
+        <GlassCard open padding="md" variant="primary" style={{ gap: spacing.md }}>
           <View style={styles.path}>
             {body.steps.map((st, i) => (
               <View key={`${st.label}-${i}`} style={styles.step}>
@@ -368,7 +362,7 @@ function PlayoffsSlide({ body, colors, styles }: { body: Body<'playoffs'>; color
       </Rise>
       {body.rounds.map((r, i) => (
         <Rise key={r.title} i={i + 1}>
-          <GlassCard padding="md" style={{ gap: spacing.xs }}>
+          <GlassCard open padding="md" style={{ gap: spacing.xs }}>
             <AppText style={styles.eyebrow}>{r.title}</AppText>
             {r.result === 'bye' ? (
               <AppText style={styles.name}>{WRAPPED_COPY.playoffsBye}</AppText>
@@ -403,7 +397,7 @@ function BestMoveSlide({ body, colors, styles }: { body: Body<'bestmove'>; color
   return (
     <View style={styles.slide} testID="wrapped-bestmove">
       <Rise i={0}>
-        <GlassCard padding="md" variant="primary" style={{ gap: spacing.sm }}>
+        <GlassCard open padding="md" variant="primary" style={{ gap: spacing.sm }}>
           <View style={styles.rowBetween}>
             <AppText style={[styles.eyebrow, { color: colors.success }]}>{m.label}</AppText>
             {m.grade ? (
@@ -440,7 +434,7 @@ function BestMoveSlide({ body, colors, styles }: { body: Body<'bestmove'>; color
       </Rise>
       {body.runnerUp ? (
         <Rise i={1}>
-          <GlassCard padding="md">
+          <GlassCard open padding="md">
             <View style={styles.pickup}>
               {body.runnerUp.player ? <Face player={body.runnerUp.player} size={40} /> : null}
               <View style={{ flex: 1 }}>
@@ -482,13 +476,13 @@ function LuckSlide({ body, colors, styles }: { body: Body<'luck'>; colors: Theme
       </View>
       <View style={styles.split}>
         <Rise i={1} style={{ flex: 1 }}>
-          <GlassCard padding="none" style={styles.splitCell}>
+          <GlassCard open padding="none" style={styles.splitCell}>
             <AppText style={styles.eyebrow}>{WRAPPED_COPY.luckActual}</AppText>
             <AppText style={styles.splitValue}>{body.actualText}</AppText>
           </GlassCard>
         </Rise>
         <Rise i={2} style={{ flex: 1 }}>
-          <GlassCard padding="none" style={styles.splitCell}>
+          <GlassCard open padding="none" style={styles.splitCell}>
             <AppText style={styles.eyebrow}>{WRAPPED_COPY.luckExpected}</AppText>
             <AppText style={[styles.splitValue, { color: colors.accent }]}>{body.expectedText}</AppText>
           </GlassCard>
@@ -554,7 +548,7 @@ function GradeSlide({ body, colors, styles }: { body: Body<'grade'>; colors: The
         <View style={styles.tiles}>
           {body.subs.map((s, i) => (
             <Rise key={s.label} i={i + 1} style={{ flex: 1 }}>
-              <GlassCard padding="none" style={[styles.tile, { gap: spacing.xs }]}>
+              <GlassCard open padding="none" style={[styles.tile, { gap: spacing.xs }]}>
                 <SubRing fraction={s.fraction} letter={s.letter} colors={colors} />
                 <AppText style={styles.tileLabel}>{s.label}</AppText>
               </GlassCard>
@@ -564,7 +558,7 @@ function GradeSlide({ body, colors, styles }: { body: Body<'grade'>; colors: The
       ) : null}
       {body.lines.length ? (
         <Rise i={5}>
-          <GlassCard padding="md" style={{ gap: spacing.xs }}>
+          <GlassCard open padding="md" style={{ gap: spacing.xs }}>
             {body.lines.map((l) => <AppText key={l} style={styles.lineText}>{l}</AppText>)}
           </GlassCard>
         </Rise>
@@ -577,7 +571,7 @@ function PosterSlide({ poster, colors, styles }: { poster: WrappedPoster; colors
   return (
     <View style={styles.slide} testID="wrapped-share">
       <Rise>
-        <GlassCard padding="lg" variant="primary" style={{ gap: spacing.sm }}>
+        <GlassCard open padding="lg" variant="primary" style={{ gap: spacing.sm }}>
           <View style={styles.rowBetween}>
             <AppText style={[styles.eyebrow, { color: colors.accent }]}>{poster.eyebrow}</AppText>
             <AppText style={styles.eyebrow}>FantasyDesk</AppText>
@@ -710,10 +704,10 @@ function createStyles(colors: ThemeColors) {
     lineRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: spacing.sm, flexWrap: 'wrap' },
     rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     big: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.textPrimary },
-    chip: { alignSelf: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface },
+    chip: { alignSelf: 'center', paddingHorizontal: spacing.md, paddingVertical: spacing.xs, },
     chipText: { fontSize: FS.label, fontWeight: '700', color: colors.textPrimary },
     ringRecord: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700', color: colors.textPrimary },
-    photoRing: { alignSelf: 'center', padding: spacing.sm, borderRadius: radii.pill, borderWidth: 3 },
+    photoRing: { alignSelf: 'center', padding: spacing.sm },
     split: { flexDirection: 'row', gap: spacing.sm },
     splitCell: { padding: spacing.md, gap: spacing.xs },
     splitValue: { fontSize: FS.display, lineHeight: 40, fontWeight: '700', color: colors.textPrimary },
@@ -728,16 +722,16 @@ function createStyles(colors: ThemeColors) {
     swapSide: { flex: 1, alignItems: 'center', gap: spacing.xs },
     swapPlayer: { alignItems: 'center', gap: spacing.xs },
     swapMid: { width: 44, height: 44, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', alignSelf: 'center' },
-    ringed: { padding: spacing.xs, borderRadius: radii.pill, borderWidth: 3 },
+    ringed: { padding: spacing.xs },
     pickup: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     meter: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, overflow: 'hidden' },
     meterFill: { height: '100%', borderRadius: radii.pill },
     path: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.xs },
     step: { flex: 1, alignItems: 'center', gap: spacing.xs },
-    stepMark: { width: 44, height: 44, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface },
+    stepMark: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     gaugeNum: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700' },
     gaugeUnit: { fontSize: FS.label, color: colors.textSecondary },
-    medal: { alignSelf: 'center', width: 176, height: 176, borderRadius: radii.pill, borderWidth: 5, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+    medal: { alignSelf: 'center', width: 176, height: 176, alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
     medalLetter: { fontSize: FS.hero, lineHeight: 48, fontWeight: '700' },
   });
 }

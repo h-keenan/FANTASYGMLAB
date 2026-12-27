@@ -111,7 +111,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
         <AppText style={styles.pageTitle} accessibilityRole="header">Public leagues</AppText>
         <Button label="Create" size="sm" onPress={onCreate} />
       </View>
-      <Surface>
+      <Surface open>
         <View style={styles.stack}>
           <AppText style={styles.label}>Join with a code</AppText>
           <Input value={code} maxLength={12} autoCapitalize="characters" autoCorrect={false} placeholder="K7QX2M" accessibilityLabel="League code" onChangeText={(t) => setCode(lobbyNormalizeCode(t))} />
@@ -126,7 +126,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
       ) : lobbies.length === 0 ? (
         <EmptyState icon="people-outline" title={empty.title} subtitle={empty.subtitle} actionLabel="Create a league" onPressAction={onCreate} />
       ) : (
-        <Surface padding="none">
+        <Surface open padding="none">
           {lobbies.map((lobby) => (
             <ListRow
               key={lobby.code}
@@ -209,7 +209,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
         <SegmentedControl options={weekOptions.map((w) => ({ key: w.key, label: w.label }))} active={String(weekHours)} onChange={(key) => setHours(Number(key))} />
         {week ? <AppText style={styles.body}>{lobbyWeekNote(week.hours, week.days)}</AppText> : null}
       </View>
-      <Surface>
+      <Surface open>
         <View style={styles.stack}>
           <View style={styles.tight}>
             <AppText style={styles.label}>League name</AppText>
@@ -226,7 +226,7 @@ export function SimLobbyCreateView({ onCreated }: { onCreated: (code: string) =>
           </View>
         </View>
       </Surface>
-      <Surface>
+      <Surface open>
         <View style={styles.titleRow}>
           <AppText style={styles.cardTitle}>Creating a league needs Pro</AppText>
           <Tag label="Pro" tone="caution" />
@@ -326,7 +326,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
           <Tag label={lobbyWeekChip(lobby.week_hours)} tone="accent" />
         </View>
       </View>
-      <Surface variant="primary">
+      <Surface open variant="primary">
         <View style={styles.center}>
           <AppText style={styles.eyebrow}>Invite code</AppText>
           <AppText style={styles.code} selectable testID="lobby-code">{lobby.code}</AppText>
@@ -334,7 +334,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
           <Button label="Share link" onPress={() => void share()} />
         </View>
       </Surface>
-      <Surface>
+      <Surface open>
         <View style={styles.titleRow}>
           <AppText style={styles.cardTitle}>Seats filled</AppText>
           <AppText style={styles.cardTitle}>{lobbySeatsFilled(lobby)}</AppText>
@@ -343,7 +343,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
         {lobby.is_member ? <AppText style={styles.body} testID="lobby-status-note">{lobbyStatusNote(lobby)}</AppText> : null}
       </Surface>
       <SectionHeading title="Who is in" />
-      <Surface padding="none">
+      <Surface open padding="none">
         {shown.map((m) => (
           <ListRow
             key={`${m.team_name}-${m.is_host}-${m.is_you}`}
@@ -360,7 +360,7 @@ export function SimLobbyDetailView({ code, onGone, onOpenHub, onOpenDraft }: { c
       ) : null}
       {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
       {!lobby.is_member ? (
-        <Surface>
+        <Surface open>
           <View style={styles.stack}>
             <View style={styles.tight}>
               <AppText style={styles.label}>Your team name</AppText>

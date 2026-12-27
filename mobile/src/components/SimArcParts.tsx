@@ -253,23 +253,23 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
   const { colors, common, styles } = useStyles();
   return (
     <View style={{ gap: spacing.md }} testID="sim-arc-screen">
-      <GlassCard>
+      <GlassCard open>
         <View style={common.rowBetween}>
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>The race</AppText>
           <AppText style={common.muted}>Rank after each week</AppText>
         </View>
         <SimRaceBlock arc={arc} height={190} />
       </GlassCard>
-      <GlassCard>
+      <GlassCard open>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Playoff picture</AppText>
         <SimPictureList arc={arc} />
       </GlassCard>
-      <GlassCard>
+      <GlassCard open>
         <AppText style={[styles.eyebrow, { color: colors.accent }]}>Your path</AppText>
         <SimFormRow arc={arc} />
         <SimPathBlock arc={arc} />
       </GlassCard>
-      <GlassCard>
+      <GlassCard open>
         <View style={common.rowBetween}>
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>Awards</AppText>
           <AppText style={common.muted}>{simSinceLine(arc.awards_since, 'Recorded')}</AppText>
@@ -285,7 +285,7 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
           ))
         )}
       </GlassCard>
-      <GlassCard>
+      <GlassCard open>
         <SimRivalryCard arc={arc} youName={youName} />
         {arc.rivals.map((r) => (
           <View key={r.team_id} style={common.rowBetween}>
@@ -302,7 +302,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
-    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
+    pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 10, paddingVertical: 4 },
     pillText: { fontSize: FS.label, fontWeight: '800' },
     pictureRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: 6, paddingHorizontal: 4, borderRadius: radii.md },
     rank: { width: 20, fontSize: FS.body, fontWeight: '800' },

@@ -31,7 +31,7 @@ export function SimRosterStrip({ roster, slots, rosterLimit, bench, onOpen }: { 
         <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Your roster</span>
         <span className="flex flex-1 flex-wrap items-center gap-1" data-testid="roster-strip-needs" aria-label={`Needs: ${needs.join(", ")}`}>
           {needs.slice(0, 3).map((pos) => (
-            <span key={pos} className="px-1.5 text-caption font-extrabold" style={{ color: "var(--color-warning)", borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-warning) 45%, transparent)" }}>
+            <span key={pos} className="px-1.5 text-caption font-extrabold" style={{ color: "var(--color-warning)" }}>
               {pos}
             </span>
           ))}

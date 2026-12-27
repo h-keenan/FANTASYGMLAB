@@ -5,7 +5,6 @@ import AppText from '../components/AppText';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AccentCard from '../components/AccentCard';
-import { Surface } from '../components/kit';
 import CompactPlayerModule from '../components/CompactPlayerModule';
 import EmptyState from '../components/EmptyState';
 import { EventTypePill } from '../components/EventTypeGlyph';
@@ -378,7 +377,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                   </AccentCard>
                 ) : null}
                 {rest.length > 0 ? (
-                  <Surface padding="none" style={styles.groupCard}>
+                  <View style={styles.groupCard}>
                     {rest.map((item, itemIndex) => (
                       <NewsRow
                         key={item.link ?? `${item.title ?? 'item'}-${item.published_ts ?? 0}-${itemIndex}`}
@@ -386,7 +385,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                         showDivider={itemIndex < rest.length - 1}
                       />
                     ))}
-                  </Surface>
+                  </View>
                 ) : null}
               </View>
               </RowEnter>
@@ -532,7 +531,7 @@ function createStyles(colors: ThemeColors) {
     group: { marginBottom: spacing.md },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     heroGap: { marginBottom: spacing.sm },
-    groupCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+    groupCard: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     error: {
       color: colors.danger,
       paddingHorizontal: spacing.lg,

@@ -9,14 +9,13 @@ import { FS } from '../theme';
 /**
  * THE shared delta (colour with meaning): a green triangle-up or an amber triangle-down plus a signed number, so a change reads three
  * ways (arrow, sign, colour). Down is amber, never red; flat is a slate dash. Renders nothing when `value` is missing or not finite: a
- * delta is never fabricated. `pill` draws a tinted capsule. Web twin: components/ui/Delta.tsx.
+ * delta is never fabricated. `pill` is accepted and ignored: a delta is plain coloured text. Web twin: components/ui/Delta.tsx.
  */
 export default function Delta({
   value,
   decimals = 0,
   suffix = '',
   label,
-  pill = false,
   epsilon = 0,
   hideFlat = false,
   size = FS.bodySm,
@@ -46,7 +45,7 @@ export default function Delta({
       testID={testID}
       accessible
       accessibilityLabel={spoken}
-      style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }, pill ? { backgroundColor: `${color}26`, borderColor: `${color}61`, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 1 } : null]}
+      style={[{ flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0 }, null]}
     >
       <AppText style={[{ color, fontSize: size * 0.7, fontWeight: '800' }, style]} accessibilityElementsHidden importantForAccessibility="no">
         {DELTA_ARROW[dir]}

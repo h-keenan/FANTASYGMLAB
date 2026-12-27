@@ -861,7 +861,7 @@ export function GmPlanContent({
               parts={[
                 { key: "a", text: "Playoff odds, record, title odds", strong: true },
                 { key: "b", text: "what swings them" },
-                { key: "c", text: "Pro", tone: "action" },
+                { key: "c", text: "Pro", tone: "accent" },
               ]}
             />
           ) : null}
