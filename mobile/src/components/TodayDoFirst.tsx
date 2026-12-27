@@ -48,6 +48,7 @@ export function TodayDoFirstCard({ decision, onPress, bidLine }: { decision: Dec
       primaryLabel={view.primaryLabel}
       onPrimary={onPress}
       testID="today-do-first"
+      team={view.lead?.team}
     >
       {view.reasonLines.length > 0 ? (
         <View style={styles.reasonStack} testID="today-do-first-reason">

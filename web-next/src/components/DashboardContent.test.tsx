@@ -229,7 +229,8 @@ describe("DashboardContent", () => {
       const card = screen.getByTestId("today-matchup");
       expect(card).toHaveTextContent("Week 10");
       expect(card).toHaveTextContent("Shiesty");
-      expect(screen.getByTestId("today-matchup-score")).toHaveTextContent("109.7vs136.9");
+      expect(screen.getByTestId("today-big-me")).toHaveTextContent("109.7");
+      expect(screen.getByTestId("today-big-opponent")).toHaveTextContent("136.9");
       expect(screen.getByTestId("today-matchup-win")).toHaveTextContent("3% to win");
       expect(screen.getByTestId("today-matchup-chip")).toHaveTextContent("Trailing by 27.2");
       // No red anywhere in the hero: trailing and a 3% long shot are amber.

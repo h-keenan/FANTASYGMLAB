@@ -15,12 +15,13 @@ import { spacing, type ThemeColors, FS } from '../theme';
 export default function TodayPriorityCard({ view, onPress, kicker = TODAY_COPY.topPriority, note }: { view: TodayPriorityView; onPress: () => void; kicker?: string; /** One quiet line under the title ("2 lineup issues"). */ note?: string | null }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const lead = view.players[0];
   return (
-    <HeroCard kicker={kicker} title={view.title} subtitle={note ?? undefined} primaryLabel={TODAY_COPY.setLineup} onPrimary={onPress} testID="today-priority">
+    <HeroCard kicker={kicker} title={view.title} subtitle={note ?? undefined} primaryLabel={TODAY_COPY.setLineup} onPrimary={onPress} testID="today-priority" team={view.players[0]?.team} leading={lead ? <View testID="today-priority-player"><PlayerAvatarSlot player={{ id: lead.id, name: lead.name, position: lead.position, team: lead.team, tier: lead.tier }} tier="sheet" /></View> : undefined}>
       <View style={styles.row}>
         <View style={styles.faces}>
-          {view.players.map((player, index) => (
-            <View key={player.id ?? `p-${index}`} style={index > 0 ? styles.overlap : undefined} testID="today-priority-player">
+          {view.players.slice(1).map((player, index) => (
+            <View key={player.id ?? `p-${index}`} testID="today-priority-player">
               <PlayerAvatarSlot player={{ id: player.id, name: player.name, position: player.position, team: player.team, tier: player.tier }} tier="sheet" />
             </View>
           ))}

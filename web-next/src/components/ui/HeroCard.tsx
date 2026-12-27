@@ -2,6 +2,7 @@ import { Button, ButtonLink } from "@/components/Button";
 import type { ReactNode } from "react";
 
 import { Tag } from "@/components/ui/Tag";
+import { teamBlockColor, teamBlockInk } from "@/lib/teamBlockColors";
 import { PRIMITIVE_TEST_IDS, type TagTone } from "@/lib/uiPrimitives";
 
 export interface HeroStat {
@@ -28,6 +29,7 @@ export function HeroCard({
   primaryHref,
   onPrimary,
   testId = PRIMITIVE_TEST_IDS.heroCard,
+  team,
 }: {
   kicker?: string;
   title: string;
@@ -41,18 +43,22 @@ export function HeroCard({
   primaryHref?: string;
   onPrimary?: () => void;
   testId?: string;
+  /** The lead player's NFL team: the header then sits on that team's colour with computed readable text (lib/teamBlockColors). */
+  team?: string | null;
 }) {
+  const block = teamBlockColor(team);
+  const ink = block ? teamBlockInk(block) : null;
   return (
     <section
       data-testid={testId}
-      className="enter-hero glass-surface glass-surface--primary flex flex-col gap-3 p-4"
+      className="enter-hero glass-surface glass-surface--primary flex flex-col gap-3 overflow-hidden p-4"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3" style={block && ink ? { background: block, color: ink, margin: "calc(-1 * var(--space-md, 16px))", marginBottom: 0, padding: "var(--space-md, 16px)" } : undefined} data-testid={block ? "hero-team-block" : undefined}>
         {leading}
         <div className="min-w-0 flex-1">
-          {kicker ? <p className="text-body-sm font-semibold" style={{ color: "var(--color-accent)" }}>{kicker}</p> : null}
-          <h2 className="text-title font-bold" style={{ color: "var(--color-text-primary)" }}>{title}</h2>
-          {subtitle ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{subtitle}</p> : null}
+          {kicker ? <p className="text-body-sm font-semibold" style={{ color: ink ?? "var(--color-accent)" }}>{kicker}</p> : null}
+          <h2 className="text-title font-bold" style={{ color: ink ?? "var(--color-text-primary)" }}>{title}</h2>
+          {subtitle ? <p className="text-body-sm" style={{ color: ink ?? "var(--color-text-secondary)" }}>{subtitle}</p> : null}
         </div>
         {tag ? <Tag label={tag.label} tone={tag.tone} /> : null}
       </div>

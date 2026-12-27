@@ -1715,3 +1715,14 @@ button.ob-row { cursor: pointer; }
 .ob-radio { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 2px solid var(--color-text-muted); box-sizing: border-box; }
 .ob-radio[data-on="true"] { border: 0.4rem solid var(--color-accent-strong); }
 .ob-check { flex: 0 0 auto; color: var(--color-accent); }
+
+/* Today score strip: one horizontal row of the day's games, plain solid chips. */
+.today-strip { display: flex; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.today-strip-game { display: flex; flex: 0 0 auto; min-width: 8.5rem; flex-direction: column; gap: var(--space-xs); scroll-snap-align: start; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-primary); border: 1px solid var(--color-border); }
+.today-strip-team { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+.today-strip-logo { flex: none; width: 20px; height: 20px; object-fit: contain; }
+.today-strip-code { flex: 1 1 auto; }
+.today-strip-score { font-variant-numeric: tabular-nums; }
+.today-strip-status { font-size: var(--text-caption); color: var(--color-text-secondary); }
+.today-strip-status[data-live="true"] { color: var(--color-success); }
+@media (prefers-reduced-motion: no-preference) { .today-strip { scroll-behavior: smooth; } }

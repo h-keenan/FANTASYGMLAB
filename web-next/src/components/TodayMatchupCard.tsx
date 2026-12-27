@@ -14,19 +14,26 @@ import { matchupSwingPlayers, swingInputsFromMatchup } from "@/lib/matchupModule
 import { BENTO_HERO_HEIGHT } from "@/lib/todayBento";
 import type { TeamStatusMatchup } from "@/lib/teamStatus";
 import { todayMatchupRing } from "@/lib/todayView";
+import { todayBigNumbers, type DayBigSide } from "@/lib/todayDay";
 import { Icon } from "@/components/ui/Icon";
 
 // Today never draws a verdict red: a trailing score or a long shot is amber (lib/todayView.ts todayMatchupRing).
 const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", warning: "var(--color-warning)", muted: "var(--color-text-muted)" } as const;
 
 /** One side of the hero: avatar over name (the shared team tap target, so a tap opens the team sheet), then the record. */
-function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
+function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you, big }: { big?: DayBigSide; name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col items-center text-center" style={{ width: "100%" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
       <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor="var(--color-border-strong)" className="max-w-full flex-col gap-0.5 text-center text-sm font-bold no-underline min-[420px]:text-base">
         <span className="block max-w-full text-center [overflow-wrap:break-word] [text-wrap:balance] [hyphens:none]" title={name}>{shown}</span>
       </TeamNameLink>
       <span className="h-4 text-xs leading-4" style={{ color: "var(--color-text-muted)" }}>{record ?? ""}</span>
+      {big?.big != null ? (
+        <span className="mt-2 flex flex-col items-center" data-testid={you ? "today-big-me" : "today-big-opponent"}>
+          <TickNumber value={Number(big.big)} className="tabular-nums font-bold" style={{ fontSize: "var(--text-display)", lineHeight: 1 }} />
+          {big.sub ? <span className="text-caption" style={{ color: "var(--color-text-secondary)" }}>{big.sub}</span> : null}
+        </span>
+      ) : null}
     </span>
   );
 }
@@ -49,6 +56,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const color = TONE[ring.tone];
   const total = ring.mine != null && ring.theirs != null ? Number(ring.mine) + Number(ring.theirs) : 0;
   const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
+  const bigNumbers = todayBigNumbers({ myProjected: line.myProjected, opponentProjected: line.opponentProjected, live: line.live, beforeKickoff: line.beforeKickoff });
   const kicker = [ring.week, line.stateLabel ?? null].filter(Boolean).join(" · ");
   return (
     <Surface className="today-hero flex flex-col gap-2 lg:min-h-[var(--hero-min-height)]" padding="lg" style={{ "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} testId="today-matchup">
@@ -59,7 +67,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
         {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}
       </span>
       <span className="grid w-full items-start gap-1" style={{ gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)" }} data-testid="today-matchup-teams">
-        <HeroTeam name={line.myName} shown="You" avatar={line.myAvatar} record={line.myRecord} rosterId={matchup?.my_team?.roster_id ?? null} ownerName={matchup?.my_team?.owner_name} leagueId={leagueId} leagueName={leagueName} you />
+        <HeroTeam name={line.myName} shown="You" avatar={line.myAvatar} record={line.myRecord} rosterId={matchup?.my_team?.roster_id ?? null} ownerName={matchup?.my_team?.owner_name} leagueId={leagueId} leagueName={leagueName} you big={bigNumbers.me} />
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
@@ -70,19 +78,13 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
           className="flex shrink-0 flex-col items-center gap-2 pt-1 text-center"
           style={{ color: "inherit", minHeight: "var(--touch-target-min)" }}
         >
-          {ring.mine != null ? (
-            <span className="flex items-baseline gap-2 tabular-nums" data-testid="today-matchup-score">
-              <TickNumber value={Number(ring.mine)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
-              <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }}>vs</span>
-              <TickNumber value={Number(ring.theirs)} className="hero-numeral text-2xl font-bold leading-none min-[420px]:text-3xl" />
-            </span>
-          ) : (
-            <span className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">{ring.beforeKickoff ? "Games have not started" : "Score not available yet"}</span>
-          )}
+          <span className="text-sm font-bold" style={{ color: "var(--color-text-muted)" }} data-testid="today-matchup-score">
+            {bigNumbers.me.big == null && bigNumbers.them.big == null ? (ring.beforeKickoff ? "Games have not started" : "Score not available yet") : "vs"}
+          </span>
           {ring.winLabel ? <ToneBadge label={ring.winLabel} display={ring.pct != null ? <><TickNumber value={ring.pct} decimals={0} />{"% to win"}</> : undefined} color={color} testId="today-matchup-win" /> : <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Win chance not modeled</span>}
           <span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span>
         </button>
-        <HeroTeam name={line.opponentName} shown={line.opponentName} avatar={line.opponentAvatar} record={line.opponentRecord} rosterId={matchup?.opponent?.roster_id ?? null} ownerName={matchup?.opponent?.owner_name} leagueId={leagueId} leagueName={leagueName} />
+        <HeroTeam name={line.opponentName} shown={line.opponentName} avatar={line.opponentAvatar} record={line.opponentRecord} rosterId={matchup?.opponent?.roster_id ?? null} ownerName={matchup?.opponent?.owner_name} leagueId={leagueId} leagueName={leagueName} big={bigNumbers.them} />
       </span>
       <span className="block w-full overflow-hidden lg:hidden" style={{ height: 6, borderRadius: "var(--radius-pill)", background: "var(--color-surface-raised)" }} role="img" aria-label={ring.pct != null ? `Win chance ${ring.pct}%` : "Win chance not modeled"} data-testid="today-matchup-bar" data-pct={ring.pct ?? ""}>
         {ring.pct != null ? <span className="block h-full" style={{ width: `${Math.max(2, Math.min(100, ring.pct))}%`, borderRadius: "var(--radius-pill)", background: color }} /> : null}

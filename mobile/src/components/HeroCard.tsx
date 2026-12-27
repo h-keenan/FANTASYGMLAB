@@ -6,6 +6,7 @@ import Button from './Button';
 import Tag from './Tag';
 import { HeroEnter } from './Enter';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { teamBlockColor, teamBlockInk } from '../lib/teamBlockColors';
 import { PRIMITIVE_TEST_IDS, type TagTone } from '../lib/uiPrimitives';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
@@ -34,6 +35,7 @@ export default function HeroCard({
   onPrimary,
   testID = PRIMITIVE_TEST_IDS.heroCard,
   enterScope,
+  team,
 }: {
   kicker?: string;
   title: string;
@@ -48,18 +50,22 @@ export default function HeroCard({
   testID?: string;
   /** Plays the screen entrance once per session for this screen (see Enter.tsx). Defaults to the testID. */
   enterScope?: string;
+  /** The lead player's NFL team: the header then sits on that team's colour with computed readable text (lib/teamBlockColors). */
+  team?: string | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
+  const block = teamBlockColor(team);
+  const ink = block ? teamBlockInk(block) : null;
   return (
     <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
-      <View style={styles.header}>
+      <View style={[styles.header, block ? { backgroundColor: block, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, padding: spacing.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
         {leading}
         <View style={styles.headerText}>
-          {kicker ? <AppText style={styles.kicker}>{kicker}</AppText> : null}
-          <AppText style={styles.title}>{title}</AppText>
-          {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
+          {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
+          <AppText style={[styles.title, ink ? { color: ink } : null]}>{title}</AppText>
+          {subtitle ? <AppText style={[styles.subtitle, ink ? { color: ink } : null]}>{subtitle}</AppText> : null}
         </View>
         {tag ? <Tag label={tag.label} tone={tag.tone} /> : null}
       </View>

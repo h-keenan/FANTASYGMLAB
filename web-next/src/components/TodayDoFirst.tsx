@@ -42,6 +42,7 @@ export function TodayDoFirstCard({ decision, href, bidLine }: { decision: Decisi
       primaryLabel={view.primaryLabel}
       primaryHref={href}
       testId="today-do-first"
+      team={view.lead?.team}
     >
       {view.reasonLines.length > 0 ? (
         <div className="flex flex-col gap-[var(--title-gap)]" data-testid="today-do-first-reason">

@@ -14,6 +14,7 @@ import type { MatchupResponse } from '../lib/api';
 import { matchupSwingPlayers, swingInputsFromMatchup } from '../lib/matchupModules';
 import type { TeamStatusMatchup } from '../lib/teamStatus';
 import { todayMatchupRing } from '../lib/todayView';
+import { todayBigNumbers, type DayBigSide } from '../lib/todayDay';
 import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
@@ -46,14 +47,21 @@ export default function TodayMatchupCard({
   const swing = matchup?.my_team && matchup.opponent ? matchupSwingPlayers(swingInputsFromMatchup(matchup.my_team, matchup.opponent).inputs, matchup.opponent.team_name) : [];
   const tone = { success: colors.success, accent: colors.accent, warning: colors.warning, muted: colors.textTertiary }[ring.tone];
   const chipColor = ring.chip ? (ring.chip.tone === 'warning' ? colors.warning : colors.success) : colors.textTertiary;
+  const bigNumbers = todayBigNumbers({ myProjected: line.myProjected, opponentProjected: line.opponentProjected, live: line.live, beforeKickoff: line.beforeKickoff });
   const kicker = [ring.week, line.stateLabel ?? null].filter(Boolean).join(' · ');
-  const team = (name: string, shown: string, avatar: string | null, record: string | null, side: MatchupResponse['my_team'] | MatchupResponse['opponent'] | undefined, you: boolean) => (
+  const team = (name: string, shown: string, avatar: string | null, record: string | null, side: MatchupResponse['my_team'] | MatchupResponse['opponent'] | undefined, you: boolean, big: DayBigSide) => (
     <View style={styles.team} testID={you ? 'today-matchup-me' : 'today-matchup-opponent'}>
       {/* A team name wraps (never an ellipsis); "You" stands in for your own name. */}
       <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={side?.roster_id ?? null} name={name} avatarId={avatar} ownerName={side?.owner_name} showAvatar avatarSize={52} vertical textStyle={styles.teamName}>
         {you ? <AppText style={styles.teamName}>{shown}</AppText> : undefined}
       </TeamNameLink>
       <AppText style={styles.record}>{record ?? ' '}</AppText>
+      {big.big != null ? (
+        <View style={styles.big} testID={you ? 'today-big-me' : 'today-big-opponent'}>
+          <AppText style={styles.bigNumber}>{big.big}</AppText>
+          {big.sub ? <AppText style={styles.caption}>{big.sub}</AppText> : null}
+        </View>
+      ) : null}
     </View>
   );
   return (
@@ -63,7 +71,7 @@ export default function TodayMatchupCard({
         {ring.chip ? <ToneBadge label={ring.chip.label} color={chipColor} size="xs" /> : null}
       </View>
       <View style={styles.teams}>
-        {team(line.myName, 'You', line.myAvatar, line.myRecord, matchup?.my_team, true)}
+        {team(line.myName, 'You', line.myAvatar, line.myRecord, matchup?.my_team, true, bigNumbers.me)}
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
@@ -72,19 +80,13 @@ export default function TodayMatchupCard({
           style={styles.center}
           testID="today-matchup-toggle"
         >
-          {ring.mine != null ? (
-            <View style={styles.scoreRow} testID="today-matchup-score">
-              <AppText style={styles.score}>{ring.mine}</AppText>
-              <AppText style={styles.vs}>vs</AppText>
-              <AppText style={styles.score}>{ring.theirs}</AppText>
-            </View>
-          ) : (
-            <AppText style={styles.caption}>{ring.beforeKickoff ? 'Games have not started' : 'Score not available yet'}</AppText>
-          )}
+          <AppText style={styles.vs} testID="today-matchup-score">
+            {bigNumbers.me.big == null && bigNumbers.them.big == null ? (ring.beforeKickoff ? 'Games have not started' : 'Score not available yet') : 'vs'}
+          </AppText>
           {ring.winLabel ? <ToneBadge label={ring.winLabel} color={tone} /> : <AppText style={styles.caption}>Win chance not modeled</AppText>}
           <Icon name={open ? 'chevron-up' : 'chevron-down'} size="sm" color={colors.textTertiary} />
         </Pressable>
-        {team(line.opponentName, line.opponentName, line.opponentAvatar, line.opponentRecord, matchup?.opponent, false)}
+        {team(line.opponentName, line.opponentName, line.opponentAvatar, line.opponentRecord, matchup?.opponent, false, bigNumbers.them)}
       </View>
       <View style={styles.bar} accessibilityRole="image" accessibilityLabel={ring.pct != null ? `Win chance ${ring.pct}%` : 'Win chance not modeled'} testID="today-matchup-bar">
         {ring.pct != null ? <View style={[styles.barFill, { width: `${Math.max(2, Math.min(100, ring.pct))}%`, backgroundColor: tone }]} /> : null}
@@ -124,6 +126,8 @@ function createStyles(colors: ThemeColors) {
     scoreRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
     score: { fontSize: FS.headline, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     vs: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textTertiary },
+    big: { alignItems: 'center', marginTop: spacing.sm },
+    bigNumber: { fontSize: FS.display, lineHeight: 36, fontWeight: fontWeights.bold, color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     bar: { height: 6, borderRadius: 3, overflow: 'hidden', backgroundColor: colors.surfaceSolid },
     barFill: { height: '100%', borderRadius: 3 },
