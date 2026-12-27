@@ -1013,7 +1013,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.glassBorder,
       backgroundColor: colors.glass,
     },
-    stanceLabel: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, textTransform: 'uppercase', letterSpacing: 0.4 },
+    stanceLabel: { fontSize: FS.label, fontWeight: '800', color: colors.textSecondary, letterSpacing: 0.4 },
     stanceTagline: { fontSize: FS.caption, color: colors.textTertiary },
     banner: {
       flexDirection: 'row',
@@ -1076,7 +1076,7 @@ function createStyles(colors: ThemeColors) {
     moreText: { fontSize: FS.bodySm, color: colors.textSecondary },
     watchCard: { gap: spacing.sm },
     watchMeta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    valueLabel: { fontSize: FS.caption, color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
+    valueLabel: { fontSize: FS.caption, color: colors.textTertiary, letterSpacing: 0.4 },
     valueText: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     moreActionsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     moreToggle: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },

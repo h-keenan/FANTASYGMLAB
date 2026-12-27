@@ -139,7 +139,7 @@ export function GuessThePlayerNameMatchCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span
-            className="uppercase"
+            className=""
             style={{ font: "var(--type-badge-size)", letterSpacing: "var(--letter-spacing-badge)", color: "var(--color-accent)" }}
           >
             Name Match
@@ -165,7 +165,7 @@ export function GuessThePlayerNameMatchCard({
           <div key={identity.player_id} className="flex flex-1 items-center gap-2" style={{ minWidth: "140px" }}>
             <PlayerAvatar playerId={identity.player_id} tier={identity.tier} size={48} />
             <div className="flex flex-col gap-0.5">
-              <span className="text-xs uppercase" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-xs " style={{ color: "var(--color-text-muted)" }}>
                 {kicker}
               </span>
               <span className="font-bold">{identity.name}</span>
@@ -214,7 +214,7 @@ export function GuessThePlayerNameMatchCard({
                 opacity: reveal && !isCorrectSlot && !isWrongSelection ? 0.6 : 1,
               }}
             >
-              <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+              <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
                 Stat Line {slot}
               </span>
               <div className="flex flex-wrap gap-x-4 gap-y-1">

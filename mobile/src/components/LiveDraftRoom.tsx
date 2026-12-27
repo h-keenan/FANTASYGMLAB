@@ -810,7 +810,7 @@ function createStyles(colors: ThemeColors) {
     chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
     note: { fontSize: FS.label },
     clock: { padding: spacing.md, gap: 2 },
-    kicker: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.5 },
+    kicker: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
     clockTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.3 },
     clockSub: { fontSize: FS.body, color: colors.textSecondary, marginBottom: spacing.xs },
     muted: { fontSize: FS.label, color: colors.textTertiary },

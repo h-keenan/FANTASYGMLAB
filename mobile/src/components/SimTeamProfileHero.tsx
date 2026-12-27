@@ -113,7 +113,7 @@ function createStyles(colors: ThemeColors) {
     grow: { flex: 1, minWidth: 0 },
     center: { alignItems: 'center', gap: spacing.xs, paddingBottom: spacing.sm },
     chips: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: spacing.xs },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     name: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
     small: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary, textAlign: 'center' },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
@@ -122,7 +122,7 @@ function createStyles(colors: ThemeColors) {
     stat: { flex: 1, alignItems: 'center', paddingVertical: spacing.md, gap: 2 },
     statBorder: { borderLeftWidth: StyleSheet.hairlineWidth },
     statValue: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary },
-    statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    statLabel: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     rival: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     between: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     // Two columns, face beside the name: four narrow columns left a long surname ("Smith-Njigba") no room and it ran into its neighbour.

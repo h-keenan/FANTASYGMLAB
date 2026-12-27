@@ -206,7 +206,7 @@ function createStyles(colors: ThemeColors) {
     tagline: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     taglineOn: { color: colors.accent },
     hero: { borderTopWidth: 3, borderTopColor: colors.accent, gap: spacing.md },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.premium },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.premium },
     headline: { fontSize: FS.titleSm, lineHeight: 24, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     chip: { paddingVertical: 4, paddingHorizontal: spacing.md, borderRadius: radii.pill, backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },

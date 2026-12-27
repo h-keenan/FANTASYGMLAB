@@ -578,6 +578,6 @@ function createStyles(colors: ThemeColors) {
     tradeCard: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     tradeTitle: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     tradeSide: { gap: 2 },
-    tradeKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    tradeKicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
   });
 }

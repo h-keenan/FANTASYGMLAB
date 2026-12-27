@@ -18,7 +18,7 @@ function DetailList({ label, items, color }: { label: string; items: string[]; c
   if (items.length === 0) return null;
   return (
     <div className="flex flex-col gap-1">
-      <p className="text-xs font-bold uppercase" style={{ color, letterSpacing: "0.04em" }}>{label}</p>
+      <p className="text-xs font-bold " style={{ color, letterSpacing: "0.04em" }}>{label}</p>
       <ul className="flex flex-col gap-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {items.map((item, index) => (
           <li key={`${label}-${index}`}>{item}</li>

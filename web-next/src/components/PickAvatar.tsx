@@ -10,7 +10,7 @@ export function PickAvatar({ size = 36, ...input }: PickBadgeInput & { size?: nu
   const small = badge.bottom != null;
   return (
     <span
-      className="relative flex shrink-0 flex-col items-center justify-center rounded-full font-extrabold uppercase leading-none"
+      className="relative flex shrink-0 flex-col items-center justify-center rounded-full font-extrabold leading-none"
       style={{
         width: size,
         height: size,

@@ -438,7 +438,6 @@ function createStyles(colors: ThemeColors) {
     kicker: {
       ...typography.kicker,
       color: colors.textTertiary,
-      textTransform: 'uppercase',
       marginBottom: spacing.xs,
       marginTop: spacing.sm,
     },

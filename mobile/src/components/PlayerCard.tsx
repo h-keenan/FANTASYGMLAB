@@ -347,7 +347,7 @@ function createStyles(colors: ThemeColors) {
     },
     backStatsList: { alignSelf: 'stretch', marginTop: spacing.xs, gap: 3 },
     backStatRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
-    backStatLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.3 },
+    backStatLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.3 },
     backStatValue: { fontSize: FS.caption, fontWeight: '700', flexShrink: 1, textAlign: 'right' },
     backEmpty: { fontSize: FS.caption, color: colors.textTertiary, marginTop: spacing.xs },
     detailButton: {

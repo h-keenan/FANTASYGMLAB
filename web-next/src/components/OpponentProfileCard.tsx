@@ -22,7 +22,7 @@ const LABEL_STYLE = { color: "var(--color-text-muted)", letterSpacing: "var(--le
 function Row({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-0.5">
-      <span className="text-xs uppercase font-extrabold" style={LABEL_STYLE}>
+      <span className="text-xs font-extrabold" style={LABEL_STYLE}>
         {label}
       </span>
       {children}

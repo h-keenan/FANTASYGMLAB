@@ -314,7 +314,7 @@ function createStyles(colors: ThemeColors) {
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     groupAccentBar: { width: 3, height: 14, borderRadius: radii.pill },
     groupIcon: { marginLeft: -2 },
-    groupLabel: { flex: 1, fontSize: FS.label, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.5 },
+    groupLabel: { flex: 1, fontSize: FS.label, fontWeight: '700', letterSpacing: 0.5 },
     groupCards: { gap: spacing.sm },
   });
 }

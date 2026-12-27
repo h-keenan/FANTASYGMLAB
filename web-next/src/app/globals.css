@@ -264,7 +264,7 @@
   --line-height-body: 1.45;
   --line-height-caption: 1.35;
   --line-height-badge: 1;
-  --letter-spacing-badge: 0.085em;
+  --letter-spacing-badge: 0;
   --letter-spacing-eyebrow: 0.08em;
   --letter-spacing-label: 0.05em;
   --letter-spacing-tight: -0.02em;
@@ -5689,6 +5689,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
     flex-direction: row;
     align-items: center;
     gap: 22px;
+  }
+  /* On a wide screen the primary button keeps a normal width and the sample-league link sits beside it, not stretched across half the page. */
+  .lv2-cta-row > * {
+    width: auto;
+    flex: 0 0 auto;
+    min-width: 12rem;
+    padding-inline: var(--space-xl);
   }
   .lv2-phone {
     width: 310px;

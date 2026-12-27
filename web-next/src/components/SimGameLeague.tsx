@@ -134,7 +134,7 @@ export function SimMatchupSheet({ g, names, youId, week, label, onClose }: { g: 
   ] as const;
   return (
     <SimSheet title={`${names[g.home] ?? "Team"} vs ${names[g.away] ?? "Team"}`} onClose={onClose}>
-      <p className="pr-10 text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label} · {status.label}</p>
+      <p className="pr-10 text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label} · {status.label}</p>
       <div className="flex flex-col gap-3 pt-3" data-testid="sim-matchup-sheet">
         {rows.map(([id, pts]) => (
           <div key={id} className="flex items-center justify-between gap-3">

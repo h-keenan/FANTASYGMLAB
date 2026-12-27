@@ -264,7 +264,7 @@ function createStyles(colors: ThemeColors) {
     },
     headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm },
     headerText: { flex: 1, gap: 2 },
-    kicker: { ...typography.kicker, color: colors.accent, textTransform: 'uppercase' },
+    kicker: { ...typography.kicker, color: colors.accent },
     title: { ...typography.heading, color: colors.textPrimary },
     closeGlyph: { fontSize: FS.bodyLg, color: colors.textTertiary, paddingTop: 2 },
     identityRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

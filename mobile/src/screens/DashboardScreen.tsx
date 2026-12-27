@@ -1229,7 +1229,7 @@ function createStyles(colors: ThemeColors) {
   card: { gap: 0, marginBottom: spacing.sm },
   cardHeaderRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
   cardIcon: { marginRight: spacing.xs },
-  cardLabel: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+  cardLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
   cardHeadline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: 4 },
   cardReason: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20, marginTop: spacing.sm },
   tradeBadge: { marginLeft: 'auto' },

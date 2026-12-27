@@ -60,7 +60,7 @@ describe("header guard", () => {
   });
 
   it("sheet chrome (phase 4): app sheets use the shared SheetChrome close button", () => {
-    for (const f of ["Sheet", "PlayerQuickViewSheet", "SimGameParts", "TradePickerSheet", "PercentileExplorerSheet", "ManagerProfileModal"]) {
+    for (const f of ["Sheet", "PlayerQuickViewSheet", "SimGameParts", "TradePickerSheet", "PercentileExplorerSheet"]) {
       expect(read(APP, `components/${f}.tsx`), f).toContain("./SheetChrome");
     }
   });

@@ -138,7 +138,7 @@ export function TeamSituationCard({
               }}
             >
               <StanceIcon stance={option.value} />
-              <span className="text-xs font-extrabold uppercase" style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
+              <span className="text-xs font-extrabold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
                 {option.label}
               </span>
               <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>

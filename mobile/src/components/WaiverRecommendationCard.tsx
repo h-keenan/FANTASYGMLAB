@@ -138,7 +138,7 @@ const pillStyles = StyleSheet.create({
     paddingHorizontal: spacing.xs + 2,
     paddingVertical: 1,
   },
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3, textTransform: 'uppercase' },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
 });
 
 /** Up to two reason chips from real, already-computed signals only

@@ -154,7 +154,7 @@ export function SeoPageShell({
         <Breadcrumbs crumbs={crumbs} />
         {headless ? null : (
           <>
-            <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
+            <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
               {kicker}
             </p>
             <h1 style={{ font: "var(--font-page-title)" }}>{title}</h1>

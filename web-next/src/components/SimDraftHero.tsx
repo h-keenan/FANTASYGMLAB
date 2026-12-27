@@ -110,7 +110,7 @@ export function SimDraftHero({
 
       {!done ? (
         <div className="flex flex-col gap-1">
-          <span className="text-caption font-extrabold uppercase" style={LABEL_STYLE}>Best available</span>
+          <span className="text-caption font-extrabold " style={LABEL_STYLE}>Best available</span>
           <ul className="flex gap-2 overflow-x-auto" style={{ minHeight: 44 }} aria-label="Best available by position">
             {strip.map(({ pos, player }) => (
               <li key={pos} className="shrink-0">
@@ -136,7 +136,7 @@ export function SimDraftHero({
       ) : null}
 
       <div className="flex flex-col gap-1">
-        <span className="text-caption font-extrabold uppercase" style={LABEL_STYLE}>Your needs</span>
+        <span className="text-caption font-extrabold " style={LABEL_STYLE}>Your needs</span>
         <ul className="flex flex-wrap gap-1.5" aria-label="Roster needs">
           {needs.map((n) => (
             <li key={n.pos} className="flex items-center gap-1" title={n.starters === 0 ? `${n.pos}: no starter slot` : `${n.pos}: ${n.have} of ${n.starters} starters`}>

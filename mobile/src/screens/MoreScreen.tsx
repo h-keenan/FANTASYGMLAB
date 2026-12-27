@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import { useNotice } from '../components/NoticeToast';
+import { useDialog } from '../components/DialogHost';
 import {
   ActivityIndicator,
-  Alert,
   Linking,
   Pressable,
   ScrollView,
@@ -30,7 +30,6 @@ import { BB_COPY } from '../lib/basketballView';
 import { api, ApiError, type GuillotineResponse, type MeResponse, type PushCategory } from '../lib/api';
 import LeagueTypeControl from '../components/LeagueTypeControl';
 import { planOf } from '../lib/plan';
-import { OLED_BLACK_DESCRIPTION, OLED_BLACK_LABEL } from '../lib/oledBlackCopy';
 import { THEME_OPTIONS } from '../lib/themeCopy';
 import { manageBilling, WEB_ACCOUNT_PATH } from '../lib/billingSource';
 import { PUBLIC_SITE_URL } from '../lib/publicSite';
@@ -149,6 +148,7 @@ function LeagueSettingsSection({ leagueId, leagueName }: { leagueId: string; lea
 
 export default function MoreScreen({ navigation, route }: Props) {
   const notify = useNotice();
+  const dialog = useDialog();
   const orbClearance = useOrbClearance();
   const headerHeight = useHeaderHeight();
   const [sendingTestPush, setSendingTestPush] = useState(false);
@@ -270,10 +270,10 @@ export default function MoreScreen({ navigation, route }: Props) {
   }, [savedLeaguesAttempt]);
   const onRemoveLeague = (league: { league_id: string; league_name: string | null }) => {
     const name = league.league_name || league.league_id;
-    Alert.alert(
-      'Remove this league?',
-      `${name} will be removed from your saved leagues. You can add it again later.`,
-      [
+    dialog.confirm({
+      title: 'Remove this league?',
+      message: `${name} will be removed from your saved leagues. You can add it again later.`,
+      actions: [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Remove',
@@ -295,7 +295,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           },
         },
       ],
-    );
+    });
   };
 
   // Relink Sleeper username: same two calls as web's SleeperImportForm
@@ -468,10 +468,10 @@ export default function MoreScreen({ navigation, route }: Props) {
   };
 
   const onDeleteAccount = () => {
-    Alert.alert(
-      'Delete account?',
-      `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${DELETE_ACCOUNT_APP_STORE_NOTE}`,
-      [
+    dialog.confirm({
+      title: 'Delete account?',
+      message: `${DELETE_ACCOUNT_SUMMARY}\n\n${DELETE_ACCOUNT_STRIPE_NOTE}\n\n${DELETE_ACCOUNT_APP_STORE_NOTE}`,
+      actions: [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Open Subscriptions',
@@ -494,7 +494,7 @@ export default function MoreScreen({ navigation, route }: Props) {
           },
         },
       ],
-    );
+    });
   };
 
   const plan = planOf(me);
@@ -715,12 +715,6 @@ export default function MoreScreen({ navigation, route }: Props) {
               ))}
             </View>
           ) : null}
-          <SettingsRow
-            label={OLED_BLACK_LABEL}
-            description={OLED_BLACK_DESCRIPTION}
-            showDivider
-            right={<Toggle value={effects.oledBlack} onValueChange={(v) => { effectsPrefs.set({ oledBlack: v }); }} label={OLED_BLACK_LABEL} />}
-          />
           <SettingsRow
             label="Haptics"
             description="Taps and snaps you can feel. Never on live scores."
@@ -1067,7 +1061,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.label,
       fontWeight: fontWeights.bold,
       color: colors.textTertiary,
-      textTransform: 'uppercase',
       letterSpacing: 0.5,
       marginTop: spacing.lg,
       marginBottom: spacing.sm,

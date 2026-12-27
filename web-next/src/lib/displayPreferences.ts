@@ -18,7 +18,6 @@ export type CollegeInterest = "on" | "off";
 
 export const DENSITY_STORAGE_KEY = "fgl:ui-density";
 export const THEME_STORAGE_KEY = "fgl:theme-mode";
-export const OLED_STORAGE_KEY = "fgl:oled-black";
 export const COLLEGE_INTEREST_STORAGE_KEY = "fgl:college-football-interest-web";
 
 export const DEFAULT_DENSITY: UiDensity = "guided";
@@ -69,8 +68,3 @@ export const THEME_BOOT_SCRIPT =
   '");var d=document.documentElement;if(t==="light"||t==="dark"){d.setAttribute("data-theme",t)}else if(t!=="auto"){d.setAttribute("data-theme",' +
   JSON.stringify(DEFAULT_THEME_MODE) +
   ')}}catch(e){}})();';
-
-/** The `data-oled` attribute on <html>; globals.css dims the ambient glow in dark mode only. */
-export function oledAttribute(on: boolean): "on" | null {
-  return on ? "on" : null;
-}

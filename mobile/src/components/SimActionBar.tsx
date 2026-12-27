@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppText from './AppText';
@@ -16,6 +16,7 @@ import { shortPlayerName } from '../lib/playerNameDisplay';
 import { simAdvanceLabel } from '../lib/simGame';
 import { simAdvanceState, simLineupIssues, type SimZeroStarter } from '../lib/simLayout';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
+import { useDialog } from './DialogHost';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -27,6 +28,7 @@ import { radii, spacing, type ThemeColors, FS } from '../theme';
  */
 export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, onGoPro, onTab, orb, tab }: { ctx: SimCtx; paywalled: boolean; advancing: boolean; onAdvance: () => void; onSimTo?: () => void; onGoPro: () => void; onTab?: (tab: SimTab) => void; orb?: React.ReactNode; /** The lit page (Home / Team / ...). */ tab?: string }) {
   const pill = usePillState();
+  const dialog = useDialog();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { gameId, game } = ctx;
@@ -55,11 +57,15 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
     }
     // Concept A: the amber "Set lineup" chip opens this confirm (web twin: the "Set your lineup first?" sheet). Fix now goes to the Team page's
     // lineup (Auto-set lives there), Play anyway keeps the old "Advance anyway" guard.
-    Alert.alert('Set your lineup first?', issues.zero.reduce((t, z) => t.split(z.name).join(shortPlayerName(z.name)), state.confirm.replace(/ Advance anyway\?$/, '')), [
-      { text: 'Cancel', style: 'cancel' },
-      ...(onTab ? [{ text: 'Fix now', onPress: () => onTab('team') }] : []),
-      { text: 'Play anyway', style: 'destructive' as const, onPress: onAdvance },
-    ]);
+    dialog.confirm({
+      title: 'Set your lineup first?',
+      message: issues.zero.reduce((t, z) => t.split(z.name).join(shortPlayerName(z.name)), state.confirm.replace(/ Advance anyway\?$/, '')),
+      actions: [
+        { text: 'Cancel', style: 'cancel' },
+        ...(onTab ? [{ text: 'Fix now', onPress: () => onTab('team') }] : []),
+        { text: 'Play anyway', style: 'destructive' as const, onPress: onAdvance },
+      ],
+    });
   };
   // Concept A: orb | Home / Team / Players / Trades | ONE chip (amber "⚠ 1 · Set lineup" when starters will score 0). A page's selection
   // submit ("3 selected · Claim") takes the chip and the tabs step aside.

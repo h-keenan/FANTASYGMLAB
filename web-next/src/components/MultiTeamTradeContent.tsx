@@ -175,7 +175,7 @@ function TeamStats({ team }: { team: MultiTeamResult }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm" style={{ fontVariantNumeric: "tabular-nums" }}>
       <span>
-        <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Value{" "}
         </span>
         <strong>{formatSigned(team.market_delta)}</strong>
@@ -193,7 +193,7 @@ function TeamResultCard({ team, vetoLocked }: { team: MultiTeamResult; vetoLocke
         <h3 className="text-base font-black min-w-0 break-words">
           {team.team_name}
           {team.is_perspective ? (
-            <span className="ml-2 text-xs font-bold uppercase" style={{ color: "var(--color-accent)" }}>
+            <span className="ml-2 text-xs font-bold " style={{ color: "var(--color-accent)" }}>
               You
             </span>
           ) : null}
@@ -539,7 +539,7 @@ export function MultiTeamTradeContent({
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-black min-w-0 break-words">
                   {teamName(rosterId)}
-                  {isMe ? <span className="ml-2 text-xs font-bold uppercase" style={{ color: "var(--color-accent)" }}>You</span> : null}
+                  {isMe ? <span className="ml-2 text-xs font-bold " style={{ color: "var(--color-accent)" }}>You</span> : null}
                 </span>
                 <div className="flex items-center gap-2 shrink-0">
                   <Button size="sm" variant="secondary" onClick={() => { setPicker({ from: rosterId, to: "" }); setSearch(""); }}>
@@ -603,7 +603,7 @@ export function MultiTeamTradeContent({
         {participants.length < MULTI_TEAM_MAX ? (
           <div className="flex items-end gap-2">
             <div className="flex flex-col gap-1 flex-1 min-w-0">
-              <label htmlFor="multi-add-team" className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+              <label htmlFor="multi-add-team" className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
                 Add a team
               </label>
               {/* view-select-ok: form field picking a team from the league list (computed, 5+), not a view switch */}
@@ -635,7 +635,7 @@ export function MultiTeamTradeContent({
 
       {participants.length >= MULTI_TEAM_MIN ? (
         <div className="hidden sm:flex flex-col gap-1" data-testid="trade-matrix">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Who sends what to whom
           </span>
           <div className="overflow-x-auto">

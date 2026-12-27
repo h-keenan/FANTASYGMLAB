@@ -92,7 +92,6 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '700',
       color: colors.textTertiary,
       letterSpacing: 0.5,
-      textTransform: 'uppercase',
       marginTop: 4,
     },
   });

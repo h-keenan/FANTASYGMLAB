@@ -201,14 +201,14 @@ export default function SimWeekRecapStory({
   );
   const Fact = ({ label, children, accent }: { label: string; children: ReactNode; accent?: string }) => (
     <View style={[common.rowBetween, styles.fact, { borderLeftColor: accent ?? colors.border, backgroundColor: colors.backgroundElevated ?? 'transparent' }]}>
-      <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>{label}</AppText>
+      <AppText style={[common.muted, { fontWeight: '800' }]}>{label}</AppText>
       <AppText style={[common.bodyStrong, { flexShrink: 1, textAlign: 'right' }]}>{children}</AppText>
     </View>
   );
   const performer = (label: string, p: { name: string; pts: number; player: SimGamePlayer | null }, accent: string) =>
     p.player ? (
       <MotionIn key={label}>
-        <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase', color: accent }]}>{label}</AppText>
+        <AppText style={[common.muted, { fontWeight: '800', color: accent }]}>{label}</AppText>
         <SimPlayerLine player={p.player} stats={[{ key: 'pts', label: 'Pts', value: simFmtPts(p.pts), tone: label === 'Best performer' ? 'success' : undefined }, ...gradeStat(p.player)]} onOpen={ctx.openPlayer} />
       </MotionIn>
     ) : (
@@ -250,7 +250,7 @@ export default function SimWeekRecapStory({
             {spots > 0 && r.rank === spots && rows[i + 1] ? (
               <View style={styles.cut} accessibilityLabel="Playoff cut line">
                 <View style={[styles.cutLine, { borderColor: colors.warning }]} />
-                <AppText style={[common.muted, { color: colors.warning, fontWeight: '800', textTransform: 'uppercase', fontSize: FS.caption }]}>Playoff cut</AppText>
+                <AppText style={[common.muted, { color: colors.warning, fontWeight: '800', fontSize: FS.caption }]}>Playoff cut</AppText>
                 <View style={[styles.cutLine, { borderColor: colors.warning }]} />
               </View>
             ) : null}
@@ -337,7 +337,7 @@ export default function SimWeekRecapStory({
                 <SimAchievementBadge a={hero} size={64} />
               </MotionIn>
             ) : null}
-            <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase', textAlign: 'center' }]}>{m.eyebrow}</AppText>
+            <AppText style={[common.muted, { fontWeight: '800', textAlign: 'center' }]}>{m.eyebrow}</AppText>
             <MotionIn>
               <AppText style={{ fontSize: FS.title, lineHeight: 30, fontWeight: '800', color: mc, textAlign: 'center' }} testID="recap-achievement-headline">{m.headline}</AppText>
             </MotionIn>
@@ -496,7 +496,7 @@ export default function SimWeekRecapStory({
             <MotionIn>
               <TrophyIcon size={72} color={gold} />
             </MotionIn>
-            <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>{m.youChampion ? 'Your finish' : 'Champion'}</AppText>
+            <AppText style={[common.muted, { fontWeight: '800' }]}>{m.youChampion ? 'Your finish' : 'Champion'}</AppText>
             <AppText style={{ fontSize: FS.display, lineHeight: 42, fontWeight: '800', color: m.youChampion ? gold : colors.textPrimary, textAlign: 'center' }} testID="season-headline">{m.youChampion ? 'Champions' : m.championName ?? 'Season complete'}</AppText>
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</AppText>

@@ -63,7 +63,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.caption,
       fontWeight: '700',
       color: colors.textTertiary,
-      textTransform: 'uppercase',
       letterSpacing: 0.9,
     },
     total: { marginLeft: 'auto', fontSize: FS.body, fontWeight: '900', color: colors.textSecondary },

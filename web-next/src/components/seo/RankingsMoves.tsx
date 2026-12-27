@@ -10,7 +10,7 @@ export function RankingsMoves({ moves }: { moves: readonly BoardRow[] }) {
   if (moves.length === 0) return null;
   return (
     <section aria-labelledby="rankings-moves-title" className="flex flex-col gap-2" data-testid="rankings-moves">
-      <h2 id="rankings-moves-title" className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "0.08em" }}>
+      <h2 id="rankings-moves-title" className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "0.08em" }}>
         Biggest moves this week
       </h2>
       <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">

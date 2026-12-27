@@ -309,7 +309,7 @@ export function SwapSheet({
                 return (
                   <View key={candidate.player.player_id}>
                     {startsGroup && index > 0 ? (
-                      <AppText style={[styles.muted, { marginTop: 12, textTransform: 'uppercase', fontWeight: '700' }]}>
+                      <AppText style={[styles.muted, { marginTop: 12, fontWeight: '700' }]}>
                         Swap with another starter
                       </AppText>
                     ) : null}

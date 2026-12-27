@@ -7,7 +7,6 @@ import { api } from "@/lib/api";
 import {
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
-  OLED_STORAGE_KEY,
   DEFAULT_THEME_MODE,
   THEME_BOOT_SCRIPT,
   THEME_OPTIONS,
@@ -173,40 +172,3 @@ describe("OptionRadioGroup", () => {
   });
 });
 
-function OledProbe() {
-  const { oledBlack, setOledBlack } = useDisplayPreferences();
-  return <button onClick={() => setOledBlack(!oledBlack)}>{`oled-${oledBlack}`}</button>;
-}
-
-describe("OLED black", () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-    document.documentElement.removeAttribute("data-oled");
-    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs());
-  });
-
-  it("is off by default, then sets data-oled and persists when switched on and off", () => {
-    render(
-      <DisplayPreferencesProvider>
-        <OledProbe />
-      </DisplayPreferencesProvider>,
-    );
-    fireEvent.click(screen.getByText("oled-false"));
-    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
-    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("on");
-    fireEvent.click(screen.getByText("oled-true"));
-    expect(document.documentElement.hasAttribute("data-oled")).toBe(false);
-    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("off");
-  });
-
-  it("restores a saved choice on mount", () => {
-    window.localStorage.setItem(OLED_STORAGE_KEY, "on");
-    render(
-      <DisplayPreferencesProvider>
-        <OledProbe />
-      </DisplayPreferencesProvider>,
-    );
-    expect(screen.getByText("oled-true")).toBeTruthy();
-    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
-  });
-});

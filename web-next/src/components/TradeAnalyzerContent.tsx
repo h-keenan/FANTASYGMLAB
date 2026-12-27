@@ -153,7 +153,7 @@ function TradeMatchup({ sendAssets, receiveAssets, injuryLines }: { sendAssets: 
     <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
       <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={sendAssets} injuryLines={injuryLines} />
       <div
-        className="hidden sm:flex items-center justify-center text-xs font-bold uppercase self-stretch"
+        className="hidden sm:flex items-center justify-center text-xs font-bold self-stretch"
         style={{ color: "var(--color-accent)" }}
         aria-hidden="true"
       >
@@ -410,7 +410,7 @@ function VerdictCard({
       {verdict.lineup_model ? (
         <div className="flex flex-col gap-1" data-testid="lineup-model">
           <span
-            className="text-xs uppercase font-bold"
+            className="text-xs font-bold"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             Lineup impact
@@ -472,7 +472,7 @@ function VerdictCard({
       {alternatePackages.length > 0 ? (
         <div className="flex flex-col gap-2">
           <span
-            className="text-xs uppercase font-bold"
+            className="text-xs font-bold"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {alternatePackages.every((pkg) => pkg.clears_bar === false) ? "Closest counter" : "Try this instead"}
@@ -485,7 +485,7 @@ function VerdictCard({
             >
               <div className="flex items-center justify-between gap-2 flex-wrap mb-2">
                 <span className="text-sm font-bold">{pkg.label}</span>
-                <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+                <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
                   {pkg.ui_verdict || pkg.band}
                 </span>
               </div>
@@ -967,7 +967,7 @@ export function TradeAnalyzerContent({
 
       {otherTeams.length > 0 ? (
         <label className="flex flex-col gap-1">
-          <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Trading with
           </span>
           <Select
@@ -1021,7 +1021,7 @@ export function TradeAnalyzerContent({
 
       {selectedTeamId !== ALL_TEAMS_ID && teamProfiles[selectedTeamId]?.team_name ? (
         <div className="flex items-center gap-2" data-testid="analyzer-partner-team">
-          <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Partner</span>
+          <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Partner</span>
           <TeamNameLink
             leagueId={leagueId}
             leagueName={leagueName}
@@ -1073,7 +1073,7 @@ export function TradeAnalyzerContent({
 
       {roleNotes.length ? (
         <div className="glass-surface p-4 flex flex-col gap-1" data-testid="trade-role-notes">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Role changes (Pro)
           </span>
           {roleNotes.map((line) => (

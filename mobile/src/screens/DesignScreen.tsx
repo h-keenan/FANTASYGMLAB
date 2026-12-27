@@ -405,7 +405,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: 20,
       fontWeight: '900',
       letterSpacing: 1,
-      textTransform: 'uppercase',
       color: colors.textPrimary,
       borderBottomWidth: 3,
       borderBottomColor: colors.accent,

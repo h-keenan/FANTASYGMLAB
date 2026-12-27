@@ -160,7 +160,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.caption,
       fontWeight: '700',
       letterSpacing: 0.5,
-      textTransform: 'uppercase',
       color: colors.textTertiary,
     },
   });

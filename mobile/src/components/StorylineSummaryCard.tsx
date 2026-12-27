@@ -77,7 +77,7 @@ function createStyles(colors: ThemeColors) {
     },
     headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     icon: { marginRight: spacing.xs },
-    label: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.4 },
+    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
     headline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     storyList: { gap: spacing.sm },
     storyRow: {

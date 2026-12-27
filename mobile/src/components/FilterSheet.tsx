@@ -168,7 +168,7 @@ function createStyles(colors: ThemeColors) {
     footer: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     apply: { flex: 1 },
     group: { gap: spacing.sm },
-    legend: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    legend: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     options: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     option: {
       minHeight: 44,

@@ -137,7 +137,7 @@ export function SimPictureList({ arc, window }: { arc: SimArc; window?: number }
           {r.cutBelow && arc.picture.length > arc.playoff_spots ? (
             <View style={styles.cut} accessibilityElementsHidden>
               <View style={[styles.cutLine, { borderColor: colors.success }]} />
-              <AppText style={[styles.caption, { color: colors.success, fontWeight: '800', textTransform: 'uppercase' }]}>Cut line</AppText>
+              <AppText style={[styles.caption, { color: colors.success, fontWeight: '800' }]}>Cut line</AppText>
             </View>
           ) : null}
         </Fragment>
@@ -300,7 +300,7 @@ export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: S
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     pill: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 10, paddingVertical: 4 },
     pillText: { fontSize: FS.label, fontWeight: '800' },

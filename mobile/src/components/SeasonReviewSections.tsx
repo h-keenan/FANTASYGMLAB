@@ -346,7 +346,7 @@ export function SeasonReviewSections({
           title={
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
               <ReviewGlyphChip glyph={section.glyph} tone="accent" size={22} />
-              <AppText style={{ flex: 1, fontSize: FS.label, fontWeight: '800', textTransform: 'uppercase', color: colors.textPrimary }} numberOfLines={1}>{section.title}</AppText>
+              <AppText style={{ flex: 1, fontSize: FS.label, fontWeight: '800', color: colors.textPrimary }} numberOfLines={1}>{section.title}</AppText>
             </View>
           }
         >
@@ -360,7 +360,7 @@ export function SeasonReviewSections({
 
 const styles = StyleSheet.create({
   cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
-  kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+  kind: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8 },
   end: { alignItems: 'flex-end', gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   half: { width: '48%', flexGrow: 1 },

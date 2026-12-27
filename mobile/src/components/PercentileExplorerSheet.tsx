@@ -553,7 +553,7 @@ function createStyles(colors: ThemeColors) {
     scrubStrip: { position: 'absolute', left: 0, right: 0, bottom: AXIS_H, height: BAR_AREA },
     axis: { position: 'absolute', left: 0, right: 0, bottom: 0, height: AXIS_H - 2, flexDirection: 'row', justifyContent: 'space-between' },
     axisTick: { fontSize: FS.caption, color: colors.textTertiary },
-    axisTitle: { textAlign: 'center', fontSize: FS.caption, letterSpacing: 1, textTransform: 'uppercase', color: colors.textTertiary, marginBottom: spacing.sm },
+    axisTitle: { textAlign: 'center', fontSize: FS.caption, letterSpacing: 1, color: colors.textTertiary, marginBottom: spacing.sm },
     stem: { position: 'absolute', bottom: AXIS_H, width: 1, backgroundColor: colors.border, opacity: 0.7 },
     marker: { position: 'absolute', width: MARKER_W, alignItems: 'center', minHeight: 44 },
     markerName: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary, maxWidth: MARKER_W },

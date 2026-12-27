@@ -418,7 +418,7 @@ function SleeperUsernameImport({
         </h2>
         {groups.map((group) => (
           <div key={group.season} className="flex flex-col gap-2">
-            <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+            <span className="text-xs font-bold tracking-wide" style={{ color: "var(--color-text-muted)" }}>
               {group.season} season
             </span>
             {group.leagues.map((league) => {

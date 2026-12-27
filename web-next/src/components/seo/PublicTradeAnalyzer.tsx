@@ -247,7 +247,7 @@ function GateCard({ onCta }: { onCta: (cta: TradeCta) => void }) {
         {GATE_FEATURES.map((feature) => (
           <li key={feature.cta} className="flex flex-wrap gap-x-2 gap-y-1 text-sm">
             <span
-              className="mt-0.5 inline-flex h-5 shrink-0 items-center px-1.5 text-caption font-bold uppercase"
+              className="mt-0.5 inline-flex h-5 shrink-0 items-center px-1.5 text-caption font-bold "
               style={{ background: "var(--color-accent-soft, var(--color-surface-muted))", color: "color-mix(in srgb, var(--color-accent) 75%, var(--color-text-primary))", borderRadius: "var(--radius-pill)" }}
             >
               Free account
@@ -567,7 +567,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
           <section className="glass-surface flex flex-col gap-3 p-4" aria-live="polite" aria-label="Trade verdict" data-testid="trade-result">
             {hasResult ? (
               <>
-                <p className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+                <p className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
                   Value-only verdict
                 </p>
                 <div className="flex items-baseline justify-between gap-2">

@@ -239,7 +239,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
             {simFormatPercent(forecast.odds.playoffs)}
           </div>
           <div className="flex flex-col gap-1 min-w-0">
-            <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+            <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
               {leagueName}
             </span>
             <span className="text-lg font-bold break-words">{forecast.team.name}</span>

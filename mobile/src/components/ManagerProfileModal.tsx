@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { toneColor } from '../lib/verdictToneTheme';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -21,11 +21,11 @@ import { teamSheetNextGameLine, teamSheetPoints, teamSheetSeasonLine, tradeStyle
 import { queryKeys } from '../lib/queryKeys';
 import type { OpponentTradeTarget } from '../lib/opponentProfile';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import CompactPlayerCard from './CompactPlayerCard';
 import { SkeletonText } from './Skeleton';
-import { SheetCloseButton } from './SheetChrome';
+import { Sheet } from './Sheet';
 
 interface Props {
   visible: boolean;
@@ -211,13 +211,7 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
   ) : null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={(e) => e.stopPropagation()}>
-          <View style={styles.closeRow}>
-            <SheetCloseButton label="Close" onClose={onClose} />
-          </View>
-          <ScrollView style={styles.body}>
+    <Sheet open={visible} onClose={onClose} title={nameShown || 'Team'} testID="manager-profile-sheet">
             <TeamSheetFrame
               id="manager-profile"
               logo={<TeamAvatar avatarId={sheet?.team?.avatar_url || avatarId} name={owner || nameShown} size={48} />}
@@ -329,41 +323,19 @@ export default function ManagerProfileModal({ visible, onClose, leagueId, league
                 },
               ]}
             />
-          </ScrollView>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    </Sheet>
   );
 }
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    backdrop: {
-      flex: 1,
-      backgroundColor: scrim,
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: spacing.lg,
-    },
-    sheet: {
-      backgroundColor: colors.backgroundElevated,
-      borderRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.cardBorder,
-      padding: spacing.lg,
-      width: '100%',
-      maxWidth: 420,
-      maxHeight: '80%',
-    },
-    closeRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: spacing.xs },
-    body: { flexGrow: 0 },
     tight: { gap: spacing.xs },
     signal: { marginBottom: spacing.sm },
     signalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     meterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     meterTrack: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.cardBorder, overflow: 'hidden' },
     meterFill: { height: 4, borderRadius: radii.pill },
-    signalTitle: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
+    signalTitle: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary },
     signalSummary: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
     tradeMeta: { flex: 1 },
     tradeSide: { gap: 4 },

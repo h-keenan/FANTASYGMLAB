@@ -112,7 +112,7 @@ export function LeagueSwitcherSheet({
           <SwitcherLink href="/sample-league" glyph={<Icon name="star" size="sm" />} label="Try the sample league" onDone={onClose} />
         </Surface>
         <div className="flex flex-col gap-1 pt-1">
-          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Evaluation lens
           </span>
           <PillRow variant="fill" ariaLabel="Evaluation lens" options={VALUATION_LENS_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={lens} onSelect={(v) => setLens(v as typeof lens)} />

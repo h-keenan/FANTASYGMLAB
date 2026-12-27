@@ -103,7 +103,7 @@ function createStyles(colors: ThemeColors) {
     root: { flex: 1 },
     controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     card: { padding: spacing.md, gap: spacing.xs },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textSecondary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
     teamName: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
     line: { fontSize: FS.bodySm, color: colors.textPrimary },

@@ -78,7 +78,7 @@ function ownedPickAsset(pick: DraftPickAsset) {
 
 function Caption({ children }: { children: string }) {
   return (
-    <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+    <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
       {children}
     </span>
   );

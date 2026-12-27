@@ -187,7 +187,7 @@ export function TradeOutcomePrompt() {
 function TradeSide({ label, assets }: { label: string; assets: TradeOutcomeAssetSummary[] }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+      <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
         {label}
       </span>
       {assets.length === 0 ? (

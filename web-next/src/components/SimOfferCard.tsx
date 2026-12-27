@@ -29,7 +29,7 @@ function Side({ label, tone, assets, onOpenPlayer }: { label: string; tone: "mut
   const picks = assets.filter((a) => simIsPick(a));
   return (
     <div className="flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-card, 12px)", background: "var(--color-surface-muted)" }} data-testid={`sim-offer-side-${tone === "success" ? "get" : "give"}`}>
-      <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: tone === "success" ? "var(--color-success)" : "var(--color-text-muted)" }}>{label}</span>
+      <span className="text-label font-extrabold " style={{ ...EYEBROW, color: tone === "success" ? "var(--color-success)" : "var(--color-text-muted)" }}>{label}</span>
       {players.length > 0 ? (
         <ul className="flex flex-wrap items-start gap-3">
           {players.map((a) => (

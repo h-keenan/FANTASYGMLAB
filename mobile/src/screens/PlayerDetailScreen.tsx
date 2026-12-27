@@ -1930,7 +1930,6 @@ function createStyles(colors: ThemeColors) {
     color: colors.textSecondary,
     marginTop: spacing.xl,
     marginBottom: -spacing.sm,
-    textTransform: 'uppercase',
   },
   // Sits once under the season label rather than repeating "vs WR" on every
   // tile — states the percentile comparison pool a single time per
@@ -1959,7 +1958,6 @@ function createStyles(colors: ThemeColors) {
     flexShrink: 1,
     fontSize: FS.caption,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
   statCellValue: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },

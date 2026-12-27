@@ -230,7 +230,7 @@ function FeedSections({ items }: { items: NewsItem[] }) {
       {sections.map((section) => (
         <section key={section.bucket} className="flex flex-col gap-4">
           <h2
-            className="uppercase font-bold text-xs"
+            className="font-bold text-xs"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {section.bucket}

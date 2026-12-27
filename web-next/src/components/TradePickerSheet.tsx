@@ -275,7 +275,7 @@ export function TradePickerSheet<T = unknown>({
               groups.map((group) => (
                 <li key={group.key} className="contents">
                   {group.label ? (
-                    <p className="px-1 pt-2 pb-1 text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+                    <p className="px-1 pt-2 pb-1 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
                       {group.label}
                     </p>
                   ) : null}
@@ -378,7 +378,7 @@ function firstTab(items: SheetItem[], selected: string[]): "players" | "picks" {
 function FilterGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2" aria-label={title}>
-      <h3 className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <h3 className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {title}
       </h3>
       <div className="flex flex-wrap gap-2">{children}</div>
@@ -461,7 +461,7 @@ export function TradeSideSummary({
         onClick={onOpen}
       >
         <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
-          <span className="flex items-center gap-1.5 text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="flex items-center gap-1.5 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             <span aria-hidden="true" className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
             {label}
           </span>

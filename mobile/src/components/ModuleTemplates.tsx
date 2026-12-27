@@ -265,7 +265,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stripHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
     stripTitleRow: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-    stripTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    stripTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     stripToggle: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     stripToggleText: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bars: { gap: spacing.xs },
@@ -274,7 +274,7 @@ function createStyles(colors: ThemeColors) {
     barTrack: { flex: 1, minWidth: 0, justifyContent: 'center' },
     barValue: { width: 56, textAlign: 'right', fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    label: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.6, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     valueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.md },
     value: { fontSize: FS.display, lineHeight: 36, fontWeight: '800', color: colors.textPrimary },
     trend: { fontSize: FS.bodySm, fontWeight: '800', paddingBottom: 4 },

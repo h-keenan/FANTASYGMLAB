@@ -130,10 +130,10 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
   const weeksPlayed = Math.min(total, lines.length);
   return (
     <section className="flex flex-col gap-3" aria-label="Draft and Watch" data-testid="watch-playback">
-      <p className="text-xs font-extrabold uppercase" style={eyebrow}>{started ? "Watching the season" : "Draft & Watch"}</p>
+      <p className="text-xs font-extrabold " style={eyebrow}>{started ? "Watching the season" : "Draft & Watch"}</p>
       <h2 className="text-2xl font-extrabold">{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : "Your draft is in"}</h2>
       <div className="glass-surface flex flex-col items-center gap-3 p-4">
-        <span className="text-xs font-extrabold uppercase" style={eyebrow}>Record</span>
+        <span className="text-xs font-extrabold " style={eyebrow}>Record</span>
         <span className="text-5xl font-extrabold tabular-nums" data-testid="watch-record">{record}</span>
         <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${(weeksPlayed / total) * 100}%`, background: "var(--color-accent)" }} /></div>
         <PillRow ariaLabel="Playback speed" variant="fill" options={SPEEDS.map((sp) => ({ label: sp.label, value: sp.value }))} active={speed} onSelect={(v) => { speedRef.current = v; setSpeed(v); }} />
@@ -146,7 +146,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       </div>
       {started ? (
         <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Results" aria-live="polite">
-          <span className="text-xs font-extrabold uppercase" style={eyebrow}>Results</span>
+          <span className="text-xs font-extrabold " style={eyebrow}>Results</span>
           <ol className="flex flex-col gap-2">
             {[...lines].reverse().map((l) => (
               <li key={`${l.week}-${l.text}`} className="flex items-center gap-3">
@@ -160,7 +160,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
       ) : null}
       {moves.length ? (
         <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Moves we made">
-          <span className="text-xs font-extrabold uppercase" style={eyebrow}>Moves we made</span>
+          <span className="text-xs font-extrabold " style={eyebrow}>Moves we made</span>
           <ul className="flex flex-col gap-2">
             {[...moves].reverse().map((m, i) => (
               <li key={i} className="flex flex-col">
@@ -273,7 +273,7 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   return (
     <div className="flex flex-col gap-3" data-testid="watch-report">
       <AccentCard accent="var(--color-accent)" as="section" glow>
-        <p className="text-xs uppercase font-extrabold" style={eyebrow}>Draft report card</p>
+        <p className="text-xs font-extrabold" style={eyebrow}>Draft report card</p>
         <h2 className="text-xl font-extrabold">{simWatchOutcomeText(report.standing.outcome)}</h2>
         <p className="text-sm tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{report.standing.record} · #{report.standing.rank} of {report.standing.teams}</p>
         <div className="flex items-center gap-3" aria-label="Draft grade, then and now">

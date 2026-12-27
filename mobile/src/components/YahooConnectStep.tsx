@@ -162,7 +162,7 @@ export default function YahooConnectStep({ onPick, disabled }: { onPick: (league
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     hint: { fontSize: FS.label, color: colors.textSecondary, marginBottom: spacing.md, lineHeight: 18 },
-    kicker: { ...typography.kicker, color: colors.textTertiary, textTransform: 'uppercase', marginBottom: spacing.xs },
+    kicker: { ...typography.kicker, color: colors.textTertiary, marginBottom: spacing.xs },
     error: { fontSize: FS.label, color: colors.danger, marginBottom: spacing.sm, lineHeight: 18 },
     leagueRow: {
       paddingVertical: spacing.sm,

@@ -198,7 +198,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     root: { flex: 1, backgroundColor: 'transparent' },
     content: { padding: spacing.xl, gap: spacing.md },
-    eyebrow: { ...typography.kicker, color: colors.accent, textTransform: 'uppercase' },
+    eyebrow: { ...typography.kicker, color: colors.accent },
     title: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary },
     body: { fontSize: FS.bodySm, lineHeight: 21, color: colors.textSecondary },
     caption: { fontSize: FS.caption, lineHeight: 17, color: colors.textTertiary },

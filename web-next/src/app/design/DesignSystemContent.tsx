@@ -13,6 +13,12 @@ import { Toggle } from "@/components/Toggle";
 import { ErrorState } from "@/components/ErrorState";
 import { LeagueIdentity } from "@/components/ShellHeader";
 import { InfoMark } from "@/components/ui/InfoMark";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { GroupedList } from "@/components/ui/GroupedList";
+import { Menu } from "@/components/ui/Menu";
+import { Sheet } from "@/components/ui/Sheet";
+import { Toast } from "@/components/ui/Toast";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { LeanBarMeter } from "@/components/LeanBarMeter";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { OvrGauge } from "@/components/OvrGauge";
@@ -169,6 +175,45 @@ const SPACING: [string, string][] = [
 /* Layout helpers                                                      */
 /* ------------------------------------------------------------------ */
 
+/** Live, working pop-ups: the shared Sheet, ConfirmDialog, Menu, Tooltip and Toast, and the GroupedList. */
+function PopupsDemo() {
+  const [sheet, setSheet] = useState(false);
+  const [dialog, setDialog] = useState(false);
+  const [switchOn, setSwitchOn] = useState(true);
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" onClick={() => setSheet(true)}>
+          Open sheet
+        </Button>
+        <Button variant="secondary" onClick={() => setDialog(true)}>
+          Open dialog
+        </Button>
+        <Menu label="More actions" trigger={<span aria-hidden>More</span>} items={[{ key: "rename", label: "Rename" }, { key: "delete", label: "Delete", destructive: true }]} />
+        <Tooltip text="Plain-language hint on a control with no room for a label.">
+          <Button variant="ghost">Hint</Button>
+        </Tooltip>
+      </div>
+      <Toast message="Saved to your watchlist" tone="success" />
+      <GroupedList
+        title="Settings"
+        footnote="Rows end in a chevron, a value or a switch; a destructive row is always last."
+        items={[
+          { key: "theme", label: "Theme", value: "Auto", onPress: () => {} },
+          { key: "haptics", label: "Notifications", control: <Toggle checked={switchOn} onChange={setSwitchOn} label="Notifications" /> },
+          { key: "delete", label: "Delete account", destructive: true, onPress: () => {} },
+        ]}
+      />
+      <Sheet open={sheet} onClose={() => setSheet(false)} title="Trade check-in" description="One shared sheet for every pop-up.">
+        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          A bottom sheet on a phone and a centred dialog on a wide screen. Swipe down, press Escape or tap outside to close.
+        </p>
+      </Sheet>
+      <ConfirmDialog open={dialog} title="Remove this league?" message="It will be removed from your saved leagues. You can add it again later." confirmLabel="Remove" destructive onConfirm={() => setDialog(false)} onCancel={() => setDialog(false)} />
+    </div>
+  );
+}
+
 function Family({ id, title, note, children }: { id: string; title: string; note: string; children: ReactNode }) {
   return (
     <section id={id} className="flex flex-col gap-4" aria-labelledby={`${id}-h`} data-testid={`family-${id}`}>
@@ -178,7 +223,7 @@ function Family({ id, title, note, children }: { id: string; title: string; note
       >
         <h2
           id={`${id}-h`}
-          className="uppercase"
+          className=""
           style={{ font: "var(--font-page-title)", letterSpacing: "var(--letter-spacing-eyebrow)" }}
         >
           {title}
@@ -237,7 +282,7 @@ function Spec({
 function DuplicateFlag() {
   return (
     <span
-      className="px-1.5 py-0.5 text-caption font-black uppercase"
+      className="px-1.5 py-0.5 text-caption font-black "
       style={{
         background: "var(--color-warning)",
         color: "#000",
@@ -253,7 +298,7 @@ function DuplicateFlag() {
 function Label({ children }: { children: ReactNode }) {
   return (
     <span
-      className="uppercase text-caption font-bold"
+      className="text-caption font-bold"
       style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       {children}
@@ -320,7 +365,7 @@ export function DesignSystemContent() {
     >
       <header className="flex flex-col gap-3">
         <span
-          className="uppercase font-extrabold"
+          className="font-extrabold"
           style={{ font: "var(--type-supporting-metadata)", color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}
         >
           Owner review / hidden
@@ -866,7 +911,7 @@ export function DesignSystemContent() {
       </Family>
 
       {/* 7. HEADERS */}
-      <Family id="headers" title="Headers" note="Section titles are uppercase with tight tracking; page titles use --font-page-title.">
+      <Family id="headers" title="Headers" note="Section titles are with tight tracking; page titles use --font-page-title.">
         <Spec name="SectionHeading" path="web-next/src/components/SectionHeading.tsx" note="Plain, kicker + note, and with a right-aligned action.">
           <SectionHeading>Team Snapshot</SectionHeading>
           <SectionHeading kicker="Head-to-head" note="Based on current starters.">
@@ -909,6 +954,9 @@ export function DesignSystemContent() {
               </div>
             </div>
           </div>
+        </Spec>
+        <Spec name="Shared pop-ups (live)" path="web-next/src/components/ui/{Sheet,ConfirmDialog,Menu,Tooltip,Toast,GroupedList}.tsx" note="Working examples: open the sheet and the dialog, the menu and the hint.">
+          <PopupsDemo />
         </Spec>
         <Spec name="Modal backdrop" path="globals.css (--color-scrim, used by .pqv-backdrop and every dialog)" note="One darkness for every sheet and dialog.">
           <div style={{ height: 80, background: "var(--color-scrim)", border: "var(--border-width-default) solid var(--color-border)" }} />

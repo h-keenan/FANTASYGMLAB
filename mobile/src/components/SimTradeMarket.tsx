@@ -91,7 +91,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.sm },
     grow: { flex: 1, minWidth: 0 },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     shopRow: { flexDirection: 'row', gap: spacing.sm },
     shopper: { flex: 1, minWidth: 0, alignItems: 'center', gap: 4 },
     shopName: { fontSize: FS.caption, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },

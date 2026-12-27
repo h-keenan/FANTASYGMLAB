@@ -446,7 +446,7 @@ export function PlayersContent({
             <div className="flex flex-col gap-4">
               {pickSeasons.map(([season, seasonPicks]) => (
                 <div key={season} className="flex flex-col gap-2">
-                  <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+                  <span className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
                     {season || "Future"}
                   </span>
                   <div className="glass-surface">

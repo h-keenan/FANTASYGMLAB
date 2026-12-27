@@ -88,7 +88,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     block: { gap: spacing.xs, marginTop: spacing.xs },
     row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.xs, rowGap: spacing.xs },
-    label: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     chip: {
       minHeight: 28,
       justifyContent: 'center',

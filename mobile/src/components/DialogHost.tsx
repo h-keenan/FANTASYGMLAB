@@ -1,0 +1,75 @@
+import React, { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, View } from 'react-native';
+
+import AppText from './AppText';
+import Button from './Button';
+import { useThemeMode } from '../context/ThemeModeContext';
+import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
+
+/**
+ * THE dialog (Apple dark look; twin of web-next's components/ui/ConfirmDialog.tsx). Replaces the system `Alert.alert` for
+ * decisions: themed, a short title and message, and up to three buttons stacked (the cancel last, a destructive one red).
+ * `const dialog = useDialog(); dialog.confirm({ title, message, actions })`. One dialog at a time; a newer one replaces the
+ * current. Failures and confirmations that need no button go through `notify` (NoticeToast) instead.
+ */
+export type DialogAction = { text: string; style?: 'default' | 'cancel' | 'destructive'; onPress?: () => void };
+export type DialogOptions = { title: string; message?: string; actions: DialogAction[] };
+type Dialog = { confirm: (options: DialogOptions) => void };
+
+const DialogContext = createContext<Dialog | null>(null);
+
+export function DialogProvider({ children }: { children: ReactNode }) {
+  const [current, setCurrent] = useState<DialogOptions | null>(null);
+  const close = useCallback(() => setCurrent(null), []);
+  const api = useMemo<Dialog>(() => ({ confirm: (options) => setCurrent(options) }), []);
+  return (
+    <DialogContext.Provider value={api}>
+      {children}
+      <DialogView options={current} onClose={close} />
+    </DialogContext.Provider>
+  );
+}
+
+/** Outside the provider (tests, stories) a call is a no-op rather than a crash. */
+export function useDialog(): Dialog {
+  return useContext(DialogContext) ?? { confirm: () => {} };
+}
+
+function DialogView({ options, onClose }: { options: DialogOptions | null; onClose: () => void }) {
+  const { colors } = useThemeMode();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  if (!options) return null;
+  const cancel = options.actions.find((a) => a.style === 'cancel');
+  const others = options.actions.filter((a) => a.style !== 'cancel');
+  const run = (a: DialogAction) => {
+    onClose();
+    a.onPress?.();
+  };
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={() => (cancel ? run(cancel) : onClose())} statusBarTranslucent>
+      <View style={styles.backdrop}>
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => (cancel ? run(cancel) : onClose())} accessibilityLabel="Close" accessibilityRole="button" />
+        <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
+          <AppText style={styles.title}>{options.title}</AppText>
+          {options.message ? <AppText style={styles.message}>{options.message}</AppText> : null}
+          <View style={styles.actions}>
+            {others.map((a) => (
+              <Button key={a.text} label={a.text} variant={a.style === 'destructive' ? 'danger' : 'primary'} onPress={() => run(a)} />
+            ))}
+            {cancel ? <Button label={cancel.text} variant="secondary" onPress={() => run(cancel)} /> : null}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    backdrop: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
+    card: { width: '100%', maxWidth: 360, backgroundColor: colors.sheetBacking, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.glassBorder, padding: spacing.lg, gap: spacing.sm },
+    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
+    message: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center' },
+    actions: { gap: spacing.sm, marginTop: spacing.sm },
+  });
+}

@@ -278,7 +278,7 @@ function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
       <View testID="trade-verdict" style={common.stack} accessibilityLiveRegion="polite">
         <AppText style={common.body}>
           {verdict.reason}
-          {chips ? <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>{`  ${chips}`}</AppText> : null}
+          {chips ? <AppText style={[common.muted, { fontWeight: '800' }]}>{`  ${chips}`}</AppText> : null}
         </AppText>
         {verdict.decision === 'counter' && verdict.counter ? (
           <TradeCompactCard
@@ -637,6 +637,6 @@ export function SimTradesTab({ ctx, seed, onSeedUsed }: { ctx: SimCtx; seed: Sim
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
   });
 }

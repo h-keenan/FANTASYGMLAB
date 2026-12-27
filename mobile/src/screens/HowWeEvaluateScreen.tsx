@@ -61,7 +61,6 @@ function createStyles(colors: ThemeColors) {
     kicker: {
       ...typography.kicker,
       color: colors.accent,
-      textTransform: 'uppercase',
       marginBottom: spacing.xs,
     },
     scorecard: { marginTop: spacing.lg, gap: spacing.sm },

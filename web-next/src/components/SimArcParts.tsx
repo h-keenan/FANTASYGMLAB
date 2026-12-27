@@ -22,7 +22,7 @@ import {
 } from "@/lib/simArcView";
 import type { SimArc, SimGamePlayer, SimWeekAward } from "@/lib/simGame";
 
-const EYEBROW = "text-label font-extrabold uppercase";
+const EYEBROW = "text-label font-extrabold";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 const ROLE_COLOR: Record<SimRaceSeries["role"], string> = {
@@ -137,7 +137,7 @@ export function SimPictureList({ arc, window }: { arc: SimArc; window?: number }
           {r.cutBelow && arc.picture.length > arc.playoff_spots ? (
             <li aria-hidden="true" className="flex items-center gap-2 px-1" style={{ color: "var(--color-success)" }}>
               <span className="flex-1" style={{ borderTop: "2px dashed var(--color-success)", opacity: 0.7 }} />
-              <span className="text-caption font-extrabold uppercase" style={{ letterSpacing: "var(--letter-spacing-badge)" }}>Cut line</span>
+              <span className="text-caption font-extrabold " style={{ letterSpacing: "var(--letter-spacing-badge)" }}>Cut line</span>
             </li>
           ) : null}
         </Fragment>

@@ -27,7 +27,7 @@ export function RangeCompare({
   if (rows.length === 0) return null;
   return (
     <div className="flex flex-col gap-1.5" data-testid="range-compare">
-      <div className={`${GRID} text-xs uppercase font-extrabold`} style={HEAD} aria-hidden="true">
+      <div className={`${GRID} text-xs font-extrabold`} style={HEAD} aria-hidden="true">
         <span />
         <span className="text-right">Proj</span>
         <span className="text-right">Low</span>

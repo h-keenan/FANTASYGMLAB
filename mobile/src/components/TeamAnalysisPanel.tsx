@@ -109,7 +109,6 @@ function createStyles(colors: ThemeColors) {
     detailLabel: {
       fontSize: FS.caption,
       fontWeight: '700',
-      textTransform: 'uppercase',
       letterSpacing: 0.4,
       marginBottom: 2,
     },

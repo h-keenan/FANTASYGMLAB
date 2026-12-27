@@ -212,7 +212,7 @@ function createStyles(colors: ThemeColors) {
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },
     wrapRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     body: { fontSize: FS.body, lineHeight: 21, color: colors.textSecondary },
     muted: { fontSize: FS.label, lineHeight: 18, color: colors.textTertiary },
     center: { textAlign: 'center' },

@@ -647,7 +647,6 @@ function createStyles(colors: ThemeColors) {
     fontWeight: '700',
     color: colors.textSecondary,
     textAlign: 'center',
-    textTransform: 'uppercase',
     letterSpacing: 0.3,
   },
   rowValueColumn: { flex: 1, alignItems: 'center' },
@@ -673,7 +672,7 @@ function createStyles(colors: ThemeColors) {
     padding: spacing.md,
     gap: 4,
   },
-  narrativeName: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, textTransform: 'uppercase', letterSpacing: 0.3 },
+  narrativeName: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.3 },
   narrativeText: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
   });
 }
