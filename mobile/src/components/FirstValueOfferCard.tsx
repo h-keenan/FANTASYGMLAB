@@ -62,7 +62,7 @@ export default function FirstValueOfferCard({ isPremium }: { isPremium: boolean 
       <View style={styles.actions}>
         <Button
           label={TRIAL_OFFER_CTA}
-          variant="premium"
+          variant="primary"
           onPress={() => {
             trackUse('paywall', 'offer_cta', { tier: 'free', props: { source_surface: SURFACE } });
             resolveTrialOffer();

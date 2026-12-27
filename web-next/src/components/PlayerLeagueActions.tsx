@@ -196,7 +196,7 @@ export function PlayerLeagueActions({
           );
         }
         return (
-          <Button key={key} variant="secondary" accent={Boolean(watching)} fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
+          <Button key={key} variant="secondary" fullWidth className={className} onClick={() => void toggleWatch()} disabled={watchBusy} aria-pressed={Boolean(watching)}>
             {watching ? "★ Watching" : "☆ Add to Watchlist"}
           </Button>
         );

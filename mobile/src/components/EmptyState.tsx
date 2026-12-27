@@ -34,8 +34,7 @@ export default function EmptyState({
   subtitle?: string;
   actionLabel?: string;
   onPressAction?: () => void;
-  /** Use 'premium' when the CTA is an upgrade (gold, glowing). */
-  actionVariant?: 'primary' | 'premium';
+  actionVariant?: 'primary';
   /** Optional lightweight text link under the primary action — for a
    * secondary path (e.g. "Don't have a league yet?") that shouldn't compete
    * visually with the main CTA button above it. */

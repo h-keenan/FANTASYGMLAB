@@ -127,7 +127,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {data.upsell.body}
           </p>
-          <ButtonLink href="/premium" variant="premium" size="sm" onClick={() => trackUse("weekly_roundup", "upsell_tapped", { leagueId, tier: "free" })}>
+          <ButtonLink href="/premium" variant="primary" size="sm" onClick={() => trackUse("weekly_roundup", "upsell_tapped", { leagueId, tier: "free" })}>
             Upgrade to Pro <Icon name="arrow-right" size="sm" />
           </ButtonLink>
         </AccentCard>

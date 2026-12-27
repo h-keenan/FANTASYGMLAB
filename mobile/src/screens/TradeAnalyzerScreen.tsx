@@ -697,7 +697,7 @@ export default function TradeAnalyzerScreen({ leagueId, leagueName, navigation, 
           {roleNotesLocked && !roleNotes.length ? (
             <View style={styles.roleNotesLock} testID="trade-role-notes-lock">
               <AppText style={styles.roleNote}>Pro: role changes for players in this trade</AppText>
-              <Button label="See Pro" variant="premium" size="sm" onPress={() => navigation.navigate('Paywall')} />
+              <Button label="See Pro" variant="primary" size="sm" onPress={() => navigation.navigate('Paywall')} />
             </View>
           ) : null}
           {verdict ? (

@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { trackUse } from '../lib/analytics';
 import { paidPreview } from '../lib/paidPreviews';
 import AccentCard from './AccentCard';
-import PremiumGlow from './PremiumGlow';
 import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -47,7 +46,6 @@ export default function PremiumLock({ title, description, feature, previewKey, l
   const preview = paidPreview(previewKey ?? gateFeature, leagueName);
 
   return (
-    <PremiumGlow radius={radii.md} pulse={false} strength={0.6}>
     <AccentCard accent={colors.premium} style={styles.card}>
       <View style={styles.titleRow}>
         <Ionicons name="lock-closed" size={16} color={colors.premium} />
@@ -69,7 +67,7 @@ export default function PremiumLock({ title, description, feature, previewKey, l
       ) : null}
       <Button
         label="Upgrade"
-        variant="premium"
+        variant="primary"
         onPress={() => {
           trackUse(gateFeature, 'upsell_tapped', { tier: 'free' });
           navigation.navigate('Paywall');
@@ -77,7 +75,6 @@ export default function PremiumLock({ title, description, feature, previewKey, l
         style={styles.button}
       />
     </AccentCard>
-    </PremiumGlow>
   );
 }
 

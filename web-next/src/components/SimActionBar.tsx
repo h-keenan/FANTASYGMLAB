@@ -134,7 +134,7 @@ export function SimActionBar({ ctx, paywalled, advancing, onAdvance, onSimTo, on
           <span className="ml-1.5">{auto.optimal ? "Optimal" : "Auto-set"}</span>
         </Button>
         {paywalled ? (
-          <ButtonLink href="/premium" variant="premium" size="sm">Go Pro to continue</ButtonLink>
+          <ButtonLink href="/premium" variant="primary" size="sm">Go Pro to continue</ButtonLink>
         ) : (
           <Button className="min-w-0 whitespace-nowrap max-md:flex-1 max-md:self-stretch" loading={advancing} disabled={state.blocked} onClick={tapAdvance} aria-label={`${advanceText}. ${simAdvanceLabel(game)}`} aria-describedby={state.reason ? reasonId : undefined}>
             {advanceText}

@@ -405,16 +405,16 @@ function PlanRow({
       >
         {plan === "pro" && manage.action === "store_settings" ? (
           <div className="flex flex-wrap gap-2">
-            <ButtonLink href={APPLE_SUBSCRIPTIONS_URL} variant="premium" size="sm" target="_blank" rel="noopener noreferrer">
+            <ButtonLink href={APPLE_SUBSCRIPTIONS_URL} variant="primary" size="sm" target="_blank" rel="noopener noreferrer">
               {BILLING_COPY.openAppStore}
             </ButtonLink>
-            <ButtonLink href={GOOGLE_SUBSCRIPTIONS_URL} variant="premium" size="sm" target="_blank" rel="noopener noreferrer">
+            <ButtonLink href={GOOGLE_SUBSCRIPTIONS_URL} variant="primary" size="sm" target="_blank" rel="noopener noreferrer">
               {BILLING_COPY.openGooglePlay}
             </ButtonLink>
           </div>
         ) : plan === "pro" ? (
           <Button
-            variant="premium"
+            variant="primary"
             size="sm"
             type="button"
             loading={busy}
@@ -429,7 +429,7 @@ function PlanRow({
             {busy ? "Opening…" : manage.label}
           </Button>
         ) : plan === "free" ? (
-          <ButtonLink href="/premium" variant="premium" size="sm">
+          <ButtonLink href="/premium" variant="primary" size="sm">
             Upgrade to Pro
           </ButtonLink>
         ) : null}

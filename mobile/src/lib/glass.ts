@@ -37,12 +37,6 @@ export interface GlassTokens {
   glassShade: string;
   /** Top-down sheen start color (fades to transparent). Web `--glass-sheen`. */
   glassSheen: string;
-  /** Primary button top highlight. Web `--btn-specular-primary`. */
-  btnSpecularPrimary: string;
-  /** Secondary button top highlight. Web `--btn-specular-secondary`. */
-  btnSpecularSecondary: string;
-  /** Primary button fill, top to bottom (same cyan family). Web `--btn-primary-gradient`. Same in light. */
-  btnPrimaryGradient: readonly [string, string, string];
   /** Ink on the primary button: dark in dark AND light (web `--btn-primary-ink`). */
   btnPrimaryInk: string;
 }
@@ -63,9 +57,6 @@ export const darkGlass: GlassTokens = {
   glassSpecular: 'rgba(255,255,255,0.28)',
   glassShade: 'rgba(0,0,0,0.35)',
   glassSheen: 'rgba(255,255,255,0.14)',
-  btnSpecularPrimary: 'rgba(255,255,255,0.65)',
-  btnSpecularSecondary: 'rgba(255,255,255,0.28)',
-  btnPrimaryGradient: ['#7ceefc', '#22d3ee', '#1bb8d2'],
   btnPrimaryInk: '#0b1220',
 };
 
@@ -85,9 +76,6 @@ export const lightGlass: GlassTokens = {
   glassSpecular: 'rgba(255,255,255,0.9)',
   glassShade: 'rgba(10,30,45,0.12)',
   glassSheen: 'rgba(255,255,255,0.6)',
-  btnSpecularPrimary: 'rgba(255,255,255,0.65)',
-  btnSpecularSecondary: 'rgba(255,255,255,0.9)',
-  btnPrimaryGradient: ['#7ceefc', '#22d3ee', '#1bb8d2'],
   btnPrimaryInk: '#0b1220',
 };
 

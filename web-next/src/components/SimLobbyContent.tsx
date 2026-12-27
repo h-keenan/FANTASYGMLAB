@@ -113,7 +113,7 @@ export function SimLobbyHub() {
           <label htmlFor="lobby-code" className="text-label font-semibold" style={muted}>Join with a code</label>
           <div className="flex gap-2">
             <Input id="lobby-code" className="flex-1 min-w-0" value={code} maxLength={12} autoCapitalize="characters" autoComplete="off" placeholder="K7QX2M" onChange={(e) => setCode(lobbyNormalizeCode(e.target.value))} />
-            <Button type="submit" variant="secondary" accent disabled={!lobbyCodeReady(code)}>Find league</Button>
+            <Button type="submit" variant="secondary" disabled={!lobbyCodeReady(code)}>Find league</Button>
           </div>
         </form>
       </Surface>

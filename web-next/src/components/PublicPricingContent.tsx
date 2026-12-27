@@ -84,7 +84,7 @@ export function PublicPricingContent() {
                 </span>
               </div>
             ) : null}
-            <Button variant="premium" type="button" onClick={createAccount} fullWidth>
+            <Button variant="primary" type="button" onClick={createAccount} fullWidth>
               Create your account
             </Button>
             <p className="text-xs text-center m-0" style={{ color: "var(--color-text-muted)" }}>

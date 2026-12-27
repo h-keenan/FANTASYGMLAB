@@ -122,7 +122,7 @@ export function AllTradesSection({ leagueId, strategy, lens }: { leagueId: strin
             <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
               Free shows {entitlement?.free_limit} ideas across All Trades. Go Pro to browse every team.
             </p>
-            <ButtonLink href="/premium" variant="premium" size="sm">
+            <ButtonLink href="/premium" variant="primary" size="sm">
               Upgrade <Icon name="arrow-right" size="sm" />
             </ButtonLink>
           </div>

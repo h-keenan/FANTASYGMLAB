@@ -118,7 +118,7 @@ export default function PlayerLeagueActions({
     if (key === 'find_trades') {
       return <Button key={key} label="Find trades" variant={variant} onPress={() => goTrades('search')} style={style} accessibilityLabel={`Find trades for ${name}`} />;
     }
-    return <Button key={key} label={watching ? '★ Watching' : '☆ Add to Watchlist'} variant="secondary" accent={Boolean(watching)} onPress={toggleWatch} disabled={busy} style={style} />;
+    return <Button key={key} label={watching ? '★ Watching' : '☆ Add to Watchlist'} variant="secondary" onPress={toggleWatch} disabled={busy} style={style} />;
   };
   return <View style={styles.row}>{(primary ? [primary, ...secondary] : secondary).map(buttonFor)}</View>;
 }

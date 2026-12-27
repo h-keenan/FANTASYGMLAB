@@ -137,7 +137,7 @@ export function SimOfferCard({
       ) : null}
       <div className="grid grid-cols-3 gap-2">
         <Button size="sm" fullWidth loading={busy} disabled={!canTrade} onClick={() => onRespond(item, "accept")}>Accept</Button>
-        <Button size="sm" fullWidth variant="secondary" accent disabled={busy || !canTrade} onClick={() => onCounter(item)}>Counter</Button>
+        <Button size="sm" fullWidth variant="secondary" disabled={busy || !canTrade} onClick={() => onCounter(item)}>Counter</Button>
         <Button size="sm" fullWidth variant="secondary" disabled={busy} onClick={() => onRespond(item, "decline")}>Decline</Button>
       </div>
       <span className="sr-only">{`Give ${item.you_give.map((a) => a.name).join(", ")}, get ${item.you_get.map((a) => a.name).join(", ")}.`}</span>

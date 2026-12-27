@@ -59,7 +59,7 @@ export function FirstValueOfferCard({ userId, isPremium }: { userId: string; isP
           {TRIAL_OFFER_NOTE}
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <ButtonLink href="/premium" variant="premium" size="sm" onClick={() => resolve("offer_cta")}>
+          <ButtonLink href="/premium" variant="primary" size="sm" onClick={() => resolve("offer_cta")}>
             {TRIAL_OFFER_CTA}
           </ButtonLink>
           <button type="button" onClick={() => resolve("offer_dismissed")} className="tap-link text-sm underline" style={{ color: "var(--color-text-muted)" }}>

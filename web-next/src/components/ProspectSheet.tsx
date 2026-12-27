@@ -285,7 +285,7 @@ function ProspectOverview({
             <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
               Grading prospects and following them is part of Pro.
             </span>
-            <ButtonLink href="/premium" variant="premium" size="sm">
+            <ButtonLink href="/premium" variant="primary" size="sm">
               See Pro
             </ButtonLink>
           </div>
@@ -380,7 +380,7 @@ function ProspectStats({ prospect, state }: { prospect: CollegeProspect; state: 
             <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
               Advanced metrics: PPA and usage
             </span>
-            <ButtonLink href="/premium" variant="premium" size="sm">
+            <ButtonLink href="/premium" variant="primary" size="sm">
               See Pro
             </ButtonLink>
           </div>

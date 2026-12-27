@@ -98,7 +98,7 @@ export function ProStatusCard({ sub, trialLabel, error, busy, onManage }: { sub:
           {error}
         </p>
       ) : null}
-      <Button variant="premium" type="button" onClick={onManage} loading={busy} fullWidth>
+      <Button variant="primary" type="button" onClick={onManage} loading={busy} fullWidth>
         {busy ? "Opening…" : PRO_PAGE_COPY.manageWeb}
       </Button>
     </section>

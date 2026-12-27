@@ -199,7 +199,7 @@ function PickCard({ item, maxGain, onOpen, styles, colors }: { item: WaiverBoard
         {neverPlayed ? <Tag label={neverPlayed.label} tone={TAG_TONE[neverPlayed.tone]} testID="pick-never-played" /> : null}
         {matchup ? <SurfaceChipPill chip={matchup} testID="board-chip-matchup" /> : null}
         <View style={{ flex: 1 }} />
-        <Button label={WAIVER_PICK_COPY.review} variant="secondary" accent size="sm" onPress={() => onOpen(item)} />
+        <Button label={WAIVER_PICK_COPY.review} variant="secondary" size="sm" onPress={() => onOpen(item)} />
       </View>
       {view.gainFill > 0 ? (
         <View style={styles.gainTrack} accessible accessibilityRole="image" accessibilityLabel={`Value gain ${view.gain?.label ?? ''}`}>

@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
  * between pages (and between web and app) that a shared component or token already answers:
  *
  *  1. One verb for "run it again": "Try again". "Retry" was the label on a handful of one-off buttons (web and app).
- *  2. One secondary call to action: `Button variant="accentOutline"`. Hand-rolled `border: 1px solid var(--color-accent)`
+ *  2. One secondary call to action: `Button variant="secondary"`. Hand-rolled `border: 1px solid var(--color-accent)`
  *     buttons were square-cornered and 36/44px/chip-sized depending on the page.
  *  3. One corner for text fields and selects: `.filter-input` / `.filter-select` take `--radius-control` like <Input>/<Select>.
  *  4. One caption on the in-row value stat: "Value" (web and app twins), never a second wording per page.
@@ -47,13 +47,16 @@ describe("ui consistency guard (audit 4)", () => {
     expect(hits).toEqual([]);
   });
 
-  it("no hand-rolled accent-outline button: use Button variant=\"secondary\" accent", () => {
+  it("no hand-rolled accent-outline button: use Button variant=\"secondary\"", () => {
     const re = /color:\s*"var\(--color-accent\)"[^}]*border:\s*"1px solid var\(--color-accent\)"/;
     const hits = scan(WEB_ROOT, re, /components\/Button\.tsx$/);
     expect(hits).toEqual([]);
-    // The twin variant exists on both platforms.
-    expect(readFileSync(path.join(WEB_ROOT, "components/Button.tsx"), "utf8")).toContain("accent?: boolean");
-    expect(readFileSync(path.join(APP_ROOT, "components/Button.tsx"), "utf8")).toContain("accent?: boolean");
+    // Both platforms have the same four plain variants and no gold or glow look.
+    for (const file of [path.join(WEB_ROOT, "components/Button.tsx"), path.join(APP_ROOT, "components/Button.tsx")]) {
+      const src = readFileSync(file, "utf8");
+      expect(src).toMatch(/ButtonVariant = .primary. \| .secondary. \| .ghost. \| .danger.;/);
+      expect(src).not.toMatch(/premium|Glow|LinearGradient/);
+    }
   });
 
   it(".filter-input and .filter-select use the control radius", () => {

@@ -93,7 +93,7 @@ export function SimOfferCard({ item, week, me, partner, busy, canTrade, roomSpot
       ) : null}
       <View style={styles.buttons}>
         <View style={styles.grow}><Button size="sm" label="Accept" loading={busy} disabled={!canTrade} onPress={() => onRespond(item, 'accept')} /></View>
-        <View style={styles.grow}><Button size="sm" variant="secondary" accent label="Counter" disabled={busy || !canTrade} onPress={() => onCounter(item)} /></View>
+        <View style={styles.grow}><Button size="sm" variant="secondary" label="Counter" disabled={busy || !canTrade} onPress={() => onCounter(item)} /></View>
         <View style={styles.grow}><Button size="sm" variant="secondary" label="Decline" disabled={busy} onPress={() => onRespond(item, 'decline')} /></View>
       </View>
     </GlassCard>

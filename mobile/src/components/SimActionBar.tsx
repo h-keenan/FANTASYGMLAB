@@ -97,7 +97,7 @@ export default function SimActionBar({ ctx, paywalled, advancing, onAdvance, onS
         ) : null}
         <View style={styles.advance}>
           {paywalled ? (
-            <Button label="Go Pro to continue" variant="premium" size="sm" onPress={onGoPro} />
+            <Button label="Go Pro to continue" variant="primary" size="sm" onPress={onGoPro} />
           ) : (
             <Button
               label={game.phase === 'playoffs' ? 'Play round' : `Advance ${state.label}`}

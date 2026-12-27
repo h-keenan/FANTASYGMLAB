@@ -104,7 +104,7 @@ export function PlanCheckout({
       {isGuest || accountRequired ? (
         <TrialAccountGate onSignedIn={() => setAccountRequired(false)} />
       ) : (
-        <Button variant="premium" type="button" onClick={subscribe} loading={busy} fullWidth>
+        <Button variant="primary" type="button" onClick={subscribe} loading={busy} fullWidth>
           {busy ? "Starting checkout…" : trialDays > 0 ? trialCtaLabel(trialDays) : "Subscribe"}
         </Button>
       )}

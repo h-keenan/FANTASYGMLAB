@@ -115,7 +115,7 @@ export function SimLobbyHubView({ onOpen, onCreate }: { onOpen: (code: string) =
         <View style={styles.stack}>
           <AppText style={styles.label}>Join with a code</AppText>
           <Input value={code} maxLength={12} autoCapitalize="characters" autoCorrect={false} placeholder="K7QX2M" accessibilityLabel="League code" onChangeText={(t) => setCode(lobbyNormalizeCode(t))} />
-          <Button label="Find league" variant="secondary" accent disabled={!lobbyCodeReady(code)} onPress={() => onOpen(lobbyNormalizeCode(code))} />
+          <Button label="Find league" variant="secondary" disabled={!lobbyCodeReady(code)} onPress={() => onOpen(lobbyNormalizeCode(code))} />
         </View>
       </Surface>
       <SegmentedControl options={LOBBY_TABS} active={tab} onChange={(key) => { setLobbies(null); setTab(key); }} />

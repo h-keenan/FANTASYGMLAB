@@ -70,12 +70,12 @@ export default function SimHub({
         <AppText style={styles.pageTitle} accessibilityRole="header">Fantasy Sim</AppText>
         <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
       </View>
-      <Button label="Play with friends" variant="secondary" accent onPress={onPlayWithFriends} />
+      <Button label="Play with friends" variant="secondary" onPress={onPlayWithFriends} />
       {block ? (
         <View style={styles.tight}>
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>
           <View style={styles.wrapRow}>
-            {isPremium === false ? <Button label="Go Pro" variant="premium" size="sm" onPress={onGoPro} /> : null}
+            {isPremium === false ? <Button label="Go Pro" variant="primary" size="sm" onPress={onGoPro} /> : null}
             <Button label="Manage games / delete one" variant="secondary" size="sm" onPress={onManage} />
           </View>
         </View>

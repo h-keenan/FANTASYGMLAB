@@ -181,7 +181,6 @@ test('sheetBacking matches web --sheet-backing and keeps text readable', () => {
 test('liquid glass phase 1 tokens match web in dark and light', async () => {
   const { darkGlass, lightGlass } = await import('./glass.ts');
   const norm = (v: string) => v.toLowerCase().replace(/\s+/g, '');
-  const gradient = (c: readonly string[]) => (c[0] === c[1] ? `linear-gradient(180deg,${c[0]},${c[2]})` : `linear-gradient(180deg,${c[0]},${c[1]}55%,${c[2]})`);
   const darkStart = css.indexOf('--glass-bg:');
   const darkGlassCss = css.slice(darkStart, css.indexOf('@media (prefers-color-scheme: light)', darkStart));
   const lightGlassCss = css.slice(css.indexOf(':root[data-theme="light"] {\n  --glass-bg'));
@@ -190,9 +189,6 @@ test('liquid glass phase 1 tokens match web in dark and light', async () => {
     assert.equal(norm(g.glassShade), cssVar(block, 'glass-shade'), `${mode} shade`);
     assert.equal(norm(g.glassDivider), cssVar(block, 'glass-divider'), `${mode} divider`);
     assert.equal(norm(g.glassSheen), cssVar(block, 'glass-sheen'), `${mode} sheen`);
-    assert.equal(norm(g.btnSpecularPrimary), cssVar(block, 'btn-specular-primary'), `${mode} btn primary specular`);
-    assert.equal(norm(g.btnSpecularSecondary), cssVar(block, 'btn-specular-secondary'), `${mode} btn secondary specular`);
-    assert.equal(gradient(g.btnPrimaryGradient), cssVar(block, 'btn-primary-gradient'), `${mode} primary gradient`);
     assert.equal(norm(g.btnPrimaryInk), cssVar(darkGlassCss, 'btn-primary-ink'), `${mode} primary ink`);
   }
   assert.equal(cssVar(darkCss, 'radius-sheet'), '28px');

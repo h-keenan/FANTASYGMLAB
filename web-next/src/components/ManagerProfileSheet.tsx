@@ -190,7 +190,7 @@ export function ManagerProfileSheet({
     data && !data.is_premium ? (
       <span className="flex flex-col items-start gap-2">
         <span className="font-bold">{data.upsell?.title ?? "Manager Tendencies"}</span>
-        <ButtonLink href="/premium" variant="premium" size="sm">
+        <ButtonLink href="/premium" variant="primary" size="sm">
           Upgrade <Icon name="arrow-right" size="sm" />
         </ButtonLink>
       </span>

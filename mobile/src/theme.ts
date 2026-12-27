@@ -150,10 +150,9 @@ const darkColors = {
   premium: '#E8B13A',
   premiumMuted: 'rgba(255,196,61,0.14)',
   // Premium gold button set (owner 2026-10-23: anything premium is ALWAYS gold with a glow).
-  // onPremium on premiumFill is ~12:1; premiumGlow is the halo color (see PremiumGlow).
+  // onPremium on premiumFill is ~12:1.
   premiumFill: '#E0A526',
   onPremium: '#1A1300',
-  premiumGlow: '#F0AA28',
   badgeBackground: 'rgba(103,232,249,0.14)',
   badgeText: '#9FF3FC',
   violet: '#8B93FF',
@@ -274,7 +273,6 @@ const lightColors = {
   // onPremium on premiumFill is ~9.8:1 (AA). The glow is a deeper amber so it reads on white.
   premiumFill: '#F2A900',
   onPremium: '#140E00',
-  premiumGlow: '#BE7D00',
   badgeBackground: 'rgba(0,95,112,0.18)',
   badgeText: '#005f70',
   violet: '#4535c4',

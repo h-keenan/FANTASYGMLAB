@@ -1,16 +1,16 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Button from '../components/Button';
 import PressableScale from '../components/PressableScale';
 import { Ionicons } from '@expo/vector-icons';
 import AppText from '../components/AppText';
-import PremiumGlow from '../components/PremiumGlow';
 import GridBackground from '../components/GridBackground';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import { useOrbClearance } from '../lib/orbLayout';
 import { useThemeMode } from '../context/ThemeModeContext';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TrialLapsed'>;
@@ -48,11 +48,9 @@ export default function TrialLapsedScreen({ navigation }: Props) {
           </AppText>
         </View>
 
-        <PremiumGlow radius={radii.md} style={styles.glowWrap}>
-          <PressableScale accessibilityRole="button" style={styles.primaryButton} onPress={() => navigation.replace('Paywall')}>
-            <AppText style={styles.primaryButtonText}>See the new plans</AppText>
-          </PressableScale>
-        </PremiumGlow>
+        <View style={styles.glowWrap}>
+          <Button label="See the new plans" onPress={() => navigation.replace('Paywall')} />
+        </View>
       </View>
     </View>
   );
@@ -74,13 +72,6 @@ function createStyles(colors: ThemeColors) {
       lineHeight: 23,
       paddingHorizontal: spacing.md,
     },
-    primaryButton: {
-      backgroundColor: colors.premiumFill,
-      borderRadius: radii.md,
-      paddingVertical: spacing.md + 2,
-      alignItems: 'center',
-    },
     glowWrap: { marginBottom: spacing.lg },
-    primaryButtonText: { fontSize: FS.titleSm, fontWeight: '600', color: colors.onPremium },
   });
 }

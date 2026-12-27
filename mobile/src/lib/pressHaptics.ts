@@ -15,7 +15,7 @@ export function pressHaptic(opts: { explicit?: HapticIntent | false; role?: stri
 }
 
 /** Button variants that are a primary action (a filled or accent-outline call to action) play a light impact; quiet variants do not. */
-const PRIMARY_VARIANTS = new Set(['primary', 'premium', 'danger', 'accentOutline']);
+const PRIMARY_VARIANTS = new Set(['primary', 'danger']);
 export function buttonHaptic(variant: string, explicit?: HapticIntent | false): HapticIntent | false {
   if (explicit !== undefined) return explicit;
   return PRIMARY_VARIANTS.has(variant) ? 'tap' : false;
