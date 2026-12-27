@@ -32,7 +32,7 @@ export default function PositionBadge({
       style={[
         styles.badge,
         size === 'md' && styles.badgeMd,
-        
+
       ]}
     >
       <AppText style={[styles.text, size === 'md' && styles.textMd, { color: tint.text }]} numberOfLines={1}>

@@ -31,7 +31,7 @@ export function AccentCard({
   return (
     <Tag
       ref={ref as Ref<HTMLDivElement>}
-      className={`flex flex-col ${compact ? "gap-1 py-3" : "gap-3 py-4"} ${className}`.trim()}
+      className={`open-section flex flex-col ${compact ? "gap-1 py-3" : "gap-3 py-4"} ${className}`.trim()}
       style={{ borderTop: "1px solid var(--color-border)", ...style }}
       {...rest}
     >

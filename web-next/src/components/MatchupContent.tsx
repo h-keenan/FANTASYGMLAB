@@ -424,7 +424,7 @@ function EdgeChips({ edges }: { edges: MatchupPositionEdge[] }) {
           <li
             key={chip.position}
             className="inline-flex items-center gap-1.5 px-2 py-1"
-            
+
           >
             <EdgeArrow edge={edge.edge} />
             <PositionBadge position={chip.position} />
