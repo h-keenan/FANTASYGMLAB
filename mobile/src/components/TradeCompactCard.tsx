@@ -7,6 +7,7 @@ import OvrGauge from './OvrGauge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import PickAvatar from './PickAvatar';
 import { PickTap } from './PlayerOpenContext';
+import { toneColor } from './FairnessMeterRow';
 import { SkeletonTradeCard } from './Skeleton';
 import { avatarSize, fairnessMeter, type FairnessMeter, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
 import { spacing, type ThemeColors, FS } from '../theme';
@@ -152,7 +153,7 @@ export default function TradeCompactCard({
       {/* ONE plain verdict line: the fairness read in words (green when it favours you, otherwise plain), then the short facts. */}
       {meter || meta.length > 0 ? (
         <AppText style={styles.meta} testID="fairness-meter" accessibilityLabel={meter && verdictLabel && mode === 'desk' ? `${meter.description}. Market read: ${verdictLabel}` : meter?.description}>
-          {meter ? <AppText style={[styles.verdict, { color: meter.tone === 'success' ? colors.success : colors.textPrimary }]} testID="fairness-label">{meter.label}</AppText> : null}
+          {meter ? <AppText style={[styles.verdict, { color: meter.tone === 'success' ? toneColor('success', colors) : colors.textPrimary }]} testID="fairness-label">{meter.label}</AppText> : null}
           {meta.length > 0 ? `${meter ? ' · ' : ''}${meta.join(' · ')}` : null}
         </AppText>
       ) : null}

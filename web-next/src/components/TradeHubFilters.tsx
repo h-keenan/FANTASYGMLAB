@@ -5,10 +5,10 @@ import { SkeletonBlock } from "@/components/Skeleton";
 
 function chipStyle(active: boolean) {
   return {
-    color: active ? "var(--pill-active-fg, var(--color-accent))" : "var(--color-text-secondary)",
-    border: `1px solid ${active ? "var(--color-accent)" : "var(--color-border)"}`,
-    background: active ? "var(--pill-active-bg, color-mix(in srgb, var(--color-accent) 10%, transparent))" : "var(--color-surface-muted)",
-    borderRadius: "var(--radius-pill)",
+    color: active ? "var(--color-text-primary)" : "var(--color-text-secondary)",
+    border: 0,
+    background: active ? "var(--segment-selected)" : "var(--segment-track)",
+    borderRadius: "var(--radius-segment-inner)",
     minHeight: "var(--touch-target-min)",
   } as const;
 }
@@ -44,7 +44,7 @@ export function TradeHubFilters({
         type="button"
         onClick={() => onChange({ impact: null, position: null })}
         aria-pressed={allActive}
-        className="px-4 text-sm font-bold shrink-0 whitespace-nowrap"
+        className="px-4 text-sm font-semibold shrink-0 whitespace-nowrap"
         style={chipStyle(allActive)}
       >
         All ({ideas.length})
@@ -57,7 +57,7 @@ export function TradeHubFilters({
             type="button"
             onClick={() => onChange({ ...filter, impact: active ? null : entry.tag })}
             aria-pressed={active}
-            className="px-4 text-sm font-bold shrink-0 whitespace-nowrap"
+            className="px-4 text-sm font-semibold shrink-0 whitespace-nowrap"
             style={chipStyle(active)}
           >
             {entry.label} ({entry.count})
@@ -74,7 +74,7 @@ export function TradeHubFilters({
                 onClick={() => onChange({ ...filter, position: active ? null : pos })}
                 aria-pressed={active}
                 aria-label={`Position ${pos}`}
-                className="px-4 text-sm font-bold shrink-0 whitespace-nowrap"
+                className="px-4 text-sm font-semibold shrink-0 whitespace-nowrap"
                 style={chipStyle(active)}
               >
                 {pos}

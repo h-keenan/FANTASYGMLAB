@@ -5597,6 +5597,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .pqv-hero-top--team [class*="prestige"]::after,
 .hero-story-head [class*="prestige"]::before,
 .hero-story-head [class*="prestige"]::after { content: none; }
+.pqv-modal .pqv-hero-top--team .pqv-hero-avatar-col :is(span, img) { border: 0 !important; box-shadow: none !important; }
 .pqv-hero-top--team .position-badge { color: inherit; }
 .pqv-hero-top--team [data-testid="injury-chip"] {
   background: var(--color-surface-primary);
