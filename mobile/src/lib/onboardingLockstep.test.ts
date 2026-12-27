@@ -6,8 +6,10 @@ import { isSimQuickStartUrl } from './simDeepLink.ts';
 import { tryTabFromUrl } from './tryDeepLink.ts';
 import {
   FEATURE_SAMPLES,
-  LEAGUE_PATH_STEPS,
-  NEW_PATH_STEPS,
+  ADVANCED_STEPS,
+  BEGINNER_STEPS,
+  PRE_LEVEL_STEPS,
+  SPORT_CHOICES,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   PRACTICE_APP_URL,
@@ -29,18 +31,25 @@ test('the shared onboarding flow is byte-identical to web', () => {
   assert.equal(mobile, web);
 });
 
-test('card 0 only until a path is chosen; the answer maps to existing experience levels', () => {
-  assert.deepEqual(stepsForPath(null), ['level']);
-  assert.deepEqual(stepsForPath('new'), NEW_PATH_STEPS);
-  assert.deepEqual(stepsForPath('league'), LEAGUE_PATH_STEPS);
-  assert.equal(levelForPath('new'), 'new_to_fantasy');
-  assert.equal(levelForPath('league'), 'advanced');
-  assert.equal(bucketForPath('new'), 'new');
-  assert.equal(bucketForPath('league'), 'expert');
+test('only the cards up to the level question until a path is chosen; the answer maps to existing experience levels', () => {
+  assert.deepEqual(stepsForPath(null), ['welcome', 'sports', 'level']);
+  assert.deepEqual(stepsForPath(null), PRE_LEVEL_STEPS);
+  assert.deepEqual(stepsForPath('beginner'), BEGINNER_STEPS);
+  assert.deepEqual(stepsForPath('advanced'), ADVANCED_STEPS);
+  assert.deepEqual(BEGINNER_STEPS, ['welcome', 'sports', 'level', 'team', 'roles', 'how', 'practice', 'plans', 'connect']);
+  assert.deepEqual(ADVANCED_STEPS, ['welcome', 'sports', 'level', 'team', 'plans', 'connect']);
+  assert.equal(levelForPath('beginner'), 'new_to_fantasy');
+  assert.equal(levelForPath('advanced'), 'advanced');
+  assert.equal(bucketForPath('beginner'), 'new');
+  assert.equal(bucketForPath('advanced'), 'expert');
+});
+
+test('only Football is a live sport', () => {
+  assert.deepEqual(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key), ['football']);
 });
 
 test('every card has copy without an em-dash and Skip is the one skip label', () => {
-  for (const key of [...NEW_PATH_STEPS, ...LEAGUE_PATH_STEPS]) {
+  for (const key of BEGINNER_STEPS) {
     assert.ok(ONBOARDING_CARDS[key].title.length > 0);
     assert.ok(!JSON.stringify(ONBOARDING_CARDS[key]).includes('—'));
   }

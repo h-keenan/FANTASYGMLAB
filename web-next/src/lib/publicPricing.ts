@@ -10,13 +10,11 @@ import { formatMoney } from "./money";
  * `authorizedBillingRequest`, which 401s without a session -- but the
  * underlying Supabase Edge Function (supabase/functions/billing-plans) is
  * explicitly public (its own comment: "works without a session (landing
- * page)"); fetchPublicTrialDays (lib/landingTrial.ts) already calls it the
- * same unauthenticated way for the trial-length line on "/". This mirrors
- * that, but keeps the full plan list (label/price/cadence/features)
- * instead of just trial_days.
+ * page)"), so it is called the same unauthenticated way here, keeping the
+ * full plan list (label/price/cadence/features).
  *
  * Resolves to null on any failure, or when NEXT_PUBLIC_BILLING_BACKEND is
- * "fastapi" (that rollback route requires auth, same as fetchPublicTrialDays)
+ * "fastapi" (that rollback route requires auth)
  * -- callers fall back to FALLBACK_PUBLIC_PLANS so the page still shows
  * something useful instead of breaking.
  */

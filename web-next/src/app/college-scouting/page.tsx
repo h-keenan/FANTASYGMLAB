@@ -77,7 +77,7 @@ export default function CollegeScoutingPage() {
         kicker="College Scouting"
         upsell={data.upsell ?? null}
         fallbackTitle="Scout the next rookie class"
-        fallbackBody="Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Start your free trial to unlock grading and following."
+        fallbackBody="Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Go Pro to unlock grading and following."
       />
     );
   }

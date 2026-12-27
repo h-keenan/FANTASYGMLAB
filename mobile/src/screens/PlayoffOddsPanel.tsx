@@ -119,7 +119,7 @@ export default function PlayoffOddsPanel({ leagueId, leagueName }: { leagueId: s
             title={locked.title || 'Your real shot at the playoffs'}
             description={
               locked.body ||
-              "Playoff Odds is a Pro feature: a rest-of-season simulation of your league's real schedule, every team's playoff chance and projected seed. Start your free trial to unlock it."
+              "Playoff Odds is a Pro feature: a rest-of-season simulation of your league's real schedule, every team's playoff chance and projected seed. Go Pro to unlock it."
             }
           />
         </View>

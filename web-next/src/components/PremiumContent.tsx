@@ -8,8 +8,8 @@ import { trackFeatureUse } from "@/lib/analytics";
 
 import { useAuth } from "@/context/AuthContext";
 import { TrialAccountGate, isAccountRequiredError } from "@/components/TrialAccountGate";
-import { api, type BillingPlan, type BillingTrial } from "@/lib/api";
-import { activeTrialDays, thenPriceLine, trialCtaLabel, trialEndLabel } from "@/lib/trialCopy";
+import { api, type BillingPlan } from "@/lib/api";
+import { trialEndLabel } from "@/lib/trialCopy";
 import dynamic from "next/dynamic";
 
 // Stripe.js + react-stripe-js load only when a checkout is actually opened.
@@ -21,7 +21,7 @@ import { PaywallLegalLinks, PlanOption } from "@/components/PaywallParts";
 import { ProHave, ProStatusCard, ProUnlocks } from "@/components/ProPageGlass";
 import { HelpLink } from "@/components/HelpLink";
 import { FALLBACK_PREMIUM_COMPARISON } from "@/lib/premiumComparison";
-import { PAYWALL_CARD_NOTE, PAYWALL_TRIAL_REASSURANCE, perMonthEquivalent } from "@/lib/paywallCopy";
+import { PAYWALL_TRIAL_REASSURANCE, perMonthEquivalent } from "@/lib/paywallCopy";
 import { PRO_PAGE_COPY } from "@/lib/proPageView";
 import type { PremiumComparisonRow } from "@/lib/premiumComparison";
 
@@ -32,7 +32,7 @@ const TIER_LABELS: Record<BillingPlan["tier"], string> = {
 
 /**
  * One plan at a time: price, the per-month equivalent for yearly, a full-width
- * CTA, and the trial/cancel reassurance. All billing logic (checkout start,
+ * CTA, and the cancel reassurance (web has no free trial; an existing trial still shows its end date). All billing logic (checkout start,
  * guest gate, embedded modal) is unchanged from the old per-plan cards; only
  * the layout changed. Benefits live once above (ProHighlights), never repeated
  * per plan.
@@ -42,14 +42,12 @@ export function PlanCheckout({
   monthlyPlan,
   returnTo,
   publishableKey,
-  trialDays = 0,
 }: {
   plan: BillingPlan;
   /** The same tier's monthly plan, for the per-month equivalent and savings. */
   monthlyPlan?: BillingPlan | null;
   returnTo?: string;
   publishableKey: string;
-  trialDays?: number;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,11 +103,11 @@ export function PlanCheckout({
         <TrialAccountGate onSignedIn={() => setAccountRequired(false)} />
       ) : (
         <Button variant="primary" type="button" onClick={subscribe} loading={busy} fullWidth>
-          {busy ? "Starting checkout…" : trialDays > 0 ? trialCtaLabel(trialDays) : "Subscribe"}
+          {busy ? "Starting checkout…" : "Subscribe"}
         </Button>
       )}
       <p className="text-xs text-center m-0" style={{ color: "var(--color-text-muted)" }}>
-        {trialDays > 0 ? `${thenPriceLine(plan)} ${PAYWALL_CARD_NOTE}` : PAYWALL_TRIAL_REASSURANCE}
+        {PAYWALL_TRIAL_REASSURANCE}
       </p>
       {clientSecret ? (
         <EmbeddedCheckoutModal clientSecret={clientSecret} publishableKey={publishableKey} onClose={() => setClientSecret(null)} />
@@ -119,7 +117,7 @@ export function PlanCheckout({
 }
 
 /** Plan selector for one tier (annual preselected, the better deal) with the purchase bar beneath it; sticky to the bottom on phones. */
-function TierPlans({ plans, publishableKey, trialDays }: { plans: BillingPlan[]; publishableKey: string; trialDays: number }) {
+function TierPlans({ plans, publishableKey }: { plans: BillingPlan[]; publishableKey: string }) {
   const monthly = plans.find((p) => p.interval === "monthly") ?? null;
   const annual = plans.find((p) => p.interval === "annual") ?? null;
   const [interval, setInterval] = useState<string>(annual ? "annual" : plans[0].interval);
@@ -136,7 +134,7 @@ function TierPlans({ plans, publishableKey, trialDays }: { plans: BillingPlan[];
         </div>
       ) : null}
       <div className="premium-cta-sticky">
-        <PlanCheckout plan={active} monthlyPlan={monthly} publishableKey={publishableKey} trialDays={active.tier === "pro" ? trialDays : 0} />
+        <PlanCheckout plan={active} monthlyPlan={monthly} publishableKey={publishableKey} />
       </div>
     </div>
   );
@@ -165,7 +163,6 @@ export function PremiumContent({
   entitlement,
   plans,
   publishableKey,
-  trial,
   trialEndsAt,
   comparison,
 }: {
@@ -173,12 +170,10 @@ export function PremiumContent({
   entitlement: "free" | "premium";
   plans: BillingPlan[];
   publishableKey: string;
-  trial?: BillingTrial;
   trialEndsAt?: string;
   comparison?: PremiumComparisonRow[];
 }) {
   const isPro = planOf({ entitlement, profile_status: "ok" }) === "pro";
-  const trialDays = activeTrialDays(trial);
   useEffect(() => {
     trackFeatureUse("premium_viewed", { props: { tier: isPro ? "pro" : "free" } });
   }, [isPro]);
@@ -201,7 +196,7 @@ export function PremiumContent({
           <section className="flex flex-col gap-3 max-lg:contents" aria-labelledby="plans-heading">
             <SectionTitle id="plans-heading">{isPro ? "Other plans" : PRO_PAGE_COPY.planTitle}</SectionTitle>
             {sellable.map((tier) => (
-              <TierPlans key={tier} plans={plans.filter((p) => p.tier === tier)} publishableKey={publishableKey} trialDays={trialDays} />
+              <TierPlans key={tier} plans={plans.filter((p) => p.tier === tier)} publishableKey={publishableKey} />
             ))}
           </section>
         ) : null}

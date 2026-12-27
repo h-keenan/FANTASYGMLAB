@@ -54,6 +54,11 @@ interface OnboardingContextValue {
   trialOfferArmed: boolean;
   /** Resolves the offer for good ("Continue free" or opening the Pro screen). */
   resolveTrialOffer: () => void;
+  /**
+   * The onboarding plans step was shown (with the store's real price and any trial). Finishing or skipping after that
+   * never arms the first-league offer card, so the same person is not offered the trial twice.
+   */
+  markPlansSeen: () => void;
 }
 
 const OnboardingContext = createContext<OnboardingContextValue | undefined>(undefined);
@@ -84,6 +89,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   // the same app session (never persisted) — no screen needs a re-render
   // when this flips, only a later imperative read.
   const firstLeagueRoutingRef = useRef(false);
+  const plansSeenRef = useRef(false);
 
   useEffect(() => {
     AsyncStorage.getItem(TRIAL_OFFER_KEY)
@@ -115,8 +121,9 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
   }, [userId]);
 
   const completeOnboarding = () => {
-    // Only a genuine first run arms the trial offer (a replay observes true).
-    if (onboardingComplete === false) {
+    // Only a genuine first run arms the trial offer (a replay observes true), and not after the plans step already
+    // showed it (never offer the trial twice).
+    if (onboardingComplete === false && !plansSeenRef.current) {
       AsyncStorage.setItem(TRIAL_OFFER_KEY, '1').catch(() => {});
       setTrialOfferArmed(true);
     }
@@ -141,6 +148,13 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
     return true;
   };
 
+  const markPlansSeen = () => {
+    plansSeenRef.current = true;
+    // A stale armed offer (app killed mid-onboarding on an older build) is resolved too.
+    setTrialOfferArmed(false);
+    AsyncStorage.removeItem(TRIAL_OFFER_KEY).catch(() => {});
+  };
+
   const resolveTrialOffer = () => {
     setTrialOfferArmed(false);
     AsyncStorage.removeItem(TRIAL_OFFER_KEY).catch(() => {});
@@ -154,6 +168,7 @@ export function OnboardingProvider({ children }: { children: React.ReactNode }) 
       consumeFirstLeagueTeamStanceRouting,
       trialOfferArmed,
       resolveTrialOffer,
+      markPlansSeen,
     }),
     [onboardingComplete, trialOfferArmed],
   );

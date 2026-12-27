@@ -1,4 +1,4 @@
-"""3-day Pro free trial: checkout params, eligibility, webhook transitions."""
+"""Pro free trial mechanics (off by default on web; STRIPE_TRIAL_DAYS turns it on): checkout params, eligibility, webhook transitions."""
 
 from __future__ import annotations
 
@@ -16,7 +16,8 @@ PAST = NOW - 3600
 
 
 def _config(**kw):
-    base = dict(secret_key="sk_test_1", price_monthly="price_m", price_annual="price_a")
+    # Trials are off by default on web; these tests exercise the mechanics, so the helper switches them on.
+    base = dict(secret_key="sk_test_1", price_monthly="price_m", price_annual="price_a", trial_days=3)
     base.update(kw)
     return stripe_billing.StripeBillingConfig(**base)
 
@@ -32,14 +33,15 @@ def _checkout(config, **kw):
 
 
 def test_trial_days_env_default_disable_and_junk():
-    assert stripe_billing.load_stripe_config(environ={}).trial_days == 3
+    # Web checkout has no free trial by default (founder decision 2026-12-27); an env override still works.
+    assert stripe_billing.load_stripe_config(environ={}).trial_days == 0
     assert stripe_billing.load_stripe_config(environ={"STRIPE_TRIAL_DAYS": "0"}).trial_days == 0
     assert stripe_billing.load_stripe_config(environ={"STRIPE_TRIAL_DAYS": "5"}).trial_days == 5
     assert stripe_billing.load_stripe_config(environ={"STRIPE_TRIAL_DAYS": "abc"}).trial_days == 0
 
 
 def test_checkout_has_three_day_trial_with_card_up_front():
-    kwargs = _checkout(_config())
+    kwargs = _checkout(_config(trial_days=3))
     assert kwargs["subscription_data"]["trial_period_days"] == 3
     assert kwargs["payment_method_collection"] == "always"
     assert kwargs["subscription_data"]["trial_settings"]["end_behavior"]["missing_payment_method"] == "cancel"
@@ -274,3 +276,10 @@ def test_revenuecat_non_trial_events_untouched():
     )
     assert "trial_transition" not in action
     assert "trial_ends_at" not in revenuecat_webhook.build_profile_entitlement_payload(action)
+
+
+def test_default_config_has_no_trial_and_checkout_sends_none():
+    cfg = stripe_billing.StripeBillingConfig(secret_key="sk_test_1", price_monthly="price_m", price_annual="price_a")
+    assert cfg.trial_days == 0
+    assert not stripe_billing.trial_eligible(cfg, profile={}, check_stripe=False)
+    assert "trial_period_days" not in _checkout(cfg)["subscription_data"]

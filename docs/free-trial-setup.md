@@ -1,11 +1,16 @@
-# 3-day free trial of Pro: owner setup
+# Free trial of Pro: owner setup
 
-Code is shipped; nothing below is configured by the code. Product decision: 3 days
-free, Pro only, one trial per account, payment method required up front.
+Update (founder decision): the free trial is MOBILE ONLY (store intro offers, length read from the store). The web has NO
+trial: `STRIPE_TRIAL_DAYS` now defaults to 0 (Python `DEFAULT_TRIAL_DAYS` and `supabase/functions/_shared/config.ts`).
+If `STRIPE_TRIAL_DAYS` is still set on the API service or the edge function secrets, unset it, or web checkout keeps
+offering a trial. Existing web trials keep working and still show their end date. The rest of this page describes the
+mechanics that remain when a trial length is set.
+
+Original decision: Pro only, one trial per account, payment method required up front.
 
 ## What the code does
 - Web (Stripe Checkout): `subscription_data.trial_period_days = STRIPE_TRIAL_DAYS`
-  (default 3, `0` disables, applies to Pro only, not Front Office), payment method
+  (default 0 = no web trial; set it to enable, applies to Pro only, not Front Office), payment method
   collected up front, and `trial_settings.end_behavior.missing_payment_method = cancel`
   so a trial with no usable card cancels instead of converting to free access.
 - One trial per account: no trial if the profile already has Stripe/RevenueCat

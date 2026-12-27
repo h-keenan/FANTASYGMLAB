@@ -1,6 +1,6 @@
 /**
  * One shared read of the public billing-plans Edge Function (no session needed) for the logged-out marketing surfaces.
- * The landing page's trial headline (lib/landingTrial.ts) and its pricing block (lib/publicPricing.ts) each asked for it on
+ * Public pricing readers (lib/publicPricing.ts) each ask for it on
  * mount, two identical requests per visit. They now share one in-flight/short-lived read. The request carries no caller
  * AbortSignal (an unmounting consumer must not cancel the other's read); consumers just ignore a late answer.
  * Resolves to null on any failure, and never pins a failed read.

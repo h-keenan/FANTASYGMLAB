@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fetchPublicBillingBody, resetPublicBillingBody } from "./publicBillingBody";
 import { fetchPublicBillingPlans } from "./publicPricing";
-import { fetchPublicTrialDays } from "./landingTrial";
 
 describe("publicBillingBody", () => {
   const fetchMock = vi.fn();
@@ -18,10 +17,9 @@ describe("publicBillingBody", () => {
     vi.unstubAllEnvs();
   });
 
-  it("the trial headline and the pricing block share one request", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ trial_days: 7, plans: [] }), { status: 200 }));
-    const [days] = await Promise.all([fetchPublicTrialDays(), fetchPublicBillingPlans()]);
-    expect(days).toBe(7);
+  it("two readers of the public plans share one request", async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ plans: [] }), { status: 200 }));
+    await Promise.all([fetchPublicBillingPlans(), fetchPublicBillingPlans()]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -34,12 +32,13 @@ describe("publicBillingBody", () => {
   });
 
   it("does not let one consumer's abort cancel the shared request", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ trial_days: 5 }), { status: 200 }));
+    const plan = { tier: "pro", interval: "annual", label: "Annual", price: "$1.00", cadence: "per year", features: [] };
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ plans: [plan] }), { status: 200 }));
     const aborted = new AbortController();
-    const first = fetchPublicTrialDays(aborted.signal);
-    const second = fetchPublicTrialDays();
+    const first = fetchPublicBillingPlans(aborted.signal);
+    const second = fetchPublicBillingPlans();
     aborted.abort();
     expect(await first).toBeNull();
-    expect(await second).toBe(5);
+    expect(await second).toEqual([plan]);
   });
 });

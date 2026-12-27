@@ -169,7 +169,7 @@ export function DraftCenterContent({
           leagueName={leagueName}
           upsell={proLock.upsell}
           fallbackTitle="Know where you stand on draft capital"
-          fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Start your free trial to unlock them."
+          fallbackBody="Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them."
         />
       ) : null}
 

@@ -78,4 +78,4 @@ export function envValue(env: Env, name: string): string {
 
 /** Stable machine code + copy for "guests may not buy" (create-checkout-session). */
 export const ACCOUNT_REQUIRED_CODE = "account_required";
-export const ACCOUNT_REQUIRED_MESSAGE = "Create an account to start your free trial.";
+export const ACCOUNT_REQUIRED_MESSAGE = "Create an account to subscribe.";

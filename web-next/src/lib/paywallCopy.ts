@@ -62,7 +62,6 @@ export function annualSavingsPercent(monthly: string | number | null | undefined
 }
 
 export const PAYWALL_TRIAL_REASSURANCE = "Cancel anytime. You can switch plans or stop whenever you like.";
-export const PAYWALL_CARD_NOTE = "The Pro trial needs a card. The free plan never does.";
 export const PAYWALL_COMPARISON_TITLE = "Compare plans";
 
 export interface PreviewRow {
