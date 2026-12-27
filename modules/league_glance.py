@@ -195,10 +195,19 @@ def project_trade_tile(tile: Mapping[str, Any] | None) -> dict[str, Any] | None:
     if not headline:
         return None
     presentation = tile.get("presentation") or {}
-    return {
+    out = {
         "headline": headline,
         "partner_team_name": _text(presentation.get("partner_team_name")),
     }
+    # Additive, for the Desk's best-moves list (modules.desk_moves): the engine's own one-line reason and its own
+    # confidence label. Left out when the tile has none, never made up.
+    reason = _text(tile.get("note"))
+    if reason:
+        out["reason"] = reason
+    confidence = _text(presentation.get("trade_confidence_label"))
+    if confidence:
+        out["confidence"] = confidence
+    return out
 
 
 def project_need_tile(tile: Mapping[str, Any] | None) -> dict[str, Any] | None:

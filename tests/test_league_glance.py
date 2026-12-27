@@ -181,7 +181,11 @@ def test_projections_trim_tiles_to_the_glance_fields():
     trade = league_glance.project_trade_tile(
         {"value": "Get Star Back", "note": "long", "presentation": {"partner_team_name": "Rivals", "trade_package": {}}}
     )
-    assert trade == {"headline": "Get Star Back", "partner_team_name": "Rivals"}
+    assert trade == {"headline": "Get Star Back", "partner_team_name": "Rivals", "reason": "long"}
+    with_confidence = league_glance.project_trade_tile(
+        {"value": "Get Star Back", "presentation": {"partner_team_name": "Rivals", "trade_confidence_label": "High confidence"}}
+    )
+    assert with_confidence == {"headline": "Get Star Back", "partner_team_name": "Rivals", "confidence": "High confidence"}
 
     need = league_glance.project_need_tile(
         {"category": "true_need", "label": "Biggest Team Need", "value": "TE", "note": "long", "tier_label": "Need"}
