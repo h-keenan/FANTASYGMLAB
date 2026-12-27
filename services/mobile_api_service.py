@@ -15819,6 +15819,10 @@ def _project_league_glance(
     matchup = _clean_mapping(desk.get("matchup"))
     if matchup:
         out["matchup"] = matchup
+    lineup_row = desk.get("lineup_row")
+    if isinstance(lineup_row, dict) and lineup_row.get("tone"):
+        # Whether this week's lineup needs a look: "set" is the Dashboard's own "looks set" verdict.
+        out["lineup"] = {"set": lineup_row.get("tone") != "risk"}
     action = league_glance_desk.pick_top_action(
         lineup_row=desk.get("lineup_row"), waiver=glance.get("waiver"), trade=glance.get("trade")
     )

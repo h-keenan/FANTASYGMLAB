@@ -452,6 +452,7 @@ def test_premium_row_carries_matchup_action_and_players_today_and_keeps_old_fiel
         "player_id": "p1",
     }
     assert row["playing_today"][0]["name"] == "J. Chase"
+    assert row["lineup"] == {"set": False}  # a lineup problem: not set
 
 
 def test_off_season_or_unreadable_league_leaves_the_desk_slots_out(monkeypatch):
