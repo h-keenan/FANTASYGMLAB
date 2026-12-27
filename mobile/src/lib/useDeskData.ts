@@ -20,6 +20,8 @@ export interface DeskData {
   stale: boolean;
   saveLayout: (next: DeskLayout | 'reset') => void;
   reload: () => void;
+  /** Re-read just the glance (no spinner, nothing else): what live polling calls. */
+  refresh: () => void;
 }
 
 /**
@@ -106,5 +108,17 @@ export function useDesk(): DeskData {
 
   const merged = saved === null ? glance : withSavedLeagues(glance, saved);
   const state = deskScreenState({ glance: merged, loading: loading && !glance, offline: offline && stale, savedLeagueCount: saved === null ? null : saved.length });
-  return { state, glance: merged, layout, stale, saveLayout, reload: () => setToken((t) => t + 1) };
+  const refresh = useCallback(() => {
+    if (!uid) return;
+    api.getLeaguesGlance().then(
+      (result) => {
+        const read = result as unknown as GlanceLike;
+        setGlance(read);
+        setStale(false);
+        void cacheGlance(store, read, Date.now());
+      },
+      () => setStale(true),
+    );
+  }, [uid]);
+  return { state, glance: merged, layout, stale, saveLayout, reload: () => setToken((t) => t + 1), refresh };
 }

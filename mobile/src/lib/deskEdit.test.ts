@@ -26,9 +26,9 @@ test('Move up and Move down are offered only where they can go, and do what a dr
 });
 
 test('switching a section off and resetting to default', () => {
-  const off = toggleSection(defaultDeskLayout(), 'news', false, 1);
-  assert.equal(editableSections(off).find((s) => s.id === 'news')?.on, false);
+  const on = toggleSection(defaultDeskLayout(), 'news', true, 1);
+  assert.equal(editableSections(on).find((s) => s.id === 'news')?.on, true);
   const reset = resetLayout(9);
-  assert.equal(editableSections(reset).find((s) => s.id === 'news')?.on, true);
+  assert.equal(editableSections(reset).find((s) => s.id === 'news')?.on, false);
   assert.equal(reset.updated_at, 9);
 });

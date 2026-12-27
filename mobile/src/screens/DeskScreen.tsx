@@ -1,45 +1,74 @@
-import React, { useCallback, useMemo, useState } from 'react';
-import { DeviceEventEmitter, PixelRatio, useWindowDimensions, View } from 'react-native';
-import { useNavigation, useRoute } from '@react-navigation/native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AppState, DeviceEventEmitter, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 
 import DeskHeader from '../components/desk/DeskHeader';
-import DeskPanelCard from '../components/desk/DeskPanelCard';
-import DeskPanelSheet from '../components/desk/DeskPanelSheet';
+import DeskPanelView from '../components/desk/DeskPanels';
 import DeskScaffold from '../components/desk/DeskScaffold';
 import { DeskNote, DeskSkeleton, DestinationRowView } from '../components/desk/DeskParts';
 import DeskWindow from '../components/desk/DeskWindow';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { deskLeagueRows, deskSummary, isBeginnerMode } from '../lib/desk';
-import { deskPanels, type DeskPanel } from '../lib/deskPanels';
+import { deskIsLive, deskPanels, updatedAgo, type DeskPanel } from '../lib/deskPanels';
 import { deskTarget, type DeskRouteKind } from '../lib/deskRoutes';
-import { deskGridColumns } from '../lib/deskGrid';
 import { setLastLeague } from '../lib/lastLeague';
 import { LAST_LEAGUE_CHANGED_EVENT, useLastLeague } from '../lib/useLastLeague';
 import { useDesk } from '../lib/useDeskData';
 import { spacing } from '../theme';
 
-const GAP = spacing.md;
+/** Live refresh, no faster than the server's own hint (30 s or slower). */
+const POLL_MS = 30_000;
 
 /**
- * THE DESK: the home of everything (twin of web's DeskPage). A grid of small panels (title, one big fact, one short line);
- * tapping one opens its rows in the shared Sheet. Panels are the person's own (Desk settings); a panel with no real data hides
- * itself. Two columns that fit one screen, one column at 320pt or large text. Home uses only the glance response; nothing else
- * loads until a panel opens. The signed-in app opens here. `route.params.panel` opens a panel (linkable).
+ * THE DESK: the home of everything, drawn as a live display (twin of web's DeskPage). One panel per league (your score, theirs, one
+ * starter on his team's colour), Your players, NFL games; Trades, Waivers and News are panels too once switched on in Desk
+ * settings. Every panel opens an existing full page, never a pop-up. Home uses only the glance response, refreshed every 30 s while
+ * the Desk is on screen and something is live; otherwise it shows when the data was read. The signed-in app opens here.
  */
 export default function DeskScreen() {
   const navigation = useNavigation<any>();
-  const route = useRoute<any>();
   const { level } = useExperienceLevel();
   const desk = useDesk();
   const last = useLastLeague('Desk');
-  const now = useMemo(() => new Date(), []);
+  const [now, setNow] = useState(() => new Date());
   const mode = isBeginnerMode(level) ? 'beginner' : 'advanced';
-  const { width, fontScale } = useWindowDimensions();
-  const [openId, setOpenId] = useState<string | null>((route?.params?.panel as string | undefined) ?? null);
+  const glance = desk.glance;
+  const live = deskIsLive(glance);
+  const refresh = desk.refresh;
+
+  // Poll only while this screen is focused AND the app is in the foreground AND a game is live.
+  useEffect(() => {
+    if (!live) return undefined;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => {
+      if (!timer) timer = setInterval(refresh, POLL_MS);
+    };
+    const stop = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    const offFocus = navigation.addListener('focus', start);
+    const offBlur = navigation.addListener('blur', stop);
+    const sub = AppState.addEventListener('change', (s) => (s === 'active' ? start() : stop()));
+    if (AppState.currentState === 'active' && navigation.isFocused()) start();
+    return () => {
+      stop();
+      offFocus();
+      offBlur();
+      sub.remove();
+    };
+  }, [live, refresh, navigation]);
+
+  useEffect(() => {
+    if (live) return undefined;
+    const id = setInterval(() => setNow(new Date()), 60_000);
+    return () => clearInterval(id);
+  }, [live]);
 
   const go = useCallback(
-    (kind: DeskRouteKind, leagueId: string, leagueName: string, playerId?: string) => {
-      const t = deskTarget(kind, leagueId, leagueName, playerId);
+    (panel: DeskPanel) => {
+      const kind: DeskRouteKind = panel.target.kind;
+      const t = deskTarget(kind, panel.target.leagueId, panel.target.leagueName, panel.target.playerId);
       navigation.navigate(t.name, t.params);
     },
     [navigation],
@@ -49,13 +78,10 @@ export default function DeskScreen() {
     DeviceEventEmitter.emit(LAST_LEAGUE_CHANGED_EVENT);
   }, []);
 
-  const glance = desk.glance;
   const rows = glance ? deskLeagueRows(glance, { now, beginner: mode === 'beginner' }) : [];
   const leagues = glance ? glance.leagues.map((l) => ({ id: l.league_id, name: l.league_name })) : [];
   const panels = useMemo(() => (glance ? deskPanels(glance, desk.layout, mode, { now }) : []), [glance, desk.layout, mode, now]);
-  const active = panels.find((p) => p.id === openId) ?? null;
-  const columns = deskGridColumns(width, fontScale || PixelRatio.getFontScale());
-  const cell = columns === 1 ? '100%' : Math.floor((width - 2 * spacing.lg - GAP) / 2);
+  const updated = !live && glance ? updatedAgo(glance.updated_at, now) : '';
 
   return (
     <DeskScaffold testID="desk">
@@ -81,14 +107,14 @@ export default function DeskScreen() {
       {desk.state === 'ready' && glance ? (
         <>
           {desk.stale ? <DeskNote testID="desk-stale">Showing what we had last. Scores update when you are back online.</DeskNote> : null}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: GAP }} testID="desk-grid">
-            {panels.map((p: DeskPanel) => (
-              <DeskPanelCard key={p.id} panel={p} width={cell} onOpen={(x) => setOpenId(x.id)} />
+          <View style={{ gap: spacing.md }} testID="desk-grid">
+            {panels.map((p) => (
+              <DeskPanelView key={p.id} panel={p} go={go} />
             ))}
           </View>
+          {updated ? <DeskNote testID="desk-updated">{updated}</DeskNote> : null}
         </>
       ) : null}
-      <DeskPanelSheet panel={active} onClose={() => setOpenId(null)} go={go} onRetry={desk.reload} onLearn={() => navigation.navigate('Learn')} />
     </DeskScaffold>
   );
 }
