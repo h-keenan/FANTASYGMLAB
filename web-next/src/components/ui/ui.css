@@ -1694,9 +1694,9 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .scoreboard-game { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
 .scoreboard-game + .scoreboard-game { padding-left: var(--space-md); border-left: var(--border-width-default) solid #38383a; }
 .scoreboard-team { display: flex; align-items: baseline; gap: var(--space-xs); min-width: 0; }
-.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-body-lg); }
+.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-title); }
 .scoreboard-name { flex: 1 1 auto; min-width: 0; color: #aeaeb2; font-size: var(--text-caption); overflow-wrap: anywhere; }
-.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-title); font-variant-numeric: tabular-nums; }
+.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-display); line-height: 1; font-variant-numeric: tabular-nums; }
 .scoreboard-status { color: #aeaeb2; font-size: var(--text-caption); }
 .scoreboard-status[data-live="true"] { color: #30d158; font-weight: var(--font-weight-semibold); }
 @media (max-width: 380px) { .scoreboard-panel { flex-direction: column; } .scoreboard-game + .scoreboard-game { padding-left: 0; border-left: 0; } }
@@ -1704,6 +1704,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 /* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */
 .ob-list { margin: var(--space-lg) 0 0; padding: 0; list-style: none; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
 .ob-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 3.5rem; padding: var(--space-md) var(--space-lg); background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); color: var(--color-text-primary); font: inherit; text-align: left; }
+.ob-list + a, .ob-list + button { margin-top: var(--space-md); }
 .ob-row:last-child { border-bottom-color: transparent; }
 button.ob-row { cursor: pointer; }
 .ob-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }

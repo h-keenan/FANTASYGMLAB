@@ -180,11 +180,8 @@ export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
   simcomplete: "Illustration of a season in review with a final grade",
 };
 
-/** Which illustration each card shows (cards not listed have none). */
-export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {
-  practice: "simdraft",
-  connect: "matchup",
-};
+/** Which illustration each card shows (cards not listed have none). The drawn phone screens are the retired look, so no step uses one now. */
+export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {};
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */
 export const SKIP_LABEL = "Skip";

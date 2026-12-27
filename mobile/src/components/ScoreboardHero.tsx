@@ -51,8 +51,8 @@ const styles = StyleSheet.create({
   game: { flex: 1, minWidth: 0, gap: spacing.xs },
   gameRule: { paddingLeft: spacing.md, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: RULE },
   team: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.xs },
-  code: { fontSize: FS.bodyLg, fontWeight: '700', color: INK },
-  score: { fontSize: FS.title, fontWeight: '700', color: INK, fontVariant: ['tabular-nums'] },
+  code: { fontSize: FS.titleSm, fontWeight: '700', color: INK },
+  score: { fontSize: FS.display, lineHeight: 36, fontWeight: '700', color: INK, fontVariant: ['tabular-nums'] },
   status: { fontSize: FS.caption, color: INK_SOFT },
   statusLive: { color: LIVE, fontWeight: '600' },
 });
