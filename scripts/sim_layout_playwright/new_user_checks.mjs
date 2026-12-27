@@ -37,11 +37,11 @@ export const FIRST_MODULE = () => {
     if (isCard(k) || !k.children.length) { node = k; break; }
     node = k;
   }
-  // First card/row: the first visible surface (shadow, backdrop blur or a list row) at least 48px tall that is not a control or the tab strip; what the owner means by "the first module".
+  // First card/row: the first visible surface (shadow, backdrop blur, a solid .glass-surface card or a list row) at least 48px tall that is not a control or the tab strip; what the owner means by "the first module".
   const cardEl = [...document.querySelectorAll("main *")].find((el) => {
     if (!vis(el) || isChrome(el) || el.closest(".pill-row-glass, [data-testid=sim-game-header]") || el.matches("button,input,select,a,[role=tab],[role=tablist]")) return false;
     const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
-    return r.height >= 48 && (r.width >= 200 || el.matches("[data-tile-span]")) && (cs.boxShadow !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || el.matches("[data-testid$=-row],[data-testid=player-accordion-row],[data-tile-span]"));
+    return r.height >= 48 && (r.width >= 200 || el.matches("[data-tile-span]")) && (cs.boxShadow !== "none" || (cs.backdropFilter && cs.backdropFilter !== "none") || el.matches(".glass-surface,.glass-nested") || el.matches("[data-testid$=-row],[data-testid=player-accordion-row],[data-tile-span]"));
   });
   const cardGap = cardEl ? Math.round(cardEl.getBoundingClientRect().top + scrollY - navBottom) : null;
   const r = node.getBoundingClientRect();

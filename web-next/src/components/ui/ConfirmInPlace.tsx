@@ -181,7 +181,7 @@ export function ConfirmInPlace({
   const triggerStyle: CSSProperties = {
     borderColor: "var(--color-danger)",
     color: "var(--color-danger)",
-    background: armedTapAgain ? "color-mix(in srgb, var(--color-danger) 16%, transparent)" : "transparent",
+    background: armedTapAgain ? "color-mix(in srgb, var(--color-danger) 10%, transparent)" : "transparent",
   };
 
   let trigger: ReactNode;

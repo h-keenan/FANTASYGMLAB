@@ -65,7 +65,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   const compactChip = context ? pillPrimaryCompact(context, layerW - 8) : false;
   return (
     <View style={[bare ? styles.bare : styles.pill, styles.line, style]} testID={testID}>
-      {bare ? null : <GlassEdges radius={28} sheen shade />}
+      {bare ? null : <GlassEdges radius={radii.lg} sheen shade />}
       {orb}
       <View style={styles.cells}>
       {context ? (
@@ -135,20 +135,14 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
 function createStyles(colors: ThemeColors) {
   const target = BAR_METRICS.buttonMinHeight;
   return StyleSheet.create({
-    // Frosted capsule: the app has no live blur, so the fill is the solid elevated surface (web's --pill-glass-bg is 90%+ opaque);
-    // a translucent fill let list text read through the labels.
+    // Solid grey bar (web --pill-glass-bg = the card surface): a plain fill, hairline rim, no shadow.
     pill: {
-      borderRadius: 28,
+      borderRadius: radii.lg,
       borderWidth: 1,
       borderColor: colors.glassBorder,
       backgroundColor: colors.backgroundElevated,
       paddingHorizontal: BAR_METRICS.pillPadding,
       paddingVertical: BAR_METRICS.pillPadding,
-      shadowColor: '#000',
-      shadowOpacity: 0.4,
-      shadowRadius: 12,
-      shadowOffset: { width: 0, height: 6 },
-      elevation: 6,
     },
     fill: { flex: 1, minWidth: 0 },
     line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -160,12 +154,12 @@ function createStyles(colors: ThemeColors) {
     tabsContent: { flexGrow: 1, alignItems: 'center', gap: 1 },
     fadeEnd: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 18 },
     fadeStart: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 },
-    tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, flexShrink: 0, flexGrow: 1 },
+    tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, flexShrink: 0, flexGrow: 1 },
     tabPro: { marginLeft: 4 },
     tabOn: { backgroundColor: colors.glassInset },
     tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     tabTextOn: { color: colors.textPrimary },
-    primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.accentStrong },
+    primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.accentStrong },
     primarySelection: { flex: 1, alignItems: 'center' },
     primaryIcon: { width: 44, height: 44, minHeight: 44, paddingHorizontal: 0, alignItems: 'center' },
     primaryText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },

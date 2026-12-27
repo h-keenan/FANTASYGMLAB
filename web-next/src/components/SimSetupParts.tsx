@@ -33,7 +33,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
               height: 36,
               borderRadius: "var(--radius-control)",
               color: "var(--color-accent)",
-              background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
+              background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
               border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
             }}
           >
@@ -161,7 +161,7 @@ export function SetupSummaryCard({ headline, chips, detail, testId }: { headline
                 padding: "4px 12px",
                 borderRadius: "var(--radius-pill)",
                 color: "var(--color-accent)",
-                background: "color-mix(in srgb, var(--color-accent) 12%, transparent)",
+                background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
                 border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
               }}
             >
@@ -216,7 +216,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
       style={{
         paddingBottom: "max(var(--space-md), env(safe-area-inset-bottom))",
         background: "var(--glass-bg)",
-        backdropFilter: "blur(28px) saturate(180%)",
+        backdropFilter: "var(--frost)",
         borderTop: "1px solid var(--glass-divider)",
       }}
     >

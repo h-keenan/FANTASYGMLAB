@@ -4,20 +4,36 @@ import { describe, expect, it } from "vitest";
 
 const css = readFileSync(resolve(__dirname, "globals.css"), "utf8");
 
-describe("light mode keeps the Liquid Glass look (same animated background and button as dark)", () => {
-  it("never hides the drifting field lines, the sweep or the mid aurora in light", () => {
-    expect(css).not.toMatch(/:root(?::not\(\[data-theme="dark"\]\)|\[data-theme="light"\]) \.app-background-field,\s*:root[^{]*\.app-background-sweep\s*\{\s*display:\s*none/);
-    expect(css).not.toMatch(/app-background-aurora--mid\s*\{\s*display:\s*none/);
+describe("the Apple dark look: plain page, solid surfaces, light follows the device", () => {
+  it("has no ambient background, field lines or sweep in the global stylesheet", () => {
+    expect(css).not.toContain("app-background");
+    expect(css).not.toContain("repeating-linear-gradient");
+    expect(css).not.toContain("field-drift-x");
   });
 
-  it("light aurora, glass fill and primary gradient are the approved values in both the media query and the manual override", () => {
-    expect(css.match(/rgba\(0, 170, 205, 0\.3\), transparent 70%\), radial-gradient\(46% 52% at 74% 22%, rgba\(110, 100, 240, 0\.3\)/g)).toHaveLength(2);
-    expect(css.match(/--glass-border: rgba\(255, 255, 255, 0\.45\);/g)).toHaveLength(2);
-    expect(css.match(/rgba\(255, 255, 255, 0\.78\), rgba\(236, 246, 252, 0\.74\)/g)).toHaveLength(2);
-    expect(css).not.toContain("--btn-primary-gradient: linear-gradient(180deg, #00505f, #00505f)");
+  it("surfaces are solid: the glass tokens alias the grey ramp and the one frost token is off", () => {
+    expect(css).toContain("--frost: none;");
+    expect(css).toContain("--glass-bg: var(--color-surface-primary);");
+    expect(css).toContain("--glass-nested-bg: var(--color-surface-raised);");
+    // The one allowed backdrop-filter value is var(--frost); a literal blur() would be a second, per-rule frost.
+    expect(css).not.toMatch(/backdrop-filter:\s*blur\(/);
   });
 
-  it("OLED dimming stays dark-only", () => {
-    expect(css).toContain(':root[data-oled="on"][data-theme="dark"] .app-background-aurora');
+  it("dark is pure black and light is the grouped light grey, in the media query and the manual override", () => {
+    expect(css.match(/--color-bg: #000000;/g)?.length).toBe(1);
+    expect(css.match(/--color-bg: #f2f2f7;/g)).toHaveLength(2);
+    expect(css.match(/--color-surface-primary: #1c1c1e;/g)).toHaveLength(1);
+    expect(css.match(/--color-surface-primary: #ffffff;/g)).toHaveLength(2);
+  });
+
+  it("one blue accent replaces the cyan in both themes", () => {
+    expect(css).toContain("--color-accent: #4da3ff;");
+    expect(css).toContain("--color-accent: #0066cc;");
+    expect(css).not.toContain("#67e8f9");
+    expect(css).not.toContain("#22d3ee");
+  });
+
+  it("OLED black adds nothing: the base is already pure black", () => {
+    expect(css).not.toContain("data-oled");
   });
 });

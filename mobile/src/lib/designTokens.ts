@@ -20,8 +20,8 @@ export const SPACE = { "2xs": 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, "2xl": 32
  */
 export const RHYTHM = { stack: 16, section: 24, heading: 8, title: 4 } as const;
 
-/** Corner radii in px: chips and thumbs (sm), buttons, inputs and tiles (md), surfaces (lg), fully round (pill). */
-export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
+/** Corner radii in px, 8 to 12 ("Apple dark"): chips and thumbs (sm), buttons, inputs and tiles (md), cards and sheets (lg); `pill` is a full circle for avatars and dots only. */
+export const RADIUS = { sm: 8, md: 10, lg: 12, pill: 999 } as const;
 
 /** Type sizes in px (the ramp is binding; line heights live with each platform's ramp). */
 export const TYPE_SIZE = { caption: 12, label: 13, bodySm: 14, body: 15, bodyLg: 16, titleSm: 17, title: 20, headline: 24, display: 34, hero: 44 } as const;

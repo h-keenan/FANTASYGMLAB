@@ -14,23 +14,23 @@ import { resolvePlayerTier } from "@/lib/playerTier";
 
 export const SHARE_TOKEN_HEX = {
   "--color-bg": "#000000",
-  "--color-surface-primary": "#1f2226",
-  "--color-surface-raised": "#3d4248",
-  "--color-text-primary": "#f7f8fa",
-  "--color-text-secondary": "#e5e7eb",
-  "--color-text-muted": "#a8adb7",
-  "--color-border": "#2a2e35",
-  "--color-border-strong": "#64748b",
-  "--color-brand-mark-ink": "#0b1220",
-  "--color-accent": "#67e8f9",
-  "--color-accent-strong": "#22d3ee",
-  "--color-accent-soft": "rgba(103, 232, 249, 0.14)",
-  "--color-success": "#25cc61",
-  "--color-action": "#facc15",
-  "--color-warning": "#f59e0b",
-  "--color-danger": "#ff9090",
-  "--color-success-soft": "rgba(34, 197, 94, 0.15)",
-  "--color-danger-soft": "rgba(239, 68, 68, 0.15)",
+  "--color-surface-primary": "#1c1c1e",
+  "--color-surface-raised": "#2c2c2e",
+  "--color-text-primary": "#ffffff",
+  "--color-text-secondary": "#aeaeb2",
+  "--color-text-muted": "#98989f",
+  "--color-border": "#38383a",
+  "--color-border-strong": "#545458",
+  "--color-brand-mark-ink": "#000000",
+  "--color-accent": "#4da3ff",
+  "--color-accent-strong": "#0071e3",
+  "--color-accent-soft": "rgba(77, 163, 255, 0.10)",
+  "--color-success": "#30d158",
+  "--color-action": "#ffd60a",
+  "--color-warning": "#ff9f0a",
+  "--color-danger": "#ff6961",
+  "--color-success-soft": "rgba(48, 209, 88, 0.16)",
+  "--color-danger-soft": "rgba(255, 105, 97, 0.10)",
   "--color-tier-generational": "#7ff5c9",
   "--color-tier-elite": "#67d4ee",
   "--color-tier-impact-starter": "#86b8e6",
@@ -48,17 +48,17 @@ export const SHARE_TOKEN_HEX = {
   "--color-position-lb": "#2dd4bf",
   "--color-position-db": "#818cf8",
   "--color-position-flex": "#d4d4d8",
-  "--radius-sm": "10px",
-  "--radius-md": "14px",
-  "--radius-lg": "20px",
-  "--radius-panel": "20px",
+  "--radius-sm": "8px",
+  "--radius-md": "10px",
+  "--radius-lg": "12px",
+  "--radius-panel": "12px",
 } as const;
 
 export type ShareTokenName = keyof typeof SHARE_TOKEN_HEX;
 
 /** Aliases globals.css defines as `var(--other)` rather than a literal. */
 const TOKEN_ALIASES: Record<string, ShareTokenName> = {
-  "--color-premium": "--color-action",
+  "--color-premium": "--color-accent",
   "--color-information": "--color-accent",
 };
 

@@ -41,9 +41,9 @@ describe("shared UI modules", () => {
     expect(screen.getByText("You").style.borderRadius).toBe("var(--radius-pill)");
   });
 
-  it("SectionHeading is uppercase", () => {
+  it("SectionHeading is normal case", () => {
     render(<SectionHeading>Starters</SectionHeading>);
-    expect(screen.getByRole("heading", { name: "Starters" }).className).toContain("uppercase");
+    expect(screen.getByRole("heading", { name: "Starters" }).className).not.toContain("uppercase");
   });
 
   it("AccentCard draws the semantic left rail", () => {

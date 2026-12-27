@@ -151,7 +151,7 @@ export function SeasonMomentSplash({
                   style={{
                     borderRadius: "var(--radius-card)",
                     border: `var(--border-width-default) solid ${active ? "var(--color-success)" : "var(--color-border)"}`,
-                    background: active ? "color-mix(in srgb, var(--color-success) 14%, transparent)" : "var(--color-surface-primary)",
+                    background: active ? "color-mix(in srgb, var(--color-success) 10%, transparent)" : "var(--color-surface-primary)",
                   }}
                 >
                   <span

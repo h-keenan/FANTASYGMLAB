@@ -14,6 +14,7 @@ import Svg, { Defs, Ellipse, LinearGradient as SvgLinearGradient, Path, RadialGr
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useEffectsPrefs } from '../lib/effectsPrefs';
+import { LOOK } from '../lib/look';
 import { OLED_GLOW_SCALE } from '../lib/oledBlackCopy';
 import { gradients, lightGradients } from '../theme';
 
@@ -67,7 +68,15 @@ const AURORA = [
   { id: 'auroraLowB', color: INDIGO, cx: 0.2, cy: 0.96, rx: 0.5, ry: 0.2, dark: 0.22, light: 0.24 },
 ] as const;
 
+/**
+ * THE one ambient page background (twin: web-next/src/components/AppBackground.tsx). Plain while lib/look.ts says `background: 'plain'`
+ * (the "Apple dark" look): it renders nothing and the screen shows the flat `colors.background`. `'ambient'` brings the animation below back.
+ */
 export default function AppBackground() {
+  return LOOK.background === 'ambient' ? <AmbientBackground /> : null;
+}
+
+function AmbientBackground() {
   const { isDark } = useThemeMode();
   // OLED black: dark only (Day ignores it); the base is already #000, so this just dims the glow, lines and sweep.
   const { oledBlack } = useEffectsPrefs();

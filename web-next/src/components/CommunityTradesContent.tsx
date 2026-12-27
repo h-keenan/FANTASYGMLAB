@@ -74,7 +74,7 @@ function ReactionRow({
             style={{
               borderRadius: "var(--radius-pill)",
               border: `var(--border-width-default) solid ${active ? "var(--color-accent)" : "var(--color-border)"}`,
-              background: active ? "color-mix(in srgb, var(--color-accent) 15%, transparent)" : "transparent",
+              background: active ? "color-mix(in srgb, var(--color-accent) 10%, transparent)" : "transparent",
               color: active ? "var(--color-accent)" : "var(--color-text-secondary)",
             }}
           >

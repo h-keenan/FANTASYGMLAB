@@ -167,10 +167,6 @@
   "max": 6,
   "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
  },
- "mobile/src/components/SectionHeading.tsx": {
-  "max": 1,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
  "mobile/src/components/ShareCardChrome.tsx": {
   "max": 2,
   "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
@@ -451,10 +447,6 @@
   "max": 6,
   "why": "Design-system showcase page that demonstrates the caps eyebrow token"
  },
- "web-next/src/app/globals.css": {
-  "max": 13,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
  "web-next/src/app/methodology/page.tsx": {
   "max": 2,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
@@ -682,10 +674,6 @@
  "web-next/src/components/SeasonWrapped.tsx": {
   "max": 9,
   "why": "Share-card or wrapped-recap art direction (rendered image); baseline only"
- },
- "web-next/src/components/SectionHeading.tsx": {
-  "max": 2,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
  "web-next/src/components/ShellHeader.tsx": {
   "max": 1,
@@ -949,10 +937,6 @@
  },
  "web-next/src/components/ui/TrendChart.tsx": {
   "max": 1,
-  "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
- },
- "web-next/src/components/ui/ui.css": {
-  "max": 4,
   "why": "Legacy caps eyebrow, badge or caption from before the batch 1 sentence-case sweep; baseline only, convert to sentence case when the screen is next touched"
  },
  "web-next/src/lib/shareCard/frame.tsx": {

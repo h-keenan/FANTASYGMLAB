@@ -20,15 +20,13 @@ describe("landing forced-dark theme", () => {
     expect(rule(".glass-input {")).toContain("var(--glass-input-bg)");
   });
 
-  it("forced-dark scope redeclares the glass tokens and covers the page body (header)", () => {
-    const start = css.indexOf(".fd-landing-dark,\n[data-onboarding-root],");
+  it("the landing page follows the device theme: no forced-dark token scope is left", () => {
+    expect(css).not.toContain("body:has(.fd-landing-dark)");
+    const start = css.indexOf(".fd-landing-dark,\n[data-onboarding-root] {");
     expect(start).toBeGreaterThan(-1);
-    const block = css.slice(start, css.indexOf("color-scheme: dark;", start));
-    expect(block).toContain("body:has(.fd-landing-dark)");
-    expect(block).toContain("--glass-bg:");
-    expect(block).toContain("--glass-input-bg:");
-    expect(block).toContain("--color-bg: #000000");
-    expect(css).toMatch(/body:has\(\.fd-landing-dark\) \.brand-mark-icon \{\s*filter: invert\(1\)/);
+    const block = css.slice(start, css.indexOf("}", start));
+    expect(block).not.toContain("--color-bg: #000000");
+    expect(block).not.toContain("--glass-bg:");
   });
 
   it("landing share-card variant swaps the h1 copy with a CSS flag, not a rerender", () => {

@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 /**
- * Uppercase page-section title (`--type-section-title`), with an optional
- * accent kicker above it and a muted note below it. Extracted from five
+ * Page-section title in normal case (`--type-app-section-title`), with an optional
+ * small kicker above it and a muted note below it. No uppercase micro labels (Apple dark look). Extracted from five
  * identical local copies (MyTeamContent, WaiversContent, MatchupContent,
  * LeagueRankingsContent, PlayerCompareContent's `SectionHeader`) that each
  * restated the same font/letter-spacing pair. Markup is unchanged from
@@ -38,15 +38,14 @@ export function SectionHeading({
   action?: ReactNode;
   /** Inline help (<InfoMark label=...>) placed directly after the title it explains, never at the far edge. */
   help?: ReactNode;
-  /** Sentence-case, accent-colored label ("Also today") instead of the uppercase title. */
+  /** The accent-colored variant ("Also today") instead of the primary-colored title. */
   sentenceCase?: boolean;
 }) {
   const font = "var(--type-app-section-title)";
   const title = (
     <h2
       id={id}
-      className={sentenceCase ? undefined : "uppercase"}
-      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: "0.02em" }}
+      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: 0 }}
     >
       {children}
     </h2>
@@ -74,8 +73,8 @@ export function SectionHeading({
     <div className={className}>
       {kicker ? (
         <span
-          className="uppercase font-extrabold"
-          style={{ font: "var(--type-supporting-metadata)", color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}
+          className="font-semibold"
+          style={{ font: "var(--type-supporting-metadata)", color: "var(--color-text-muted)", letterSpacing: 0 }}
         >
           {kicker}
         </span>

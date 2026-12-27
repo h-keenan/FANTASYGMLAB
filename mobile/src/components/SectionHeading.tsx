@@ -9,10 +9,9 @@ import { spacing, type ThemeColors, FS } from '../theme';
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
- * The one section title: UPPERCASE, display weight, primary text color (owner decision 1;
- * web `SectionHeading` / --type-section-title).
+ * The one section title: normal case, bold, primary text color (the Apple dark look; web `SectionHeading`).
  * Optional accent icon, a muted `caption` line under it, and a `right` slot
- * (a total, a link). Replaces the seven screen-local uppercase kicker
+ * (a total, a link). Replaces the seven screen-local kicker
  * restyles (DraftCenter, TeamRoster, MyTeam, TradeFinder, More, Waivers) and
  * the old Title Case icon heading. `topGap` is the space above it inside a
  * scroll column.
@@ -36,7 +35,7 @@ export default function SectionHeading({
   /** The module's one InfoMark ("?"), rendered inline directly after the title. */
   info?: React.ReactNode;
   topGap?: number;
-  /** Sentence-case, accent-colored label ("Also today") instead of the uppercase title. */
+  /** The accent-colored variant ("Also today") instead of the primary-colored title. */
   sentenceCase?: boolean;
 }) {
   const { colors } = useThemeMode();
@@ -63,15 +62,13 @@ function createStyles(colors: ThemeColors) {
     icon: { marginRight: spacing.xs },
     title: {
       flexShrink: 1,
-      // Web --type-section-title: display weight, primary text color, uppercase, 0.02em tracking.
-      // Web scales 21.6px at phone width; 17 keeps one-line titles inside the app's denser cards.
+      // Web --type-app-section-title: bold, primary text color, normal case.
       fontSize: FS.titleSm,
-      fontWeight: '900',
+      fontWeight: '700',
       color: colors.textPrimary,
-      textTransform: 'uppercase',
-      letterSpacing: 0.35,
+      letterSpacing: 0,
     },
-    titleSentence: { textTransform: 'none', letterSpacing: 0, color: colors.accent },
+    titleSentence: { color: colors.accent },
     right: { marginLeft: 'auto' },
     caption: { fontSize: FS.label, color: colors.textTertiary },
   });

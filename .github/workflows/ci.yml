@@ -179,6 +179,18 @@ jobs:
         run: node scripts/check_caps_copy.mjs
       - name: Explanatory copy is never line-clamped (reasoned allowlist only shrinks)
         run: node scripts/check_copy_clamp.mjs
+      - name: Apple dark look (no new glass, glow, coloured shadow or gradient; the legacy baseline only shrinks)
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          node --test scripts/check_look.test.mjs scripts/check_app_theme.test.mjs
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            export LOOK_BASE="$BASE_SHA"
+          fi
+          node scripts/check_look.mjs
+      - name: App screens follow light mode (only the fixed-dark share cards import the static colors)
+        run: node scripts/check_app_theme.mjs
 
   mobile-app:
     needs: [classify]
