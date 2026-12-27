@@ -79,7 +79,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     detail: { fontSize: FS.caption, color: colors.textTertiary },
     value: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
-    track: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.1)', overflow: 'hidden' },
+    track: { height: 6, borderRadius: 3, backgroundColor: colors.border, overflow: 'hidden' },
     fill: { height: 6, borderRadius: 3, backgroundColor: colors.accentStrong },
   });
 }

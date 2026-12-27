@@ -332,14 +332,14 @@
     --color-surface-muted: #e5e5ea;
     --color-text-primary: #000000;
     --color-text-secondary: #48484a;
-    --color-text-muted: #636366;
+    --color-text-muted: #5a5a5e;
     --color-border: #d1d1d6;
     --color-border-strong: #8e8e93;
 
-    --color-accent: #0066cc;
-    --color-accent-strong: #0066cc;
+    --color-accent: #005fc2;
+    --color-accent-strong: #005fc2;
     --color-on-accent: #ffffff;
-    --color-accent-soft: rgba(0, 102, 204, 0.12);
+    --color-accent-soft: rgba(0, 95, 194, 0.12);
     --color-success: #1b7f37;
     --color-money: #1b7f37;
     --color-opportunity: var(--color-success);
@@ -377,12 +377,12 @@
     --color-tier-contributor: #475569;
     --color-tier-committee-role: #4d5967;
     --color-tier-depth-developmental: #52525b;
-    --color-grade-a: #15803d;
+    --color-grade-a: #12742f;
     --color-grade-b: #2d7a52;
     --color-grade-c: #4b6179;
     --color-grade-d: #566274;
     --color-grade-f: #5f6877;
-    --color-delta-up: #15803d;
+    --color-delta-up: #12742f;
     --color-delta-down: #8f4200;
     --color-delta-flat: #475569;
     --color-cat-lineup: #1d5fa8;
@@ -393,7 +393,7 @@
     --color-cat-next-week: #4338ca;
 
     --color-position-qb: #687a1f;
-    --color-position-rb: #15803d;
+    --color-position-rb: #12742f;
     --color-position-wr: #0369a1;
     --color-position-te: #c2410c;
     --color-position-k: #6d28d9;
@@ -419,7 +419,7 @@
     --color-diagnostic-soft: var(--color-accent-soft);
     --color-muted-soft: rgba(60, 60, 67, 0.08);
 
-    --focus-ring: 0 0 0 3px rgba(0, 102, 204, 0.9);
+    --focus-ring: 0 0 0 3px rgba(0, 95, 194, 0.9);
     --shadow-surface-inset: none;
 
     /* Real elevation in light mode: dark's hard 3px offset reads as a
@@ -450,14 +450,14 @@
   --color-surface-muted: #e5e5ea;
   --color-text-primary: #000000;
   --color-text-secondary: #48484a;
-  --color-text-muted: #636366;
+  --color-text-muted: #5a5a5e;
   --color-border: #d1d1d6;
   --color-border-strong: #8e8e93;
 
-  --color-accent: #0066cc;
-  --color-accent-strong: #0066cc;
+  --color-accent: #005fc2;
+  --color-accent-strong: #005fc2;
   --color-on-accent: #ffffff;
-  --color-accent-soft: rgba(0, 102, 204, 0.12);
+  --color-accent-soft: rgba(0, 95, 194, 0.12);
   --color-success: #1b7f37;
   --color-money: #1b7f37;
   --color-opportunity: var(--color-success);
@@ -495,12 +495,12 @@
   --color-tier-contributor: #475569;
   --color-tier-committee-role: #4d5967;
   --color-tier-depth-developmental: #52525b;
-  --color-grade-a: #15803d;
+  --color-grade-a: #12742f;
   --color-grade-b: #2d7a52;
   --color-grade-c: #4b6179;
   --color-grade-d: #566274;
   --color-grade-f: #5f6877;
-  --color-delta-up: #15803d;
+  --color-delta-up: #12742f;
   --color-delta-down: #8f4200;
   --color-delta-flat: #475569;
   --color-cat-lineup: #1d5fa8;
@@ -511,7 +511,7 @@
   --color-cat-next-week: #4338ca;
 
   --color-position-qb: #687a1f;
-  --color-position-rb: #15803d;
+  --color-position-rb: #12742f;
   --color-position-wr: #0369a1;
   --color-position-te: #c2410c;
   --color-position-k: #6d28d9;
@@ -537,7 +537,7 @@
   --color-diagnostic-soft: var(--color-accent-soft);
   --color-muted-soft: rgba(60, 60, 67, 0.08);
 
-  --focus-ring: 0 0 0 3px rgba(0, 102, 204, 0.9);
+  --focus-ring: 0 0 0 3px rgba(0, 95, 194, 0.9);
   --shadow-surface-inset: none;
 
   /* Real elevation in light mode: dark's hard 3px offset reads as a
@@ -2330,8 +2330,8 @@ a {
      the orb's own open sheet all also sit at 50) to be unambiguously the
      top layer, not just nominally higher than one of them. */
   z-index: 100;
-  background: #000;
-  color: #f5f7fa;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
   overflow: hidden;
 }
 /* Perf 2026-11: the drifting line field used to animate background-position, which repaints the whole viewport layer
@@ -2420,7 +2420,7 @@ a {
   padding: 10px 6px;
   border-radius: var(--radius-md);
   border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--color-surface-raised);
   color: var(--color-text-secondary);
   font-weight: 600;
   transition: border-color var(--motion-fast, 160ms) ease, background var(--motion-fast, 160ms) ease;
@@ -2545,18 +2545,17 @@ a {
   flex: 1 1 0;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--color-border-strong);
   transition: background 0.2s;
 }
-/* 44px glass pill, present on every slide. */
+.onboarding-dot--active { background: var(--color-accent); }
+/* Plain text button (accent), present on every slide. */
 .onboarding-skip {
   font-size: var(--text-body);
   font-weight: 600;
-  color: var(--color-text-primary);
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  backdrop-filter: var(--frost);
+  color: var(--color-accent);
+  background: transparent;
+  border: 0;
   cursor: pointer;
 }
 .onboarding-hero {
@@ -2677,10 +2676,9 @@ a {
 .onboarding-signin {
   min-height: 2.75rem;
   padding: 0 var(--space-md);
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--color-text-primary);
+  border: 0;
+  background: transparent;
+  color: var(--color-accent);
   font-size: var(--font-size-caption);
   font-weight: 600;
   cursor: pointer;
@@ -2736,7 +2734,7 @@ a {
   padding: var(--space-xs) 0;
   border-radius: var(--radius-control);
   border: 1px solid var(--color-border);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--color-surface-raised);
   color: var(--color-text-primary);
   font-size: var(--font-size-caption);
   font-weight: 600;
@@ -2754,7 +2752,7 @@ a {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--color-surface-raised);
   font-size: var(--font-size-caption);
   font-weight: 700;
 }
@@ -2842,7 +2840,7 @@ a {
   position: absolute;
   inset: calc((var(--touch-target-min) - 7px) / 2);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.28);
+  background: var(--color-border-strong);
   transition: background 0.2s;
 }
 .onboarding-value-dot--active::after {
@@ -5426,7 +5424,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   object-fit: cover;
   object-position: top;
   border-radius: var(--radius-lg);
-  background: #05070a;
+  background: var(--color-surface-raised);
 }
 .lv2-sec {
   padding: 0;
@@ -5596,8 +5594,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   color: var(--color-text-secondary);
 }
 .lv2-chip--gold {
-  border-color: rgba(224, 165, 38, 0.4);
-  color: var(--color-premium-fill);
+  border-color: var(--color-border-strong);
+  color: var(--color-accent);
 }
 .lv2-trust {
   display: grid;
@@ -5645,7 +5643,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
-  color: var(--color-premium-fill);
+  color: var(--color-accent);
 }
 .lv2-cmp td:last-child {
   color: var(--color-text-primary);

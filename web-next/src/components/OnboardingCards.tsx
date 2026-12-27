@@ -210,9 +210,6 @@ export function OnboardingCards({
 
   return createPortal(
     <div className="onboarding-shell" role="region" aria-label="Welcome tour">
-      <div className="onboarding-aurora" aria-hidden="true" />
-      <div className="onboarding-field" aria-hidden="true" />
-      <div className="onboarding-sweep" aria-hidden="true" />
       <div
         className="onboarding-content"
         onTouchStart={(e) => {
@@ -222,7 +219,7 @@ export function OnboardingCards({
         onTouchEnd={(e) => onTouchEnd(e.changedTouches[0]?.clientX ?? 0, e.changedTouches[0]?.clientY ?? 0)}
       >
         <div className="onboarding-topbar">
-          <span className="onboarding-anchor">{stepAnchor(step, steps.length)}</span>
+          <span className="onboarding-anchor">{stepAnchor(step, path ? steps.length : null)}</span>
           <div className="onboarding-top-actions">
             {onSignIn ? (
               <button type="button" onClick={onSignIn} className="onboarding-signin">
@@ -235,7 +232,7 @@ export function OnboardingCards({
           </div>
         </div>
 
-        <div className="onboarding-dots" aria-hidden="true">
+        <div className="onboarding-dots" aria-hidden="true" style={path ? undefined : { visibility: "hidden" }}>
           {steps.map((s, i) => (
             <span key={s} className={`onboarding-dot${i <= step ? " onboarding-dot--active" : ""}`} />
           ))}

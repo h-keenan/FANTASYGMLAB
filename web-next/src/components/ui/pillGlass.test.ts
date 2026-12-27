@@ -20,8 +20,10 @@ describe("footer pill and sheet surfaces are solid", () => {
     }
   });
   it("the Sheet and its variants use the one solid sheet token in both light themes", () => {
-    expect(css.match(/--sheet-backing: #ffffff;/g)).toHaveLength(2); // the two light selectors
-    expect(css).toContain("--sheet-backing: #1c1c1e;");
+    // One alias of the surface token, with no per-theme override (a :where() override lost to the plain :root rule once, which left
+    // every sheet dark in light mode).
+    expect(css).toContain("--sheet-backing: var(--color-surface-primary);");
+    expect(css).not.toMatch(/--sheet-backing: #/);
     expect(css).toMatch(/--sheet-glass-bg:\s*var\(--sheet-backing\);/);
     const start = css.indexOf(".ui-sheet {");
     expect(css.slice(start, css.indexOf("}", start))).toContain("var(--sheet-glass-bg)");

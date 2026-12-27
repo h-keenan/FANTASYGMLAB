@@ -46,7 +46,7 @@ export default function FairnessMeterRow({ meter, accessibilityLabel }: { meter:
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     meterRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.12)', justifyContent: 'center' },
+    track: { flex: 1, height: 8, borderRadius: 4, backgroundColor: colors.border, justifyContent: 'center' },
     fill: { position: 'absolute', top: 0, height: 8, borderRadius: 4, opacity: 0.55 },
     mid: { position: 'absolute', left: '50%', width: 2, height: 14, marginLeft: -1, backgroundColor: colors.textTertiary },
     marker: { position: 'absolute', width: 14, height: 14, borderRadius: 7, marginLeft: -7, borderWidth: 2 },

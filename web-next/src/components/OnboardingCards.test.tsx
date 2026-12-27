@@ -249,7 +249,9 @@ describe("OnboardingCards", () => {
 
   it("shows one sentence-case anchor line and a segmented bar, with no caps eyebrow", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
-    expect(screen.getByText("Step 1 of 3")).toBeInTheDocument();
+    // The flow length is not known until the level answer picks the path, so step 1 claims no total.
+    expect(screen.getByText("Step 1")).toBeInTheDocument();
+    expect(screen.queryByText(/Step 1 of/)).toBeNull();
     expect(document.querySelector(".onboarding-eyebrow")).toBeNull();
     chooseNew();
     expect(screen.getByText(`Step 4 of ${BEGINNER_STEPS.length}`)).toBeInTheDocument();

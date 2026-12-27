@@ -613,7 +613,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       <OnboardingAurora cyan={colors.accent} violet={colors.violet} />
       <View style={[styles.topRow, { paddingTop: insets.top + spacing.sm }]}>
         <AppText style={styles.anchor} accessibilityRole="header">
-          {isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, stepKeys.length)}
+          {isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, path ? stepKeys.length : null)}
         </AppText>
         <PressableScale
           onPress={onSkip}
@@ -625,7 +625,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <AppText style={styles.skipText}>{SKIP_LABEL}</AppText>
         </PressableScale>
       </View>
-      <View style={styles.segments} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.segments, !isReplay && !path ? { opacity: 0 } : null]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         {stepKeys.map((key, i) => (
           <View key={key} style={[styles.segment, i <= index ? styles.segmentOn : null]} />
         ))}
@@ -692,7 +692,7 @@ function createStyles(colors: ThemeColors) {
       zIndex: 1,
     },
     anchor: { fontSize: FS.body, color: colors.textSecondary },
-    skipText: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    skipText: { fontSize: FS.body, fontWeight: '600', color: colors.accent },
     skipHit: {
       minHeight: 44,
       minWidth: 44,
@@ -700,9 +700,6 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.sm,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: colors.sheetBacking,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
     },
     segments: { flexDirection: 'row', gap: 4, paddingHorizontal: spacing.lg, paddingVertical: spacing.xs, zIndex: 1 },
     segment: { flex: 1, height: 4, borderRadius: radii.pill, backgroundColor: colors.border },

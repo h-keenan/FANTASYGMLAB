@@ -44,8 +44,8 @@ never chose). Source drawing: `scratchpad/new_look/A_native_dark.png`. One palet
 | card `--color-surface-primary` / `surface` | `#1c1c1e` | `#ffffff` |
 | nested tile `--color-surface-raised` / `backgroundElevated` (light: `--color-surface-muted`) | `#2c2c2e` | `#e5e5ea` |
 | separator `--color-border`, stronger `--color-border-strong` | `#38383a`, `#545458` | `#d1d1d6`, `#8e8e93` |
-| text primary / secondary / tertiary (`--color-text-muted`) | `#ffffff`, `#aeaeb2`, `#98989f` | `#000000`, `#48484a`, `#636366` |
-| the one blue: text / filled button | `#4da3ff` / `#0071e3` (white ink) | `#0066cc` / `#0066cc` (white ink) |
+| text primary / secondary / tertiary (`--color-text-muted`) | `#ffffff`, `#aeaeb2`, `#98989f` | `#000000`, `#48484a`, `#5a5a5e` |
+| the one blue: text / filled button | `#4da3ff` / `#0071e3` (white ink) | `#005fc2` / `#005fc2` (white ink) |
 | green: positive and money | `#30d158` | `#1b7f37` |
 | red: Delete and injuries only (`--color-danger`, `--color-injury`) | `#ff6961` | `#d70015` |
 | yellow: Questionable (`--color-injury-q`) and the mid tone (`--color-action`) | `#ffd60a` | `#7a5200` |

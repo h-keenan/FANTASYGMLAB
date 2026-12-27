@@ -77,6 +77,7 @@ test('the screen reads its steps from the shared module and keeps the always-nav
 
 test('the anchor line is sentence case and the replay samples are em-dash free', () => {
   assert.equal(stepAnchor(1, 8), 'Step 2 of 8');
+  assert.equal(stepAnchor(0, null), 'Step 1');
   assert.equal(featureAnchor('Matchup', 2, 8), 'Matchup, 3 of 8');
   assert.ok(!JSON.stringify(FEATURE_SAMPLES).includes('—'));
 });

@@ -728,12 +728,8 @@
      (mobile/src/lib/webTokenSync.test.ts pins the pair). */
   --sheet-glass-bg: var(--sheet-backing);
   --sheet-glass-blur: var(--frost);
-  --sheet-backing: #1c1c1e;
+  --sheet-backing: var(--color-surface-primary);
 }
-@media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --sheet-backing: #ffffff; }
-}
-:where(:root[data-theme="light"]) { --sheet-backing: #ffffff; }
 /* A floating prompt that is not a full Sheet (trade check-in): the same solid-enough sheet glass, rim and blur, so page text never reads through it. */
 .sheet-backing {
   background: var(--sheet-backing);

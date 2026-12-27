@@ -35,7 +35,7 @@ function createStyles(colors: ThemeColors) {
     orb: {
       overflow: 'hidden',
       borderWidth: 1.5,
-      borderColor: 'rgba(103,232,249,0.55)',
+      borderColor: 'rgba(77,163,255,0.55)',
       // `background` (true black in dark mode), not `surface`: the disc blends into the OLED backdrop instead of reading grey.
       backgroundColor: colors.background,
       alignItems: 'center',
