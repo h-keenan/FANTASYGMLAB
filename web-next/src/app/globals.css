@@ -1283,7 +1283,7 @@ a {
   color: color-mix(in srgb, var(--pb) 70%, var(--color-text-primary));
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
@@ -1690,7 +1690,7 @@ a {
   margin-top: var(--space-xs);
 }
 .pqv-owner-tag { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 0.25rem; }
-.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.06em;color: var(--color-text-muted); }
+.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0;color: var(--color-text-muted); }
 .pqv-tier-mismatch-note {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
@@ -2371,10 +2371,9 @@ a {
   }
 }
 .onboarding-glass {
-  background: rgba(255, 255, 255, 0.045);
+  background: var(--color-surface-primary);
   backdrop-filter: var(--frost);
   border: 1px solid var(--color-border);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
   border-radius: var(--radius-panel);
 }
 /* Inside the tour the panel sits on the shared sheet backing, so text never depends on what the aurora is doing behind it. */
@@ -3145,7 +3144,7 @@ a {
   color: var(--color-accent);
   font-size: var(--text-caption);
   font-weight: 800;
-  letter-spacing: 0.04em;
+  letter-spacing: 0;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -5389,7 +5388,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin-bottom: 12px;
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   color: var(--color-accent);
 }
 .lv2-fine {
@@ -5642,7 +5641,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-cmp th {
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em;
+  letter-spacing: 0;
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
