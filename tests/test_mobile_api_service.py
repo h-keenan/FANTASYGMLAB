@@ -8009,7 +8009,7 @@ def test_get_device_preferences_defaults_to_guided_with_no_league(monkeypatch):
     assert response.json() == {
         "ok": True,
         "ui_density": "guided",
-        "theme_mode": "dark",
+        "theme_mode": "auto",
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,
@@ -8043,7 +8043,7 @@ def test_get_device_preferences_reflects_stored_values(monkeypatch):
     assert response.json() == {
         "ok": True,
         "ui_density": "compact",
-        "theme_mode": "dark",
+        "theme_mode": "auto",
         "theme_mode_set": False,
         "experience_level": "advanced",
         "experience_goal": "win_now",
@@ -8257,7 +8257,7 @@ def test_update_device_preferences_merges_without_clobbering_push_categories(mon
     assert response.json() == {
         "ok": True,
         "ui_density": "compact",
-        "theme_mode": "dark",
+        "theme_mode": "auto",
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,
@@ -8296,7 +8296,7 @@ def test_update_device_preferences_partial_update_only_touches_sent_fields(monke
     assert response.json() == {
         "ok": True,
         "ui_density": "compact",
-        "theme_mode": "dark",
+        "theme_mode": "auto",
         "theme_mode_set": False,
         "experience_level": None,
         "experience_goal": None,

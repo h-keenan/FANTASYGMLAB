@@ -13518,12 +13518,12 @@ def _device_preferences_from_settings(settings: dict[str, Any]) -> dict[str, Any
     if density not in UI_DENSITY_VALUES:
         density = "guided"
     theme_mode = str(settings.get("theme_mode") or "")
-    # "dark" is the app's fallback, not a choice. Web's default is the
-    # visitor's system setting, so it needs to know whether the account has
-    # ever picked a mode before it adopts this value.
+    # "auto" (follow the device) is the default, not a choice. Clients need to
+    # know whether the account has ever picked a mode before they adopt this
+    # value, so an unset account is reported with theme_mode_set false.
     theme_mode_set = theme_mode in THEME_MODE_VALUES
     if not theme_mode_set:
-        theme_mode = "dark"
+        theme_mode = "auto"
     last_league_id = str(settings.get("last_league_id") or "")
     last_league_name = str(settings.get("last_league_name") or "")
     experience_level = settings.get("experience_level")

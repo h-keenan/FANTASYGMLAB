@@ -125,7 +125,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const serverLevel = normalizeExperienceLevel(result.experience_level);
         syncLevelFromServer(serverLevel);
         await flushPendingLevel(serverLevel);
-        syncModeFromServer(result.theme_mode);
+        // Only a theme the account really picked is adopted: an account that never chose reports a fallback, which
+        // must not be stored here as if it were a choice (the default is Auto, the device's own setting).
+        if (result.theme_mode_set === true) syncModeFromServer(result.theme_mode);
         if (result.last_league) {
           await syncLastLeagueFromServer({
             leagueId: result.last_league.league_id,

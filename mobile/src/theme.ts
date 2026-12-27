@@ -8,7 +8,7 @@ import { darkGlass, lightGlass } from './lib/glass';
  * THE look is "Apple dark" (founder decision 2026-12-27): plain black / grouped light grey pages, solid grey cards, one blue accent,
  * green for positive and money, red only for Delete and injuries, yellow for Questionable, radius 8 to 12, system font. Every value
  * here mirrors web-next/src/app/globals.css (asserted by lib/webTokenSync.test.ts) and clears 4.5:1 text contrast in both modes
- * (lib/contrast.test.ts). Dark is the default; Auto follows the device (context/ThemeModeContext.tsx).
+ * (lib/contrast.test.ts). Auto (follow the device) is the default; Night and Day force one (context/ThemeModeContext.tsx).
  */
 
 /**

@@ -48,7 +48,7 @@ function prefs(over: Record<string, unknown> = {}) {
   return {
     ok: true,
     ui_density: "guided",
-    theme_mode: "dark",
+    theme_mode: "auto",
     theme_mode_set: false,
     experience_level: null,
     experience_goal: null,
@@ -86,27 +86,33 @@ describe("displayPreferences helpers", () => {
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   });
 
-  it("boot script opens dark on every page when no choice is saved, and keeps a saved Auto", () => {
+  it("boot script sets nothing on any page when no choice is saved, so the device decides before first paint (no flash)", () => {
     window.localStorage.clear();
     for (const path of ["/sample-league", "/portfolio", "/"]) {
       window.history.pushState({}, "", path);
       document.documentElement.removeAttribute("data-theme");
       new Function(THEME_BOOT_SCRIPT)();
-      expect(document.documentElement.getAttribute("data-theme")).toBe(DEFAULT_THEME_MODE);
+      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     }
     window.localStorage.setItem(THEME_STORAGE_KEY, "garbage");
-    document.documentElement.removeAttribute("data-theme");
     new Function(THEME_BOOT_SCRIPT)();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    document.documentElement.removeAttribute("data-theme");
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     window.localStorage.setItem(THEME_STORAGE_KEY, "auto");
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     window.history.pushState({}, "", "/");
   });
 
-  it("defaults to dark", () => {
-    expect(DEFAULT_THEME_MODE).toBe("dark");
+  it("boot script still applies a saved Night, which is a real choice", () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
+    document.documentElement.removeAttribute("data-theme");
+    new Function(THEME_BOOT_SCRIPT)();
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+  });
+
+  it("defaults to auto, and Auto alone is described as the default", () => {
+    expect(DEFAULT_THEME_MODE).toBe("auto");
+    expect(THEME_OPTIONS.filter((o) => o.description.includes("The default")).map((o) => o.value)).toEqual(["auto"]);
   });
 });
 
@@ -118,15 +124,29 @@ describe("DisplayPreferencesProvider", () => {
     vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs());
   });
 
-  it("keeps the dark default when the account never picked a theme", async () => {
-    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact" }));
+  it("keeps Auto, the device's own setting, when the account never picked a theme, and stores nothing", async () => {
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact", theme_mode: "auto" }));
     render(
       <DisplayPreferencesProvider>
         <Probe />
       </DisplayPreferencesProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|dark|on"));
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on"));
+    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
+    expect(api.updateDevicePreferences).not.toHaveBeenCalled();
+  });
+
+  it("an account's saved Night still wins over the Auto default", async () => {
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ theme_mode: "dark", theme_mode_set: true }));
+    render(
+      <DisplayPreferencesProvider>
+        <Probe />
+      </DisplayPreferencesProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toContain("|dark|"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
 
   it("adopts a theme the account picked elsewhere (the app)", async () => {

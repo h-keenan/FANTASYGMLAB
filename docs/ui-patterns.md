@@ -34,8 +34,8 @@ Ground rules for every pattern here:
 ## The look: Apple dark (web + app, founder decision 2026-12-27)
 
 The previous glass, glow and gradient style read as machine-made. The look is now plain black and grey like Apple's own apps,
-with a matching light version that follows the device (Account > Theme: Night, Day, Auto; Night is still the default for anyone who
-never chose). Source drawing: `scratchpad/new_look/A_native_dark.png`. One palette, identical meaning on web (`globals.css`) and app
+with a matching light version that follows the device (Account > Theme: Night, Day, Auto; Auto, following the device, is the default for
+anyone who never chose, founder 2026-12-27, and the default is never stored or uploaded as a choice). Source drawing: `scratchpad/new_look/A_native_dark.png`. One palette, identical meaning on web (`globals.css`) and app
 (`theme.ts`, `lib/glass.ts`), pinned by `mobile/src/lib/webTokenSync.test.ts`.
 
 | Token (web / app) | Dark | Light |
