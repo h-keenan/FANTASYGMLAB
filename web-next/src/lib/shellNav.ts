@@ -144,11 +144,12 @@ const PARENT_SEGMENT: Record<string, string> = {
 /** The standard header's back target: the parent page's name, so "Players" is said on a player page. Null on a tab root. */
 export function shellParent(pathname: string | null | undefined, ctx: ShellContext): { label: string; href: string } | null {
   const segment = (pathname || "").split("/").filter(Boolean)[0] ?? "";
-  if (!segment || TAB_ROOT_SEGMENTS.has(segment) || pathOwnsPhoneChrome(pathname)) return null;
+  const parts = (pathname || "").split("/").filter(Boolean);
+  const playerPage = segment === "players" && parts.length > 2; // /players/{league}/{player}: Players is its parent
+  if (!segment || (TAB_ROOT_SEGMENTS.has(segment) && !playerPage) || pathOwnsPhoneChrome(pathname)) return null;
   const q = ctx.leagueId ? `?name=${encodeURIComponent(ctx.leagueName || ctx.leagueId)}` : "";
   const id = ctx.leagueId ? encodeURIComponent(ctx.leagueId) : "";
-  const parts = (pathname || "").split("/").filter(Boolean);
-  if (segment === "players" && parts.length > 2 && ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.players ?? "Players", href: `/players/${id}${q}` };
+  if (playerPage && ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.players ?? "Players", href: `/players/${id}${q}` };
   const parentSeg = PARENT_SEGMENT[segment];
   if (parentSeg && ctx.leagueId) {
     return { label: PAGE_TITLE_BY_SEGMENT[parentSeg] ?? "Back", href: `/${parentSeg}/${id}${q}` };

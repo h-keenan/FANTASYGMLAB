@@ -50,6 +50,8 @@ export interface GlanceLeagueLike {
   need?: { label: string; value: string } | null;
   matchup?: GlanceMatchup | null;
   action?: GlanceAction | null;
+  /** Whether this week's lineup is set (the Dashboard's own verdict). Absent on an older server. */
+  lineup?: { set: boolean } | null;
   playing_today?: GlancePlayerToday[] | null;
 }
 export interface GlanceFailedLike {

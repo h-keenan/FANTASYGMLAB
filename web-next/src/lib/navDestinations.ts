@@ -4,7 +4,7 @@ import { ACCENT_BY_DESTINATION } from "@/lib/destinationAccents.generated";
 import { accentVar as accent } from "@/lib/destinationAccent";
 import { HOME_STANDING_SUBTITLE, HOME_SUBTITLE, NAV_PAGES, navPagesIn, type NavCatalogPage } from "@/lib/navCatalog";
 import { newsHref } from "@/lib/newsLinks";
-import { HOME_PATH } from "@/lib/retiredRoutes";
+import { HOME_PATH, MANAGE_LEAGUES_PATH } from "@/lib/retiredRoutes";
 import { TERMS } from "@/lib/terms";
 
 export interface NavDestination {
@@ -147,13 +147,17 @@ export function useNavDestinations(
   const generalDestinations: NavDestination[] = [
     // The league switcher; Account (below) owns settings.
     {
-      label: TERMS.yourLeagues,
+      label: "The Desk",
       path: HOME_PATH,
       subtitle: HOME_SUBTITLE,
       glyph: "home",
       color: "var(--color-accent)",
       // Portfolio became a section of Home (2026-11-16 nav consolidation): your standing across every league.
-      tabs: [{ label: "Standing", path: `${HOME_PATH}#standing`, subtitle: HOME_STANDING_SUBTITLE, keywords: ["portfolio", "every league", "all leagues", "exposure"], pro: true }],
+      tabs: [
+        { label: "Manage leagues", path: MANAGE_LEAGUES_PATH, subtitle: "Add, archive or restore a league", keywords: ["add league", "connect", "archive", "restore", "your leagues"] },
+        { label: "Exposure", path: `${MANAGE_LEAGUES_PATH}?view=exposure`, subtitle: "Who you own across every league", keywords: ["portfolio", "every league", "all leagues", "exposure"], pro: true },
+        { label: "Standing", path: `${MANAGE_LEAGUES_PATH}#standing`, subtitle: HOME_STANDING_SUBTITLE, keywords: ["portfolio", "every league", "all leagues"], pro: true },
+      ],
     },
     ...navPagesIn("general").map(build),
   ];
@@ -231,9 +235,11 @@ export const PAGE_TITLE_BY_SEGMENT: Record<string, string> = {
   "trade-history": "Trade History",
   // Retired nav rows that now redirect into a tab/section of another page (2026-11-16 consolidation).
   alerts: "Today",
-  leagues: "Your leagues",
+  desk: "The Desk",
+  learn: "Learn",
+  leagues: "Manage leagues",
   "live-draft": "Draft",
-  portfolio: "Your leagues",
+  portfolio: "Manage leagues",
   "league-recaps": "News",
   "college-scouting": "Players",
   "trade-analyzer": "Trade Analyzer",

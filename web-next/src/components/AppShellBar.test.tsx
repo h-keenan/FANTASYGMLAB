@@ -21,22 +21,25 @@ describe("AppShellBar", () => {
     nav.visible = true;
   });
 
-  it("is a league-aware nav: Today lit on the dashboard, links carry the league", () => {
+  it("is the same five tabs inside a league: Desk / Team / Trades / Players / More, links on the league", () => {
+    nav.pathname = "/trade-hub/league-1";
     render(<AppShellBar />);
     const bar = screen.getByRole("navigation", { name: "League sections" });
-    expect(within(bar).getByRole("link", { name: "Today" })).toHaveAttribute("aria-current", "page");
-    expect(within(bar).getByRole("link", { name: "Trades" })).toHaveAttribute("href", "/trade-hub/league-1?name=My%20League");
+    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Desk", "Team", "Trades", "Players"]);
+    expect(within(bar).getByRole("link", { name: "Trades" })).toHaveAttribute("aria-current", "page");
+    expect(within(bar).getByRole("link", { name: "Desk" })).toHaveAttribute("href", "/desk");
     expect(within(bar).getByRole("button", { name: "More" })).toBeInTheDocument();
     expect(document.getElementById("shell-action-slot")).not.toBeNull();
+    nav.pathname = "/dashboard/league-1";
   });
 
-  it("outside a league shows Home / Fantasy Sim / News / More", () => {
-    nav.pathname = "/leagues";
+  it("outside a league it is the same bar, and Desk is lit on the Desk", () => {
+    nav.pathname = "/desk";
     nav.leagueId = undefined;
     render(<AppShellBar />);
     const bar = screen.getByRole("navigation", { name: "Main sections" });
-    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Your leagues", "Fantasy Sim", "News"]);
-    expect(within(bar).getByRole("link", { name: "Your leagues" })).toHaveAttribute("aria-current", "page");
+    expect(within(bar).getAllByRole("link").map((l) => l.textContent)).toEqual(["Desk", "Team", "Trades", "Players"]);
+    expect(within(bar).getByRole("link", { name: "Desk" })).toHaveAttribute("aria-current", "page");
     nav.pathname = "/dashboard/league-1";
     nav.leagueId = "league-1";
   });

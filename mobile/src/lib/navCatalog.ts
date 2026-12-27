@@ -115,7 +115,7 @@ export const NAV_PAGES: readonly NavCatalogPage[] = [
 
 /** Subtitle for the "Your leagues" row (was "Home"): it is the league switcher, not account settings
  * (that is Account), so the two no longer both claim "manage account". */
-export const HOME_SUBTITLE = "Switch or add a league";
+export const HOME_SUBTITLE = "Every league, every score, what to do next";
 
 /** Subtitle of the Home "Standing" section (the old Portfolio page, now part of Home). */
 export const HOME_STANDING_SUBTITLE = "Your standing across every saved league";

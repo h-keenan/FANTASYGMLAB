@@ -33,7 +33,7 @@ describe("GM orb tab destinations", () => {
 
   it("covers the multi-tab pages", () => {
     expect(withTabs.map((d) => d.label).sort()).toEqual(
-      ["Draft", "GM Plan", "Games", "League Rankings", "News", "Players", "Today", "Trade Hub", "Waivers", "Your leagues"].sort(),
+      ["Draft", "GM Plan", "Games", "League Rankings", "News", "Players", "Today", "Trade Hub", "Waivers", "The Desk"].sort(),
     );
   });
 
@@ -104,9 +104,9 @@ describe("one entry point per destination", () => {
     expect(players.tabs ?? []).toEqual([]);
   });
 
-  it("Your leagues (was Home) is the league switcher and Account owns settings", () => {
+  it("The Desk (was Your leagues) is where leagues are switched, managed and added and Account owns settings", () => {
     const rows = all();
-    const home = rows.find((d) => d.label === "Your leagues")!;
+    const home = rows.find((d) => d.label === "The Desk")!;
     const account = rows.find((d) => d.label === "Account")!;
     expect(home.subtitle).not.toMatch(/account/i);
     expect(account.subtitle).toMatch(/settings/i);

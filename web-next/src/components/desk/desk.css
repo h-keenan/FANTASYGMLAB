@@ -241,3 +241,45 @@ button.desk-row:focus-visible {
     transition: none;
   }
 }
+/* Beginner Desk */
+.desk-score-card {
+  background: var(--color-success-soft);
+  border-radius: var(--radius-panel);
+  padding: 1rem 1.25rem;
+}
+.desk-score-card[data-tone="neutral"] {
+  background: var(--color-surface-primary);
+}
+.desk-score-head {
+  font-size: var(--text-title-sm);
+  color: var(--color-success);
+}
+.desk-score-card[data-tone="neutral"] .desk-score-head {
+  color: var(--color-text-secondary);
+}
+.desk-score-big {
+  font-size: var(--text-hero);
+  line-height: var(--text-hero--line-height);
+  font-weight: 700;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.desk-check {
+  flex: 0 0 auto;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-border-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.desk-check[data-done] {
+  background: var(--color-success);
+  border-color: var(--color-success);
+}
+.desk-learn-body {
+  font-size: var(--text-body);
+  color: var(--color-text-secondary);
+}

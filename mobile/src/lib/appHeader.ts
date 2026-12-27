@@ -10,6 +10,8 @@ export type HeaderTemplate = "root" | "detail" | "sheet" | "immersive" | "sim";
 
 /** Route segments the bottom pill / family strip names. Their header is the root template and shows no title. */
 export const TAB_PAGE_SEGMENTS: readonly string[] = [
+  "desk",
+  "learn",
   "dashboard",
   "my-team",
   "players",

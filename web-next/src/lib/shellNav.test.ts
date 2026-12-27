@@ -34,40 +34,47 @@ describe("shellNavEnabled (feature flag)", () => {
 });
 
 describe("shellTabs", () => {
-  it("is Today / Team / Trades / League / More inside a league, with the league in every link", () => {
-    const tabs = shellTabs({ leagueId: "L1", leagueName: "My League" });
-    expect(tabs.map((t) => t.label)).toEqual(["Today", "Team", "Trades", "League", "More"]);
-    expect(tabs[0].href).toBe("/dashboard/L1?name=My%20League");
-    expect(tabs[4].href).toBeUndefined();
+  const ctx = { leagueId: null, leagueName: "" };
+  it("is Desk / Team / Trades / Players / More, the same everywhere", () => {
+    expect(shellTabs(ctx).map((t) => t.label)).toEqual(["Desk", "Team", "Trades", "Players", "More"]);
+    expect(shellTabs({ leagueId: "L1", leagueName: "My League" }).map((t) => t.label)).toEqual(["Desk", "Team", "Trades", "Players", "More"]);
+    expect(shellTabs(ctx)[0].href).toBe("/desk");
+    expect(shellTabs(ctx)[4].href).toBeUndefined();
   });
-  it("is Home / Fantasy Sim / News / More outside a league", () => {
-    expect(shellTabs({ leagueId: null, leagueName: "" }).map((t) => t.label)).toEqual(["Your leagues", "Fantasy Sim", "News", "More"]);
+  it("Team / Trades / Players act on the current league, else the bare section (which shows the connect state with none)", () => {
+    const withLeague = shellTabs(ctx, { current: { id: "L1", name: "My League" } });
+    expect(withLeague.map((t) => t.href)).toEqual(["/desk", "/my-team/L1?name=My%20League", "/trade-hub/L1?name=My%20League", "/players/L1?name=My%20League", undefined]);
+    expect(shellTabs(ctx).map((t) => t.href)).toEqual(["/desk", "/my-team", "/trade-hub", "/players", undefined]);
+  });
+  it("the Beginner Desk bar is Desk / My team / Learn / More", () => {
+    expect(shellTabs(ctx, { beginner: true }).map((t) => [t.label, t.href])).toEqual([["Desk", "/desk"], ["My team", "/my-team"], ["Learn", "/learn"], ["More", undefined]]);
   });
 });
 
 describe("route to tab mapping", () => {
   it.each([
-    ["/dashboard/L1", "today"],
-    ["/alerts/L1", "today"],
+    ["/desk", "desk"],
+    ["/desk/edit", "desk"],
+    ["/", "desk"],
     ["/my-team/L1", "team"],
     ["/waivers/L1", "team"],
-    ["/players/L1", "team"],
+    ["/dashboard/L1", "desk"],
     ["/gm-plan/L1", "team"],
     ["/trade-hub/L1", "trades"],
     ["/trade-analyzer/L1", "trades"],
-    ["/league-rankings/L1", "league"],
-    ["/games/L1", "league"],
+    ["/players/L1", "players"],
+    ["/players", "players"],
     ["/account", "more"],
-  ])("%s lights %s inside a league", (path, tab) => {
-    expect(shellActiveTab(path, path !== "/account")).toBe(tab);
+    ["/leagues", "desk"],
+    ["/news", "more"],
+  ])("%s lights %s", (path, tab) => {
+    expect(shellActiveTab(path)).toBe(tab);
   });
-  it("maps the league-less pages", () => {
-    expect(shellActiveTab("/", false)).toBe("home");
-    expect(shellActiveTab("/portfolio", false)).toBe("home");
-    expect(shellActiveTab("/leagues", false)).toBe("home");
-    expect(shellActiveTab("/gm-game", false)).toBe("sim");
-    expect(shellActiveTab("/news", false)).toBe("news");
-    expect(shellActiveTab("/premium", false)).toBe("more");
+  it("the Beginner bar lights More for pages it keeps under More", () => {
+    expect(shellActiveTab("/trade-hub/L1", true, true)).toBe("more");
+    expect(shellActiveTab("/players/L1", true, true)).toBe("more");
+    expect(shellActiveTab("/learn", false, true)).toBe("learn");
+    expect(shellActiveTab("/my-team/L1", true, true)).toBe("team");
   });
 });
 
@@ -92,7 +99,7 @@ describe("shellParent (back label)", () => {
     expect(shellParent("/trade-analyzer/L1", ctx)).toEqual({ label: "Trade Hub", href: "/trade-hub/L1?name=My%20League" });
     expect(shellParent("/players/L1/4046", ctx)?.label).toBe("Players");
     expect(shellParent("/waivers/L1", ctx)?.label).toBe("Today");
-    expect(shellParent("/account", { leagueId: null, leagueName: "" })).toEqual({ label: "Your leagues", href: "/" });
+    expect(shellParent("/account", { leagueId: null, leagueName: "" })).toEqual({ label: "The Desk", href: "/desk" });
   });
   it("has no back on a tab root or in the game", () => {
     expect(shellParent("/dashboard/L1", ctx)).toBeNull();
@@ -105,13 +112,13 @@ describe("league context for account-wide pages reached from a league (Trade His
   it("takes the league from ?league= when the path has none, so the bar and back target stay in the league", () => {
     const ctx = shellLeagueContext(null, new URLSearchParams("league=L1&name=My%20League"), "League");
     expect(ctx).toEqual({ leagueId: "L1", leagueName: "My League" });
-    expect(shellActiveTab("/trade-history", true)).toBe("trades");
+    expect(shellActiveTab("/trade-history")).toBe("trades");
     expect(shellParent("/trade-history", ctx)).toEqual({ label: "Trade Hub", href: "/trade-hub/L1?name=My%20League" });
-    expect(shellTabs(ctx).map((tab) => tab.key)).toEqual(["today", "team", "trades", "league", "more"]);
+    expect(shellTabs(ctx).map((tab) => tab.key)).toEqual(["desk", "team", "trades", "players", "more"]);
   });
   it("prefers the path league and stays outside a league when neither is given", () => {
     expect(shellLeagueContext("P1", new URLSearchParams("league=Q&name=N"), "League").leagueId).toBe("P1");
     expect(shellLeagueContext(null, new URLSearchParams(""), "League")).toEqual({ leagueId: null, leagueName: "" });
-    expect(shellParent("/trade-history", { leagueId: null, leagueName: "" })).toEqual({ label: "Your leagues", href: "/" });
+    expect(shellParent("/trade-history", { leagueId: null, leagueName: "" })).toEqual({ label: "The Desk", href: "/desk" });
   });
 });

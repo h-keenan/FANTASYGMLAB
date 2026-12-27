@@ -13,10 +13,9 @@ import { SleeperImportForm } from "@/components/SleeperImportForm";
 import { SignInForm } from "@/components/SignInForm";
 import { trackFeatureUse, trackUse } from "@/lib/analytics";
 import { setLandingPending, setLandingSignedIn } from "@/lib/landingPending";
-import { leagueHomePath } from "@/lib/leaguePlatform";
+import { DESK_PATH } from "@/lib/retiredRoutes";
 import { analyzerBridgePath, bridgePickerPath, consumePendingBridge, pathAfterLeagueChosen } from "@/lib/tradeBridge";
 import { consumeProtectedReturnPath } from "@/lib/protectedRouteReturn";
-import { api } from "@/lib/api";
 import { hasPendingLandingOverride, readLastLeague } from "@/lib/lastLeagueHint";
 import { supabase } from "@/lib/supabase";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted, trialOfferState } from "@/lib/onboardingProgress";
@@ -159,7 +158,7 @@ export function LandingAuthIsland() {
     // normal path below runs on the next visit.
     const remembered = readLastLeague(session.user.id);
     if (remembered && !hasPendingLandingOverride()) {
-      router.replace(leagueHomePath(remembered.id, remembered.name || remembered.id));
+      router.replace(DESK_PATH);
       return;
     }
     (async () => {
@@ -195,17 +194,9 @@ export function LandingAuthIsland() {
             return;
           }
         }
-        if (leagues.length === 1) {
-          const only = leagues[0];
-          router.replace(leagueHomePath(only.league_id, only.league_name || only.league_id));
-          return;
-        }
-        if (leagues.length > 1) {
-          // Today is the landing: reopen the league they used last (when still saved) instead of
-          // sending them to the Pro-only Portfolio to pick again. Portfolio only when none is known.
-          const last = await api.getDevicePreferences().then((p) => p.last_league, () => null);
-          const match = last ? leagues.find((row) => row.league_id === last.league_id) : undefined;
-          router.replace(match ? leagueHomePath(match.league_id, match.league_name || match.league_id) : "/leagues");
+        if (leagues.length >= 1) {
+          // The Desk is the landing for everyone with a league: every league, every score and what to do next.
+          router.replace(DESK_PATH);
           return;
         }
         savedLeaguesCheck.current = "resolved";
