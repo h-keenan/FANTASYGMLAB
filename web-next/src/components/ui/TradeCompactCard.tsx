@@ -6,7 +6,6 @@ import { OvrGauge } from "@/components/OvrGauge";
 import { CompactPlayerCard } from "@/components/ui/CompactPlayerCard";
 import { PickTap } from "@/components/ui/PickTap";
 import { PickAvatar } from "@/components/PickAvatar";
-import { FairnessMeterRow } from "@/components/ui/FairnessMeterRow";
 import { SkeletonTradeCard } from "@/components/Skeleton";
 import { avatarSize, fairnessMeter, type FairnessMeter, type PlayerMode, type PlayerRef } from "@/lib/playerAnatomy";
 import { Collapse, PresenceSwap } from "@/components/ui/Presence";
@@ -89,7 +88,7 @@ export function TradeAssetCard({ asset: a, mode, stacked = false }: { asset: Tra
 function Side({ label, assets, mode }: { label: string; assets: TradeCardAsset[]; mode: PlayerMode }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid={`trade-side-${label.toLowerCase().replace(/\s+/g, "-")}`}>
-      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+      <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{label}</span>
       {assets.map((a) => (
         <TradeAssetCard key={a.key} asset={a} mode={mode} />
       ))}
@@ -149,17 +148,25 @@ export function TradeCompactCard({
   const meter = meterOverride === undefined ? fairnessMeter(sum(give), sum(get), mode, netValue) : meterOverride;
   const hasBody = children != null && children !== false;
   return (
-    <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" data-testid={testId} style={{ borderRadius: "var(--radius-panel)" }}>
+    <section className="open-section flex min-w-0 flex-col gap-3" data-testid={testId}>
       <PresenceSwap swapKey={resolved ? "resolved" : "open"} className="flex min-w-0 flex-col gap-2">
       {resolved ? <TradeResolvedRow kind={resolved.kind} label={resolved.label} /> : <>
-      <div className="min-w-0 text-sm font-extrabold">{title}</div>
-      {meta.length > 0 ? <div className="text-xs" style={{ color: "var(--color-text-muted)" }} data-testid="trade-card-meta">{meta.join(" · ")}</div> : null}
+      <div className="min-w-0 text-body font-bold">{title}</div>
       {note ? <div className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="trade-idea-partner-fit">Their side: {note}</div> : null}
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-6">
         <Side label={giveLabel} assets={give} mode={mode} />
         <Side label={getLabel} assets={get} mode={mode} />
       </div>
-      {meter ? <FairnessMeterRow meter={meter} ariaLabel={verdictLabel && mode === "desk" ? `${meter.description}. Market read: ${verdictLabel}` : undefined} /> : null}
+      {/* ONE plain verdict line: the fairness read in words (green when it favours you, otherwise plain), then the short facts. */}
+      {meter || meta.length > 0 ? (
+        <p className="text-body-sm" data-testid="fairness-meter" aria-label={meter && verdictLabel && mode === "desk" ? `${meter.description}. Market read: ${verdictLabel}` : meter?.description}>
+          {meter ? <span className="font-semibold" style={{ color: meter.tone === "success" ? "var(--color-success)" : "var(--color-text-primary)" }} data-testid="fairness-label">{meter.label}</span> : null}
+          {meta.length > 0 ? <>
+              {meter ? <span aria-hidden="true" style={{ color: "var(--color-text-secondary)" }}>{" \u00B7 "}</span> : null}
+              <span style={{ color: "var(--color-text-secondary)" }} data-testid="trade-card-meta">{meta.join(" \u00B7 ")}</span>
+            </> : null}
+        </p>
+      ) : null}
       {hasBody ? (
         <>
           <button
@@ -167,7 +174,7 @@ export function TradeCompactCard({
             aria-expanded={open}
             aria-controls={bodyId}
             onClick={() => setOpen((v) => !v)}
-            className="self-start text-xs font-bold"
+            className="self-start text-body-sm font-semibold"
             style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }}
           >
             {open ? "Hide details" : "Show details"}

@@ -27,13 +27,14 @@ import {
   tradePartnerTag,
 } from '../lib/tradeHeroView';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 function HeroSide({ label, assets, testID }: { label: string; assets: PresentationAsset[]; testID: string }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.side} testID={testID}>
+      <AppText style={styles.sideLabel}>{label}</AppText>
       {assets.map((asset, index) =>
         asset.asset_type === 'pick' ? (
           <View key={`pick-${index}`} style={styles.asset}>
@@ -51,7 +52,6 @@ function HeroSide({ label, assets, testID }: { label: string; assets: Presentati
           </View>
         ),
       )}
-      <AppText style={styles.sideLabel}>{label}</AppText>
     </View>
   );
 }
@@ -93,7 +93,7 @@ export default function TradeHeroCard({
       >
         <View style={styles.sides}>
           <HeroSide label={TRADE_HUB_COPY.youSend} assets={idea.package.send} testID="trade-hero-give" />
-          <View style={styles.swap}><Icon name="swap" size="lg" color={colors.textTertiary} /></View>
+          <View style={styles.swap}><Icon name="swap" size="md" color={colors.textTertiary} /></View>
           <HeroSide label={TRADE_HUB_COPY.youGet} assets={idea.package.receive} testID="trade-hero-get" />
         </View>
         <View style={styles.edgeRow}>
@@ -140,11 +140,11 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.md, marginBottom: spacing.md },
     sides: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.sm },
-    side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.backgroundElevated },
+    side: { flex: 1, minWidth: 0, alignItems: 'center', gap: spacing.sm },
     asset: { alignItems: 'center', gap: 4 },
     assetName: { fontSize: FS.bodyLg, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     assetSub: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center' },
-    sideLabel: { fontSize: FS.bodySm, color: colors.textSecondary },
+    sideLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     swap: { alignSelf: 'center', fontSize: FS.title, color: colors.textTertiary },
     edgeRow: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.md },
     edgeText: { flexShrink: 1 },

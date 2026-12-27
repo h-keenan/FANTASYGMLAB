@@ -5,7 +5,7 @@ import type { FactTone, FairnessMeter } from "@/lib/playerAnatomy";
 
 const TONE: Record<FactTone, string> = {
   success: "var(--color-success)",
-  danger: "var(--color-danger)",
+  danger: "var(--color-text-secondary)", // a trade that favours them is plain grey, never red (Apple dark: no red verdicts)
   warning: "var(--color-warning)",
   muted: "var(--color-text-muted)",
   accent: "var(--color-accent)",

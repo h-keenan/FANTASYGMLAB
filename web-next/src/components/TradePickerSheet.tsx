@@ -385,10 +385,10 @@ export function TradeSideSummary({
   testId?: string;
 }) {
   const summary = summarizeItems(items);
-  const color = sideDotColor(tone);
+  void tone;
   const parts = [summary.players ? `${summary.players} player${summary.players === 1 ? "" : "s"}` : "", summary.picks ? `${summary.picks} pick${summary.picks === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
   return (
-    <div className="glass-surface flex min-w-0 flex-col gap-1 p-2" data-testid={testId}>
+    <div className="open-section flex min-w-0 flex-col gap-1" data-testid={testId}>
       <button
         type="button"
         className="tps-side-open"
@@ -396,8 +396,7 @@ export function TradeSideSummary({
         onClick={onOpen}
       >
         <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
-          <span className="flex items-center gap-1.5 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            <span aria-hidden="true" className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
+          <span className="flex items-center gap-1.5 text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
             {label}
           </span>
           {items.length ? (

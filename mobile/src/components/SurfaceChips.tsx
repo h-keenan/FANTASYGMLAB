@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SurfaceChip, SurfaceTone } from '../lib/computedSurface';
-import { FS, radii, spacing, type ThemeColors } from '../theme';
+import { FS, spacing, type ThemeColors } from '../theme';
 
 function toneColor(colors: ThemeColors, tone: SurfaceTone): string {
   if (tone === 'success') return colors.success;
@@ -14,14 +14,14 @@ function toneColor(colors: ThemeColors, tone: SurfaceTone): string {
 }
 
 /**
- * One small tinted context chip for a computed fact the server sends ("Handcuff: Robinson"). Caption type, pill shape, wraps instead of
+ * One small tinted context chip for a computed fact the server sends ("Handcuff: Robinson"). Caption type, plain coloured text (no pill), wraps instead of
  * clipping. Never red. Web twin: components/ui/SurfaceChips.tsx.
  */
 export function SurfaceChipPill({ chip, testID = 'surface-chip' }: { chip: SurfaceChip; testID?: string }) {
   const { colors } = useThemeMode();
   const color = toneColor(colors, chip.tone);
   return (
-    <View testID={testID} style={[styles.chip, { backgroundColor: `${color}1F` }]}>
+    <View testID={testID} style={styles.chip}>
       <AppText style={[styles.text, { color }]}>{chip.label}</AppText>
     </View>
   );
@@ -53,7 +53,7 @@ export function SurfaceChipRow({ chips, max = 2, only = 'visible', testID = 'sur
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs },
-  chip: { borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 1, flexShrink: 1 },
-  text: { fontSize: FS.caption, fontWeight: '700' },
+  chip: { paddingVertical: 1, flexShrink: 1 },
+  text: { fontSize: FS.caption, fontWeight: '600' },
   more: { fontSize: FS.caption, fontWeight: '700' },
 });

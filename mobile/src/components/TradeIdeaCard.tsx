@@ -349,7 +349,7 @@ export default function TradeIdeaCard({
           ) : null}
           {idea.source_team_name ? (
             <AppText style={styles.sourceTeamLabel} numberOfLines={1}>
-              FOR {idea.source_team_name.toUpperCase()}
+              For {idea.source_team_name}
             </AppText>
           ) : null}
         </View>
@@ -481,7 +481,7 @@ export default function TradeIdeaCard({
       <View style={styles.footerRow}>
         {idea.market_realism_label ? (
           <MeterRow
-            label={copy.label('ideaRealism', 'REALISM').toUpperCase()}
+            label={copy.label('ideaRealism', 'Realism')}
             value={idea.market_realism_label}
             level={realismLevel}
             color={colors.accent}
@@ -525,18 +525,15 @@ function createStyles(colors: ThemeColors) {
   landedTargetRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   postureBlock: { paddingHorizontal: spacing.md, paddingTop: spacing.xs },
   landedTargetText: { fontSize: FS.caption, fontWeight: '600', color: colors.accent, flexShrink: 1 },
-  sourceTeamLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.6 },
+  sourceTeamLabel: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
   categoryBadge: {
     alignSelf: 'flex-start',
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    paddingHorizontal: spacing.sm,
+    borderWidth: 0,
     paddingVertical: 3,
   },
   categoryBadgeText: {
-    fontSize: FS.caption,
-    fontWeight: '700',
-    letterSpacing: 0.5,
+    fontSize: FS.label,
+    fontWeight: '600',
   },
   // Value-change number + fairness pill share one row (per both concept
   // mockups: the pill rides alongside the value, not the team name) —
@@ -554,9 +551,9 @@ function createStyles(colors: ThemeColors) {
   valueBar: { marginHorizontal: spacing.md, marginBottom: spacing.sm },
   fairnessPill: {
     flexShrink: 0,
-    borderWidth: 1,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.md,
+    borderWidth: 0,
+    borderRadius: 0,
+    paddingHorizontal: 0,
     paddingVertical: 4,
   },
   fairnessPillText: { fontSize: FS.label, fontWeight: '700' },
@@ -596,8 +593,6 @@ function createStyles(colors: ThemeColors) {
     minHeight: 36,
     paddingHorizontal: spacing.md,
     borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.accent,
   },
   shareButtonText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
   exchangeRow: { flexDirection: 'row', paddingHorizontal: spacing.md, paddingBottom: spacing.xs, gap: spacing.sm },

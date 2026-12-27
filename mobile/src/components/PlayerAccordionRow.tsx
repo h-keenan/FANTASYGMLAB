@@ -31,12 +31,17 @@ function RoleChip({ role, colors }: { role: LineupRole; colors: ThemeColors }) {
 /** The trailing caption: the label ("VALUE", "PROJ"), or, under a value with a real position rank, that rank as a plain NEUTRAL label ("WR45"). Never graded: a steady WR45 can be a fine starter. */
 function TrailingCaption({ fact, position, rank, styles, colors }: { fact: PlayerFact; position?: string | null; rank?: number | null; styles: ReturnType<typeof createStyles>; colors: ThemeColors }) {
   const label = fact.key === 'value' ? positionRankLabel(position, rank) : null;
-  if (!label) return <AppText style={styles.label}>{fact.label}</AppText>;
+  if (!label) return <AppText style={styles.label}>{sentenceCase(fact.label)}</AppText>;
   return (
-    <View testID="row-rank-chip" accessibilityLabel={`${label} at his position, value`} style={{ backgroundColor: colors.glass, borderRadius: radii.pill, paddingHorizontal: 6 }}>
-      <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary }}>{label}</AppText>
+    <View testID="row-rank-chip" accessibilityLabel={`${label} at his position, value`}>
+      <AppText style={{ fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary }}>{label}</AppText>
     </View>
   );
+}
+
+/** "VALUE" -> "Value": labels are plain sentence case (Apple dark, no small caps). */
+function sentenceCase(label: string) {
+  return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
 }
 
 function toneColor(tone: FactTone | undefined, colors: ThemeColors): string {
@@ -44,7 +49,7 @@ function toneColor(tone: FactTone | undefined, colors: ThemeColors): string {
     case 'success': return colors.success;
     case 'danger': return colors.danger;
     case 'warning': return colors.warning;
-    case 'accent': return colors.accent;
+    case 'accent': return colors.textPrimary; // numbers are plain text, never blue (Apple dark)
     case 'muted': return colors.textTertiary;
     default: return colors.textPrimary;
   }
@@ -58,6 +63,8 @@ export function usePlayerAccordion() {
 }
 
 export type PlayerAccordionRowProps = PlayerFactsInput & {
+  /** Always "J. Surname" (the shared PlayerName `short`). */
+  shortName?: boolean;
   open: boolean;
   onToggle: () => void;
   badges?: BadgeInput[];
@@ -106,7 +113,7 @@ export function animateRowExpand() {
  * expands it. Tapped it swells in place into a glass tile with the facts and the actions.
  * `mode="sim"` shows grade / ADP / projection, never OVR or trade value.
  */
-export default function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, ...input }: PlayerAccordionRowProps) {
+export default function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testID = 'player-accordion-row', gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, shortName = false, ...input }: PlayerAccordionRowProps) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const { player } = input;
@@ -121,7 +128,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
           <View style={styles.main}>
             <PlayerTap player={player} onOpen={onOpenPlayer} nonInteractive={nonInteractive} minHeight={28}>
               <View style={styles.line}>
-                <PlayerName name={player.name} style={styles.name} />
+                <PlayerName name={player.name} short={shortName} style={styles.name} />
                 {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
                 <PlayerBadges badges={badges} />
                 {role ? <RoleChip role={role} colors={colors} /> : null}
@@ -147,7 +154,7 @@ export default function PlayerAccordionRow({ open, onToggle, badges = [], role, 
             <View style={styles.facts}>
               {model.facts.map((fact: PlayerFact) => (
                 <View key={fact.key} style={styles.fact}>
-                  <AppText style={styles.label}>{fact.label}</AppText>
+                  <AppText style={styles.label}>{sentenceCase(fact.label)}</AppText>
                   <AppText style={[styles.factValue, { color: toneColor(fact.tone, colors) }]}><Money>{fact.value}</Money></AppText>
                 </View>
               ))}
@@ -182,8 +189,8 @@ function createStyles(colors: ThemeColors) {
     line: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
     name: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary, flexShrink: 1 },
     trailing: { alignItems: 'flex-end' },
-    trailingValue: { fontSize: FS.bodyLg, fontWeight: '800' },
-    label: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
+    trailingValue: { fontSize: FS.bodyLg, fontWeight: '700' },
+    label: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
     body: { gap: spacing.sm, paddingTop: spacing.xs },
     facts: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.lg },
     fact: { minWidth: 56 },

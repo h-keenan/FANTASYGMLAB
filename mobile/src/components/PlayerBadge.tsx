@@ -39,7 +39,7 @@ export function PlayerBadge({ kind, detail, showDetail = false, keyable = true }
       accessibilityRole="image"
       accessibilityLabel={title}
       testID="player-badge"
-      style={[styles.badge, { backgroundColor: withAlpha(color, 0.15), borderColor: withAlpha(color, 0.45) }, showDetail && detail ? styles.withDetail : null]}
+      style={[styles.badge, showDetail && detail ? styles.withDetail : null]}
     >
       <AppText style={[styles.glyph, { color }]} importantForAccessibility="no">{spec.glyph}</AppText>
       {showDetail && detail ? <AppText style={[styles.detail, { color }]} importantForAccessibility="no">{detail}</AppText> : null}
@@ -159,9 +159,9 @@ export function BadgeLegendButton({ kinds }: { kinds?: ReadonlyArray<BadgeKind> 
 }
 
 const styles = StyleSheet.create({
-  badge: { minWidth: 20, height: 20, paddingHorizontal: 5, borderRadius: 999, borderWidth: StyleSheet.hairlineWidth * 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 },
-  withDetail: { paddingLeft: 6, paddingRight: 8 },
-  glyph: { fontSize: FS.caption, fontWeight: '800', lineHeight: 14 },
+  badge: { minWidth: 20, height: 20, paddingHorizontal: 2, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 4 },
+  withDetail: { paddingLeft: 2, paddingRight: 4 },
+  glyph: { fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
   detail: { fontSize: FS.caption, fontWeight: '700', lineHeight: 14 },
   more: { fontSize: FS.caption, fontWeight: '700' },
   strip: { flexDirection: 'row', alignItems: 'center', columnGap: spacing.xs, alignSelf: 'flex-start' },

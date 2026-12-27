@@ -21,6 +21,8 @@ import { darkGlass, lightGlass } from './lib/glass';
 const darkColors = {
   background: '#000000',
   backgroundElevated: '#2c2c2e',
+  segmentTrack: '#1c1c1e', // segmented control track (web --segment-track)
+  segmentSelected: '#48484a', // its selected segment, a neutral grey (web --segment-selected)
   surface: '#1c1c1e',
   surfaceSolid: '#1c1c1e',
   border: '#38383a',
@@ -90,6 +92,8 @@ const darkColors = {
 const lightColors = {
   background: '#f2f2f7',
   backgroundElevated: '#e5e5ea',
+  segmentTrack: '#e5e5ea',
+  segmentSelected: '#ffffff',
   surface: '#ffffff',
   surfaceSolid: '#ffffff',
   border: '#d1d1d6',
@@ -445,6 +449,8 @@ export const radii = {
   md: 10,
   lg: 12,
   sheet: 12, // top corners of a bottom sheet (web --radius-sheet)
+  segment: 10, // segmented control track (web --radius-segment)
+  segmentInner: 8, // its selected segment
   pill: 999, // circles only (avatars, dots); chips and buttons use sm/md
   tile: 12,
   input: 10,

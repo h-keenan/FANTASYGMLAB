@@ -109,6 +109,13 @@ One component per job, web and app twins with the same props. Do not hand-build 
 Section headings are normal case. Avatars have a plain neutral edge (position colour lives in the monogram tint, tier colour in the prestige glow).
 The `/design` page has a live "Shared pop-ups" example of each. The OLED black setting is gone (the page is already pure black).
 
+### Segmented control, bottom bar, trade cards (Apple dark)
+
+- **Tabs are one Apple-style segmented control**: `PillRow` and `SegmentedControl` (web), `SegmentedTabBar` and `SegmentedControl` (app). Track `--segment-track`, selected fill `--segment-selected` (app `colors.segmentTrack`, `segmentSelected`), radius `--radius-segment` 10 and `--radius-segment-inner` 8 (app `radii.segment`, `segmentInner`), neutral fill, no coloured outline. One tab row per page: a second row of choices (Waivers All/Add/Stash/Watch) is a filter `Menu` (web, `selected` marks the chosen item) or `FilterDropdownButton` (app).
+- **The bottom bar is edge to edge** with a top hairline and no radius or margin (`.bottom-tab-bar`, `AppFooter`); the FD orb, its behaviour and the destinations are unchanged.
+- **A trade reads You send / You get**: `TradeCompactCard` is an open section with two columns and ONE plain verdict line (the fairness label, green when it favours you, then the short facts). No fairness bar, no red verdict (a deal that favours them is grey). The analyzer verdict hero, impact figures and fact rows are open sections too.
+- **Lists carry no coloured left rail**; names are `J. Surname` (`shortName`), the labels are sentence case ("Value"), the position badge is a plain coloured glyph.
+
 Hand-built pop-ups still on the shared overlay stack but not yet moved onto `Sheet`/`PopupShell`: `PlayerQuickView` (peek and full snap), `SeasonWrapped`,
 `SimGameParts` dialog, `StoryCarousel`, `AlertsDropdown` (an anchored popover), and the
 account menu in `AppHeader` (its Sign out confirms in place). Move one only together with its tests.

@@ -75,7 +75,7 @@ describe("SimDraftRow", () => {
     expect(screen.getByTestId("row-meta")).toHaveTextContent(/PROJ \d/);
     expect(screen.queryByText(/^val$/i)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /show details/ }));
-    expect(screen.getByTestId("row-expanded")).toHaveTextContent(/ADP/);
+    expect(screen.getByTestId("row-expanded")).toHaveTextContent(/ADP/i);
   });
 });
 

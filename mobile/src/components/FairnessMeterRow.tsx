@@ -10,7 +10,7 @@ import { spacing, type ThemeColors, FS } from '../theme';
 export function toneColor(tone: FactTone, colors: ThemeColors): string {
   switch (tone) {
     case 'success': return colors.success;
-    case 'danger': return colors.danger;
+    case 'danger': return colors.textSecondary; // a trade that favours them is plain grey, never red (Apple dark: no red verdicts)
     case 'warning': return colors.warning;
     case 'accent': return colors.accent;
     default: return colors.textTertiary;

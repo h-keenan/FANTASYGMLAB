@@ -24,7 +24,6 @@ import {
   type PlayerListTag,
 } from "@/lib/playerListRow";
 import { badgeFromTag, type BadgeInput, type BadgeKind } from "@/lib/playerBadges";
-import { positionColorVar } from "@/lib/playerPresentation";
 import { Money } from "@/components/Money";
 
 /**
@@ -164,7 +163,6 @@ export function PlayerListRow({
   selected = false,
 }: PlayerListRowProps) {
   const dims = PLAYER_LIST_DENSITY[density];
-  const colorVar = positionColorVar(position);
   const slots = orderPlayerListStats(stats);
   // The chip and the status-like tags are glyph badges (one strip after the name); only non-status tags stay text pills.
   const chipBadge = chip ? badgeFromTag({ label: chip.label }) : null;
@@ -220,7 +218,6 @@ export function PlayerListRow({
       style={
         {
           borderBottom: "1px solid color-mix(in srgb, var(--color-border) 55%, transparent)",
-          borderLeft: `3px solid ${colorVar ? `var(${colorVar})` : "var(--color-border-strong)"}`,
           background: selected ? "var(--color-accent-soft)" : undefined,
         } as CSSProperties
       }

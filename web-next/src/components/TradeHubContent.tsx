@@ -224,8 +224,7 @@ export function TradeHubContent({
 
       {entitlement && entitlement.hidden_count > 0 ? (
         <div
-          className="p-4 flex flex-col gap-2 premium-glow-card"
-          style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
+          className="open-section flex flex-col gap-2"
         >
           <p className="text-sm font-bold">{tradeHubGateTitle(entitlement.hidden_count)}</p>
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>

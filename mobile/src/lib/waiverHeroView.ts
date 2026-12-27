@@ -95,3 +95,18 @@ export function waiverPositionChipLabel(position: string): string {
 export function waiverSheetTitle(name: string | null | undefined): string {
   return (name ?? "").trim() || "Player";
 }
+
+/** The facts on the hero's one plain line, each said once: drops empty and repeated facts (case-insensitive) and a bare "Fills a need" when "Fills TE need" is there. */
+export function dedupeHeroFacts(facts: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of facts) {
+    const fact = raw.trim();
+    const key = fact.toLowerCase();
+    if (!fact || seen.has(key)) continue;
+    if (key === "fills a need" && facts.some((f) => /^fills \w+ need$/i.test(f.trim()))) continue;
+    seen.add(key);
+    out.push(fact);
+  }
+  return out;
+}
