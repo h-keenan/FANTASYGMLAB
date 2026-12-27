@@ -74,3 +74,40 @@ def test_route_includes_review_and_backfills_results_stored_without_it():
     again = client.get(f"/v1/sim/games/{gid}/result", headers=hdr()).json()["result"]
     assert again["review"]["rank_journey"] == first["review"]["rank_journey"]
     assert "review" in backend.tables["sim_games"][0]["result"]
+
+
+def test_award_tally_matches_stored_weekly_awards():
+    snap, state, em, result = _review()
+    tally = result["review"]["award_tally"]
+    assert tally is not None
+    json.dumps(tally, allow_nan=False)
+    mine = [w for w in state.awards if w["season_no"] == state.season_no]
+    assert tally["weeks_counted"] == len({w["week"] for w in mine if w["items"]})
+    assert tally["weeks_total"] == snap.settings.regular_weeks
+    for award in tally["awards"]:
+        stored = sum(1 for w in mine for i in w["items"] if i["key"] == award["key"])
+        assert award["total"] == stored  # every stored award is counted exactly once, none invented
+        counts = [h["count"] for h in award["holders"]]
+        assert counts == sorted(counts, reverse=True) and len(counts) <= 3
+
+
+def test_award_tally_counts_only_what_exists():
+    from modules.sim.game_awards import season_award_tally
+
+    def item(key, tid, pid=None):
+        return {"key": key, "team_id": tid, "team_name": f"Team {tid}", "player": {"id": pid, "name": "A B", "pos": "WR"} if pid else None}
+
+    weeks = [
+        {"season_no": 1, "week": 1, "items": [item("player_of_week", "a", "p1"), item("best_manager", "a")]},
+        {"season_no": 1, "week": 3, "items": [item("player_of_week", "b", "p1"), item("best_manager", "b")]},  # week 2 was never stored
+        {"season_no": 1, "week": 4, "items": [item("player_of_week", "c", "p2"), item("best_manager", "b")]},
+        {"season_no": 0, "week": 1, "items": [item("player_of_week", "z", "p9")]},  # another season is ignored
+    ]
+    t = season_award_tally(weeks, season_no=1, regular_weeks=14, user_tid="b")
+    assert (t["weeks_counted"], t["weeks_total"]) == (3, 14)
+    potw = next(a for a in t["awards"] if a["key"] == "player_of_week")
+    assert [(h["id"], h["count"]) for h in potw["holders"]] == [("p1", 2), ("p2", 1)]  # a player's awards add up across teams
+    mgr = next(a for a in t["awards"] if a["key"] == "best_manager")
+    assert mgr["holders"][0]["id"] == "b" and mgr["holders"][0]["count"] == 2 and mgr["holders"][0]["is_you"]
+    assert season_award_tally([], season_no=1, regular_weeks=14) is None
+    assert season_award_tally(weeks, season_no=5, regular_weeks=14) is None

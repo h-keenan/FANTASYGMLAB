@@ -89,3 +89,47 @@ def week_awards(
     if luck is not None:
         items.append({"key": "hard_luck", "team_id": luck[1], "team_name": name_of(luck[1]), "opponent_id": luck[2], "opponent_name": name_of(luck[2]), "pts": round(luck[0], 1), "opp_pts": round(luck[3], 1)})
     return items
+
+
+AWARD_KEYS = ("player_of_week", "best_manager", "upset", "hard_luck")
+MAX_TALLY_HOLDERS = 3  # the screen shows the top holders of each award, not a full table
+
+
+def season_award_tally(
+    weeks: Sequence[Mapping[str, Any]], *, season_no: int, regular_weeks: int, user_tid: str | None = None,
+) -> dict[str, Any] | None:
+    """Add one season's stored weekly awards up: who held each award how many times.
+
+    ``weeks`` is ``state.awards`` (``{"season_no", "week", "items"}`` per played week). Only what was stored is counted: a
+    week with no stored awards (a save from before awards were recorded, or a mid-season start) simply adds nothing, and
+    ``weeks_counted`` against ``weeks_total`` says so. Returns ``None`` when this season has no stored awards at all.
+    Counts are plain tallies of the stored items; nothing is estimated.
+    """
+
+    mine = [w for w in weeks if int(w.get("season_no", -1)) == int(season_no)]
+    if not mine:
+        return None
+    holders: dict[str, dict[str, dict[str, Any]]] = {k: {} for k in AWARD_KEYS}
+    counted: set[int] = set()
+    for w in mine:
+        for item in w.get("items") or []:
+            key = item.get("key")
+            if key not in holders:
+                continue
+            player = item.get("player") if key == "player_of_week" else None
+            hid = str(player["id"]) if player and player.get("id") is not None else str(item.get("team_id", ""))
+            if not hid:
+                continue
+            row = holders[key].setdefault(hid, {"id": hid, "team_id": str(item.get("team_id", "")), "team_name": item.get("team_name", ""),
+                                                 "player": player, "count": 0, "weeks": [], "is_you": str(item.get("team_id", "")) == str(user_tid)})
+            row["count"] += 1
+            row["weeks"].append(int(w["week"]))
+            counted.add(int(w["week"]))
+    awards = []
+    for key in AWARD_KEYS:
+        rows = sorted(holders[key].values(), key=lambda r: (-r["count"], r["weeks"][0], r["id"]))
+        if rows:
+            awards.append({"key": key, "total": sum(r["count"] for r in rows), "holders": rows[:MAX_TALLY_HOLDERS]})
+    if not awards:
+        return None
+    return {"season_no": int(season_no), "weeks_counted": len(counted), "weeks_total": int(regular_weeks), "awards": awards}

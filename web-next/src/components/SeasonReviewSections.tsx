@@ -8,6 +8,9 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
 import { ReviewGlyphChip } from "@/components/ReviewGlyphChip";
 import { CompactModule } from "@/components/ui/CompactModule";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { RecapCard } from "@/components/ui/RecapCard";
 import { RECAP_CARD_ROWS, recapCardModel } from "@/lib/recapCard";
 import { SimPlayerChip as BaseChip, simToneColor, useSimWide } from "@/components/SimGameParts";
@@ -22,6 +25,7 @@ import type {
   ReviewPlayer,
   ReviewSection,
   ReviewStat,
+  ReviewTallyGroup,
   ReviewTone,
 } from "@/lib/simReview";
 
@@ -216,6 +220,30 @@ function GameRow({ row }: { row: ReviewGameRow }) {
   );
 }
 
+/** The season's weekly awards added up: per award, its top holders as one list (avatar or crest, name, the weeks, the count). */
+function TallyGroup({ group }: { group: ReviewTallyGroup }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-1" data-testid="review-tally-group">
+      <span className="text-caption" style={{ color: "var(--color-text-muted)", fontWeight: "var(--font-weight-bold)" }}>{group.title}</span>
+      <Surface padding="none">
+        {group.rows.map((r, i) => (
+          <ListRow
+            key={`${r.id}-${i}`}
+            avatar={r.player
+              ? <PlayerAvatarSlot player={{ id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team }} tier="row" />
+              : <SimTeamLogo name={r.name} size="row" />}
+            title={r.isYou ? `${r.name} (you)` : r.name}
+            subtitle={r.sub}
+            value={String(r.count)}
+            valueLabel={r.count === 1 ? "time" : "times"}
+            divider={i < group.rows.length - 1}
+          />
+        ))}
+      </Surface>
+    </div>
+  );
+}
+
 /** Phone: swipeable snap cards (one screen of height, not a tall stack); md and up: the original grid. */
 const CAROUSEL = "-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-1 md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 md:pb-0";
 const CAROUSEL_ITEM = "flex w-[84%] shrink-0 snap-start flex-col md:w-auto [&>*]:flex-1";
@@ -232,6 +260,8 @@ function SectionBody({ section }: { section: ReviewSection }): ReactNode {
       return <JourneyView points={section.points} teams={section.teams} />;
     case "leaders":
       return <div className={CAROUSEL}>{section.groups.map((g, i) => <div key={`${g.title}-${i}`} className={CAROUSEL_ITEM}><LeaderGroup group={g} /></div>)}</div>;
+    case "tally":
+      return <div className="flex flex-col gap-3" data-testid="review-tally">{section.groups.map((g) => <TallyGroup key={g.key} group={g} />)}</div>;
     case "games":
       return <div className="flex flex-col gap-2">{section.rows.map((r, i) => <GameRow key={i} row={r} />)}</div>;
   }

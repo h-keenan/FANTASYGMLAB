@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildReviewShareModel, buildSimReviewSections, reviewDecisionCard, reviewSignedDelta } from "./simReview";
+import { buildReviewShareModel, buildSimReviewSections, reviewAwardTally, reviewDecisionCard, reviewSectionParts, reviewSignedDelta } from "./simReview";
 
 const player = { id: "1", name: "Jalen Coker", pos: "WR", team: "CAR", headshot_id: "1" };
 const review = {
@@ -48,5 +48,34 @@ describe("buildSimReviewSections", () => {
     const model = buildReviewShareModel({ letter: "B", gradeTone: "accent", headline: "h", sections: buildSimReviewSections({ review }) });
     expect(model.highlights).toHaveLength(3);
     expect(model.stats[0]).toEqual({ label: "Points per game", value: "97.5" });
+  });
+});
+
+describe("weekly award tally", () => {
+  const tally = {
+    weeks_counted: 3, weeks_total: 14,
+    awards: [
+      { key: "player_of_week", total: 3, holders: [{ id: "1", team_id: "a", team_name: "Ghosts", player, count: 2, weeks: [1, 3], is_you: false }, { id: "2", team_id: "b", team_name: "Pirates", player: { ...player, id: "2", name: "Amon-Ra St. Brown" }, count: 1, weeks: [4], is_you: true }] },
+      { key: "best_manager", total: 3, holders: [{ id: "b", team_id: "b", team_name: "Pirates", player: null, count: 2, weeks: [3, 4], is_you: true }] },
+      { key: "mystery", total: 1, holders: [{ id: "x", team_name: "X", count: 1, weeks: [1] }] },
+    ],
+  };
+
+  it("builds one section with short player names, team names and the weeks", () => {
+    const sec = reviewAwardTally(tally);
+    expect(sec?.kind === "tally" && sec.groups.map((g) => g.title)).toEqual(["Player of the week", "Best manager"]);
+    const g = sec?.kind === "tally" ? sec.groups : [];
+    expect(g[0].rows.map((r) => [r.name, r.count, r.sub])).toEqual([["J. Coker", 2, "Weeks 1, 3"], ["A. Brown", 1, "Week 4"]]);
+    expect(g[1].rows[0]).toMatchObject({ name: "Pirates", count: 2, isYou: true });
+    expect(sec?.note).toBe("Counted from the 3 of 14 weeks with stored awards.");
+    expect(sec && reviewSectionParts(sec)[0].text).toBe("Player of the week J. Coker 2");
+  });
+
+  it("says nothing was missing when every week is counted, and is absent for old or empty saves", () => {
+    expect(reviewAwardTally({ ...tally, weeks_counted: 14 })?.note).toBe("Added up from every week of the season.");
+    expect(reviewAwardTally(null)).toBeNull();
+    expect(reviewAwardTally({ weeks_counted: 0, awards: [] })).toBeNull();
+    expect(buildSimReviewSections({ review: { award_tally: tally } }).map((s) => s.id)).toEqual(["weekly-awards"]);
+    expect(buildSimReviewSections({ review: {} })).toEqual([]);
   });
 });
