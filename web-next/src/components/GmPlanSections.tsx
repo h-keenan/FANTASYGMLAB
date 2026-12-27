@@ -189,7 +189,6 @@ function DeadlineLink({ href, children }: { href?: string; children: React.React
     borderTop: "1px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
     borderRight: "1px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
     borderBottom: "1px solid color-mix(in srgb, var(--color-accent) 40%, transparent)",
-    borderLeft: "var(--border-width-semantic) solid var(--color-accent)",
   };
   const cls = "flex items-center gap-3 px-3 py-2";
   return href ? (

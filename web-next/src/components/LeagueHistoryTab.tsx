@@ -135,7 +135,7 @@ function HistorySideBlock({ side, txType, leagueId }: { side: HistorySide; txTyp
         {txType === "trade" ? (
           <>
             <span className="flex-1" />
-            <span className="text-xs shrink-0" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="text-xs shrink-0" style={{ color: "var(--color-text-muted)" }}>
               Received
             </span>
           </>
@@ -162,7 +162,7 @@ function HistorySideBlock({ side, txType, leagueId }: { side: HistorySide; txTyp
         <>
           {side.receives.length ? (
             <>
-              <span className="text-xs " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+              <span className="text-xs " style={{ color: "var(--color-text-muted)" }}>
                 Added
               </span>
               <div className="flex flex-wrap gap-1">
@@ -174,7 +174,7 @@ function HistorySideBlock({ side, txType, leagueId }: { side: HistorySide; txTyp
           ) : null}
           {side.drops.length ? (
             <>
-              <span className="text-xs " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+              <span className="text-xs " style={{ color: "var(--color-text-muted)" }}>
                 Dropped
               </span>
               <div className="flex flex-wrap gap-1">
@@ -187,7 +187,7 @@ function HistorySideBlock({ side, txType, leagueId }: { side: HistorySide; txTyp
         </>
       )}
       {faab ? (
-        <span className="text-xs " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs " style={{ color: "var(--color-text-muted)" }}>
           <Money>{faab}</Money>
         </span>
       ) : null}
@@ -212,7 +212,7 @@ function HistoryGradeBlock({ grade }: { grade: HistoryTransaction["grade"] }) {
             style={{ width: 8, height: 8, marginTop: 4, background: "var(--color-warning)" }}
           />
           <span>
-            <span className="font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="font-bold " style={{ color: "var(--color-text-secondary)" }}>
               Grade pending
             </span>
             {" · "}
@@ -232,12 +232,12 @@ function HistoryGradeBlock({ grade }: { grade: HistoryTransaction["grade"] }) {
       : "";
     return (
       <div className="mt-2 flex flex-col gap-1.5">
-        <span className="text-xs font-bold" style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>
           {grade.provisional ? "Provisional trade grade" : "Current trade grade"}
         </span>
         {sides.map((side) => (
           <div key={side.team} className="flex items-baseline justify-between gap-2 flex-wrap">
-            <span className="text-xs " style={{ color: "var(--color-text-primary)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="text-xs " style={{ color: "var(--color-text-primary)" }}>
               {side.team}
             </span>
             <span className="font-extrabold" style={{ font: "var(--font-card-title)", color: toneColorVar(side.tone) }}>
@@ -312,7 +312,7 @@ function HistoryItemCard({ transaction, leagueId }: { transaction: HistoryTransa
       style={{ background: "var(--color-surface-primary)", border: "var(--border-width-default) solid var(--color-border-strong)" }}
     >
       <header className="flex items-baseline justify-between gap-2 flex-wrap">
-        <span className="text-xs font-bold" style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>
           {kicker}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>

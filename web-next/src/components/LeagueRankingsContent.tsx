@@ -135,7 +135,7 @@ export function RankingRow({
       >
         {rankLabel}
       </span>
-      <TeamAvatar avatarUrl={avatarUrl} name={teamName} size={32} ringColor={firstPlace ? "var(--color-accent)" : "var(--color-border)"} />
+      <TeamAvatar avatarUrl={avatarUrl} name={teamName} size={32} ringColor="var(--color-border)" />
       <div className="flex-1 flex flex-col gap-0.5 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>
@@ -276,7 +276,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
         result.reason || result.teams.length === 0 ? (
           <EmptyState title={playoffOddsReasonMessage(result.reason)} />
         ) : (
-          <div className="glass-surface flex flex-col">
+          <div className="open-section flex flex-col">
             {result.teams.map((team, index) => (
               <PlayoffOddsRow key={team.roster_id} team={team} rankLabel={formatRank(index + 1)} myRosterId={myRosterId} />
             ))}
@@ -326,7 +326,7 @@ function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: 
     <section id={anchor} className="scroll-mt-4" data-testid={`rank-board-${board}`}>
       <CompactModule key={hashOpen ? "hash" : "idle"} id={`league.board.${board}`} title={config.title} parts={parts} defaultOpen={hashOpen || board === "power"} persist={!hashOpen}>
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{config.note}</p>
-      <div ref={listRef} className="glass-surface flex flex-col">
+      <div ref={listRef} className="open-section flex flex-col">
         {visible.map((team) => {
           const rank = team[config.rankField] as number | null;
           const tied = Boolean(team[config.tiedField]);

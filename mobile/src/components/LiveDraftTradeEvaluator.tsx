@@ -369,9 +369,9 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { padding: spacing.md, gap: spacing.md },
     side: { gap: spacing.sm },
-    sideTitle: { fontSize: FS.label, fontWeight: '700', letterSpacing: 0.5 },
+    sideTitle: { fontSize: FS.label, fontWeight: '700' },
     checkGroup: { gap: spacing.xs },
-    checkLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
+    checkLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textTertiary },
     checkBox: { borderWidth: 1, borderColor: colors.border, borderRadius: 10, overflow: 'hidden' },
     checkRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     checkRowOn: { backgroundColor: colors.accentMuted },
@@ -383,6 +383,6 @@ function createStyles(colors: ThemeColors) {
     verdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, flexWrap: 'wrap' },
     verdictValue: { fontSize: FS.headline, fontWeight: '800' },
     verdictPill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.sm, paddingVertical: 2 },
-    verdictPillText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.4 },
+    verdictPillText: { fontSize: FS.caption, fontWeight: '800' },
   });
 }

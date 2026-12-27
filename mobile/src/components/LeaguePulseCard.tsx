@@ -51,7 +51,7 @@ export default function LeaguePulseCard({
       {highlights.map((h) => (
         <View key={h.key} style={styles.row}>
           <View style={styles.text}>
-            <AppText style={[styles.label, { color: toneColor(h.tone) }]}>{h.label.toUpperCase()}</AppText>
+            <AppText style={[styles.label, { color: toneColor(h.tone) }]}>{h.label}</AppText>
             <TeamNameLink
               leagueId={leagueId}
               leagueName={leagueName}
@@ -77,7 +77,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary, flexShrink: 1 },
     row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     text: { flex: 1, minWidth: 0 },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    label: { fontSize: FS.caption, fontWeight: '700' },
     team: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     metric: { fontSize: FS.body, fontWeight: '800', flexShrink: 0 },
   });

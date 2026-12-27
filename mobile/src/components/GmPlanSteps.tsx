@@ -63,7 +63,7 @@ export function TradeRow({ item, onViewDetails }: { item: GmPlanTradeItem; onVie
         <Avatars people={tradeAvatarPeople(item)} />
         <View style={s.rowText}>
           <AppText style={s.partner} numberOfLines={1}>
-            {(item.partner_team_name || 'Trade idea').toUpperCase()}
+            {(item.partner_team_name || 'Trade idea')}
           </AppText>
           <AppText style={s.swap}>
             {tradeIdeaNamesText(sendNames)} for {tradeIdeaNamesText(getNames)}
@@ -112,7 +112,7 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
         {people.length > 0 ? <Avatars people={people} /> : null}
         <View style={s.rowText}>
           <AppText style={[s.partner, { color: tone }]} numberOfLines={1}>
-            {item.label.toUpperCase()}
+            {item.label}
           </AppText>
           <AppText style={s.swap}>{item.headline}</AppText>
         </View>
@@ -141,7 +141,7 @@ function createStyles(colors: ThemeColors) {
     row: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     rowHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
     rowText: { flex: 1, minWidth: 0, gap: 4 },
-    partner: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
+    partner: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     swap: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     badges: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     detail: { gap: spacing.sm, paddingBottom: spacing.sm },

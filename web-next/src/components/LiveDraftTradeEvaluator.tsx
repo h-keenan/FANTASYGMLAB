@@ -56,7 +56,7 @@ function CheckList({
     <div className="flex flex-col gap-1 min-w-0">
       <span
         className="text-xs font-bold "
-        style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
+        style={{ color: "var(--color-text-muted)" }}
       >
         {label}
       </span>
@@ -238,7 +238,7 @@ export function LiveDraftTradeEvaluator({
 
   return (
     <section
-      className="glass-surface flex flex-col gap-3 p-4"
+      className="open-section flex flex-col gap-3"
     >
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div className="flex flex-col gap-0.5">
@@ -367,7 +367,7 @@ export function LiveDraftTradeEvaluator({
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span
                     className="text-xs font-bold"
-                    style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
+                    style={{ color: "var(--color-text-muted)" }}
                   >
                     Trade value
                   </span>

@@ -77,7 +77,7 @@ function StorylineCard({
     <>
       <span
         className="text-xs font-extrabold"
-        style={{ color: "var(--color-information)", letterSpacing: "var(--letter-spacing-badge)" }}
+        style={{ color: "var(--color-information)" }}
       >
         {kicker}
       </span>
@@ -339,7 +339,7 @@ export function StorylinesTab({
       <header className="flex flex-col gap-1">
         <span
           className="text-xs "
-          style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}
+          style={{ color: "var(--color-text-secondary)" }}
         >
           {heading}
         </span>

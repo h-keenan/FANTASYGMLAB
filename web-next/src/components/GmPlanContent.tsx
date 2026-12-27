@@ -668,7 +668,7 @@ export function GmPlanContent({
         fallbackBody="GM Plan is a Pro feature: where you stand, your best trade paths, and your roster construction. Framed by your declared Team Situation. Upgrade to Pro to unlock it."
         bare
       />
-      <section className="glass-surface flex flex-col gap-1 p-4 premium-glow-card" data-testid="gm-plan-pro-preview">
+      <section className="open-section flex flex-col gap-1" data-testid="gm-plan-pro-preview">
         <p className="text-sm font-bold" style={{ color: "var(--color-premium)" }}>
           {PLAIN_COPY.gmPlanProTitle}
         </p>
@@ -692,7 +692,7 @@ export function GmPlanContent({
         setTab("core");
         setShowRoster(true);
       }}
-      className="glass-surface flex items-center justify-between gap-2 px-3 py-2 text-sm"
+      className="open-section flex items-center justify-between gap-2 text-sm"
       style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}
     >
       <span>{rosterMoreLabel(otherRows.length)}</span>
@@ -701,7 +701,7 @@ export function GmPlanContent({
   );
 
   const protectedList = (rows: ProtectRow[]) => (
-    <div className="glass-surface flex flex-col px-3">
+    <div className="open-section flex flex-col">
       {rows.map((row) => (
         <ProtectPlayerRow
           key={row.player.player_id}
@@ -847,7 +847,7 @@ export function GmPlanContent({
               {protectedRows.length > 0 ? (
                 protectedList(protectedRows.slice(0, 3))
               ) : (
-                <p className="glass-surface px-3 py-3 text-body-sm" style={{ color: "var(--color-text-secondary)" }}>No protected players yet</p>
+                <p className="open-section text-body-sm" style={{ color: "var(--color-text-secondary)" }}>No protected players yet</p>
               )}
               {otherRows.length > 0 ? rosterLine : null}
               <ModuleMore onClick={() => setTab("core")}>View protected core</ModuleMore>
@@ -950,7 +950,7 @@ export function GmPlanContent({
               onAction={() => router.push(`/players/${base}?${q}`)}
             />
           ) : (
-            <div className="glass-surface flex flex-col px-3">
+            <div className="open-section flex flex-col">
               {/* A removed target collapses out in place (and an Undo grows it back) instead of popping. */}
               <PresenceList
                 items={watching}

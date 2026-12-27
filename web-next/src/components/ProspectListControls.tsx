@@ -35,7 +35,7 @@ export function ProspectListControls({
   const [sortOpen, setSortOpen] = useState(false);
   const [explainerOpen, setExplainerOpen] = useState(true);
   return (
-    <section className="glass-surface flex flex-col gap-3 p-3" data-testid="prospect-controls">
+    <section className="open-section flex flex-col gap-3" data-testid="prospect-controls">
       <label className="filter-input flex items-center gap-2 px-3" style={{ minHeight: "var(--touch-target-min)", color: "var(--color-text-secondary)" }}>
         <Icon name="search" size="md" />
         <input
@@ -99,7 +99,7 @@ export function ProspectListControls({
                   onSortChange(option.value);
                   setSortOpen(false);
                 }}
-                className="glass-nested flex items-center justify-between gap-2 px-4 text-left text-base font-bold"
+                className="open-section flex items-center justify-between gap-2 text-left text-base font-bold"
                 style={{ minHeight: "var(--touch-target-min)", color: selected ? "var(--color-accent)" : "var(--color-text-primary)" }}
               >
                 {option.label}
