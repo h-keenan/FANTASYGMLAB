@@ -59,7 +59,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
       style={{ borderBottom: "var(--border-width-default) solid var(--color-border)" }}
     >
       <div className="text-xs font-bold" style={{ color: "var(--color-text-muted)", minWidth: "2.5rem" }}>
-        WK {week.week}
+        Week {week.week}
       </div>
       <div className="flex flex-col min-w-0 flex-1">
         {week.bye ? (

@@ -46,4 +46,7 @@ for (const name of ['darkColors', 'lightColors'] as const) {
   test(`${name}: ink on a filled accent button clears 4.5:1`, () => {
     assert.ok(contrastRatio(rgb(c.onAccent), rgb(c.accentStrong)) >= 4.5);
   });
+  test(`${name}: white label on the red Delete button clears 4.5:1`, () => {
+    assert.ok(contrastRatio(rgb(c.onAccent), rgb(c.dangerStrong)) >= 4.5);
+  });
 }

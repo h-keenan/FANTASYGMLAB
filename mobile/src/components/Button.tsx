@@ -102,7 +102,7 @@ function createStyles(colors: ThemeColors, isDark: boolean) {
     primary: { backgroundColor: colors.accentStrong },
     secondary: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.borderStrong },
     ghost: { backgroundColor: 'transparent' },
-    danger: { backgroundColor: colors.danger },
+    danger: { backgroundColor: colors.dangerStrong },
     // Hairline so a disabled filled button never reads as a loose label (web: inset box-shadow).
     primaryDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },
     dangerDisabled: { backgroundColor: mutedFill, borderWidth: 1, borderColor: colors.borderStrong },

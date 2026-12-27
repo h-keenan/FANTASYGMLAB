@@ -608,7 +608,7 @@ function ScheduleRow({ week }: { week: ScheduleWeek }) {
   return (
     <View style={styles.scheduleRow}>
       <View style={styles.scheduleWeekCol}>
-        <AppText style={styles.scheduleWeekLabel}>WK {week.week}</AppText>
+        <AppText style={styles.scheduleWeekLabel}>Week {week.week}</AppText>
       </View>
       <View style={styles.scheduleOpponentCol}>
         {week.bye ? (

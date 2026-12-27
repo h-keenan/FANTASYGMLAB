@@ -207,7 +207,7 @@ export function matchupSwingPlayers(inputs: ReadonlyArray<MatchupSwingInput>, op
 
 export interface MatchupCardInput {
   week: number | null;
-  /** "Week 7 playoffs" style prefix is the caller's; this builds "WEEK 7 · LIVE". */
+  /** "Week 7 playoffs" style prefix is the caller's; this builds "Week 7 · Live". */
   live: boolean;
   final: boolean;
   myName: string;
@@ -240,8 +240,8 @@ export interface MatchupCardModel {
 }
 
 export function matchupCardModel(input: MatchupCardInput): MatchupCardModel {
-  const state = input.final ? "FINAL" : input.live ? "LIVE" : null;
-  const kicker = [input.omitWeek ? null : input.week != null ? `WEEK ${input.week}` : "THIS WEEK", state ?? (input.omitWeek ? "HEAD TO HEAD" : null)].filter(Boolean).join(" · ");
+  const state = input.final ? "Final" : input.live ? "Live" : null;
+  const kicker = [input.omitWeek ? null : input.week != null ? `Week ${input.week}` : "This week", state ?? (input.omitWeek ? "Head to head" : null)].filter(Boolean).join(" · ");
   const wp = input.winPercent != null ? Math.round(input.winPercent) : null;
   const win = wp != null ? { pct: wp, word: percentWord(wp), label: `${wp}% win · ${percentWord(wp)}`, tone: bandSimTone(percentBand(wp)) } : null;
   const useReal = input.kickedOff && input.myScore != null && input.opponentScore != null;
@@ -266,11 +266,11 @@ export function marginNowLabel(margin: number, signed: string): string {
   return Math.abs(margin) < 0.05 ? "Even now" : `${signed} now`;
 }
 
-/** The compact ticker's collapsed line: "WK 7 · You 112.4 - 98.1 Mike · 71%". Used where matchup is one module in a stack. */
+/** The compact ticker's collapsed line: "Week 7 · You 112.4 - 98.1 Mike · 71%". Used where matchup is one module in a stack. */
 export function matchupTickerParts(model: MatchupCardModel, week: number | null): CompactPart[] {
   const tone: CompactTone | undefined = model.win ? (model.win.tone === "success" ? "success" : model.win.tone === "danger" ? "danger" : "accent") : undefined;
   return [
-    { key: "wk", text: week != null ? `WK ${week}` : "THIS WEEK", tone: "muted" },
+    { key: "wk", text: week != null ? `Week ${week}` : "This week", tone: "muted" },
     { key: "score", text: `${model.mine.name} ${model.mine.score} - ${model.opponent.score} ${model.opponent.name}`, strong: true },
     ...(model.win ? [{ key: "win", text: `${model.win.pct}%`, tone }] : []),
   ];
@@ -349,5 +349,5 @@ export function simMatchupCardModel(input: SimMatchupCardInput): MatchupCardMode
     playersLeft: null,
     swing: matchupSwingPlayers(swingInputs, input.opponentName),
   });
-  return { ...model, kicker: `${input.playoff ? "PLAYOFFS" : "WEEK"} ${input.week}` };
+  return { ...model, kicker: `${input.playoff ? "Playoffs" : "Week"} ${input.week}` };
 }

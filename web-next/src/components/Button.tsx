@@ -24,7 +24,7 @@ function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
       };
     case "danger":
       return {
-        background: disabled ? "var(--color-surface-muted)" : "var(--color-danger)",
+        background: disabled ? "var(--color-surface-muted)" : "var(--color-danger-strong)",
         color: disabled ? muted : "var(--color-on-accent)",
       };
     case "secondary":
