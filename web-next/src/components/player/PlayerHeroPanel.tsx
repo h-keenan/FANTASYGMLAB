@@ -4,7 +4,7 @@ import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PositionBadge } from "@/components/PositionBadge";
 import { ValueRing } from "@/components/ValueRing";
 import { heroInitials } from "@/lib/playerQuickViewPresentation";
-import { hasTeamColor, teamColor } from "@/lib/teamColors";
+import { teamBlockColor, teamBlockInk } from "@/lib/teamBlockColors";
 import { resolvePlayerTier } from "@/lib/playerTier";
 import type { CSSProperties } from "react";
 
@@ -56,22 +56,22 @@ export function PlayerHeroPanel({
   const Heading = headingLevel === 1 ? "h1" : "h2";
   const clamped = rating != null ? Math.max(0, Math.min(99, Math.round(rating))) : null;
   const ringNode = clamped != null ? <ValueRing percent={clamped} tint={tier ? `var(${resolvePlayerTier(tier).colorVar})` : "var(--color-accent)"} display={String(clamped)} ariaLabel={`${clamped} overall rating`} size="lg" /> : null;
-  const teamTint = hasTeamColor(team) ? teamColor(team) : null;
+  // The photo and name sit on the team colour with computed readable ink (as in the Today lead story); no team: the plain surface.
+  const block = teamBlockColor(team);
+  const ink = block ? teamBlockInk(block) : null;
   const ring = wrapRing && ringNode ? wrapRing(ringNode) : ringNode;
   return (
     <section
-      className={`glass-surface glass-surface--primary pp-hero pp-order-1${teamTint ? " team-hero" : ""}`}
-      style={teamTint ? ({ "--tm": teamTint } as CSSProperties) : undefined}
+      className={`pp-hero pp-order-1${block ? " pp-hero--team" : ""}`}
+      style={block && ink ? ({ background: block, color: ink, "--color-text-primary": ink, "--color-text-secondary": ink, "--color-text-muted": ink, "--color-accent": ink } as CSSProperties) : undefined}
       aria-label={`${name} summary`}
       data-testid="player-hero"
-      data-team-glow={teamTint ? team : undefined}
+      data-team-block={block ? team : undefined}
     >
-      {/* Team colour is decoration only: a faint edge + corner glow, never text or status (lib/teamColors.ts). */}
-      {teamTint ? <span className="team-hero-edge" aria-hidden="true" /> : null}
       <PlayerAvatar playerId={playerId} tier={tier} size={72} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
       <div className="pp-hero-id">
         {kicker ? (
-          <p className="text-label font-bold tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
+          <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
             {kicker}
           </p>
         ) : null}
@@ -90,7 +90,6 @@ export function PlayerHeroPanel({
           <PositionBadge position={position} size="md" rank={positionRank} />
           {team ? (
             <span className="pqv-meta-pill inline-flex items-center gap-1.5">
-              {teamTint ? <span className="team-crest" style={{ "--tm": teamTint } as CSSProperties} aria-hidden="true" /> : null}
               {team}
             </span>
           ) : null}

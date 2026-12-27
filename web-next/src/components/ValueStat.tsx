@@ -20,12 +20,12 @@ export function ValueStat({
     <span className={`flex flex-col shrink-0 ${align === "right" ? "items-end" : align === "center" ? "items-center" : "items-start"}`} data-testid="value-stat">
       <span
         className="font-bold"
-        style={{ font: "var(--type-supporting-metadata)", color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
+        style={{ font: "var(--type-supporting-metadata)", color: "var(--color-text-muted)", textTransform: "none" }}
       >
         {label}
       </span>
       {children ?? (
-        <span className="text-sm font-extrabold" style={{ color: "var(--color-text-primary)" }}>
+        <span className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>
           {typeof value === "number" ? Math.round(value).toLocaleString() : value}
         </span>
       )}

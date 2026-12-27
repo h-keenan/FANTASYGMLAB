@@ -1564,9 +1564,6 @@ a {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
-  padding: 2px var(--space-md);
-  border-radius: var(--radius-pill);
-  border: var(--border-width-default) solid var(--color-border);
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
   white-space: nowrap;
@@ -5584,3 +5581,45 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   border-top: 1px solid var(--color-border);
   padding-top: var(--space-md);
 }
+
+/* Apple dark player card (group 5b): the photo and name sit on the team colour, the key numbers are large plain text under it, no tiles, pills or glow. */
+.pqv-field,
+.pqv-sweep { display: none; }
+.pqv-modal { box-shadow: none; background: var(--color-surface-primary); }
+.pqv-hero-top {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--space-md);
+  align-items: center;
+}
+.pqv-hero-top--team {
+  padding: var(--space-md);
+  border-radius: var(--radius-lg);
+}
+.pqv-hero-top--team .position-badge { color: inherit; }
+.pqv-hero-top--team [data-testid="injury-chip"] {
+  background: var(--color-surface-primary);
+  padding: 2px 8px;
+  border-radius: 6px;
+}
+.pqv-archetype-pill {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.pqv-stat-tile {
+  min-height: 0;
+  padding: var(--space-sm) 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  align-items: flex-start;
+  text-align: left;
+}
+.pqv-stat-tile-value { font-size: var(--text-display, 2rem); font-weight: 700; }
+.pqv-stat-tile-divider { display: none; }
+.pp-hero--team { padding: var(--space-md); border-radius: var(--radius-lg); }
+.pp-hero--team .position-badge { color: inherit; }
+.pp-hero .pqv-meta-pill { padding: 0; border: none; border-radius: 0; background: none; }

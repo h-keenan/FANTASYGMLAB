@@ -9,6 +9,7 @@ import { PositionBadge } from "@/components/PositionBadge";
 import { formatScore } from "@/lib/leagueRankingsPresentation";
 import { HERO_PHOTO_SIZE, HERO_TILE_CAPTIONS, heroRankLine } from "@/lib/playerHeroView";
 import { PlayerName } from "@/components/PlayerName";
+import { teamBlockColor, teamBlockInk } from "@/lib/teamBlockColors";
 import { byePillText } from "@/lib/playerAvailabilityPresentation";
 import { resolvePlayerTier } from "@/lib/playerTier";
 import { heroInitials, sentenceCase, usageConfidenceBars, usageTrendSummary, usageTrendTone } from "@/lib/playerQuickViewPresentation";
@@ -127,6 +128,10 @@ export function PlayerHeroHeader({
   const compactSummary = summaryBits.length > 0 ? summaryBits.map((bit, i) => <Fragment key={bit}>{i > 0 ? " · " : ""}<span className="whitespace-nowrap">{bit}</span></Fragment>) : null;
   const tierIdentity = tier ? resolvePlayerTier(tier) : null;
   const rankLine = heroRankLine({ position, overallRank, positionRank });
+  // The photo sits on the player's team colour (as in the Today lead story); unknown team: the plain surface.
+  const block = teamBlockColor(team);
+  const ink = block ? teamBlockInk(block) : null;
+  const topStyle = block && ink ? ({ background: block, color: ink, "--color-text-primary": ink, "--color-text-secondary": ink, "--color-text-muted": ink } as CSSProperties) : undefined;
 
   return (
     <div className="pqv-hero-shell">
@@ -134,6 +139,7 @@ export function PlayerHeroHeader({
         {contextLabel ? <span className="pqv-source-label">{contextLabel}</span> : null}
       </div>
       <header className="pqv-hero">
+        <div className={`pqv-hero-top${block ? " pqv-hero-top--team" : ""}`} style={topStyle} data-testid={block ? "pqv-team-block" : undefined}>
         <div className="pqv-hero-avatar-col">
           <span className="pqv-avatar-glow">
             <PlayerAvatar playerId={avatarId === undefined ? playerId : avatarId} tier={tier} size={HERO_PHOTO_SIZE} fallbackLabel={heroInitials(name)} eager />
@@ -198,6 +204,7 @@ export function PlayerHeroHeader({
           ) : null}
         </div>
 
+        </div>
         <div className="pqv-peek-fold pqv-fold--tiles"><div className="pqv-stat-tiles">
           {gradeTile ? (
             gradeTile
