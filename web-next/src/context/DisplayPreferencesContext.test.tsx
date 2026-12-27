@@ -171,4 +171,3 @@ describe("OptionRadioGroup", () => {
     expect(onChange).toHaveBeenCalledWith("compact");
   });
 });
-
