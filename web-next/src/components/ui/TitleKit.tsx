@@ -24,11 +24,11 @@ export function LargeTitle({ children, id }: { children: ReactNode; id?: string 
  * (15rem minimum); otherwise they drop to their own full-width row under it. The title never wraps. Used by every page that
  * pairs a title with a view switch (Trade Hub, Rankings, News), so none of them re-solves the narrow-phone case.
  */
-export function PageHeaderRow({ title, tabs, testId }: { title: ReactNode; tabs?: ReactNode; testId?: string }) {
+export function PageHeaderRow({ title, tabs, testId, tabsBasis }: { title: ReactNode; tabs?: ReactNode; testId?: string; tabsBasis?: string }) {
   return (
     <div className="page-head" data-testid={testId}>
       <div className="page-head-title">{title}</div>
-      {tabs ? <div className="page-head-tabs">{tabs}</div> : null}
+      {tabs ? <div className="page-head-tabs" style={tabsBasis ? { flexBasis: tabsBasis } : undefined}>{tabs}</div> : null}
     </div>
   );
 }

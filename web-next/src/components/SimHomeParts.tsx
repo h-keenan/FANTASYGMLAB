@@ -93,7 +93,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
   return (
     <section
       className={`${CARD} enter-rise`}
-      
+
       aria-label={`${model.name} identity`}
       data-testid="sim-identity-hero"
     >
