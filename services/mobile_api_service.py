@@ -214,6 +214,7 @@ from modules import (
     league_history,
     league_glance,
     league_glance_desk,
+    desk_layout,
     league_integrity_data,
     league_integrity,
     commissioner_lineups,
@@ -13539,6 +13540,8 @@ def _device_preferences_from_settings(settings: dict[str, Any]) -> dict[str, Any
         "theme_mode_set": theme_mode_set,
         "experience_level": experience_level,
         "experience_goal": experience_goal,
+        # None until the account saves a Desk layout; clients then use their default (no prompt for existing accounts).
+        "desk_layout": desk_layout.layout_for_response(settings.get("desk_layout")),
         "last_league": (
             {"league_id": last_league_id, "league_name": last_league_name} if last_league_id else None
         ),
@@ -13575,6 +13578,9 @@ class UpdateDevicePreferencesRequest(BaseModel):
     # to unset (same convention last_league_id already uses). Any other
     # value must be one of EXPERIENCE_GOAL_VALUES.
     experience_goal: str | None = None
+    # The Desk's sections (on/off + order). None = not sent, leave untouched. Unknown ids are ignored, missing ones are
+    # added at their default position (modules.desk_layout); last write wins. {"reset": true} clears it to the default.
+    desk_layout: dict[str, Any] | None = None
 
 
 @app.post("/v1/preferences")
@@ -13632,6 +13638,11 @@ def update_device_preferences(
         settings["experience_level"] = body.experience_level
     if body.experience_goal is not None:
         settings["experience_goal"] = body.experience_goal
+    if body.desk_layout is not None:
+        if body.desk_layout.get("reset") is True:
+            settings.pop("desk_layout", None)
+        else:
+            settings["desk_layout"] = desk_layout.layout_to_store(body.desk_layout)
     payload = account_store.build_user_settings_payload(user_id=user_id, settings=settings)
     ok, error = account_store.upsert_user_settings(config, access_token, payload)
     if not ok:
