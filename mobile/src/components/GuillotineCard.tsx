@@ -19,7 +19,7 @@ export default function GuillotineCard({ data }: { data: GuillotineResponse | nu
   return (
     <AccentCard accent={color} compact>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary, textTransform: 'uppercase' }}>
+        <AppText style={{ fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary }}>
           Guillotine
         </AppText>
         <ToneBadge label={view.badge.label} color={color} />

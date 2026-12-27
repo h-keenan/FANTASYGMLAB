@@ -121,7 +121,7 @@ function StatusChip({ r }: { r: OverviewRow }) {
   if (!chip) return null;
   const color = chip.tone === "up" ? "var(--color-delta-up)" : "var(--color-delta-down)";
   return (
-    <span className="mt-1 inline-flex w-fit max-w-full items-center gap-1 truncate text-caption font-extrabold uppercase" data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
+    <span className="mt-1 inline-flex w-fit max-w-full items-center gap-1 truncate text-caption font-extrabold " data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
       <Icon name={chip.icon} size="sm" />
       {chip.text}
     </span>
@@ -172,7 +172,7 @@ function OverviewChip({ r }: { r: OverviewRow }) {
   const m = r.key === "trades" ? VALUE_CHIP.exec(r.chip ?? "") : null;
   if (m) {
     const n = Number(m[2].replace(/,/g, ""));
-    return <Delta value={m[1] === "+" ? n : -n} pill suffix="" label="value" testId="overview-chip" className="text-caption uppercase" />;
+    return <Delta value={m[1] === "+" ? n : -n} pill suffix="" label="value" testId="overview-chip" className="text-caption " />;
   }
   return <ToneBadge label={r.chip ?? ""} color={r.key === "waivers" ? "var(--color-money)" : "var(--color-accent)"} size="xs" truncate testId="overview-chip" />;
 }

@@ -10,8 +10,6 @@ import {
   DEFAULT_DENSITY,
   DEFAULT_THEME_MODE,
   DENSITY_STORAGE_KEY,
-  OLED_STORAGE_KEY,
-  oledAttribute,
   THEME_STORAGE_KEY,
   normalizeCollegeInterest,
   normalizeDensity,
@@ -30,8 +28,6 @@ interface DisplayPreferencesValue {
   themeMode: ThemeMode;
   setThemeMode: (mode: ThemeMode) => void;
   /** True-black background with a dimmer glow; off by default, device-local, dark mode only. */
-  oledBlack: boolean;
-  setOledBlack: (on: boolean) => void;
   /** "off" hides College Scouting from navigation; the page still works by URL. */
   collegeInterest: CollegeInterest;
   setCollegeInterest: (interest: CollegeInterest) => void;
@@ -45,8 +41,6 @@ const FALLBACK: DisplayPreferencesValue = {
   setDensity: () => {},
   themeMode: DEFAULT_THEME_MODE,
   setThemeMode: () => {},
-  oledBlack: false,
-  setOledBlack: () => {},
   collegeInterest: DEFAULT_COLLEGE_INTEREST,
   setCollegeInterest: () => {},
 };
@@ -75,12 +69,6 @@ function applyTheme(mode: ThemeMode) {
   else document.documentElement.removeAttribute("data-theme");
 }
 
-function applyOled(on: boolean) {
-  const attribute = oledAttribute(on);
-  if (attribute) document.documentElement.setAttribute("data-oled", attribute);
-  else document.documentElement.removeAttribute("data-oled");
-}
-
 /**
  * Density, theme and college-interest preferences. Local storage gives an
  * instant read (and powers the pre-paint theme script); density and theme
@@ -95,7 +83,6 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
   const userId = session?.user?.id ?? null;
   const [density, setDensityState] = useState<UiDensity>(DEFAULT_DENSITY);
   const [themeMode, setThemeModeState] = useState<ThemeMode>(DEFAULT_THEME_MODE);
-  const [oledBlack, setOledBlackState] = useState(false);
   const [collegeInterest, setCollegeInterestState] = useState<CollegeInterest>(DEFAULT_COLLEGE_INTEREST);
   // A choice made this session wins over a GET still in flight.
   const chosen = useRef({ density: false, theme: false });
@@ -109,10 +96,6 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     const storedTheme = readStored(THEME_STORAGE_KEY, normalizeThemeMode);
     if (storedTheme) setThemeModeState(storedTheme);
     else applyTheme(DEFAULT_THEME_MODE); // never chose: dark (the boot script already did this pre-paint)
-    if (readStored(OLED_STORAGE_KEY, (v) => (v === "on" ? true : null))) {
-      setOledBlackState(true);
-      applyOled(true);
-    }
     const storedCollege = readStored(COLLEGE_INTEREST_STORAGE_KEY, normalizeCollegeInterest);
     if (storedCollege) setCollegeInterestState(storedCollege);
     /* eslint-enable react-hooks/set-state-in-effect */
@@ -166,12 +149,6 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     [userId],
   );
 
-  const setOledBlack = useCallback((on: boolean) => {
-    setOledBlackState(on);
-    writeStored(OLED_STORAGE_KEY, on ? "on" : "off");
-    applyOled(on);
-  }, []);
-
   const setCollegeInterest = useCallback((next: CollegeInterest) => {
     setCollegeInterestState(next);
     writeStored(COLLEGE_INTEREST_STORAGE_KEY, next);
@@ -184,12 +161,10 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
       setDensity,
       themeMode,
       setThemeMode,
-      oledBlack,
-      setOledBlack,
       collegeInterest,
       setCollegeInterest,
     }),
-    [density, setDensity, themeMode, setThemeMode, oledBlack, setOledBlack, collegeInterest, setCollegeInterest],
+    [density, setDensity, themeMode, setThemeMode, collegeInterest, setCollegeInterest],
   );
 
   return <DisplayPreferencesContext.Provider value={value}>{children}</DisplayPreferencesContext.Provider>;

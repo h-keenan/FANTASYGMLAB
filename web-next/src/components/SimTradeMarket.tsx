@@ -46,7 +46,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
     <div className="flex flex-col gap-3" data-testid="sim-trade-market">
       {shoppers.length > 0 ? (
         <section className="flex flex-col gap-2" aria-label="Who is shopping">
-          <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Who is shopping</span>
+          <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Who is shopping</span>
           <ul className="grid grid-cols-3 gap-2">
             {shoppers.map((s) => (
               <li key={s.teamId} className="glass-surface flex flex-col items-center gap-1 p-3 text-center">
@@ -63,7 +63,7 @@ export function SimTradeMarket({ ctx, teams, onOffer }: { ctx: SimCtx; teams: Si
       ) : null}
       {fits.length > 0 ? (
         <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Best fits">
-          <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-accent)" }}>Make an offer {"·"} best fits</span>
+          <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-accent)" }}>Make an offer {"·"} best fits</span>
           <ul className="flex flex-col gap-2">
             {fits.map((f) => (
               <li key={f.id}>

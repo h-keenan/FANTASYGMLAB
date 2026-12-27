@@ -516,7 +516,7 @@ export function LiveDraftContent({
         className="glass-input flex items-center gap-2 px-3 py-2 text-xs"
         style={{ borderLeft: "var(--border-width-semantic) solid var(--color-warning)", color: "var(--color-text-secondary)" }}
       >
-        <span className="font-bold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="font-bold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Coming soon
         </span>
         <span>This page is still being tested end-to-end against a real live draft. Treat recommendations as a preview.</span>
@@ -574,7 +574,7 @@ export function LiveDraftContent({
                 ].filter((chip): chip is string => Boolean(chip)).map((chip, index) => (
                   <span
                     key={index}
-                    className="px-2 py-1 text-xs font-bold uppercase"
+                    className="px-2 py-1 text-xs font-bold "
                     style={{
                       background: "var(--color-surface-muted)",
                       color: "var(--color-text-secondary)",
@@ -610,7 +610,7 @@ export function LiveDraftContent({
                 ]}
               >
                 <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+                <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
                   On The Clock
                 </span>
                 <span style={{ font: "var(--type-app-section-title)" }}>
@@ -668,7 +668,7 @@ export function LiveDraftContent({
                     <RecommendationCard rec={state.recommendations[0]} primary />
                     {state.recommendations.length > 1 ? (
                       <div className="flex flex-col gap-2">
-                        <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+                        <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
                           Also consider
                         </span>
                         <div className="grid sm:grid-cols-2 gap-2">

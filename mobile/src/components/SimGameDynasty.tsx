@@ -126,7 +126,7 @@ export function SimDynastyResult({ summary, onNewGame, onHub }: { summary: SimDy
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     strip: { gap: spacing.sm, paddingBottom: spacing.xs },
     cell: {
       minWidth: 96,

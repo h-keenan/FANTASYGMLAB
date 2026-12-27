@@ -18,6 +18,7 @@ import OfflineBanner from './src/components/OfflineBanner';
 import ServerUnreachableScreen from './src/components/ServerUnreachableScreen';
 import { SimNoticeBannerHost, SimPickBannerHost } from './src/components/SimMoments';
 import { NoticeProvider } from './src/components/NoticeToast';
+import { DialogProvider } from './src/components/DialogHost';
 import { useLiveActivitySync } from './src/lib/useLiveActivitySync';
 import { CollegeInterestProvider } from './src/context/CollegeInterestContext';
 import { DensityProvider } from './src/context/DensityContext';
@@ -135,6 +136,7 @@ function AppContent() {
                       <OnboardingProvider>
                         <CollegeInterestProvider>
                           <LiveActivitySync />
+                          <DialogProvider>
                           <NoticeProvider>
                             <RootNavigator />
                             <OfflineBanner />
@@ -142,6 +144,7 @@ function AppContent() {
                             <SimPickBannerHost />
                             <SimNoticeBannerHost />
                           </NoticeProvider>
+                          </DialogProvider>
                         </CollegeInterestProvider>
                       </OnboardingProvider>
                     </AuthProvider>

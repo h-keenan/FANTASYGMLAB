@@ -13,9 +13,7 @@ import Animated, {
 import Svg, { Defs, Ellipse, LinearGradient as SvgLinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { useEffectsPrefs } from '../lib/effectsPrefs';
 import { LOOK } from '../lib/look';
-import { OLED_GLOW_SCALE } from '../lib/oledBlackCopy';
 import { gradients, lightGradients } from '../theme';
 
 /**
@@ -78,9 +76,6 @@ export default function AppBackground() {
 
 function AmbientBackground() {
   const { isDark } = useThemeMode();
-  // OLED black: dark only (Day ignores it); the base is already #000, so this just dims the glow, lines and sweep.
-  const { oledBlack } = useEffectsPrefs();
-  const glow = isDark && oledBlack ? OLED_GLOW_SCALE : 1;
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
 
@@ -118,9 +113,9 @@ function AmbientBackground() {
   const sweepInk = '255,255,255';
   const majorOpacity = isDark ? 0.1 : 0.1;
   const minorOpacity = isDark ? 0.035 : 0.04;
-  const fieldOpacity = (isDark ? 0.4 : 0.7) * glow;
-  const peak = (isDark ? 0.1 : 0.45) * glow;
-  const edge = (isDark ? 0.05 : 0.18) * glow;
+  const fieldOpacity = (isDark ? 0.4 : 0.7);
+  const peak = (isDark ? 0.1 : 0.45);
+  const edge = (isDark ? 0.05 : 0.18);
 
   const majorD = useMemo(() => linePath(MAJOR_PERIOD, width, height), [width, height]);
   const minorD = useMemo(() => linePath(MINOR_PERIOD, width, height), [width, height]);
@@ -134,7 +129,7 @@ function AmbientBackground() {
             <Stop offset="1" stopColor={wash[1]} stopOpacity={1} />
           </SvgLinearGradient>
           <RadialGradient id="appBloom" cx="0.5" cy="0" r="0.65">
-            <Stop offset="0" stopColor={isDark ? '#ffffff' : '#101820'} stopOpacity={isDark ? 0.05 * glow : 0.03} />
+            <Stop offset="0" stopColor={isDark ? '#ffffff' : '#101820'} stopOpacity={isDark ? 0.05 : 0.03} />
             <Stop offset="1" stopColor={isDark ? '#ffffff' : '#101820'} stopOpacity={0} />
           </RadialGradient>
         </Defs>
@@ -147,7 +142,7 @@ function AmbientBackground() {
           <React.Fragment key={a.id}>
             <Defs>
               <RadialGradient id={a.id} cx="0.5" cy="0.5" r="0.5">
-                <Stop offset="0" stopColor={isDark ? a.color : a.color === CYAN ? CYAN_LIGHT : INDIGO_LIGHT} stopOpacity={isDark ? a.dark * glow : a.light} />
+                <Stop offset="0" stopColor={isDark ? a.color : a.color === CYAN ? CYAN_LIGHT : INDIGO_LIGHT} stopOpacity={isDark ? a.dark : a.light} />
                 <Stop offset="1" stopColor={isDark ? a.color : a.color === CYAN ? CYAN_LIGHT : INDIGO_LIGHT} stopOpacity={0} />
               </RadialGradient>
             </Defs>

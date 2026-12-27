@@ -454,7 +454,6 @@ function createStyles(colors: ThemeColors) {
   detailListLabel: {
     fontSize: FS.caption,
     fontWeight: '700',
-    textTransform: 'uppercase',
     letterSpacing: 0.4,
     marginBottom: 2,
   },
@@ -463,7 +462,6 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.label,
     fontWeight: '700',
     color: colors.textTertiary,
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: spacing.md,
     marginBottom: spacing.sm,

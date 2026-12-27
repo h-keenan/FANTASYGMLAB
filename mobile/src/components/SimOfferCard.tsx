@@ -107,7 +107,7 @@ function createStyles(colors: ThemeColors) {
     title: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     caption: { fontSize: FS.caption, color: colors.textTertiary, textAlign: 'center' },
     note: { fontSize: FS.bodySm, fontStyle: 'italic', color: colors.textSecondary },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.glassInset },
     line: { fontSize: FS.bodySm, color: colors.textPrimary },
     lineLabel: { fontWeight: '800' },

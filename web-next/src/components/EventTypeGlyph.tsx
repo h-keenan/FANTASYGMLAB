@@ -63,7 +63,7 @@ export function EventTypePill({
   return (
     <span
       data-testid={testId}
-      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-extrabold uppercase whitespace-nowrap"
+      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-extrabold whitespace-nowrap"
       style={{
         borderRadius: "var(--radius-pill)",
         background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`,

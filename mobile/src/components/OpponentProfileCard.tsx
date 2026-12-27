@@ -132,7 +132,7 @@ function createStyles(colors: ThemeColors) {
     card: { marginBottom: spacing.sm, gap: spacing.sm },
     row: { gap: 2 },
     inline: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-    label: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textSecondary },
+    label: { fontSize: FS.caption, fontWeight: '800', color: colors.textSecondary },
     value: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
     muted: { fontSize: FS.label, color: colors.textSecondary },
     rooms: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.md },

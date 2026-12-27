@@ -32,7 +32,7 @@ import { simAchievementColor } from "@/lib/simAchievements";
 
 /** The glass card every identity-home block sits on (existing `glass-surface` token; no new surface). */
 const CARD = "glass-surface flex flex-col gap-3 p-4";
-const EYEBROW = "text-label font-extrabold uppercase";
+const EYEBROW = "text-label font-extrabold";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 export function SimChipPill({ chip }: { chip: SimChip }) {
@@ -58,7 +58,7 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
       <SimFace player={player} size={size} onOpen={onOpen} />
       <span className={`flex min-w-0 flex-col leading-tight ${row ? "flex-1" : "items-center"}`}>
         <PlayerName name={player.name} className="text-xs font-bold" />
-        {caption ? <span className="text-caption uppercase" style={{ color: captionColor }}>{caption}</span> : null}
+        {caption ? <span className="text-caption " style={{ color: captionColor }}>{caption}</span> : null}
         {meta ? <span className="text-caption tabular-nums" style={{ color: "var(--color-text-muted)" }}>{meta}</span> : null}
       </span>
     </span>

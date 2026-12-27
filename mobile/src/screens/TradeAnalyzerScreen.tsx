@@ -1084,7 +1084,7 @@ function createStyles(colors: ThemeColors) {
   sideActive: { borderColor: colors.accent },
   sideLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.sm },
   sideDot: { width: 7, height: 7, borderRadius: 3.5 },
-  sideLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary, textTransform: 'uppercase' },
+  sideLabel: { fontSize: FS.label, fontWeight: '700', color: colors.textSecondary },
   sideLabelActive: { color: colors.accent },
   sideEmpty: { fontSize: FS.label, color: colors.textSecondary, fontStyle: 'italic' },
   // Nested inside `side` (a `surface` panel): step *up* the ramp rather than
@@ -1159,7 +1159,7 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
     marginBottom: spacing.sm,
   },
-  extremeEyebrowText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent, textTransform: 'uppercase', letterSpacing: 0.3 },
+  extremeEyebrowText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent, letterSpacing: 0.3 },
   verdictHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   verdictBand: { fontSize: FS.title, fontWeight: '800', marginBottom: spacing.xs },
   verdictBandExtreme: { fontSize: FS.headline },
@@ -1201,7 +1201,6 @@ function createStyles(colors: ThemeColors) {
   verdictLabel: {
     fontSize: FS.caption,
     fontWeight: '700',
-    textTransform: 'uppercase',
   },
   verdictText: { fontSize: FS.bodySm, color: colors.textPrimary, lineHeight: 20, flex: 1 },
   // The rationale is a full-width block under the hero strip now, not a

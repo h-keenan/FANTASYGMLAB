@@ -113,7 +113,7 @@ export function SimAchievementsModule({ payload, seasonNo, id = 'home.achievemen
         <View style={{ gap: 12 }}>
           {groups.map((g) => (
             <View key={`${g.key}-${g.title}`} accessibilityLabel={g.title}>
-              <AppText style={[common.muted, { fontWeight: '800', textTransform: 'uppercase' }]}>{g.title}</AppText>
+              <AppText style={[common.muted, { fontWeight: '800' }]}>{g.title}</AppText>
               {g.items.map((a) => <Row key={a.id} a={a} />)}
             </View>
           ))}

@@ -80,6 +80,27 @@ Rules:
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
+### Shared pop-ups and lists (Apple dark)
+
+One component per job, web and app twins with the same props. Do not hand-build a second one.
+
+| Job | Web (`web-next/src/components/ui/`) | App (`mobile/src/components/`) |
+| --- | --- | --- |
+| Sheet (bottom sheet, centred dialog on wide screens) | `Sheet`, `PopupShell` for a hand-built shell | `Sheet` |
+| Confirm dialog | `ConfirmDialog` (on `Sheet`), or `ConfirmInPlace` when the control can confirm where it stands | `useDialog().confirm({ title, message, actions })` from `DialogHost` (replaces `Alert.alert`) |
+| Menu (2 to 7 actions, destructive last) | `Menu` | `Menu` (opens in the `Sheet`) |
+| Tooltip (one or two lines) | `Tooltip` (hover, focus, tap) | `Tooltip` (tap) |
+| Toast | `Toast` inside `ToastSlot`; `UndoToast` for undo | `useNotice()` (`NoticeToast`); `UndoToast` |
+| Grouped settings list | `GroupedList` | `GroupedList` |
+
+`GroupedList` rows are a label with a value, a chevron or a control (switch) on the right; a destructive row is always sorted last, centred and red.
+Section headings are normal case. Avatars have a plain neutral edge (position colour lives in the monogram tint, tier colour in the prestige glow).
+The `/design` page has a live "Shared pop-ups" example of each. The OLED black setting is gone (the page is already pure black).
+
+Hand-built pop-ups still on the shared overlay stack but not yet moved onto `Sheet`/`PopupShell`: `PlayerQuickView`, `SeasonWrapped`,
+`TradePickerSheet` (its own filter panel handles Escape first), `SimGameParts` dialog, `StoryCarousel`, `AlertsDropdown` (an anchored popover), and the
+account menu in `AppHeader` (its Sign out confirms in place). Move one only together with its tests.
+
 ## Season Wrapped deck (web + app)
 
 `SeasonWrappedDeck` (web `components/SeasonWrappedDeck.tsx`, app `components/SeasonWrappedDeck.tsx`) is the swipeable Season Wrapped story on the shared `StoryCarousel`. Every word and number comes from ONE shared module, `lib/wrappedDeck.ts` (`wrappedSlides(deck)`, byte-identical twin, plus `lib/wrapped.ts`); `scripts/check_wrapped_copy.mjs` fails CI if the two copies differ or any deck copy carries an em-dash. Slides: intro win ring, MVP (real Sleeper headshot through `PlayerAvatar`), best and worst weeks, rival head to head, best trade and pickup, luck gauge, rank journey, grade medal, season poster. A slide is built only when the server card and its numbers exist, so a real league (no trade, grade or playoff-path data stored) shows intro, MVP, weeks, rival, luck, journey and the poster. The deck is `Share my season` (one poster image, standard QR footer) plus `Share this card`. Motion: every duration at or under 320ms (`--motion-emphasized`), the intro ring is one 320ms draw (the mock chained 900ms), no looping glow or rotation, reduced motion shows the end state. A deck with no intro card (Draft and Watch) keeps the plain card list.

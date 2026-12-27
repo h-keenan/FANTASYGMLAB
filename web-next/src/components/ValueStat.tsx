@@ -19,7 +19,7 @@ export function ValueStat({
   return (
     <span className={`flex flex-col shrink-0 ${align === "right" ? "items-end" : align === "center" ? "items-center" : "items-start"}`} data-testid="value-stat">
       <span
-        className="uppercase font-bold"
+        className="font-bold"
         style={{ font: "var(--type-supporting-metadata)", color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         {label}

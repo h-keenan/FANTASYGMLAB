@@ -229,7 +229,6 @@ function createStyles(colors: ThemeColors) {
       flexShrink: 1,
       fontSize: FS.caption,
       color: colors.textSecondary,
-      textTransform: 'uppercase',
       letterSpacing: 0.3,
     },
     value: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
@@ -251,7 +250,6 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '700',
       letterSpacing: 0.3,
       color: colors.textTertiary,
-      textTransform: 'uppercase',
     },
   });
 }

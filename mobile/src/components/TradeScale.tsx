@@ -155,7 +155,7 @@ function createStyles(colors: ThemeColors) {
     column: { flex: 1, minWidth: 0, gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3 },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     assetRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     assetMain: { flex: 1, minWidth: 0 },
     remove: { width: 32, minHeight: 44, alignItems: 'center', justifyContent: 'center' },

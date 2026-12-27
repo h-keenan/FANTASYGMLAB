@@ -527,7 +527,6 @@ function createStyles(colors: ThemeColors) {
       fontSize: FS.label,
       fontWeight: fontWeights.bold,
       color: colors.textTertiary,
-      textTransform: 'uppercase',
       letterSpacing: 0.5,
     },
     group: { marginBottom: spacing.md },

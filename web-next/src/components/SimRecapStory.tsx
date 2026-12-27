@@ -95,7 +95,7 @@ function Hero({ value, caption, color }: { value: ReactNode; caption?: string; c
 function Fact({ label, children, accent }: { label: string; children: ReactNode; accent?: string }) {
   return (
     <div className="ui-recap-fact" style={accent ? ({ "--accent": accent } as CSSProperties) : undefined}>
-      <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+      <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
       <span className="min-w-0 text-right text-sm font-bold">{children}</span>
     </div>
   );
@@ -158,7 +158,7 @@ function StandingsList({ rows, spots, onOpenTeam }: { rows: SimStandingsRow[]; s
 const performer = (label: string, p: { name: string; pts: number; player: SimGamePlayer | null }, ctx: SimCtx, accent: string) =>
   p.player ? (
     <MotionIn key={label}>
-      <p className="mb-0.5 text-xs font-extrabold uppercase" style={{ color: accent, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</p>
+      <p className="mb-0.5 text-xs font-extrabold " style={{ color: accent, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</p>
       <SimPlayerLine player={p.player} stats={[{ key: "pts", label: "Pts", value: simFmtPts(p.pts), tone: label === "Best performer" ? "success" : undefined }, ...gradeStat(p.player)]} onOpen={ctx.openPlayer} />
     </MotionIn>
   ) : (
@@ -325,7 +325,7 @@ export function SimWeekRecapStory({
             ) : hero ? (
               <span className="enter-pop"><SimAchievementBadge a={hero} size={64} /></span>
             ) : null}
-            <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.eyebrow}</p>
+            <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.eyebrow}</p>
             <MotionIn>
               <p className="ui-recap-headline" data-testid="recap-achievement-headline">{m.headline}</p>
             </MotionIn>
@@ -469,7 +469,7 @@ export function SimWeekRecapStory({
         <Page tone={m.youChampion || outcome.variant === "runner_up" ? "premium" : "accent"}>
           <HeroZone>
             <span className="ui-recap-trophy enter-pop"><TrophyIcon size={72} color="var(--color-premium)" /></span>
-            <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.youChampion ? "Your finish" : "Champion"}</p>
+            <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.youChampion ? "Your finish" : "Champion"}</p>
             <p className="ui-recap-headline" data-testid="season-headline">{m.youChampion ? "Champions" : m.championName ?? "Season complete"}</p>
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <p className="ui-recap-sub">{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</p>

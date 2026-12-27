@@ -537,7 +537,7 @@ function createStyles(colors: ThemeColors) {
     muted: { fontSize: FS.label, color: colors.textTertiary },
     link: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
     bullets: { gap: spacing.xs },
-    bulletsTitle: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 0.8, color: colors.textTertiary },
+    bulletsTitle: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.8, color: colors.textTertiary },
     cardHeadCenter: { alignItems: 'center' },
     summaryRow: { flexDirection: 'row', alignItems: 'center' },
     tileRow: { flexDirection: 'row', gap: spacing.sm },

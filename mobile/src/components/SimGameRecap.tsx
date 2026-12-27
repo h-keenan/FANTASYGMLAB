@@ -386,7 +386,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     score: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center', gap: spacing.md },
     scoreYou: { fontSize: FS.hero, fontWeight: '800' },
     scoreOpp: { fontSize: FS.display, fontWeight: '700', color: colors.textSecondary },

@@ -157,7 +157,7 @@ function createStyles(colors: ThemeColors) {
     hint: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19, marginBottom: spacing.xs },
     link: { fontSize: FS.bodySm, fontWeight: '700', color: colors.accent },
     steps: { marginTop: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '700', textTransform: 'uppercase', color: colors.textTertiary, marginTop: spacing.sm, marginBottom: spacing.xs },
+    kicker: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, marginTop: spacing.sm, marginBottom: spacing.xs },
     error: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
     primaryButton: {
       backgroundColor: colors.accent,

@@ -83,7 +83,7 @@ const styles = StyleSheet.create({
   pillXs: { paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
   // Web: text-xs (12px) / 0.625rem xs, tracking --letter-spacing-badge (0.085em). 11/10 on phone
   // so a pill stays one size family with PositionBadge (11).
-  text: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.9 },
+  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9 },
   textShrink: { flexShrink: 1 },
   textXs: { fontSize: FS.caption, letterSpacing: 0.85 },
 });

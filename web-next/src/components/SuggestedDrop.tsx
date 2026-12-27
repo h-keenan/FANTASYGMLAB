@@ -73,7 +73,7 @@ function DropPlayerLine({
       <span className="flex items-center gap-1.5 flex-wrap">
         <span className="sr-only">{effect}</span>
         {swap ? (
-          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
             Whole swap
           </span>
         ) : null}
@@ -209,7 +209,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
       </div>
       )}
       <div className="flex items-center gap-1.5 flex-wrap" data-testid="swap-effect" aria-label={`Whole swap: ${effectSentence}`}>
-        <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
           Swap
         </span>
         {pills.map((pill) => (
@@ -253,7 +253,7 @@ function SwapBody({ suggestion, drop, alternatives, hideTiles = false }: { sugge
       </Collapse>
       {others.length > 0 ? (
         <div className="flex flex-col gap-1.5 pt-2" data-testid="swap-alternatives" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
             Or cut instead
           </span>
           <div className="flex gap-2 flex-wrap">
@@ -399,7 +399,7 @@ export function SuggestedDrop({ suggestion, compact = false, bare = false }: { s
     >
       <div className="flex items-center justify-between gap-2">
         <span
-          className="text-xs font-bold uppercase"
+          className="text-xs font-bold "
           style={{ color: "var(--color-text-secondary)", letterSpacing: "var(--letter-spacing-badge)" }}
         >
           Roster move
@@ -567,7 +567,7 @@ export function RosterOverflowNote({ overflow, compact = false }: { overflow: Ro
       style={{ border: "var(--border-width-default) solid var(--color-warning)" }}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-bold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-bold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Roster full
         </span>
         <ToneBadge label={`${overflow.active_after}/${overflow.active_limit}`} color="var(--color-warning)" />

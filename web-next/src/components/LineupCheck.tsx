@@ -73,7 +73,7 @@ function TeamRow({ team, leagueId, leagueName }: { team: LineupCheckTeam; league
       <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={team.roster_id} name={team.team_name} showAvatar className="text-sm font-bold" />
       {team.swaps.length ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Swaps that fix it
           </span>
           {team.swaps.map((s, i) => (
@@ -91,7 +91,7 @@ function TeamRow({ team, leagueId, leagueName }: { team: LineupCheckTeam; league
       )}
       {team.starters.length ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Starters they set
           </span>
           {team.starters.map((s, i) => (

@@ -263,7 +263,7 @@ function createStyles(colors: ThemeColors) {
     statRow: { flexDirection: 'row' as const, alignItems: 'baseline' as const, justifyContent: 'space-between' as const },
     statValue: { fontSize: FS.title, fontWeight: '800' as const, color: colors.textPrimary },
     statUnit: { fontSize: FS.caption, fontWeight: '700' as const, color: colors.textTertiary },
-    statLabel: { ...typography.caption, fontWeight: '700' as const, color: colors.textTertiary, textTransform: 'uppercase' as const },
+    statLabel: { ...typography.caption, fontWeight: '700' as const, color: colors.textTertiary },
     statTrack: { height: 6, borderRadius: 999, backgroundColor: colors.border, overflow: 'hidden' as const },
     statFill: { height: 6, borderRadius: 999, backgroundColor: colors.accent },
     tooltip: {

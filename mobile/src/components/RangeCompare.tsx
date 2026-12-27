@@ -75,7 +75,7 @@ function createStyles(colors: ThemeColors) {
     dataRow: { borderLeftWidth: 3, borderLeftColor: 'transparent', paddingLeft: spacing.sm },
     nameCol: { flex: 1, minWidth: 0 },
     num: { width: 44, textAlign: 'right', fontSize: FS.bodySm, color: colors.textPrimary },
-    head: { fontSize: FS.caption, fontWeight: '800', textTransform: 'uppercase', color: colors.textTertiary },
+    head: { fontSize: FS.caption, fontWeight: '800', color: colors.textTertiary },
     proj: { fontWeight: '700' },
     label: { fontSize: FS.caption, color: colors.textTertiary },
     name: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },

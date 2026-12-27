@@ -1,5 +1,7 @@
 import React from 'react';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
+
+import { useDialog } from './DialogHost';
 
 import AppText from './AppText';
 import { ADP_CREDIT, ADP_CREDIT_URL, EST_SF_NOTE, adpParts, type AdpFields } from '../lib/adpPresentation';
@@ -17,6 +19,7 @@ export default function AdpLine({
   note?: string;
   style?: React.ComponentProps<typeof AppText>['style'];
 }) {
+  const dialog = useDialog();
   const { real, est } = adpParts(adp);
   if (!real) return null;
   return (
@@ -29,7 +32,7 @@ export default function AdpLine({
           <AppText
             accessibilityRole="button"
             accessibilityLabel="What is Est. SF?"
-            onPress={() => Alert.alert('Est. SF ADP', note)}
+            onPress={() => dialog.confirm({ title: 'Est. SF ADP', message: note, actions: [{ text: 'OK' }] })}
             style={style}
           >
             (?)

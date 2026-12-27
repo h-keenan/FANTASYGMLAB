@@ -97,7 +97,7 @@ export function ExchangeSide({
       <div className="flex items-center gap-1.5">
         <span className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: dotColor }} />
         <span
-          className="uppercase text-xs font-bold"
+          className="text-xs font-bold"
           style={{ letterSpacing: "var(--letter-spacing-badge)", color: "var(--color-text-muted)" }}
         >
           {label}

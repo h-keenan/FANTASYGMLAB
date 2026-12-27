@@ -119,7 +119,9 @@ export function PlayerAvatar({
   // Colour with meaning: the ring is the player's POSITION colour (the "who"). Tier is a separate cue (gem pips / ice ramp); it only
   // colours the ring for a player whose position is unknown.
   const ringPosVar = positionColorVar(position ?? (source.kind === "monogram" ? source.position : undefined));
-  const ringColor = `var(${ringPosVar ?? tierIdentity.colorVar})`;
+  const posColorValue = `var(${ringPosVar ?? tierIdentity.colorVar})`;
+  // The ring itself is a plain neutral edge (Apple dark look); the position colour lives in the monogram tint and the prestige glow.
+  const ringColor = "var(--color-border-strong)";
   // --sim-scale is set by the Fantasy Sim shell at desktop widths so photos grow with the screen; 1 everywhere else.
   const px = `calc(${size}px * var(--sim-scale, 1))`;
   // `maxWidth: none` + `flexShrink: 0`: Tailwind's preflight gives every <img> `max-width: 100%`, so in a narrow grid/flex
@@ -146,7 +148,7 @@ export function PlayerAvatar({
   const glowIntensity = tier ? tierGlowIntensity(tierIdentity.tierId) : null;
   const glowStyle: GlowStyle | undefined = glowIntensity
     ? {
-        "--glow-color": ringColor,
+        "--glow-color": posColorValue,
         "--glow-min": GLOW_STYLE_BY_INTENSITY[glowIntensity].min,
         "--glow-max": GLOW_STYLE_BY_INTENSITY[glowIntensity].max,
         "--glow-duration": GLOW_STYLE_BY_INTENSITY[glowIntensity].duration,

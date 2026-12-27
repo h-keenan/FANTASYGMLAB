@@ -1318,7 +1318,7 @@ function createStyles(colors: ThemeColors) {
     grow: { flex: 1, minWidth: 0 },
     bottomStack: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md, gap: spacing.sm },
     start: { alignSelf: 'flex-start' },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     heroTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     heading: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     label: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },

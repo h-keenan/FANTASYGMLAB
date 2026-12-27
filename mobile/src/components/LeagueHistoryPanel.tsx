@@ -177,7 +177,7 @@ function createStyles(colors: ThemeColors) {
     controls: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
     card: { padding: spacing.md, gap: spacing.sm },
     headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: spacing.sm },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textSecondary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textSecondary },
     muted: { fontSize: FS.label, color: colors.textTertiary },
     side: { gap: 2 },
     teamName: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },

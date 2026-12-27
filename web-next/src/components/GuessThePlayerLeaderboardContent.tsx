@@ -128,7 +128,7 @@ export function GuessThePlayerLeaderboardContent({ leagueId }: { leagueId: strin
             role="tab"
             aria-selected={mode === key}
             onClick={() => setMode(key)}
-            className="px-3 py-1.5 text-xs font-bold uppercase"
+            className="px-3 py-1.5 text-xs font-bold "
             style={{
               border: `var(--border-width-default) solid ${mode === key ? "var(--color-accent)" : "var(--color-border)"}`,
               color: mode === key ? "var(--color-accent)" : "var(--color-text-secondary)",

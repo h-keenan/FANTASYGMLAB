@@ -175,7 +175,7 @@ function createStyles(colors: ThemeColors) {
     meta: { fontSize: FS.caption, color: colors.textTertiary },
     note: { fontSize: FS.caption, color: colors.textSecondary },
     side: { gap: 2 },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     value: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     pickRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     pickText: { flex: 1, minWidth: 0 },

@@ -46,7 +46,7 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
       <View style={{ flexShrink: 0 }}><SimFace player={player} size={size} onOpen={onOpen} /></View>
       <View style={{ alignItems: row ? 'flex-start' : 'center', minWidth: 0, flexShrink: 1, flexGrow: row ? 1 : 0 }}>
         <PlayerName name={player.name} style={{ fontSize: FS.label, fontWeight: '800', color: colors.textPrimary, textAlign: row ? 'left' : 'center' }} />
-        {caption ? <AppText style={{ fontSize: FS.caption, textTransform: 'uppercase', color: captionColor ?? colors.textTertiary }}>{caption}</AppText> : null}
+        {caption ? <AppText style={{ fontSize: FS.caption, color: captionColor ?? colors.textTertiary }}>{caption}</AppText> : null}
         {meta ? <AppText style={{ fontSize: FS.caption, color: colors.textTertiary, textAlign: row ? 'left' : 'center' }}>{meta}</AppText> : null}
       </View>
     </View>
@@ -291,7 +291,7 @@ function createStyles(colors: ThemeColors) {
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
     dotRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     dot: { width: 8, height: 8, borderRadius: 4 },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     heroRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     heroName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.xs },

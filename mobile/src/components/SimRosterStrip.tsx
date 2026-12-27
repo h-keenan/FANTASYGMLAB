@@ -92,7 +92,7 @@ function createStyles(colors: ThemeColors) {
     needs: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
     needChip: { minHeight: 20, paddingHorizontal: 6, borderRadius: 999, borderWidth: 1, justifyContent: 'center' },
     needText: { fontSize: FS.caption, fontWeight: '800' },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
     bench: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     slots: { flexDirection: 'row', columnGap: 4 },
     cell: { flex: 1, minWidth: 0, minHeight: 44, alignItems: 'center', gap: 2 },

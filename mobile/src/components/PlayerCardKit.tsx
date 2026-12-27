@@ -406,7 +406,7 @@ function createStyles(colors: ThemeColors) {
     muted: { fontSize: FS.caption, color: colors.textTertiary },
     stat: { alignItems: 'flex-end' },
     statValue: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    statLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary, textTransform: 'uppercase' },
+    statLabel: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary },
     tileTop: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
     points: { fontSize: FS.title, fontWeight: '800', lineHeight: 24 },
     trendRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },

@@ -100,7 +100,7 @@ export function SimAchievementsModule({ payload, seasonNo, id = "home.achievemen
         <div className="flex flex-col gap-3">
           {groups.map((g) => (
             <section key={`${g.key}-${g.title}`} aria-label={g.title}>
-              <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{g.title}</p>
+              <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{g.title}</p>
               <ul>{g.items.map((a) => <Row key={a.id} a={a} />)}</ul>
             </section>
           ))}

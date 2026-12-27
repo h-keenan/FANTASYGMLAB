@@ -580,7 +580,6 @@ function createStyles(colors: ThemeColors) {
     fontSize: FS.label,
     fontWeight: '700',
     color: colors.textTertiary,
-    textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginTop: spacing.lg,
     marginBottom: spacing.sm,
@@ -599,7 +598,7 @@ function createStyles(colors: ThemeColors) {
     gap: 2,
   },
   tileLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  tileLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textTransform: 'uppercase', letterSpacing: 0.4 },
+  tileLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.4 },
   tileValue: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
   capitalValueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.xs },
   // League #1 in a capital rank keeps the premium/gold treatment.

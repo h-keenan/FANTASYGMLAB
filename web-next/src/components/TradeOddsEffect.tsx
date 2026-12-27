@@ -99,7 +99,7 @@ export function TradeOddsEffect({
   return (
     <div className="flex flex-col gap-1" data-testid="trade-odds-effect">
       <span
-        className="text-xs uppercase font-bold"
+        className="text-xs font-bold"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         Effect on your odds

@@ -18,7 +18,6 @@ import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { DENSITY_OPTIONS, THEME_OPTIONS } from "@/lib/displayPreferences";
-import { OLED_BLACK_DESCRIPTION, OLED_BLACK_LABEL } from "@/lib/oledBlackCopy";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   type ExperienceLevel,
@@ -169,16 +168,11 @@ function ToggleRow({ title, copy, toggle }: { title: string; copy: string; toggl
  * density and theme sync through /v1/preferences, so a choice made in
  * either place follows the account. College is per-browser, like the app. */
 function DisplaySettings() {
-  const { density, setDensity, themeMode, setThemeMode, oledBlack, setOledBlack, collegeInterest, setCollegeInterest } = useDisplayPreferences();
+  const { density, setDensity, themeMode, setThemeMode, collegeInterest, setCollegeInterest } = useDisplayPreferences();
   return (
     <>
       <OptionRadioGroup id="account-density-label" label="Density" options={DENSITY_OPTIONS} value={density} onChange={setDensity} />
       <OptionRadioGroup id="account-theme-label" label="Theme" options={THEME_OPTIONS} value={themeMode} onChange={setThemeMode} />
-      <ToggleRow
-        title={OLED_BLACK_LABEL}
-        copy={OLED_BLACK_DESCRIPTION}
-        toggle={<Toggle checked={oledBlack} label={OLED_BLACK_LABEL} onChange={setOledBlack} />}
-      />
       <ToggleRow
         title="College football"
         copy="Show College Scouting in the menu"
@@ -231,7 +225,7 @@ function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph
 
 function SectionHeading({ id, children, color }: { id: string; children: React.ReactNode; color?: string }) {
   return (
-    <h2 id={id} className="text-xs font-bold uppercase px-1" style={{ color: color ?? "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+    <h2 id={id} className="text-xs font-bold px-1" style={{ color: color ?? "var(--color-text-muted)", letterSpacing: "0.03em" }}>
       {children}
     </h2>
   );

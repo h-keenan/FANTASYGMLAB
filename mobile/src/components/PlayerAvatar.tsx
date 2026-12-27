@@ -137,7 +137,8 @@ export default function PlayerAvatar({ playerId, size: designSize = 40, tier, fa
   const ringPosition = position ?? (source.kind === 'monogram' ? source.position : null);
   const positionRing = ringPosition ? positionColor(ringPosition, isDark, '') : '';
   const ringColor = positionRing || (tier ? resolvePlayerTier(tier, isDark).color : colors.border);
-  const ring = { borderWidth: tier || positionRing ? 2 : StyleSheet.hairlineWidth, borderColor: ringColor };
+  // The ring is a plain neutral edge (Apple dark look); the position colour stays in the monogram tint and the prestige glow.
+  const ring = { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.borderStrong };
   // Same gate as the ring color: only a caller-supplied tier can glow,
   // never the plain untiered border.
   const glowIntensity = tier ? tierGlowIntensity(resolvePlayerTier(tier, isDark).tierId) : null;

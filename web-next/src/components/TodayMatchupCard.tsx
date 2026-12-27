@@ -23,7 +23,7 @@ const TONE = { success: "var(--color-success)", accent: "var(--color-accent)", w
 function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, leagueName, you }: { name: string; shown: string; avatar: string | null; record: string | null; rosterId: string | null; ownerName?: string | null; leagueId: string; leagueName: string; you?: boolean }) {
   return (
     <span className="flex min-w-0 flex-col items-center text-center" style={{ width: "100%" }} data-testid={you ? "today-matchup-me" : "today-matchup-opponent"}>
-      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor={you ? "var(--color-accent)" : "var(--color-border)"} className="max-w-full flex-col gap-0.5 text-center text-sm font-bold no-underline min-[420px]:text-base">
+      <TeamNameLink leagueId={leagueId} leagueName={leagueName} rosterId={rosterId} name={name} avatarUrl={avatar} ownerName={ownerName} showAvatar avatarSize={52} ringColor="var(--color-border-strong)" className="max-w-full flex-col gap-0.5 text-center text-sm font-bold no-underline min-[420px]:text-base">
         <span className="block max-w-full text-center [overflow-wrap:break-word] [text-wrap:balance] [hyphens:none]" title={name}>{shown}</span>
       </TeamNameLink>
       <span className="h-4 text-xs leading-4" style={{ color: "var(--color-text-muted)" }}>{record ?? ""}</span>
@@ -53,7 +53,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   return (
     <Surface className="today-hero flex flex-col gap-2 lg:min-h-[var(--hero-min-height)]" padding="lg" style={{ "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} testId="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">
-        <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
+        <span className="text-caption font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="today-matchup-kicker">
           {kicker}
         </span>
         {ring.chip ? <ToneBadge label={ring.chip.label} color={TONE[ring.chip.tone]} size="xs" testId="today-matchup-chip" /> : null}

@@ -100,7 +100,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: { gap: spacing.sm },
     lockedHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    lockedTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase', color: colors.textTertiary },
+    lockedTitle: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.5, color: colors.textTertiary },
     lockedRow: { minHeight: 36, fontSize: FS.bodySm, color: colors.textSecondary },
   });
 }

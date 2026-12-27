@@ -111,7 +111,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     grow: { flex: 1, minWidth: 0 },
     between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase' },
+    eyebrow: { fontSize: FS.label, fontWeight: '800', letterSpacing: 0.8 },
     caption: { fontSize: FS.caption, color: colors.textTertiary },
     small: { fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     score: { fontSize: FS.display, fontWeight: '800' },

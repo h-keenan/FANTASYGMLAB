@@ -585,7 +585,7 @@ export function SimPlayersTab({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary },
+    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, color: colors.textTertiary },
     projection: { fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary },
     right: { alignItems: 'flex-end' },
     emptySlot: { paddingVertical: spacing.sm },

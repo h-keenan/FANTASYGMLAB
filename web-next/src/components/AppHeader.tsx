@@ -92,7 +92,7 @@ function HeaderPageTitle() {
     const publicTitle = PUBLIC_PAGE_TITLE_BY_SEGMENT[segment];
     if (!publicTitle || template === "immersive") return null;
     return (
-      <span className="flex items-center min-w-0 text-xs font-bold uppercase leading-tight break-words" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
+      <span className="flex items-center min-w-0 text-xs font-bold leading-tight break-words" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }} data-testid="header-public-title">
         {publicTitle}
       </span>
     );
@@ -102,7 +102,7 @@ function HeaderPageTitle() {
   const visible = template !== "immersive" && headerSlotsFor(template).title && headerTitleFor(title) !== "";
   return (
     <span className="flex items-center min-w-0">
-      <h1 className={visible ? "text-xs font-bold uppercase leading-tight min-w-0 break-words" : "sr-only"} style={visible ? { color: "var(--color-text-muted)", letterSpacing: "0.03em" } : undefined}>
+      <h1 className={visible ? "text-xs font-bold leading-tight min-w-0 break-words" : "sr-only"} style={visible ? { color: "var(--color-text-muted)", letterSpacing: "0.03em" } : undefined}>
         {title}
       </h1>
       {/* Pages portal their "?" explainer here (PageTitle `info`). */}
@@ -197,7 +197,7 @@ export function AppHeader() {
       <div className="flex items-center min-w-0">
         <Link href="/" className="flex items-center gap-2 p-2 -m-2 mr-0 shrink-0" aria-label={`${BRAND_NAME} home`}>
           <Image src="/brand-mark.png" alt="" width={28} height={28} className="brand-mark-icon" style={{ objectFit: "contain" }} />
-          <span className="hidden sm:inline text-sm font-extrabold uppercase" style={{ color: "var(--color-text-primary)", letterSpacing: "0.03em" }}>
+          <span className="hidden sm:inline text-sm font-extrabold " style={{ color: "var(--color-text-primary)", letterSpacing: "0.03em" }}>
             {BRAND_NAME}
           </span>
         </Link>

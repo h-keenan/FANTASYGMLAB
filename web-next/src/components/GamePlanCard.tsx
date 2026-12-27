@@ -51,7 +51,7 @@ export function GamePlanCard({
   return (
     <AccentCard accent="var(--color-accent)">
       <span
-        className="uppercase"
+        className=""
         style={{
           font: "var(--type-badge-size)",
           letterSpacing: "var(--letter-spacing-badge)",
