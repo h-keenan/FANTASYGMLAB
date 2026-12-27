@@ -41,5 +41,10 @@ export const ICON_PATHS: Record<IconName, IconElement[]> = {
     { tag: "circle", attrs: { cx: 11, cy: 11, r: 6.5 } },
     { tag: "path", attrs: { d: "M20 20l-4.2-4.2" } },
   ],
+  sliders: [
+    { tag: "path", attrs: { d: "M4 7h9M19 7h1M4 17h1M11 17h9" } },
+    { tag: "circle", attrs: { cx: 16, cy: 7, r: 2.6 } },
+    { tag: "circle", attrs: { cx: 8, cy: 17, r: 2.6 } },
+  ],
   sort: [{ tag: "path", attrs: { d: "M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4" } }],
 };

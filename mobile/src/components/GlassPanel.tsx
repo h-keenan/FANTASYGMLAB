@@ -7,6 +7,8 @@ import { LOOK } from '../lib/look';
 import { radii, type ThemeColors } from '../theme';
 
 interface GlassPanelProps {
+  /** Overrides lib/look.ts `surface` for one caller (the Desk's own switch, `deskWindow`). Android and Reduce Transparency stay solid. */
+  frosted?: boolean;
   style?: ViewStyle | ViewStyle[];
   children: React.ReactNode;
 }
@@ -18,10 +20,10 @@ interface GlassPanelProps {
  * back to a tinted solid, since Android's blur renderer is heavier and less
  * consistent across devices.
  */
-export default function GlassPanel({ style, children }: GlassPanelProps) {
+export default function GlassPanel({ style, children, frosted }: GlassPanelProps) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (LOOK.surface === 'frosted' && Platform.OS === 'ios') {
+  if ((frosted ?? LOOK.surface === 'frosted') && Platform.OS === 'ios') {
     return (
       <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.panel, style]}>
         {children}

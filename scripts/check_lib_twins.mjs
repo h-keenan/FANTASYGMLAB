@@ -72,6 +72,7 @@ export const IDENTICAL = [
   "desk.ts",
   "deskSections.ts",
   "beginnerDesk.ts",
+  "deskPanels.ts",
   "beginnerWeeklyAnalytics.ts",
   "fantasyTerms.ts",
   "beginnerAnalytics.ts",

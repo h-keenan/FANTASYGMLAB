@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from '../AppText';
+import Icon from '../Icon';
 import Menu from '../Menu';
 import PressableScale from '../PressableScale';
 import { LargeTitle } from '../TitleKit';
@@ -14,24 +15,22 @@ export interface DeskHeaderLeague {
 }
 
 /**
- * The Desk's header: title, one summary line, Edit, and the league switch (twin of web's components/desk/DeskHeader.tsx). A
+ * The Desk's header: title, one summary line, one plain icon button (Desk settings) and the league switch (twin of web's components/desk/DeskHeader.tsx). A
  * component of its own, apart from the content sections, so a visual header area can be placed here later without touching any
  * section. The switch sets the league Team, Trades and Players act on; it appears only with two or more leagues.
  */
 export default function DeskHeader({
   title = 'The Desk',
   summary,
-  onEdit,
-  editLabel = 'Edit',
+  onSettings,
   leagues,
   currentLeagueId,
   onPickLeague,
 }: {
   title?: string;
   summary?: string;
-  onEdit?: () => void;
-  /** The action's word: Edit on The Desk, Done on the Edit screen. */
-  editLabel?: string;
+  /** One plain icon button, "Desk settings". No settings live on the Desk itself. */
+  onSettings?: () => void;
   leagues?: readonly DeskHeaderLeague[];
   currentLeagueId?: string | null;
   onPickLeague?: (league: DeskHeaderLeague) => void;
@@ -47,9 +46,9 @@ export default function DeskHeader({
           <LargeTitle>{title}</LargeTitle>
           {summary ? <AppText style={styles.summary}>{summary}</AppText> : null}
         </View>
-        {onEdit ? (
-          <PressableScale onPress={onEdit} accessibilityRole="button" accessibilityLabel={editLabel === 'Edit' ? 'Edit your Desk' : editLabel} style={styles.edit} testID="desk-edit" hitSlop={8}>
-            <AppText style={styles.editText}>{editLabel}</AppText>
+        {onSettings ? (
+          <PressableScale onPress={onSettings} accessibilityRole="button" accessibilityLabel="Desk settings" style={styles.edit} testID="desk-settings-button" hitSlop={8}>
+            <Icon name="sliders" size="lg" color={colors.textSecondary} />
           </PressableScale>
         ) : null}
       </View>
@@ -75,8 +74,7 @@ function createStyles(colors: ThemeColors) {
     top: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.md },
     titleWrap: { flex: 1, minWidth: 0 },
     summary: { fontSize: FS.bodyLg, lineHeight: 24, color: colors.textSecondary },
-    edit: { minHeight: 44, justifyContent: 'center' },
-    editText: { fontSize: FS.bodyLg, fontWeight: fontWeights.semibold, color: colors.accent },
+    edit: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     switch: { minHeight: 44, justifyContent: 'center' },
     switchText: { fontSize: FS.bodySm, color: colors.accent, fontWeight: fontWeights.semibold },
   });

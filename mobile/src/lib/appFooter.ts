@@ -63,6 +63,7 @@ export function footerTabs(beginner = false): BottomTab[] {
 const ROUTE_TAB: Record<string, string> = {
   Desk: 'desk',
   DeskEdit: 'desk',
+  DeskSettings: 'desk',
   Home: 'desk', // Manage leagues belongs to the Desk
   Dashboard: 'desk', // a league's own Today opens from the Desk
   LeagueDetail: 'desk',

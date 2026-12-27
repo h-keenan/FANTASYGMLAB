@@ -556,7 +556,13 @@ export default function MoreScreen({ navigation, route }: Props) {
         {/* The assistant and the page menu lived on the GM orb in the bar; the orb is out of the bar, so they are rows here (and on The Desk). */}
         <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
           <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
-          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu" description="Every page, in one list" onPress={requestOrbMenu} showDivider={false} />
+          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu" description="Every page, in one list" onPress={requestOrbMenu} showDivider />
+          {/* Rows that used to sit on The Desk: the Desk is panels now, so these live here. */}
+          <SettingsRow icon="football-outline" iconColor={colors.accent} label="Practice season" description="Draft a team and play a full season" onPress={() => navigation.navigate('GmGame')} showDivider />
+          <SettingsRow icon="add-circle-outline" iconColor={colors.accent} label="Connect a league" description="Sleeper, ESPN, Yahoo, Fleaflicker or MyFantasyLeague" onPress={() => navigation.navigate('Home', { openAddLeague: true })} showDivider />
+          <SettingsRow icon="pie-chart-outline" iconColor={colors.accent} label="Exposure" description="Who you own across every league" onPress={() => navigation.navigate('Home', { focus: 'standing' })} showDivider />
+          <SettingsRow icon="albums-outline" iconColor={colors.accent} label="Manage leagues" description="Add, archive or restore a league and see your standing" onPress={() => navigation.navigate('Home')} showDivider />
+          <SettingsRow icon="newspaper-outline" iconColor={colors.accent} label="News" description="NFL news and your league's weekly recap" onPress={() => navigation.navigate('News')} showDivider={false} />
         </Surface>
 
         <SectionHeading title="Account" topGap={isGuest ? 0 : 16} />

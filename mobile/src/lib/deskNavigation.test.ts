@@ -12,7 +12,7 @@ const navigator = readFileSync('src/navigation/RootNavigator.tsx', 'utf8');
 const push = readFileSync('src/lib/pushNotifications.ts', 'utf8');
 
 test('the navigator registers The Desk, Edit and Learn, opens on the Desk, and keeps every old route', () => {
-  for (const name of ['Desk', 'DeskEdit', 'Learn']) assert.match(navigator, new RegExp(`name="${name}"`), name);
+  for (const name of ['Desk', 'DeskSettings', 'DeskEdit', 'Learn']) assert.match(navigator, new RegExp(`name="${name}"`), name);
   assert.match(navigator, /launchRoute\?\.name === 'Desk' \? 'Desk' : 'Home'/);
   for (const old of ['Home', 'Dashboard', 'Trades', 'Players', 'MyTeam', 'Matchup', 'Waivers', 'News', 'More', 'Portfolio', 'LeagueDetail', 'Alerts', 'GmPlan']) {
     assert.match(navigator, new RegExp(`name="${old}"`), old);
@@ -42,12 +42,19 @@ test('the orb is not in the bar and no page tabs are folded into it', () => {
   assert.match(footer, /setPillBarPresent\(false\)/);
 });
 
-test('its menu and search are reachable from rows on The Desk and in More', () => {
-  for (const file of ['src/screens/DeskScreen.tsx', 'src/screens/MoreScreen.tsx']) {
-    const src = readFileSync(file, 'utf8');
-    assert.match(src, /requestOrbMenu/, file);
-    assert.match(src, /requestOrbSearch/, file);
-  }
+test('the assistant, the menu and the rows that left The Desk are all in More; The Desk keeps only its panels', () => {
+  const more = readFileSync('src/screens/MoreScreen.tsx', 'utf8');
+  for (const label of ['requestOrbMenu', 'requestOrbSearch', 'Practice season', 'Connect a league', 'Exposure', 'Manage leagues', 'label="News"']) assert.match(more, new RegExp(label), label);
+  const desk = readFileSync('src/screens/DeskScreen.tsx', 'utf8');
+  assert.doesNotMatch(desk, /requestOrbMenu|Exposure|Manage leagues/);
+});
+
+test('Desk settings has the mode, the sections, and Reset to default; the Desk itself has no Edit', () => {
+  const settings = readFileSync('src/screens/DeskSettingsScreen.tsx', 'utf8');
+  for (const text of ['desk-mode-setting', 'Reset to default', 'moveActions', 'Toggle']) assert.match(settings, new RegExp(text), text);
+  const header = readFileSync('src/components/desk/DeskHeader.tsx', 'utf8');
+  assert.match(header, /Desk settings/);
+  assert.doesNotMatch(header, />Edit</);
 });
 
 test('modes: beginner and new_to_fantasy get the Beginner bar, advanced or unset the Advanced one', () => {

@@ -63,7 +63,7 @@ function lazyScreen(load: () => { default: React.ComponentType<any> }): React.Co
 
 /* eslint-disable @typescript-eslint/no-require-imports */
 const DeskScreen = lazyScreen(() => require('../screens/DeskScreen'));
-const DeskEditScreen = lazyScreen(() => require('../screens/DeskEditScreen'));
+const DeskSettingsScreen = lazyScreen(() => require('../screens/DeskSettingsScreen'));
 const LearnScreen = lazyScreen(() => require('../screens/LearnScreen'));
 const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
 const TeamRosterScreen = lazyScreen(() => require('../screens/TeamRosterScreen'));
@@ -112,7 +112,8 @@ export type RootStackParamList = {
   /** `focus: 'standing'` scrolls to the cross-league standing section (the retired Portfolio page). */
   Home: { openAddLeague?: boolean; focus?: 'standing' } | undefined;
   /** THE DESK: Home for everything; the signed-in app opens here. */
-  Desk: undefined;
+  Desk: { panel?: string } | undefined;
+  DeskSettings: undefined;
   DeskEdit: undefined;
   /** Beginner Desk's reading tab. `term` puts that glossary word first. */
   Learn: { term?: string } | undefined;
@@ -513,7 +514,9 @@ export default function RootNavigator() {
           />
           {/* THE DESK: the home of everything. Its title is its own large title, so the navigator header is hidden. */}
           <AppStack.Screen name="Desk" component={DeskScreen} options={{ headerShown: false }} />
-          <AppStack.Screen name="DeskEdit" component={DeskEditScreen} options={{ headerShown: false }} />
+          <AppStack.Screen name="DeskSettings" component={DeskSettingsScreen} options={{ headerShown: false }} />
+          {/* The old Edit address keeps working. */}
+          <AppStack.Screen name="DeskEdit" component={DeskSettingsScreen} options={{ headerShown: false }} />
           <AppStack.Screen name="Learn" component={LearnScreen} options={{ headerShown: false }} />
           {/* Home is Manage leagues now (add, archive, restore, your standing and Exposure): one step from the Desk. */}
           <AppStack.Screen

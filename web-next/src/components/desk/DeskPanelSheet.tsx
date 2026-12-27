@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 import { PlayerAvatar } from "@/components/PlayerAvatar";
-import { ActionRow, Chevron, DeskList, IdeaRow, LeagueRow, PlayersOnNow } from "@/components/desk/DeskParts";
+import { Chevron, DeskList, IdeaRow, LeagueRow, PlayersOnNow } from "@/components/desk/DeskParts";
 import { Sheet } from "@/components/ui/Sheet";
 import type { DeskPanel } from "@/lib/deskPanels";
 import { leagueHomePath } from "@/lib/leaguePlatform";

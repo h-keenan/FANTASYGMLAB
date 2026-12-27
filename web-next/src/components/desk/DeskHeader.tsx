@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { Icon } from "@/components/ui/Icon";
+
 import "./desk.css";
 
 /**
@@ -18,11 +20,7 @@ export function DeskHeader({ title = "The Desk", summary, settingsHref }: { titl
       </div>
       {settingsHref ? (
         <Link href={settingsHref} className="desk-gear" aria-label="Desk settings">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
-            <circle cx="16" cy="7" r="2.6" />
-            <circle cx="8" cy="17" r="2.6" />
-          </svg>
+          <Icon name="sliders" size="lg" />
         </Link>
       ) : null}
     </header>
