@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 from typing import Any, Mapping, Sequence
 
+from modules.sim.game_awards import season_award_tally
 from modules.sim.game_engine import _brief
 from modules.sim.game_state import GameState, apply_event
 from modules.sim.game_types import GameSnapshot
@@ -415,6 +416,7 @@ def build_review(
         user = snap.user_team.tid
         return {
             "awards": awards,
+            "award_tally": season_award_tally(final.awards, season_no=final.season_no, regular_weeks=snap.settings.regular_weeks, user_tid=user),
             "season_stats": _season_stats(snap, final, rep),
             "injuries": injuries,
             "leaders": _stat_leaders(snap, final),

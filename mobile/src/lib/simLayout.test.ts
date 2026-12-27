@@ -42,7 +42,7 @@ test('previews and windows long lists', () => {
 
 test('every review section lands on a tab', () => {
   const tabs = new Set(SIM_REVIEW_VIEWS.map((v) => v.value));
-  for (const id of ['grade', 'decisions', 'moves', 'swings', 'injuries', 'champion-path', 'your-path', 'journey', 'stats', 'leaders', 'your-leaders', 'closest-yours', 'closest-league']) {
+  for (const id of ['grade', 'decisions', 'moves', 'swings', 'injuries', 'weekly-awards', 'champion-path', 'your-path', 'journey', 'stats', 'leaders', 'your-leaders', 'closest-yours', 'closest-league']) {
     assert.ok(tabs.has(simReviewViewFor(id)));
   }
   assert.equal(simReviewViewFor('swings'), 'awards');

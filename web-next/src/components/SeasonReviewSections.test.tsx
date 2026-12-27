@@ -29,6 +29,25 @@ describe("SeasonReviewSections", () => {
     expect(screen.getByText("Won the deal")).toBeTruthy();
   });
 
+  it("renders the weekly award tally with counts and a crest for team awards", () => {
+    const sections = buildSimReviewSections({
+      review: {
+        award_tally: {
+          weeks_counted: 14, weeks_total: 14,
+          awards: [
+            { key: "player_of_week", total: 4, holders: [{ id: "g1", team_id: "a", team_name: "Ghosts", player, count: 4, weeks: [1, 3, 5, 9], is_you: false }] },
+            { key: "best_manager", total: 5, holders: [{ id: "b", team_id: "b", team_name: "Blitz Brothers", player: null, count: 5, weeks: [2, 4, 6, 8, 10], is_you: true }] },
+          ],
+        },
+      },
+    });
+    render(<SeasonReviewSections sections={sections} />);
+    expect(screen.getAllByTestId("review-tally-group")).toHaveLength(2);
+    expect(screen.getByText("J. Coker")).toBeTruthy();
+    expect(screen.getByText("Blitz Brothers (you)")).toBeTruthy();
+    expect(screen.getByText("Weeks 1, 3, 5, 9")).toBeTruthy();
+  });
+
   it("renders nothing for an empty list", () => {
     const { container } = render(<SeasonReviewSections sections={[]} />);
     expect(container.innerHTML).toBe("");

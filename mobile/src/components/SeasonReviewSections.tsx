@@ -6,6 +6,11 @@ import AccentCard from './AccentCard';
 import TrendChart from './TrendChart';
 import AppText from './AppText';
 import CompactModule from './CompactModule';
+import GlassCard from './GlassCard';
+import ListRow from './ListRow';
+import PlayerAvatarSlot from './PlayerAvatarSlot';
+import { SimTeamLogo } from './SimTeamIdentity';
+import { listRowDivider } from '../lib/uiPrimitives';
 import PositionBadge from './PositionBadge';
 import RecapCard from './RecapCard';
 import { RECAP_CARD_ROWS, recapCardModel } from '../lib/recapCard';
@@ -22,6 +27,7 @@ import type {
   ReviewPlayer,
   ReviewSection,
   ReviewStat,
+  ReviewTallyGroup,
   ReviewTone,
 } from '../lib/simReview';
 import { reviewSectionParts } from '../lib/simReview';
@@ -228,6 +234,31 @@ function GameRow({ row }: { row: ReviewGameRow }) {
   );
 }
 
+/** The season's weekly awards added up (mirrors web TallyGroup): per award, its top holders as one list. */
+function TallyGroup({ group }: { group: ReviewTallyGroup }) {
+  const { colors } = useThemeMode();
+  return (
+    <View style={{ gap: spacing.xs }} testID="review-tally-group">
+      <AppText style={[styles.kind, { color: colors.textTertiary }]}>{group.title}</AppText>
+      <GlassCard padding="none">
+        {group.rows.map((r, i) => (
+          <ListRow
+            key={`${r.id}-${i}`}
+            avatar={r.player
+              ? <PlayerAvatarSlot player={{ id: r.player.id, headshotId: r.player.headshot_id, name: r.player.name, position: r.player.pos, team: r.player.team }} tier="row" />
+              : <SimTeamLogo name={r.name} size="row" />}
+            title={r.isYou ? `${r.name} (you)` : r.name}
+            subtitle={r.sub}
+            value={String(r.count)}
+            valueLabel={r.count === 1 ? 'time' : 'times'}
+            divider={listRowDivider(i, group.rows.length)}
+          />
+        ))}
+      </GlassCard>
+    </View>
+  );
+}
+
 /** Swipeable snap cards (about 84% of the content width) instead of a tall stack. */
 function Carousel({ children, label }: { children: React.ReactNode[]; label: string }) {
   const { width } = useWindowDimensions();
@@ -282,6 +313,8 @@ function SectionBody({ section }: { section: ReviewSection }) {
       return <JourneyView points={section.points} teams={section.teams} />;
     case 'leaders':
       return <Carousel label={section.title}>{section.groups.map((g, i) => <LeaderGroup key={`${g.title}-${i}`} group={g} />)}</Carousel>;
+    case 'tally':
+      return <View style={common.stack} testID="review-tally">{section.groups.map((g) => <TallyGroup key={g.key} group={g} />)}</View>;
     case 'games':
       return <View style={common.stack}>{section.rows.map((r, i) => <GameRow key={i} row={r} />)}</View>;
   }

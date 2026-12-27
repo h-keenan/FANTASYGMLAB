@@ -98,6 +98,24 @@ export interface ReviewGameRow {
   chip?: ReviewChip | null;
 }
 
+/** One holder of a weekly award over the season: a player (player of the week) or a team (the rest). */
+export interface ReviewTallyRow {
+  id: string;
+  /** "J. Surname" for a player, the team name otherwise. */
+  name: string;
+  count: number;
+  /** The weeks it was won ("Weeks 2, 5, 9"). */
+  sub: string;
+  player?: ReviewPlayer | null;
+  isYou: boolean;
+}
+
+export interface ReviewTallyGroup {
+  key: string;
+  title: string;
+  rows: ReviewTallyRow[];
+}
+
 interface SectionBase {
   id: string;
   title: string;
@@ -111,7 +129,8 @@ export type ReviewSection =
   | (SectionBase & { kind: "path"; steps: ReviewPathStep[]; caption?: string })
   | (SectionBase & { kind: "journey"; points: ReviewJourneyPoint[]; teams: number })
   | (SectionBase & { kind: "leaders"; groups: ReviewLeaderGroup[] })
-  | (SectionBase & { kind: "games"; rows: ReviewGameRow[] });
+  | (SectionBase & { kind: "games"; rows: ReviewGameRow[] })
+  | (SectionBase & { kind: "tally"; groups: ReviewTallyGroup[] });
 
 // ---------------------------------------------------------------------------
 // Tolerant readers
@@ -186,6 +205,57 @@ function deltaFor(raw: unknown): ReviewDelta | null {
 const AWARD_GLYPH: Record<string, ReviewGlyph> = {
   trade: "trade", waiver: "waiver", draft: "draft", boom: "boom", bust: "bust", injury: "injury", lineup: "lineup",
 };
+
+// ---------------------------------------------------------------------------
+// Weekly awards, added up over the season (server: modules/sim/game_awards.py `season_award_tally`)
+
+const TALLY_TITLE: Record<string, string> = {
+  player_of_week: "Player of the week",
+  best_manager: "Best manager",
+  upset: "Upsets",
+  hard_luck: "Hard luck",
+};
+
+function tallyShortName(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return parts[0] ?? "";
+  const suffix = /^(jr\.?|sr\.?|ii|iii|iv|v)$/i;
+  const last = suffix.test(parts[parts.length - 1]) && parts.length > 2 ? `${parts[parts.length - 2]} ${parts[parts.length - 1]}` : parts[parts.length - 1];
+  return `${parts[0][0].toUpperCase()}. ${last}`;
+}
+
+/** "Week 4" / "Weeks 2, 5, 9". */
+export function reviewTallyWeeks(weeks: number[]): string {
+  return `${weeks.length === 1 ? "Week" : "Weeks"} ${weeks.join(", ")}`;
+}
+
+/** The season's weekly awards as one section; null when the save stored none (an older game) or the payload is malformed. */
+export function reviewAwardTally(raw: unknown): ReviewSection | null {
+  const t = obj(raw);
+  if (!t) return null;
+  const groups: ReviewTallyGroup[] = [];
+  for (const award of arr(t.awards)) {
+    const key = str(award.key);
+    const title = TALLY_TITLE[key];
+    if (!title) continue;
+    const rows: ReviewTallyRow[] = [];
+    for (const h of arr(award.holders)) {
+      const count = num(h.count);
+      if (count == null || count < 1) continue;
+      const player = key === "player_of_week" ? reviewPlayer(h.player) : null;
+      const name = player ? tallyShortName(player.name) : str(h.team_name);
+      if (!name) continue;
+      const weeks = Array.isArray(h.weeks) ? h.weeks.filter((w): w is number => typeof w === "number") : [];
+      rows.push({ id: str(h.id, name), name, count, sub: weeks.length ? reviewTallyWeeks(weeks) : "", player, isYou: h.is_you === true });
+    }
+    if (rows.length) groups.push({ key, title, rows });
+  }
+  if (!groups.length) return null;
+  const counted = num(t.weeks_counted);
+  const total = num(t.weeks_total);
+  const note = counted != null && total != null && counted < total ? `Counted from the ${counted} of ${total} weeks with stored awards.` : "Added up from every week of the season.";
+  return { id: "weekly-awards", kind: "tally", glyph: "trophy", title: "Weekly awards, season total", note, groups };
+}
 
 // ---------------------------------------------------------------------------
 // Decisions that mattered
@@ -338,6 +408,9 @@ export function buildSimReviewSections(input: { decisions?: unknown; review?: un
     out.push({ id: "injuries", kind: "cards", glyph: "injury", title: "Injuries", cards: injCards,
       note: injStats.map((s) => `${s.label}: ${s.value}`).join(" · ") || undefined });
   }
+
+  const tally = reviewAwardTally(review.award_tally);
+  if (tally) out.push(tally);
 
   const champ = obj(review.champion_path);
   const champSteps = pathSteps(champ);
@@ -611,6 +684,15 @@ export function reviewSectionParts(section: ReviewSection): ReviewSummaryPart[] 
       const lead = section.groups.slice(0, 3).map((g, i): ReviewSummaryPart => ({
         key: `g${i}`,
         text: `${g.title} ${clip(g.rows[0]?.player.name ?? "", 18)}`.trim(),
+        strong: i === 0,
+      }));
+      const more = section.groups.length - lead.length;
+      return more > 0 ? [...lead, { key: "more", text: `+${more} more`, tone: "muted" }] : lead;
+    }
+    case "tally": {
+      const lead = section.groups.slice(0, 3).map((g, i): ReviewSummaryPart => ({
+        key: `t${i}`,
+        text: `${g.title} ${clip(g.rows[0].name, 18)} ${g.rows[0].count}`,
         strong: i === 0,
       }));
       const more = section.groups.length - lead.length;

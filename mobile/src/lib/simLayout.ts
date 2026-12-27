@@ -68,6 +68,7 @@ const REVIEW_VIEW_BY_SECTION: Record<string, SimReviewView> = {
   moves: "awards",
   swings: "awards",
   injuries: "awards",
+  "weekly-awards": "awards",
   stats: "stats",
   leaders: "stats",
   "your-leaders": "stats",
