@@ -41,7 +41,7 @@ def test_a_section_added_later_joins_at_its_default_position():
 
 
 def test_size_is_capped():
-    flood = {"sections": [{"id": "news", "on": True}] * 500 + [{"id": "exposure", "on": False}] * 500}
+    flood = {"sections": [{"id": "news", "on": True}] * 500 + [{"id": "waiver_targets", "on": False}] * 500}
     assert len(dl.normalize_layout(flood)["sections"]) == len(dl.KNOWN_IDS)
 
 
@@ -81,7 +81,7 @@ def test_saving_the_layout_keeps_every_other_setting(monkeypatch):
     response, saved = _post(client, other, {"desk_layout": {"sections": [{"id": "news", "on": True}, {"id": "zzz", "on": True}]}})
     assert response.status_code == 200
     assert saved["experience_level"] == "advanced" and saved["push_categories"] == {"a": True} and saved["theme_mode"] == "light"
-    assert "zzz" not in _ids(saved["desk_layout"]) and _ids(saved["desk_layout"]).index("news") < _ids(saved["desk_layout"]).index("practice_season")
+    assert "zzz" not in _ids(saved["desk_layout"]) and _ids(saved["desk_layout"]).count("news") == 1
     assert {"id": "news", "on": True} in response.json()["desk_layout"]["sections"]
 
 

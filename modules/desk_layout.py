@@ -22,14 +22,10 @@ DEFAULT_SECTIONS: tuple[tuple[str, bool], ...] = (
     ("league_scores", True),
     ("needs_attention", True),
     ("players_on_now", True),
-    ("trade_ideas", True),
-    ("waiver_targets", True),
+    ("trade_ideas", False),
+    ("waiver_targets", False),
     ("player_value_changes", False),
     ("news", False),
-    ("practice_season", True),
-    ("assistant", True),
-    ("connect_league", True),
-    ("exposure", True),
 )
 KNOWN_IDS = tuple(section_id for section_id, _on in DEFAULT_SECTIONS)
 
