@@ -1,8 +1,9 @@
 import {
   DESK_PREVIEW_ALT,
-  DESK_PREVIEW_ATTENTION,
-  DESK_PREVIEW_ATTENTION_TITLE,
+  DESK_PREVIEW_GAME,
   DESK_PREVIEW_LEAGUES,
+  DESK_PREVIEW_PLAYERS,
+  DESK_PREVIEW_PLAYERS_TITLE,
   DESK_PREVIEW_SUMMARY,
   DESK_PREVIEW_TITLE,
 } from "@/lib/deskPreviewSample";
@@ -39,15 +40,26 @@ export function DeskPreview() {
             </div>
           ))}
         </div>
-        <p className="desk-preview-heading">{DESK_PREVIEW_ATTENTION_TITLE}</p>
+        <p className="desk-preview-heading">{DESK_PREVIEW_PLAYERS_TITLE}</p>
+        <div className="desk-preview-list">
+          {DESK_PREVIEW_PLAYERS.map((p) => (
+            <div key={p.initials} className="desk-preview-row">
+              <span className="desk-preview-initials">{p.initials}</span>
+              <span className="desk-preview-main">
+                <span className="desk-preview-name">{p.name}</span>
+              </span>
+              <span className="desk-preview-delta">{p.points}</span>
+            </div>
+          ))}
+        </div>
         <div className="desk-preview-list">
           <div className="desk-preview-row">
-            <span className="desk-preview-initials">{DESK_PREVIEW_ATTENTION.initials}</span>
             <span className="desk-preview-main">
-              <span className="desk-preview-name">{DESK_PREVIEW_ATTENTION.title}</span>
-              <span className="desk-preview-sub">{DESK_PREVIEW_ATTENTION.sub}</span>
+              <span className="desk-preview-name">
+                {DESK_PREVIEW_GAME.away} {DESK_PREVIEW_GAME.awayScore}, {DESK_PREVIEW_GAME.home} {DESK_PREVIEW_GAME.homeScore}
+              </span>
+              <span className="desk-preview-sub">{DESK_PREVIEW_GAME.clock}</span>
             </span>
-            <span className="desk-preview-delta">{DESK_PREVIEW_ATTENTION.delta}</span>
           </div>
         </div>
       </div>

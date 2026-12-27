@@ -25,7 +25,12 @@ import AppText from '../components/AppText';
 import Button from '../components/Button';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import PhotoRow from '../components/PhotoRow';
-import ScoreboardHero from '../components/ScoreboardHero';
+import DeskPreview from '../components/DeskPreview';
+import Toggle from '../components/Toggle';
+import { api } from '../lib/api';
+import { defaultDeskLayout, editableSections, toggleSection, type DeskLayout } from '../lib/deskSections';
+import { saveLayoutChange } from '../lib/deskSync';
+import { userStorage } from '../lib/userStorage';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
@@ -39,39 +44,34 @@ import { noteSimStartSource } from '../lib/simAnalytics';
 import {
   BACK_LABEL,
   CONNECT_CTA,
+  CONNECT_LATER_LABEL,
+  GAME_CTA,
+  GAME_HAVE_LEAGUE,
+  GAME_PLAYS,
+  GAME_RULE,
+  teamNickname,
   FINISH_LABEL,
-  HOW_POINTS,
   NO_LEAGUE_PRACTICE_LABEL,
-  PLAY_LABEL,
-  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
-  ONBOARDING_VISUALS,
   PRE_LEVEL_STEPS,
   PRACTICE_APP_URL,
-  PRACTICE_POINTS,
-  ROLES,
   SKIP_LABEL,
   WELCOME_CTA,
-  SPORT_CHOICES,
-  SPORT_SOON_LABEL,
   bucketForPath,
   continueWithTeamLabel,
   featureAnchor,
   findTeam,
   levelForPath,
-  rolesBody,
   stepAnchor,
   stepIndexFor,
   stepsForPath,
   type FeatureKey,
   type OnboardingPath,
-  type LandingVisualKey,
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
-import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
 import OnboardingPlans from '../components/OnboardingPlans';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -79,20 +79,6 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-
-// Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
-const LANDING_VISUALS: Record<LandingVisualKey, number> = {
-  today: require('../../assets/landing/today.webp'),
-  matchup: require('../../assets/landing/matchup.webp'),
-  trade: require('../../assets/landing/trade.webp'),
-  waivers: require('../../assets/landing/waivers.webp'),
-  odds: require('../../assets/landing/odds.webp'),
-  simdraft: require('../../assets/landing/simdraft.webp'),
-  simhome: require('../../assets/landing/simhome.webp'),
-  simtrades: require('../../assets/landing/simtrades.webp'),
-  simscores: require('../../assets/landing/simscores.webp'),
-  simcomplete: require('../../assets/landing/simcomplete.webp'),
-};
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Onboarding'>;
 
@@ -218,6 +204,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   }, [index]);
   const isReplay = isReplayRoute(route);
   const [path, setPath] = useState<OnboardingPath | null>(null);
+  const [deskLayout, setDeskLayout] = useState<DeskLayout>(defaultDeskLayout);
   const [team, setTeam] = useState<string | null>(null);
   const [failedLogos, setFailedLogos] = useState<readonly string[]>([]);
   const [connectMode, setConnectMode] = useState<ConnectMode>('connect');
@@ -284,7 +271,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   };
 
   const startPractice = () => {
-    trackOnboarding('practice_started', { step: 'practice', step_index: stepIndexFor(path, 'practice') });
+    trackOnboarding('practice_started', { step: 'game', step_index: stepIndexFor(path, 'game') });
     noteSimStartSource('onboarding_practice');
     finishAndOpen(PRACTICE_APP_URL);
   };
@@ -306,6 +293,15 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       trackOnboarding('completed', { step: 'level', step_index: PRE_LEVEL_STEPS.indexOf('level'), experience: bucketForPath(path) });
       // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
       saveExperienceLevel(levelForPath(path)).catch(() => {});
+    }
+    if (currentKey === 'desk') {
+      // Signed in already: the choice is kept on this device at once and saved to the account (same path as Desk settings).
+      void saveLayoutChange({
+        store: { get: (k) => userStorage.get(k), set: (k, v) => userStorage.set(k, v) },
+        next: deskLayout,
+        now: Date.now(),
+        upload: (l) => api.saveDeskLayout(l),
+      }).catch(() => {});
     }
     if (isLast) finish();
     else goTo(index + 1);
@@ -351,24 +347,14 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         <AppText style={styles.headline} accessibilityRole="header">
           {card.title}
         </AppText>
-        <AppText style={styles.body}>{k === 'roles' ? rolesBody(team) : card.body}</AppText>
-        {ONBOARDING_VISUALS[k] ? (
-          <View style={styles.visualFrame}>
-            <Image
-              source={LANDING_VISUALS[ONBOARDING_VISUALS[k] as LandingVisualKey]}
-              style={styles.phoneImage}
-              resizeMode="cover"
-              accessibilityLabel={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[k] as LandingVisualKey]}
-            />
-          </View>
-        ) : null}
+        <AppText style={styles.body}>{card.body}</AppText>
       </>
     );
     switch (k) {
       case 'welcome':
         return (
           <View style={styles.welcome}>
-            <ScoreboardHero />
+            <DeskPreview />
             <View style={styles.welcomeCopy}>
               <AppText style={styles.headline} accessibilityRole="header">
                 {card.title}
@@ -376,28 +362,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
               <AppText style={styles.body}>{card.body}</AppText>
             </View>
           </View>
-        );
-      case 'sports':
-        return (
-          <>
-            {header}
-            <View style={styles.list}>
-              {SPORT_CHOICES.map((sport, i) => (
-                <View
-                  key={sport.key}
-                  accessible
-                  accessibilityRole={sport.live ? 'checkbox' : undefined}
-                  accessibilityState={sport.live ? { checked: true } : { disabled: true }}
-                  accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
-                >
-                  {listRow(sport.key, sport.title, sport.body, {
-                    last: i === SPORT_CHOICES.length - 1,
-                    end: sport.live ? <Icon name="check" size="sm" color={colors.accent} /> : <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>,
-                  })}
-                </View>
-              ))}
-            </View>
-          </>
         );
       case 'plans':
         return (
@@ -488,27 +452,32 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             ) : null}
           </>
         );
-      case 'roles':
+      case 'game':
         return (
           <>
             {header}
-            <View style={styles.list}>{ROLES.map((r, i) => listRow(r.tag, r.title, r.body, { lead: r.tag, last: i === ROLES.length - 1 }))}</View>
+            <View style={styles.list} testID="onboarding-game">
+              {GAME_PLAYS.map((p, i) =>
+                listRow(p.initials, p.title, '', { lead: p.initials, last: i === GAME_PLAYS.length - 1, end: <AppText style={[styles.soonTag, { color: colors.success, fontWeight: '700' }]}>{p.points}</AppText> }),
+              )}
+            </View>
+            <AppText style={styles.body}>{GAME_RULE}</AppText>
+            <Button label={GAME_CTA} onPress={startPractice} style={styles.fullWidth} testID="onboarding-practice-cta" />
+            <Button label={GAME_HAVE_LEAGUE} variant="ghost" onPress={() => goTo(index + 1)} style={styles.fullWidth} testID="onboarding-have-league" />
           </>
         );
-      case 'how':
+      case 'desk':
         return (
           <>
             {header}
-            <View style={styles.list}>{HOW_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === HOW_POINTS.length - 1 }))}</View>
-            <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
-          </>
-        );
-      case 'practice':
-        return (
-          <>
-            {header}
-            <View style={styles.list}>{PRACTICE_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === PRACTICE_POINTS.length - 1 }))}</View>
-            <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
+            <View style={styles.list} testID="onboarding-desk">
+              {editableSections(deskLayout).map((section, i, all) =>
+                listRow(section.id, section.title, '', {
+                  last: i === all.length - 1,
+                  end: <Toggle value={section.on} onValueChange={(on) => setDeskLayout((l) => toggleSection(l, section.id, on, Date.now()))} label={section.title} />,
+                }),
+              )}
+            </View>
           </>
         );
       case 'connect':
@@ -530,8 +499,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   }}
                 />
               )}
-              <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
-              <Button label={GUIDE_CARD_CTA} variant="ghost" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} style={styles.fullWidth} />
+              <Button label={CONNECT_LATER_LABEL} variant="ghost" onPress={() => finish()} style={styles.fullWidth} testID="onboarding-connect-later" />
             </View>
           </>
         );
@@ -546,7 +514,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       ? WELCOME_CTA
       : currentKey === 'team'
       ? continueWithTeamLabel(team)
-      : currentKey === 'level'
+      : currentKey === 'level' || currentKey === 'desk'
         ? 'Continue'
         : isLast
           ? FINISH_LABEL
@@ -554,7 +522,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const onWelcome = !isReplay && currentKey === 'welcome';
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
   // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
-  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans');
+  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans' && currentKey !== 'game');
 
   return (
     <View style={styles.root}>

@@ -4,9 +4,10 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import {
   DESK_PREVIEW_ALT,
-  DESK_PREVIEW_ATTENTION,
-  DESK_PREVIEW_ATTENTION_TITLE,
+  DESK_PREVIEW_GAME,
   DESK_PREVIEW_LEAGUES,
+  DESK_PREVIEW_PLAYERS,
+  DESK_PREVIEW_PLAYERS_TITLE,
   DESK_PREVIEW_SUMMARY,
   DESK_PREVIEW_TITLE,
 } from '../lib/deskPreviewSample';
@@ -48,17 +49,26 @@ export default function DeskPreview() {
             </View>
           ))}
         </View>
-        <AppText style={styles.heading}>{DESK_PREVIEW_ATTENTION_TITLE}</AppText>
+        <AppText style={styles.heading}>{DESK_PREVIEW_PLAYERS_TITLE}</AppText>
+        <View style={styles.list}>
+          {DESK_PREVIEW_PLAYERS.map((p, i) => (
+            <View key={p.initials} style={[styles.row, i > 0 && styles.rule]}>
+              <View style={styles.initials}>
+                <AppText style={styles.initialsText}>{p.initials}</AppText>
+              </View>
+              <View style={styles.main}>
+                <AppText style={styles.name}>{p.name}</AppText>
+              </View>
+              <AppText style={[styles.score, { color: POSITIVE }]}>{p.points}</AppText>
+            </View>
+          ))}
+        </View>
         <View style={styles.list}>
           <View style={styles.row}>
-            <View style={styles.initials}>
-              <AppText style={styles.initialsText}>{DESK_PREVIEW_ATTENTION.initials}</AppText>
-            </View>
             <View style={styles.main}>
-              <AppText style={styles.name}>{DESK_PREVIEW_ATTENTION.title}</AppText>
-              <AppText style={styles.sub}>{DESK_PREVIEW_ATTENTION.sub}</AppText>
+              <AppText style={styles.name}>{`${DESK_PREVIEW_GAME.away} ${DESK_PREVIEW_GAME.awayScore}, ${DESK_PREVIEW_GAME.home} ${DESK_PREVIEW_GAME.homeScore}`}</AppText>
+              <AppText style={styles.sub}>{DESK_PREVIEW_GAME.clock}</AppText>
             </View>
-            <AppText style={[styles.score, { color: POSITIVE }]}>{DESK_PREVIEW_ATTENTION.delta}</AppText>
           </View>
         </View>
       </View>
