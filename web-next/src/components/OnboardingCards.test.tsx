@@ -82,7 +82,7 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     expect(screen.getByRole("checkbox", { name: "Football, selected" })).toHaveAttribute("aria-checked", "true");
-    
+
     expect(screen.getAllByText("Coming soon").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("Football is live now. More sports are coming.")).toBeInTheDocument();
     expect(screen.queryByText(/tell you when/i)).toBeNull();
