@@ -2,14 +2,13 @@
 
 import { swapHref } from "@/components/TodayOverview";
 import { HeroCard } from "@/components/ui/HeroCard";
-import { CompactModule } from "@/components/ui/CompactModule";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { SectionHeading } from "@/components/SectionHeading";
 import type { Decision } from "@/lib/decisionQueue";
-import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from "@/lib/todayHeroView";
+import { TODAY_COPY, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from "@/lib/todayHeroView";
 import type { OverviewRow } from "@/lib/todayOverview";
 import { thisWeekHref } from "@/lib/thisWeek";
-import { ListRow, Surface } from "@/components/ui/kit";
+import { ListRow } from "@/components/ui/kit";
 
 /** Where a ranked decision's one button opens. Mobile twin: components/TodayDoFirst.tsx (decisionRoute). */
 export function decisionHref(d: Decision, leagueId: string, leagueName: string): string {
@@ -37,7 +36,7 @@ export function TodayDoFirstCard({ decision, href, bidLine }: { decision: Decisi
       kicker={view.kicker}
       title={view.title}
       subtitle={view.subtitle ?? undefined}
-      leading={view.lead ? <PlayerAvatarSlot player={ref(view.lead)} tier="sheet" eager /> : undefined}
+      leading={view.lead?.id ? <PlayerAvatarSlot player={ref(view.lead)} tier="sheet" eager /> : undefined}
       stats={view.bid ? [{ value: view.bid.value, label: view.bid.label, money: true }] : undefined}
       primaryLabel={view.primaryLabel}
       primaryHref={href}
@@ -54,7 +53,7 @@ export function TodayDoFirstCard({ decision, href, bidLine }: { decision: Decisi
         </div>
       ) : null}
       {view.covers ? (
-        <div className="flex items-center gap-3 p-2" style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)" }} data-testid="today-do-first-covers">
+        <div className="flex items-center gap-3" data-testid="today-do-first-covers">
           <PlayerAvatarSlot player={ref(view.covers.player)} tier="row" nonInteractive="context line" />
           <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
             {view.covers.note}: {view.covers.player.name}
@@ -65,54 +64,23 @@ export function TodayDoFirstCard({ decision, href, bidLine }: { decision: Decisi
   );
 }
 
-/** "Also today": the next ranked actions after the hero, compact (photo, sentence, one reason line, one link). */
-export function TodayAlsoSection({ decisions, leagueId, leagueName }: { decisions: ReadonlyArray<Decision>; leagueId: string; leagueName: string }) {
-  const rows = todayAlsoRows(decisions, 3);
-  if (rows.length === 0) return null;
-  return (
-    <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-also">
-      <SectionHeading sentenceCase>{TODAY_COPY.alsoToday}</SectionHeading>
-      <Surface padding="none">
-        {rows.map((row, i) => (
-          <ListRow
-            key={row.key}
-            href={decisionHref(decisions[i], leagueId, leagueName)}
-            avatar={row.lead ? <PlayerAvatarSlot player={ref(row.lead)} tier="row" nonInteractive="the row is the link" /> : undefined}
-            title={row.title}
-            subtitle={todayAlsoSub(row)}
-            ariaLabel={`${row.title}. ${row.tag}`}
-            testId="today-also-row"
-          />
-        ))}
-      </Surface>
-    </section>
-  );
-}
-
 /** The rows that are already handled (an `ok` overview row that is not a standing or a feed), for the one "All clear" group. */
 export function handledRows(rows: ReadonlyArray<OverviewRow>): OverviewRow[] {
   return rows.filter((r) => r.state === "ok" && r.key !== "playoffs" && r.key !== "news");
 }
 
-/** ONE collapsed group that folds everything already handled, compact; tap to expand. Renders nothing when nothing is handled. */
+/** The rows that are handled, as one plain list under an "All clear" heading. Renders nothing when nothing is handled. */
 export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
   const handled = handledRows(rows);
   if (handled.length === 0) return null;
   return (
-    <CompactModule
-      id="today.all_clear"
-      testId="today-all-clear"
-      title={TODAY_COPY.allClear}
-      icon="today"
-      tone="success"
-      value={`${handled.length} handled`}
-      parts={handled.map((r, i) => ({ key: r.key, text: r.status, strong: i === 0 }))}
-    >
-      <div>
+    <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-all-clear">
+      <SectionHeading sentenceCase>{TODAY_COPY.allClear}</SectionHeading>
+      <div className="plain-list">
         {handled.map((r) => (
           <ListRow key={r.key} title={r.status} subtitle={todayHandledSub(r)} testId="today-all-clear-row" />
         ))}
       </div>
-    </CompactModule>
+    </section>
   );
 }

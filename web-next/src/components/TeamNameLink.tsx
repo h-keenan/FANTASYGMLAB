@@ -26,6 +26,7 @@ export function TeamNameLink({
   ownerName,
   current = false,
   className = "",
+  plain = false,
   children,
 }: {
   leagueId?: string | null;
@@ -43,6 +44,8 @@ export function TeamNameLink({
   /** The screen is already this team's own page: render plain. */
   current?: boolean;
   className?: string;
+  /** No dotted underline (the name already reads as a heading). It is still the tap target. */
+  plain?: boolean;
   /** Replaces the default name text (the tap target stays the same). */
   children?: ReactNode;
 }) {
@@ -65,7 +68,7 @@ export function TeamNameLink({
         aria-label={teamOpenLabel(name)}
         aria-haspopup="dialog"
         onClick={() => setSheetOpen(true)}
-        className={`inline-flex items-center gap-2 min-w-0 text-left underline decoration-dotted underline-offset-2 ${className}`}
+        className={`inline-flex items-center gap-2 min-w-0 text-left ${plain ? "" : "underline decoration-dotted underline-offset-2 "}${className}`}
         style={{ minHeight: TEAM_TAP_MIN, color: "inherit", font: "inherit" }}
       >
         {content}

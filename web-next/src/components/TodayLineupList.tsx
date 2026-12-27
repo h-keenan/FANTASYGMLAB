@@ -1,7 +1,7 @@
 "use client";
 
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
-import { ListRow, Surface } from "@/components/ui/kit";
+import { ListRow } from "@/components/ui/kit";
 import { SectionHeading } from "@/components/SectionHeading";
 import type { DayLineupRow } from "@/lib/todayDay";
 
@@ -15,19 +15,19 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
   return (
     <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-lineup">
       <SectionHeading sentenceCase>Your lineup</SectionHeading>
-      <Surface padding="none">
+      <div className="plain-list">
         {rows.map((r) => (
           <ListRow
             key={r.key}
-            avatar={<PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" nonInteractive="the row names the player" />}
+            avatar={r.playerId ? <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" nonInteractive="the row names the player" /> : <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.slot}</span>}
             title={r.name}
-            subtitle={[r.slot, r.injury, r.sub].filter(Boolean).join(" · ")}
+            subtitle={[r.playerId ? r.slot : null, r.injury, r.sub].filter(Boolean).join(" \u00B7 ")}
             value={r.value ?? undefined}
             valueLabel={r.valueKind === "points" ? "points" : r.valueKind === "projected" ? "projected" : undefined}
             testId="today-lineup-row"
           />
         ))}
-      </Surface>
+      </div>
     </section>
   );
 }

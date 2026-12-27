@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import LandingPage from "./page";
@@ -406,13 +406,16 @@ describe("LandingPage simplified content", () => {
     expect(strip).toHaveTextContent("Private leagues need your ESPN login cookies");
   });
 
-  it("shows each screen once as a labeled illustration (4 feature slides + 5 sim slides), one disclosure, and a sticky account button", () => {
+  it("shows each real sample-league capture once (3 slides, no drawn illustrations), one sample label, and a sticky account button", () => {
     mockAuth(null);
     render(<LandingPage />);
-    const alts = screen.getAllByRole("img", { name: /^Illustration of/ }).map((i) => i.getAttribute("alt"));
-    expect(alts).toHaveLength(9);
+    const alts = screen.getAllByRole("img", { name: /^Sample league/ }).map((i) => i.getAttribute("alt"));
+    expect(alts).toHaveLength(3);
     expect(new Set(alts).size).toBe(alts.length);
-    expect(screen.getAllByText(/drawn illustrations, not live data/)).toHaveLength(1);
+    expect(screen.queryAllByRole("img", { name: /^Illustration of/ })).toHaveLength(0);
+    expect(screen.getAllByText(/Screens from the sample league/)).toHaveLength(1);
+    // Fantasy Sim has no sample league to capture, so it is plain lines, not screens.
+    expect(within(screen.getByTestId("landing-sim-points")).getAllByRole("heading", { level: 3 })).toHaveLength(5);
     expect(screen.getByTestId("landing-sticky-create")).toHaveTextContent("Get started free");
   });
 

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { LANDING_VISUAL_ALT, type LandingVisualKey } from "@/lib/onboardingFlow";
-import { LANDING_SIM_SLIDES, type LandingSlide } from "@/lib/landingContent";
+import { LANDING_SCREEN_SLIDES, type LandingSlide } from "@/lib/landingContent";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
 
 export const CAROUSEL_ROTATE_MS = 5000;
@@ -16,7 +16,7 @@ export const CAROUSEL_RESUME_MS = 8000;
  * Only the track is scrolled (scrollTo), never the page.
  */
 export function LandingSimCarousel({
-  slides = LANDING_SIM_SLIDES,
+  slides = LANDING_SCREEN_SLIDES,
   label = "Fantasy Sim screens",
   eagerFirst = false,
 }: {

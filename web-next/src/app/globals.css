@@ -2530,6 +2530,14 @@ a {
 .onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
 .onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
 .onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
+/* Wide screens: the visual fills the left 55% edge to edge and full height; the copy and the one button sit in the right column. */
+@media (min-width: 900px) {
+  .onboarding-content--hero { max-width: none; }
+  .onboarding-welcome { flex-direction: row; }
+  .onboarding-welcome .scoreboard-hero { flex: 0 0 55%; min-height: 100dvh; }
+  .onboarding-welcome-copy { flex: 1 1 auto; justify-content: flex-end; padding: var(--space-xl) var(--space-2xl, 48px) 11rem; max-width: 40rem; }
+  .onboarding-footer--welcome { box-sizing: border-box; position: fixed; right: 0; bottom: 0; margin-left: 0; width: 45%; max-width: 45%; padding-left: var(--space-2xl, 48px); padding-right: var(--space-2xl, 48px); padding-bottom: var(--space-2xl, 48px); }
+}
 .onboarding-link { min-height: 2.75rem; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-body-lg); cursor: pointer; }
 .onboarding-back {
   padding: var(--space-md) var(--space-lg);
@@ -4901,73 +4909,20 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .hero-numeral { font-size: var(--text-hero); line-height: 1; }
 }
 
-/* Today: hero + the bento tiles share one grid (2 columns from 768, 3 from 1280, 4 from 1600). The overview section and its
-   row container are `display: contents` so each tile is a direct grid item; the hero spans two columns; every other child
-   (notices, heading, "See all", upsells) spans the row. Tiles stretch to their row, so their fixed phone heights become floors. */
-@media (min-width: 768px) {
-  .today-shell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-content: start; gap: 20px; }
-  .today-shell > * { grid-column: 1 / -1; }
-  .today-shell .today-overview, .today-shell .bento-rows { display: contents; }
-  .today-shell .today-overview > * { grid-column: 1 / -1; }
-  .today-shell .today-overview > :first-child { margin-bottom: -12px; }
-  .today-shell .today-overview > :last-child:not(.bento-rows) { margin-top: -12px; }
-  /* One desktop floor (taller than the phone heights) so loaded content never outgrows its skeleton: rows are the same height before and after. */
-  .today-shell [data-tile-span] { height: auto !important; min-height: 176px; }
-  .today-shell [data-tile-span="2"] { grid-column: span 2 !important; }
-  .today-shell [data-tile-mode="quiet"][data-tile-span="1"] { min-height: 96px; }
-  .today-shell [data-tile-mode="quiet"][data-tile-span="2"] { min-height: 52px; }
-}
-/* Every row is full at every width. 2 columns (768 to 1023): the phone's own slots (1+1, 2, 2, 1+1). From 1024 the Today page is the
-   desktop cockpit on a 12-column grid: the hero spans 8 beside the Top-moves rail on 4 (the hero's row; both stretch to the taller),
-   then two 12-wide rows of tiles: lineup 6 + news 6, playoffs 6 + next week 6 (waiver and trade live in the rail, so they are not repeated). The hero is always
-   its own row, so "This week" sits above every overview tile. `order` carries the sequence (tiles 2n, their open panel 2n+1,
-   See all / upsell 20, anything after Today's overview 30), and `dense` backfills a panel's row. The rail is desktop-only. */
-.today-rail, .today-hero-desktop { display: none; }
-@media (min-width: 768px) {
-  .today-shell > [data-testid="today-matchup"],
-  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: 1 / -1; }
-  .today-shell .today-overview ~ * { order: 30; }
-  .today-shell .today-overview > :last-child:not(.bento-rows) { order: 20; }
-  .today-shell .today-overview > .bento-rows ~ * { order: 20; }
-}
-/* 1024 to 1279 the content column is only about 700px (the sidebar is beside it), so the hero is its own row, the rail a full row of
-   two-up face rows under it and the tiles keep their 2-column slots. The 12-column cockpit starts at 1280. */
+/* Today (Apple dark): one column on a phone. From 1024 two columns: the matchup, lead story and lineup on the left, the lists
+   (Also today, More, status, news) on the right. No cards or tiles: sections and hairline lists. */
+.today-cols { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
+.today-main, .today-side { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
 @media (min-width: 1024px) {
-  .today-shell > .today-rail { display: flex; grid-column: 1 / -1; min-width: 0; }
-  /* One home per action: the rail owns the waiver add and the trade, so their tiles step aside (the hero strip owns the lineup move). */
-  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"],
-  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { display: none !important; }
-  .today-rail > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .today-hero-desktop { display: flex; }
-  /* A little more life than the phone hero: a soft accent aurora in the glass, the same tokens as the page background. */
-  .today-hero { }
+  .today-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 }
-@media (min-width: 1280px) {
-  .today-shell { grid-template-columns: repeat(12, minmax(0, 1fr)); }
-  .today-shell > [data-testid="today-matchup"],
-  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 8; }
-  .today-shell > .today-rail { grid-column: span 4; align-self: start; }
-  .today-shell > [data-testid="today-matchup"], .today-shell > [data-testid="team-status-hero-loading"] { align-self: start; }
-  .today-shell > .today-rail.today-rail-solo { grid-column: 1 / -1; }
-  .today-rail > ul { display: flex; }
-  .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"],
-  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"],
-  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"],
-  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 6 !important; }
-  /* Two full 6+6 rows: lineup + news, then playoffs + next week (the waiver and trade tiles live in the rail). */
-  .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"] { order: 2; }
-  .today-shell [data-testid="overview-lineup-panel"] { order: 3; }
-  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"] { order: 4; }
-  .today-shell [data-testid="overview-news-panel"] { order: 5; }
-  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"] { order: 6; }
-  .today-shell [data-testid="overview-playoffs-panel"] { order: 7; }
-  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"] { order: 10; }
-  .today-shell [data-testid="overview-waivers-panel"] { order: 11; }
-  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { order: 12; }
-  .today-shell [data-testid="overview-trades-panel"] { order: 13; }
-  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { order: 8; }
-  .today-shell [data-testid="overview-nextWeek-panel"] { order: 9; }
-}
+/* A plain list: hairline above and below, rows separated by hairlines, no fill and no inset (the page gutter is the margin). */
+.plain-list { margin: 0; padding: 0; list-style: none; border-top: var(--border-width-default) solid var(--color-border); border-bottom: var(--border-width-default) solid var(--color-border); }
+.plain-list > * + * { border-top: var(--border-width-default) solid var(--color-border); }
+.plain-list > [data-portfolio-sentinel] { border-top: 0; }
+.plain-list .kit-row { padding-inline: 0; border-bottom-color: transparent; }
+.hero-story { background: transparent; }
+.hero-story-head[style*="background"] { padding: var(--space-lg); border-radius: var(--radius-md); }
 
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
 .matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
@@ -5277,7 +5232,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin-top: 14px;
 }
 .lv2-fine {
-  margin: 14px 0 0;
+  margin: 18px 0 0;
   font-size: var(--text-body-sm);
   color: var(--color-text-muted);
 }
@@ -5324,6 +5279,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin: 22px 0 0;
 }
 .lv2-dot {
+  flex: 0 0 auto;
   display: inline-block;
   width: 9px;
   height: 9px;
@@ -5446,7 +5402,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin-top: 24px;
 }
 .lv2-learn {
-  margin: 0;
+  margin: 20px 0 0;
   font-size: var(--text-body-sm);
   color: var(--color-text-secondary);
 }
@@ -5456,7 +5412,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   text-underline-offset: 3px;
 }
 .lv2-cmp {
-  margin-top: 12px;
+  margin-top: 20px;
   padding: 6px 8px;
   background: var(--color-surface-primary);
   border: 1px solid var(--color-border);
@@ -5587,7 +5543,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 /* Today, phones and tablets (below 1024): a row with something to do lives in the "Do this first" hero or the "Also today" group, so its
    bento tile (and open panel) steps aside. From 1024 the Top-moves rail and the cockpit tiles are unchanged. */
 @media (max-width: 1023.98px) {
-  .today-shell .today-phone-folded { display: none !important; }
 }
 
 /* Onboarding plans step (components/OnboardingPlans.tsx): Free and Pro as two plain columns, then the real plans. */

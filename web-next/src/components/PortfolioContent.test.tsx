@@ -88,190 +88,45 @@ describe("PortfolioContent", () => {
     vi.mocked(api.removeSavedLeague).mockReset();
   });
 
-  it("renders a league card with its record, rank, and every quick-glance signal", () => {
+  it("renders each league as one plain row: name, team, record, ranks, one useful line, chevron, menu (no card, ring or unlabelled bar)", () => {
     render(<PortfolioContent data={BASE_RESPONSE} />);
 
-    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
-    // Top-3 shows the rank in the gold/silver/bronze pill badge, not
-    // repeated in the record metadata line (mirrors modules/portfolio_page.py).
-    expect(screen.getByText("7-3")).toBeInTheDocument();
-    expect(screen.getByText("#1")).toBeInTheDocument();
-    expect(screen.getByText("Value is trending down after a usage drop.")).toBeInTheDocument();
-    expect(screen.getByText("Listed questionable with a hamstring issue.")).toBeInTheDocument();
-    expect(screen.getByText("Top Priority")).toBeInTheDocument();
-    expect(screen.getByText("Watch")).toBeInTheDocument();
-    // One way in per league: the header row. The duplicate "Open ... Dashboard" button is gone.
-    expect(screen.queryByText("Open Dynasty Overlords Dashboard →")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Dynasty Overlords Dashboard" })).toBeInTheDocument();
+    expect(screen.getByTestId("portfolio-league-name")).toHaveTextContent("Dynasty Overlords");
+    const meta = screen.getByTestId("portfolio-value-rank");
+    expect(meta).toHaveTextContent("The Contenders");
+    expect(meta).toHaveTextContent("7-3");
+    expect(meta).toHaveTextContent("Roster Power #1");
+    expect(meta).toHaveTextContent("Roster value #1");
+    // The one useful line is the first signal's headline; the rest live on that league's Today.
+    expect(screen.getByTestId("portfolio-useful-line")).toHaveTextContent("Trade away Test Player before Week 10");
+    expect(screen.queryByText("Listed questionable with a hamstring issue.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Open this league to see your Next Move/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("portfolio-record-bar")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("tone-badge")).not.toBeInTheDocument();
+    // One way in per league, in one list with separators.
+    expect(screen.getByRole("link", { name: "Open Dynasty Overlords Today" })).toHaveAttribute("href", expect.stringContaining("/dashboard/league-1"));
+    const card = document.querySelector("[data-portfolio-card]")!;
+    expect(card.parentElement!.className).toContain("plain-list");
+    expect(card.className).not.toMatch(/glass|surface/);
   });
 
-  // coridian_, 2026-10-19 (screenshot): "this is a trade and a usage
-  // alert and something else, but they're not clearly segregated, and so
-  // it all looks one interconnected piece of information"
-  it("separates a league's stacked signals with a real divider, not just a category chip", () => {
-    render(<PortfolioContent data={BASE_RESPONSE} />);
-
-    const firstSignal = screen.getByText("Trade away Test Player before Week 10").closest("div.flex.flex-col.gap-1\\.5");
-    const secondSignal = screen.getByText("Test Backup is questionable for Sunday").closest("div.flex.flex-col.gap-1\\.5");
-
-    expect((firstSignal as HTMLElement).style.borderTop).toBe("");
-    expect((secondSignal as HTMLElement).style.borderTop).toContain("var(--color-border)");
+  it("falls back to the top asset, as J. Surname, when there is no signal, and never prints a filler line", () => {
+    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ top_item: null, top_items: [], top_asset: { player_id: "4984", name: "Josh Allen", position: "QB", team: "BUF", tier: null, score: 9000 } })] }} />);
+    expect(screen.getByTestId("portfolio-useful-line")).toHaveTextContent("Top asset: J. Allen, QB");
+    expect(document.body.innerHTML).not.toContain("player-avatar");
   });
 
-  // coridian_, 2026-10-18, screenshot: "not specific just says watch for no
-  // reason" — a signal whose reason text alone doesn't name its subject.
-  it("shows the signal's headline, not just its reason text", () => {
-    render(
-      <PortfolioContent
-        data={{
-          ...BASE_RESPONSE,
-          leagues: [
-            league({
-              top_item: briefingItem({
-                category: "watch",
-                headline: "Ashton Jeanty trending down",
-                reason: "Usage down 13% (high confidence) vs its earlier-season baseline.",
-              }),
-              top_items: [
-                briefingItem({
-                  category: "watch",
-                  headline: "Ashton Jeanty trending down",
-                  reason: "Usage down 13% (high confidence) vs its earlier-season baseline.",
-                }),
-              ],
-            }),
-          ],
-        }}
-      />,
-    );
-
-    expect(screen.getByText("Ashton Jeanty trending down")).toBeInTheDocument();
-    expect(screen.getByText(/Usage down 13%/)).toBeInTheDocument();
+  it("shows no useful line at all when there is neither a signal nor a top asset", () => {
+    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ top_item: null, top_items: [], top_asset: null })] }} />);
+    expect(screen.queryByTestId("portfolio-useful-line")).not.toBeInTheDocument();
   });
 
-  // coridian_, 2026-10-18 (screenshot): Portfolio's league cards had no
-  // team logo at all.
-  it("renders the team's avatar image when team_avatar_url is set", () => {
-    render(
-      <PortfolioContent
-        data={{ ...BASE_RESPONSE, leagues: [league({ team_avatar_url: "https://sleepercdn.com/avatars/abc.png" })] }}
-      />,
-    );
-
-    const avatar = document.querySelector('img[src="https://sleepercdn.com/avatars/abc.png"]');
-    expect(avatar).toBeInTheDocument();
-  });
-
-  it("shows the Roster Power rank in the metadata line (not a badge) when rank is outside the top 3", () => {
-    render(
-      <PortfolioContent
-        data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 7, power_rank_tied: true })] }}
-      />,
-    );
-
-    expect(screen.getByText("7-3 · Roster Power T-7")).toBeInTheDocument();
-  });
-
-  it("renders a compact player card for a signal that names a player, not just text", () => {
-    render(<PortfolioContent data={BASE_RESPONSE} />);
-
-    // route_player_id/name on the top_priority item (see briefingItem()
-    // defaults) should render through BriefingItemPlayers as an identity
-    // chip, not just appear inside the headline/reason prose.
-    expect(screen.getAllByText("Test Player").length).toBeGreaterThan(0);
-  });
-
-  // coridian_, 2026-10-19, screenshot: "the player card location looks
-  // really awkward with it being under the related text" -- for a signal
-  // naming exactly one player, the compact player card must now sit in the
-  // SAME row as the category pill (not stacked below the headline/reason
-  // text underneath).
-  it("places a single player's compact card beside the category pill, not below the text", () => {
-    render(<PortfolioContent data={BASE_RESPONSE} />);
-
-    const badge = screen.getByText("Top Priority");
-    const badgeRow = badge.parentElement as HTMLElement;
-    // The default top_item (briefingItem({})) names exactly one player via
-    // route_player_id/name -- its card must be inside the pill's own row.
-    expect(within(badgeRow).getByText("Test Player")).toBeInTheDocument();
-    // The headline/reason text must NOT be in that same row -- it's the
-    // sibling block below, not a row-mate of the pill+card.
-    expect(within(badgeRow).queryByText("Trade away Test Player before Week 10")).not.toBeInTheDocument();
-  });
-
-  it("keeps a trade-package signal's player cards below the text, never beside the pill", () => {
-    render(
-      <PortfolioContent
-        data={{
-          ...BASE_RESPONSE,
-          leagues: [
-            league({
-              top_item: briefingItem({
-                category: "watch",
-                headline: "Trade package forming",
-                reason: "Two assets moving.",
-                route_player_id: "",
-                route_player_name: "",
-                mentioned_players: [],
-                presentation: {
-                  trade_package: {
-                    send: [{ asset_type: "player", player_id: "1", name: "Send Guy", position: "WR", team: "KC", tier: "starter" }],
-                    receive: [{ asset_type: "player", player_id: "2", name: "Get Guy", position: "RB", team: "SF", tier: "starter" }],
-                    value_edge: "even",
-                    confidence: "medium",
-                  },
-                },
-              }),
-              top_items: [],
-            }),
-          ],
-        }}
-      />,
-    );
-
-    const badge = screen.getByText("Watch");
-    const badgeRow = badge.parentElement as HTMLElement;
-    expect(within(badgeRow).queryByText("Send Guy")).not.toBeInTheDocument();
-    expect(screen.getByText("Send Guy")).toBeInTheDocument();
-  });
-
-  it("hides a Watch item's raw pipe-delimited reason once its player chips render", () => {
-    render(
-      <PortfolioContent
-        data={{
-          ...BASE_RESPONSE,
-          leagues: [
-            league({
-              top_item: briefingItem({
-                category: "watch",
-                reason: "Test Player (RB) - starter | Backup Guy (WR) - bench",
-                mentioned_players: [
-                  { player_id: "4046", name: "Test Player", position: "RB", team: "SF", player_tier: "starter" },
-                ],
-              }),
-              top_items: [
-                briefingItem({
-                  category: "watch",
-                  reason: "Test Player (RB) - starter | Backup Guy (WR) - bench",
-                  mentioned_players: [
-                    { player_id: "4046", name: "Test Player", position: "RB", team: "SF", player_tier: "starter" },
-                  ],
-                }),
-              ],
-            }),
-          ],
-        }}
-      />,
-    );
-
-    expect(screen.queryByText(/Test Player \(RB\) - starter \| Backup Guy/)).not.toBeInTheDocument();
-    expect(screen.getAllByText("Test Player").length).toBeGreaterThan(0);
-  });
-
-  it("shows the health flag badge only when it isn't Stable", () => {
-    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ health_flag: "Injury-hit" })] }} />);
-
-    expect(screen.getByText("Injury-hit")).toBeInTheDocument();
+  it("shows the health flag in the line only when it isn't Stable", () => {
+    const { unmount } = render(<PortfolioContent data={BASE_RESPONSE} />);
+    expect(screen.getByTestId("portfolio-value-rank")).not.toHaveTextContent("Stable");
+    unmount();
+    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ health_flag: "Injury risk" })] }} />);
+    expect(screen.getByTestId("portfolio-value-rank")).toHaveTextContent("Injury risk");
   });
 
   it("shows the failed-leagues note without blanking the leagues that loaded", () => {
@@ -286,7 +141,7 @@ describe("PortfolioContent", () => {
 
     expect(screen.getByText(/Couldn't load 1 league right now/)).toBeInTheDocument();
     expect(screen.getByText("Broken League")).toBeInTheDocument();
-    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.getByText("Dynasty Overlords")).toBeInTheDocument();
   });
 
   // coridian_, 2026-10-19: a league stuck mid-draft landed in the same
@@ -408,7 +263,7 @@ describe("PortfolioContent", () => {
     expect(articles).toHaveLength(2);
     // The pending (first-saved) league stays first even though the second one loaded first.
     expect(articles[0].getAttribute("aria-busy")).toBe("true");
-    expect(within(articles[1]).getByText(/The Contenders in Second League/)).toBeInTheDocument();
+    expect(within(articles[1]).getByText("Second League")).toBeInTheDocument();
   });
 
   it("does not show the empty state while leagues are still loading", () => {
@@ -493,13 +348,15 @@ describe("PortfolioContent", () => {
     const { container, rerender } = render(
       <PortfolioContent data={{ ...BASE_RESPONSE, leagues: [headlineOnly] }} signalsPending={["league-1"]} />,
     );
-    expect(screen.getByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
+    expect(screen.getByText("Dynasty Overlords")).toBeInTheDocument();
     expect(container.querySelector("[data-portfolio-signals-pending]")).not.toBeNull();
-    expect(screen.queryByText("Open this league to see your Next Move.")).toBeNull();
+    expect(screen.queryByTestId("portfolio-useful-line")).toBeNull();
 
     rerender(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [headlineOnly] }} signalsPending={[]} />);
     expect(container.querySelector("[data-portfolio-signals-pending]")).toBeNull();
-    expect(screen.getByText("Open this league to see your Next Move.")).toBeInTheDocument();
+    // No filler sentence stands in for a missing signal: the line is simply left out.
+    expect(screen.queryByText(/Open this league to see/)).toBeNull();
+    expect(screen.queryByTestId("portfolio-useful-line")).toBeNull();
   });
 
   it("asks for more leagues only through the sentinel placed at the loader's window edge", () => {
@@ -536,14 +393,14 @@ describe("PortfolioContent", () => {
 
 describe("PortfolioContent surfaced fields", () => {
   it("shows the roster-value rank and the top asset, and hides both when the server sent none", () => {
-    const withData = league({ power_rank: 5, roster_value_rank: 3, roster_value_rank_tied: false, top_asset: { player_id: "p9", name: "Bijan Robinson", position: "RB", team: "ATL", tier: null, score: 9000 } });
+    const withData = league({ power_rank: 5, roster_value_rank: 3, roster_value_rank_tied: false, top_item: null, top_items: [], top_asset: { player_id: "p9", name: "Bijan Robinson", position: "RB", team: "ATL", tier: null, score: 9000 } });
     const { unmount } = render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [withData] }} />);
     expect(screen.getByTestId("portfolio-value-rank")).toHaveTextContent("Roster value #3");
-    expect(screen.getByTestId("portfolio-top-asset")).toHaveTextContent("Bijan Robinson");
+    expect(screen.getByTestId("portfolio-useful-line")).toHaveTextContent("Top asset: B. Robinson, RB");
     unmount();
-    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 5, roster_value_rank: null, top_asset: null })] }} />);
-    expect(screen.queryByTestId("portfolio-value-rank")).toBeNull();
-    expect(screen.queryByTestId("portfolio-top-asset")).toBeNull();
+    render(<PortfolioContent data={{ ...BASE_RESPONSE, leagues: [league({ power_rank: 5, roster_value_rank: null, top_item: null, top_items: [], top_asset: null })] }} />);
+    expect(screen.getByTestId("portfolio-value-rank")).not.toHaveTextContent("Roster value");
+    expect(screen.queryByTestId("portfolio-useful-line")).toBeNull();
   });
 });
 
@@ -579,7 +436,7 @@ describe("PortfolioContent league archive", () => {
     render(<PortfolioContent data={TWO} />);
     await archiveFirst();
     await waitFor(() => expect(api.archiveSavedLeague).toHaveBeenCalledWith("league-1"));
-    await waitFor(() => expect(screen.queryByText(/The Contenders in Dynasty Overlords/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId("portfolio-league-name")?.textContent).not.toBe("Dynasty Overlords"));
     expect(screen.getByRole("status")).toHaveTextContent("League archived");
     expect(screen.getByText("Archived (1)")).toBeInTheDocument();
   });
@@ -589,7 +446,7 @@ describe("PortfolioContent league archive", () => {
     await archiveFirst();
     fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
     await waitFor(() => expect(api.restoreSavedLeague).toHaveBeenCalledWith("league-1"));
-    expect(await screen.findByText(/The Contenders in Dynasty Overlords/)).toBeInTheDocument();
+    expect(await screen.findByText("Dynasty Overlords")).toBeInTheDocument();
     expect(screen.queryByText(/Archived \(/)).not.toBeInTheDocument();
   });
 
@@ -627,6 +484,6 @@ describe("PortfolioContent league archive", () => {
     render(<PortfolioContent data={TWO} />);
     await archiveFirst();
     expect(await screen.findByRole("alert")).toHaveTextContent("Archiving is not available yet");
-    expect(screen.getAllByText(/The Contenders in Dynasty Overlords/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Dynasty Overlords").length).toBeGreaterThan(0);
   });
 });

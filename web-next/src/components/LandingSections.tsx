@@ -9,6 +9,7 @@ import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
 import {
   LANDING_SCREEN_SLIDES,
+  LANDING_SIM_POINTS,
   LANDING_COMPARE,
   LANDING_PLATFORMS,
   LANDING_PLATFORM_LEGEND,
@@ -85,7 +86,7 @@ export function LandingBeats() {
         One place that knows your team.
       </h2>
       <LandingSimCarousel slides={LANDING_SCREEN_SLIDES} label="FantasyDesk screens" eagerFirst />
-      <p className="lv2-fine lv2-fine--center">These screens are drawn illustrations, not live data.</p>
+      <p className="lv2-fine lv2-fine--center">Screens from the sample league. Every team, player and number is made up.</p>
     </section>
   );
 }
@@ -136,7 +137,16 @@ export function LandingSim() {
         <p className="lv2-lede lv2-lede--sec">
           Draft a team, run your lineup, make trades and play every week to a final grade. A safe way to learn before you play for real.
         </p>
-        <LandingSimCarousel />
+        <ul className="ob-list lv2-trust" data-testid="landing-sim-points">
+          {LANDING_SIM_POINTS.map((t) => (
+            <li key={t.title} className="ob-row">
+              <span className="ob-row-text">
+                <h3 className="ob-row-title">{t.title}</h3>
+                <span className="ob-row-body">{t.body}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
         <p className="lv2-fine">Draft, every week, playoffs, final grade. Pro adds more seasons and dynasty.</p>
         <div className="lv2-cta-row">
           <ButtonLink href={SIM_QUICKSTART_PATH} variant="primary" fullWidth data-testid="practice-season-link">

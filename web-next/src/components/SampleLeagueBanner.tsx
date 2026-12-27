@@ -6,7 +6,6 @@ import { trackFeatureUse, trackSampleLeague } from "@/lib/analytics";
 
 import { AccentCard } from "@/components/AccentCard";
 import { ButtonLink } from "@/components/Button";
-import { ToneBadge } from "@/components/ToneBadge";
 import {
   SAMPLE_BANNER_TITLE,
   SAMPLE_CONNECT_BODY,
@@ -30,12 +29,12 @@ export function SampleLeagueBanner() {
     <aside
       role="note"
       data-testid="sample-banner"
-      className="glass-surface sticky top-2 z-30 flex flex-wrap items-center gap-2 px-3 py-1.5"
-      style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)" }}
+      className="sticky top-2 z-30 flex flex-wrap items-center gap-2 py-2"
+      style={{ background: "var(--color-bg)", borderBottom: "var(--border-width-default) solid var(--color-border)" }}
     >
       {/* Phone: the label sits over its one line so neither wraps mid-phrase beside the button; from 420px they share a row. */}
       <span className="flex min-w-0 flex-1 basis-40 flex-col items-start gap-0.5 text-xs min-[420px]:flex-row min-[420px]:items-center min-[420px]:gap-2" style={{ color: "var(--color-text-secondary)" }}>
-        <ToneBadge label={SAMPLE_BANNER_TITLE} color="var(--color-accent)" />
+        <strong className="text-body-sm" style={{ color: "var(--color-text-primary)" }}>{SAMPLE_BANNER_TITLE}</strong>
         <span className="[text-wrap:balance]">{SAMPLE_BANNER_LINE}</span>
       </span>
       <ButtonLink href={SAMPLE_CONNECT_ROUTE} size="sm" className="ml-auto shrink-0" onClick={() => trackSampleLeague("connect_cta")}>

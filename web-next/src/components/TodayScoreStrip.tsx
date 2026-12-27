@@ -16,7 +16,7 @@ export function TodayScoreStrip({ games }: { games: ReadonlyArray<DayGame> }) {
         {games.map((g) => (
           <li key={g.key} className="today-strip-game" data-state={g.state} data-testid="today-strip-game">
             {[g.away, g.home].map((side) => {
-              const logo = teamLogoUrl(side.code);
+              const logo = g.fictional ? null : teamLogoUrl(side.code);
               return (
                 <span key={side.code} className="today-strip-team">
                   {/* 20px remote crest: the optimizer adds nothing at this size. */}

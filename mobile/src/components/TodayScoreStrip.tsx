@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { teamLogoUrl } from '../lib/avatarFallback';
 import type { DayGame } from '../lib/todayDay';
-import { fontWeights, radii, spacing, type ThemeColors, FS } from '../theme';
+import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The day's NFL games as one horizontal strip (twin of web-next components/TodayScoreStrip.tsx): per game the two teams (logo,
@@ -22,10 +22,10 @@ export default function TodayScoreStrip({ games }: { games: ReadonlyArray<DayGam
         {games.map((g) => (
           <View key={g.key} style={styles.game} testID="today-strip-game">
             {[g.away, g.home].map((side) => {
-              const logo = teamLogoUrl(side.code);
+              const logo = g.fictional ? null : teamLogoUrl(side.code);
               return (
                 <View key={side.code} style={styles.team}>
-                  {logo ? <Image source={{ uri: logo }} style={styles.logo} accessible={false} /> : <View style={styles.logo} />}
+                  {logo ? <Image source={{ uri: logo }} style={styles.logo} accessible={false} /> : null}
                   <AppText style={styles.code}>{side.code}</AppText>
                   <AppText style={styles.score}>{side.score ?? ''}</AppText>
                 </View>
@@ -41,8 +41,8 @@ export default function TodayScoreStrip({ games }: { games: ReadonlyArray<DayGam
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    row: { gap: spacing.sm },
-    game: { minWidth: 136, gap: spacing.xs, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.md, backgroundColor: colors.surfaceSolid, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+    row: { gap: spacing.md },
+    game: { minWidth: 136, gap: spacing.xs, paddingVertical: spacing.sm, paddingRight: spacing.md, borderRightWidth: StyleSheet.hairlineWidth, borderRightColor: colors.border },
     team: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     logo: { width: 20, height: 20, resizeMode: 'contain' },
     code: { flex: 1, fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textPrimary },

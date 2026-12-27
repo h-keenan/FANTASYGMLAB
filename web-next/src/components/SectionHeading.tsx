@@ -38,14 +38,14 @@ export function SectionHeading({
   action?: ReactNode;
   /** Inline help (<InfoMark label=...>) placed directly after the title it explains, never at the far edge. */
   help?: ReactNode;
-  /** The accent-colored variant ("Also today") instead of the primary-colored title. */
+  /** The sentence-case list heading ("Also today", "More"): normal text colour, never the accent. */
   sentenceCase?: boolean;
 }) {
   const font = "var(--type-app-section-title)";
   const title = (
     <h2
       id={id}
-      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: 0 }}
+      style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-text-primary)" } : { font, letterSpacing: 0 }}
     >
       {children}
     </h2>
