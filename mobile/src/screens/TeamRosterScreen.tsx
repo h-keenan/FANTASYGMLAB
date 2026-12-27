@@ -427,17 +427,9 @@ function createStyles(colors: ThemeColors) {
   outlookRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.xs },
   outlookBadge: {
     alignSelf: 'flex-start',
-    backgroundColor: colors.accentMuted,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
   },
-  outlookBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent, letterSpacing: 0.4 },
+  outlookBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
   strategyPill: {
-    backgroundColor: colors.badgeBackground,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
   },
   strategyPillText: { fontSize: FS.caption, fontWeight: '700', color: colors.badgeText },
   metricsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },

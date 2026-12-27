@@ -474,23 +474,20 @@ function FreeAgentRow({ player }: { player: WaiverPlayer }) {
   );
 }
 
-/** Small tile used by Position Snapshot and the Stash / depth / FAAB rows. */
-function PlayerTile({ position, player, note }: { position: string; player: WaiverPlayer; note?: string }) {
+/** One plain row (avatar, "J. Surname", position and note, value on the right) for Position Snapshot and the Stash / depth / FAAB lists. */
+function PlayerTile({ position, player, note, last = false }: { position: string; player: WaiverPlayer; note?: string; last?: boolean }) {
   return (
-    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="min-w-[8.5rem]">
-      <div className="glass-surface flex flex-col items-center gap-1 p-3">
-        <PositionBadge position={position} />
+    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="block w-full">
+      <div className="flex items-center gap-3 py-2" style={{ minHeight: "var(--touch-target-min)", borderBottom: last ? "none" : "1px solid var(--color-border)" }}>
         <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} tier={player.tier} size={40} />
-        <OvrGauge rating={player.overall_rating} size="md" />
-        <PlayerName name={player.name || "Unknown"} className="text-label font-bold text-center" style={{ color: "var(--color-text-primary)" }} />
-        <div className="flex flex-col items-center gap-0.5">
-          <ValueStat value={formatWaiverScore(player.score)} align="center" />
-          {note ? (
-            <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
-              {note}
-            </span>
-          ) : null}
-        </div>
+        <span className="flex min-w-0 flex-1 flex-col text-left">
+          <PlayerName name={player.name || "Unknown"} short className="text-body font-semibold" style={{ color: "var(--color-text-primary)" }} />
+          <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {position}
+            {note ? ` \u00B7 ${note}` : ""}
+          </span>
+        </span>
+        <ValueStat value={formatWaiverScore(player.score)} />
       </div>
     </PlayerIdentityTrigger>
   );
@@ -501,10 +498,10 @@ function TileRow({ title, players, highlightPlayerId, help }: { title: string; p
   return (
     <section className="flex flex-col gap-2">
       <SectionHeading help={help}>{title}</SectionHeading>
-      <div className="flex gap-3 overflow-x-auto pb-1">
-        {players.map((player) => (
+      <div className="glass-surface flex flex-col px-3">
+        {players.map((player, i) => (
           <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
-            <PlayerTile position={player.position ?? ""} player={player} note={player.team ?? undefined} />
+            <PlayerTile position={player.position ?? ""} player={player} note={player.team ?? undefined} last={i === players.length - 1} />
           </HighlightTarget>
         ))}
       </div>
@@ -885,9 +882,9 @@ export function WaiversContent({
           {bestAvailable.length > 0 ? (
             <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
               <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
-              <div className="flex gap-3 overflow-x-auto pb-1">
-                {bestAvailable.map(({ position: pos, player, count }) => (
-                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
+              <div className="glass-surface flex flex-col px-3">
+                {bestAvailable.map(({ position: pos, player, count }, i) => (
+                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} last={i === bestAvailable.length - 1} />
                 ))}
               </div>
             </section>

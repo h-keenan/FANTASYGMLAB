@@ -5,11 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import AppText from './AppText';
 import { Icon } from './Icon';
 import type { IconName } from '../lib/iconNames';
-import { radii, spacing, FS } from '../theme';
+import { FS } from '../theme';
 
 /**
- * The one status badge: small uppercase rounded pill tinted 15% from one
- * semantic color. Mirrors web-next's ToneBadge. Position badges are the one
+ * The one status badge: plain bold text in one
+ * semantic color (Apple dark: no pill). Mirrors web-next's ToneBadge. Position badges are the one
  * exception and keep `PositionBadge`.
  */
 export default function ToneBadge({
@@ -44,7 +44,7 @@ export default function ToneBadge({
         styles.pill,
         size === 'xs' && styles.pillXs,
         shrink && styles.pillShrink,
-        { backgroundColor: solid ? color : withAlpha(color, 0.15) },
+        solid ? { backgroundColor: color, borderRadius: 6 } : null,
         style,
       ]}
     >
@@ -74,16 +74,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 2,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.sm - 2,
-    paddingVertical: 2,
     alignSelf: 'flex-start',
   },
   pillShrink: { flexShrink: 1, minWidth: 0 },
-  pillXs: { paddingHorizontal: spacing.xs + 2, paddingVertical: 1 },
+  pillXs: {},
   // Web: text-xs (12px) / 0.625rem xs, tracking --letter-spacing-badge (0.085em). 11/10 on phone
   // so a pill stays one size family with PositionBadge (11).
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.9 },
+  text: { fontSize: FS.caption, fontWeight: '700' },
   textShrink: { flexShrink: 1 },
-  textXs: { fontSize: FS.caption, letterSpacing: 0.85 },
+  textXs: { fontSize: FS.caption },
 });

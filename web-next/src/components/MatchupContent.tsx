@@ -296,12 +296,12 @@ function MatchupDeskAside({ matchup, leagueId, ageSeconds }: { matchup: MatchupR
       {left && !(matchup.game_state === "final") ? <PlayersLeftModule left={left} mineName="You" opponentName={model.opponent.name} /> : null}
       <WinOddsModule model={model} projected={projected} />
       {model.swing.length > 0 ? (
-        <section className="glass-surface flex flex-col p-4" data-testid="matchup-swing-module">
+        <section className="open-section flex flex-col" data-testid="matchup-swing-module">
           <SwingPlayers bare swing={model.swing} onOpenPlayer={(p) => p.playerId && openPlayer({ player_id: p.playerId, name: p.name, position: p.position, team: p.team, tier: p.tier })} />
         </section>
       ) : null}
       {liveSections && (liveSections.live || liveSections.plays.length > 0) ? (
-        <section className="glass-surface flex flex-col px-4 py-2" data-testid="matchup-plays-module">
+        <section className="open-section flex flex-col" data-testid="matchup-plays-module">
           <MatchupLiveSectionsView model={model} sections={liveSections} mineName={model.mine.name} opponentName={model.opponent.name} onlyPlays />
         </section>
       ) : null}
@@ -424,7 +424,7 @@ function EdgeChips({ edges }: { edges: MatchupPositionEdge[] }) {
           <li
             key={chip.position}
             className="inline-flex items-center gap-1.5 px-2 py-1"
-            style={{ border: "var(--border-width-default) solid var(--color-border)", borderRadius: "var(--radius-pill)" }}
+
           >
             <EdgeArrow edge={edge.edge} />
             <PositionBadge position={chip.position} />
@@ -727,10 +727,6 @@ function MoveCard({ move, slotLabel }: { move: MatchupSuggestedMove; slotLabel: 
       <div className="flex flex-col items-center gap-1 shrink-0">
         <div
           className="flex flex-col items-center px-2.5 py-1.5"
-          style={{
-            background: `color-mix(in srgb, ${gainColor} 12%, transparent)`,
-            border: `1px solid color-mix(in srgb, ${gainColor} 35%, transparent)`,
-          }}
         >
           <span className="text-base font-extrabold tabular-nums" style={{ color: gainColor }}>
             {move.gain != null ? formatSigned(move.gain) : "n/a"}

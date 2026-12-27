@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 
 import { useThemeMode } from '../context/ThemeModeContext';
-import { positionBadgeColors, positionBadgeLabel, radii, FS } from '../theme';
+import { positionBadgeColors, positionBadgeLabel, FS } from '../theme';
 
 /** The single shared position pill (owner decision 2026-10-22, option A).
  * Fully rounded, tinted by a fixed semantic color per position, tight
@@ -32,7 +32,7 @@ export default function PositionBadge({
       style={[
         styles.badge,
         size === 'md' && styles.badgeMd,
-        { backgroundColor: tint.fill, borderColor: tint.border },
+
       ]}
     >
       <AppText style={[styles.text, size === 'md' && styles.textMd, { color: tint.text }]} numberOfLines={1}>
@@ -45,15 +45,10 @@ export default function PositionBadge({
 const styles = StyleSheet.create({
   badge: {
     alignSelf: 'flex-start',
-    alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    height: 20,
-    minWidth: 32,
-    paddingHorizontal: 8,
+    minWidth: 30,
   },
-  badgeMd: { height: 24, minWidth: 38, paddingHorizontal: 10 },
-  text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.44 },
-  textMd: { fontSize: FS.bodySm, letterSpacing: 0.52 },
+  badgeMd: { minWidth: 36 },
+  text: { fontSize: FS.caption, fontWeight: '700' },
+  textMd: { fontSize: FS.bodySm },
 });

@@ -16,7 +16,7 @@ export const EXPAND_TONE_COLOR: Record<CompactTone, string> = {
   action: "var(--color-action)",
 };
 
-/** The tinted rounded icon tile: a soft disc of the tone behind a real registry glyph (no emoji). */
+/** The row's icon: a plain registry glyph in the tone colour, no tile behind it (Apple dark: no coloured icon tiles; no emoji). */
 export function IconTile({ icon, tone = "accent", size = 34, children }: { icon?: TabIconName; tone?: CompactTone; size?: number; /** A custom glyph (the sim set) in place of a registry icon. */ children?: ReactNode }) {
   const color = EXPAND_TONE_COLOR[tone];
   return (
@@ -24,21 +24,21 @@ export function IconTile({ icon, tone = "accent", size = 34, children }: { icon?
       aria-hidden="true"
       data-testid="expand-tile"
       className="inline-flex shrink-0 items-center justify-center"
-      style={{ width: size, height: size, borderRadius: 10, background: `color-mix(in srgb, ${color} 16%, transparent)`, color }}
+      style={{ width: size, height: size, color: tone === "accent" ? "var(--color-text-muted)" : color }}
     >
       {children ?? (icon ? <TabGlyph name={icon} size={Math.round(size * 0.52)} /> : null)}
     </span>
   );
 }
 
-/** The one value chip on the right of a row ("TE -13.7", "42%", "3/9"): the number that matters, in a soft pill. */
+/** The one value on the right of a row ("TE -13.7", "42%", "3/9"): the number that matters, plain text (no pill). */
 export function ValueChip({ children, tone }: { children: ReactNode; tone?: CompactTone }) {
   const color = tone ? EXPAND_TONE_COLOR[tone] : "var(--color-text-primary)";
   return (
     <span
       data-testid="expand-value"
-      className="shrink-0 whitespace-nowrap text-sm font-extrabold tabular-nums"
-      style={{ color, padding: "4px 10px", borderRadius: "var(--radius-pill, 999px)", background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)" }}
+      className="shrink-0 whitespace-nowrap text-body font-semibold tabular-nums"
+      style={{ color }}
     >
       {children}
     </span>
@@ -112,10 +112,10 @@ export function ExpandHeaderFace({
   );
 }
 
-/** The expanded content's panel: a subtly tinted surface under the row, never another card. */
-export function ExpandPanel({ tone = "accent", children }: { tone?: CompactTone; children: ReactNode }) {
+/** The expanded content's panel: plain content under the row, no tint and never another card. */
+export function ExpandPanel({ children }: { tone?: CompactTone; children: ReactNode }) {
   return (
-    <div data-testid="expand-panel" className="flex flex-col gap-3 px-3 py-3" style={{ borderRadius: 12, background: `color-mix(in srgb, ${EXPAND_TONE_COLOR[tone]} 5%, transparent)` }}>
+    <div data-testid="expand-panel" className="flex flex-col gap-3 py-3">
       {children}
     </div>
   );
