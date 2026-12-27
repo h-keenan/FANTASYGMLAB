@@ -69,7 +69,7 @@ export default function Button({
       {loading ? (
         <ActivityIndicator color={inkColor} />
       ) : (
-        <AppText numberOfLines={2} style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>
+        <AppText style={[styles.text, size === 'sm' && styles.textSm, { color: inkColor }]}>
           {label}
         </AppText>
       )}
