@@ -471,7 +471,8 @@ Deno.test("billing-plans: a price without a usable amount is left out, never rep
     [`GET https://api.stripe.com/v1/prices/${PRICE_PRO_ANNUAL}`]: () => j({ unit_amount: null, currency: "usd" }),
   });
   const body = await (await plans(plansReq(), { env: envOf(BASE_ENV), fetch: f.fn })).json();
-  assertEquals(body.plans.map((p: { interval: string }) => p.interval), ["monthly"]);
+  // One unreadable price fails the whole live read, so no plan is listed (never a default price).
+  assertEquals(body.plans, []);
 });
 
 Deno.test("billing-plans: signed-in account with no billing history is trial-eligible; with history is not", async () => {
