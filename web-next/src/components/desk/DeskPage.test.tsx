@@ -77,4 +77,17 @@ describe("DeskPage", () => {
     expect(screen.queryByRole("link", { name: "Edit" })).toBeNull();
     h.level = null;
   });
+  it("desktop: the wide column holds scores, needs attention and trade ideas; the narrow one players on now and waivers", () => {
+    h.level = null;
+    h.desk = desk({
+      glance: {
+        leagues: [{ ...live, trade: { headline: "Trade J. Cook for C. Lamb", partner_team_name: "X" }, waiver: { player_id: "w1", name: "Brock Bowers", position: "TE", team: "LV", reason: "r" } }],
+      } as never,
+    });
+    render(<DeskPage />);
+    const cols = document.querySelectorAll(".desk-cols > .desk-col");
+    expect(cols).toHaveLength(2);
+    for (const id of ["league_scores", "needs_attention", "trade_ideas"]) expect(cols[0].querySelector(`[data-testid="desk-section-${id}"]`)).not.toBeNull();
+    for (const id of ["players_on_now", "waiver_targets"]) expect(cols[1].querySelector(`[data-testid="desk-section-${id}"]`)).not.toBeNull();
+  });
 });
