@@ -41,6 +41,7 @@ const PAIRS: Array<[string, string]> = [
   ['accentStrong', 'color-accent-strong'],
   ['onAccent', 'color-on-accent'],
   ['danger', 'color-danger'],
+  ['dangerStrong', 'color-danger-strong'],
   ['success', 'color-success'],
   ['warning', 'color-warning'],
   ['premiumFill', 'color-premium-fill'],

@@ -23,15 +23,13 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
 import Button from '../components/Button';
-import GlassPanel from '../components/GlassPanel';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import PhotoRow from '../components/PhotoRow';
-import OnboardingAurora from '../components/OnboardingAurora';
+import ScoreboardHero from '../components/ScoreboardHero';
 import { ConnectModePanel, ConnectModeTabs } from '../components/ConnectModeTabs';
 import type { ConnectMode } from '../lib/connectFlow';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
-import TabIcon from '../components/TabIcon';
 import { teamLogoUrl } from '../lib/avatarFallback';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { readFavoriteTeam, writeFavoriteTeam } from '../lib/favoriteTeam';
@@ -45,7 +43,6 @@ import {
   HOW_POINTS,
   NO_LEAGUE_PRACTICE_LABEL,
   PLAY_LABEL,
-  SIM_LABEL,
   LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
@@ -57,9 +54,9 @@ import {
   PRACTICE_POINTS,
   ROLES,
   SKIP_LABEL,
+  WELCOME_CTA,
   SPORT_CHOICES,
   SPORT_SOON_LABEL,
-  WELCOME_POINTS,
   bucketForPath,
   continueWithTeamLabel,
   featureAnchor,
@@ -70,7 +67,6 @@ import {
   stepIndexFor,
   stepsForPath,
   type FeatureKey,
-  type LevelChoiceIcon,
   type OnboardingPath,
   type LandingVisualKey,
   type OnboardingStepKey,
@@ -118,7 +114,6 @@ const FEATURES = [
 ] as const;
 
 type StepKey = OnboardingStepKey | FeatureKey;
-const CHOICE_ICONS: Record<LevelChoiceIcon, React.ComponentProps<typeof Ionicons>['name']> = { sprout: 'leaf-outline', people: 'people-outline' };
 // fantasygmlab://try/start-sit opens the no-account Sample league (lib/tryDeepLink.ts).
 const SAMPLE_APP_URL = 'fantasygmlab://try/start-sit';
 
@@ -322,16 +317,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const chosenTeam = findTeam(team);
   const chosenLogo = chosenTeam && !failedLogos.includes(chosenTeam.code) ? teamLogoUrl(chosenTeam.code) : null;
 
-  const pointRow = (mark: string, title: string, body: string) => (
-    <GlassPanel key={title} style={styles.pointRow}>
-      <View style={styles.tag}>
-        <AppText style={styles.tagText}>{mark}</AppText>
-      </View>
+  // A plain list row (no card per item): optional lead tag, title, one line of body, hairline separator.
+  const listRow = (key: string, title: string, body: string, opts: { lead?: string; end?: React.ReactNode; last?: boolean } = {}) => (
+    <View key={key} style={[styles.listRow, opts.last ? null : styles.listRowRule]}>
+      {opts.lead ? <AppText style={styles.listLead}>{opts.lead}</AppText> : null}
       <View style={styles.pointText}>
         <AppText style={styles.rowTitle}>{title}</AppText>
         {body ? <AppText style={styles.rowBody}>{body}</AppText> : null}
       </View>
-    </GlassPanel>
+      {opts.end}
+    </View>
   );
 
   const renderStep = (key: StepKey) => {
@@ -369,17 +364,22 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     switch (k) {
       case 'welcome':
         return (
-          <>
-            {header}
-            <View style={styles.cards}>{WELCOME_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
-          </>
+          <View style={styles.welcome}>
+            <ScoreboardHero />
+            <View style={styles.welcomeCopy}>
+              <AppText style={styles.headline} accessibilityRole="header">
+                {card.title}
+              </AppText>
+              <AppText style={styles.body}>{card.body}</AppText>
+            </View>
+          </View>
         );
       case 'sports':
         return (
           <>
             {header}
-            <View style={styles.cards}>
-              {SPORT_CHOICES.map((sport) => (
+            <View style={styles.list}>
+              {SPORT_CHOICES.map((sport, i) => (
                 <View
                   key={sport.key}
                   accessible
@@ -387,21 +387,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   accessibilityState={sport.live ? { checked: true } : { disabled: true }}
                   accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
                 >
-                <GlassPanel style={[styles.pickCard, sport.live ? styles.pickCardSelected : styles.sportSoon]}>
-                  <View style={styles.pickRow}>
-                    <View style={styles.pointText}>
-                      <AppText style={styles.rowTitle}>{sport.title}</AppText>
-                      {sport.body ? <AppText style={styles.rowBody}>{sport.body}</AppText> : null}
-                    </View>
-                    {sport.live ? (
-                      <View style={styles.sportCheck}>
-                        <Icon name="check" size="sm" color={colors.onAccent} />
-                      </View>
-                    ) : (
-                      <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>
-                    )}
-                  </View>
-                </GlassPanel>
+                  {listRow(sport.key, sport.title, sport.body, {
+                    last: i === SPORT_CHOICES.length - 1,
+                    end: sport.live ? <Icon name="check" size="sm" color={colors.accent} /> : <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>,
+                  })}
                 </View>
               ))}
             </View>
@@ -420,8 +409,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.cards} accessibilityRole="radiogroup">
-              {LEVEL_CHOICES.map((choice) => {
+            <View style={styles.list} accessibilityRole="radiogroup">
+              {LEVEL_CHOICES.map((choice, i) => {
                 const selected = path === choice.path;
                 return (
                   <PressableScale
@@ -431,22 +420,10 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                     accessibilityState={{ selected, checked: selected }}
                     accessibilityLabel={choice.title}
                   >
-                    <GlassPanel style={selected ? [styles.pickCard, styles.pickCardSelected] : styles.pickCard}>
-                      <View style={styles.pickRow}>
-                        <View style={styles.pickIcon}>
-                          <Ionicons name={CHOICE_ICONS[choice.icon]} size={22} color={colors.accent} />
-                        </View>
-                        <View style={styles.pointText}>
-                          <AppText style={styles.rowTitle}>{choice.title}</AppText>
-                          <AppText style={styles.rowBody}>{choice.body}</AppText>
-                        </View>
-                        <Ionicons
-                          name={selected ? 'radio-button-on' : 'radio-button-off'}
-                          size={22}
-                          color={selected ? colors.accent : colors.textTertiary}
-                        />
-                      </View>
-                    </GlassPanel>
+                    {listRow(choice.path, choice.title, choice.body, {
+                      last: i === LEVEL_CHOICES.length - 1,
+                      end: <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.accent : colors.textTertiary} />,
+                    })}
                   </PressableScale>
                 );
               })}
@@ -484,11 +461,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                       </View>
                     )}
                     <AppText style={styles.teamCode}>{t.code}</AppText>
-                    {selected ? (
-                      <View style={styles.teamCheck}>
-                        <Icon name="check" size="sm" color={colors.onAccent} />
-                      </View>
-                    ) : null}
                   </PressableScale>
                 );
               })}
@@ -517,26 +489,14 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.cards}>{ROLES.map((r) => pointRow(r.tag, r.title, r.body))}</View>
+            <View style={styles.list}>{ROLES.map((r, i) => listRow(r.tag, r.title, r.body, { lead: r.tag, last: i === ROLES.length - 1 }))}</View>
           </>
         );
       case 'how':
         return (
           <>
             {header}
-            <GlassPanel style={styles.groupCard}>
-              {HOW_POINTS.map((p, i) => (
-                <View key={p.title} style={styles.groupRow}>
-                  <View style={styles.tag}>
-                    <AppText style={styles.tagText}>{String(i + 1)}</AppText>
-                  </View>
-                  <View style={styles.pointText}>
-                    <AppText style={styles.rowTitle}>{p.title}</AppText>
-                    <AppText style={styles.rowBody}>{p.body}</AppText>
-                  </View>
-                </View>
-              ))}
-            </GlassPanel>
+            <View style={styles.list}>{HOW_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === HOW_POINTS.length - 1 }))}</View>
             <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
           </>
         );
@@ -544,25 +504,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <GlassPanel style={[styles.groupCard, styles.gameCard]}>
-              <View style={styles.gameHead}>
-                <View style={styles.pickIcon}>
-                  <TabIcon name="fantasySim" color={colors.accent} size={24} />
-                </View>
-                <AppText style={styles.gameLabel}>{SIM_LABEL}</AppText>
-              </View>
-              {PRACTICE_POINTS.map((p, i) => (
-                <View key={p.title} style={styles.groupRow}>
-                  <View style={styles.tag}>
-                    <AppText style={styles.tagText}>{String(i + 1)}</AppText>
-                  </View>
-                  <View style={styles.pointText}>
-                    <AppText style={styles.rowTitle}>{p.title}</AppText>
-                    <AppText style={styles.rowBody}>{p.body}</AppText>
-                  </View>
-                </View>
-              ))}
-            </GlassPanel>
+            <View style={styles.list}>{PRACTICE_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === PRACTICE_POINTS.length - 1 }))}</View>
             <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
           </>
         );
@@ -597,20 +539,24 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     ? isLast
       ? 'Done'
       : NEXT_LABEL
-    : currentKey === 'team'
+    : currentKey === 'welcome'
+      ? WELCOME_CTA
+      : currentKey === 'team'
       ? continueWithTeamLabel(team)
       : currentKey === 'level'
         ? 'Continue'
         : isLast
           ? FINISH_LABEL
           : NEXT_LABEL;
+  const onWelcome = !isReplay && currentKey === 'welcome';
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
   // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
   const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans');
 
   return (
     <View style={styles.root}>
-      <OnboardingAurora cyan={colors.accent} violet={colors.violet} />
+      {onWelcome ? null : (
+        <>
       <View style={[styles.topRow, { paddingTop: insets.top + spacing.sm }]}>
         <AppText style={styles.anchor} accessibilityRole="header">
           {isReplay ? featureAnchor(FEATURES[Math.min(index, FEATURES.length - 1)].title, index, stepKeys.length) : stepAnchor(index, path ? stepKeys.length : null)}
@@ -631,6 +577,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         ))}
       </View>
 
+        </>
+      )}
+
       <ScrollView
         ref={scrollRef}
         horizontal
@@ -643,7 +592,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <ScrollView
             key={key}
             style={{ width }}
-            contentContainerStyle={styles.slide}
+            contentContainerStyle={!isReplay && key === 'welcome' ? styles.slideWelcome : styles.slide}
             showsVerticalScrollIndicator={false}
           >
             <SlideIn active={stepKeys[index] === key} direction={direction}>
@@ -655,7 +604,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
 
       <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
         <View style={styles.controlsRow}>
-          {index > 0 ? (
+          {index > 0 && !onWelcome ? (
             <PressableScale
               style={styles.backButton}
               onPress={() => goTo(index - 1)}
@@ -713,6 +662,13 @@ function createStyles(colors: ThemeColors) {
       paddingTop: spacing.xl,
       paddingBottom: spacing.lg,
     },
+    slideWelcome: { flexGrow: 1, alignItems: 'stretch' },
+    welcome: { flex: 1, alignSelf: 'stretch' },
+    welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
+    list: { alignSelf: 'stretch', marginTop: spacing.lg, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
+    listRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
+    listRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    listLead: { minWidth: 36, fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     mark: { marginBottom: spacing.xl },
     headline: {
       fontSize: FS.display,
@@ -767,7 +723,7 @@ function createStyles(colors: ThemeColors) {
     tagText: { fontWeight: '700', color: colors.accent },
     sportSoon: { opacity: 0.6 },
     sportCheck: { width: 28, height: 28, borderRadius: radii.sm, backgroundColor: colors.accentStrong, alignItems: 'center', justifyContent: 'center' },
-    soonTag: { fontSize: FS.bodySm, color: colors.textSecondary, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
+    soonTag: { fontSize: FS.bodySm, color: colors.textSecondary },
     teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
     teamTile: {
       minHeight: 64,
@@ -781,29 +737,15 @@ function createStyles(colors: ThemeColors) {
     },
     teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    teamConfirm: {
-      alignSelf: 'stretch',
-      marginTop: spacing.sm,
-      paddingHorizontal: spacing.md,
-      borderRadius: radii.lg,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.glassBorder,
-      backgroundColor: colors.sheetBacking,
-    },
+    teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface },
     teamLogo: { width: 34, height: 34 },
     teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
     teamFallbackText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },
     teamCode: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary },
     footer: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
     controlsRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    backButton: {
-      paddingVertical: spacing.md,
-      paddingHorizontal: spacing.lg,
-      borderRadius: radii.md,
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
-      borderColor: colors.border,
-    },
-    backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
+    backButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.md },
+    backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.accent },
     primaryButton: { flex: 1 },
   });
 }

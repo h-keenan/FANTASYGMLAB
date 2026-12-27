@@ -56,6 +56,9 @@ for (const mode of ["dark", "light"] as const) {
     it("ink on a filled accent button clears 4.5:1", () => {
       expect(contrast(token(block, "color-on-accent"), token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
     });
+    it("white label on the red Delete button clears 4.5:1 (the light red is for text only)", () => {
+      expect(contrast(token(block, "color-on-accent"), token(block, "color-danger-strong"))).toBeGreaterThanOrEqual(4.5);
+    });
     it("the page is plain: black in dark, grouped light grey in light", () => {
       expect(token(block, "color-bg")).toBe(mode === "dark" ? "#000000" : "#f2f2f7");
     });

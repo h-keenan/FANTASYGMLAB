@@ -12,7 +12,7 @@ vi.mock("@/components/ConnectModeTabs", () => ({ ConnectModeTabs: ({ children }:
 import { OnboardingCards } from "./OnboardingCards";
 import { resetOnboardingAnalytics } from "@/lib/onboardingAnalytics";
 
-const cont = () => fireEvent.click(screen.getByRole("button", { name: /^(continue|next)$/i }));
+const cont = () => fireEvent.click(screen.getByRole("button", { name: /^(get started|continue|next)$/i }));
 const calls = () => trackUse.mock.calls.map(([feature, action, opts]) => ({ feature, action, ...opts.props }));
 
 describe("onboarding funnel analytics", () => {

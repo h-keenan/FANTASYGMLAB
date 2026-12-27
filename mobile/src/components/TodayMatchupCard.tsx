@@ -18,7 +18,7 @@ import { fontWeights, spacing, type ThemeColors, FS } from '../theme';
 import Icon from './Icon';
 
 /**
- * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
+ * Today's matchup hero (approved bento mockup): "Week 12 · Live", both teams (avatar, name, record) around the two big scores, a
  * "13% to win" chip, a thin win bar and the one best-move line. Sizes to its content (no minimum height, so no dead block under the win bar); the loading skeleton holds `BENTO_HERO_PHONE_HEIGHT`.
  * Tapping the score opens the detail (the swing players, with avatars) and a link to the Matchup screen; it is the ONE place
  * Today states the score and the win chance. No red: trailing / long shots are amber. Web twin: components/TodayMatchupCard.tsx.
@@ -46,7 +46,7 @@ export default function TodayMatchupCard({
   const swing = matchup?.my_team && matchup.opponent ? matchupSwingPlayers(swingInputsFromMatchup(matchup.my_team, matchup.opponent).inputs, matchup.opponent.team_name) : [];
   const tone = { success: colors.success, accent: colors.accent, warning: colors.warning, muted: colors.textTertiary }[ring.tone];
   const chipColor = ring.chip ? (ring.chip.tone === 'warning' ? colors.warning : colors.success) : colors.textTertiary;
-  const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(' · ');
+  const kicker = [ring.week, line.stateLabel ?? null].filter(Boolean).join(' · ');
   const team = (name: string, shown: string, avatar: string | null, record: string | null, side: MatchupResponse['my_team'] | MatchupResponse['opponent'] | undefined, you: boolean) => (
     <View style={styles.team} testID={you ? 'today-matchup-me' : 'today-matchup-opponent'}>
       {/* A team name wraps (never an ellipsis); "You" stands in for your own name. */}

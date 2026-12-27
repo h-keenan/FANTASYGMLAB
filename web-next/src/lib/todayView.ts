@@ -23,15 +23,15 @@ export interface TodayMatchupRing {
   /** No starter's NFL game has kicked off yet: no score is drawn (the real one is 0.0 vs 0.0). */
   beforeKickoff: boolean;
   tone: Exclude<Tone, "danger">;
-  /** "WK 12" / "THIS WEEK" (the hero's kicker; the live / final state is added by the card). */
+  /** "Week 12" / "This week" (the hero's kicker; the live / final state is added by the card). */
   week: string;
-  /** "WK 10 · VS SHIESTY" (with " · LIVE" / " · FINAL" when games are on). */
+  /** "Week 10 · vs Shiesty" (with " · Live" / " · Final" when games are on). */
   kicker: string;
   /** "109.7 vs 136.9": real points once games started, else the projections. Null when neither exists. */
   scoreLine: string | null;
   /** "projected" / "live" / "final". */
   scoreCaption: string | null;
-  /** "trailing 27.2" / "leading 5.0"; null when level or unknown. */
+  /** "Trailing by 27.2" / "Leading by 5.0"; null when level or unknown. */
   chip: { label: string; tone: "success" | "warning" } | null;
   /** The two scores on their own ("-0.5", "44.8") for the hero's big figures; null with `scoreLine`. */
   mine: string | null;
@@ -49,8 +49,8 @@ function noRed(tone: "success" | "accent" | "warning" | "danger"): "success" | "
 }
 
 export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
-  const week = m.week != null ? `WK ${m.week}` : "THIS WEEK";
-  const state = m.stateLabel ? ` · ${m.stateLabel.toUpperCase()}` : "";
+  const week = m.week != null ? `Week ${m.week}` : "This week";
+  const state = m.stateLabel ? ` · ${m.stateLabel}` : "";
   // Before any kickoff the real score is 0.0 vs 0.0 and a projection is not a score: draw no score at all.
   const beforeKickoff = m.beforeKickoff === true;
   const mine = beforeKickoff ? null : m.live ? m.live.mine : m.myProjected;
@@ -63,7 +63,7 @@ export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
     beforeKickoff,
     week,
     tone: pct == null ? "muted" : noRed(bandSimTone(percentBand(pct))),
-    kicker: `${week} · VS ${m.opponentName.toUpperCase()}${state}`,
+    kicker: `${week} · vs ${m.opponentName}${state}`,
     mine: known ? (mine as number).toFixed(1) : null,
     theirs: known ? (theirs as number).toFixed(1) : null,
     myRecord: m.myRecord,
@@ -71,7 +71,7 @@ export function todayMatchupRing(m: TeamStatusMatchup): TodayMatchupRing {
     winLabel: pct != null ? `${pct}% to win` : null,
     scoreLine: known ? `${(mine as number).toFixed(1)} vs ${(theirs as number).toFixed(1)}` : null,
     scoreCaption: known ? (m.stateLabel === "Final" ? "final" : m.live ? "live" : "projected") : null,
-    chip: known && Math.abs(diff) >= 0.1 ? { label: `${diff < 0 ? "trailing" : "leading"} ${Math.abs(diff).toFixed(1)}`, tone: diff < 0 ? "warning" : "success" } : null,
+    chip: known && Math.abs(diff) >= 0.1 ? { label: `${diff < 0 ? "Trailing" : "Leading"} by ${Math.abs(diff).toFixed(1)}`, tone: diff < 0 ? "warning" : "success" } : null,
   };
 }
 

@@ -1685,3 +1685,33 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 /* Toast tones (Toast.tsx). */
 .ui-toast[data-tone="error"] { border-color: var(--color-danger); }
 .ui-toast[data-tone="success"] { border-color: var(--color-success); }
+
+/* First-screen visual (ui/ScoreboardHero.tsx): colour blocks with a black scoreboard in front. Text sits only on the panel. */
+.scoreboard-hero { position: relative; flex: 1 1 auto; min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; background: #000; }
+.scoreboard-blocks { position: absolute; inset: 0; display: flex; }
+.scoreboard-blocks span { flex: 1 1 0; }
+.scoreboard-panel { position: relative; align-self: center; width: calc(100% - 2 * var(--space-lg)); max-width: 36rem; box-sizing: border-box; display: flex; gap: var(--space-xs); margin: var(--space-lg) auto; padding: var(--space-md); background: #000; border-radius: var(--radius-lg); color: #fff; }
+.scoreboard-game { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+.scoreboard-game + .scoreboard-game { padding-left: var(--space-md); border-left: var(--border-width-default) solid #38383a; }
+.scoreboard-team { display: flex; align-items: baseline; gap: var(--space-xs); min-width: 0; }
+.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-title); }
+.scoreboard-name { flex: 1 1 auto; min-width: 0; color: #aeaeb2; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.scoreboard-status { color: #aeaeb2; font-size: var(--text-caption); }
+.scoreboard-status[data-live="true"] { color: #30d158; font-weight: var(--font-weight-semibold); }
+@media (max-width: 380px) { .scoreboard-panel { flex-direction: column; } .scoreboard-game + .scoreboard-game { padding-left: 0; border-left: 0; } }
+
+/* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */
+.ob-list { margin: var(--space-lg) 0 0; padding: 0; list-style: none; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.ob-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 3.5rem; padding: var(--space-md) var(--space-lg); background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); color: var(--color-text-primary); font: inherit; text-align: left; }
+.ob-list + a, .ob-list + button { margin-top: var(--space-md); }
+.ob-row:last-child { border-bottom-color: transparent; }
+button.ob-row { cursor: pointer; }
+.ob-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ob-row-title { font-size: var(--text-body-lg); font-weight: var(--font-weight-semibold); line-height: 1.25; overflow-wrap: anywhere; }
+.ob-row-body { font-size: var(--text-body); color: var(--color-text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+.ob-row-lead { flex: 0 0 auto; min-width: 2.25rem; font-size: var(--text-body); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); }
+.ob-row-end { flex: 0 0 auto; color: var(--color-text-secondary); font-size: var(--text-body); }
+.ob-radio { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 2px solid var(--color-text-muted); box-sizing: border-box; }
+.ob-radio[data-on="true"] { border: 0.4rem solid var(--color-accent-strong); }
+.ob-check { flex: 0 0 auto; color: var(--color-accent); }

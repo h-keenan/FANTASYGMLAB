@@ -18,6 +18,7 @@ import { SkeletonText } from '../components/Skeleton';
 import BrandMark from '../components/BrandMark';
 import ContentSections, { type ContentSection } from '../components/ContentSections';
 import GridBackground from '../components/GridBackground';
+import ScoreboardHero from '../components/ScoreboardHero';
 import legalContent from '../data/legalContent.json';
 import { useAuth } from '../context/AuthContext';
 import { hasPassedAgeGate } from '../lib/ageGate';
@@ -25,6 +26,7 @@ import { isAppleAuthAvailable, signInWithApple } from '../lib/appleAuth';
 import { trackUse } from '../lib/analytics';
 import { SESSION_ENDED_NOTICE } from '../lib/sessionEnded';
 import { AUTH_PROMISE_LINE, SAMPLE_TRY_LABEL } from '../lib/sampleLeague';
+import { HAVE_ACCOUNT_LABEL, ONBOARDING_CARDS, WELCOME_CTA } from '../lib/onboardingFlow';
 import { useGoogleSignIn } from '../lib/useGoogleSignIn';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
@@ -33,7 +35,7 @@ import Input from '../components/Input';
 
 const LEGAL_PAGES = (legalContent as { pages: Record<string, { title: string; sections: ContentSection[] }> }).pages;
 
-function TextLink({ label, onPress, block = false }: { label: string; onPress: () => void; block?: boolean }) {
+function TextLink({ label, onPress, block = false, accent = false }: { label: string; onPress: () => void; block?: boolean; accent?: boolean }) {
   const { colors } = useThemeMode();
   // `block`: a line that sits above a field (the back-arrow email). It reserves its own height and gap, so it can
   // never overlap the field below, and a long email truncates instead of wrapping.
@@ -47,7 +49,7 @@ function TextLink({ label, onPress, block = false }: { label: string; onPress: (
       <AppText
         numberOfLines={block ? 1 : undefined}
         ellipsizeMode="middle"
-        style={{ textAlign: 'center', marginTop: block ? 0 : spacing.md, color: colors.textSecondary, fontSize: FS.bodySm }}
+        style={{ textAlign: 'center', marginTop: block ? 0 : spacing.md, color: accent ? colors.accent : colors.textSecondary, fontSize: accent ? FS.bodyLg : FS.bodySm }}
       >
         {label}
       </AppText>
@@ -65,6 +67,8 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
   const [step, setStep] = useState<'email' | 'password'>('email');
+  // First screen: a large visual, one headline, one line, "Get started" and a plain account link. Nothing at the top.
+  const [welcome, setWelcome] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [resetMode, setResetMode] = useState(false);
   const [resetSubmitting, setResetSubmitting] = useState(false);
@@ -154,6 +158,38 @@ export default function LoginScreen() {
     return <AgeGate onPassed={() => setAgeVerified(true)} />;
   }
 
+  if (welcome) {
+    const card = ONBOARDING_CARDS.welcome;
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]} testID="login-welcome">
+        <ScoreboardHero />
+        <View style={[styles.welcomeCopy]}>
+          <AppText style={styles.welcomeTitle} accessibilityRole="header">
+            {card.title}
+          </AppText>
+          <AppText style={styles.welcomeBody}>{card.body}</AppText>
+        </View>
+        <View style={[styles.welcomeFooter, { paddingBottom: insets.bottom + spacing.lg }]}>
+          <Button
+            label={WELCOME_CTA}
+            onPress={() => {
+              setMode('signUp');
+              setWelcome(false);
+            }}
+          />
+          <TextLink
+            label={HAVE_ACCOUNT_LABEL}
+            accent
+            onPress={() => {
+              setMode('signIn');
+              setWelcome(false);
+            }}
+          />
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
       <GridBackground />
@@ -178,9 +214,10 @@ export default function LoginScreen() {
 
         {resetMode ? (
           <>
+            <AppText style={styles.fieldLabel}>Email</AppText>
             <Input
               style={styles.input}
-              placeholder="Email"
+              accessibilityLabel="Email"
               autoCapitalize="none"
               keyboardType="email-address"
               textContentType="username"
@@ -229,9 +266,10 @@ export default function LoginScreen() {
                 <View style={styles.dividerLine} />
               </View>
             ) : null}
+            <AppText style={styles.fieldLabel}>Email</AppText>
             <Input
               style={styles.input}
-              placeholder="Email"
+              accessibilityLabel="Email"
               autoCapitalize="none"
               keyboardType="email-address"
               // Without these, iOS/Android can't tell this is the username half
@@ -252,9 +290,10 @@ export default function LoginScreen() {
         ) : (
           <>
             <TextLink block label={`\u2190 ${email}`} onPress={() => { setStep('email'); setError(null); setNotice(null); }} />
+            <AppText style={styles.fieldLabel}>Password</AppText>
             <Input
               style={styles.input}
-              placeholder="Password"
+              accessibilityLabel="Password"
               secureTextEntry
               textContentType={mode === 'signUp' ? 'newPassword' : 'password'}
               autoComplete={mode === 'signUp' ? 'new-password' : 'password'}
@@ -345,6 +384,11 @@ function createStyles(colors: ThemeColors) {
   dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   dividerText: { color: colors.textTertiary, fontSize: FS.label, marginHorizontal: spacing.sm },
   input: { marginBottom: spacing.md },
+  fieldLabel: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary, marginBottom: spacing.xs },
+  welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, gap: spacing.sm },
+  welcomeTitle: { fontSize: FS.display, lineHeight: 40, fontWeight: '800', letterSpacing: -0.5, color: colors.textPrimary },
+  welcomeBody: { fontSize: FS.bodyLg, lineHeight: 24, color: colors.textSecondary },
+  welcomeFooter: { paddingHorizontal: spacing.xl, paddingTop: spacing.lg },
   button: { marginTop: spacing.xs },
   legalRow: {
     flexDirection: 'row',

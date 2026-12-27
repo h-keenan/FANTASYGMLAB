@@ -72,6 +72,7 @@
   --color-action: #ffd60a;
   --color-warning: #ff9f0a;
   --color-danger: #ff6961;
+  --color-danger-strong: #d70015;
   --color-diagnostic: var(--color-accent);
   --color-muted: rgba(235, 235, 245, 0.45);
   /* information/experimental/premium are the same brand hue as
@@ -346,6 +347,7 @@
     --color-action: #7a5200;
     --color-warning: #8f4a00;
     --color-danger: #d70015;
+    --color-danger-strong: #d70015;
     --color-diagnostic: var(--color-accent);
     --color-muted: rgba(60, 60, 67, 0.55);
     --color-information: var(--color-accent);
@@ -464,6 +466,7 @@
   --color-action: #7a5200;
   --color-warning: #8f4a00;
   --color-danger: #d70015;
+  --color-danger-strong: #d70015;
   --color-diagnostic: var(--color-accent);
   --color-muted: rgba(60, 60, 67, 0.55);
   --color-information: var(--color-accent);
@@ -2370,16 +2373,6 @@ a {
     max-width: 34rem;
   }
 }
-.onboarding-glass {
-  background: var(--color-surface-primary);
-  backdrop-filter: var(--frost);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
-}
-/* Inside the tour the panel sits on the shared sheet backing, so text never depends on what the aurora is doing behind it. */
-.onboarding-shell .onboarding-glass {
-  background: var(--sheet-glass-bg);
-}
 /* "Start your first league" guide: a soft accent glow behind the hero, large step badges, platform tiles. */
 .guide-hero {
   border-radius: var(--radius-panel);
@@ -2440,6 +2433,12 @@ a {
   font-weight: 800;
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+.onboarding-glass {
+  background: var(--color-surface-primary);
+  backdrop-filter: var(--frost);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-panel);
 }
 .onboarding-topbar {
   display: flex;
@@ -2525,14 +2524,21 @@ a {
     animation: none;
   }
 }
+/* First screen: the visual fills the top, the copy and the one button sit below, nothing above the visual. */
+.onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
+.onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
+.onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
+.onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
+.onboarding-link { min-height: 2.75rem; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-body-lg); cursor: pointer; }
 .onboarding-back {
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-control);
   background: none;
-  color: var(--color-text-secondary);
-  border: 1px solid var(--color-border);
+  color: var(--color-accent);
+  border: 0;
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-button);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 /* Segmented progress bar: one segment per step, the current and earlier ones filled. */
@@ -2622,35 +2628,6 @@ a {
   font-weight: 700;
   line-height: 1.25;
 }
-.onboarding-how,
-.onboarding-game {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: var(--space-md);
-}
-.onboarding-how-row {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-sm);
-}
-.onboarding-game {
-  border-color: var(--color-accent-strong);
-}
-.onboarding-game-head {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-}
-.onboarding-game-label {
-  font-size: var(--text-title);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-}
-.onboarding-game + a,
-.onboarding-how + a {
-  margin-top: var(--space-sm);
-}
 .onboarding-no-league {
   margin-top: var(--space-md);
 }
@@ -2682,40 +2659,6 @@ a {
   font-size: var(--font-size-caption);
   font-weight: 600;
   cursor: pointer;
-}
-.onboarding-pick.onboarding-pick--big {
-  min-height: 5rem;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-md);
-}
-.onboarding-pick-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.onboarding-pick-icon {
-  flex: 0 0 auto;
-  width: 2.75rem;
-  height: 2.75rem;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-}
-.onboarding-radio {
-  flex: 0 0 auto;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 999px;
-  border: 2px solid var(--color-text-muted);
-}
-.onboarding-pick--selected .onboarding-radio {
-  border-color: var(--color-accent);
-  background: radial-gradient(var(--color-accent) 45%, transparent 50%);
 }
 .onboarding-team-grid {
   display: grid;
@@ -2760,24 +2703,8 @@ a {
   position: relative;
 }
 .onboarding-team--selected {
-  border-color: var(--color-accent-strong);
+  border: 2px solid var(--color-accent-strong);
   background: var(--color-accent-soft);
-}
-.onboarding-team-check {
-  position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 1.1rem;
-  height: 1.1rem;
-  display: grid;
-  place-items: center;
-  border-radius: 999px;
-  background: var(--color-accent-strong);
-  color: var(--color-on-accent);
-}
-.onboarding-team-confirm {
-  margin-top: var(--space-sm);
-  padding: 0 var(--space-md);
 }
 /* Live example cards on replay slides (components/OnboardingFeatureCard.tsx). */
 .onboarding-sample {
@@ -2794,24 +2721,6 @@ a {
   margin: 0;
   font-size: var(--text-caption);
   color: var(--color-text-muted);
-}
-.onboarding-point {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: var(--space-sm) var(--space-md);
-  min-height: 4rem;
-}
-.onboarding-tag {
-  flex: 0 0 auto;
-  width: 2.5rem;
-  height: 2.5rem;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-weight: 700;
 }
 .onboarding-feature {
   gap: var(--space-sm);
@@ -2870,21 +2779,6 @@ a {
   padding: var(--space-md);
   margin-bottom: var(--space-md);
   flex: 1;
-}
-.onboarding-pick {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--space-md);
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  font: inherit;
-  transition: border-color 0.15s, background 0.15s;
-}
-.onboarding-pick--selected {
-  border-color: var(--color-accent-strong) !important;
-  background: var(--color-accent-soft) !important;
 }
 
 /* "Signal" onboarding refresh (2026-10-26): a slow cyan -> violet aurora
@@ -5302,6 +5196,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   gap: 34px;
   padding: var(--space-lg) 0 0;
 }
+.lv2-hero-visual { display: flex; min-height: 42dvh; max-height: 26rem; overflow: hidden; border-radius: var(--radius-lg); }
+.lv2-account-link { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-target-min); color: var(--color-accent); font-size: var(--text-body-lg); text-decoration: none; }
 .lv2-hero-copy {
   text-align: left;
   min-width: 0;
@@ -5359,8 +5255,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-game {
   margin-top: 18px;
-  padding: 18px 16px 20px;
-  border-color: var(--color-accent-strong);
 }
 .lv2-game-head {
   display: flex;
@@ -5381,13 +5275,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-lede--sec {
   margin-top: 14px;
-}
-.lv2-eyebrow {
-  margin-bottom: 12px;
-  font-size: var(--text-caption);
-  font-weight: 650;
-  letter-spacing: 0;
-  color: var(--color-accent);
 }
 .lv2-fine {
   margin: 14px 0 0;
@@ -5430,30 +5317,11 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   padding: 0;
   min-width: 0;
 }
-.lv2-pgrid,
-.lv2-steps {
-  display: grid;
-  gap: 10px;
+.ob-list.lv2-pgrid,
+.ob-list.lv2-steps,
+.ob-list.lv2-trust {
+  display: block;
   margin: 22px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.lv2-pl {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 12px;
-  align-items: center;
-  padding: 16px 18px;
-}
-.lv2-pl b {
-  font-size: var(--text-title-sm);
-  font-weight: 650;
-}
-.lv2-pl span {
-  grid-column: 1 / -1;
-  font-size: var(--text-body);
-  line-height: 1.4;
-  color: var(--color-text-secondary);
 }
 .lv2-dot {
   display: inline-block;
@@ -5476,27 +5344,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   border-radius: 999px;
   font-size: var(--text-label);
   color: var(--color-text-muted);
-}
-.lv2-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 20px;
-}
-.lv2-step p {
-  margin: 4px 0 0;
-  color: var(--color-text-secondary);
-}
-.lv2-step-n {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: var(--color-accent-soft);
-  color: var(--color-accent);
-  font-weight: 700;
 }
 .lv2-fine--center {
   text-align: center;
@@ -5593,17 +5440,10 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   font-size: var(--text-body-sm);
   color: var(--color-text-secondary);
 }
-.lv2-chip--gold {
-  border-color: var(--color-border-strong);
-  color: var(--color-accent);
-}
 .lv2-trust {
   display: grid;
   gap: 12px;
   margin-top: 24px;
-}
-.lv2-trust-card {
-  padding: 20px;
 }
 .lv2-learn {
   margin: 0;
@@ -5615,13 +5455,12 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.lv2-trust-card p {
-  margin: 6px 0 0;
-  color: var(--color-text-secondary);
-}
 .lv2-cmp {
   margin-top: 12px;
   padding: 6px 8px;
+  background: var(--color-surface-primary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
   overflow-x: auto;
 }
 .lv2-cmp table {

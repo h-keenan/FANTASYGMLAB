@@ -152,7 +152,7 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   const h1 = await env.page.locator("h1").first().boundingBox();
   if (!web || web.y + web.height > 844) fails.push(`Get started free not fully above the fold (bottom ${web ? Math.round(web.y + web.height) : "missing"} > 844)`);
   if (web && h1 && web.y < h1.y + h1.height - 1) fails.push("Get started free is above the headline");
-  if (await env.page.locator(".onboarding-skip").count()) fails.push("the quiz showed BEFORE the visitor chose a path");
+  if (await env.page.locator(".onboarding-welcome, .onboarding-skip").count()) fails.push("the quiz showed BEFORE the visitor chose a path");
   if (await env.page.locator('img[alt="FantasyDesk"]').count() > 1) fails.push("brand lockup rendered more than once");
   console.log(`${fails.length ? "FAIL" : "ok  "} 1a Get started free above the fold, quiz not first${fails.length ? "  " + fails.join("; ") : ""}`);
   results.push({ name: "1a above the fold", fails });
@@ -172,6 +172,8 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
   await check(env, "2 landing (signed out, first visit)", { expectSel: ['[data-testid="platform-web"]'] });
   if (await env.page.locator('[data-testid="connect-hero"]').count()) { console.log("FAIL 2 connect block stacked under the hero before it was asked for"); results.push({ name: "2 collapsed", fails: ["connect-hero visible before asked"] }); }
   await env.page.getByTestId("platform-web").click();
+  // The first screen has no Skip (nothing at the top): Get started opens the steps, where a plain Skip jumps to the connect step.
+  await env.page.getByRole("button", { name: "Get started", exact: true }).click();
   await env.page.locator(".onboarding-skip").first().click();
   await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"]').waitFor({ timeout: T });
   await env.page.locator('[data-testid="connect-hero"] [data-testid="connect-tiles"] button').first().click(); // the Sleeper tile
@@ -186,7 +188,8 @@ const goto = (env, path) => env.page.goto(`${BASE}${path}`, { waitUntil: "domcon
 {
   const env = await newPage(browser, world({ signedIn: true }));
   await goto(env, "/");
-  await check(env, "2b onboarding intro", { expectSel: [".onboarding-skip"] });
+  await check(env, "2b onboarding intro", { expectSel: [".onboarding-welcome"] });
+  await env.page.getByRole("button", { name: "Get started", exact: true }).click();
   await env.page.locator(".onboarding-skip").first().click();
   await check(env, "2b onboarding connect step", { expectSel: ['[data-testid="connect-first-heading"] [data-testid="connect-tiles"]'], expectText: ["Connect your league"] });
   await env.page.locator('[data-testid="connect-first-heading"] [data-testid="connect-tiles"] button').first().click(); // the Sleeper tile

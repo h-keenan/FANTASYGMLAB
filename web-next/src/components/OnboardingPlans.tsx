@@ -92,7 +92,7 @@ export function OnboardingPlans({ onContinue, onLeave }: { onContinue: () => voi
       {status === "loading" ? <SkeletonCard lines={2} /> : null}
 
       {status === "ready" ? (
-        <div role="radiogroup" aria-label="Billing period" className="onboarding-cards">
+        <div role="radiogroup" aria-label="Billing period" className="ob-list">
           {plans.map((plan) => {
             const isSel = active?.interval === plan.interval;
             return (
@@ -102,17 +102,17 @@ export function OnboardingPlans({ onContinue, onLeave }: { onContinue: () => voi
                 role="radio"
                 aria-checked={isSel}
                 onClick={() => setSelected(plan.interval)}
-                className={`onboarding-glass onboarding-pick onboarding-pick--big${isSel ? " onboarding-pick--selected" : ""}`}
+                className="ob-row"
               >
-                <span className="onboarding-pick-text">
-                  <span className="onboarding-row-title">{plan.label}</span>
-                  {plan.interval === "annual" ? <span className="onboarding-row-body">{PLANS_BEST_VALUE}</span> : null}
+                <span className="ob-row-text">
+                  <span className="ob-row-title">{plan.label}</span>
+                  {plan.interval === "annual" ? <span className="ob-row-body">{PLANS_BEST_VALUE}</span> : null}
                 </span>
                 <span className="onboarding-plan-price">
                   {plan.price}
                   <small> {plan.cadence}</small>
                 </span>
-                <span className="onboarding-radio" aria-hidden="true" />
+                <span className="ob-radio" data-on={isSel ? "true" : "false"} aria-hidden="true" />
               </button>
             );
           })}

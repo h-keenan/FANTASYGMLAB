@@ -32,7 +32,7 @@ function HeroTeam({ name, shown, avatar, record, rosterId, ownerName, leagueId, 
 }
 
 /**
- * Today's matchup hero (approved bento mockup): "WK 12 · LIVE", both teams (avatar, name, record) around the two big scores, a
+ * Today's matchup hero (approved bento mockup): "Week 12 · Live", both teams (avatar, name, record) around the two big scores, a
  * "13% to win" chip, a thin win bar and the one best-move line. Sizes to its content on a phone (no minimum, so no dead block under the win bar); desktop keeps `BENTO_HERO_HEIGHT` as a floor. The loading skeleton holds `BENTO_HERO_PHONE_HEIGHT`.
  * Tapping the top opens the detail (the swing players on each side, with avatars) and a link to the full Matchup page; it is the
  * ONE place Today states the score and the win chance. No red: trailing / long shots are amber. Mobile twin:
@@ -49,7 +49,7 @@ export function TodayMatchupCard({ line, matchup, href, move, leagueId, leagueNa
   const color = TONE[ring.tone];
   const total = ring.mine != null && ring.theirs != null ? Number(ring.mine) + Number(ring.theirs) : 0;
   const split = total > 0 ? Math.max(4, Math.min(96, (Number(ring.mine) / total) * 100)) : null;
-  const kicker = [ring.week, line.stateLabel ? line.stateLabel.toUpperCase() : null].filter(Boolean).join(" · ");
+  const kicker = [ring.week, line.stateLabel ?? null].filter(Boolean).join(" · ");
   return (
     <Surface className="today-hero flex flex-col gap-2 lg:min-h-[var(--hero-min-height)]" padding="lg" style={{ "--hero-min-height": `${BENTO_HERO_HEIGHT}px` } as CSSProperties} testId="today-matchup">
       <span className="flex min-w-0 items-center justify-center gap-2">

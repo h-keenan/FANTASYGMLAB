@@ -5,9 +5,10 @@
  * two copies differ, so the platforms cannot drift. Pure data and pure helpers, no imports. Rendering stays
  * per platform (web: components/OnboardingCards.tsx, app: screens/OnboardingScreen.tsx).
  *
- * Order: welcome (what we do), sports (Football is live, the rest say "Coming soon" and cannot be picked), level
+ * The first screen (welcome) is a large visual, one headline, one line, "Get started" and, when signing in applies, a plain
+ * "I already have an account" link: nothing at the top. Order: welcome (what we do), sports (Football is live, the rest say "Coming soon" and cannot be picked), level
  * (Beginner or Advanced), team. A beginner then walks the teaching cards (roles, how fantasy works, practice season);
- * an advanced user goes straight on. Both then see plans, then connect a league. Skip and Sign in are always reachable
+ * an advanced user goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
  * and skipping plans never blocks anyone.
  *
  * The level answer maps to the EXISTING experience_level values (never a new one): Beginner is "new_to_fantasy" (what the
@@ -70,8 +71,8 @@ export interface OnboardingCard {
 export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   welcome: {
     eyebrow: "Welcome",
-    title: "Win your fantasy league",
-    body: "FantasyDesk reads your league and tells you what to do each week, in plain words.",
+    title: "Know who to start every Sunday.",
+    body: "FantasyDesk reads your league and gives you the lineup, trade and waiver moves that help your team.",
   },
   sports: {
     eyebrow: "Your sports",
@@ -114,13 +115,6 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
     body: "Read only. We never post for you.",
   },
 };
-
-/** The three things the app does, on the welcome card. Each one is a real screen (Today, Trade Hub, Waiver board). */
-export const WELCOME_POINTS: readonly { title: string; body: string }[] = [
-  { title: "Set your lineup", body: "Who to start and who to sit." },
-  { title: "Find fair trades", body: "Trade ideas that fit your team." },
-  { title: "Pick up the right players", body: "See who is worth a waiver claim." },
-];
 
 /** Sports. Only Football is live; the rest are shown but cannot be picked, and nothing about them is stored. */
 export const SPORT_CHOICES: readonly { key: string; title: string; body: string; live: boolean }[] = [
@@ -186,14 +180,14 @@ export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
   simcomplete: "Illustration of a season in review with a final grade",
 };
 
-/** Which illustration each card shows (cards not listed have none). */
-export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {
-  practice: "simdraft",
-  connect: "matchup",
-};
+/** Which illustration each card shows (cards not listed have none). The drawn phone screens are the retired look, so no step uses one now. */
+export const ONBOARDING_VISUALS: Partial<Record<OnboardingStepKey, LandingVisualKey>> = {};
 
 /** One consistent label everywhere. Card 0 keeps its own "Decide later" meaning in the funnel but reads "Skip". */
 export const SKIP_LABEL = "Skip";
+/** First screen: the one button and the plain link under it (the link is shown only where signing in makes sense). */
+export const WELCOME_CTA = "Get started";
+export const HAVE_ACCOUNT_LABEL = "I already have an account";
 export const SIGN_IN_LABEL = "Sign in";
 export const BACK_LABEL = "Back";
 export const NEXT_LABEL = "Next";

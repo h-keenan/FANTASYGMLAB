@@ -30,7 +30,7 @@ const PRO_PLANS = [
 
 const calls = () => trackUse.mock.calls.map(([feature, action, opts]) => ({ feature, action, ...opts.props }));
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
-const next = () => fireEvent.click(screen.getByRole("button", { name: /^(continue|next|finish)/i }));
+const next = () => fireEvent.click(screen.getByRole("button", { name: /^(get started|continue|next|finish)/i }));
 
 /** Welcome and sports come first; this walks to the level card and answers it. */
 function chooseLevel(name: RegExp) {
@@ -82,7 +82,7 @@ describe("OnboardingCards", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     next();
     expect(screen.getByRole("checkbox", { name: "Football, selected" })).toHaveAttribute("aria-checked", "true");
-    expect(document.querySelector(".onboarding-sport-check")).not.toBeNull();
+
     expect(screen.getAllByText("Coming soon").length).toBeGreaterThanOrEqual(3);
     expect(screen.getByText("Football is live now. More sports are coming.")).toBeInTheDocument();
     expect(screen.queryByText(/tell you when/i)).toBeNull();
@@ -93,15 +93,25 @@ describe("OnboardingCards", () => {
     }
   });
 
-  it("keeps Sign in and Skip pinned in the top bar of every card on both paths", () => {
+  it("the first screen has nothing at the top: no Sign in, no Skip, no step bar, no numbered boxes", () => {
+    render(<OnboardingCards onDone={vi.fn()} onSignIn={vi.fn()} />);
+    expect(document.querySelector(".onboarding-topbar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Skip" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.getByTestId("scoreboard-hero")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Get started" })).toBeInTheDocument();
+    expect(document.querySelector(".onboarding-tag")).toBeNull();
+  });
+
+  it("keeps a plain Skip in the top bar of every card after the first, on both paths", () => {
     for (const choose of [chooseNew, chooseAdvanced]) {
       const { unmount } = render(<OnboardingCards onDone={vi.fn()} onSignIn={vi.fn()} />);
       choose();
       const total = document.querySelectorAll(".onboarding-dot").length;
       for (let i = 1; i < total; i += 1) {
         const bar = document.querySelector(".onboarding-topbar") as HTMLElement;
-        expect(bar.contains(screen.getByRole("button", { name: "Sign in" }))).toBe(true);
         expect(bar.contains(screen.getByRole("button", { name: "Skip" }))).toBe(true);
+        expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
         if (screen.queryByRole("button", { name: /^(continue|next|finish)/i })) next();
         else break;
       }
@@ -109,21 +119,23 @@ describe("OnboardingCards", () => {
     }
   });
 
-  it("Sign in calls onSignIn and Skip leaves in one tap without saving a level", () => {
+  it("I already have an account calls onSignIn; Skip on a later card leaves in one tap without saving a level", () => {
     const onDone = vi.fn();
     const onSignIn = vi.fn();
     render(<OnboardingCards onDone={onDone} onSignIn={onSignIn} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    fireEvent.click(screen.getByRole("button", { name: "I already have an account" }));
     expect(onSignIn).toHaveBeenCalledTimes(1);
+    next();
     fireEvent.click(screen.getByRole("button", { name: "Skip" }));
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(api.setExperienceLevel).not.toHaveBeenCalled();
-    expect(calls().find((c) => c.action === "skipped")).toMatchObject({ step: "welcome", step_index: 0 });
+    expect(calls().find((c) => c.action === "skipped")).toMatchObject({ step: "sports", step_index: 1 });
   });
 
-  it("hides Sign in when the visitor is already signed in (no onSignIn)", () => {
+  it("hides the account link when the visitor is already signed in (no onSignIn)", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
-    expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "I already have an account" })).toBeNull();
+    next();
     expect(screen.getByRole("button", { name: "Skip" })).toBeInTheDocument();
   });
 
@@ -249,23 +261,27 @@ describe("OnboardingCards", () => {
 
   it("shows one sentence-case anchor line and a segmented bar, with no caps eyebrow", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
-    // The flow length is not known until the level answer picks the path, so step 1 claims no total.
-    expect(screen.getByText("Step 1")).toBeInTheDocument();
-    expect(screen.queryByText(/Step 1 of/)).toBeNull();
+    // The first screen has no step line. The flow length is not known until the level answer picks the path, so step 2 claims no total.
+    expect(screen.queryByText(/^Step 1/)).toBeNull();
+    next();
+    expect(screen.getByText("Step 2")).toBeInTheDocument();
+    expect(screen.queryByText(/Step 2 of/)).toBeNull();
     expect(document.querySelector(".onboarding-eyebrow")).toBeNull();
-    chooseNew();
+    next();
+    fireEvent.click(screen.getByRole("radio", { name: /beginner/i }));
+    next();
     expect(screen.getByText(`Step 4 of ${BEGINNER_STEPS.length}`)).toBeInTheDocument();
     // Segments up to and including the current step are filled.
     expect(document.querySelectorAll(".onboarding-dot--active")).toHaveLength(4);
   });
 
-  it("marks the chosen team with a check badge and a confirm row", () => {
+  it("marks the chosen team with a selected state and a confirm row", () => {
     render(<OnboardingCards onDone={vi.fn()} />);
     chooseNew();
     expect(screen.queryByTestId("onboarding-team-confirm")).toBeNull();
     const chiefs = screen.getByRole("button", { name: "Kansas City Chiefs" });
     fireEvent.click(chiefs);
-    expect(chiefs.querySelector(".onboarding-team-check")).not.toBeNull();
+    expect(chiefs).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Kansas City Chiefs");
     expect(screen.getByTestId("onboarding-team-confirm")).toHaveTextContent("Your starting team");
   });
