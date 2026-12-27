@@ -79,4 +79,3 @@ describe("weekly award tally", () => {
     expect(buildSimReviewSections({ review: {} })).toEqual([]);
   });
 });
-
