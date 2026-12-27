@@ -1215,7 +1215,8 @@ face stack), wide **Waiver add**, wide **Trade**, **Playoffs + Next week** (halv
   swaps sit behind the hero) as short rows in ONE grouped glass surface (category tile, faces, one-line title with `PlayerName`, chip, chevron;
   a tap opens the row's panel), then **Playoffs + Next week** halves, "N more in GM Plan", All clear. The folded tiles (lineup / waivers / trades /
   news with something to do) are hidden below 1024 (`.today-phone-folded`) and not drawn in the app; handled rows keep their quiet tiles. The
-  desktop cockpit and Top-moves rail are unchanged. `todayFirst.ts` is an IDENTICAL web / app twin; nothing is estimated.
+  desktop cockpit and Top-moves rail are unchanged.
+  **More (2026-12-26 polish)**: below 1024 and in the app, Playoffs and Next week are one grouped "More" list (`moreToday` in the `todayFirst.ts` twin: category tile, status line, a chip from the row's own data (playoff odds, the next week number), chevron, tap opens the row's panel) instead of two half tiles; the tiles stay on desktop. `todayFirst.ts` is an IDENTICAL web / app twin; nothing is estimated.
 - **Hero** (`TodayMatchupCard`): "WK 12 · LIVE", both teams (shared `TeamNameLink` avatar + name + record, taps open the team sheet),
   the two big scores, a "13% to win" chip, a thin win bar and the one "Best move" line (muted "No better lineup move right now" when
   there is none). The trailing / leading chip and the win chip are amber / green / cyan, **never red** (`todayMatchupRing` maps the sim

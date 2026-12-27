@@ -240,11 +240,13 @@ describe("Today phone: Also today rows", () => {
     expect(bid).toHaveTextContent("Bid $4\u2013$7");
     expect(bid.outerHTML).toContain("var(--color-money)");
     expect(within(rows[1]).getByTestId("today-also-chip")).toHaveTextContent("450");
-    // The tiles stay in the DOM (desktop cockpit) but carry the phone-fold class; Playoffs and Next week stay on phones.
+    // The tiles stay in the DOM (desktop cockpit) but carry the phone-fold class; Playoffs and Next week fold into the phone "More" group.
     expect(screen.getByTestId("overview-waivers").className).toContain("today-phone-folded");
     expect(screen.getByTestId("overview-trades").className).toContain("today-phone-folded");
-    expect(screen.getByTestId("overview-playoffs").className).not.toContain("today-phone-folded");
-    expect(screen.getByTestId("overview-nextWeek").className).not.toContain("today-phone-folded");
+    expect(screen.getByTestId("overview-playoffs").className).toContain("today-phone-folded");
+    expect(screen.getByTestId("overview-nextWeek").className).toContain("today-phone-folded");
+    const more = screen.getByTestId("today-more");
+    expect(within(more).getAllByTestId("today-more-row").map((r) => r.getAttribute("data-also-key"))).toEqual(["playoffs", "nextWeek"]);
   });
 
   it("a tap opens the row's panel: the reason, the cut with its face, and the one action", () => {
