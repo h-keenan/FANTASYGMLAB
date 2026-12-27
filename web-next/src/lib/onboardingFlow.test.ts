@@ -84,6 +84,7 @@ describe("onboardingFlow (shared by web and mobile)", () => {
 describe("anchor line and replay samples", () => {
   it("anchors read in sentence case, never caps", () => {
     expect(stepAnchor(0, 8)).toBe("Step 1 of 8");
+    expect(stepAnchor(0, null)).toBe("Step 1");
     expect(featureAnchor("Matchup", 2, 8)).toBe("Matchup, 3 of 8");
   });
 

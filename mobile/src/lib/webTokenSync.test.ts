@@ -172,11 +172,12 @@ test('tier ramp matches web in dark and light', () => {
 test('sheetBacking matches web --sheet-backing and keeps text readable', () => {
   const ui = readFileSync(resolve(process.cwd(), '../web-next/src/components/ui/ui.css'), 'utf8');
   const glass = readFileSync(resolve(process.cwd(), 'src/lib/glass.ts'), 'utf8');
-  const webVals = [...ui.matchAll(/--sheet-backing:\s*(#[0-9a-fA-F]{6});/g)].map((m) => m[1].toLowerCase());
+  // Web: one alias of the card surface, no per-theme override. App: the same value in both themes.
+  assert.match(ui, /--sheet-backing:\s*var\(--color-surface-primary\);/);
+  assert.doesNotMatch(ui, /--sheet-backing:\s*#/);
   const appVals = [...glass.matchAll(/sheetBacking:\s*'(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
-  assert.equal(webVals[0], appVals[0], 'dark sheetBacking');
-  assert.equal(webVals[1], appVals[1], 'light sheetBacking');
-  assert.equal(webVals.length, 3, 'dark plus two light selectors');
+  assert.equal(appVals[0], cssVar(darkCss, 'color-surface-primary'), 'dark sheetBacking');
+  assert.equal(appVals[1], cssVar(lightCss, 'color-surface-primary'), 'light sheetBacking');
 });
 
 // Surface tokens: the glass-named tokens are plain aliases of the solid grey ramp on both platforms (the "Apple dark" look), dark and light.

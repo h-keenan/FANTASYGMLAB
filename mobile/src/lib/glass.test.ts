@@ -28,7 +28,7 @@ for (const [name, tokens] of [
 
 test('text stays AA-readable on the card and the nested tile in both modes', () => {
   const dark = { card: darkGlass.glass, tile: darkGlass.glassInset, text: ['#ffffff', '#aeaeb2', '#98989f'] };
-  const light = { card: lightGlass.glass, tile: lightGlass.glassInset, text: ['#000000', '#48484a', '#636366'] };
+  const light = { card: lightGlass.glass, tile: lightGlass.glassInset, text: ['#000000', '#48484a', '#5a5a5e'] };
   for (const { card, tile, text } of [dark, light]) {
     for (const bg of [card, tile]) {
       const b = parseInt(bg.slice(1), 16);

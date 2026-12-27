@@ -283,9 +283,12 @@ export function rolesBody(code: string | null | undefined): string {
   return team ? `Here are the positions you will pick, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
 }
 
-/** The one sentence-case anchor line beside Skip: "Step 2 of 8" (replaces the caps eyebrow). */
-export function stepAnchor(index: number, total: number): string {
-  return `Step ${index + 1} of ${total}`;
+/**
+ * The one sentence-case anchor line beside Skip: "Step 2 of 8". `total` is null until the length of the flow is known
+ * (before the level answer picks the path): then it is just "Step 1", never a made-up total.
+ */
+export function stepAnchor(index: number, total: number | null): string {
+  return total === null ? `Step ${index + 1}` : `Step ${index + 1} of ${total}`;
 }
 
 /** Replay-tour anchor: the feature name, then its place: "Matchup, 3 of 8". */

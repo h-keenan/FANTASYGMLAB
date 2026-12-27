@@ -326,6 +326,11 @@ jobs:
           AXE_ONLY: "1"
           ONLY: today,team,trades,matchup,waivers,gm-plan
         run: node scripts/sim_layout_playwright/module_scan.mjs
+      - name: Real pages are readable in light and dark (axe color-contrast, 390px)
+        env:
+          BROWSER: chromium
+          BASE: http://localhost:3231
+        run: node scripts/sim_layout_playwright/theme_contrast.mjs
       - name: Server log on failure
         if: failure()
         run: tail -n 80 "$RUNNER_TEMP/next.log" || true

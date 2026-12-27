@@ -1,6 +1,8 @@
 import React, { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
+
+import { LOOK } from '../lib/look';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -16,7 +18,12 @@ import Animated, {
  * decorative and non-interactive; it sits behind the slides and holds still
  * under reduced motion. Twin of web-next's `.onboarding-aurora`.
  */
-export default function OnboardingAurora({ cyan, violet }: { cyan: string; violet: string }) {
+export default function OnboardingAurora(props: { cyan: string; violet: string }) {
+  if (LOOK.background !== 'ambient') return null;
+  return <AuroraBlobs {...props} />;
+}
+
+function AuroraBlobs({ cyan, violet }: { cyan: string; violet: string }) {
   const reduceMotion = useReducedMotion();
   const t = useSharedValue(0);
   useEffect(() => {

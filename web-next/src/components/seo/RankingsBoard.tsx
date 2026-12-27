@@ -99,7 +99,7 @@ function BoardRowItem({ row, top, tierColor, otherLabel, positionUpper }: { row:
             </button>
           )}
           <span className="truncate text-xs" style={{ color: "var(--color-text-muted)" }}>{metaLine(player)}</span>
-          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} role="img" aria-label={`${pct}% of the #1 value`}>
+          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--color-border)" }} role="img" aria-label={`${pct}% of the #1 value`}>
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: tierColor }} data-testid="rank-bar" />
           </div>
         </div>

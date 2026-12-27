@@ -54,7 +54,7 @@ export function RankRow({
           )}
         </div>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} role="img" aria-label={barLabel ?? `${pct}% of the top`}>
+      <div className="h-1.5 overflow-hidden rounded-full" style={{ background: "var(--color-border)" }} role="img" aria-label={barLabel ?? `${pct}% of the top`}>
         <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "var(--color-accent-strong, var(--color-accent))" }} data-testid="rank-bar" />
       </div>
     </div>

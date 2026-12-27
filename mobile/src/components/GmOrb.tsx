@@ -1013,7 +1013,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: 'rgba(103,232,249,0.55)',
+    borderColor: 'rgba(77,163,255,0.55)',
     backgroundColor: colors.backgroundElevated,
     color: colors.textPrimary,
     fontSize: FS.label,
