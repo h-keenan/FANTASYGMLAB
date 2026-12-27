@@ -1052,7 +1052,7 @@ class TestThreeTierBilling(unittest.TestCase):
         self.assertEqual(config.price_annual, "legacy_year")
         self.assertTrue(config.configured)
 
-    def test_checkout_session_defaults_to_pro_with_seven_day_trial_both_intervals(self):
+    def test_checkout_session_defaults_to_pro_and_sends_trial_only_when_configured_both_intervals(self):
         for interval in (stripe_billing.MONTHLY, stripe_billing.ANNUAL):
             created = Mock(return_value=SimpleNamespace(url="https://checkout.test/session"))
             fake_stripe = SimpleNamespace(
@@ -1063,6 +1063,7 @@ class TestThreeTierBilling(unittest.TestCase):
                 secret_key="sk_test_123",
                 price_monthly="price_month",
                 price_annual="price_year",
+                trial_days=7,
             )
 
             with patch.dict(sys.modules, {"stripe": fake_stripe}):
@@ -1075,9 +1076,7 @@ class TestThreeTierBilling(unittest.TestCase):
                 )
 
             kwargs = created.call_args.kwargs
-            self.assertEqual(
-                kwargs["subscription_data"]["trial_period_days"], stripe_billing.PRO_TRIAL_DAYS
-            )
+            self.assertEqual(kwargs["subscription_data"]["trial_period_days"], 7)
             self.assertEqual(kwargs["metadata"]["billing_tier"], "pro")
 
     def test_checkout_session_front_office_has_no_trial_and_uses_annual_price(self):

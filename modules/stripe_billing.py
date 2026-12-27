@@ -8,8 +8,9 @@ Streamlit. Tier names are therefore plain string literals here, kept in
 sync with modules.premium by convention and by the shared test suite, not
 by a shared import):
 
-  - "pro": GM Pro. Monthly or annual, with a Stripe-native free trial on both
-    (3 days by default, STRIPE_TRIAL_DAYS overrides, 0 disables; mechanics
+  - "pro": GM Pro. Monthly or annual. Web checkout has NO free trial by default
+    (founder decision 2026-12-27: trials are mobile-only, through the stores);
+    STRIPE_TRIAL_DAYS can still turn one on, and existing trials keep working; mechanics
     live in the Stripe subscription object via `trial_period_days` — see
     create_checkout_session). One trial per account: see trial_eligible.
   - "front_office": Front Office. Annual only.
@@ -80,10 +81,10 @@ RAW_FREE = "free"
 RAW_PRO = "premium"
 RAW_FRONT_OFFICE = "front_office"
 
-# GM Pro's Stripe-native trial, both intervals. Default length only: the
+# GM Pro's Stripe-native trial, both intervals. OFF by default (web has no trial, founder decision 2026-12-27). Default length only: the
 # effective value is StripeBillingConfig.trial_days (env STRIPE_TRIAL_DAYS,
 # 0 disables the trial entirely).
-DEFAULT_TRIAL_DAYS = 3
+DEFAULT_TRIAL_DAYS = 0
 PRO_TRIAL_DAYS = DEFAULT_TRIAL_DAYS
 
 
@@ -551,7 +552,7 @@ def create_checkout_session(
     tier="front_office" explicitly (and interval is ignored/annual-only —
     see price_id_for_plan).
 
-    `trial_days` defaults to config.trial_days (STRIPE_TRIAL_DAYS, 3 unless
+    `trial_days` defaults to config.trial_days (STRIPE_TRIAL_DAYS, 0 unless
     overridden) for GM Pro (both intervals) and to no trial for any other
     tier; pass 0 explicitly to force no trial on a Pro checkout.
     `trial_eligible=False` (the caller found prior billing history; see

@@ -6,9 +6,11 @@ import { normalizeExperienceLevel } from "./experienceCopy";
 import { SIM_QUICKSTART_PATH } from "./connectFlow";
 import {
   FEATURE_SAMPLES,
-  LEAGUE_PATH_STEPS,
+  ADVANCED_STEPS,
+  BEGINNER_STEPS,
+  PRE_LEVEL_STEPS,
+  SPORT_CHOICES,
   LEVEL_CHOICES,
-  NEW_PATH_STEPS,
   NFL_TEAMS,
   ONBOARDING_CARDS,
   PRACTICE_WEB_PATH,
@@ -24,29 +26,40 @@ import {
 } from "./onboardingFlow";
 
 describe("onboardingFlow (shared by web and mobile)", () => {
-  it("only card 0 exists until a path is chosen; each path has its own cards", () => {
-    expect(stepsForPath(null)).toEqual(["level"]);
-    expect(stepsForPath("new")).toEqual(NEW_PATH_STEPS);
-    expect(stepsForPath("league")).toEqual(LEAGUE_PATH_STEPS);
-    expect(NEW_PATH_STEPS[0]).toBe("level");
-    expect(LEAGUE_PATH_STEPS[0]).toBe("level");
+  it("only the cards up to the level question exist until a path is chosen; each path has its own cards", () => {
+    expect(stepsForPath(null)).toEqual(["welcome", "sports", "level"]);
+    expect(stepsForPath(null)).toEqual(PRE_LEVEL_STEPS);
+    expect(stepsForPath("beginner")).toEqual(BEGINNER_STEPS);
+    expect(stepsForPath("advanced")).toEqual(ADVANCED_STEPS);
   });
 
-  it("maps paths onto EXISTING experience levels only", () => {
-    expect(normalizeExperienceLevel(levelForPath("new"))).toBe("new_to_fantasy");
-    expect(normalizeExperienceLevel(levelForPath("league"))).toBe("advanced");
-    expect(bucketForPath("new")).toBe("new");
-    expect(bucketForPath("league")).toBe("expert");
+  it("beginners get the teaching cards and practice season, advanced users skip them; both end plans then connect", () => {
+    expect(BEGINNER_STEPS).toEqual(["welcome", "sports", "level", "team", "roles", "how", "practice", "plans", "connect"]);
+    expect(ADVANCED_STEPS).toEqual(["welcome", "sports", "level", "team", "plans", "connect"]);
+  });
+
+  it("maps the level answer onto EXISTING experience levels only (Beginner keeps the new_to_fantasy path)", () => {
+    expect(normalizeExperienceLevel(levelForPath("beginner"))).toBe("new_to_fantasy");
+    expect(normalizeExperienceLevel(levelForPath("advanced"))).toBe("advanced");
+    expect(bucketForPath("beginner")).toBe("new");
+    expect(bucketForPath("advanced")).toBe("expert");
+    expect(LEVEL_CHOICES.map((c) => c.title)).toEqual(["Beginner", "Advanced"]);
+  });
+
+  it("only Football is live; the other sports are Coming soon", () => {
+    expect(SPORT_CHOICES.filter((c) => c.live).map((c) => c.key)).toEqual(["football"]);
+    expect(SPORT_CHOICES.length).toBeGreaterThan(1);
+    expect(ONBOARDING_CARDS.sports.body).toBe("Football is live now. More sports are coming.");
   });
 
   it("every step has copy, none with an em-dash", () => {
-    for (const key of [...NEW_PATH_STEPS, ...LEAGUE_PATH_STEPS]) {
+    for (const key of BEGINNER_STEPS) {
       const card = ONBOARDING_CARDS[key];
       expect(card.title.length).toBeGreaterThan(0);
       expect(JSON.stringify(card)).not.toContain("—");
     }
     expect(SKIP_LABEL).toBe("Skip");
-    expect(NEW_PATH_STEPS.filter((k) => k === "how")).toHaveLength(1);
+    expect(BEGINNER_STEPS.filter((k) => k === "how")).toHaveLength(1);
   });
 
   it("lists the 32 NFL teams from the server vocabulary (modules/nfl_teams.py)", () => {

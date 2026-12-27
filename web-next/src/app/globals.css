@@ -3374,30 +3374,6 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   border-color: var(--color-accent);
   background: radial-gradient(var(--color-accent) 45%, transparent 50%);
 }
-.onboarding-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-}
-.onboarding-chip {
-  min-height: 2.75rem;
-  flex: 1 1 0;
-  justify-content: center;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 var(--space-md);
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-caption);
-  font-weight: 600;
-}
-.onboarding-chip--on {
-  background: var(--color-accent-strong);
-  border-color: var(--color-accent-strong);
-  color: var(--color-on-accent);
-}
 .onboarding-team-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -6516,4 +6492,37 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
    bento tile (and open panel) steps aside. From 1024 the Top-moves rail and the cockpit tiles are unchanged. */
 @media (max-width: 1023.98px) {
   .today-shell .today-phone-folded { display: none !important; }
+}
+
+/* Onboarding plans step (components/OnboardingPlans.tsx): Free and Pro as two plain columns, then the real plans. */
+.onboarding-plans { display: flex; flex-direction: column; gap: var(--space-md); }
+.onboarding-plan-table { padding: var(--space-sm) var(--space-md); }
+.onboarding-plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  border-top: 1px solid var(--color-border);
+}
+.onboarding-plan-row:first-child { border-top: 0; }
+.onboarding-plan-head { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); }
+.onboarding-plan-label { font-weight: 600; color: var(--color-text-primary); }
+.onboarding-plan-pro { color: var(--color-text-primary); font-weight: 700; }
+.onboarding-plan-head .onboarding-plan-pro { color: var(--color-accent); }
+.onboarding-plan-price { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); text-align: right; }
+.onboarding-plan-price small { font-weight: 400; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.onboarding-plan-terms { margin: 0; text-align: center; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.onboarding-plan-terms a { color: var(--color-accent); text-decoration: underline; }
+.onboarding-plan-failed { display: flex; flex-direction: column; gap: var(--space-sm); }
+.onboarding-sport { opacity: 1; }
+.onboarding-sport--soon { opacity: 0.6; }
+.onboarding-sport-check {
+  flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center;
+  border-radius: var(--radius-button); background: var(--color-accent-strong); color: var(--color-on-accent);
+}
+.onboarding-sport-soon-tag {
+  flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
 }

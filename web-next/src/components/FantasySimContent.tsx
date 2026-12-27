@@ -160,7 +160,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
         leagueName={leagueName}
         upsell={phase.upsell}
         fallbackTitle="See your season forecast"
-        fallbackBody="Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it."
+        fallbackBody="Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Go Pro to unlock it."
       />
     );
   }

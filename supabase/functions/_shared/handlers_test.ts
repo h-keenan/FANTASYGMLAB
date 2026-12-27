@@ -14,6 +14,9 @@ const NOW_S = 1_800_000_000;
 const NOW = new Date(NOW_S * 1000);
 
 // ---------- signature ----------
+/** Web checkout has no trial by default; tests of the trial mechanics (still supported for existing configs) switch it on. */
+const TRIAL_ON_ENV = { ...BASE_ENV, STRIPE_TRIAL_DAYS: "3" };
+
 Deno.test("signature: valid header verifies and returns the event", async () => {
   const body = JSON.stringify({ id: "evt_1", type: "x" });
   const header = await signStripePayload(WEBHOOK_SECRET, body, NOW_S);
@@ -286,14 +289,14 @@ Deno.test("checkout: anonymous (guest) user gets 403 account_required and no pro
   const body = await res.json();
   assertEquals(body.ok, false);
   assertEquals(body.code, "account_required");
-  assertEquals(body.error, "Create an account to start your free trial.");
+  assertEquals(body.error, "Create an account to subscribe.");
   assert(!f.calls.some((c) => c.url.includes("api.stripe.com")));
   assert(!f.calls.some((c) => c.url.includes("/rest/v1/profiles")));
 });
 
-Deno.test("checkout: embedded session for new user: verified email prefill, trial from constant, return_url, metadata", async () => {
+Deno.test("checkout: embedded session for new user: verified email prefill, trial only when STRIPE_TRIAL_DAYS turns it on, return_url, metadata", async () => {
   const f = fakeFetch({ ...userRoutes({}), ...stripeRoutes() });
-  const res = await checkout(checkoutReq({ tier: "pro", interval: "monthly", return_to: "/dashboard", email: "attacker@evil.test" }), { env: envOf(BASE_ENV), fetch: f.fn, now: () => NOW });
+  const res = await checkout(checkoutReq({ tier: "pro", interval: "monthly", return_to: "/dashboard", email: "attacker@evil.test" }), { env: envOf(TRIAL_ON_ENV), fetch: f.fn, now: () => NOW });
   assertEquals(res.status, 200);
   const out = await res.json();
   assertEquals(out.client_secret, "cs_secret_1");
@@ -358,11 +361,12 @@ Deno.test("checkout: hosted mode returns checkout_url with success/cancel urls",
   assertEquals(form.get("return_url"), null);
 });
 
-Deno.test("checkout: STRIPE_TRIAL_DAYS=0 disables trial; junk disables; unset => constant 3", () => {
+Deno.test("checkout: STRIPE_TRIAL_DAYS=0 disables trial; junk disables; unset => no trial (web has none)", () => {
   assertEquals(parseTrialDays("0"), 0);
   assertEquals(parseTrialDays("abc"), 0);
-  assertEquals(parseTrialDays(""), 3);
-  assertEquals(parseTrialDays(undefined), 3);
+  assertEquals(parseTrialDays(""), 0);
+  assertEquals(parseTrialDays(undefined), 0);
+  assertEquals(parseTrialDays("3"), 3);
   assertEquals(parseTrialDays("500"), 90);
   assertEquals(parseTrialDays("-2"), 0);
 });
@@ -417,7 +421,7 @@ const priceRoutes = () => ({
 Deno.test("billing-plans: live Stripe prices, publishable key, trial days; anonymous works", async () => {
   resetPriceCacheForTests();
   const f = fakeFetch(priceRoutes());
-  const res = await plans(plansReq(), { env: envOf({ ...BASE_ENV, STRIPE_PUBLISHABLE_KEY: "pk_test_abc" }), fetch: f.fn });
+  const res = await plans(plansReq(), { env: envOf({ ...TRIAL_ON_ENV, STRIPE_PUBLISHABLE_KEY: "pk_test_abc" }), fetch: f.fn });
   assertEquals(res.status, 200);
   assertEquals(res.headers.get("access-control-allow-origin"), "https://app.example.test");
   const body = await res.json();
@@ -472,22 +476,22 @@ Deno.test("billing-plans: price without a usable amount falls back to defaults",
 Deno.test("billing-plans: signed-in account with no billing history is trial-eligible; with history is not", async () => {
   resetPriceCacheForTests();
   const mk = (profile: Record<string, unknown> | null) => fakeFetch({ ...priceRoutes(), ...userRoutes(profile) });
-  const fresh = await (await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: mk({}).fn })).json();
+  const fresh = await (await plans(plansReq("good-jwt"), { env: envOf(TRIAL_ON_ENV), fetch: mk({}).fn })).json();
   assertEquals(fresh.trial, { days: 3, eligible: true });
-  const used = await (await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: mk({ trial_ends_at: "2026-01-01" }).fn })).json();
+  const used = await (await plans(plansReq("good-jwt"), { env: envOf(TRIAL_ON_ENV), fetch: mk({ trial_ends_at: "2026-01-01" }).fn })).json();
   assertEquals(used.trial, { days: 0, eligible: false });
-  const unreadable = await (await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: mk(null).fn })).json();
+  const unreadable = await (await plans(plansReq("good-jwt"), { env: envOf(TRIAL_ON_ENV), fetch: mk(null).fn })).json();
   assertEquals(unreadable.trial, { days: 0, eligible: false });
   // no Stripe customer-by-email lookup (FastAPI check_stripe=False)
   const f = mk({});
-  await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: f.fn });
+  await plans(plansReq("good-jwt"), { env: envOf(TRIAL_ON_ENV), fetch: f.fn });
   assert(!f.calls.some((c) => c.url.includes("/customers")));
 });
 
 Deno.test("billing-plans: anonymous (guest) user with a valid JWT gets no trial", async () => {
   resetPriceCacheForTests();
   const f = fakeFetch({ ...priceRoutes(), ...userRoutes({}, "", true) });
-  const r = await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: f.fn });
+  const r = await plans(plansReq("good-jwt"), { env: envOf(TRIAL_ON_ENV), fetch: f.fn });
   assertEquals(r.status, 200);
   const body = await r.json();
   assertEquals(body.trial, { days: 0, eligible: false });
@@ -577,4 +581,13 @@ Deno.test("checkout: an already-subscribed account gets 409 already_subscribed a
     assertEquals((await res.json()).code, "already_subscribed");
     assert(!f.calls.some((c) => c.url.includes("api.stripe.com")));
   }
+});
+
+Deno.test("billing-plans: default config offers no trial to anyone (web has none)", async () => {
+  resetPriceCacheForTests();
+  const f = fakeFetch({ ...priceRoutes(), ...userRoutes({}) });
+  const anon = await (await plans(plansReq(), { env: envOf(BASE_ENV), fetch: f.fn })).json();
+  assertEquals(anon.trial_days, 0);
+  const fresh = await (await plans(plansReq("good-jwt"), { env: envOf(BASE_ENV), fetch: f.fn })).json();
+  assertEquals(fresh.trial, { days: 0, eligible: false });
 });

@@ -5,9 +5,10 @@
 
 import { Env, envValue, st } from "./util.ts";
 
-/** THE single trial-length constant. GM Pro trial (both intervals), in days.
- *  STRIPE_TRIAL_DAYS (optional secret) can override it; 0 disables the trial. */
-export const TRIAL_DAYS = 3;
+/** THE single trial-length constant. GM Pro web checkout trial (both intervals), in days. 0 = no trial
+ *  (founder decision 2026-12-27: trials are mobile-only, through the stores).
+ *  STRIPE_TRIAL_DAYS (optional secret) can still override it. */
+export const TRIAL_DAYS = 0;
 
 export const MONTHLY = "monthly";
 export const ANNUAL = "annual";

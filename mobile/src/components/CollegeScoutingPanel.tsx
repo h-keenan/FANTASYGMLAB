@@ -227,7 +227,7 @@ export default function CollegeScoutingPanel({
         title={locked.title || 'Scout the next rookie class'}
         description={
           locked.body ||
-          'Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Start your free trial to unlock grading and following.'
+          'Grading prospects and following them are Pro features. The prospect list, stats and projected scores are free. Go Pro to unlock grading and following.'
         }
       />
       </View>

@@ -140,7 +140,7 @@ describe("PremiumContent", () => {
     authState.isGuest = true;
     try {
       render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
-      expect(screen.getAllByText("Create an account to start your free trial.").length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Create an account to subscribe.").length).toBeGreaterThan(0);
       expect(screen.queryByRole("button", { name: "Subscribe" })).toBeNull();
       fireEvent.click(screen.getAllByRole("button", { name: "Create account" })[0]);
       expect(screen.getAllByLabelText("Continue with Google").length).toBeGreaterThan(0);
@@ -152,11 +152,11 @@ describe("PremiumContent", () => {
 
   it("handles a server account_required error defensively by showing the gate", async () => {
     vi.mocked(api.startBillingCheckout).mockRejectedValue(
-      new ApiError(403, "Create an account to start your free trial.", "account_required"),
+      new ApiError(403, "Create an account to subscribe.", "account_required"),
     );
     render(<PremiumContent entitlement="free" plans={PLANS} publishableKey="pk_test_123" />);
     fireEvent.click(screen.getAllByRole("button", { name: "Subscribe" })[0]);
-    expect((await screen.findAllByText("Create an account to start your free trial.")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Create an account to subscribe.")).length).toBeGreaterThan(0);
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -183,21 +183,13 @@ describe("PremiumContent", () => {
     await waitFor(() => expect(location.href).toBe("https://billing.stripe.com/p/session_abc"));
   });
 
-  it("shows trial CTA and one price line only when the trial is offered", () => {
+  it("never shows a free trial on web, even when the server still reports one", () => {
     render(
-      <PremiumContent entitlement="free" plans={PLANS} publishableKey="pk" trial={{ days: 3, eligible: true }} />,
-    );
-    expect(screen.getAllByRole("button", { name: "Start 3-day free trial" })).toHaveLength(1);
-    expect(screen.getByText((_, el) => /Then \$59\.99\/year\. Cancel anytime\./.test(el?.textContent ?? "") && el?.tagName === "P")).toBeInTheDocument();
-    // Front Office gets no trial.
-    expect(screen.getAllByRole("button", { name: "Subscribe" })).toHaveLength(1);
-  });
-
-  it("shows no trial copy for an ineligible account", () => {
-    render(
-      <PremiumContent entitlement="free" plans={PLANS} publishableKey="pk" trial={{ days: 0, eligible: false }} />,
+      <PremiumContent entitlement="free" plans={PLANS} publishableKey="pk" {...({ trial: { days: 3, eligible: true } } as object)} />,
     );
     expect(screen.queryByText(/free trial/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /free trial/i })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Subscribe" }).length).toBeGreaterThan(0);
   });
 
   it("shows the trial end date while trialing", () => {

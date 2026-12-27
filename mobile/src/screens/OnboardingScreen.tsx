@@ -52,13 +52,14 @@ import {
   NFL_TEAMS,
   ONBOARDING_CARDS,
   ONBOARDING_VISUALS,
+  PRE_LEVEL_STEPS,
   PRACTICE_APP_URL,
   PRACTICE_POINTS,
-  REAL_POINTS,
   ROLES,
   SKIP_LABEL,
-  SPORT_ACTIVE,
-  SPORT_SOON,
+  SPORT_CHOICES,
+  SPORT_SOON_LABEL,
+  WELCOME_POINTS,
   bucketForPath,
   continueWithTeamLabel,
   featureAnchor,
@@ -75,6 +76,7 @@ import {
   type OnboardingStepKey,
 } from '../lib/onboardingFlow';
 import { GUIDE_APP_ROUTE, GUIDE_CARD_CTA } from '../lib/firstLeagueGuide';
+import OnboardingPlans from '../components/OnboardingPlans';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -207,7 +209,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const { completeOnboarding, completeOnboardingViaGetStarted } = useOnboarding();
+  const { completeOnboarding, completeOnboardingViaGetStarted, markPlansSeen } = useOnboarding();
   const { setLevel: saveExperienceLevel } = useExperienceLevel();
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(0);
@@ -280,7 +282,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const pickPath = (value: OnboardingPath) => {
     setPath(value);
     trackOnboarding('experience_selected', { experience: bucketForPath(value) });
-    trackOnboarding('path_selected', { step: 'level', step_index: 0, experience: bucketForPath(value) });
+    trackOnboarding('path_selected', { step: 'level', step_index: PRE_LEVEL_STEPS.indexOf('level'), experience: bucketForPath(value) });
   };
 
   const startPractice = () => {
@@ -303,7 +305,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
     }
     if (currentKey === 'level') {
       if (!path) return;
-      trackOnboarding('completed', { step: 'level', step_index: 0, experience: bucketForPath(path) });
+      trackOnboarding('completed', { step: 'level', step_index: PRE_LEVEL_STEPS.indexOf('level'), experience: bucketForPath(path) });
       // Applies the copy immediately and saves to /v1/preferences in the background. Best effort, same as web.
       saveExperienceLevel(levelForPath(path)).catch(() => {});
     }
@@ -365,6 +367,55 @@ export default function OnboardingScreen({ navigation, route }: Props) {
       </>
     );
     switch (k) {
+      case 'welcome':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>{WELCOME_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
+          </>
+        );
+      case 'sports':
+        return (
+          <>
+            {header}
+            <View style={styles.cards}>
+              {SPORT_CHOICES.map((sport) => (
+                <View
+                  key={sport.key}
+                  accessible
+                  accessibilityRole={sport.live ? 'checkbox' : undefined}
+                  accessibilityState={sport.live ? { checked: true } : { disabled: true }}
+                  accessibilityLabel={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                >
+                <GlassPanel style={[styles.pickCard, sport.live ? styles.pickCardSelected : styles.sportSoon]}>
+                  <View style={styles.pickRow}>
+                    <View style={styles.pointText}>
+                      <AppText style={styles.rowTitle}>{sport.title}</AppText>
+                      {sport.body ? <AppText style={styles.rowBody}>{sport.body}</AppText> : null}
+                    </View>
+                    {sport.live ? (
+                      <View style={styles.sportCheck}>
+                        <Icon name="check" size="sm" color={colors.onAccent} />
+                      </View>
+                    ) : (
+                      <AppText style={styles.soonTag}>{SPORT_SOON_LABEL}</AppText>
+                    )}
+                  </View>
+                </GlassPanel>
+                </View>
+              ))}
+            </View>
+          </>
+        );
+      case 'plans':
+        return (
+          <OnboardingPlans
+            active={stepKeys[index] === 'plans'}
+            onShown={markPlansSeen}
+            onContinue={() => goTo(index + 1)}
+            onOpenLegal={(pageKey) => navigation.navigate('LegalPage', { pageKey })}
+          />
+        );
       case 'level':
         return (
           <>
@@ -406,14 +457,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.chips}>
-              <View style={[styles.chip, styles.chipOn]}>
-                <AppText style={[styles.chipText, styles.chipTextOn]}>{SPORT_ACTIVE}</AppText>
-              </View>
-              <View style={styles.chip}>
-                <AppText style={styles.chipText}>{SPORT_SOON}</AppText>
-              </View>
-            </View>
             <View style={styles.teamGrid}>
               {NFL_TEAMS.map((t) => {
                 const selected = team === t.code;
@@ -523,14 +566,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
           </>
         );
-      case 'real':
-        return (
-          <>
-            {header}
-            <View style={styles.cards}>{REAL_POINTS.map((p, i) => pointRow(String(i + 1), p.title, p.body))}</View>
-            <Button label={GUIDE_CARD_CTA} variant="secondary" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} style={styles.fullWidth} />
-          </>
-        );
       case 'connect':
         return (
           <>
@@ -551,6 +586,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                 />
               )}
               <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
+              <Button label={GUIDE_CARD_CTA} variant="ghost" onPress={() => navigation.navigate(GUIDE_APP_ROUTE)} style={styles.fullWidth} />
             </View>
           </>
         );
@@ -569,8 +605,8 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           ? FINISH_LABEL
           : NEXT_LABEL;
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
-  // The connect card carries its own actions (Connect / Sample / Practice), so no footer primary there.
-  const showPrimary = isReplay || currentKey !== 'connect';
+  // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
+  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans');
 
   return (
     <View style={styles.root}>
@@ -599,8 +635,6 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         ref={scrollRef}
         horizontal
         pagingEnabled
-        // Nothing to swipe to until card 0 is answered (isReplay has no question).
-        scrollEnabled={isReplay || path !== null}
         showsHorizontalScrollIndicator={false}
         onMomentumScrollEnd={onMomentumScrollEnd}
         style={styles.scroll}
@@ -663,7 +697,7 @@ function createStyles(colors: ThemeColors) {
       minHeight: 44,
       minWidth: 44,
       paddingHorizontal: spacing.lg,
-      borderRadius: radii.pill,
+      borderRadius: radii.sm,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.sheetBacking,
@@ -734,20 +768,9 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.border,
     },
     tagText: { fontWeight: '700', color: colors.accent },
-    chips: { flexDirection: 'row', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
-    chip: {
-      flex: 1,
-      minHeight: 44,
-      paddingHorizontal: spacing.md,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: colors.border,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    chipOn: { backgroundColor: colors.accent, borderColor: colors.accent },
-    chipText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
-    chipTextOn: { color: colors.background },
+    sportSoon: { opacity: 0.6 },
+    sportCheck: { width: 28, height: 28, borderRadius: radii.sm, backgroundColor: colors.accentStrong, alignItems: 'center', justifyContent: 'center' },
+    soonTag: { fontSize: FS.bodySm, color: colors.textSecondary, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radii.sm, paddingHorizontal: spacing.sm, paddingVertical: spacing.xs },
     teamGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, alignSelf: 'stretch', marginTop: spacing.sm },
     teamTile: {
       minHeight: 64,

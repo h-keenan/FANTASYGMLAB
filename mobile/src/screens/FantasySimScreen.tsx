@@ -175,7 +175,7 @@ export default function FantasySimScreen({ route, navigation }: Props) {
         title={phase.upsell?.title || 'See your season forecast'}
         description={
           phase.upsell?.body ||
-          'Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Start your free trial to unlock it.'
+          'Season Forecast is a Pro feature in your GM Plan: one tap shows your playoff odds, projected record and finish, title odds, and the moves and games that swing your season. Go Pro to unlock it.'
         }
       />,
     );

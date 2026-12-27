@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
+import { OnboardingPlans } from "@/components/OnboardingPlans";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -28,16 +29,17 @@ import {
   NFL_TEAMS,
   ONBOARDING_CARDS,
   ONBOARDING_VISUALS,
+  PRE_LEVEL_STEPS,
   PLAY_LABEL,
   SIM_LABEL,
   PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
-  REAL_POINTS,
   ROLES,
   SIGN_IN_LABEL,
   SKIP_LABEL,
-  SPORT_ACTIVE,
-  SPORT_SOON,
+  SPORT_CHOICES,
+  SPORT_SOON_LABEL,
+  WELCOME_POINTS,
   bucketForPath,
   continueWithTeamLabel,
   findTeam,
@@ -147,13 +149,13 @@ export function OnboardingCards({
   const pickPath = (value: OnboardingPath) => {
     setPath(value);
     trackOnboarding("experience_selected", { experience: bucketForPath(value) });
-    trackOnboarding("path_selected", { step: "level", step_index: 0, experience: bucketForPath(value) });
+    trackOnboarding("path_selected", { step: "level", step_index: PRE_LEVEL_STEPS.indexOf("level"), experience: bucketForPath(value) });
   };
 
   const next = () => {
     if (key === "level") {
       if (!path) return;
-      trackOnboarding("completed", { step: "level", step_index: 0, experience: bucketForPath(path) });
+      trackOnboarding("completed", { step: "level", step_index: PRE_LEVEL_STEPS.indexOf("level"), experience: bucketForPath(path) });
       // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
       void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
     }
@@ -196,7 +198,7 @@ export function OnboardingCards({
     if (start === null) return;
     const dx = clientX - start;
     if (startY !== null && Math.abs(clientY - startY) > Math.abs(dx)) return;
-    if (dx <= -SWIPE_THRESHOLD_PX && !isLast && path) go(step + 1);
+    if (dx <= -SWIPE_THRESHOLD_PX && !isLast && (key !== "level" || path)) go(step + 1);
     else if (dx >= SWIPE_THRESHOLD_PX) go(step - 1);
   };
 
@@ -250,6 +252,53 @@ export function OnboardingCards({
               </div>
             ) : null}
 
+            {key === "welcome" ? (
+              <div className="onboarding-cards">
+                {WELCOME_POINTS.map((p, i) => (
+                  <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
+                ))}
+              </div>
+            ) : null}
+
+            {key === "sports" ? (
+              <div className="onboarding-cards" role="group" aria-label="Sports">
+                {SPORT_CHOICES.map((sport) => (
+                  <div
+                    key={sport.key}
+                    role={sport.live ? "checkbox" : undefined}
+                    aria-checked={sport.live ? true : undefined}
+                    aria-disabled={sport.live ? undefined : true}
+                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                    className={`onboarding-glass onboarding-pick onboarding-pick--big${sport.live ? " onboarding-pick--selected onboarding-sport" : " onboarding-sport--soon"}`}
+                  >
+                    <span className="onboarding-pick-text">
+                      <span className="onboarding-row-title">{sport.title}</span>
+                      {sport.body ? <span className="onboarding-row-body">{sport.body}</span> : null}
+                    </span>
+                    {sport.live ? (
+                      <span className="onboarding-sport-check" aria-hidden="true">
+                        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3.5 8.5l3 3 6-7" />
+                        </svg>
+                      </span>
+                    ) : (
+                      <span className="onboarding-sport-soon-tag">{SPORT_SOON_LABEL}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+
+            {key === "plans" ? (
+              <OnboardingPlans
+                onContinue={() => go(step + 1)}
+                onLeave={() => {
+                  // The link leaves the page for checkout; mark the intro seen so it does not replay on return.
+                  markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
+                }}
+              />
+            ) : null}
+
             {key === "level" ? (
               <div className="onboarding-cards" role="radiogroup" aria-label={card.title}>
                 {LEVEL_CHOICES.map((choice) => (
@@ -276,14 +325,6 @@ export function OnboardingCards({
 
             {key === "team" ? (
               <>
-                <div className="onboarding-chips">
-                  <span className="onboarding-chip onboarding-chip--on" aria-current="true">
-                    {SPORT_ACTIVE}
-                  </span>
-                  <span className="onboarding-chip" aria-disabled="true">
-                    {SPORT_SOON}
-                  </span>
-                </div>
                 <div className="onboarding-team-grid" role="group" aria-label="NFL teams">
                   {NFL_TEAMS.map((t) => (
                     <button
@@ -375,19 +416,6 @@ export function OnboardingCards({
               </>
             ) : null}
 
-            {key === "real" ? (
-              <>
-                <div className="onboarding-cards">
-                  {REAL_POINTS.map((p, i) => (
-                    <PointRow key={p.title} mark={String(i + 1)} title={p.title} body={p.body} />
-                  ))}
-                </div>
-                <ButtonLink href={GUIDE_WEB_PATH} variant="secondary" fullWidth data-testid="onboarding-guide-link">
-                  {GUIDE_CARD_CTA}
-                </ButtonLink>
-              </>
-            ) : null}
-
             {connectCard ? (
               <div className="onboarding-connect">
                 <ConnectModeTabs>
@@ -407,6 +435,9 @@ export function OnboardingCards({
                 >
                   {NO_LEAGUE_PRACTICE_LABEL}
                 </ButtonLink>
+                <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
+                  {GUIDE_CARD_CTA}
+                </ButtonLink>
               </div>
             ) : null}
           </div>
@@ -418,7 +449,7 @@ export function OnboardingCards({
               {BACK_LABEL}
             </button>
           ) : null}
-          {connectCard ? null : (
+          {connectCard || key === "plans" ? null : (
             <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
               {primaryLabel}
             </Button>

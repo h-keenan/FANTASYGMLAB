@@ -59,7 +59,7 @@ export function funnelStepIndex(step: FirstRunFunnelStep): number {
 
 /** Offer card copy. Price and trial terms are never typed here: the Pro page shows the real ones before any purchase. */
 export const TRIAL_OFFER_TITLE = "Want every move, not just the top few?";
-export const TRIAL_OFFER_NOTE = "Free keeps working. Trial length and price are shown before you start anything.";
+export const TRIAL_OFFER_NOTE = "Free keeps working. The price is shown before you start anything.";
 export const TRIAL_OFFER_CTA = "See Pro plans";
 export const TRIAL_OFFER_DISMISS = "Continue free";
 

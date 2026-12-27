@@ -273,7 +273,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
               title={locked.title || 'Know where you stand on draft capital'}
               description={
                 locked.body ||
-                'Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Start your free trial to unlock them.'
+                'Your draft stance, league-wide pick decision signals, pick values and the best trade partners for your picks are Pro. Go Pro to unlock them.'
               }
             />
           </View>

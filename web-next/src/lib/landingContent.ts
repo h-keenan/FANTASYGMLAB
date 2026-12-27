@@ -63,7 +63,7 @@ export const LANDING_SIM_SLIDES: readonly LandingSlide[] = [
 
 export const LANDING_TERMS: readonly { title: string; body: string }[] = [
   { title: "Your league stays yours", body: "Sleeper needs only your username. Yahoo uses Yahoo sign-in. We never see your password or change your lineup." },
-  { title: "Free never needs a card", body: "The free plan has real recommendations. Pro removes the limits, with a free trial that asks for a card." },
+  { title: "Free never needs a card", body: "The free plan has real recommendations. Pro removes the limits." },
   { title: "Cancel anytime", body: "Switch plans or stop whenever you like. The methodology page shows how every number is made." },
 ];
 

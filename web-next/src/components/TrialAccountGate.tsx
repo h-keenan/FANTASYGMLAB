@@ -9,7 +9,7 @@ import { ApiError } from "@/lib/api";
 /** Stable machine code returned by the create-checkout-session Edge Function for guests. */
 export const ACCOUNT_REQUIRED_CODE = "account_required";
 
-export const ACCOUNT_REQUIRED_MESSAGE = "Create an account to start your free trial.";
+export const ACCOUNT_REQUIRED_MESSAGE = "Create an account to subscribe.";
 
 /** True when a checkout call was refused because the caller is a guest (anonymous) session. */
 export function isAccountRequiredError(err: unknown): boolean {
@@ -17,7 +17,7 @@ export function isAccountRequiredError(err: unknown): boolean {
 }
 
 /**
- * Replaces the "Start trial" / "Subscribe" button for guest (anonymous)
+ * Replaces the "Subscribe" button for guest (anonymous)
  * sessions. Guests may not buy: a purchase would attach to a throwaway user
  * id. Reveals the existing sign-in / create-account form (email, Google,
  * Apple) in place; on email success the caller's session is a real account,
