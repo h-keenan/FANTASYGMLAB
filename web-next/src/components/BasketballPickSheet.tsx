@@ -78,7 +78,7 @@ export function BasketballPickSheet({
           {view.chip ? <InjuryChip chip={view.chip} /> : null}
         </div>
         {view.why ? (
-          <div className="glass-nested rounded-2xl px-3 py-2" style={{ borderColor: "var(--color-accent)" }}>
+          <div className="open-section rounded-2xl" style={{ borderColor: "var(--color-accent)" }}>
             <p className="text-label font-bold" style={{ color: "var(--color-accent)" }}>
               {view.whyTitle}
             </p>

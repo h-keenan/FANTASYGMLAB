@@ -70,7 +70,7 @@ function PlanRow({ step, index, body, preview, divider }: { step: PlanStep; inde
   const expandable = Boolean(body);
   const head = (
     <>
-      <span className="glass-nested flex shrink-0 items-center justify-center text-body font-bold tabular-nums" style={{ width: 30, height: 30, borderRadius: "var(--radius-md, 10px)", color: "var(--color-accent)" }}>
+      <span className="open-section flex shrink-0 items-center justify-center text-body font-bold tabular-nums" style={{ width: 30, height: 30, borderRadius: "var(--radius-md, 10px)", color: "var(--color-accent)" }}>
         {index + 1}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
@@ -121,7 +121,7 @@ export function PlanList({ steps, bodyFor, previewFor }: { steps: PlanStep[]; bo
   return (
     <section className="flex flex-col gap-2" aria-label={GM_PLAN_VIEW_COPY.yourPlan} data-testid="gm-plan-list">
       <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{topOfLabel(steps.length)}</span>}>{GM_PLAN_VIEW_COPY.yourPlan}</SectionTitle>
-      <div className="glass-surface flex flex-col p-1">
+      <div className="open-section flex flex-col">
         {head.map((step, i) => (
           <PlanRow key={step.key} step={step} index={i} body={bodyFor(step)} preview={previewFor?.(step)} divider={i < head.length - 1 || open} />
         ))}
@@ -153,7 +153,7 @@ export function CappedList({ items, noun, testId }: { items: readonly ReactNode[
         </Collapse>
       ) : null}
       {rest.length > 0 ? (
-        <div className="glass-surface">
+        <div className="open-section">
           <SeeAllRow open={open} total={items.length} noun={noun} onToggle={() => setOpen((o) => !o)} testId={`${testId}-expand`} />
         </div>
       ) : null}

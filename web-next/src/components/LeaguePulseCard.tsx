@@ -126,7 +126,7 @@ export function LeaguePulseCard({
   if (!highlights || highlights.length === 0) return null;
 
   return (
-    <article className="glass-surface flex flex-col gap-3 p-4" data-testid="league-pulse-card">
+    <article className="open-section flex flex-col gap-3" data-testid="league-pulse-card">
       {/* The header is the link to League Activity; each team name below is its own team-sheet target (never nested in a link). */}
       <InsightLink insight="league_activity" league={{ id: leagueId, name: leagueName }} spoken={["League Activity", ...highlights.map((h) => `${h.label} ${h.team.team_name || "Team"} ${h.metric}`)]} noChevron testId="league-pulse-link">
         <div className="flex items-center justify-between gap-2">
@@ -139,7 +139,7 @@ export function LeaguePulseCard({
             <div className="flex-1 flex flex-col min-w-0">
               <span
                 className=""
-                style={{ font: "var(--type-supporting-metadata)", letterSpacing: "var(--letter-spacing-badge)", color: toneColor(highlight.tone) }}
+                style={{ font: "var(--type-supporting-metadata)", color: toneColor(highlight.tone) }}
               >
                 {highlight.label}
               </span>

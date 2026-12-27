@@ -209,7 +209,7 @@ function TradeStory({ story, myRosterId, onOpenHistory }: { story: RecapStory; m
     );
   }
   return (
-    <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid="recap-trade-card">
+    <section className="open-section flex min-w-0 flex-col gap-2" style={{ borderRadius: "var(--radius-panel)" }} data-testid="recap-trade-card">
       <div className="min-w-0 break-words text-sm font-extrabold">{story.title}</div>
       {sides.map((side, i) => (
         <div key={`${side.roster_id}-${i}`} className="flex min-w-0 flex-col gap-1">

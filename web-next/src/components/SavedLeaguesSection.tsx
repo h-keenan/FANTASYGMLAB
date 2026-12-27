@@ -84,7 +84,7 @@ export function SavedLeaguesSection() {
           {error}
         </p>
       ) : null}
-      <ul className="enter-list glass-surface flex flex-col">
+      <ul className="enter-list open-section flex flex-col">
         {leagues.map((league, index) => (
           <li
             key={league.league_id}

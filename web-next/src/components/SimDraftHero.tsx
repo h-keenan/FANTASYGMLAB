@@ -15,7 +15,7 @@ import {
 } from "@/lib/simDraft";
 import { simFmtValue, simPlayerAnatomyRef, type SimDraftState, type SimGamePlayer, type SimPos, type SimSlot } from "@/lib/simGame";
 
-const LABEL_STYLE = { color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" } as const;
+const LABEL_STYLE = { color: "var(--color-text-muted)" } as const;
 
 /** Fixed-size team emblem: initials in a ring, accented for your own team. */
 export function SimDraftEmblem({ name, you = false }: { name: string; you?: boolean }) {

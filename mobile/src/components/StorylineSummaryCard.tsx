@@ -40,7 +40,7 @@ export default function StorylineSummaryCard({
       <View style={styles.headerRow}>
         <Ionicons name="newspaper-outline" size={15} color={colors.textSecondary} style={styles.icon} />
         <AppText style={[styles.label, { color: colors.textSecondary }]}>
-          {`WEEK ${recap.week} STORYLINES`.toUpperCase()}
+          {`Week ${recap.week} storylines`}
         </AppText>
       </View>
       <AppText style={styles.headline} numberOfLines={2}>
@@ -71,13 +71,12 @@ export default function StorylineSummaryCard({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: {
-      borderLeftWidth: 4,
       padding: spacing.lg,
       marginBottom: spacing.sm,
     },
     headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: spacing.xs },
     icon: { marginRight: spacing.xs },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.4 },
+    label: { fontSize: FS.caption, fontWeight: '700' },
     headline: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
     storyList: { gap: spacing.sm },
     storyRow: {
@@ -94,6 +93,6 @@ function createStyles(colors: ThemeColors) {
       gap: 2,
       marginTop: spacing.md,
     },
-    footerText: { fontSize: FS.label, fontWeight: '700', color: colors.accentSoft, letterSpacing: 0.4 },
+    footerText: { fontSize: FS.label, fontWeight: '700', color: colors.accentSoft },
   });
 }

@@ -47,7 +47,7 @@ export function TopProspectsAtPick({
   const chip = pickChipLabel(pick);
 
   return (
-    <section className="glass-surface flex flex-col gap-3 p-3" data-testid="top-prospects-at-pick" aria-label="Top prospects at your pick">
+    <section className="open-section flex flex-col gap-3" data-testid="top-prospects-at-pick" aria-label="Top prospects at your pick">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>Top prospects at your pick</h2>
         {chip ? <ToneBadge label={chip} color="var(--color-warning)" /> : null}
@@ -67,7 +67,7 @@ export function TopProspectsAtPick({
             {top.rows.map((row) => {
               const fits = needPositions?.has(row.position.toUpperCase());
               return (
-                <li key={row.id} className="glass-nested flex items-center gap-3 p-2" data-testid="top-prospect-row">
+                <li key={row.id} className="open-section flex items-center gap-3" data-testid="top-prospect-row">
                   <ProspectAvatar logo={row.school_logo_url} position={row.position} name={row.name} size={40} />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex min-w-0 items-center gap-1.5">
@@ -93,7 +93,7 @@ export function TopProspectsAtPick({
       <button
         type="button"
         onClick={onSeeAll}
-        className="glass-nested flex items-center justify-between gap-2 px-4 text-left text-base font-bold"
+        className="open-section flex items-center justify-between gap-2 text-left text-base font-bold"
         style={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)" }}
       >
         See all prospects

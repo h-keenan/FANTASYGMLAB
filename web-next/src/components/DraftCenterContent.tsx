@@ -230,7 +230,7 @@ export function DraftCenterContent({
                 glyph="bench"
               />
               <MaybeInsight insight="strategy" league={league} spoken={["Strategy", posture.strategy_display]}>
-              <div className="glass-surface flex flex-col gap-1 p-3 min-w-0">
+              <div className="open-section flex flex-col gap-1 min-w-0">
                 <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
                   <SnapshotTileGlyph name="power" />
                   Strategy
@@ -351,7 +351,7 @@ function CapitalCell({
   const percent = percentile === null ? null : Math.round(percentile);
   return (
     <MaybeInsight insight={insight} league={league} spoken={[label, formatRank(rank, tied), note]}>
-    <div className="glass-surface flex items-center gap-2 p-3 min-w-0" style={rank === 1 ? { borderColor: "var(--color-accent)" } : undefined}>
+    <div className="open-section flex items-center gap-2 min-w-0" style={rank === 1 ? { borderColor: "var(--color-accent)" } : undefined}>
       <div className="flex flex-col gap-1 min-w-0 flex-1">
         <span className="flex items-center gap-1 text-xs" style={{ color: "var(--color-text-muted)" }}>
           <SnapshotTileGlyph name={glyph} />

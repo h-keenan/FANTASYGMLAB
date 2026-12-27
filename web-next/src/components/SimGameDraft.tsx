@@ -392,7 +392,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         <SectionHeading note={`Starters: ${game.settings.slots.join(", ")}.`}>Your roster</SectionHeading>
         <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${needs.length}, minmax(0, 1fr))` }} aria-label="Roster needs">
           {needs.map((n) => (
-            <li key={n.pos} className="glass-surface p-2 text-center">
+            <li key={n.pos} className="open-section text-center">
               <p className="text-xs font-bold">{n.pos}</p>
               <p className="text-sm font-extrabold" style={{ color: n.have >= n.starters ? "var(--color-success)" : "var(--color-warning)" }}>
                 {n.have}/{n.starters}
@@ -563,7 +563,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
   return (
     <div className="flex flex-col gap-3 enter-rise" data-testid="draft-recap">
       <AccentCard accent="var(--color-success)" as="section">
-        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Draft complete</p>
+        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)" }}>Draft complete</p>
         <p className="text-lg font-extrabold">Your team is set for Week 1.</p>
         {mine ? (
           <div className="flex items-center gap-3">
