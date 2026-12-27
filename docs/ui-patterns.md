@@ -1201,6 +1201,8 @@ Nothing is dropped: an entry leaves the plain "Needs attention" card only when a
 the Lineup / Standing / Position rooms modules stay under the header. Rows reuse the existing `PlayerRow`; when the compact
 V1/V2 `PlayerRow` lands, swap it inside `AttentionRow` only.
 
+**My Team Fix lineup (Apple polish):** when a starter is flagged, `Fix lineup` is ONE full-width primary (cyan) button directly under the Starters list (`RosterSection` `after` slot, web and app), not a small secondary button above it. The open-slots and basis notes stay above the list.
+
 ### This week overview (Today, 2026-11-28, owner: "a quick overview of your team ... at quick glance")
 Today lists problems only, so a fine week was nearly empty. Today now shows the approved **bento**: a matchup hero, then the **This week** tiles.
 The model is unchanged: ALWAYS the same six rows, built by ONE model (`lib/todayOverview.ts` `buildTodayOverview`, byte-identical web /

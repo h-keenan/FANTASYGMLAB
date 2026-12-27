@@ -272,13 +272,13 @@ export function MyTeamContent({
           {openSlots}
         </p>
       ) : null}
-      {flaggedStarters > 0 && leagueId ? (
-        <ButtonLink variant="secondary" size="sm" href={lineupHref}>
-          Fix lineup
-        </ButtonLink>
-      ) : null}
     </>
   );
+  const lineupAction = flaggedStarters > 0 && leagueId ? (
+    <ButtonLink variant="primary" fullWidth href={lineupHref}>
+      Fix lineup
+    </ButtonLink>
+  ) : null;
 
   const highlightedRow = highlightPlayerId ? tabs.find((t) => t.players.some((p) => p.player_id === highlightPlayerId))?.value : undefined;
 
@@ -333,6 +333,7 @@ export function MyTeamContent({
                 highlightPlayerId={highlightedRow === t.value ? highlightPlayerId : undefined}
                 onOpen={openRow}
                 notes={t.value === "starters" ? lineupNotes : undefined}
+                after={t.value === "starters" ? lineupAction : undefined}
               />
             ))}
             {keeperList.length > 0 && keepers ? (

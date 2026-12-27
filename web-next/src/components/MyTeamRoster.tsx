@@ -79,6 +79,7 @@ export function RosterSection({
   showValue = false,
   onOpen,
   notes,
+  after,
   testId,
 }: {
   title: string;
@@ -93,6 +94,8 @@ export function RosterSection({
   showValue?: boolean;
   onOpen: (player: RosterPlayerLike) => void;
   notes?: ReactNode;
+  /** Sits under the list: the section's one action (Fix lineup). */
+  after?: ReactNode;
   testId: string;
 }) {
   const hiddenHighlight = collapsible && highlightPlayerId ? players.findIndex((p) => p.player_id === highlightPlayerId) >= shownCount : false;
@@ -148,6 +151,7 @@ export function RosterSection({
           </>
         ) : null}
       </div>
+      {after}
     </section>
   );
 }

@@ -82,6 +82,7 @@ export function RosterSection({
   showValue = false,
   onOpen,
   notes,
+  after,
   testID,
 }: {
   title: string;
@@ -95,6 +96,8 @@ export function RosterSection({
   showValue?: boolean;
   onOpen: (player: RosterPlayerLike) => void;
   notes?: React.ReactNode;
+  /** Sits under the list: the section's one action (Fix lineup). */
+  after?: React.ReactNode;
   testID: string;
 }) {
   const { colors } = useThemeMode();
@@ -146,6 +149,7 @@ export function RosterSection({
           </>
         ) : null}
       </GlassCard>
+      {after}
     </View>
   );
 }
