@@ -63,7 +63,7 @@ export function PlayerHeroPanel({
   return (
     <section
       className={`pp-hero pp-order-1${block ? " pp-hero--team" : ""}`}
-      style={block && ink ? ({ background: block, color: ink, "--color-text-primary": ink, "--color-text-secondary": ink, "--color-text-muted": ink, "--color-accent": ink } as CSSProperties) : undefined}
+      style={block && ink ? ({ background: block, color: ink } as CSSProperties) : undefined}
       aria-label={`${name} summary`}
       data-testid="player-hero"
       data-team-block={block ? team : undefined}

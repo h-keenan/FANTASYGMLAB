@@ -5623,3 +5623,5 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .pp-hero--team { padding: var(--space-md); border-radius: var(--radius-lg); }
 .pp-hero--team .position-badge { color: inherit; }
 .pp-hero .pqv-meta-pill { padding: 0; border: none; border-radius: 0; background: none; }
+.pp-hero--team .pp-hero-id,
+.pp-hero--team .pp-hero-id * { color: inherit !important; }
