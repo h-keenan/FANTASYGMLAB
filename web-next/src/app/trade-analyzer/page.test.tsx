@@ -12,7 +12,9 @@ describe("/trade-analyzer public page", () => {
 
   it("has crawlable SEO metadata: title, description, canonical, OG image", async () => {
     const metadata = await generateMetadata({ searchParams: Promise.resolve({}) });
+    expect(String(metadata.title)).toMatch(/Is This Trade Fair/);
     expect(String(metadata.title)).toMatch(/Trade Analyzer/);
+    expect(String(metadata.description)).toMatch(/is fair/);
     expect(String(metadata.description).length).toBeLessThanOrEqual(160);
     expect(metadata.alternates?.canonical).toBe("https://app.fantasygmlab.com/trade-analyzer");
     expect(JSON.stringify(metadata.openGraph)).toContain("og-image.png");
@@ -38,6 +40,7 @@ describe("/trade-analyzer public page", () => {
     expect(html).toContain("<h1");
     expect(html).toContain("Fantasy Football Trade Analyzer");
     for (const item of TRADE_FAQ) expect(html).toContain(item.q);
+    expect(html).toContain("Is this trade fair?");
     expect(html).toContain("fantasycalc.com");
     expect(html).toContain('href="/dynasty-trade-value-chart"');
     expect(html).toContain('href="/dynasty-tools"');

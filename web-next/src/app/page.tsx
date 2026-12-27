@@ -17,6 +17,8 @@ import {
 } from "@/components/LandingSections";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { ValuesCredit } from "@/components/ValuesCredit";
+import { JsonLd } from "@/components/seo/SeoChrome";
+import { organizationLd, webSiteLd } from "@/lib/seo/jsonld";
 import { LANDING_SHARE_SCRIPT } from "@/lib/landingShare";
 import { absoluteUrl, OG_IMAGE } from "@/lib/seo/site";
 import { LANDING_PENDING_SCRIPT, LANDING_ROOT_ID } from "@/lib/landingPending";
@@ -56,6 +58,8 @@ export const metadata: Metadata = {
 
 const FOOTER_LINKS = [
   { href: "/start-your-first-league", label: "Start your first league" },
+  { href: "/trade-analyzer", label: "Is this trade fair?" },
+  { href: "/dynasty-tools", label: "Player rankings" },
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
   { href: "/refund", label: "Refunds" },
@@ -66,6 +70,7 @@ const FOOTER_LINKS = [
 export default function LandingPage() {
   return (
     <div id={LANDING_ROOT_ID} className="flex-1 flex flex-col" suppressHydrationWarning>
+      <JsonLd data={[organizationLd({ description: DESCRIPTION }), webSiteLd({ description: DESCRIPTION })]} />
       <InlineScript html={LANDING_PENDING_SCRIPT} />
       <InlineScript html={LANDING_SHARE_SCRIPT} />
       <main className="fd-landing-content fd-landing-dark flex-1 flex flex-col items-center px-4 py-4 md:py-8">

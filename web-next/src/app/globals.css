@@ -6448,6 +6448,16 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-trust-card {
   padding: 20px;
 }
+.lv2-learn {
+  margin: 0;
+  font-size: var(--text-body-sm);
+  color: var(--color-text-secondary);
+}
+.lv2-learn a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .lv2-trust-card p {
   margin: 6px 0 0;
   color: var(--color-text-secondary);

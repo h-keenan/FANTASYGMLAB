@@ -433,6 +433,27 @@ describe("LandingPage simplified content", () => {
     }
   });
 
+  it("links the guide, trade analyzer, rankings hub and methodology from the body and footer", () => {
+    mockAuth(null);
+    render(<LandingPage />);
+    const body = screen.getByTestId("landing-learn-links");
+    const hrefs = Array.from(body.querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(hrefs).toEqual(["/start-your-first-league", "/trade-analyzer", "/dynasty-tools", "/methodology"]);
+    const footer = Array.from(screen.getByRole("contentinfo").querySelectorAll("a")).map((a) => a.getAttribute("href"));
+    expect(footer).toEqual(expect.arrayContaining(["/trade-analyzer", "/dynasty-tools"]));
+  });
+
+  it("emits Organization and WebSite JSON-LD with the canonical origin", () => {
+    mockAuth(null);
+    const { container } = render(<LandingPage />);
+    const blocks = Array.from(container.querySelectorAll('script[type="application/ld+json"]')).map((el) => JSON.parse(el.textContent || "{}"));
+    expect(blocks.map((b) => b["@type"]).sort()).toEqual(["Organization", "WebSite"]);
+    for (const b of blocks) {
+      expect(b.name).toBe("FantasyDesk");
+      expect(b.url).toBe("https://app.fantasygmlab.com");
+    }
+  });
+
   it("no longer renders the trade card, steps, feature cards, seasonal strip, phone screens or trial headline", () => {
     mockAuth(null);
     render(<LandingPage />);

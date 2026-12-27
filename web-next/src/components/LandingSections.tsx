@@ -14,6 +14,8 @@ import {
 } from "@/lib/landingContent";
 import { PLAY_LABEL, SIM_LABEL } from "@/lib/onboardingFlow";
 import { SIM_QUICKSTART_PATH } from "@/lib/connectFlow";
+import { GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
+import { HUB_PATH, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
 import { SAMPLE_ROUTE } from "@/lib/sampleLeague";
 
 export const LANDING_HERO_CTA_ID = "lv2-hero-cta";
@@ -101,6 +103,13 @@ export function LandingNewToFantasy() {
           </li>
         ))}
       </ol>
+      <p className="lv2-learn" data-testid="landing-learn-links">
+        Want to read first? See{" "}
+        <Link href={GUIDE_WEB_PATH}>how to start your first league</Link>, check{" "}
+        <Link href={TRADE_ANALYZER_PUBLIC_PATH}>whether a trade is fair</Link>, browse the{" "}
+        <Link href={HUB_PATH}>free player rankings and tools</Link>, or learn{" "}
+        <Link href="/methodology">how we value players</Link>.
+      </p>
     </section>
   );
 }
