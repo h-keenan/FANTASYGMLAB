@@ -17,8 +17,8 @@ def _ids(layout):
 def test_default_layout_has_every_known_section_once():
     layout = dl.default_layout()
     assert _ids(layout) == list(dl.KNOWN_IDS) and len(set(_ids(layout))) == len(dl.KNOWN_IDS)
-    assert {s["id"]: s["on"] for s in layout["sections"]}["news"] is True
-    assert {s["id"]: s["on"] for s in layout["sections"]}["player_value_changes"] is False
+    assert {s["id"]: s["on"] for s in layout["sections"]}["news"] is False
+    assert {s["id"]: s["on"] for s in layout["sections"]}["league_scores"] is True
 
 
 def test_unknown_ids_and_duplicates_and_junk_are_ignored():
@@ -36,8 +36,8 @@ def test_a_section_added_later_joins_at_its_default_position():
     out = dl.normalize_layout(saved)
     ids = _ids(out)
     assert set(ids) == set(dl.KNOWN_IDS)
-    # placed right after its default predecessor (the saved list is reversed here, so learn is already placed)
-    assert ids.index("player_value_changes") == ids.index("learn") + 1
+    # placed right after its default predecessor (the saved list is reversed here, so news is already placed)
+    assert ids.index("player_value_changes") == ids.index("news") + 1
     assert {s["id"]: s["on"] for s in out["sections"]}["player_value_changes"] is False
 
 
