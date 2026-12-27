@@ -11,6 +11,9 @@ import { TodayHealthModule } from "@/components/TodayHealthModule";
 import { DismissibleModule, TodayRestoreLine } from "@/components/DismissibleModule";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
+import { TodayScoreStrip } from "@/components/TodayScoreStrip";
+import { TodayLineupList } from "@/components/TodayLineupList";
+import { todayGames, todayLineupRows } from "@/lib/todayDay";
 import { TodayPriorityCard } from "@/components/TodayPriorityCard";
 import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref, handledRows } from "@/components/TodayDoFirst";
 import { LargeTitle } from "@/components/ui/TitleKit";
@@ -239,12 +242,25 @@ export function DashboardContent({
         <FreshnessLabel datasets={["values", "injuries"]} className="block text-caption leading-snug [text-wrap:balance]" />
       </div>
 
+      {/* The real games of the players in this matchup (no league-independent slate exists); nothing without a matchup. */}
+      {sample ? null : <TodayScoreStrip games={todayGames(teamStatus.matchup)} />}
+
       {userId ? <StartHereCard userId={userId} accountCreatedAt={accountCreatedAt} leagueId={leagueId} leagueName={leagueName} /> : null}
 
       {data.platform_notice ? (
         <p className="m-0 text-caption" style={{ color: "var(--color-text-muted)" }} data-testid="platform-notice">
           {data.platform_notice}
         </p>
+      ) : null}
+
+      {!settled ? (
+        <div aria-busy="true" data-testid="team-status-hero-loading">
+          <SkeletonTodayHero />
+        </div>
+      ) : matchupLine ? (
+        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
+          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
+        </DismissibleModule>
       ) : null}
 
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
@@ -262,15 +278,7 @@ export function DashboardContent({
         </DismissibleModule>
       ) : null}
 
-      {!settled ? (
-        <div aria-busy="true" data-testid="team-status-hero-loading">
-          <SkeletonTodayHero />
-        </div>
-      ) : matchupLine ? (
-        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
-          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
-        </DismissibleModule>
-      ) : null}
+      {sample ? null : <TodayLineupList rows={todayLineupRows(teamStatus.matchup)} />}
 
       {/* Desktop (1024+) keeps the ranked list; phones read the same decisions as the "Also today" rows inside the overview below. */}
       {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (

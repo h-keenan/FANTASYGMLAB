@@ -40,6 +40,9 @@ import DirectionCheckinCard from '../components/DirectionCheckinCard';
 import TradeDeadlineCard from '../components/TradeDeadlineCard';
 import { DismissibleModule, TodayRestoreLine } from '../components/DismissibleModule';
 import TodayMatchupCard from '../components/TodayMatchupCard';
+import TodayScoreStrip from '../components/TodayScoreStrip';
+import TodayLineupList from '../components/TodayLineupList';
+import { todayGames, todayLineupRows } from '../lib/todayDay';
 import TodayPriorityCard from '../components/TodayPriorityCard';
 import { buildDoThisFirst } from '../lib/todayFirst';
 import { TodayAllClear, TodayDoFirstCard, decisionRoute, handledRows } from '../components/TodayDoFirst';
@@ -561,6 +564,8 @@ export default function DashboardScreen({ route, navigation }: Props) {
         {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} style={styles.headLine} /> : null}
         <FreshnessLabel datasets={['values', 'injuries']} style={styles.headLine} />
       </View>
+      <TodayScoreStrip games={todayGames(matchup)} />
+
       {session?.user?.id ? (
         <StartHereCard
           userId={session.user.id}
@@ -573,6 +578,15 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       {dashboardData?.platform_notice ? (
         <AppText style={{ color: colors.textSecondary, fontSize: FS.label }}>{dashboardData.platform_notice}</AppText>
+      ) : null}
+
+      {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
+      {matchupQuery.isPending ? (
+        <SkeletonTodayHero />
+      ) : matchupLine ? (
+        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
+        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
+        </DismissibleModule>
       ) : null}
 
       {/* "Do this first" (lib/todayFirst.ts): the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
@@ -602,14 +616,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
         </View>
       ) : null}
 
-      {/* This week's matchup: the one place Today states the score and the win chance (ring card, tap expands the swing players). */}
-      {matchupQuery.isPending ? (
-        <SkeletonTodayHero />
-      ) : matchupLine ? (
-        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
-        <TodayMatchupCard line={matchupLine} matchup={matchup} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={() => navigate('Matchup', { leagueId, leagueName })} move={heroDecision ? undefined : bestMove ? { text: bestMove.text, onPress: () => navigate('Matchup', bestMove.swap.out?.id && bestMove.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: bestMove.swap.out.id, in: bestMove.swap.replacement.id } : { leagueId, leagueName, plan: 'all' }) } : null} />
-        </DismissibleModule>
-      ) : null}
+      <TodayLineupList rows={todayLineupRows(matchup)} />
 
       <SwitchToFullToolsPrompt />
 

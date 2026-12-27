@@ -100,7 +100,9 @@ describe("PortfolioContent", () => {
     expect(screen.getByText("Listed questionable with a hamstring issue.")).toBeInTheDocument();
     expect(screen.getByText("Top Priority")).toBeInTheDocument();
     expect(screen.getByText("Watch")).toBeInTheDocument();
-    expect(screen.getByText("Open Dynasty Overlords Dashboard →")).toBeInTheDocument();
+    // One way in per league: the header row. The duplicate "Open ... Dashboard" button is gone.
+    expect(screen.queryByText("Open Dynasty Overlords Dashboard →")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open Dynasty Overlords Dashboard" })).toBeInTheDocument();
   });
 
   // coridian_, 2026-10-19 (screenshot): "this is a trade and a usage

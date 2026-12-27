@@ -77,6 +77,16 @@ Rules:
 - **App light mode.** Every app screen and component reads `colors` from `useThemeMode()` and builds styles from it, so Day and Auto
   work everywhere. `scripts/check_app_theme.mjs` fails any new import of the static dark `colors`; the only exceptions are the ten share
   cards, which render an image to share and stay dark like web's share-card PNGs.
+- **First run (group 2).** The first screen has nothing at the top, a large `ScoreboardHero` (colour blocks plus our own scoreboard of
+  made-up teams from `lib/scoreboardSample.ts`; no photos, NFL logos or team marks, one swappable component), one headline, one line, a
+  "Get started" button and a plain "I already have an account" link. Every later onboarding step is a plain list (`.ob-list`, no numbered
+  boxes) with a small plain Skip; nothing traps a user.
+- **Today (group 2b).** Order: score strip (`TodayScoreStrip`), your matchup in large numbers (`TodayMatchupCard`, `todayBigNumbers`: live
+  points with the projection under them, or the projection labelled "projected" before kickoff), one lead story (`HeroCard` with `team`: the
+  header sits on the lead player's team colour from `lib/teamBlockColors.ts`, text colour computed, and `lib/teamBlockColors.test.ts`
+  proves 4.5:1 for all 32 teams), then the plain lineup list (`TodayLineupList`). The strip and lineup come from `lib/todayDay.ts`, built
+  only from the matchup read Today already makes (the API has no league-independent NFL slate), so no matchup, no games or a bye week means
+  the slot is left out. Nothing is estimated. Names are "J. Surname", never cut with an ellipsis.
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
