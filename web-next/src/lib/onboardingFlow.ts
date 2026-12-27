@@ -168,10 +168,10 @@ export type LandingVisualKey =
   | "simcomplete";
 
 export const LANDING_VISUAL_ALT: Record<LandingVisualKey, string> = {
-  today: "Illustration of the Today screen: a top priority and the next moves",
-  matchup: "Illustration of the matchup screen: both lineups and win chance",
-  trade: "Illustration of the trade grader: what you give, what you get and a verdict",
-  waivers: "Illustration of the waiver board: free agents ranked by fit",
+  today: "Sample league Today screen: the matchup, the first move to make and the start of the lineup",
+  matchup: "Sample league lineup: each starter with points so far or a projection",
+  trade: "Sample league trade: what you give, what you get and a verdict",
+  waivers: "Sample league Today lists: a waiver add, a trade, news and the playoff outlook",
   odds: "Illustration of playoff odds from simulated seasons",
   simdraft: "Illustration of a practice season draft with the best player left",
   simhome: "Illustration of a practice season week at a glance",

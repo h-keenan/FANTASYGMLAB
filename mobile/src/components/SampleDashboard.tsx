@@ -3,12 +3,17 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import LeaguePulseCard from './LeaguePulseCard';
+import TodayLineupList from './TodayLineupList';
 import TodayMatchupCard from './TodayMatchupCard';
+import TodayPriorityCard from './TodayPriorityCard';
+import TodayScoreStrip from './TodayScoreStrip';
 import TodayOverview from './TodayOverview';
+import { TODAY_COPY, todayPriorityFromSwap } from '../lib/todayHeroView';
 import { useDensity } from '../context/DensityContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import {
   SAMPLE_BLOCKED_MESSAGE,
+  SAMPLE_BLOCK_COLOR,
   SAMPLE_DASHBOARD_NOTE,
   SAMPLE_LEAGUE_NAME,
 } from '../lib/sampleLeague';
@@ -42,6 +47,7 @@ export default function SampleDashboard() {
   const snapshot = useMemo(sampleTeamSnapshot, []);
   const pulseTeams = useMemo(samplePulseTeams, []);
   const block = () => setBlocked(true);
+  const priority = useMemo(() => todayPriorityFromSwap(today.move.swap), [today]);
   const navigation = useMemo(
     () => ({ navigate: () => setBlocked(true) }) as unknown as DashboardNavigation,
     [],
@@ -59,8 +65,11 @@ export default function SampleDashboard() {
         </AppText>
       ) : null}
       {/* The real Today models over fictional fixtures; every navigation is the blocked-tap prompt. */}
-      <TodayMatchupCard line={today.line} matchup={null} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={block} move={{ text: today.move.text, onPress: block }} />
-      <TodayOverview overview={today.overview} leagueId={leagueId} leagueName={leagueName} onNavigate={block} />
+      <TodayScoreStrip games={today.day.games} />
+      <TodayMatchupCard line={today.line} matchup={null} leagueId={leagueId} leagueName={leagueName} onOpenMatchup={block} move={priority ? undefined : { text: today.move.text, onPress: block }} />
+      {priority ? <TodayPriorityCard view={priority} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} blockColor={SAMPLE_BLOCK_COLOR} noPhotos onPress={block} /> : null}
+      <TodayLineupList rows={today.day.lineup} />
+      <TodayOverview overview={today.overview} leagueId={leagueId} leagueName={leagueName} onNavigate={block} noFaces showHandled={!priority} heroKind={priority ? 'lineup' : null} />
       <WatchlistAlertsSection
         snapshot={snapshot}
         items={watchItems}
@@ -78,7 +87,7 @@ export default function SampleDashboard() {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    wrap: { gap: spacing.md },
+    wrap: { gap: spacing.lg },
     note: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
     blocked: { fontSize: FS.label, fontWeight: '700', color: colors.accent },
   });

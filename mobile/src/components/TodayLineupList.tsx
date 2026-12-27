@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import ListRow from './ListRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import SectionHeading from './SectionHeading';
-import { Surface } from './kit';
+import PlainList from './PlainList';
 import type { DayLineupRow } from '../lib/todayDay';
 import { listRowDivider } from '../lib/uiPrimitives';
 import { spacing } from '../theme';
@@ -20,7 +20,7 @@ export default function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineu
   return (
     <View style={styles.wrap} testID="today-lineup">
       <SectionHeading title="Your lineup" sentenceCase />
-      <Surface padding="none">
+      <PlainList>
         {rows.map((r, i) => (
           <ListRow
             key={r.key}
@@ -33,7 +33,7 @@ export default function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineu
             testID="today-lineup-row"
           />
         ))}
-      </Surface>
+      </PlainList>
     </View>
   );
 }

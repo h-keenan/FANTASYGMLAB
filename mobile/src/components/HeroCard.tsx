@@ -36,6 +36,7 @@ export default function HeroCard({
   testID = PRIMITIVE_TEST_IDS.heroCard,
   enterScope,
   team,
+  blockColor,
 }: {
   kicker?: string;
   title: string;
@@ -52,15 +53,17 @@ export default function HeroCard({
   enterScope?: string;
   /** The lead player's NFL team: the header then sits on that team's colour with computed readable text (lib/teamBlockColors). */
   team?: string | null;
+  /** A fixed header colour (the labelled sample league's made-up team); wins over `team`. */
+  blockColor?: string | null;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const block = teamBlockColor(team);
+  const block = blockColor ?? teamBlockColor(team);
   const ink = block ? teamBlockInk(block) : null;
   return (
     <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
-      <View style={[styles.header, block ? { backgroundColor: block, marginTop: -spacing.lg, marginHorizontal: -spacing.lg, padding: spacing.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
+      <View style={[styles.header, block ? { backgroundColor: block, marginHorizontal: -spacing.lg, padding: spacing.lg, borderRadius: radii.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
         {leading}
         <View style={styles.headerText}>
           {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
@@ -95,19 +98,18 @@ function createStyles(colors: ThemeColors) {
     card: {
       overflow: 'hidden',
       gap: spacing.md,
-      padding: spacing.lg,
-      borderRadius: radii.lg + 4,
-      backgroundColor: colors.glass,
-      borderWidth: 1,
-      borderColor: colors.accent,
+      paddingVertical: spacing.lg,
+      borderRadius: radii.lg,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     headerText: { flex: 1, minWidth: 0 },
-    kicker: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accentSoft },
+    kicker: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
     title: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary },
     subtitle: { fontSize: FS.bodySm, color: colors.textSecondary },
     statRow: { flexDirection: 'row', gap: spacing.sm },
-    stat: { flex: 1, minWidth: 0, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.backgroundElevated },
+    stat: { flex: 1, minWidth: 0 },
     statValue: { fontSize: FS.title, lineHeight: 26, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     statMoney: { color: colors.success },
     statLabel: { fontSize: FS.label, color: colors.textSecondary },

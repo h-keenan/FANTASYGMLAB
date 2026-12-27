@@ -31,13 +31,14 @@ describe("SampleLeagueContent", () => {
     expect(screen.getByTestId("sample-dashboard")).toBeTruthy();
     // Today: the six-row This week overview (lineup, waivers, trades, news, next week, playoffs) and the top priority.
     expect(screen.getByRole("heading", { name: "This week" })).toBeTruthy();
-    expect(screen.getByTestId("overview-rows").children).toHaveLength(6);
+    expect(screen.queryByTestId("overview-rows")).toBeNull();
+    expect(screen.getAllByTestId("today-lineup-row")).toHaveLength(6);
     // The sample Today is fully populated (matchup hero, a waiver add with its drop, a trade with its partner), not "unavailable" tiles.
     expect(screen.getByTestId("today-matchup")).toHaveTextContent("Example Eagles");
-    expect(screen.getByTestId("overview-waivers")).toHaveTextContent("Pat Handcuffer");
-    expect(screen.getByTestId("overview-trades")).toHaveTextContent("Team Placeholder");
+    expect(document.querySelector('[data-also-key="waivers"]')).toHaveTextContent("Pat Handcuffer");
+    expect(document.querySelector('[data-also-key="trades"]')).toHaveTextContent("Team Placeholder");
     // Standing and playoff odds live in the Playoffs row (its My Team shortcut is inert in the sample).
-    expect(screen.getByTestId("overview-playoffs")).toBeTruthy();
+    expect(document.querySelector('[data-also-key="playoffs"]')).toBeTruthy();
     // League activity moved to the League tab: the sample Today no longer carries it.
     expect(screen.queryByTestId("league-pulse-card")).toBeNull();
     expect(screen.getByTestId("sample-banner")).toBeTruthy();

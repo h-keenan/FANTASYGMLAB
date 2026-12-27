@@ -45,7 +45,6 @@ export const RAW_ALLOWLIST = {
   "web-next/src/components/EspnImportForm.tsx": OWN,
   "web-next/src/components/GmPlanSteps.tsx": ROW,
   "web-next/src/components/LeagueRankingsContent.tsx": ROW,
-  "web-next/src/components/PortfolioContent.tsx": OWN,
   "web-next/src/components/RecapWeekView.tsx": ROW,
   "web-next/src/components/SleeperImportForm.tsx": OWN,
   "web-next/src/components/SeasonWrappedDeck.tsx": STORY,

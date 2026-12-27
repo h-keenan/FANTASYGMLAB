@@ -50,6 +50,8 @@ export interface DayGame {
   /** "Q4 2:11", "Final" or a kickoff time ("4:25 PM"); null when the server sent none of them. */
   status: string | null;
   state: "live" | "final" | "upcoming";
+  /** Made-up teams (the sample league): no crest is drawn for them. */
+  fictional?: boolean;
 }
 
 const MAX_GAMES = 16;

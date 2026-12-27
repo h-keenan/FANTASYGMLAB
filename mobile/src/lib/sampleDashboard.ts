@@ -5,6 +5,7 @@ import {
   SAMPLE_DASHBOARD_WEEK,
   SAMPLE_GAME_PLAN,
   SAMPLE_PULSE_TEAMS,
+  SAMPLE_DAY,
   SAMPLE_ROSTER,
   SAMPLE_TEAM_NAME,
   SAMPLE_TODAY,
@@ -16,6 +17,8 @@ import {
 import type { DecisionSwap } from './decisionQueue.ts';
 import { buildTeamStatusMatchup, type TeamStatusMatchup, type TeamStatusStanding } from './teamStatus.ts';
 import type { TodayTradeIdea } from './todayView.ts';
+import type { DayGame, DayLineupRow } from './todayDay.ts';
+import { shortPlayerName } from './playerNameDisplay.ts';
 import { buildTodayOverview, type OverviewNewsItem, type TodayOverview } from './todayOverview.ts';
 /**
  * Maps the static fictional sample data (lib/sampleLeague.ts) onto the real
@@ -97,6 +100,18 @@ export interface SampleTodayModel {
   line: TeamStatusMatchup;
   overview: TodayOverview;
   move: { text: string; swap: DecisionSwap };
+  /** The sample game day: the games strip and the lineup list, all made up (lib/sampleLeague.ts SAMPLE_DAY). */
+  day: { games: DayGame[]; lineup: DayLineupRow[] };
+}
+
+/** The sample's score strip and lineup rows, in the same shapes the live matchup read produces (lib/todayDay.ts). */
+export function sampleDay(): { games: DayGame[]; lineup: DayLineupRow[] } {
+  const games: DayGame[] = SAMPLE_DAY.games.map((g) => ({ key: g.key, away: { ...g.away }, home: { ...g.home }, status: g.status, state: g.state, fictional: true }));
+  const lineup: DayLineupRow[] = SAMPLE_DAY.lineup.map((row) => {
+    const p = SAMPLE_ROSTER.find((r) => r.id === row.id) as (typeof SAMPLE_ROSTER)[number];
+    return { key: `sample-${row.id}`, playerId: null, name: shortPlayerName(p.name), position: p.position, team: null, slot: row.slot, sub: row.game, value: row.value, valueKind: row.kind, injury: null };
+  });
+  return { games, lineup };
 }
 
 /**
@@ -133,5 +148,7 @@ export function sampleTodayModel(nowMs: number = Date.now()): SampleTodayModel {
     playoffs: { standing, teamRank: { value: `#${SAMPLE_SNAPSHOT.powerRank}`, of: SAMPLE_PULSE_TEAMS.length } },
     decisions: [],
   });
-  return { line, overview, move: { text: `Start ${start.name} over ${sit.name} (+${t.move.gain.toFixed(1)})`, swap } };
+  // Mid-Sunday: the lineups are live, so the matchup reads as points (57.7 to 49.0, leading by 8.7) with the projection under them.
+  const liveLine: TeamStatusMatchup = { ...line, live: { ...SAMPLE_DAY.live }, stateLabel: 'Live', beforeKickoff: false };
+  return { line: liveLine, day: sampleDay(), overview, move: { text: `Start ${start.name} over ${sit.name} (+${t.move.gain.toFixed(1)})`, swap } };
 }

@@ -253,3 +253,27 @@ export const SAMPLE_TODAY = {
   news: { title: "Snap share climbing (sample)", playerId: "s5", publishedAgoSeconds: 7200 },
   bye: { week: SAMPLE_DASHBOARD_WEEK + 1, playerId: "s7", slot: "TE" },
 } as const;
+
+/**
+ * The sample Today's game day: made-up teams (never a real NFL team, so the strip draws no crest) and the lineup rows the live
+ * matchup read would send. Two games are on: Harbor at Ridge is live, Summit at Canyon kicks off later. Points are what the
+ * live lineup would show; the sample totals (live 57.7 vs 49.0) are the sum of these rows.
+ */
+export const SAMPLE_DAY = {
+  live: { mine: 57.7, opponent: 49.0 },
+  games: [
+    { key: "HBR-RDG", away: { code: "HBR", score: 24 }, home: { code: "RDG", score: 17 }, status: "Q4 2:11", state: "live" },
+    { key: "CNY-SMT", away: { code: "SMT", score: null }, home: { code: "CNY", score: null }, status: "4:25 PM", state: "upcoming" },
+  ],
+  lineup: [
+    { id: "s1", slot: "QB", team: "HBR", game: "vs RDG, Q4 2:11", value: "21.8", kind: "points" },
+    { id: "s2", slot: "RB", team: "HBR", game: "vs RDG, Q4 2:11", value: "16.1", kind: "points" },
+    { id: "s4", slot: "WR", team: "RDG", game: "at HBR, Q4 2:11", value: "12.4", kind: "points" },
+    { id: "s5", slot: "WR", team: "RDG", game: "at HBR, Q4 2:11", value: "7.4", kind: "points" },
+    { id: "s7", slot: "TE", team: "SMT", game: "at CNY, 4:25 PM", value: "9.2", kind: "projected" },
+    { id: "s3", slot: "FLEX", team: "CNY", game: "vs SMT, 4:25 PM", value: "8.8", kind: "projected" },
+  ],
+} as const;
+
+/** The sample lead story sits on a made-up team colour (Harbor), so the team-colour look shows without a real team or photo. */
+export const SAMPLE_BLOCK_COLOR = "#0a4a8f";

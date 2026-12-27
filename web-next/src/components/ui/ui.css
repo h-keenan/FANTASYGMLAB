@@ -1717,8 +1717,9 @@ button.ob-row { cursor: pointer; }
 .ob-check { flex: 0 0 auto; color: var(--color-accent); }
 
 /* Today score strip: one horizontal row of the day's games, plain solid chips. */
-.today-strip { display: flex; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-.today-strip-game { display: flex; flex: 0 0 auto; min-width: 8.5rem; flex-direction: column; gap: var(--space-xs); scroll-snap-align: start; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-md); background: var(--color-surface-primary); border: 1px solid var(--color-border); }
+.today-strip { display: flex; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.today-strip-game { display: flex; flex: 0 0 auto; min-width: 8.5rem; flex-direction: column; gap: var(--space-xs); scroll-snap-align: start; padding: var(--space-sm) var(--space-md); border-right: 1px solid var(--color-border); }
+.today-strip-game:last-child { border-right: 0; }
 .today-strip-team { display: flex; align-items: center; gap: var(--space-xs); font-size: var(--text-body-sm); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
 .today-strip-logo { flex: none; width: 20px; height: 20px; object-fit: contain; }
 .today-strip-code { flex: 1 1 auto; }

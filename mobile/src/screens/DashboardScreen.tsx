@@ -650,6 +650,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           entitlement={entitlement}
           quietReason={dashboardData?.quiet_reason}
           heroKind={first?.kind ?? null}
+          showHandled={!heroDecision}
           forceNewsOpen={focusAlerts}
           newsBody={
             hasNewsFeed ? (

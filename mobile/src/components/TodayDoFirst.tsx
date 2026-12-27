@@ -2,18 +2,17 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import CompactModule from './CompactModule';
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
 import SectionHeading from './SectionHeading';
-import { ListRow, Surface } from './kit';
+import PlainList from './PlainList';
+import { ListRow } from './kit';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { Decision } from '../lib/decisionQueue';
 import { TODAY_COPY, todayAlsoRows, todayAlsoSub, todayDoFirstView, todayHandledSub, type TodayHeroPlayer } from '../lib/todayHeroView';
 import type { OverviewRow } from '../lib/todayOverview';
 import { listRowDivider } from '../lib/uiPrimitives';
 import { rhythm, spacing, type ThemeColors, FS } from '../theme';
-import { Icon } from './Icon';
 
 /** Where a ranked decision's one button opens. Web twin: components/TodayDoFirst.tsx (decisionHref). */
 export function decisionRoute(d: Decision, leagueId: string, leagueName: string): { name: string; params: object } {
@@ -80,7 +79,7 @@ export function TodayAlsoSection({ decisions, onOpen }: { decisions: ReadonlyArr
   return (
     <View style={styles.also} testID="today-also">
       <SectionHeading title={TODAY_COPY.alsoToday} sentenceCase />
-      <Surface padding="none">
+      <PlainList>
         {rows.map((row, i) => (
           <ListRow
             key={row.key}
@@ -93,7 +92,7 @@ export function TodayAlsoSection({ decisions, onOpen }: { decisions: ReadonlyArr
             testID="today-also-row"
           />
         ))}
-      </Surface>
+      </PlainList>
     </View>
   );
 }
@@ -103,28 +102,20 @@ export function handledRows(rows: ReadonlyArray<OverviewRow>): OverviewRow[] {
   return rows.filter((r) => r.state === 'ok' && r.key !== 'playoffs' && r.key !== 'news');
 }
 
-/** ONE collapsed group that folds everything already handled; tap to expand. Renders nothing when nothing is handled. */
+/** Everything already handled, as one plain section under the hero. Renders nothing when nothing is handled. Web twin: TodayAllClear. */
 export function TodayAllClear({ rows }: { rows: ReadonlyArray<OverviewRow> }) {
-  const { colors } = useThemeMode();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const styles = useMemo(() => StyleSheet.create({ wrap: { gap: spacing.sm } }), []);
   const handled = handledRows(rows);
   if (handled.length === 0) return null;
   return (
-    <CompactModule
-      id="today.all_clear"
-      testID="today-all-clear"
-      title={TODAY_COPY.allClear}
-      icon="today"
-      tone="success"
-      value={`${handled.length} handled`}
-      parts={handled.map((r, i) => ({ key: r.key, text: r.status, strong: i === 0 }))}
-    >
-      <View>
+    <View style={styles.wrap} testID="today-all-clear">
+      <SectionHeading title={TODAY_COPY.allClear} sentenceCase />
+      <PlainList>
         {handled.map((r, i) => (
           <ListRow key={r.key} title={r.status} subtitle={todayHandledSub(r)} divider={listRowDivider(i, handled.length)} testID="today-all-clear-row" />
         ))}
-      </View>
-    </CompactModule>
+      </PlainList>
+    </View>
   );
 }
 
@@ -132,7 +123,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     reasonStack: { gap: rhythm.title },
     reason: { fontSize: FS.body, color: colors.textPrimary },
-    covers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm, borderRadius: 14, backgroundColor: colors.backgroundElevated },
+    covers: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     coversText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textSecondary },
     also: { gap: spacing.sm },
   });
