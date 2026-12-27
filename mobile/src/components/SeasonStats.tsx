@@ -4,6 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import AppText from './AppText';
 import Button from './Button';
 import CompactModule from './CompactModule';
+import ErrorState from './ErrorState';
 import GlassCard from './GlassCard';
 import ListRow from './ListRow';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
@@ -110,14 +111,7 @@ export function SeasonStatsLauncher({ load, label = 'Season stats' }: { load: ()
   }, [load]);
   const body = useMemo(() => {
     if (status === 'loading') return <SkeletonRegion label="Season stats" style={styles.stack}><SkeletonModule lines={1} /><SkeletonModule lines={1} /></SkeletonRegion>;
-    if (status === 'error') {
-      return (
-        <View style={styles.stack}>
-          <AppText testID="season-stats-error" style={{ color: colors.textTertiary, fontSize: FS.bodySm }}>Could not load your season stats. Try again.</AppText>
-          <Button label="Try again" variant="secondary" onPress={start} />
-        </View>
-      );
-    }
+    if (status === 'error') return <ErrorState title="Season stats did not load" message="Check your connection and try again." onRetry={start} compact />;
     if (status === 'ready' && view) return <SeasonStatsCards view={view} />;
     if (status === 'empty') return <AppText testID="season-stats-empty" style={{ color: colors.textTertiary, fontSize: FS.bodySm }}>Nothing to show yet. Play a few more weeks.</AppText>;
     return null;
