@@ -1054,7 +1054,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .pill-tab-badge { margin-left: 4px; padding: 1px 5px; border-radius: 999px; font-size: var(--text-caption); background: var(--color-accent); color: var(--color-on-accent, #001018); }
 .pill-primary {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; min-height: var(--bar-button-min-height); margin: 0 0 0 4px; padding: 0 14px;
-  -webkit-appearance: none; appearance: none; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  -webkit-appearance: none; appearance: none; border: 0; border-radius: var(--radius-button); cursor: pointer; white-space: nowrap;
   font-family: inherit; font-size: min(0.75rem, 15px); font-weight: 800; background: var(--color-accent-strong, var(--color-accent)); color: var(--color-on-accent, #001018);
   animation: pill-pulse 300ms var(--ease-out, ease-out) 1;
   -webkit-tap-highlight-color: transparent;

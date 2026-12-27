@@ -79,8 +79,8 @@ export default function TradeAnalyzerBridgePage() {
             <li key={league.league_id}>
               <Link
                 href={analyzerBridgePath(league.league_id, name, trade)}
-                className="glass-surface flex items-center justify-between px-4 text-sm font-bold"
-                style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}
+                className="flex items-center justify-between text-sm font-bold"
+                style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none", borderBottom: "1px solid var(--color-border)" }}
               >
                 <span>{name}</span>
                 <span aria-hidden="true" style={{ color: "var(--color-accent)" }}>

@@ -13,7 +13,7 @@ export const EXPAND_TONE_COLOR: Record<CompactTone, string> = {
   warning: "var(--color-warning)",
   muted: "var(--color-text-muted)",
   accent: "var(--color-accent)",
-  action: "var(--color-action)",
+  action: "var(--color-accent)",
 };
 
 /** The row's icon: a plain registry glyph in the tone colour, no tile behind it (Apple dark: no coloured icon tiles; no emoji). */
