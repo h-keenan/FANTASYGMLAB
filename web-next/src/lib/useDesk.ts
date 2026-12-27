@@ -8,6 +8,7 @@ import { readSavedLeagues, savedLeagueColumns } from "@/lib/archivedLeagues";
 import { deskScreenState, withSavedLeagues, type DeskScreenState, type GlanceLike } from "@/lib/desk";
 import { defaultDeskLayout, needsUpload, newerLayout, normalizeDeskLayout, type DeskLayout } from "@/lib/deskSections";
 import { maskSavedLeagueRows } from "@/lib/privacy";
+import { PENDING_DESK_LAYOUT_KEY } from "@/lib/onboardingFlow";
 import { supabase } from "@/lib/supabase";
 
 const layoutKey = (uid: string) => `fd.desk.layout.v1:${uid}`;
@@ -69,6 +70,16 @@ export function useDesk(): DeskData {
     const cached = read<{ glance: GlanceLike }>(glanceKey(uid));
     /* eslint-disable react-hooks/set-state-in-effect -- hydrating from localStorage (an external store) on mount */
     if (cached?.glance) setGlance(cached.glance);
+    // A Desk set up during onboarding (before the account existed) becomes this account's layout, once, and uploads below.
+    const pending = read<DeskLayout>(PENDING_DESK_LAYOUT_KEY);
+    if (pending && !read<DeskLayout>(layoutKey(uid))) write(layoutKey(uid), normalizeDeskLayout(pending));
+    if (pending) {
+      try {
+        window.localStorage.removeItem(PENDING_DESK_LAYOUT_KEY);
+      } catch {
+        /* storage blocked */
+      }
+    }
     const local = read<DeskLayout>(layoutKey(uid));
     if (local) setLayout(normalizeDeskLayout(local));
     /* eslint-enable react-hooks/set-state-in-effect */

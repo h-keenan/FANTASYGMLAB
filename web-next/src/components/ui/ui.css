@@ -1663,20 +1663,21 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-toast[data-tone="error"] { border-color: var(--color-danger); }
 .ui-toast[data-tone="success"] { border-color: var(--color-success); }
 
-/* First-screen visual (ui/ScoreboardHero.tsx): colour blocks with a black scoreboard in front. Text sits only on the panel. */
-.scoreboard-hero { position: relative; flex: 1 1 auto; min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; background: #000; }
-.scoreboard-blocks { position: absolute; inset: 0; display: flex; }
-.scoreboard-blocks span { flex: 1 1 0; }
-.scoreboard-panel { position: relative; align-self: center; width: calc(100% - 2 * var(--space-lg)); max-width: 36rem; box-sizing: border-box; display: flex; gap: var(--space-xs); margin: var(--space-lg) auto; padding: var(--space-md); background: #000; border-radius: var(--radius-lg); color: #fff; }
-.scoreboard-game { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
-.scoreboard-game + .scoreboard-game { padding-left: var(--space-md); border-left: var(--border-width-default) solid #38383a; }
-.scoreboard-team { display: flex; align-items: baseline; gap: var(--space-xs); min-width: 0; }
-.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-title); }
-.scoreboard-name { flex: 1 1 auto; min-width: 0; color: #aeaeb2; font-size: var(--text-caption); overflow-wrap: anywhere; }
-.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-display); line-height: 1; font-variant-numeric: tabular-nums; }
-.scoreboard-status { color: #aeaeb2; font-size: var(--text-caption); }
-.scoreboard-status[data-live="true"] { color: #30d158; font-weight: var(--font-weight-semibold); }
-@media (max-width: 380px) { .scoreboard-panel { flex-direction: column; } .scoreboard-game + .scoreboard-game { padding-left: 0; border-left: 0; } }
+/* First-screen visual (ui/DeskPreview.tsx): a preview of The Desk on a fixed dark panel. Every text colour is set here, so it never depends on the theme. */
+.desk-preview { position: relative; flex: 1 1 auto; min-height: 15rem; display: flex; flex-direction: column; justify-content: center; background: #000; color: #fff; }
+.desk-preview-panel { align-self: center; width: calc(100% - 2 * var(--space-lg)); max-width: 30rem; box-sizing: border-box; margin: var(--space-xl) auto; display: flex; flex-direction: column; gap: var(--space-sm); }
+.desk-preview-title { margin: 0; font-size: var(--text-display); font-weight: var(--font-weight-bold); line-height: 1.1; }
+.desk-preview-heading { margin: var(--space-md) 0 0; font-size: var(--text-title); font-weight: var(--font-weight-bold); }
+.desk-preview-sub { margin: 0; color: #aeaeb2; font-size: var(--text-body); }
+.desk-preview-sub[data-positive="true"] { color: #30d158; }
+.desk-preview-list { background: #1c1c1e; border-radius: var(--radius-lg); overflow: hidden; }
+.desk-preview-row { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md) var(--space-lg); border-bottom: var(--border-width-default) solid #38383a; }
+.desk-preview-row:last-child { border-bottom: 0; }
+.desk-preview-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.desk-preview-name { font-size: var(--text-body-lg); font-weight: var(--font-weight-semibold); overflow-wrap: anywhere; }
+.desk-preview-scores { display: flex; gap: var(--space-md); align-items: baseline; font-size: var(--text-title); font-weight: var(--font-weight-bold); font-variant-numeric: tabular-nums; }
+.desk-preview-initials { flex: 0 0 auto; width: 2.5rem; height: 2.5rem; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: #2c2c2e; color: #fff; font-size: var(--text-body); font-weight: var(--font-weight-semibold); }
+.desk-preview-delta { flex: 0 0 auto; color: #30d158; font-size: var(--text-title); font-weight: var(--font-weight-bold); }
 
 /* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */
 .ob-list { margin: var(--space-lg) 0 0; padding: 0; list-style: none; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
@@ -1692,6 +1693,7 @@ button.ob-row { cursor: pointer; }
 .ob-radio { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 2px solid var(--color-text-muted); box-sizing: border-box; }
 .ob-radio[data-on="true"] { border: 0.4rem solid var(--color-accent-strong); }
 .ob-check { flex: 0 0 auto; color: var(--color-accent); }
+.ob-positive { color: var(--color-success); font-weight: var(--font-weight-bold); font-size: var(--text-title); }
 
 /* Today score strip: one horizontal row of the day's games, plain solid chips. */
 .today-strip { display: flex; margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); border-bottom: 1px solid var(--color-border); overflow-x: auto; scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }

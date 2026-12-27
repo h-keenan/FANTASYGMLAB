@@ -5,45 +5,26 @@
  * two copies differ, so the platforms cannot drift. Pure data and pure helpers, no imports. Rendering stays
  * per platform (web: components/OnboardingCards.tsx, app: screens/OnboardingScreen.tsx).
  *
- * The first screen (welcome) is a large visual, one headline, one line, "Get started" and, when signing in applies, a plain
- * "I already have an account" link: nothing at the top. Order: welcome (what we do), sports (Football is live, the rest say "Coming soon" and cannot be picked), level
- * (Beginner or Advanced), team. A beginner then walks the teaching cards (roles, how fantasy works, practice season);
- * an advanced user goes straight on. Both then see plans, then connect a league. A plain Skip is reachable on every step after the first
- * and skipping plans never blocks anyone.
+ * The first screen (welcome) is a preview of The Desk: a large visual of made-up leagues and scores, one headline, one line,
+ * "Get started" and, when signing in applies, a plain "I already have an account" link: nothing at the top. Then "How do you want
+ * to start?" (I'm new to fantasy / I know what I'm doing). A beginner picks a team, sees the whole game on one screen, then plans
+ * and connect. An advanced user sets up their Desk (switches), then plans and connect. A plain Skip is reachable on every step
+ * after the first and skipping plans never blocks anyone.
  *
- * The level answer maps to the EXISTING experience_level values (never a new one): Beginner is "new_to_fantasy" (what the
- * old "I am new to this" answer wrote, so the new-to-fantasy path and its beginner help keep working) and Advanced is
- * "advanced". The middle "beginner" level is still set from Settings. Skip leaves the level unanswered (null).
+ * The level answer maps to the EXISTING experience_level values (never a new one): the beginner answer is "new_to_fantasy" and the
+ * advanced answer is "advanced". The middle "beginner" level is still set from Settings. Skip leaves the level unanswered (null).
  */
 
 export type OnboardingPath = "beginner" | "advanced";
 export type OnboardingLevel = "new_to_fantasy" | "beginner" | "advanced";
 
-export type OnboardingStepKey =
-  | "welcome"
-  | "sports"
-  | "level"
-  | "team"
-  | "roles"
-  | "how"
-  | "practice"
-  | "plans"
-  | "connect";
+export type OnboardingStepKey = "welcome" | "level" | "team" | "game" | "desk" | "plans" | "connect";
 
 /** Steps before the level answer is known: nothing past the level question can be swiped to. */
-export const PRE_LEVEL_STEPS: readonly OnboardingStepKey[] = ["welcome", "sports", "level"];
-export const BEGINNER_STEPS: readonly OnboardingStepKey[] = [
-  "welcome",
-  "sports",
-  "level",
-  "team",
-  "roles",
-  "how",
-  "practice",
-  "plans",
-  "connect",
-];
-export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "sports", "level", "team", "plans", "connect"];
+export const PRE_LEVEL_STEPS: readonly OnboardingStepKey[] = ["welcome", "level"];
+export const BEGINNER_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "team", "game", "plans", "connect"];
+/** Set up your Desk comes before plans and connect: on the web the account is made at connect, which leaves the flow. */
+export const ADVANCED_STEPS: readonly OnboardingStepKey[] = ["welcome", "level", "desk", "plans", "connect"];
 
 /** The cards for the chosen path. Before a choice only the cards up to the level question exist. */
 export function stepsForPath(path: OnboardingPath | null): readonly OnboardingStepKey[] {
@@ -71,38 +52,28 @@ export interface OnboardingCard {
 export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   welcome: {
     eyebrow: "Welcome",
-    title: "Know who to start every Sunday.",
-    body: "FantasyDesk reads your league and gives you the lineup, trade and waiver moves that help your team.",
-  },
-  sports: {
-    eyebrow: "Your sports",
-    title: "Pick your sports",
-    body: "Football is live now. More sports are coming.",
+    title: "Your whole fantasy season, on one desk.",
+    body: "See every league, every score and what to do next.",
   },
   level: {
     eyebrow: "About you",
-    title: "How much do you know about fantasy?",
-    body: "No wrong answer. This only changes how much we explain.",
+    title: "How do you want to start?",
+    body: "You can switch any time in Settings.",
   },
   team: {
     eyebrow: "Your team",
-    title: "Pick a team you like",
-    body: "A place to start. You can change it later.",
+    title: "Who do you root for?",
+    body: "We'll teach you using players you already know.",
   },
-  roles: {
-    eyebrow: "Meet your players",
-    title: "Every team has the same roles",
-    body: "Here are the positions you will pick.",
+  game: {
+    eyebrow: "The whole game",
+    title: "Here's the whole game",
+    body: "You pick real players. When they play well, you score.",
   },
-  how: {
-    eyebrow: "How fantasy works",
-    title: "How fantasy works",
-    body: "Three ideas are all you need to start.",
-  },
-  practice: {
-    eyebrow: "Practice season",
-    title: "Try a practice season",
-    body: "Draft a team and play a short season in a few minutes. No real league needed.",
+  desk: {
+    eyebrow: "Your Desk",
+    title: "Set up your Desk",
+    body: "Turn things on or off. You can change the order any time with Edit.",
   },
   plans: {
     eyebrow: "Plans",
@@ -111,45 +82,33 @@ export const ONBOARDING_CARDS: Record<OnboardingStepKey, OnboardingCard> = {
   },
   connect: {
     eyebrow: "Connect",
-    title: "Bring in your league",
-    body: "Read only. We never post for you.",
+    title: "Bring in your leagues",
+    body: "We only read them. We never change your lineup.",
   },
 };
-
-/** Sports. Only Football is live; the rest are shown but cannot be picked, and nothing about them is stored. */
-export const SPORT_CHOICES: readonly { key: string; title: string; body: string; live: boolean }[] = [
-  { key: "football", title: "Football", body: "NFL fantasy", live: true },
-  { key: "basketball", title: "Basketball", body: "", live: false },
-  { key: "baseball", title: "Baseball", body: "", live: false },
-  { key: "hockey", title: "Hockey", body: "", live: false },
-];
-export const SPORT_SOON_LABEL = "Coming soon";
 
 /** `icon` is a semantic key; each platform draws its own glyph for it (app: Ionicons, web: inline SVG). */
 export type LevelChoiceIcon = "sprout" | "people";
 
 export const LEVEL_CHOICES: readonly { path: OnboardingPath; title: string; body: string; icon: LevelChoiceIcon }[] = [
-  { path: "beginner", title: "Beginner", body: "Explain things as we go.", icon: "sprout" },
-  { path: "advanced", title: "Advanced", body: "Skip the basics. Show me the numbers.", icon: "people" },
+  { path: "beginner", title: "I'm new to fantasy", body: "We explain everything and give you a few clear things to do.", icon: "sprout" },
+  { path: "advanced", title: "I know what I'm doing", body: "Every tool, every number, no hand-holding.", icon: "people" },
 ];
 
-/** The one "How fantasy works" card: three numbered ideas in one list (replaces three near-identical cards). */
-export const HOW_POINTS: readonly { title: string; body: string }[] = [
-  { title: "You pick real players", body: "You build your own team from players across the league. Your favorite team is just a place to start." },
-  { title: "Their real games score points", body: "Yards and touchdowns turn into your points." },
-  { title: "You compete with friends", body: "Whoever scores more that week wins." },
+/** "Here's the whole game": two made-up plays with the points they score (initials, never a real player's photo or name). */
+export const GAME_PLAYS: readonly { initials: string; title: string; points: string }[] = [
+  { initials: "JH", title: "J. Harper throws a touchdown", points: "+4" },
+  { initials: "MR", title: "M. Rivera runs 10 yards", points: "+1" },
 ];
-
-export const ROLES: readonly { tag: string; title: string; body: string }[] = [
-  { tag: "QB", title: "Quarterback", body: "Throws the ball. Usually scores the most points." },
-  { tag: "RB", title: "Running back", body: "Runs with the ball and catches short passes." },
-  { tag: "WR", title: "Wide receiver", body: "Runs routes and catches passes downfield." },
-];
-
-export const PRACTICE_POINTS: readonly { title: string; body: string }[] = [
-  { title: "Draft with help", body: "We suggest picks and explain them." },
-  { title: "Play week by week", body: "See what a real season feels like." },
-];
+export const GAME_RULE = "Most points at the end of the week wins. That's it.";
+export const GAME_CTA = "Play a practice season";
+export const GAME_HAVE_LEAGUE = "I already have a league";
+/** Connect step: the plain link for people who would rather do it later. */
+export const CONNECT_LATER_LABEL = "Add these later";
+/** Connect providers named on the step. Every one is read only. */
+export const CONNECT_PROVIDERS: readonly string[] = ["Sleeper", "ESPN", "Yahoo", "Fleaflicker", "MyFantasyLeague"];
+/** Set up your Desk: where the layout waits for an account that does not exist yet (web), until The Desk first loads. */
+export const PENDING_DESK_LAYOUT_KEY = "fd.desk.pending-layout.v1";
 
 /**
  * Card visuals. Same drawn illustrations on web (public/landing/<key>.webp) and the app (assets/landing/<key>.webp), so
@@ -270,11 +229,6 @@ export function teamNickname(team: OnboardingTeam): string {
 export function continueWithTeamLabel(code: string | null | undefined): string {
   const team = findTeam(code);
   return team ? `Continue with ${teamNickname(team)}` : "Continue";
-}
-
-export function rolesBody(code: string | null | undefined): string {
-  const team = findTeam(code);
-  return team ? `Here are the positions you will pick, shown for the ${team.name}.` : ONBOARDING_CARDS.roles.body;
 }
 
 /**

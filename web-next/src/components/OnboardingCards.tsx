@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button, ButtonLink } from "@/components/Button";
-import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
+import "@/components/desk/desk.css";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
-import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
+import { DeskPreview } from "@/components/ui/DeskPreview";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { usePortalRoot } from "@/components/OnboardingShell";
+import { defaultDeskLayout, editableSections, toggleSection, type DeskLayout } from "@/lib/deskSections";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { teamLogoUrl } from "@/lib/avatarFallback";
 import { readFavoriteTeam, writeFavoriteTeam } from "@/lib/favoriteTeam";
@@ -19,31 +20,29 @@ import { noteSimStartSource } from "@/lib/simAnalytics";
 import { DEVICE_PROGRESS_ID, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
 import {
   BACK_LABEL,
+  CONNECT_LATER_LABEL,
+  GAME_CTA,
+  GAME_HAVE_LEAGUE,
+  GAME_PLAYS,
+  GAME_RULE,
+  PENDING_DESK_LAYOUT_KEY,
+  teamNickname,
   CONNECT_CTA,
   FINISH_LABEL,
-  HOW_POINTS,
-  LANDING_VISUAL_ALT,
   LEVEL_CHOICES,
   NEXT_LABEL,
   NO_LEAGUE_PRACTICE_LABEL,
   NFL_TEAMS,
   ONBOARDING_CARDS,
-  ONBOARDING_VISUALS,
   PRE_LEVEL_STEPS,
-  PLAY_LABEL,
-  PRACTICE_POINTS,
   PRACTICE_WEB_PATH,
-  ROLES,
   SKIP_LABEL,
-  SPORT_CHOICES,
-  SPORT_SOON_LABEL,
   WELCOME_CTA,
   HAVE_ACCOUNT_LABEL,
   bucketForPath,
   continueWithTeamLabel,
   findTeam,
   levelForPath,
-  rolesBody,
   stepAnchor,
   stepIndexFor,
   stepsForPath,
@@ -108,6 +107,7 @@ export function OnboardingCards({
   const [direction, setDirection] = useState<"next" | "back">("next");
   // Rendered only after the page is interactive (never in the static HTML), so reading storage up front is safe.
   const [team, setTeam] = useState<string | null>(() => readFavoriteTeam());
+  const [deskLayout, setDeskLayout] = useState<DeskLayout>(defaultDeskLayout);
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
 
@@ -140,6 +140,14 @@ export function OnboardingCards({
       // Saved through ExperienceLevelContext so the answer applies right away. Best effort: a failed write never blocks.
       void Promise.resolve(saveExperienceLevel(levelForPath(path))).catch(() => undefined);
     }
+    if (key === "desk") {
+      // The account may not exist yet (it is made at the connect step), so the choice waits on this device until The Desk first loads.
+      try {
+        window.localStorage.setItem(PENDING_DESK_LAYOUT_KEY, JSON.stringify({ ...deskLayout, updated_at: Date.now() }));
+      } catch {
+        /* storage blocked: the default Desk applies */
+      }
+    }
     if (isLast) {
       finish();
       return;
@@ -165,7 +173,7 @@ export function OnboardingCards({
   };
 
   const startPractice = () => {
-    trackOnboarding("practice_started", { step: "practice", step_index: stepIndexFor(path, "practice") });
+    trackOnboarding("practice_started", { step: "game", step_index: stepIndexFor(path, "game") });
     noteSimStartSource("onboarding_practice");
     // The link leaves the page, so mark the intro seen here; it must not replay on return.
     markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel");
@@ -186,7 +194,7 @@ export function OnboardingCards({
   if (!portalRoot) return null;
 
   const card = ONBOARDING_CARDS[key];
-  const primaryLabel = key === "welcome" ? WELCOME_CTA : key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
+  const primaryLabel = key === "welcome" ? WELCOME_CTA : key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : key === "desk" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
   const connectCard = key === "connect";
   const welcome = key === "welcome";
 
@@ -219,7 +227,7 @@ export function OnboardingCards({
         <div className="onboarding-scroll">
           {welcome ? (
             <div key={key} className="onboarding-welcome" data-step={key}>
-              <ScoreboardHero />
+              <DeskPreview />
               <div className="onboarding-welcome-copy">
                 <h1 className="onboarding-headline">{card.title}</h1>
                 <p className="onboarding-body">{card.body}</p>
@@ -228,44 +236,7 @@ export function OnboardingCards({
           ) : (
           <div key={key} className={`onboarding-section onboarding-slide onboarding-slide--${direction}`} data-step={key}>
             <h1 className="onboarding-headline onboarding-headline--sm">{card.title}</h1>
-            <p className="onboarding-body">{key === "roles" ? rolesBody(team) : card.body}</p>
-            {ONBOARDING_VISUALS[key] ? (
-              <div className="onboarding-visual">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/landing/${ONBOARDING_VISUALS[key]}.webp`} alt={LANDING_VISUAL_ALT[ONBOARDING_VISUALS[key]!]} width={150} height={308} loading="lazy" />
-              </div>
-            ) : null}
-
-            {key === "sports" ? (
-              <ul className="ob-list" role="group" aria-label="Sports">
-                {SPORT_CHOICES.map((sport) => (
-                  <li
-                    key={sport.key}
-                    role={sport.live ? "checkbox" : undefined}
-                    aria-checked={sport.live ? true : undefined}
-                    aria-disabled={sport.live ? undefined : true}
-                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
-                    className="ob-row"
-                    style={sport.live ? undefined : { color: "var(--color-text-secondary)" }}
-                  >
-                    <span className="ob-row-text">
-                      <span className="ob-row-title">{sport.title}</span>
-                      {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
-                    </span>
-                    {sport.live ? (
-                      <span className="ob-check" aria-hidden="true">
-                        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M3.5 8.5l3 3 6-7" />
-                        </svg>
-                      </span>
-                    ) : (
-                      <span className="ob-row-end">{SPORT_SOON_LABEL}</span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-
+            <p className="onboarding-body">{card.body}</p>
             {key === "plans" ? (
               <OnboardingPlans
                 onContinue={() => go(step + 1)}
@@ -310,7 +281,7 @@ export function OnboardingCards({
                       className={`onboarding-team${team === t.code ? " onboarding-team--selected" : ""}`}
                     >
                       <TeamLogo code={t.code} />
-                      <span>{t.code}</span>
+                      <span>{teamNickname(t)}</span>
                     </button>
                   ))}
                 </div>
@@ -322,38 +293,51 @@ export function OnboardingCards({
               </>
             ) : null}
 
-            {key === "roles" ? (
-              <ul className="ob-list">
-                {ROLES.map((r) => (
-                  <ListItem key={r.tag} lead={r.tag} title={r.title} body={r.body} />
+            {key === "game" ? (
+              <>
+                <ul className="ob-list" data-testid="onboarding-game">
+                  {GAME_PLAYS.map((p) => (
+                    <li key={p.initials} className="ob-row">
+                      <span className="ob-row-lead" aria-hidden="true">
+                        {p.initials}
+                      </span>
+                      <span className="ob-row-text">
+                        <span className="ob-row-title">{p.title}</span>
+                      </span>
+                      <span className="ob-row-end ob-positive">{p.points}</span>
+                    </li>
+                  ))}
+                </ul>
+                <p className="onboarding-body">{GAME_RULE}</p>
+                <ButtonLink href={PRACTICE_WEB_PATH} variant="primary" fullWidth onClick={startPractice} data-testid="onboarding-practice-cta">
+                  {GAME_CTA}
+                </ButtonLink>
+                <button type="button" onClick={() => go(step + 1)} className="onboarding-link" data-testid="onboarding-have-league">
+                  {GAME_HAVE_LEAGUE}
+                </button>
+              </>
+            ) : null}
+
+            {key === "desk" ? (
+              <ul className="ob-list" data-testid="onboarding-desk">
+                {editableSections(deskLayout).map((section) => (
+                  <li key={section.id} className="ob-row">
+                    <label className="ob-row-text" style={{ flexDirection: "row", alignItems: "center", gap: "0.75rem" }}>
+                      <span className="ob-row-title" style={{ flex: "1 1 auto" }}>
+                        {section.title}
+                      </span>
+                      <input
+                        type="checkbox"
+                        role="switch"
+                        className="desk-switch"
+                        checked={section.on}
+                        aria-label={section.title}
+                        onChange={(e) => setDeskLayout((l) => toggleSection(l, section.id, e.target.checked, Date.now()))}
+                      />
+                    </label>
+                  </li>
                 ))}
               </ul>
-            ) : null}
-
-            {key === "how" ? (
-              <>
-                <ul className="ob-list" data-testid="onboarding-how">
-                  {HOW_POINTS.map((p) => (
-                    <ListItem key={p.title} title={p.title} body={p.body} />
-                  ))}
-                </ul>
-                <ButtonLink href={PRACTICE_WEB_PATH} variant="secondary" fullWidth onClick={startPractice} data-testid="onboarding-how-practice">
-                  {NO_LEAGUE_PRACTICE_LABEL}
-                </ButtonLink>
-              </>
-            ) : null}
-
-            {key === "practice" ? (
-              <>
-                <ul className="ob-list" data-testid="onboarding-game-card">
-                  {PRACTICE_POINTS.map((p) => (
-                    <ListItem key={p.title} title={p.title} body={p.body} />
-                  ))}
-                </ul>
-                <ButtonLink href={PRACTICE_WEB_PATH} variant="primary" fullWidth onClick={startPractice} data-testid="onboarding-practice-cta">
-                  {PLAY_LABEL}
-                </ButtonLink>
-              </>
             ) : null}
 
             {connectCard ? (
@@ -375,9 +359,9 @@ export function OnboardingCards({
                 >
                   {NO_LEAGUE_PRACTICE_LABEL}
                 </ButtonLink>
-                <ButtonLink href={GUIDE_WEB_PATH} variant="ghost" fullWidth data-testid="onboarding-guide-link">
-                  {GUIDE_CARD_CTA}
-                </ButtonLink>
+<button type="button" onClick={skip} className="onboarding-link" data-testid="onboarding-connect-later">
+                  {CONNECT_LATER_LABEL}
+                </button>
               </div>
             ) : null}
           </div>
@@ -403,7 +387,7 @@ export function OnboardingCards({
                   {BACK_LABEL}
                 </button>
               ) : null}
-              {connectCard || key === "plans" ? null : (
+              {connectCard || key === "plans" || key === "game" ? null : (
                 <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
                   {primaryLabel}
                 </Button>

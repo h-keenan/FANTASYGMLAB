@@ -2514,14 +2514,14 @@ a {
 /* First screen: the visual fills the top, the copy and the one button sit below, nothing above the visual. */
 .onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
 .onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
+.onboarding-welcome .desk-preview { min-height: 40dvh; }
 .onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
 .onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
 /* Wide screens: the visual fills the left 55% edge to edge and full height; the copy and the one button sit in the right column. */
 @media (min-width: 900px) {
   .onboarding-content--hero { max-width: none; }
   .onboarding-welcome { flex-direction: row; }
-  .onboarding-welcome .scoreboard-hero { flex: 0 0 55%; min-height: 100dvh; }
+  .onboarding-welcome .desk-preview { flex: 0 0 55%; min-height: 100dvh; }
   .onboarding-welcome-copy { flex: 1 1 auto; justify-content: flex-end; padding: var(--space-xl) var(--space-2xl, 48px) 11rem; max-width: 40rem; }
   .onboarding-footer--welcome { box-sizing: border-box; position: fixed; right: 0; bottom: 0; margin-left: 0; width: 45%; max-width: 45%; padding-left: var(--space-2xl, 48px); padding-right: var(--space-2xl, 48px); padding-bottom: var(--space-2xl, 48px); }
 }

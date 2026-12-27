@@ -4,7 +4,7 @@ import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { ButtonLink } from "@/components/Button";
 import { LandingCreateLink } from "@/components/LandingCreateLink";
 import { LandingSignInLink } from "@/components/LandingSignInLink";
-import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
+import { DeskPreview } from "@/components/ui/DeskPreview";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
 import {
@@ -28,7 +28,7 @@ export function LandingHero() {
   return (
     <header className="lv2-hero lp-marketing">
       <div className="lv2-hero-visual">
-        <ScoreboardHero />
+        <DeskPreview />
       </div>
       <div className="lv2-hero-copy">
         {/* For utm_campaign=share_card the h1 swaps to the shared-analysis line via a pre-paint flag (lib/landingShare.ts). */}
