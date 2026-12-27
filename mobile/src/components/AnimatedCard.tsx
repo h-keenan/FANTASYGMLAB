@@ -61,9 +61,6 @@ export default function AnimatedCard({ style, children, glow, glowColor, onPress
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{ scale: scale.value }],
   }));
-  const highlightStyle = useAnimatedStyle(() => ({
-    opacity: 0.05 - shadowT.value * 0.03,
-  }));
 
   const pressable = (
     <AnimatedPressable
@@ -80,9 +77,6 @@ export default function AnimatedCard({ style, children, glow, glowColor, onPress
       }}
       {...rest}
     >
-      <Animated.View pointerEvents="none" style={[styles.highlight, highlightStyle]}>
-        <LinearGradient colors={['#FFFFFF', 'rgba(255,255,255,0)']} style={StyleSheet.absoluteFillObject} />
-      </Animated.View>
       {children}
     </AnimatedPressable>
   );
@@ -108,21 +102,6 @@ function createStyles(colors: ThemeColors) {
     borderColor: colors.glassBorder,
     padding: spacing.lg,
     ...shadows.resting,
-  },
-  highlight: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    // Fixed height, not a percentage of the card — see the component doc
-    // comment above: a height tied to card size reads fine on a short card
-    // but turns into a hard-edged two-tone seam on a tall one (e.g. a full
-    // Bench list in one groupCard). 56 comfortably covers one row's worth
-    // of sheen on every card size in the app without needing to scale.
-    height: 56,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    overflow: 'hidden',
   },
   // Shadow is applied at render time (default `shadows.orbGlow`, or
   // `glowShadow(glowColor)` when a caller overrides the rim color) rather

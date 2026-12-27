@@ -50,7 +50,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: spacing.lg,
-      borderRadius: radii.pill,
+      borderRadius: radii.sm,
       borderWidth: 1,
       borderColor: colors.borderStrong,
       backgroundColor: colors.glass,

@@ -4043,46 +4043,7 @@ main > header:has(> h1.sr-only:only-child) {
   white-space: nowrap;
 }
 
-/* Light-theme calm pass (coridian_ 2026-11-10: "on light mode this dashboard
-   does not look good whatsoever"). Appended last so it wins over the token
-   blocks above without editing them (they are also touched by the theme
-   toggle work). Covers both the system light scheme and a manual
-   data-theme="light". Dark is untouched. Three fixes: no diagonal-stripe page
-   texture, no gold halos (a thin ring + one soft contact shadow instead), and
-   flatter card elevation. */
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
-    --color-premium-glow: rgba(190, 125, 0, 0.25);
-    --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
-  }
-  :root:not([data-theme="dark"]) .premium-glow-card {
-    box-shadow: 0 2px 8px rgba(15, 40, 60, 0.1);
-  }
-  :root:not([data-theme="dark"]) .premium-glow {
-    animation: none;
-    box-shadow: 0 1px 3px rgba(15, 40, 60, 0.22);
-  }
-}
-:root[data-theme="light"] {
-  --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
-  --color-premium-glow: rgba(190, 125, 0, 0.25);
-  --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
-  /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #b3122a;
-  --color-injury-soft: rgba(179, 18, 42, 0.14);
-  --color-injury-glow: rgba(179, 18, 42, 0.55);
-  --color-injury-q: #7a5200;
-  --color-injury-q-soft: rgba(160, 110, 0, 0.2);
-}
-:root[data-theme="light"] .premium-glow-card {
-  box-shadow: 0 2px 8px rgba(15, 40, 60, 0.1);
-}
-:root[data-theme="light"] .premium-glow {
-  animation: none;
-  box-shadow: 0 1px 3px rgba(15, 40, 60, 0.22);
-}
-
+/* Light theme: the shared tokens above are the whole light look (Apple dark decision, 2026-12-27); no extra shadows, halos or texture. */
 /* Fantasy Sim persistent action bar (SimActionBar). Phones: the floating glass
    .action-pill (ui.css) above the bottom tab bar. md+: a floating glass bar inside the page column. */
 @media (min-width: 768px) {

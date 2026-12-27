@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import AppText from './AppText';
 import Button from './Button';
@@ -55,13 +54,6 @@ export default function HeroCard({
   return (
     <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
-      <LinearGradient
-        pointerEvents="none"
-        colors={[colors.accentMuted, 'rgba(0,0,0,0)']}
-        start={{ x: 0.5, y: 0 }}
-        end={{ x: 0.5, y: 0.6 }}
-        style={StyleSheet.absoluteFill}
-      />
       <View style={styles.header}>
         {leading}
         <View style={styles.headerText}>
