@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 
+import { DeskHeader } from "@/components/desk/DeskHeader";
 import { Chevron, DeskList, DeskSection, DestinationRow, SkeletonRows } from "@/components/desk/DeskParts";
 import { beginnerScore, beginnerThree, beginnerThreeTitle, learnOneThing } from "@/lib/beginnerDesk";
 import type { DeskData } from "@/lib/useDesk";
@@ -24,14 +25,7 @@ export function BeginnerDesk({ desk }: { desk: DeskData }) {
   const noLeague = desk.state === "no_league";
   return (
     <main className="desk" data-testid="desk-beginner" aria-labelledby="desk-title">
-      <header className="desk-head">
-        <div>
-          <h1 id="desk-title" className="desk-title">
-            The Desk
-          </h1>
-          {noLeague ? <p className="desk-summary">Practice season</p> : null}
-        </div>
-      </header>
+      <DeskHeader summary={noLeague ? "Practice season" : undefined} />
 
       {desk.state === "loading" ? <SkeletonRows /> : null}
       {desk.state === "offline" ? (

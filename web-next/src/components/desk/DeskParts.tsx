@@ -108,7 +108,7 @@ export function IdeaRow({ item, segment }: { item: DeskIdeaItem; segment: "trade
 
 export function PlayersOnNow({ players }: { players: DeskPlayerOn[] }) {
   return (
-    <ul className="desk-avatars" aria-label="Players on now">
+    <ul className="desk-avatars">
       {players.map((p) => (
         <li key={p.playerId} className="desk-avatar" title={p.detail}>
           <PlayerAvatar playerId={p.playerId} size={56} name={p.name} />

@@ -17,6 +17,8 @@ import { NavProMarker } from "@/components/NavProMarker";
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { useIsPro } from "@/lib/useIsPro";
 import { FOUNDER_DESTINATION, isFounderSession, useNavDestinations, type NavDestination } from "@/lib/navDestinations";
+import { leagueHomePath } from "@/lib/leaguePlatform";
+import { readCachedDeskLeagues } from "@/lib/useDesk";
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { PAGE_TAB_FAMILIES, pageTabForSegment } from "@/lib/pageFamilies";
 
@@ -94,6 +96,8 @@ export function DesktopSidebar() {
         <Image src="/brand-mark.png" alt="" width={24} height={24} className="brand-mark-icon" style={{ objectFit: "contain" }} />
       </Link>
 
+      {session && !sample ? <DeskLinks pathname={pathname} userId={session.user.id} /> : null}
+
       {sample ? (
         <div className="flex flex-col gap-1" data-testid="sample-sidebar-views">
           <span className="text-xs font-bold px-1" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
@@ -125,7 +129,7 @@ export function DesktopSidebar() {
         </Link>
       ) : (
         <p className="text-xs px-1" style={{ color: "var(--color-text-muted)" }}>
-          Open a league from Home to unlock Players, Waivers, Trade Analyzer, and more.
+          Open a league from The Desk to unlock Players, Waivers, Trade Analyzer, and more.
         </p>
       )}
 
@@ -133,7 +137,7 @@ export function DesktopSidebar() {
         <SidebarSection label="GM Tools" destinations={gmToolsDestinations} pathname={pathname} showPro={showProMarkers} extras={familyExtras} />
       ) : null}
 
-      <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(generalDestinations) : generalDestinations} pathname={pathname} showPro={showProMarkers} />
+      <SidebarSection label="General" destinations={demoOnly ? demoUsableDestinations(generalDestinations) : session ? generalDestinations.filter((d) => d.label !== "The Desk") : generalDestinations} pathname={pathname} showPro={showProMarkers} />
 
       <SidebarSection label="Account" destinations={demoOnly ? demoUsableDestinations(accountDestinations) : accountDestinations} pathname={pathname} showPro={showProMarkers} />
 
@@ -142,6 +146,33 @@ export function DesktopSidebar() {
       ) : null}
     </nav>
     </OverlayPortal>
+  );
+}
+
+/** The Desk first, then every league under it (names from the Desk's last read). */
+function DeskLinks({ pathname, userId }: { pathname: string | null; userId: string }) {
+  const [leagues] = useState(() => readCachedDeskLeagues(userId));
+  const onDesk = pathname === "/desk";
+  return (
+    <div className="flex flex-col" data-testid="sidebar-desk">
+      <Link
+        href="/desk"
+        aria-current={onDesk ? "page" : undefined}
+        className="flex items-center gap-2.5 px-1 py-2"
+        style={{ background: onDesk ? "var(--color-accent-soft)" : "transparent", boxShadow: onDesk ? "inset 3px 0 0 var(--color-accent)" : undefined }}
+      >
+        <span className="text-sm font-bold" style={{ color: onDesk ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}>
+          The Desk
+        </span>
+      </Link>
+      {leagues.map((l) => (
+        <Link key={l.id} href={leagueHomePath(l.id, l.name)} className="flex items-center py-2 pl-5 pr-1">
+          <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+            {l.name}
+          </span>
+        </Link>
+      ))}
+    </div>
   );
 }
 

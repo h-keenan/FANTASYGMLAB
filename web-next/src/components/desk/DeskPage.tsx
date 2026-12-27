@@ -1,9 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, type ReactNode } from "react";
 
+import { DeskHeader } from "@/components/desk/DeskHeader";
 import { BeginnerDesk } from "@/components/desk/BeginnerDesk";
 import {
   ActionRow,
@@ -149,19 +149,7 @@ export function DeskPage() {
 
   return (
     <main className="desk" data-testid="desk" aria-labelledby="desk-title">
-      <header className="desk-head">
-        <div>
-          <h1 id="desk-title" className="desk-title">
-            The Desk
-          </h1>
-          {summary ? <p className="desk-summary">{summary}</p> : null}
-        </div>
-        {desk.state === "ready" ? (
-          <Link href="/desk/edit" className="desk-edit">
-            Edit
-          </Link>
-        ) : null}
-      </header>
+      <DeskHeader summary={summary} editHref={desk.state === "ready" ? "/desk/edit" : undefined} />
 
       {desk.state === "loading" ? <SkeletonRows /> : null}
       {desk.state === "offline" ? (

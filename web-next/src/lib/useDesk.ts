@@ -44,6 +44,12 @@ export interface DeskData {
  * server did not return still has a row, and "no league" is certain), and the saved layout. A new field missing from an
  * older server is fine: the view model degrades to record plus what exists.
  */
+/** The league names on this device's last Desk read, for the desktop side menu (no extra request). Empty until the Desk has loaded once. */
+export function readCachedDeskLeagues(userId: string): { id: string; name: string }[] {
+  const g = read<{ leagues?: { league_id: string; league_name: string }[] }>(`fd.desk.glance.v1:${userId}`);
+  return (g?.leagues ?? []).map((l) => ({ id: l.league_id, name: l.league_name }));
+}
+
 export function useDesk(): DeskData {
   const { session } = useAuth();
   const uid = session?.user?.id ?? "";

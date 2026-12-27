@@ -381,7 +381,8 @@ export function PortfolioContent({
     }
   };
   const [busyLeagueId, setBusyLeagueId] = useState<string | null>(null);
-  const [view, setView] = useState<"leagues" | "exposure">("leagues");
+  // `/leagues?view=exposure` (the Desk's Exposure row) opens straight on exposure.
+  const [view, setView] = useState<"leagues" | "exposure">(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("view") === "exposure" ? "exposure" : "leagues"));
   // `/leagues#standing` (the retired /portfolio route's redirect): the section renders after the data lands, so the
   // browser's own hash scroll has nothing to land on yet.
   useEffect(() => {
