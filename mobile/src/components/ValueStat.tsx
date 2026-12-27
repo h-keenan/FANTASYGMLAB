@@ -39,7 +39,7 @@ export default function ValueStat({
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { justifyContent: 'center' },
-    label: { fontSize: FS.caption, fontWeight: '700', letterSpacing: 0.6, color: colors.textTertiary },
+    label: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
     valueLg: { fontSize: FS.headline },
     value: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
   });

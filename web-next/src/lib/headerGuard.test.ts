@@ -52,11 +52,15 @@ describe("header guard", () => {
   });
 
   it("sheet chrome (phase 4): every web sheet/popup close is the shared SheetCloseButton, never a bespoke pqv-close or ui-sheet-close", () => {
-    for (const f of ["components/ui/Sheet.tsx", "components/PopupShell.tsx", "components/PlayerQuickView.tsx", "components/SimGameParts.tsx", "components/TradePickerSheet.tsx"]) {
+    for (const f of ["components/ui/Sheet.tsx", "components/PopupShell.tsx", "components/PlayerQuickView.tsx", "components/SimGameParts.tsx"]) {
       const src = read(WEB, f);
       expect(src, f).toContain("SheetChrome");
       expect(src, f).not.toMatch(/className="pqv-close|ui-sheet-close/);
     }
+  });
+
+  it("the web trade picker runs on the shared Sheet", () => {
+    expect(read(WEB, "components/TradePickerSheet.tsx")).toContain("@/components/ui/Sheet");
   });
 
   it("sheet chrome (phase 4): app sheets use the shared SheetChrome close button", () => {

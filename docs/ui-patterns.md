@@ -88,6 +88,7 @@ Rules:
   only from the matchup read Today already makes (the API has no league-independent NFL slate), so no matchup, no games or a bye week means
   the slot is left out. Nothing is estimated. Names are "J. Surname", never cut with an ellipsis.
 - **Team, Matchup, Lineup, Waivers (group 5a).** The shared small pieces are now plain on both platforms: `ToneBadge`, `Tag`, `PositionBadge` and `InjuryChip` are bold text in their colour (no pill, fill or border; the injury chip keeps its glyph and red or yellow), `IconTile` is a bare glyph, `ValueChip` is plain text, `ExpandPanel` has no tint, and `AccentCard` is an open block under a hairline (no card, coloured rail or glow; the `accent` and `glow` props are accepted and ignored). `.open-section` is the web class for the same hairline block. The Matchup hero is an open section with the two scores in the display size; Waivers snapshot and stash lists are one grouped list of avatar rows. Room strength bars are flat position colours.
+- **Player card (group 5b).** The player page hero (`PlayerHeroPanel`) and the Quick View header (`PlayerHeroHeader`) put the photo and name on the team colour (`lib/teamBlockColors.ts`, computed ink, same as the Today lead story); an unknown team keeps the plain surface. Position, team and age are plain text, the key numbers (value, score, usage) are large plain text with no tiles, the tier is plain text, and the Quick View's field and sweep textures are gone. `TradePickerSheet` now runs on the shared `Sheet` (Escape closes its filter panel first). `PlayerQuickView` still uses its own shell because of its peek and full snap; moving it needs the Sheet to learn snap points first.
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
@@ -108,8 +109,8 @@ One component per job, web and app twins with the same props. Do not hand-build 
 Section headings are normal case. Avatars have a plain neutral edge (position colour lives in the monogram tint, tier colour in the prestige glow).
 The `/design` page has a live "Shared pop-ups" example of each. The OLED black setting is gone (the page is already pure black).
 
-Hand-built pop-ups still on the shared overlay stack but not yet moved onto `Sheet`/`PopupShell`: `PlayerQuickView`, `SeasonWrapped`,
-`TradePickerSheet` (its own filter panel handles Escape first), `SimGameParts` dialog, `StoryCarousel`, `AlertsDropdown` (an anchored popover), and the
+Hand-built pop-ups still on the shared overlay stack but not yet moved onto `Sheet`/`PopupShell`: `PlayerQuickView` (peek and full snap), `SeasonWrapped`,
+`SimGameParts` dialog, `StoryCarousel`, `AlertsDropdown` (an anchored popover), and the
 account menu in `AppHeader` (its Sign out confirms in place). Move one only together with its tests.
 
 ## Season Wrapped deck (web + app)
