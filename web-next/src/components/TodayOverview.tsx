@@ -404,7 +404,7 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, b
                 type="button"
                 onClick={expandable ? () => setOpenKey(open ? null : row.key) : undefined}
                 aria-expanded={expandable ? open : undefined}
-                aria-controls={panelId}
+                aria-controls={expandable ? panelId : undefined}
                 aria-label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
                 data-testid={`today-also-${row.key}-toggle`}
                 className="flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left"
