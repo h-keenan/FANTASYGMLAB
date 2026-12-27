@@ -23,6 +23,7 @@ import { PhotoRow } from "@/components/ui/PhotoRow";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { Tag } from "@/components/ui/Tag";
+import { Icon } from "@/components/ui/Icon";
 import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
 import { continueInStats, LEAGUE_ROW_COPY, leagueRowSub } from "@/lib/leagueRowView";
 import { shortPlayerName } from "@/lib/playerNameDisplay";
@@ -459,16 +460,26 @@ export function PortfolioLeagueSkeleton({
   );
 }
 
-/** "Add a league" (tap-depth audit #4): Portfolio is the multi-league
+/** "Connect a league" (tap-depth audit #4): Portfolio is the multi-league
  * landing page and has no header league switcher, so this is the same
- * /connect-league route the switcher's "+ Add another league" row uses.
- * Only on the Premium views. A free account sees the upsell card instead,
- * which is already its upgrade path past the one-league cap. */
-function AddLeagueLink() {
+ * /connect-league route the switcher's "Connect a league" row uses, as the
+ * last row under the league list. Only on the Premium views. A free account
+ * sees the upsell card instead, which is already its upgrade path past the
+ * one-league cap. */
+function AddLeagueRow() {
   return (
-    <ButtonLink href="/connect-league" variant="ghost">
-      + Add a league
-    </ButtonLink>
+    <Surface padding="none">
+      <ListRow
+        divider={false}
+        href="/connect-league"
+        title="Connect a league"
+        avatar={
+          <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={{ width: 36, height: 36, borderRadius: "50%", border: "var(--border-width-default) solid var(--color-border-strong)", color: "var(--color-text-secondary)" }}>
+            <Icon name="plus" size="sm" />
+          </span>
+        }
+      />
+    </Surface>
   );
 }
 
@@ -476,7 +487,6 @@ function PortfolioHeader({ title }: { title: string }) {
   return (
     <header className="flex flex-col gap-1">
       <LargeTitle>{title}</LargeTitle>
-      <AddLeagueLink />
     </header>
   );
 }
@@ -653,14 +663,7 @@ export function PortfolioContent({
 
   return (
     <main className="page-shell">
-      <PortfolioHeader title="Your leagues" />
-
-      {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
-          across every league. The heading is the target of /portfolio's redirect (#standing). */}
-      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-        Your standing across every league
-      </SectionTitle>
-
+      {/* The Leagues / Exposure control leads the page, above the title (Apple pass). */}
       <SegmentedControl
         ariaLabel="League view"
         options={[
@@ -670,6 +673,14 @@ export function PortfolioContent({
         active={view}
         onChange={setView}
       />
+
+      <PortfolioHeader title="Your leagues" />
+
+      {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
+          across every league. The heading is the target of /portfolio's redirect (#standing). */}
+      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+        Your standing across every league
+      </SectionTitle>
 
       {view === "exposure" ? (
         <PortfolioExposureView lens={data.lens} />
@@ -721,6 +732,7 @@ export function PortfolioContent({
           ))}
         </div>
       ) : null}
+      <AddLeagueRow />
         </>
       )}
       <ArchivedLeaguesSection leagues={archivedList} busyLeagueId={restoringId} onRestore={handleRestore} />

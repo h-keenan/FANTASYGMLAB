@@ -422,9 +422,9 @@ describe("PortfolioContent", () => {
     expect(screen.getByText("Loading Dynasty Overlords…")).toBeInTheDocument();
   });
 
-  it("links to /connect-league from the header so a league can be added without opening one first", () => {
+  it("links to /connect-league from the row under the list so a league can be added without opening one first", () => {
     render(<PortfolioContent data={BASE_RESPONSE} />);
-    expect(screen.getByRole("link", { name: "+ Add a league" })).toHaveAttribute("href", "/connect-league");
+    expect(screen.getByRole("link", { name: "Connect a league" })).toHaveAttribute("href", "/connect-league");
   });
 
   it("offers Connect a league on the empty state too", () => {
@@ -434,7 +434,7 @@ describe("PortfolioContent", () => {
 
   it("shows free accounts the upsell (their upgrade path), not the add link", () => {
     render(<PortfolioContent data={{ ...BASE_RESPONSE, is_premium: false }} />);
-    expect(screen.queryByRole("link", { name: "+ Add a league" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Connect a league" })).not.toBeInTheDocument();
   });
   it("reserves the same height for skeleton rows and loaded cards so nothing jumps", () => {
     const { container } = render(

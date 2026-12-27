@@ -39,6 +39,7 @@ import GridBackground from '../components/GridBackground';
 import IconCircle from '../components/IconCircle';
 import GlassCard from '../components/GlassCard';
 import ListRow from '../components/ListRow';
+import AddLeagueRow from '../components/AddLeagueRow';
 import LeaguesGlanceSection from '../components/LeaguesGlanceSection';
 import PremiumLock from '../components/PremiumLock';
 import EspnLeagueImport, { platformHelpText } from '../components/EspnLeagueImport';
@@ -771,16 +772,6 @@ export default function HomeScreen({ navigation, route }: Props) {
 
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
-              {atLeagueCap ? null : (
-                <Button
-                  label="Add league"
-                  variant="ghost"
-                  onPress={() => {
-                    setAddQuery(me?.sleeper_username ?? '');
-                    setAddOpen(true);
-                  }}
-                />
-              )}
             </View>
             {!atLeagueCap && me ? (
               <FreeLimitNote
@@ -807,6 +798,14 @@ export default function HomeScreen({ navigation, route }: Props) {
         }
         ListFooterComponent={
           <>
+            {atLeagueCap ? null : (
+              <AddLeagueRow
+                onPress={() => {
+                  setAddQuery(me?.sleeper_username ?? '');
+                  setAddOpen(true);
+                }}
+              />
+            )}
             <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}
