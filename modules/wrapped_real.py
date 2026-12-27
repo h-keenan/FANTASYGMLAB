@@ -45,6 +45,7 @@ def _lineup_calls(
     by_week = {w["week"]: w for w in wk_rows}
     weeks: list[dict[str, Any]] = []
     miss: dict[str, Any] | None = None
+    misses: list[dict[str, Any]] = []
     worst = 0.0
     for wk, rows in played:
         row = next((r for r in rows if r.get("roster_id") == my_roster_id), None)
@@ -65,11 +66,14 @@ def _lineup_calls(
         opp_pts = entry["opp_pts"]
         weeks.append({"week": wk, "pts": actual, "left": left, "margin": None if opp_pts is None else entry["pts"] - opp_pts})
         gained = [(points[pid], pid) for _, pid in lineup if pid and pid not in started]
+        for pts_g, pid_g in gained:
+            if pts_g > 0:
+                misses.append({"player": _player(pid_g, lookup), "week": wk, "slot": positions.get(pid_g) or "", "pts": pts_g})
         if left > worst and gained:
             worst = left
             top = max(gained)
             miss = {"player": _player(top[1], lookup), "week": wk, "pts": top[0]}
-    return bench_card_data(weeks, miss)
+    return bench_card_data(weeks, miss, misses)
 
 
 def build_real_wrapped(

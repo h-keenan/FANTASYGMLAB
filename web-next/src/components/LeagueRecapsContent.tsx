@@ -22,6 +22,7 @@ import {
   } from "@/lib/leagueRecapsPresentation";
 import { PageTitle } from "@/components/PageTitle";
 import { SeasonWrappedLauncher } from "@/components/SeasonWrapped";
+import { SeasonStatsLauncher } from "@/components/SeasonStats";
 import { api } from "@/lib/api";
 
 import type { RecapsTab } from "@/lib/pageTabs";
@@ -164,6 +165,7 @@ export function LeagueRecapsContent({
         {view === "Recaps" ? (
           <SeasonWrappedLauncher label="Your season, wrapped" itemId={leagueId} variant="secondary" accent load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
         ) : null}
+        {view === "Recaps" ? <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} /> : null}
       </div>
     </Shell>
   );

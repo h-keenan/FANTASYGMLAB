@@ -96,3 +96,26 @@ describe("wrapped lib", () => {
     expect(pick).toMatchObject({ kind: "hero", hero: "+41.0", chip: "Pickup Wk 3" });
   });
 });
+
+import { wrappedSeasonStats } from "./wrapped";
+
+describe("wrappedSeasonStats", () => {
+  const bench = { left_total: 58.4, per_week: 4.2, weeks: 14, cost_wins: 2, your_points: 1624.8, best_possible: 1683.2, top_misses: [{ player: P, week: 6, slot: "WR", pts: 19.4 }], week_rows: [{ week: 1, pts: 100, best: 110.5, left: 10.5 }] };
+  it("reads the bench and luck cards, including the added fields", () => {
+    const v = wrappedSeasonStats({ team_name: "Dogs", cards: [card("bench", bench), card("luck", { actual_wins: 9, expected_wins: 7, diff: 2, games: 14 })] });
+    expect(v.sub).toBe("14 weeks played");
+    expect(v.bench?.yourPoints).toBe("1624.8");
+    expect(v.bench?.bestPossible).toBe("1683.2");
+    expect(v.bench?.misses[0]).toMatchObject({ gain: "+19.4", line: "Week 6, sat on your bench, WR" });
+    expect(v.bench?.weeks[0].left).toBe("10.5");
+    expect(v.luck).toMatchObject({ chip: "+2.0 wins", chipTone: "good" });
+  });
+  it("never invents: no cards, locked cards, an older payload, a negative diff", () => {
+    expect(wrappedSeasonStats({ team_name: "T", cards: [] })).toMatchObject({ bench: null, luck: null });
+    expect(wrappedSeasonStats({ team_name: "T", cards: [card("bench", bench, { locked: true })] }).bench).toBeNull();
+    const old = wrappedSeasonStats({ team_name: "T", cards: [card("bench", { left_total: 5, per_week: 1, weeks: 5, cost_wins: 0 })] });
+    expect(old.bench?.yourPoints).toBeNull();
+    expect(old.bench?.misses).toEqual([]);
+    expect(wrappedSeasonStats({ team_name: "T", cards: [card("luck", { actual_wins: 5, expected_wins: 7, diff: -2 })] }).luck?.chipTone).toBe("neutral");
+  });
+});

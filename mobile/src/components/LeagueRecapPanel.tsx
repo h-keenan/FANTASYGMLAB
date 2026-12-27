@@ -31,6 +31,7 @@ import { buildRecapPage, isMatchupStory, recapFaab, recapMetric, recapScoreline,
 import Money from './Money';
 import { formatMoney } from '../lib/money';
 import { SeasonWrappedLauncher } from './SeasonWrapped';
+import { SeasonStatsLauncher } from './SeasonStats';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -245,6 +246,7 @@ export default function LeagueRecapPanel({
           </PresenceSwap>
         )}
         <SeasonWrappedLauncher label="Your season, wrapped" load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
+        <SeasonStatsLauncher load={() => api.getLeagueWrapped(leagueId).then((b) => b.wrapped)} />
       </ScrollView>
       <RecapSharePreviewModal visible={shareOpen} onClose={() => setShareOpen(false)} leagueName={leagueName} recap={recap} rosterMap={rosterMap} />
       {profile ? (

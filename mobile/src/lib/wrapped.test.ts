@@ -54,3 +54,35 @@ test('bench, playoff and best-move cards reuse the shared views for the single-c
   assert.equal(pick.kind, 'hero');
   if (pick.kind === 'hero') assert.equal(pick.chip, 'Pickup Wk 3');
 });
+
+import { wrappedSeasonStats } from './wrapped.ts';
+
+const benchData = {
+  left_total: 58.4, per_week: 4.2, weeks: 14, started_pct: 96, cost_wins: 2, cost_weeks: [3, 6], miss: null,
+  your_points: 1624.8, best_possible: 1683.2,
+  top_misses: [{ player: P, week: 6, slot: 'WR', pts: 19.4 }],
+  week_rows: [{ week: 1, pts: 100, best: 110.5, left: 10.5 }],
+};
+
+test('season stats reads the bench and luck cards with the new fields', () => {
+  const v = wrappedSeasonStats({ team_name: 'Dogs', cards: [card('bench', benchData), card('luck', { actual_wins: 9, expected_wins: 7, diff: 2, games: 14 })] });
+  assert.equal(v.sub, '14 weeks played');
+  assert.equal(v.bench?.chip, '58.4 pts');
+  assert.equal(v.bench?.yourPoints, '1624.8');
+  assert.equal(v.bench?.bestPossible, '1683.2');
+  assert.equal(v.bench?.misses[0].gain, '+19.4');
+  assert.equal(v.bench?.misses[0].line, 'Week 6, sat on your bench, WR');
+  assert.equal(v.bench?.weeks[0].left, '10.5');
+  assert.equal(v.luck?.chip, '+2.0 wins');
+  assert.equal(v.luck?.chipTone, 'good');
+});
+
+test('season stats never invents: missing or locked cards and old payloads', () => {
+  assert.deepEqual(wrappedSeasonStats({ team_name: 'T', cards: [] }).bench, null);
+  assert.equal(wrappedSeasonStats({ team_name: 'T', cards: [card('bench', benchData, { locked: true })] }).bench, null);
+  const old = wrappedSeasonStats({ team_name: 'T', cards: [card('bench', { left_total: 5, per_week: 1, weeks: 5, cost_wins: 0 })] });
+  assert.equal(old.bench?.yourPoints, null);
+  assert.deepEqual(old.bench?.misses, []);
+  const unlucky = wrappedSeasonStats({ team_name: 'T', cards: [card('luck', { actual_wins: 5, expected_wins: 7, diff: -2, games: 14 })] });
+  assert.equal(unlucky.luck?.chipTone, 'neutral');
+});
