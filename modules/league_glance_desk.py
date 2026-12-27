@@ -187,8 +187,12 @@ def playing_today(
     week: int,
     season: int,
     now: datetime | None = None,
+    starter_points: Mapping[str, float] | None = None,
 ) -> list[dict[str, Any]]:
-    """The caller's starters whose own game is live or kicks off later today (Eastern)."""
+    """The caller's starters whose own game is live or kicks off later today (Eastern).
+
+    `starter_points` (player id -> this week's points so far, from the matchups rows already fetched) adds an optional
+    `points` to a live starter; absent when we have none."""
 
     now = now or datetime.now(timezone.utc)
     today = now.astimezone(_LOCAL_TZ).date()
@@ -212,18 +216,70 @@ def playing_today(
                 status = ""
         if not status:
             continue
-        out.append(
-            {
-                "player_id": pid,
-                "name": short_player_name(row.get("name")),
-                "position": _text(row.get("position")),
-                "team": team,
-                "status": status,
-                "kickoff_at": kickoff or None,
-            }
-        )
+        item: dict[str, Any] = {
+            "player_id": pid,
+            "name": short_player_name(row.get("name")),
+            "position": _text(row.get("position")),
+            "team": team,
+            "status": status,
+            "kickoff_at": kickoff or None,
+        }
+        points = (starter_points or {}).get(pid) if status == "live" else None
+        if points is not None:
+            item["points"] = points
+        out.append(item)
     # Live first, then by kickoff.
     out.sort(key=lambda item: (item["status"] != "live", item["kickoff_at"] or ""))
+    return out
+
+
+def _starter_points(entry: Mapping[str, Any]) -> dict[str, float]:
+    """Player id -> points so far, from the matchups row the caller already fetched (Sleeper lists them by starter slot)."""
+
+    starters = entry.get("starters") or []
+    points = entry.get("starters_points") or []
+    out: dict[str, float] = {}
+    for index, pid in enumerate(starters):
+        value = _points(points[index]) if index < len(points) else None
+        if pid and str(pid) != "0" and value is not None:
+            out[str(pid)] = value
+    return out
+
+
+def nfl_games(board: Mapping[str, Any] | None, teams: set[str], *, limit: int = 8) -> list[dict[str, Any]]:
+    """The NFL games the caller cares about (a team of one of his players playing today), one entry per game.
+
+    Straight from modules.live_scoreboard's cached board (about 20 s while live, 10 min idle): score, clock label and
+    state (pre | in | post). Empty when the board is off, for another week, or none of his players' teams has a game."""
+
+    if not board or not teams:
+        return []
+    out: list[dict[str, Any]] = []
+    seen: set[frozenset[str]] = set()
+    for code, info in sorted((board.get("teams") or {}).items()):
+        if code not in teams or not isinstance(info, dict):
+            continue
+        opponent = _text(info.get("opponent")).upper()
+        key = frozenset((code, opponent))
+        if not opponent or key in seen:
+            continue
+        seen.add(key)
+        home, away = (code, opponent) if info.get("is_home") else (opponent, code)
+        mine, theirs = info.get("team_score"), info.get("opponent_score")
+        home_score, away_score = (mine, theirs) if info.get("is_home") else (theirs, mine)
+        started = info.get("state") in ("in", "post")
+        out.append(
+            {
+                "away": away,
+                "home": home,
+                "away_score": away_score if started else None,
+                "home_score": home_score if started else None,
+                "state": _text(info.get("state")),
+                "label": _text(info.get("label")) or None,
+            }
+        )
+        if len(out) >= limit:
+            break
     return out
 
 
@@ -366,6 +422,12 @@ def build_desk_extras(
         "matchup": matchup,
         "lineup_row": lineup_row,
         "playing_today": playing_today(
-            roster_rows=roster_rows, starter_ids=starters, games=games, week=week, season=season, now=now
+            roster_rows=roster_rows,
+            starter_ids=starters,
+            games=games,
+            week=week,
+            season=season,
+            now=now,
+            starter_points=_starter_points(my_entry),
         ),
     }

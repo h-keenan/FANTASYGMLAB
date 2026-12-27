@@ -18,6 +18,7 @@ def test_default_layout_has_every_known_section_once():
     layout = dl.default_layout()
     assert _ids(layout) == list(dl.KNOWN_IDS) and len(set(_ids(layout))) == len(dl.KNOWN_IDS)
     assert {s["id"]: s["on"] for s in layout["sections"]}["news"] is False
+    assert {s["id"]: s["on"] for s in layout["sections"]}["league_scores"] is True
 
 
 def test_unknown_ids_and_duplicates_and_junk_are_ignored():
@@ -35,13 +36,13 @@ def test_a_section_added_later_joins_at_its_default_position():
     out = dl.normalize_layout(saved)
     ids = _ids(out)
     assert set(ids) == set(dl.KNOWN_IDS)
-    # placed right after its default predecessor (players_on_now ... trade_ideas ... waiver_targets are reversed here)
-    assert ids.index("player_value_changes") == ids.index("waiver_targets") + 1
+    # placed right after its default predecessor (the saved list is reversed here, so news is already placed)
+    assert ids.index("player_value_changes") == ids.index("news") + 1
     assert {s["id"]: s["on"] for s in out["sections"]}["player_value_changes"] is False
 
 
 def test_size_is_capped():
-    flood = {"sections": [{"id": "news", "on": True}] * 500 + [{"id": "exposure", "on": False}] * 500}
+    flood = {"sections": [{"id": "news", "on": True}] * 500 + [{"id": "waiver_targets", "on": False}] * 500}
     assert len(dl.normalize_layout(flood)["sections"]) == len(dl.KNOWN_IDS)
 
 
@@ -81,7 +82,7 @@ def test_saving_the_layout_keeps_every_other_setting(monkeypatch):
     response, saved = _post(client, other, {"desk_layout": {"sections": [{"id": "news", "on": True}, {"id": "zzz", "on": True}]}})
     assert response.status_code == 200
     assert saved["experience_level"] == "advanced" and saved["push_categories"] == {"a": True} and saved["theme_mode"] == "light"
-    assert "zzz" not in _ids(saved["desk_layout"]) and _ids(saved["desk_layout"]).index("news") < _ids(saved["desk_layout"]).index("practice_season")
+    assert "zzz" not in _ids(saved["desk_layout"]) and _ids(saved["desk_layout"]).count("news") == 1
     assert {"id": "news", "on": True} in response.json()["desk_layout"]["sections"]
 
 

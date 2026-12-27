@@ -20,16 +20,12 @@ MAX_SECTIONS = 32
 # (id, on by default), in default order. Football only for now; a sport joins by adding ids.
 DEFAULT_SECTIONS: tuple[tuple[str, bool], ...] = (
     ("league_scores", True),
-    ("needs_attention", True),
     ("players_on_now", True),
-    ("trade_ideas", True),
-    ("waiver_targets", True),
-    ("player_value_changes", False),
+    ("nfl_games", True),
+    ("trade_ideas", False),
+    ("waiver_targets", False),
     ("news", False),
-    ("practice_season", True),
-    ("assistant", True),
-    ("connect_league", True),
-    ("exposure", True),
+    ("player_value_changes", False),
 )
 KNOWN_IDS = tuple(section_id for section_id, _on in DEFAULT_SECTIONS)
 

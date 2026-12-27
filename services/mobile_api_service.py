@@ -15986,7 +15986,24 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
             )
         )
 
-    return {**base, "leagues": leagues, "failed_leagues": failed_leagues}
+    # Additive live fields (older clients ignore them): the NFL games your players are in and when this was read. The
+    # scoreboard is the shared cached board, so this adds no upstream call per user.
+    extras: dict[str, Any] = {"updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    try:
+        from modules import live_scoreboard
+
+        teams = {
+            str(p.get("team") or "").upper()
+            for league in leagues
+            for p in (league.get("playing_today") or [])
+            if p.get("team")
+        }
+        games = league_glance_desk.nfl_games(live_scoreboard.current_board(), teams) if teams else []
+        if games:
+            extras["nfl_games"] = games
+    except Exception:  # noqa: BLE001 - the live board is a bonus; never fail the glance for it
+        logger.debug("glance nfl_games unavailable", exc_info=True)
+    return {**base, "leagues": leagues, "failed_leagues": failed_leagues, **extras}
 
 
 def _gm_plan_outlook_items(

@@ -139,3 +139,31 @@ def test_top_action_prefers_a_lineup_problem_then_the_waiver_add_then_the_trade_
 def test_off_season_league_returns_nothing(monkeypatch):
     monkeypatch.setattr(desk.sleeper, "get_league", lambda _id: {"status": "complete", "settings": {"leg": 18}})
     assert desk.build_desk_extras(league_id="L", lens="Dynasty", sleeper_username="gm", players_db_path="/nonexistent.db") == {}
+
+
+def test_a_live_starter_carries_his_points_and_an_upcoming_one_does_not(monkeypatch):
+    rows = {pid: {"name": n, "position": "WR", "team": t} for pid, n, t in [("a", "Ja'Marr Chase", "CIN"), ("b", "Josh Allen", "BUF")]}
+    _patch_games(monkeypatch, {"CIN": _game(NOW - timedelta(hours=1)), "BUF": _game(NOW + timedelta(hours=8))})
+    points = desk._starter_points({"starters": ["a", "b", "0"], "starters_points": [12.34, 0.0, 0.0]})
+    assert points == {"a": 12.34, "b": 0.0}
+    out = desk.playing_today(roster_rows=rows, starter_ids=["a", "b"], games=pd.DataFrame(), week=9, season=2026, now=NOW, starter_points=points)
+    assert out[0]["points"] == 12.34 and "points" not in out[1]
+    plain = desk.playing_today(roster_rows=rows, starter_ids=["a"], games=pd.DataFrame(), week=9, season=2026, now=NOW)
+    assert "points" not in plain[0]
+
+
+def test_nfl_games_are_one_per_game_with_scores_only_once_started():
+    board = {
+        "teams": {
+            "BUF": {"state": "in", "opponent": "NE", "is_home": True, "team_score": 24, "opponent_score": 17, "label": "Q4 2:11"},
+            "NE": {"state": "in", "opponent": "BUF", "is_home": False, "team_score": 17, "opponent_score": 24, "label": "Q4 2:11"},
+            "CIN": {"state": "pre", "opponent": "PIT", "is_home": False, "team_score": 0, "opponent_score": 0, "label": None},
+        }
+    }
+    out = desk.nfl_games(board, {"BUF", "NE", "CIN"})
+    assert len(out) == 2
+    buf = next(g for g in out if g["home"] == "BUF")
+    assert (buf["away"], buf["home_score"], buf["away_score"], buf["label"]) == ("NE", 24, 17, "Q4 2:11")
+    cin = next(g for g in out if g["away"] == "CIN")
+    assert cin["home"] == "PIT" and cin["away_score"] is None and cin["home_score"] is None
+    assert desk.nfl_games(None, {"BUF"}) == [] and desk.nfl_games(board, set()) == []
