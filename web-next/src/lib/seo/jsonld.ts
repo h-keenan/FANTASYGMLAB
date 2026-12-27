@@ -77,6 +77,28 @@ export function webApplicationLd(input: { name: string; description: string; pat
   };
 }
 
+/** Organization + WebSite for the landing page. Name and URL only: nothing the page does not show. */
+export function organizationLd(input: { description: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "FantasyDesk",
+    url: SITE_URL,
+    logo: absoluteUrl("/icon.png"),
+    description: input.description,
+  };
+}
+
+export function webSiteLd(input: { description: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "FantasyDesk",
+    url: SITE_URL,
+    description: input.description,
+  };
+}
+
 /** Safe for <script type="application/ld+json">: '<' escaped. */
 export function serializeLd(value: unknown): string {
   return JSON.stringify(value).replace(/</g, "\\u003c");

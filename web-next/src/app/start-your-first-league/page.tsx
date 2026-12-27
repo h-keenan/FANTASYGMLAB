@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 
 import { FirstLeagueGuide } from "@/components/FirstLeagueGuide";
+import { JsonLd } from "@/components/seo/SeoChrome";
+import { faqLd } from "@/lib/seo/jsonld";
+import { GUIDE_FAQ } from "@/lib/seo/guideFaq";
 import { GUIDE_COPY, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 
 export const metadata: Metadata = {
@@ -13,6 +16,7 @@ export const metadata: Metadata = {
 export default function StartYourFirstLeaguePage() {
   return (
     <main className="page-shell page-shell-prose">
+      <JsonLd data={[faqLd(GUIDE_FAQ)]} />
       <FirstLeagueGuide />
     </main>
   );

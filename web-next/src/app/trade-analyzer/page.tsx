@@ -13,9 +13,9 @@ import { publicTradeOgImageUrl } from "@/lib/seo/tradeShare";
 // searchParams in generateMetadata (per-link OG image) makes the route render
 // on request instead of at build; the HTML itself is the same shell.
 
-const TITLE = "Fantasy Football Trade Analyzer: Free Dynasty Trade Calculator";
+const TITLE = "Is This Trade Fair? Free Fantasy Football Trade Analyzer";
 const DESCRIPTION =
-  "Free fantasy football trade analyzer. Search players for both sides, pick 1QB, Superflex or TE premium, and get an instant value total and fair-trade verdict.";
+  "Wondering if a fantasy football trade is fair? Add the players on each side, pick 1QB or Superflex, and see who wins on value. Free, no account.";
 const PAGE_URL = absoluteUrl(TRADE_ANALYZER_PUBLIC_PATH);
 
 const BASE_METADATA: Metadata = {
@@ -71,7 +71,7 @@ export default function TradeAnalyzerPublicPage() {
       ]}
       kicker="Free tool"
       title="Fantasy Football Trade Analyzer"
-      intro="Put any trade in and see who wins. Search the players on each side and get an instant value verdict for 1QB or Superflex dynasty leagues, with no account needed."
+      intro="Is this trade fair? Add the players you would give and the players you would get. We total each side and tell you who wins on value, with no account needed. It works for 1QB and Superflex dynasty leagues."
       jsonLd={[
         webPageLd({ name: TITLE, description: DESCRIPTION, path: TRADE_ANALYZER_PUBLIC_PATH }),
         webApplicationLd({ name: "FantasyDesk Trade Analyzer", description: DESCRIPTION, path: TRADE_ANALYZER_PUBLIC_PATH }),

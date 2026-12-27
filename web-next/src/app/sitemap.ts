@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import legalContent from "@/data/legalContent.json";
 import { isPageEligible } from "@/lib/seo/content";
 import { fetchBoard } from "@/lib/seo/publicValues";
+import { GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { CHART_PATH, HUB_PATH, PLAYER_PATH, RANKINGS_PATH, SEO_POSITIONS, SITE_URL, TRADE_ANALYZER_PUBLIC_PATH } from "@/lib/seo/site";
 import { assignSlugs } from "@/lib/seo/slug";
 import { fetchPlayoffSos, hasUsableSos } from "@/lib/seo/playoffSos";
@@ -19,7 +20,7 @@ const BASE_URL = SITE_URL;
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const staticRoutes = ["", "/premium", "/pricing", "/support", "/contact", "/terms", "/privacy", "/refund", "/news", "/college-scouting", "/trade-history", "/methodology"];
+  const staticRoutes = ["", "/premium", "/pricing", "/support", "/contact", "/terms", "/privacy", "/refund", "/news", "/college-scouting", "/trade-history", "/methodology", GUIDE_WEB_PATH];
   const legalRoutes = Object.keys(legalContent.pages).map((pageKey) => `/legal/${pageKey}`);
 
   // lastModified is only set when we actually know it: legal pages carry a real "last updated" date, and data
