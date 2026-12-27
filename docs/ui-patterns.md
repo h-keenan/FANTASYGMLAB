@@ -87,6 +87,7 @@ Rules:
   proves 4.5:1 for all 32 teams), then the plain lineup list (`TodayLineupList`). The strip and lineup come from `lib/todayDay.ts`, built
   only from the matchup read Today already makes (the API has no league-independent NFL slate), so no matchup, no games or a bye week means
   the slot is left out. Nothing is estimated. Names are "J. Surname", never cut with an ellipsis.
+- **Team, Matchup, Lineup, Waivers (group 5a).** The shared small pieces are now plain on both platforms: `ToneBadge`, `Tag`, `PositionBadge` and `InjuryChip` are bold text in their colour (no pill, fill or border; the injury chip keeps its glyph and red or yellow), `IconTile` is a bare glyph, `ValueChip` is plain text, `ExpandPanel` has no tint, and `AccentCard` is an open block under a hairline (no card, coloured rail or glow; the `accent` and `glow` props are accepted and ignored). `.open-section` is the web class for the same hairline block. The Matchup hero is an open section with the two scores in the display size; Waivers snapshot and stash lists are one grouped list of avatar rows. Room strength bars are flat position colours.
 - **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
   hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 

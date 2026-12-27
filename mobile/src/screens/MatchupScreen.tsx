@@ -1102,7 +1102,7 @@ function SuggestedMoves({ matchup, leagueId, leagueName }: { matchup: MatchupRes
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     edgeChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 8, paddingVertical: 4, borderWidth: 1, borderColor: colors.border, borderRadius: 999 },
+    edgeChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 4 },
     headerButtonRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     root: { flex: 1, backgroundColor: 'transparent' },
     container: { flex: 1, backgroundColor: 'transparent' },
@@ -1122,13 +1122,9 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 4,
-      paddingHorizontal: spacing.xs + 2,
-      paddingVertical: 2,
-      borderRadius: radii.pill,
-      backgroundColor: colors.accentMuted,
     },
     liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.successBright },
-    liveBadgeText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.successBright },
+    liveBadgeText: { fontSize: FS.caption, fontWeight: '700', color: colors.successBright },
     card: { padding: spacing.lg, gap: spacing.md },
     scoreRow: { flexDirection: 'row', alignItems: 'center' },
     scoreSide: { flex: 1, alignItems: 'center', gap: 2 },

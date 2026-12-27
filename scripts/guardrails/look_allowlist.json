@@ -2,7 +2,7 @@
  "glass": {},
  "glow": {
   "mobile/src/components/AccentCard.tsx": {
-   "max": 3,
+   "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "mobile/src/components/AnimatedCard.tsx": {
@@ -10,7 +10,7 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "mobile/src/components/InjuryChip.tsx": {
-   "max": 6,
+   "max": 2,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "mobile/src/components/LiveDraftRoom.tsx": {
@@ -97,10 +97,6 @@
    "max": 2,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
-  "mobile/src/screens/WaiversScreen.tsx": {
-   "max": 2,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
   "mobile/src/theme.ts": {
    "max": 4,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
@@ -114,7 +110,7 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/AccentCard.tsx": {
-   "max": 3,
+   "max": 2,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/AlertsContent.tsx": {
@@ -145,10 +141,6 @@
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
-  "web-next/src/components/InjuryChip.tsx": {
-   "max": 2,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
   "web-next/src/components/LeagueRoundupTab.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
@@ -158,7 +150,7 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/MatchupLineup.tsx": {
-   "max": 2,
+   "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/MultiTeamTradeContent.tsx": {
@@ -250,10 +242,6 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/SwitchToFullToolsPrompt.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/ToneBadge.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
@@ -349,10 +337,6 @@
   },
   "web-next/src/components/basketball.css": {
    "max": 2,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/MyTeamCompact.tsx": {
-   "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/PillRow.tsx": {

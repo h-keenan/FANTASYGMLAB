@@ -1,42 +1,40 @@
 import React from 'react';
-import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 
-import AnimatedCard from './AnimatedCard';
+import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing } from '../theme';
 
 /**
- * The one accent-left-edge card: a card with a 3pt left rail in a semantic
- * color and the same padding everywhere (mirrors web-next's AccentCard).
+ * The one open block (twin of web-next's AccentCard; Apple dark: no card, no coloured rail, no glow): content under a hairline
+ * with the same vertical padding everywhere. `accent` and `glow` are accepted for existing callers and ignored.
  */
 export default function AccentCard({
-  accent,
   compact = false,
   style,
   children,
-  glow,
   onPress,
 }: {
-  accent: string;
+  accent?: string;
   compact?: boolean;
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
-  /** Glow rim for the one hero card on a screen (see AnimatedCard). */
   glow?: boolean;
   onPress?: () => void;
 }) {
-  return (
-    <AnimatedCard
-      glow={glow}
-      onPress={onPress}
-      style={StyleSheet.flatten<ViewStyle>([
-        { borderLeftWidth: 3, borderLeftColor: accent, padding: compact ? spacing.md : spacing.lg },
-        styles.gap,
-        style,
-      ])}
-    >
-      {children}
-    </AnimatedCard>
-  );
+  const { colors } = useThemeMode();
+  const flat = StyleSheet.flatten<ViewStyle>([
+    { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: compact ? spacing.md : spacing.lg },
+    styles.gap,
+    style,
+  ]);
+  if (onPress) {
+    return (
+      <Pressable accessibilityRole="button" onPress={onPress} style={flat}>
+        {children}
+      </Pressable>
+    );
+  }
+  return <View style={flat}>{children}</View>;
 }
 
 const styles = StyleSheet.create({ gap: { gap: spacing.sm } });

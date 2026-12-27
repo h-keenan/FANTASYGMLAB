@@ -6,7 +6,6 @@ import { HighlightTarget } from "@/components/HighlightTarget";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { InjuryChip } from "@/components/InjuryChip";
 import { HeroCard } from "@/components/ui/HeroCard";
-import { IconTile } from "@/components/ui/ExpandHeader";
 import { PhotoRow } from "@/components/ui/PhotoRow";
 import { Collapse } from "@/components/ui/Presence";
 import { SectionTitle } from "@/components/ui/TitleKit";
@@ -52,8 +51,7 @@ export function TeamHero({
       primaryHref={primary?.href}
     >
       {needView ? (
-        <div className="flex items-start gap-3 p-3" data-testid="hero-need" style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-warning) 12%, transparent)" }}>
-          <IconTile icon="build" tone="warning" />
+        <div className="flex items-start gap-3 pt-3" data-testid="hero-need" style={{ borderTop: "1px solid var(--color-border)" }}>
           <div className="min-w-0 flex-1">
             <p className="text-body font-bold" style={{ color: "var(--color-text-primary)" }}>{needView.title}</p>
             {needView.note ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{needView.note}</p> : null}

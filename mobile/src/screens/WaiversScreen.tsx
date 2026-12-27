@@ -851,8 +851,6 @@ function BestAvailableCard({
     <AnimatedCard
       style={styles.bestAvailableCard}
       onPress={onPress}
-      glow={visual.glow}
-      glowColor={prestige.color ?? undefined}
     >
       <View style={styles.bestAvailableTopRow}>
         {visual.prestigeLabel ? (
@@ -1161,10 +1159,6 @@ function createStyles(colors: ThemeColors) {
   filterPills: { marginBottom: spacing.sm },
   freeAgentTrailingChips: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' },
   positionRankPill: {
-    backgroundColor: colors.backgroundElevated,
-    borderRadius: radii.pill,
-    paddingHorizontal: spacing.xs + 2,
-    paddingVertical: 1,
   },
   positionRankText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
   // Grid (2-up compact card) mode — see FreeAgentRow's `grid` branch. Same

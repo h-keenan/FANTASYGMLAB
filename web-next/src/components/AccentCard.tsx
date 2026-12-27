@@ -1,8 +1,7 @@
 import type { CSSProperties, ReactNode, Ref } from "react";
 
 /**
- * The one accent-left-edge card: a glass card with a 3px left rail in a
- * semantic color and the same padding everywhere (`p-4`, `gap-3`). `compact`
+ * The one open block (Apple dark: no card, no coloured rail, no glow): content under a hairline with the same vertical padding everywhere (`p-4`, `gap-3`). `compact`
  * is the denser `p-3 gap-1` form for short fact cards. `accent` is a CSS
  * color expression (a semantic token, never a raw hex).
  */
@@ -32,8 +31,8 @@ export function AccentCard({
   return (
     <Tag
       ref={ref as Ref<HTMLDivElement>}
-      className={`glass-surface flex flex-col ${compact ? "gap-1 p-3" : "gap-3 p-4"} ${glow ? "premium-glow-card " : ""}${className}`.trim()}
-      style={{ borderLeft: `var(--border-width-semantic) solid ${accent}`, ...style }}
+      className={`flex flex-col ${compact ? "gap-1 py-3" : "gap-3 py-4"} ${className}`.trim()}
+      style={{ borderTop: "1px solid var(--color-border)", ...style }}
       {...rest}
     >
       {children}
