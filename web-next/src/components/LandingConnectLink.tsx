@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { buttonLook, type ButtonVariant } from "@/components/Button";
 import { OnboardingCards } from "@/components/OnboardingCards";
 import { LANDING_CONNECT_EVENT } from "@/lib/landingSample";
 import { DEVICE_PROGRESS_ID, hasCompletedOnboardingStep, markOnboardingStepCompleted } from "@/lib/onboardingProgress";
@@ -22,10 +23,15 @@ function scrollToConnect() {
  */
 export function LandingConnectLink({
   className,
+  variant,
+  fullWidth,
   children,
   "data-testid": testId,
 }: {
   className?: string;
+  /** Renders the link as the shared Button of this variant (the landing CTAs). Omit for a plain link. */
+  variant?: ButtonVariant;
+  fullWidth?: boolean;
   children: React.ReactNode;
   "data-testid"?: string;
 }) {
@@ -45,7 +51,7 @@ export function LandingConnectLink({
 
   return (
     <>
-      <a href="#get-started" className={className} data-testid={testId} onClick={onClick}>
+      <a href="#get-started" {...(variant ? buttonLook({ variant, fullWidth }, false, className ?? "") : { className })} data-testid={testId} onClick={onClick}>
         {children}
       </a>
       {quiz ? (

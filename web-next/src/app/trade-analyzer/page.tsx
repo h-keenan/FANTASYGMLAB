@@ -135,7 +135,7 @@ export default function TradeAnalyzerPublicPage() {
 
       <AppCta
         title="Know if the trade works for your team"
-        body="This page can only compare values. Connect your Sleeper league and FantasyDesk checks your lineup, your needs and your trade partner, then suggests counter-offers."
+        body="This page can only compare values. Connect your league and FantasyDesk checks your lineup, your needs and your trade partner, then suggests counter-offers."
       />
     </SeoPageShell>
   );

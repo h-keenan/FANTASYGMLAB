@@ -784,12 +784,6 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     backText: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textSecondary },
-    primaryButton: {
-      flex: 1,
-      shadowColor: colors.accent,
-      shadowOpacity: 0.45,
-      shadowRadius: 14,
-      shadowOffset: { width: 0, height: 0 },
-    },
+    primaryButton: { flex: 1 },
   });
 }

@@ -91,7 +91,7 @@ export function PlanCheckout({
         <span className="text-sm font-bold">
           {TIER_LABELS[plan.tier]} {plan.label}
         </span>
-        <span style={{ color: "var(--color-premium)", font: "var(--type-primary-metric)" }}>
+        <span style={{ color: "var(--color-text-primary)", font: "var(--type-primary-metric)" }}>
           {plan.price} <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>{plan.cadence}</span>
           {perMonth ? <span className="sr-only"> About {perMonth} per month</span> : null}
         </span>

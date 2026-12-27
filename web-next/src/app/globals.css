@@ -6175,40 +6175,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   gap: 6px;
   margin-top: 26px;
 }
-.lv2-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 52px;
-  padding: 0 26px;
-  border: 0;
-  border-radius: 14px;
-  font-size: var(--text-title-sm);
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: transform 160ms cubic-bezier(0.3, 1.4, 0.6, 1);
-}
-.lv2-btn:active {
-  transform: scale(0.97);
-}
-.lv2-btn-primary {
-  background: var(--color-accent);
-  color: var(--color-on-accent, #04222a);
-  box-shadow: 0 8px 24px rgba(34, 211, 238, 0.28);
-}
-.lv2-btn-quiet {
-  min-height: 44px;
-  padding: 0 6px;
-  background: none;
-  font-size: var(--text-body-lg);
-  font-weight: 600;
-  color: var(--color-text-secondary);
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.3);
-  text-underline-offset: 4px;
-  white-space: normal;
-}
 .lv2-cap {
   margin: 14px 0 0;
   font-size: var(--text-label);
@@ -6475,9 +6441,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-sticky--show {
   transform: translateY(0);
   pointer-events: auto;
-}
-.lv2-sticky .lv2-btn {
-  width: 100%;
 }
 /* Reserve room so the fixed bar (about 76px) never sits over the last content or the footer links. */
 @media (max-width: 899px) {

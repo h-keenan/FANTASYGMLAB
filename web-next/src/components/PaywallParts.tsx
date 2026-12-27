@@ -33,8 +33,8 @@ export function PlanOption({
         minHeight: "var(--touch-target-min)",
         borderWidth: 2,
         borderStyle: "solid",
-        borderColor: selected ? "var(--color-premium)" : "var(--color-border)",
-        background: selected ? "color-mix(in srgb, var(--color-premium) 10%, transparent)" : undefined,
+        borderColor: selected ? "var(--color-accent)" : "var(--color-border)",
+        background: selected ? "color-mix(in srgb, var(--color-accent) 10%, transparent)" : undefined,
       }}
     >
       <span
@@ -44,21 +44,21 @@ export function PlanOption({
           width: 20,
           height: 20,
           borderRadius: 9999,
-          border: `2px solid ${selected ? "var(--color-premium)" : "var(--color-text-muted)"}`,
-          background: selected ? "radial-gradient(var(--color-premium) 45%, transparent 50%)" : "transparent",
+          border: `2px solid ${selected ? "var(--color-accent)" : "var(--color-text-muted)"}`,
+          background: selected ? "radial-gradient(var(--color-accent) 45%, transparent 50%)" : "transparent",
         }}
       />
       <span className="flex flex-col min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2 text-base font-bold">
           {plan.label}
-          {savingBadge(savings) ? <ToneBadge label={savingBadge(savings)} color="var(--color-premium)" /> : null}
+          {savingBadge(savings) ? <ToneBadge label={savingBadge(savings)} color="var(--color-accent)" /> : null}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {planNote(isAnnual, perMonth)}
         </span>
       </span>
       <span className="flex flex-col items-end shrink-0">
-        <span className="text-base font-extrabold" style={{ color: "var(--color-success)" }}>
+        <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
           {plan.price}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>

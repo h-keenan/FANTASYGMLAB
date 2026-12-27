@@ -76,7 +76,7 @@ export function PublicPricingContent() {
             {active ? (
               <div className="flex items-baseline justify-between gap-2">
                 <span className="text-sm font-bold">Pro {active.label}</span>
-                <span style={{ color: "var(--color-premium)", font: "var(--type-primary-metric)" }}>
+                <span style={{ color: "var(--color-text-primary)", font: "var(--type-primary-metric)" }}>
                   {active.price}{" "}
                   <span className="text-xs font-normal" style={{ color: "var(--color-text-muted)" }}>
                     {active.cadence}

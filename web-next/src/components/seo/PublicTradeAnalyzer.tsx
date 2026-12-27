@@ -241,7 +241,7 @@ function GateCard({ onCta }: { onCta: (cta: TradeCta) => void }) {
         This verdict is value-only. Get the roster-aware one.
       </h2>
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        Totals can&apos;t see your team. A free FantasyDesk account connects your Sleeper league and adds:
+        Totals can&apos;t see your team. A free FantasyDesk account connects your league and adds:
       </p>
       <ul className="flex flex-col gap-2">
         {GATE_FEATURES.map((feature) => (
@@ -322,7 +322,7 @@ function RosterTeaser({
         Now see it on your roster
       </h2>
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-        This verdict is value-only, so it cannot see your team. A free FantasyDesk account connects your Sleeper league
+        This verdict is value-only, so it cannot see your team. A free FantasyDesk account connects your league
         and adds, for this exact trade:
       </p>
       <ul className="flex flex-col gap-2">

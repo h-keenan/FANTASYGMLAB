@@ -1702,6 +1702,7 @@ One `Button` (web `components/Button.tsx`, app `components/Button.tsx`), four pl
 | `ghost` | text only, cyan | quiet links such as Skip, Restore purchases, Sign out |
 | `danger` | solid red, dark ink | Delete and other destructive confirmations only. Red is also reserved for injuries |
 
+- Every call to action is the shared `Button` / `ButtonLink` (web) or `Button` (app). No page-local button classes (the landing `lv2-btn` glow button is gone) and no `<button>`/`<a>` painting its own solid accent, success or danger fill; `uiConsistencyGuard.test.ts` rule 6 fails the build on that. Filter chips, tabs, toggles and icon buttons are not CTAs and keep their own shape.
 - One height (48, token `--button-height`, app `BUTTON_HEIGHT`) and one radius (10, token `--radius-button`, app `radii.sm`) everywhere. `size="sm"` only trims side padding and label size, never the height. Never 44 or smaller as a visual, and never under the 44pt touch target.
 - No gradient, specular edge, glow, pulse or pill. Pressed = a slightly darker fill (web `.btn-plain:active`) and the app's standard `PressableScale` feedback. Disabled = muted fill with a hairline (filled) or muted ink (outline, text). Loading = spinner, `aria-busy`.
 - Removed: `premium`, `premiumOutline`, `accentOutline`, `dangerOutline` and the `outline` / `accent` props, and the app's `PremiumGlow`. Pro actions use the same variants as everything else; gold stays on badges and the locked-card border. A selected chip uses `primary` against `secondary` for the rest.

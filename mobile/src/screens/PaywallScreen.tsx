@@ -59,7 +59,7 @@ import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
-import { disabledOpacity, LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
+import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SkeletonList } from '../components/Skeleton';
@@ -747,32 +747,10 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.pill,
   },
   bestValueBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
-  primaryButton: {
-    backgroundColor: colors.accent,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md + 2,
-    alignItems: 'center',
-    marginTop: spacing.sm,
-  },
-  premiumButton: { backgroundColor: colors.premiumFill, marginTop: 0 },
   glowWrap: { marginTop: spacing.sm },
-  primaryButtonDisabled: { opacity: disabledOpacity },
-  primaryButtonText: { color: colors.onAccent, fontSize: FS.titleSm, fontWeight: '600' },
   trialTerms: { fontSize: FS.label, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
   skipFree: { alignSelf: 'center', marginTop: spacing.lg },
   skipFreeText: { fontSize: FS.bodySm, color: colors.textSecondary, textDecorationLine: 'underline' },
-  restoreButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 48,
-    marginTop: spacing.md,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.premium,
-    backgroundColor: 'transparent',
-  },
-  restoreButtonText: { color: colors.premium, fontSize: FS.bodyLg, fontWeight: '600' },
   disclosure: {
     fontSize: FS.caption,
     color: colors.textTertiary,
