@@ -117,6 +117,22 @@ function rowFor(r: OverviewRow, heroKind: Decision["kind"] | null): AlsoTodayRow
   }
 }
 
+export type MoreTodayKey = Extract<OverviewKey, "playoffs" | "nextWeek">;
+export type MoreTodayRow = Omit<AlsoTodayRow, "key"> & { key: MoreTodayKey };
+
+/** The phone's "More" group: the Playoffs and Next week rows (same model rows the desktop tiles draw), one line each: label, the row's own status line, and a chip from data the row already has (playoff odds, the next week number). */
+export const MORE_TODAY_KEYS: ReadonlyArray<MoreTodayKey> = ["playoffs", "nextWeek"];
+export function moreToday(overview: TodayOverview): MoreTodayRow[] {
+  const out: MoreTodayRow[] = [];
+  for (const key of MORE_TODAY_KEYS) {
+    const r = overview.rows.find((x) => x.key === key);
+    if (!r) continue;
+    const label = key === "playoffs" && r.ring != null ? `${r.ring}%` : key === "nextWeek" ? r.note : null;
+    out.push({ key, title: r.label, parts: [text(r.label)], sub: r.status || null, chip: label ? { label, kind: "other", value: null } : null, players: [] });
+  }
+  return out;
+}
+
 /** Which overview rows the phone folds into the hero or the Also today group: the rows that have something to do. */
 export const ALSO_TODAY_KEYS: ReadonlyArray<AlsoTodayKey> = ["lineup", "waivers", "trades", "news"];
 

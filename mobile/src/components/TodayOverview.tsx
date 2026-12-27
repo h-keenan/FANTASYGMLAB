@@ -21,7 +21,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { DashboardEntitlementInfo } from '../lib/api';
 import { trackUse } from '../lib/analytics';
 import type { Decision, DecisionSwap } from '../lib/decisionQueue';
-import { alsoToday, foldedKeys, type AlsoTodayRow } from '../lib/todayFirst';
+import { alsoToday, foldedKeys, moreToday, type AlsoTodayRow, type MoreTodayRow } from '../lib/todayFirst';
 import { overviewTermKeys } from '../lib/beginnerWeekly';
 import { playerSurname } from '../lib/playerNameDisplay';
 import { statusRing } from '../lib/statusHeader';
@@ -373,7 +373,8 @@ export default function TodayOverview({
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
   // Rows with something to do live in the hero or the Also today group below; their tiles are not drawn.
   const also = alsoToday(overview, heroKind);
-  const folded = foldedKeys(overview, heroKind);
+  const more = moreToday(overview);
+  const folded = new Set([...foldedKeys(overview, heroKind), ...more.map((m) => m.key)]);
   // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
   const tiles: ReactNode[] = [];
   let panel: ReactNode = null;
@@ -459,21 +460,22 @@ export default function TodayOverview({
       </View>
     );
   };
-  const alsoGroup =
-    also.length > 0 ? (
-      <View style={styles.also} testID="today-also">
-        <SectionHeading title="Also today" sentenceCase />
+  const renderGroup = (heading: string, prefix: string, rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>) =>
+    rows.length > 0 ? (
+      <View style={styles.also} testID={prefix}>
+        <SectionHeading title={heading} sentenceCase />
         <View style={styles.alsoSurface}>
-          {also.map((row, i) => {
+          {rows.map((row, i) => {
             const r = byKey.get(row.key) as OverviewRow;
             const open = openKey === row.key;
+            const expandable = r.details.length > 0 || r.action != null || Boolean(r.reason) || (r.key === 'news' && newsBody != null);
             return (
-              <View key={row.key} style={i > 0 ? styles.alsoDivider : null} testID="today-also-row">
+              <View key={row.key} style={i > 0 ? styles.alsoDivider : null} testID={`${prefix}-row`}>
                 <PressableScale
                   accessibilityRole="button"
-                  accessibilityState={{ expanded: open }}
+                  accessibilityState={expandable ? { expanded: open } : undefined}
                   accessibilityLabel={[row.title, row.sub, row.chip?.label].filter(Boolean).join('. ')}
-                  onPress={() => setOpenKey(open ? null : row.key)}
+                  onPress={expandable ? () => setOpenKey(open ? null : row.key) : undefined}
                   style={styles.alsoRow}
                   testID={`today-also-${row.key}-toggle`}
                 >
@@ -488,7 +490,7 @@ export default function TodayOverview({
                     {row.sub ? <AppText style={styles.caption}>{row.sub}</AppText> : null}
                   </View>
                   {row.chip ? alsoChip(row.chip) : null}
-                  <Icon name={open ? 'chevron-down' : 'chevron-right'} size="md" color={colors.textTertiary} />
+                  {expandable ? <Icon name={open ? 'chevron-down' : 'chevron-right'} size="md" color={colors.textTertiary} /> : null}
                 </PressableScale>
                 <Collapse open={open}>{open ? alsoPanel(r) : null}</Collapse>
               </View>
@@ -497,6 +499,8 @@ export default function TodayOverview({
         </View>
       </View>
     ) : null;
+  const alsoGroup = renderGroup('Also today', 'today-also', also);
+  const moreGroup = renderGroup('More', 'today-more', more);
 
   const { overflow } = overview;
   const anyAct = overview.rows.some((r) => r.state === 'act');
@@ -504,7 +508,8 @@ export default function TodayOverview({
   return (
     <View style={styles.block} testID="today-overview">
       {alsoGroup}
-      {also.length > 0 ? null : (
+      {moreGroup}
+      {also.length > 0 || more.length > 0 ? null : (
         <SectionHeading
           title="This week"
           info={

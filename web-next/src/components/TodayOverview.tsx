@@ -25,7 +25,7 @@ import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { Decision, DecisionSwap } from "@/lib/decisionQueue";
-import { alsoToday, foldedKeys, type AlsoTodayRow } from "@/lib/todayFirst";
+import { alsoToday, foldedKeys, moreToday, type AlsoTodayRow, type MoreTodayRow } from "@/lib/todayFirst";
 import { overviewTermKeys } from "@/lib/beginnerWeekly";
 import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
@@ -386,23 +386,24 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
  * the hero) as short rows in ONE grouped glass surface: category tile, faces, a one-line title, one chip, a chevron. A tap opens the
  * row's panel under it (one open at a time, shared with the tiles). Hidden from 1024 up, where the Top-moves rail owns the same decisions.
  */
-function AlsoTodayGroup({ rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { rows: AlsoTodayRow[]; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
+function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { heading?: string; prefix?: string; rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid="today-also">
-      <SectionHeading id="today-also-heading" sentenceCase>Also today</SectionHeading>
-      <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby="today-also-heading">
+    <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid={prefix}>
+      <SectionHeading id={`${prefix}-heading`} sentenceCase>{heading}</SectionHeading>
+      <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby={`${prefix}-heading`}>
         {rows.map((row, i) => {
           const r = byKey.get(row.key) as OverviewRow;
           const href = r.action ? actionHref(r.action, leagueId, leagueName, tradeHref) : null;
           const body = r.key === "news" ? newsBody : undefined;
           const open = openKey === row.key;
           const panelId = `today-also-panel-${row.key}`;
+          const expandable = r.details.length > 0 || Boolean(r.action && href) || Boolean(r.reason) || body != null;
           return (
-            <li key={row.key} className="min-w-0" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid="today-also-row" data-also-key={row.key}>
+            <li key={row.key} className="min-w-0" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid={`${prefix}-row`} data-also-key={row.key}>
               <button
                 type="button"
-                onClick={() => setOpenKey(open ? null : row.key)}
-                aria-expanded={open}
+                onClick={expandable ? () => setOpenKey(open ? null : row.key) : undefined}
+                aria-expanded={expandable ? open : undefined}
                 aria-controls={panelId}
                 aria-label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
                 data-testid={`today-also-${row.key}-toggle`}
@@ -416,7 +417,7 @@ function AlsoTodayGroup({ rows, byKey, openKey, setOpenKey, leagueId, leagueName
                   {row.sub ? <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_MUTED}>{row.sub}</span> : null}
                 </span>
                 {row.chip ? <span className="shrink-0"><AlsoChip chip={row.chip} /></span> : null}
-                <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span>
+                {expandable ? <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-down" : "chevron-right"} size="md" /></span> : null}
               </button>
               <Collapse open={open} id={panelId}>
                 <AlsoPanel r={r} panelId={`${panelId}-body`} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} />
@@ -497,11 +498,12 @@ export function TodayOverview({
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
   // Phones: rows with something to do live in the hero or the Also today group; their tiles fold away below 1024 (CSS .today-phone-folded).
   const also = alsoToday(overview, heroKind);
-  const folded = foldedKeys(overview, heroKind);
+  const more = moreToday(overview);
+  const folded = new Set([...foldedKeys(overview, heroKind), ...more.map((m) => m.key)]);
   const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== "act"));
   return (
     <section className="today-overview flex flex-col gap-[var(--heading-gap)]" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
-      <div className={also.length > 0 ? "hidden lg:block" : undefined}>
+      <div className={also.length > 0 || more.length > 0 ? "hidden lg:block" : undefined}>
       <SectionHeading
         id="today-overview-heading"
         help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
@@ -510,6 +512,7 @@ export function TodayOverview({
       </SectionHeading>
       </div>
       {also.length > 0 ? <AlsoTodayGroup rows={also} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} newsBody={newsBody} /> : null}
+      {more.length > 0 ? <AlsoTodayGroup heading="More" prefix="today-more" rows={more} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} /> : null}
       <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
         {(() => {
           // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { ALSO_TODAY_KEYS, alsoToday, buildDoThisFirst, foldedKeys } from './todayFirst';
+import { ALSO_TODAY_KEYS, alsoToday, buildDoThisFirst, foldedKeys, moreToday } from './todayFirst';
 import { buildTodayOverview, byeEntries, type TodayOverviewInput } from './todayOverview';
 import type { Decision } from './decisionQueue';
 
@@ -105,4 +105,10 @@ test('no em-dash in any user-facing line', () => {
   const overview = buildTodayOverview(busy());
   const text = JSON.stringify(alsoToday(overview));
   assert.ok(!text.includes('—'));
+});
+
+test('moreToday: Playoffs and Next week as phone rows with chips from data the rows already carry', () => {
+  const rows = moreToday(buildTodayOverview(busy()));
+  assert.deepEqual(rows.map((r) => r.key), ['playoffs', 'nextWeek']);
+  for (const r of rows) assert.ok(r.title && r.parts.length === 1 && r.players.length === 0);
 });
