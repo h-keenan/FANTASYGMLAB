@@ -7,13 +7,9 @@ import TabIcon from './TabIcon';
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
-/** Icon-in-soft-colored-circle — the FGL design-reference-sheet treatment
- * for menu-like / action rows and story landmarks: a translucent disc of
- * the icon's own color (~15% alpha) behind the glyph, so a list of rows
- * scans by color before it scans by label. One implementation so GM Orb's
- * destination sheet, Home's quick actions, Recap stories, the recap-ready
- * banners, and More's menu rows all render the same disc. `color` must be
- * a 6-digit hex (the alpha is appended as a hex suffix). */
+/** A bare glyph in a fixed square (Apple dark look: no tinted disc, no icon tile; same as IconTile). The name is kept
+ * so the callers (GM Orb sheet, Home quick actions, Recap stories, banners, More rows) need no change; `size` is the
+ * box the glyph is centred in, so row layouts stay put. */
 export default function IconCircle({
   name,
   tab,
@@ -35,14 +31,14 @@ export default function IconCircle({
     <View
       style={[
         styles.circle,
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}26` },
+        { width: size, height: size },
         style,
       ]}
     >
       {tab ? (
-        <TabIcon name={tab} size={iconSize ?? Math.round(size / 2)} color={color} />
+        <TabIcon name={tab} size={iconSize ?? Math.round(size * 0.6)} color={color} />
       ) : (
-        <Ionicons name={name} size={iconSize ?? Math.round(size / 2)} color={color} />
+        <Ionicons name={name} size={iconSize ?? Math.round(size * 0.6)} color={color} />
       )}
     </View>
   );

@@ -100,7 +100,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       gap: 4,
       backgroundColor: colors.background,
-      borderRadius: radii.pill,
+      borderRadius: radii.md,
       borderWidth: 1,
       borderColor: colors.cardBorder,
       paddingHorizontal: spacing.sm,

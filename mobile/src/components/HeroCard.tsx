@@ -63,7 +63,7 @@ export default function HeroCard({
   return (
     <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
-      <View style={[styles.header, block ? { backgroundColor: block, marginHorizontal: -spacing.lg, padding: spacing.lg, borderRadius: radii.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
+      <View style={[styles.header, block ? { backgroundColor: block, padding: spacing.lg, borderRadius: radii.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
         {leading}
         <View style={styles.headerText}>
           {kicker ? <AppText style={[styles.kicker, ink ? { color: ink } : null]}>{kicker}</AppText> : null}
