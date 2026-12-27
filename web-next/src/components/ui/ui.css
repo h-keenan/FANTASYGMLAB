@@ -36,24 +36,24 @@
   outline: none;
   /* Near-opaque: this sits over PQV and other dense screens, so text underneath must never bleed through. */
   background: var(--sheet-glass-bg);
-  backdrop-filter: var(--sheet-glass-blur);
-  -webkit-backdrop-filter: var(--sheet-glass-blur);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: var(--frost);
+  border: 1px solid var(--color-border);
   border-bottom: 0;
   border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
-  box-shadow: inset 0 1px 0 var(--glass-specular), var(--shadow-overlay);
+  box-shadow: var(--shadow-overlay);
   /* Spring from the bottom (the gentle preset, 300ms); the scrim fades 180ms below; the finger-follow and release velocity are useSheetDragDismiss. */
   animation: ui-sheet-rise var(--motion-slow) var(--spring-gentle) both;
 }
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) .ui-sheet {
     border-color: rgba(10, 30, 45, 0.1);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), var(--shadow-overlay);
+    box-shadow: var(--shadow-overlay);
   }
 }
 :where(:root[data-theme="light"]) .ui-sheet {
   border-color: rgba(10, 30, 45, 0.1);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), var(--shadow-overlay);
+  box-shadow: var(--shadow-overlay);
 }
 .ui-sheet-header {
   display: flex;
@@ -73,7 +73,6 @@
   margin: 0 0 2px;
   font-size: var(--text-caption);
   font-weight: 700;
-  text-transform: uppercase;
   letter-spacing: 0.03em;
   color: var(--color-accent);
 }
@@ -108,7 +107,7 @@
     padding: var(--space-lg);
   }
   .ui-sheet {
-    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    border-bottom: 1px solid var(--color-border);
     border-radius: var(--radius-panel);
     animation-name: ui-sheet-pop;
   }
@@ -254,8 +253,7 @@
   border: var(--border-width-default) solid var(--color-danger);
   border-radius: var(--radius-control);
   /* Opaque base so the row underneath never shows through, tinted danger on top. */
-  background-color: var(--color-bg);
-  background-image: linear-gradient(color-mix(in srgb, var(--color-danger) 16%, transparent), color-mix(in srgb, var(--color-danger) 16%, transparent));
+  background-color: var(--sheet-backing);
   animation: ui-confirm-in 140ms ease-out;
 }
 .ui-confirm-parent .ui-confirm-panel {
@@ -314,9 +312,9 @@
   max-width: min(420px, calc(100vw - 32px));
   padding: var(--space-sm) var(--space-sm) var(--space-sm) var(--space-lg);
   border-radius: var(--radius-control);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: linear-gradient(165deg, rgba(50, 54, 60, 0.9), rgba(24, 26, 30, 0.95));
-  box-shadow: var(--shadow-overlay);
+  border: 1px solid var(--color-border);
+  background: var(--sheet-backing);
+  box-shadow: none;
   color: var(--color-text-primary);
 }
 :where(:root[data-theme="light"]) .ui-toast {
@@ -669,7 +667,6 @@
   font-size: var(--text-caption);
   font-weight: 800;
   letter-spacing: var(--letter-spacing-badge);
-  text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .ui-fs-options {
@@ -725,27 +722,25 @@
   --bar-tab-height: 52px;
   --bar-header-height: 52px;
   /* The ONE footer pill glass (Today / Players / Sim alike): opaque enough that list text behind never reads through the labels. */
-  --pill-glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 98%, transparent), color-mix(in srgb, var(--color-bg) 99%, transparent));
-  --pill-glass-blur: blur(28px) saturate(180%);
-  /* The ONE sheet glass (Sheet, NavSheet's glass variant, confirm sheets): 99%+ opaque so rows behind never read through the title or
-     buttons; the frosted look comes from the blur, the lit rim and the texture, not from see-through. */
-  --sheet-glass-bg: linear-gradient(165deg, rgba(48, 52, 58, 0.995), rgba(22, 24, 28, 0.995));
-  --sheet-glass-blur: blur(28px) saturate(180%);
-  /* Solid base of the sheet glass. Mirrors mobile colors.sheetBacking; mobile/src/lib/webTokenSync.test.ts pins the pair. */
-  --sheet-backing: #23262b;
+  --pill-glass-bg: var(--color-surface-primary);
+  --pill-glass-blur: var(--frost);
+  /* The ONE sheet surface (Sheet, NavSheet, confirm sheets, dialogs): solid, so rows behind never read through it. Mirrors mobile colors.sheetBacking
+     (mobile/src/lib/webTokenSync.test.ts pins the pair). */
+  --sheet-glass-bg: var(--sheet-backing);
+  --sheet-glass-blur: var(--frost);
+  --sheet-backing: #1c1c1e;
 }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
+  :where(:root:not([data-theme="dark"])) { --sheet-backing: #ffffff; }
 }
-:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
+:where(:root[data-theme="light"]) { --sheet-backing: #ffffff; }
 /* A floating prompt that is not a full Sheet (trade check-in): the same solid-enough sheet glass, rim and blur, so page text never reads through it. */
 .sheet-backing {
-  background: var(--sheet-glass-bg), var(--sheet-backing);
-  backdrop-filter: var(--sheet-glass-blur);
-  -webkit-backdrop-filter: var(--sheet-glass-blur);
+  background: var(--sheet-backing);
+  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: var(--frost);
   border: var(--border-width-default, 1px) solid var(--border-standard);
   border-radius: var(--radius-lg, 16px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 /* Phone content clearance under the fixed dock: its measured height (--bottom-clearance, published by BottomDock; 0 when no dock is
    mounted) plus breathing room, so the last row is never cut by the pill. The ONE rule: the app shell and the game column use it. */
@@ -804,11 +799,11 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
     right: 0;
     bottom: calc(100% + 8px);
     padding: 10px 12px;
-    border-radius: 20px;
+    border-radius: var(--radius-lg);
     border: 1px solid var(--glass-border, var(--color-border));
     background: color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 92%, transparent);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    backdrop-filter: blur(24px) saturate(180%);
+    -webkit-backdrop-filter: var(--frost);
+    backdrop-filter: var(--frost);
     box-shadow: 0 6px 24px color-mix(in srgb, #000 40%, transparent);
   }
 }
@@ -823,9 +818,9 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   justify-content: center;
   gap: 1px;
   border-radius: 50%;
-  background: linear-gradient(165deg, color-mix(in srgb, var(--color-accent) 20%, var(--color-bg)), var(--color-bg));
+  background: var(--color-surface-primary);
   border: 1.5px solid var(--color-accent);
-  box-shadow: var(--shadow-card), 0 0 14px color-mix(in srgb, var(--color-accent) 30%, transparent);
+  box-shadow: none;
   color: var(--color-accent);
   -webkit-tap-highlight-color: transparent;
 }
@@ -843,8 +838,8 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   border-radius: 999px;
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
   border: 1px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
   pointer-events: none;
 }
@@ -902,41 +897,37 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
-/* Floating glass pill (approved option B, docs/audits/2026-11-footer-options.html): a detached capsule 12px off the
-   screen edges and above the safe-area inset. The Fantasy Sim bar (.action-pill) shares the same glass below so the
-   two chromes match. Still inside the in-flow sticky .bottom-stack: the pill is margin inside the stack, never fixed. */
+/* The tab bar: a solid grey bar with one hairline rim, the same surface as every card (the "Apple dark" look). It keeps the footer
+   geometry shared with the app (lib/bottomBarMetrics.ts: inset 12, offset above the home indicator) so the orb and content clearance
+   are unchanged. The Fantasy Sim bar (.action-pill) shares the same surface below so the two chromes match. */
 .bottom-tab-bar {
-  /* Frosted glass over the page background: translucent surface tint, strong blur, a lit top hairline, a soft shadow. */
-  background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--pill-glass-bg);
+  background: var(--pill-glass-bg);
   -webkit-backdrop-filter: var(--pill-glass-blur);
   backdrop-filter: var(--pill-glass-blur);
   border: var(--border-width-default) solid var(--glass-border, var(--color-border));
-  border-radius: 999px;
-  box-shadow: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-shade), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: none;
   margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
   padding: 5px;
 }
 .bottom-tab-bar ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.bottom-tab-bar li { flex: 1 1 0; min-width: var(--bar-button-min-height); transition: flex-grow 240ms cubic-bezier(0.3, 0.7, 0.2, 1); }
-/* The lit tab takes about 2.6 icon-widths and shows its label; the rest are icon-only. */
-.bottom-tab-bar li[data-active] { flex-grow: 2.6; }
+.bottom-tab-bar li { flex: 1 1 0; min-width: var(--bar-button-min-height); }
 .bottom-tab {
   position: relative;
   display: flex;
   width: 100%;
   min-height: calc(var(--bar-tab-height) - 6px);
   box-sizing: border-box;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
-  padding: 0 6px;
+  padding: 4px 2px;
   font-family: inherit; /* <button> tabs (More) do not inherit the font by default; links do */
   font-size: min(0.75rem, 15px); /* bar chrome has fixed-height targets: text stops growing at ~125%, labels ellipsize, aria-label names every tab */
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1;
-  letter-spacing: 0.01em;
   text-align: center;
   white-space: nowrap;
   color: var(--color-text-muted);
@@ -945,7 +936,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   appearance: none;
   background: transparent;
   border: var(--border-width-default) solid transparent;
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-md);
   text-decoration: none;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
@@ -953,35 +944,16 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .bottom-tab-icon { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; flex-shrink: 0; }
 .bottom-tab-label { display: block; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-/* Inactive tabs are icon-only: the label stays in the DOM (visually hidden) and aria-label names the control. */
-.bottom-tab:not([aria-current="page"]) .bottom-tab-label {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
-.bottom-tab[aria-current="page"] .bottom-tab-label { animation: bottom-tab-label-in 220ms ease-out both; }
-@keyframes bottom-tab-label-in { from { opacity: 0; } to { opacity: 1; } }
-/* Active: a cyan glass pill with a soft glow and a gold hairline highlight along its top edge. */
+/* Active: the blue accent on the icon and label, nothing else. */
 .bottom-tab[aria-current="page"] {
   color: var(--color-accent);
-  background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 22%, transparent), color-mix(in srgb, var(--color-accent) 9%, transparent));
-  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 18%, transparent), 0 0 16px color-mix(in srgb, var(--color-accent) 26%, transparent);
-}
-.bottom-tab[aria-current="page"]::before {
-  content: "";
-  position: absolute;
-  top: -1px;
-  left: 24%;
-  right: 24%;
-  height: 2px;
-  border-radius: 2px;
-  background: var(--color-premium, var(--color-accent));
-  box-shadow: 0 0 8px color-mix(in srgb, var(--color-premium, var(--color-accent)) 70%, transparent);
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
 }
 .bottom-tab:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -3px; }
-.bottom-tab[aria-current="page"] .bottom-tab-badge { left: auto; right: 6px; }
 /* The Pro marker on a paid tab (Portfolio): over the icon's top-right corner, so the label-less tab keeps its 44px width. */
 .bottom-tab-pro { position: absolute; top: 0; right: 0; pointer-events: none; }
-.bottom-tab[aria-current="page"] .bottom-tab-pro { position: static; margin-left: 2px; }
 .bottom-tab-badge {
   position: absolute;
   top: 3px;
@@ -1001,15 +973,14 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 @media (max-width: 767px) {
 .action-pill {
     margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
-    /* Same frosted glass as .bottom-tab-bar so the site shell and Fantasy Sim footers match. */
-    background: linear-gradient(180deg, var(--glass-sheen), transparent 55%), var(--pill-glass-bg);
+    background: var(--pill-glass-bg);
     -webkit-backdrop-filter: var(--pill-glass-blur);
     backdrop-filter: var(--pill-glass-blur);
     border: 1px solid var(--glass-border, var(--color-border));
-    border-radius: 28px;
-    box-shadow: inset 0 1px 0 var(--glass-specular), inset 0 -1px 0 var(--glass-shade), 0 6px 24px color-mix(in srgb, #000 40%, transparent), 0 0 20px color-mix(in srgb, var(--color-accent) 8%, transparent);
+    border-radius: var(--radius-lg);
+    box-shadow: none;
   }
-  .action-pill button:not(.tap-link), .action-pill a { border-radius: 999px; }
+  .action-pill button:not(.tap-link), .action-pill a { border-radius: var(--radius-button); }
   /* The orb sits in the pill: its badge hugs the orb's corner so nothing pokes past the pill edge. */
   .game-orb--bar .game-orb-badge { transform: translate(15%, -15%); }
 }
@@ -1124,8 +1095,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   .bottom-tab-bar { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bottom-tab, .bottom-tab-bar li { transition: none; }
-  .bottom-tab[aria-current="page"] .bottom-tab-label { animation: none; }
+  .bottom-tab { transition: none; }
 }
 .bottom-stack:has(.bottom-tab-bar) { padding-bottom: 0; }
 /* On phones the Fantasy Sim bar places itself with --bar-pill-offset too, so the stack adds no second safe-area pad. */
@@ -1140,12 +1110,10 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   display: flex;
   flex-direction: column;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  background:
-    radial-gradient(120% 70% at 50% 0%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%),
-    linear-gradient(180deg, var(--color-bg), var(--color-bg));
+  background: var(--color-bg);
   background-color: var(--color-bg);
-  backdrop-filter: blur(24px) saturate(160%);
-  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: var(--frost);
   overflow: hidden;
   /* The whole card is one drag surface (swipe down to leave) and pages never scroll: take every gesture from the browser so a
      sloppy diagonal pull is not stolen as a scroll/overscroll. Horizontal page swipes and taps run on pointer events. */
@@ -1203,7 +1171,6 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   padding: 0 var(--space-lg);
   font-size: var(--text-caption);
   font-weight: 800;
-  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -1350,7 +1317,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-recap-standing-rec { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--text-label); font-weight: 700; }
 .ui-recap-standing-rec small { font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted); }
 .ui-recap-standing-move { min-width: 2.25rem; text-align: right; font-size: var(--text-label); font-weight: 800; }
-.ui-recap-cut { display: flex; align-items: center; gap: 8px; list-style: none; margin: 2px 0; font-size: var(--text-caption); font-weight: 800; text-transform: uppercase; letter-spacing: var(--letter-spacing-badge); color: var(--color-warning); }
+.ui-recap-cut { display: flex; align-items: center; gap: 8px; list-style: none; margin: 2px 0; font-size: var(--text-caption); font-weight: 800;letter-spacing: var(--letter-spacing-badge); color: var(--color-warning); }
 .ui-recap-cut::before, .ui-recap-cut::after { content: ""; flex: 1; border-top: 1px dashed var(--color-warning); }
 .ui-recap-score { display: flex; align-items: center; align-self: start; min-height: 64px; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ui-recap-score-num { font-size: clamp(1.625rem, 8.4vw, 3.5rem); font-weight: 800; line-height: 1; }
@@ -1441,8 +1408,8 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   border-radius: var(--radius-control);
   border: var(--border-width-default) solid var(--glass-border, var(--color-border));
   background: color-mix(in srgb, var(--color-surface-secondary) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: var(--frost);
+  backdrop-filter: var(--frost);
   color: var(--color-text-primary);
   font-size: var(--text-caption);
   font-weight: 700;
@@ -1531,9 +1498,9 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   z-index: 40;
   min-width: 200px;
   border-radius: var(--radius-control);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: linear-gradient(165deg, #2c3036, #1c1f23);
-  box-shadow: var(--shadow-overlay);
+  border: 1px solid var(--color-border);
+  background: var(--sheet-backing);
+  box-shadow: none;
   overflow: hidden;
 }
 .league-menu-item {

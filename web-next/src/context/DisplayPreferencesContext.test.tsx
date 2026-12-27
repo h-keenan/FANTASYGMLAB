@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +16,6 @@ import {
   normalizeThemeMode,
   themeAttribute,
 } from "@/lib/displayPreferences";
-import { OLED_GLOW_SCALE } from "@/lib/oledBlackCopy";
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ session: { user: { id: "user-1" } } }),
@@ -211,10 +208,5 @@ describe("OLED black", () => {
     );
     expect(screen.getByText("oled-true")).toBeTruthy();
     expect(document.documentElement.getAttribute("data-oled")).toBe("on");
-  });
-
-  it("keeps the CSS glow scale in step with the shared constant", () => {
-    const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
-    expect(css).toContain(`--oled-glow: ${OLED_GLOW_SCALE};`);
   });
 });

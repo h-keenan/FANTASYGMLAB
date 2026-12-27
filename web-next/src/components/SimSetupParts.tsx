@@ -216,7 +216,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
       style={{
         paddingBottom: "max(var(--space-md), env(safe-area-inset-bottom))",
         background: "var(--glass-bg)",
-        backdropFilter: "blur(28px) saturate(180%)",
+        backdropFilter: "var(--frost)",
         borderTop: "1px solid var(--glass-divider)",
       }}
     >

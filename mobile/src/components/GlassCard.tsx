@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 
 import GlassEdges from './GlassEdges';
 import PressableScale from './PressableScale';
@@ -18,8 +17,8 @@ import { radii, spacing, type ThemeColors } from '../theme';
  *   one-off blurred hero/header .. GlassPanel (live blur, never in lists)
  *   stat tile with percentile .... MetricCard (label/value/bar, not a container)
  *
- * Static (non-pressable) liquid-glass card: the `lib/glass.ts` fill + rim,
- * `radii.lg` (web panel radius), 1.5 hairline border. Replaces the per-screen copies of
+ * Static (non-pressable) solid card: the `lib/glass.ts` fill + rim,
+ * `radii.lg` (web panel radius), hairline border. Replaces the per-screen copies of
  * "backgroundColor: colors.glass + glassBorder + radii.md" (Players, Waivers,
  * PlayerCompare filter cards and grid cells). Use AnimatedCard when the card
  * is pressable or needs the raised-sheen treatment. `compact` uses
@@ -47,14 +46,14 @@ export default function GlassCard({
   compact?: boolean;
   /** Overrides `compact`. Default md. `none` for a card that holds a ListRow group. */
   padding?: SurfacePadding;
-  /** Kit name for `primary`: 'primary' is the one accent-glow module. */
+  /** Kit name for `primary`: 'primary' is the page's main module (no glow in the current look). */
   variant?: SurfaceVariant;
   /** Makes the whole card one button (min 44pt). Without it the card is a plain View. */
   onPress?: () => void;
   /** Spoken name when the card is a button. */
   accessibilityLabel?: string;
   radius?: 'md' | 'lg';
-  /** The ONE accent-glow module of the screen (web `.glass-surface--primary`). Never on tiles, rows or lists. */
+  /** The page's main module (web `.glass-surface--primary`). Never on tiles, rows or lists. */
   primary?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -66,13 +65,6 @@ export default function GlassCard({
   const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
   const inner = (
     <>
-      {/* Top-edge catch-light: the first layer of web's --glass-bg (white 8% fading out by 34% of the height). */}
-      <LinearGradient
-        pointerEvents="none"
-        colors={[colors.glassHighlight, 'rgba(255,255,255,0)']}
-        locations={[0, 0.34]}
-        style={[styles.highlight, radius === 'md' && styles.radiusMd]}
-      />
       <GlassEdges radius={radius === 'md' ? radii.md : radii.lg} shade />
       {children}
     </>
@@ -95,20 +87,13 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     card: {
       backgroundColor: colors.glass,
-      borderRadius: radii.lg, // web --radius-panel (20)
-      borderWidth: StyleSheet.hairlineWidth * 1.5,
+      borderRadius: radii.lg, // web --radius-panel (12)
+      borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,
     },
     radiusMd: { borderRadius: radii.md },
-    highlight: { ...StyleSheet.absoluteFillObject, borderRadius: radii.lg },
-    primary: {
-      borderColor: colors.glassGlowBorder,
-      shadowColor: colors.glassGlowShadow,
-      shadowOpacity: 0.24,
-      shadowRadius: 17,
-      shadowOffset: { width: 0, height: 0 },
-      elevation: 6,
-    },
+    // No glow: the primary module keeps the same solid card (kept as a prop so existing call sites stay valid).
+    primary: { borderColor: colors.glassGlowBorder },
     tap: { minHeight: 44 },
     none: { padding: 0 },
     sm: { padding: spacing.sm },

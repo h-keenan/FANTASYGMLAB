@@ -7,8 +7,9 @@ same prop names, and the pure logic lives in a **lib twin** (`web-next/src/lib/x
 
 Ground rules for every pattern here:
 
-- Keep the liquid-glass look: existing tokens only (`--color-*`, `--radius-*`, `--space-*`), the
-  cyan accent, gold highlight, `glass-surface` style cards. Nothing here introduces a new colour.
+- Keep the Apple dark look (next section): existing tokens only (`--color-*`, `--radius-*`, `--space-*`), the
+  one blue accent, solid `glass-surface` style cards. Nothing here introduces a new colour. Older sections below that
+  mention glass, glow, cyan or gold describe the retired look; the section "The look" wins.
 - 44px minimum tap target (padding or an expanded hit area, never a bigger visual). The WHOLE row / pill is the target, never a tiny inner control alone; a removable pill (Trade picker chips) is a non-tappable body plus its own 44 X, and its name shrinks to "J. Surname" before the X ever leaves the screen. `scripts/check_tap_targets.mjs` (ratchet, baseline `scripts/tap_targets_baseline.json`) flags fixed sizes under 44 on a Pressable (app) or button / link (web); grow the hit area (`hitSlop`, expanded `::after`) or add `tap-ok: reason`.
 - `prefers-reduced-motion` is honoured (web CSS media query; mobile has no decorative motion).
 - Web and app ship together. Where a prop differs on mobile the difference is listed.
@@ -29,6 +30,55 @@ Ground rules for every pattern here:
 | `WhyLine` | `ui/WhyLine.tsx` | `WhyLine.tsx` | `gmPlanHeader.ts` (header chips twin) | built (GM Plan declutter): one short line plus a "Why" toggle that opens the longer reason; replaces a stacked explanatory paragraph. Used by GM Plan's stance line |
 | `WaiverBoardSection` / `WaiverExploreTable` | `WaiverBoard.tsx` | `WaiverBoard.tsx` | `waiverBoard.ts` (identical twin: types, hero/tile copy, evidence rows, Explore sort) | built (Waiver Board): hero, "Best move today" with evidence rows and "N of 6 signals agree", top-2 category cards + see more, "Not shown today" reasons, sortable Explore all. Payload `waiver_board` from `modules/waiver_board.py`, additive to Priority Adds. Basic usage (snap %, volume) is free; last-4 trend and role flags stay Pro |
 | `Skeleton` set | `components/Skeleton.tsx` (+ `LoadingScreen`) | `components/Skeleton.tsx` (+ `screens/LoadingScreen.tsx`) | none (visual only) | built; see "Loading identity" |
+
+## The look: Apple dark (web + app, founder decision 2026-12-27)
+
+The previous glass, glow and gradient style read as machine-made. The look is now plain black and grey like Apple's own apps,
+with a matching light version that follows the device (Account > Theme: Night, Day, Auto; Night is still the default for anyone who
+never chose). Source drawing: `scratchpad/new_look/A_native_dark.png`. One palette, identical meaning on web (`globals.css`) and app
+(`theme.ts`, `lib/glass.ts`), pinned by `mobile/src/lib/webTokenSync.test.ts`.
+
+| Token (web / app) | Dark | Light |
+|---|---|---|
+| page `--color-bg` / `background` | `#000000` | `#f2f2f7` (Apple grouped grey) |
+| card `--color-surface-primary` / `surface` | `#1c1c1e` | `#ffffff` |
+| nested tile `--color-surface-raised` / `backgroundElevated` (light: `--color-surface-muted`) | `#2c2c2e` | `#e5e5ea` |
+| separator `--color-border`, stronger `--color-border-strong` | `#38383a`, `#545458` | `#d1d1d6`, `#8e8e93` |
+| text primary / secondary / tertiary (`--color-text-muted`) | `#ffffff`, `#aeaeb2`, `#98989f` | `#000000`, `#48484a`, `#636366` |
+| the one blue: text / filled button | `#0a84ff` / `#0071e3` (white ink) | `#0066cc` / `#0066cc` (white ink) |
+| green: positive and money | `#30d158` | `#1b7f37` |
+| red: Delete and injuries only (`--color-danger`, `--color-injury`) | `#ff453a` | `#d70015` |
+| yellow: Questionable (`--color-injury-q`) and the mid tone (`--color-action`) | `#ffd60a` | `#7a5200` |
+| radius | 8 (chips, thumbs), 10 (buttons, inputs, tiles), 12 (cards, sheets); a full circle only for avatars and dots | same |
+| type | the system font (`system-ui` / the platform font) and the one type ramp (Type scale section); two weights, 600 and 700 | same |
+
+Rules:
+
+- **Contrast is a test, not a promise.** `web-next/src/lib/contrast.test.ts` (over `globals.css`) and `mobile/src/lib/contrast.test.ts`
+  (over `theme.ts`) compute WCAG ratios and fail below 4.5:1 for body text on the page, card and nested tile, and for blue, green, red
+  and yellow text on the page and card, in both modes. Change a value, rerun them.
+- **Gold is gone** (premium, "action" gold highlights, the Pro rim, glow rings). `--color-premium`, `premiumFill` and `onPremium` are the
+  blue accent. Gold survives only where it carries meaning: the rating mid tone and player prestige tiers.
+- **Cyan, violet and teal are gone as accents.** `--color-diagnostic`, `violet`, `--color-opportunity` alias the blue or the green.
+  Position, tier, grade, delta and category colours keep their meaning (Colour with meaning).
+- **Surfaces are solid.** `Surface` / `GlassCard`, `.glass-surface`, `.glass-nested`, `.glass-input`, sheets, the tab bar and the pill are
+  flat greys with a hairline rim, no blur, no shadow, no gradient, no glow. A nested tile is the next grey step, not a second card.
+- **Section headings are normal case.** No small uppercase labels (`scripts/check_caps_copy.mjs`).
+- **The two switches.** Frosted glass and the animated background may come back, so each is controlled in exactly one place and
+  nowhere else paints them: `lib/look.ts` (`LOOK.background`, `LOOK.surface`, a byte-identical web/app twin),
+  web `--frost` in `globals.css` (the only `backdrop-filter` value any rule may use; `none` is solid) plus
+  `components/AppBackground.tsx`, and the app's `lib/glass.ts`, `GlassEdges`, `GlassPanel`, `HeaderBackdrop`, `AppBackground`.
+  To bring a look back, change `lib/look.ts` and those files; never a screen.
+- **The guard.** `node scripts/check_look.mjs` (CI step "Apple dark look") fails any new glass (blur, backdrop-filter, BlurView), glow or
+  coloured shadow (drop-shadow, a zero-offset halo, a non-black native shadow, a `glow` identifier) and gradient (CSS gradients,
+  `LinearGradient`) outside the allowed files. Sites on screens not converted yet are a per-file ratchet in
+  `scripts/guardrails/look_allowlist.json`: it can only go down, and in CI it is compared with the base commit so a PR cannot raise or
+  add an entry. Convert the screen, then lower the number (`node scripts/check_look.mjs --write-baseline` lowers; it refuses to raise).
+- **App light mode.** Every app screen and component reads `colors` from `useThemeMode()` and builds styles from it, so Day and Auto
+  work everywhere. `scripts/check_app_theme.mjs` fails any new import of the static dark `colors`; the only exceptions are the ten share
+  cards, which render an image to share and stay dark like web's share-card PNGs.
+- **Still the old look.** The Account "OLED black" switch has no effect (the page is already black in Night). Screens and modules that
+  hard-code their own gradients, glows or gold are the allowlist; later screen jobs convert them.
 
 ## Season Wrapped deck (web + app)
 

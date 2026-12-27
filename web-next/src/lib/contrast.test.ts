@@ -1,0 +1,69 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+/**
+ * The text-contrast gate for the "Apple dark" palette (founder decision 2026-12-27): every text color clears 4.5:1 on every surface it is
+ * allowed on, in dark AND light, computed from the real tokens in globals.css (aliases resolved). Twin of
+ * mobile/src/lib/contrast.test.ts over theme.ts; mobile webTokenSync.test.ts pins the two palettes to each other.
+ */
+const css = readFileSync(resolve(__dirname, "../app/globals.css"), "utf8");
+
+const rootStart = css.indexOf(":root {");
+const lightMedia = css.indexOf('@media (prefers-color-scheme: light) {\n  :root:not([data-theme="dark"]) {');
+const lightAttr = css.indexOf(':root[data-theme="light"] {');
+const themeStatic = css.indexOf("@theme static {");
+const BLOCKS: Record<"dark" | "light", string> = {
+  dark: css.slice(rootStart, lightMedia),
+  light: css.slice(lightAttr, themeStatic),
+};
+
+function token(block: string, name: string): string {
+  const m = block.match(new RegExp(`--${name}:\\s*([^;]+);`));
+  if (!m) throw new Error(`--${name} missing`);
+  const value = m[1].trim();
+  const alias = value.match(/^var\(--([\w-]+)\)$/);
+  return alias ? token(block, alias[1]) : value;
+}
+function rgb(hex: string): [number, number, number] {
+  expect(hex, `${hex} must be a 6-digit hex`).toMatch(/^#[0-9a-f]{6}$/i);
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function luminance([r, g, b]: [number, number, number]): number {
+  const f = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+export function contrast(a: string, b: string): number {
+  const [hi, lo] = [luminance(rgb(a)), luminance(rgb(b))].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+const TEXT = ["color-text-primary", "color-text-secondary", "color-text-muted"];
+const SURFACES = ["color-bg", "color-surface-primary", "color-surface-raised"];
+const SEMANTIC = ["color-accent", "color-success", "color-money", "color-danger", "color-warning", "color-injury", "color-injury-q"];
+
+for (const mode of ["dark", "light"] as const) {
+  const block = BLOCKS[mode];
+  describe(`${mode} palette contrast`, () => {
+    it("body text clears 4.5:1 on the page, the card and the nested tile", () => {
+      for (const t of TEXT) for (const s of SURFACES) expect(contrast(token(block, t), token(block, s)), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+    });
+    it("accent, green, red and yellow text clear 4.5:1 on the page and the card", () => {
+      for (const t of SEMANTIC) for (const s of ["color-bg", "color-surface-primary"]) expect(contrast(token(block, t), token(block, s)), `${t} on ${s}`).toBeGreaterThanOrEqual(4.5);
+    });
+    it("ink on a filled accent button clears 4.5:1", () => {
+      expect(contrast(token(block, "color-on-accent"), token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
+    });
+    it("the page is plain: black in dark, grouped light grey in light", () => {
+      expect(token(block, "color-bg")).toBe(mode === "dark" ? "#000000" : "#f2f2f7");
+    });
+  });
+}
+
+describe("the system font", () => {
+  it("is the platform font, not a webfont", () => {
+    expect(token(BLOCKS.dark, "font-family-sans")).toMatch(/^system-ui, -apple-system/);
+  });
+});
