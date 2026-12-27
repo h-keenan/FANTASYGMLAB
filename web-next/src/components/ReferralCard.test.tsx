@@ -52,6 +52,12 @@ describe("ReferralCard", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
+  it("hides the whole block when the answer has no link or reward numbers (never prints undefined)", () => {
+    const { container } = render(<ReferralCard referral={{ ok: true } as unknown as ReferralStatusResponse} error={null} onRetry={vi.fn()} />);
+    expect(container).toBeEmptyDOMElement();
+    expect(document.body.textContent).not.toMatch(/undefined/);
+  });
+
   it("shows the empty state copy when no friends have joined yet", () => {
     render(<ReferralCard referral={referral({ connected_count: 0 })} error={null} onRetry={vi.fn()} />);
     expect(screen.getByText("None yet, share your link")).toBeInTheDocument();

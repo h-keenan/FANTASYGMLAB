@@ -141,3 +141,17 @@ describe("AppHeader signed-out landing Sign in", () => {
     expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
   });
 });
+
+describe("account menu Sign out", () => {
+  it("asks before signing out: the first tap only arms it, the second signs out", () => {
+    nav.pathname = "/news";
+    const signOut = vi.fn().mockResolvedValue(undefined);
+    vi.mocked(useAuth).mockReturnValue({ ...vi.mocked(useAuth)(), session: { user: { id: "u" } }, signOut } as never);
+    render(<AppHeader />);
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Sign out" }));
+    expect(signOut).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Tap again to confirm" }));
+    expect(signOut).toHaveBeenCalledTimes(1);
+  });
+});

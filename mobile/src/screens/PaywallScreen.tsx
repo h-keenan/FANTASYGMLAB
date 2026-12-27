@@ -18,8 +18,6 @@ import {
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
-import PhotoRow from '../components/PhotoRow';
-import GlassCard from '../components/GlassCard';
 import { Collapse } from '../components/Presence';
 import { SectionTitle } from '../components/TitleKit';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -28,7 +26,6 @@ import { PACKAGE_TYPE, type PurchasesOffering, type PurchasesPackage } from 'rea
 import { Ionicons } from '@expo/vector-icons';
 import Icon from '../components/Icon';
 
-import AnimatedCard from '../components/AnimatedCard';
 import { api } from '../lib/api';
 import {
   FALLBACK_PREMIUM_COMPARISON,
@@ -304,10 +301,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
           showsVerticalScrollIndicator={false}
           testID="pro-subscriber"
         >
-          <GlassCard primary padding="lg" style={styles.statusCard}>
+          <View style={styles.statusCard}>
             <View style={styles.statusRow}>
               <View style={styles.statusIcon}>
-                <Ionicons name="star-outline" size={22} color={colors.premium} />
+                <Ionicons name="star-outline" size={26} color={colors.accent} />
               </View>
               <View style={styles.statusText}>
                 <AppText style={styles.statusTitle} accessibilityRole="header">{PRO_PAGE_COPY.subscriberTitle}</AppText>
@@ -325,21 +322,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
                   : openStoreSubscriptionSettings()
               }
             />
-          </GlassCard>
+          </View>
 
           <View style={styles.haveBlock}>
             <SectionTitle>{PRO_PAGE_COPY.haveTitle}</SectionTitle>
-            <GlassCard padding="sm" testID="pro-have">
+            <View testID="pro-have" style={styles.plainList}>
               {haveRows(comparison).map((row, i, rows) => (
-                <PhotoRow
-                  key={row.key}
-                  title={row.title}
-                  leading={<Ionicons name="checkmark-circle-outline" size={22} color={colors.success} />}
-                  trailingTag={{ label: row.proText, tone: 'accent' }}
-                  last={i === rows.length - 1}
-                />
+                <View key={row.key} style={[styles.compareRow, i === rows.length - 1 ? null : styles.compareRowRule]}>
+                  <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
+                  <AppText style={[styles.compareTitle, styles.compareMain]}>{row.title}</AppText>
+                  <AppText style={styles.compareFree}>{row.proText}</AppText>
+                </View>
               ))}
-            </GlassCard>
+            </View>
           </View>
 
           <Button variant="secondary" label="Done" onPress={exit} style={styles.doneButton} />
@@ -375,10 +370,10 @@ export default function PaywallScreen({ navigation, route }: Props) {
         <Icon name="close" size="lg" color={colors.textTertiary} />
       </PressableScale>
 
-      {/* One compact glass card, same as web: the hero line and the weekly rows (Free against Pro) from the server's
+      {/* One plain section, same as web: the hero line and the weekly rows (Free against Pro) from the server's
           enforced rows; the rest of what Pro gates folds behind "Show more". No trial wording here: a trial is
           mentioned only on the purchase bar, from the real store offer. */}
-      <GlassCard primary padding="md" style={styles.unlocks} testID="pro-preview">
+      <View style={styles.unlocks} testID="pro-preview">
         <AppText style={styles.title} accessibilityRole="header">
           {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PRO_PAGE_COPY.heroTitle}
         </AppText>
@@ -391,12 +386,13 @@ export default function PaywallScreen({ navigation, route }: Props) {
                 <AppText style={styles.previewHint}>{PRO_PAGE_COPY.unlocksHint}</AppText>
               </View>
               {group.rows.map((row, i) => (
-                <PhotoRow
+                <CompareRow
                   key={row.key}
                   title={row.title}
-                  subSecondary={row.freeLine}
-                  trailingTag={{ label: row.proText, tone: 'accent' }}
-                  last={i === group.rows.length - 1 && proGroups(comparison).length === 1}
+                  freeLine={row.freeLine}
+                  proText={row.proText}
+                  styles={styles}
+                  last={i === group.rows.length - 1}
                 />
               ))}
             </View>
@@ -415,11 +411,12 @@ export default function PaywallScreen({ navigation, route }: Props) {
               </PressableScale>
               <Collapse open={moreOpen}>
                 {group.rows.map((row, i) => (
-                  <PhotoRow
+                  <CompareRow
                     key={row.key}
                     title={row.title}
-                    subSecondary={row.freeLine}
-                    trailingTag={{ label: row.proText, tone: 'accent' }}
+                    freeLine={row.freeLine}
+                    proText={row.proText}
+                    styles={styles}
                     last={i === group.rows.length - 1}
                   />
                 ))}
@@ -427,7 +424,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
             </View>
           ),
         )}
-      </GlassCard>
+      </View>
 
       {loading ? (
         <SkeletonList label="plans" count={3} tier="card" />
@@ -455,10 +452,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
               const periodLabel = packagePeriodLabel(pack.packageType);
               const priceSuffix = packagePriceSuffix(pack.packageType);
               return (
-                <AnimatedCard
+                <PressableScale
                   key={pack.identifier}
-                  glow={isSelected}
-                  glowColor={colors.premium}
+                  style={[styles.packageCard, isSelected ? styles.packageCardSelected : null]}
                   accessibilityRole="radio"
                   accessibilityState={{ checked: isSelected }}
                   onPress={() => setSelectedId(pack.identifier)}
@@ -467,7 +463,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                     <Ionicons
                       name={isSelected ? 'radio-button-on' : 'radio-button-off'}
                       size={20}
-                      color={isSelected ? colors.premium : colors.textTertiary}
+                      color={isSelected ? colors.accent : colors.textTertiary}
                       style={styles.packageRadio}
                     />
                     <View style={styles.packageLabelGroup}>
@@ -482,9 +478,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                           {periodLabel || pack.product.title || pack.identifier}
                         </AppText>
                         {savingBadge(savingsPercent) ? (
-                          <View style={styles.bestValueBadge}>
-                            <AppText style={styles.bestValueBadgeText}>{savingBadge(savingsPercent)}</AppText>
-                          </View>
+                          <AppText style={styles.bestValueBadgeText}>{savingBadge(savingsPercent)}</AppText>
                         ) : null}
                       </View>
                       {/* Real SDK-provided per-month equivalent for yearly (never a client-side approximation),
@@ -509,7 +503,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
                       </AppText>
                     </View>
                   </View>
-                </AnimatedCard>
+                </PressableScale>
               );
             })}
           </View>
@@ -593,7 +587,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         onPress={() => selected && onPurchase(selected)}
         disabled={!selected}
         loading={purchasing}
-        style={styles.glowWrap}
+        style={styles.ctaGap}
       />
       {trial && selected ? (
         <AppText style={styles.trialTerms}>
@@ -611,6 +605,19 @@ export default function PaywallScreen({ navigation, route }: Props) {
       onClose={() => setCreateAccountOpen(false)}
       hint="Create your account to subscribe. Your league carries over automatically."
     />
+    </View>
+  );
+}
+
+/** One plain comparison row: the feature and its Free line on the left, what Pro gives on the right. Wraps, never clips. */
+function CompareRow({ title, freeLine, proText, styles, last }: { title: string; freeLine: string; proText: string; styles: ReturnType<typeof createStyles>; last?: boolean }) {
+  return (
+    <View style={[styles.compareRow, last ? null : styles.compareRowRule]}>
+      <View style={styles.compareMain}>
+        <AppText style={styles.compareTitle}>{title}</AppText>
+        <AppText style={styles.compareFree}>{freeLine}</AppText>
+      </View>
+      <AppText style={styles.compareProText}>{proText}</AppText>
     </View>
   );
 }
@@ -634,16 +641,13 @@ function createStyles(colors: ThemeColors) {
     borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.glass,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    borderColor: colors.glassBorder,
   },
   title: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
   subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 20 },
   unlocks: { marginBottom: spacing.lg },
   statusCard: { gap: spacing.md, marginBottom: spacing.xl },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  statusIcon: { width: 44, height: 44, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.premiumMuted },
+  statusIcon: { alignItems: 'center', justifyContent: 'center' },
   statusText: { flex: 1, gap: 2 },
   statusTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
   statusSub: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
@@ -652,13 +656,15 @@ function createStyles(colors: ThemeColors) {
   previewHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   previewTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   previewHint: { fontSize: FS.bodySm, color: colors.textSecondary },
-  preview: {
-    backgroundColor: colors.glass,
-    borderRadius: radii.lg,
-    borderWidth: StyleSheet.hairlineWidth * 1.5,
-    borderColor: colors.glassBorder,
-    paddingHorizontal: spacing.md,
-  },
+  plainList: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  compareRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.md, rowGap: 2, paddingVertical: spacing.md },
+  compareRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  compareMain: { flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2 },
+  compareTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+  compareFree: { fontSize: FS.bodySm, color: colors.textSecondary },
+  compareProText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent, flexShrink: 1 },
+  packageCard: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 48 },
+  packageCardSelected: { borderWidth: 2, borderColor: colors.accent, paddingHorizontal: spacing.md - 1, paddingVertical: spacing.md - 1 },
   compareToggle: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -670,34 +676,28 @@ function createStyles(colors: ThemeColors) {
   stickyBar: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    backgroundColor: colors.glass,
-    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
-    borderTopColor: colors.glassDivider,
+    backgroundColor: colors.background,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.border,
   },
   stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
-  stickyPrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.success },
+  stickyPrice: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   loadingIndicator: { marginVertical: spacing.xl },
   packages: { gap: spacing.sm, marginBottom: spacing.lg },
   packageRow: { flexDirection: 'row', alignItems: 'center' },
   packageRadio: { marginRight: spacing.sm },
   packageLabelGroup: { flex: 1, marginRight: spacing.sm },
-  packageTitleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  packageTitleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: spacing.sm },
   packageTitle: { fontSize: FS.titleSm, fontWeight: '600', color: colors.textPrimary },
   // Store-configured product title, shown under the period label — only
   // rendered when it says something the period label doesn't already.
   packageSubtitle: { fontSize: FS.label, color: colors.textSecondary, marginTop: 2 },
   packagePriceGroup: { alignItems: 'flex-end' },
-  packagePrice: { fontSize: FS.titleSm, fontWeight: '800', color: colors.success },
+  packagePrice: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   packagePriceSuffix: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
-  bestValueBadge: {
-    backgroundColor: colors.premiumMuted,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  bestValueBadgeText: { color: colors.premium, fontSize: FS.caption, fontWeight: '700' },
-  glowWrap: { marginTop: spacing.sm },
+  bestValueBadgeText: { color: colors.success, fontSize: FS.bodySm, fontWeight: '600' },
+  ctaGap: { marginTop: spacing.sm },
   trialTerms: { fontSize: FS.label, color: colors.textSecondary, textAlign: 'center', marginTop: spacing.sm, lineHeight: 19 },
   skipFree: { alignSelf: 'center', marginTop: spacing.lg },
   skipFreeText: { fontSize: FS.bodySm, color: colors.textSecondary, textDecorationLine: 'underline' },

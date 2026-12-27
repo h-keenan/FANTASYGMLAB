@@ -911,13 +911,17 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
         {isGuest ? null : (
+          <>
+          <Surface padding="none" style={styles.signOutCard} testID="more-signout">
+            <ConfirmInPlace variant="row" mode="tap-again" buttonVariant="ghost" label="Sign out" onConfirm={() => signOut()} />
+          </Surface>
           <GroupedList
             testID="more-session"
             items={[
-              { key: 'signout', label: 'Sign out', control: <ConfirmInPlace label="Sign out" buttonVariant="secondary" size="sm" onConfirm={() => signOut()} /> },
               { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
             ]}
           />
+          </>
         )}
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
@@ -1075,6 +1079,7 @@ function createStyles(colors: ThemeColors) {
     relinkError: { fontSize: FS.label, color: colors.danger, marginTop: spacing.sm, lineHeight: 18 },
     identityValue: { fontSize: FS.body, fontWeight: fontWeights.semibold, color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     groupCard: { overflow: 'hidden' },
+    signOutCard: { overflow: 'hidden', marginTop: 16, marginBottom: 16 },
     // Web wraps Preferences in one glass card; the option tiles nest as glassInset.
     prefsCard: { padding: spacing.md, paddingBottom: 0 },
     referralWrap: { marginTop: 16 },

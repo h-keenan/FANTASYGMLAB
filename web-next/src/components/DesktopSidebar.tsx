@@ -185,7 +185,7 @@ function SidebarSection({
                   boxShadow: active ? "inset 3px 0 0 var(--color-accent)" : undefined,
                 }}
               >
-                <span className="shrink-0" style={{ color: destination.color }}>
+                <span className="shrink-0" style={{ color: active ? "var(--color-accent)" : "var(--color-text-secondary)" }}>
                   <NavDestinationGlyph name={destination.glyph} size={18} />
                 </span>
                 <span

@@ -124,7 +124,8 @@ describe("AccountContent", () => {
 
     const communityToggle = screen.getByRole("switch", { name: /Show my trades in the Community Trade Feed/ });
     expect(communityToggle).toHaveAttribute("aria-checked", "true");
-    expect(communityToggle).toHaveTextContent("On");
+    // The switch is its own state: no "On" word beside it (it used to collide with the wrapped label).
+    expect(communityToggle).not.toHaveTextContent("On");
 
     // Switching it off opts out (stored value stays opted_out = true).
     fireEvent.click(communityToggle);
@@ -143,7 +144,7 @@ describe("AccountContent", () => {
     const injuryRow = screen.getByText("Injury updates").closest("[data-testid='list-row']");
     const injuryToggle = injuryRow?.querySelector('[role="switch"]');
     expect(injuryToggle).toHaveAttribute("aria-checked", "false");
-    expect(injuryToggle).toHaveTextContent("Off");
+    expect(injuryToggle).not.toHaveTextContent("Off");
 
     fireEvent.click(injuryToggle as Element);
     expect(onTogglePushCategory).toHaveBeenCalledWith("injury", true);

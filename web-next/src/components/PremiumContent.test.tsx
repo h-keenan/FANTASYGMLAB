@@ -113,7 +113,7 @@ describe("PremiumContent", () => {
     expect(screen.getByRole("button", { name: "Manage billing" })).toBeInTheDocument();
     const have = screen.getByTestId("pro-have");
     expect(within(have).getByText("Your full briefing")).toBeInTheDocument();
-    expect(within(have).getAllByTestId("photo-row").length).toBeGreaterThanOrEqual(3);
+    expect(within(have).getAllByRole("listitem").length).toBeGreaterThanOrEqual(3);
     expect(screen.queryByTestId("pro-preview")).not.toBeInTheDocument();
     // Pro plans are not sold again to a subscriber; the Front Office plan stays reachable.
     expect(screen.queryByText("$59.99")).not.toBeInTheDocument();

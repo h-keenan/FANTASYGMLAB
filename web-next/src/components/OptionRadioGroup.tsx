@@ -24,13 +24,8 @@ export function OptionRadioGroup<T extends string>({
       <span id={id} className="text-sm font-semibold">
         {label}
       </span>
-      <div
-        role="radiogroup"
-        aria-labelledby={id}
-        className="flex flex-col"
-        style={{ border: "var(--border-width-default) solid var(--color-border)" }}
-      >
-        {options.map((option, index) => {
+      <div role="radiogroup" aria-labelledby={id} className="plain-list">
+        {options.map((option) => {
           const selected = value === option.value;
           return (
             <button
@@ -41,26 +36,21 @@ export function OptionRadioGroup<T extends string>({
               onClick={() => {
                 if (!selected) onChange(option.value);
               }}
-              className="flex items-center justify-between gap-3 p-3 text-left"
-              style={{
-                borderTop: index === 0 ? "none" : "var(--border-width-default) solid var(--color-border)",
-                background: selected ? "var(--color-action-soft)" : "transparent",
-              }}
+              className="flex w-full items-center gap-3 py-3 text-left"
+              style={{ minHeight: "var(--touch-target-min)", background: "transparent" }}
             >
-              <span className="flex flex-col gap-0.5">
-                <span className="text-sm">{option.label}</span>
-                <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              <span
+                aria-hidden="true"
+                className="flex shrink-0 items-center justify-center"
+                style={{ width: 22, height: 22, borderRadius: 9999, border: `2px solid ${selected ? "var(--color-accent)" : "var(--color-text-muted)"}` }}
+              >
+                {selected ? <span style={{ width: 10, height: 10, borderRadius: 9999, background: "var(--color-accent)" }} /> : null}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className="text-sm font-semibold">{option.label}</span>
+                <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
                   {option.description}
                 </span>
-              </span>
-              <span
-                className="px-2.5 py-1 text-xs font-bold"
-                style={{
-                  border: "var(--border-width-default) solid var(--color-border)",
-                  color: selected ? "var(--color-success)" : "var(--color-text-muted)",
-                }}
-              >
-                {selected ? "On" : "Off"}
               </span>
             </button>
           );

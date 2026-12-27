@@ -13,10 +13,10 @@ export default function LeagueCrest({ leagueId, name, avatarUrl, size = 32 }: { 
   if (avatarUrl) return <Image source={{ uri: avatarUrl }} style={dim} accessibilityIgnoresInvertColors />;
   const c = leagueCrestColors(leagueId || name);
   return (
-    <View style={[styles.base, dim, { backgroundColor: c.fill, borderColor: c.ring }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="league-crest">
+    <View style={[styles.base, dim, { backgroundColor: c.fill }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" testID="league-crest">
       <AppText style={{ color: c.ink, fontWeight: '800', fontSize: Math.max(10, Math.round(size * 0.36)) }}>{leagueInitials(name)}</AppText>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ base: { alignItems: 'center', justifyContent: 'center', borderWidth: 2 } });
+const styles = StyleSheet.create({ base: { alignItems: 'center', justifyContent: 'center' } });

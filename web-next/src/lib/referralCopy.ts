@@ -24,3 +24,20 @@ export function referralProgressCopy(r: ReferralProgress): string {
   }
   return `${r.progress_toward_next_month} of ${r.referrals_per_comp_month} friends toward your next free month`;
 }
+
+/** True only when the server sent a real invite: a link and the reward numbers. Anything less hides the block (no "undefined"). */
+export function referralHasData(r: unknown): r is ReferralProgress & { link: string; connected_count: number } {
+  if (!r || typeof r !== "object") return false;
+  const x = r as Record<string, unknown>;
+  const num = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+  return (
+    typeof x.link === "string" &&
+    x.link.length > 0 &&
+    num(x.connected_count) &&
+    num(x.comp_months_granted) &&
+    num(x.max_comp_months) &&
+    num(x.referrals_per_comp_month) &&
+    num(x.progress_toward_next_month) &&
+    num(x.referrals_needed_for_next_month)
+  );
+}

@@ -248,6 +248,7 @@ export function AppHeader() {
                     key: "signout",
                     label: "Sign out",
                     destructive: true,
+                    confirm: true,
                     onSelect: () => {
                       void signOut().then(() => router.replace("/"));
                     },
