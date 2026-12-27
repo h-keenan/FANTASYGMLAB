@@ -771,16 +771,6 @@ export default function HomeScreen({ navigation, route }: Props) {
 
             <View style={styles.sectionHeader}>
               <View style={styles.sectionTitleWrap}><SectionTitle>Your leagues</SectionTitle></View>
-              {atLeagueCap ? null : (
-                <Button
-                  label="Add league"
-                  variant="ghost"
-                  onPress={() => {
-                    setAddQuery(me?.sleeper_username ?? '');
-                    setAddOpen(true);
-                  }}
-                />
-              )}
             </View>
             {!atLeagueCap && me ? (
               <FreeLimitNote
@@ -807,6 +797,21 @@ export default function HomeScreen({ navigation, route }: Props) {
         }
         ListFooterComponent={
           <>
+            {atLeagueCap ? null : (
+              <View style={styles.connectRow}>
+                <GlassCard padding="none">
+                  <ListRow
+                    divider={false}
+                    avatar={<IconCircle name="add" color={colors.accentOnTint} size={36} iconSize={18} />}
+                    title="Connect a league"
+                    onPress={() => {
+                      setAddQuery(me?.sleeper_username ?? '');
+                      setAddOpen(true);
+                    }}
+                  />
+                </GlassCard>
+              </View>
+            )}
             <ArchivedLeaguesSection leagues={archivedLeagues} busyLeagueId={restoringId} onRestore={handleRestore} />
             {/* Portfolio, folded into Home (2026-11-16 nav consolidation): standing, exposure and free standing,
                 Pro-gated exactly as the page was. Only for people with leagues to compare. */}
@@ -1227,6 +1232,7 @@ function createStyles(colors: ThemeColors) {
     paddingRight: spacing.sm,
   },
   sectionTitleWrap: { paddingHorizontal: spacing.xl },
+  connectRow: { marginTop: spacing.md, paddingHorizontal: spacing.lg },
   capLock: { marginBottom: spacing.sm },
   glanceTeaser: { marginTop: spacing.xl },
   standingSection: { marginTop: spacing.xl },
