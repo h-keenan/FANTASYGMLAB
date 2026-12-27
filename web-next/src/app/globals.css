@@ -6,9 +6,9 @@
 /* pages, solid grey cards, one blue accent, the system font. The app's    */
 /* palette (mobile/src/theme.ts, lib/glass.ts) mirrors these values and    */
 /* mobile/src/lib/webTokenSync.test.ts pins the two together;              */
-/* lib/contrast.test.ts fails any text colour under 4.5:1. Dark is the     */
-/* default; light overrides via prefers-color-scheme (Auto) or             */
-/* data-theme (Night / Day). modules/design_tokens.py is the retired       */
+/* lib/contrast.test.ts fails any text colour under 4.5:1. Auto is the      */
+/* default (the device decides via prefers-color-scheme), or data-theme    */
+/* forces Night / Day. modules/design_tokens.py is the retired            */
 /* Streamlit palette and no longer the source.                             */
 /* ---------------------------------------------------------------------- */
 

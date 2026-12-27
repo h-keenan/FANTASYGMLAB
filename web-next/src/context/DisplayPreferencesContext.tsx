@@ -75,7 +75,7 @@ function applyTheme(mode: ThemeMode) {
  * also sync through the durable /v1/preferences store the app uses, so a
  * choice follows the account across devices and platforms. The server
  * reports `theme_mode_set` so an account that never picked a theme
- * stays on the default (dark) and only a real saved choice is adopted.
+ * stays on the default (Auto) and only a real saved choice is adopted.
  * College interest is per-browser, like the app's.
  */
 export function DisplayPreferencesProvider({ children }: { children: ReactNode }) {
@@ -95,7 +95,7 @@ export function DisplayPreferencesProvider({ children }: { children: ReactNode }
     if (storedDensity) setDensityState(storedDensity);
     const storedTheme = readStored(THEME_STORAGE_KEY, normalizeThemeMode);
     if (storedTheme) setThemeModeState(storedTheme);
-    else applyTheme(DEFAULT_THEME_MODE); // never chose: dark (the boot script already did this pre-paint)
+    else applyTheme(DEFAULT_THEME_MODE); // never chose: Auto, the device's own setting (nothing is stored)
     const storedCollege = readStored(COLLEGE_INTEREST_STORAGE_KEY, normalizeCollegeInterest);
     if (storedCollege) setCollegeInterestState(storedCollege);
     /* eslint-enable react-hooks/set-state-in-effect */
