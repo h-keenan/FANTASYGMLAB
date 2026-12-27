@@ -61,6 +61,7 @@ Deployment topology (Render):
   - GET  /v1/portfolio              — cross-league standing/needs/opportunities, one row per saved league (Premium)
   - GET  /v1/portfolio/exposure     — which players the caller owns across saved leagues, with concentration (Pro)
   - GET  /v1/leagues-glance        — compact per-league cards (record, top add, top trade, news count, top need, plus the Desk: this week matchup, top action, players playing today), 3-min cache; Free gets its own league without the Pro fields
+  - GET  /v1/desk/moves          — the Desk's ranked best moves across all leagues (read-only), POST /v1/desk/moves/done checks one off
   - GET  /v1/leagues/{id}/trade-hub — real trade ideas for the caller's roster
   - GET  /v1/leagues/{id}/trade-ideas/multi — 3-team trade ideas, every team Fair or better (Pro; Free gets a locked count; docs/multi-team-trade-api.md)
   - POST /v1/leagues/{id}/trade-analyzer/multi — 3-6 team trade, per-team verdicts + league summary (free, not metered; docs/multi-team-trade-api.md)
@@ -215,6 +216,7 @@ from modules import (
     league_glance,
     league_glance_desk,
     desk_layout,
+    desk_moves,
     league_integrity_data,
     league_integrity,
     commissioner_lineups,
@@ -15836,6 +15838,12 @@ def _project_league_glance(
 
 @app.get("/v1/leagues-glance")
 def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """All your leagues at a glance: one compact card per saved league (see `_leagues_glance_core`)."""
+
+    return _leagues_glance_core(lens, user)[0]
+
+
+def _leagues_glance_core(lens: str, user: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """"All leagues at a glance": one compact card per saved league.
 
     Each card carries only five trimmed data points (record, top waiver add,
@@ -15884,11 +15892,11 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
     # cap, with the Pro engines left out. Without a user id there is nothing to look up.
     base_free = {**base, "upsell": _LEAGUE_GLANCE_UPSELL}
     if not user_id:
-        return base_free if not is_premium else base
+        return (base_free if not is_premium else base), []
 
     saved_rows, error = _fetch_saved_leagues_cached(config, access_token, user_id)
     if error:
-        return {**(base if is_premium else base_free), "reason": "saved_leagues_unavailable"}
+        return {**(base if is_premium else base_free), "reason": "saved_leagues_unavailable"}, []
     if not is_premium:
         base = base_free
         saved_rows = list(saved_rows or [])[: saved_leagues.max_leagues_for_entitlement(profile.get("entitlement"))]
@@ -16003,7 +16011,95 @@ def get_leagues_glance(lens: str = "Dynasty", user: dict[str, Any] = Depends(req
             extras["nfl_games"] = games
     except Exception:  # noqa: BLE001 - the live board is a bonus; never fail the glance for it
         logger.debug("glance nfl_games unavailable", exc_info=True)
-    return {**base, "leagues": leagues, "failed_leagues": failed_leagues, **extras}
+    # `results` (the raw per-league rows) goes back too so GET /v1/desk/moves ranks the very same data, from the very
+    # same caches, with no second fan-out. The glance endpoint above drops it.
+    return {**base, "leagues": leagues, "failed_leagues": failed_leagues, **extras}, results
+
+
+def _desk_moves_in_season() -> bool | None:
+    try:
+        week = season_clock.nfl_week()
+    except Exception:
+        return None
+    return bool(week and week > 0)
+
+
+@app.get("/v1/desk/moves")
+def get_desk_moves(lens: str = "Dynasty", user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """The Desk's best moves across every league, ranked, with which ones the caller checked off.
+
+    Ranks the rows GET /v1/leagues-glance builds (same caches, same fan-out, no new engine or Sleeper call; the one
+    extra read is the caller's own preferences row for the checked-off ids). Read-only: nothing here changes a league.
+    Free accounts only receive the kinds in modules.desk_moves.FREE_MOVE_KINDS. See modules.desk_moves for the ranking."""
+
+    payload, results = _leagues_glance_core(lens, user)
+    is_premium = bool(payload.get("is_premium"))
+    config = auth_supabase.get_supabase_config()
+    user_id = str(user.get("id") or "")
+    now = datetime.now(timezone.utc)
+    now_ms = int(now.timestamp() * 1000)
+    done: dict[str, int] = {}
+    done_available = True
+    if user_id and results:
+        current, error = account_store.fetch_user_settings(
+            config, str(user.get("_access_token") or ""), user_id=user_id
+        )
+        if error:
+            done_available = False
+        else:
+            done = desk_moves.done_ids((current.get("settings") or {}).get(desk_moves.DONE_KEY), now_ms=now_ms)
+    built = desk_moves.build_moves(
+        results,
+        now=now,
+        is_premium=is_premium,
+        in_season=_desk_moves_in_season(),
+        done=done,
+        live=live_policy.is_live(now),
+    )
+    if payload.get("reason"):  # the saved-leagues list itself could not be read: not the same as "no leagues"
+        built["state"] = "unavailable"
+        built["message"] = "Your leagues could not be read right now. Try again in a minute."
+    return {
+        "ok": True,
+        "is_premium": is_premium,
+        "lens": lens,
+        "updated_at": now.isoformat(timespec="seconds"),
+        "done_available": done_available,
+        **built,
+    }
+
+
+class DeskMoveDoneRequest(BaseModel):
+    move_id: str
+    done: bool = True
+
+
+@app.post("/v1/desk/moves/done")
+def set_desk_move_done(body: DeskMoveDoneRequest, user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Check a move off (or un-check it). Only marks it done here; it never changes a league.
+
+    Stored in the account's preferences JSON (same row as desk_layout). Reads the latest row, changes only this id and
+    writes it back, so a second device's check-offs are kept. Expired, malformed and surplus entries are dropped on
+    every write."""
+
+    config = auth_supabase.get_supabase_config()
+    access_token = str(user.get("_access_token") or "")
+    user_id = str(user.get("id") or "")
+    now_ms = int(time.time() * 1000)
+    current, error = account_store.fetch_user_settings(config, access_token, user_id=user_id)
+    if error:
+        return {"ok": False, "done": {}}
+    settings = dict(current.get("settings") or {})
+    try:
+        settings[desk_moves.DONE_KEY] = desk_moves.mark_done(
+            settings.get(desk_moves.DONE_KEY), body.move_id, done=body.done, now_ms=now_ms
+        )
+    except ValueError:
+        raise HTTPException(status_code=422, detail="move_id is not a move id.")
+    ok, _error = account_store.upsert_user_settings(
+        config, access_token, account_store.build_user_settings_payload(user_id=user_id, settings=settings)
+    )
+    return {"ok": bool(ok), "done": desk_moves.done_ids(settings[desk_moves.DONE_KEY], now_ms=now_ms)}
 
 
 def _gm_plan_outlook_items(

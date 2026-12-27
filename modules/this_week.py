@@ -129,6 +129,10 @@ def _healthy(row: Mapping[str, Any]) -> bool:
     return not is_unavailable(str(row.get("status") or ""), str(row.get("injury_status") or ""))
 
 
+# What a lineup problem is, as a code the Desk's ranking can use without parsing the sentence.
+PROBLEM_CODES = {"is out": "out", "is doubtful": "doubtful", "is on a bye": "bye"}
+
+
 def _problem_reason(row: Mapping[str, Any]) -> str:
     cls = _classify_injury(str(row.get("status") or ""), str(row.get("injury_status") or ""))
     return "is out" if cls.ruled_out else "is doubtful"
@@ -213,10 +217,14 @@ def _lineup_row(
             why = f"A starter who can't play scores zero. You have a healthy {position} on your bench who can step in."
         else:
             why = f"A starter who can't play scores zero, and you have no healthy {position} on your bench. Check waivers too."
-        return _row("lineup", "Check", "risk", headline, why, "Review lineup", "matchup", player_id=pid)
+        out = _row("lineup", "Check", "risk", headline, why, "Review lineup", "matchup", player_id=pid)
+        # Additive detail for the Desk (modules.desk_moves): the first problem's player and every problem's code.
+        out["player_name"] = name
+        out["problems"] = [PROBLEM_CODES.get(p[3], "other") for p in problems] + (["empty_slot"] if empty_slots else [])
+        return out
 
     plural = "" if empty_slots == 1 else "s"
-    return _row(
+    out = _row(
         "lineup",
         "Check",
         "risk",
@@ -225,6 +233,8 @@ def _lineup_row(
         "Review lineup",
         "matchup",
     )
+    out["problems"] = ["empty_slot"]
+    return out
 
 
 def _waiver_row(items: Iterable[Mapping[str, Any]]) -> dict[str, Any] | None:
