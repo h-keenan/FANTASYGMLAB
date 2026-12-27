@@ -69,6 +69,8 @@ export const IDENTICAL = [
   "simHomeView.ts",
   "simAnalytics.ts",
   "beginnerWeekly.ts",
+  "desk.ts",
+  "deskSections.ts",
   "beginnerWeeklyAnalytics.ts",
   "fantasyTerms.ts",
   "beginnerAnalytics.ts",
