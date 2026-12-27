@@ -153,7 +153,7 @@ export default function ConfirmInPlace({
           {label.length > 'Tap again to confirm'.length ? label : 'Tap again to confirm'}
         </AppText>
         <AppText
-          style={[styles.tapAgainText, styles.tapAgainVisible, { color: buttonVariant === 'secondary' && !armedTapAgain ? colors.textPrimary : colors.danger }]}
+          style={[styles.tapAgainText, styles.tapAgainVisible, { color: armedTapAgain ? colors.danger : buttonVariant === 'secondary' ? colors.textPrimary : buttonVariant === 'ghost' ? colors.accent : colors.danger }]}
           numberOfLines={1}
         >
           {armedTapAgain ? 'Tap again to confirm' : label}

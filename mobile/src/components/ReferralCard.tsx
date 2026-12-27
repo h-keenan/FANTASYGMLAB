@@ -11,7 +11,7 @@ import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api, type ReferralStatusResponse } from '../lib/api';
 import { toUserErrorMessage } from '../lib/errorMessages';
-import { referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
+import { referralHasData, referralProgressCopy, referralRewardCopy } from '../lib/referralCopy';
 import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -52,6 +52,9 @@ export default function ReferralCard() {
       // User dismissed or sharing unavailable; nothing to recover.
     }
   }, [referral]);
+
+  // A loaded answer without a link or reward numbers is not an invite: hide the block rather than print "undefined".
+  if (referral && !error && !referralHasData(referral)) return null;
 
   return (
     <View>

@@ -1607,6 +1607,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 }
 .kit-row-title {
   display: block;
+  overflow-wrap: break-word;
   font-size: var(--text-body-lg);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-primary);
@@ -1624,7 +1625,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   align-self: center;
   /* Shrinks (never past 60% of the row) so a long value wraps instead of drawing over the title. */
   flex: 0 1 auto;
-  min-width: 0;
+  min-width: min-content;
   max-width: 60%;
 }
 .kit-row-value {

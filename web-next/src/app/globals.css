@@ -4132,18 +4132,17 @@ main > header:has(> h1.sr-only:only-child) {
 .premium-columns { display: flex; flex-direction: column; gap: var(--page-gap); }
 .premium-cta-sticky {
   position: sticky;
-  bottom: 0;
+  /* Sits above the phone tab bar (its measured height, published by BottomDock), never behind it. */
+  bottom: var(--bottom-clearance, 0px);
   z-index: 5;
   padding: var(--space-sm) var(--page-gutter) calc(var(--space-sm) + env(safe-area-inset-bottom));
   margin-inline: calc(var(--page-gutter) * -1);
-  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  background: var(--color-bg);
   border-top: 1px solid var(--color-border);
 }
 @media (min-width: 1024px) {
   .premium-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
-  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter:var(--frost); -webkit-backdrop-filter:var(--frost); }
+  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; }
 }
 
 /* ---- Player card system (components/PlayerCardKit.tsx, docs/player-card.md) ----
@@ -5474,16 +5473,23 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   display: none;
 }
 @media (min-width: 900px) {
+  /* Text and the main button beside the visual, so the button is in the first view without scrolling. */
   .lv2-hero {
-    padding: 56px 0 0;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 48px;
+    padding: 40px 0 0;
   }
+  .lv2-hero-copy { order: 1; }
+  .lv2-hero-visual { order: 2; min-height: 28rem; max-height: 32rem; }
   .lp.lv2 {
     --lv2-gap: 72px;
   }
   .lv2-cta-row {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 22px;
+    gap: 8px 22px;
   }
   /* On a wide screen the primary button keeps a normal width and the sample-league link sits beside it, not stretched across half the page. */
   .lv2-cta-row > * {

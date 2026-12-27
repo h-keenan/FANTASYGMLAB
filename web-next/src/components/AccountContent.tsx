@@ -178,8 +178,8 @@ function DisplaySettings() {
         copy="Show College Scouting in the menu"
         toggle={
           <Toggle
+            label="College football"
             checked={collegeInterest === "on"}
-            stateLabel={collegeInterest === "on" ? "On" : "Off"}
             onChange={(next) => setCollegeInterest(next ? "on" : "off")}
           />
         }
@@ -422,7 +422,6 @@ function PushSettings({
               <Toggle
                 checked={pushCategories[item.value]}
                 disabled={togglingPush === item.value}
-                stateLabel={pushCategories[item.value] ? "On" : "Off"}
                 label={item.label}
                 onChange={(next) => {
                   setTogglingPush(item.value);
@@ -691,7 +690,6 @@ export function AccountContent({
                 label="Show my trades in the Community Trade Feed"
                 checked={!communityOptedOut}
                 disabled={togglingCommunity}
-                stateLabel={communityOptedOut ? "Off" : "On"}
                 onChange={(show) => {
                   setTogglingCommunity(true);
                   Promise.resolve(onToggleCommunityOptOut(!show)).finally(() => setTogglingCommunity(false));
@@ -707,9 +705,16 @@ export function AccountContent({
 
       <section aria-label="Sign out">
         <div className="grouped-list-card">
-          <SettingsRow label="Session">
-            <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
-          </SettingsRow>
+          <ConfirmInPlace
+            plain
+            variant="row"
+            mode="tap-again"
+            label="Sign out"
+            className="block w-full"
+            triggerClassName="w-full font-semibold"
+            triggerStyle={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", background: "transparent", border: 0, fontSize: "var(--text-body-lg)", cursor: "pointer" }}
+            onConfirm={onSignOut}
+          />
         </div>
       </section>
 

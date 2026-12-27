@@ -5,7 +5,7 @@ import { useState } from "react";
 import { trackFeatureUse } from "@/lib/analytics";
 import type { ReferralStatusResponse } from "@/lib/api";
 import { SkeletonText } from "@/components/Skeleton";
-import { referralProgressCopy, referralRewardCopy } from "@/lib/referralCopy";
+import { referralHasData, referralProgressCopy, referralRewardCopy } from "@/lib/referralCopy";
 
 /**
  * Account page (2026-10-19) — the referral program's own invite surface.
@@ -32,6 +32,8 @@ export function ReferralCard({
   onRetry: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  // A loaded answer without a link or reward numbers is not an invite: hide the block rather than print "undefined".
+  const hasData = referralHasData(referral);
 
   const handleCopy = async () => {
     if (!referral?.link) return;
@@ -48,6 +50,8 @@ export function ReferralCard({
       // No clipboard permission in this browser -- nothing more to do.
     }
   };
+
+  if (referral && !error && !hasData) return null;
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="account-referral-heading">

@@ -24,31 +24,19 @@ export function EmptyStateGlyph({ name = "inbox", size = 22 }: { name?: "inbox" 
 }
 
 /**
- * The one icon-in-a-ring badge used by empty and error states: a tinted
- * circle (15% fill of `accent`) around a glyph. `accent` is a semantic token.
+ * The small glyph that leads an empty or error state: plain, in the secondary text colour, no ring, fill or tint (Apple dark
+ * look). `accent` is accepted so existing callers compile; it no longer colours anything.
  */
-export function StateIconRing({ accent, children }: { accent: string; children: ReactNode }) {
+export function StateIconRing({ children }: { accent?: string; children: ReactNode }) {
   return (
-    <span
-      aria-hidden="true"
-      className="inline-flex shrink-0 items-center justify-center"
-      style={{
-        width: 44,
-        height: 44,
-        borderRadius: 9999,
-        color: accent,
-        background: `color-mix(in srgb, ${accent} 15%, transparent)`,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${accent} 30%, transparent)`,
-      }}
-    >
+    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={{ width: 28, height: 28, color: "var(--color-text-secondary)" }}>
       {children}
     </span>
   );
 }
 
 /**
- * The one empty state: a glass card with an accent left rail, an icon ring,
- * a title, a one-line reason and, when there is a sensible next step, a
+ * The one empty state: plain text (no card, rail or ring): a title, a one-line reason and, when there is a sensible next step, a
  * button for it. Use it instead of a bare muted `<p>` when a whole list or
  * panel is empty. `icon` swaps the default glyph, `accent` the rail/ring
  * color (a semantic token), `centered` stacks the content for a full-width
@@ -61,7 +49,6 @@ export function EmptyState({
   onAction,
   children,
   icon,
-  accent = "var(--color-accent)",
   centered = false,
   helpTopic,
 }: {
@@ -78,11 +65,10 @@ export function EmptyState({
 }) {
   return (
     <div
-      className={`glass-surface flex gap-3 px-4 py-5 ${centered ? "flex-col items-center text-center" : "items-start"}`}
-      style={{ borderLeft: `var(--border-width-semantic) solid ${accent}` }}
+      className={`flex gap-3 py-4 ${centered ? "flex-col items-center text-center" : "items-start"}`}
       data-testid="empty-state"
     >
-      <StateIconRing accent={accent}>{icon ?? <EmptyStateGlyph />}</StateIconRing>
+      {icon || centered ? <StateIconRing>{icon ?? <EmptyStateGlyph />}</StateIconRing> : null}
       <div className={`flex min-w-0 flex-1 flex-col gap-1 ${centered ? "items-center" : "items-start"}`}>
         <p className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
           {title}

@@ -18,10 +18,16 @@ export type MenuItem = {
   href?: string;
   destructive?: boolean;
   disabled?: boolean;
+  /** Ask once before acting: the first tap turns the label into "Tap again to confirm" (reverts after 4 s), the second runs onSelect. */
+  confirm?: boolean;
 };
+
+export const MENU_CONFIRM_LABEL = "Tap again to confirm";
+const MENU_CONFIRM_MS = 4000;
 
 export function Menu({ label, trigger, items, align = "end", testId = "menu" }: { label: string; trigger: ReactNode; items: readonly MenuItem[]; align?: "start" | "end"; testId?: string }) {
   const [open, setOpen] = useState(false);
+  const [armed, setArmed] = useState<string | null>(null);
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const ordered = [...items.filter((i) => !i.destructive), ...items.filter((i) => i.destructive)];
@@ -38,6 +44,12 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
       document.removeEventListener("touchstart", onDown);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = window.setTimeout(() => setArmed(null), MENU_CONFIRM_MS);
+    return () => window.clearTimeout(timer);
+  }, [armed]);
 
   useEffect(() => {
     if (open) root.current?.querySelector<HTMLElement>('[role="menuitem"]:not([disabled])')?.focus();
@@ -60,7 +72,10 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
 
   return (
     <div ref={root} className="ui-menu" data-testid={testId} onKeyDown={onKeyDown}>
-      <button type="button" className="ui-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} onClick={() => setOpen((o) => !o)}>
+      <button type="button" className="ui-menu-trigger" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} aria-label={label} onClick={() => {
+          setArmed(null);
+          setOpen((o) => !o);
+        }}>
         {trigger}
       </button>
       {open ? (
@@ -68,6 +83,10 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
           {ordered.map((item) => {
             const common = { role: "menuitem", className: "ui-menu-item", "data-destructive": item.destructive ? "true" : undefined } as const;
             const choose = () => {
+              if (item.confirm && armed !== item.key) {
+                setArmed(item.key);
+                return;
+              }
               setOpen(false);
               item.onSelect?.();
             };
@@ -80,7 +99,7 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
             }
             return (
               <button key={item.key} type="button" disabled={item.disabled} onClick={choose} {...common}>
-                {item.label}
+                {item.confirm && armed === item.key ? MENU_CONFIRM_LABEL : item.label}
               </button>
             );
           })}

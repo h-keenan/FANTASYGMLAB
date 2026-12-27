@@ -18,12 +18,12 @@ export function TeamAvatar({
   avatarUrl,
   name,
   size = 32,
-  ringColor = "var(--color-border)",
 }: {
   avatarUrl?: string | null;
   /** Name for the initials fallback when there is no (or a broken) avatar. */
   name?: string | null;
   size?: number;
+  /** Kept so callers compile; the avatar draws no ring (Apple dark look). */
   ringColor?: string;
 }) {
   const [failed, setFailed] = useState(false);
@@ -36,7 +36,7 @@ export function TeamAvatar({
     return (
       <span
         className="shrink-0"
-        style={{ ...dimension, display: "inline-block", overflow: "hidden", border: `2px solid ${ringColor}`, background: "var(--color-surface-muted)" }}
+        style={{ ...dimension, display: "inline-block", overflow: "hidden", background: "var(--color-surface-muted)" }}
         aria-hidden
       >
         {initials ? (
@@ -57,7 +57,7 @@ export function TeamAvatar({
       // decoding stays off the main thread. The box is fixed by `dimension`, so deferring shifts nothing.
       loading="lazy"
       decoding="async"
-      style={{ ...dimension, border: `2px solid ${ringColor}`, objectFit: "cover" }}
+      style={{ ...dimension, objectFit: "cover" }}
       className="shrink-0"
       onError={() => setFailed(true)}
     />

@@ -6,8 +6,6 @@ import { Ionicons } from '@expo/vector-icons';
 
 import Button from './Button';
 import HelpLink from './HelpLink';
-import GlassCard from './GlassCard';
-import IconCircle from './IconCircle';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { spacing, type ThemeColors, FS } from '../theme';
 
@@ -15,11 +13,12 @@ type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 /**
  * The one empty state, matching web-next's EmptyState (2026-10-27 parity):
- * a glass card with an accent left rail, an icon disc, a bold title, a muted
- * one-line reason and, when there is a next step, a small button.
+ * plain text (no card, rail or icon disc): a bold title, a muted one-line
+ * reason and, when there is a next step, a small button. `icon` is kept so
+ * callers compile; it is not drawn.
  */
 export default function EmptyState({
-  icon,
+  icon: _icon,
   title,
   subtitle,
   actionLabel,
@@ -29,7 +28,7 @@ export default function EmptyState({
   onPressSecondary,
   helpTopic,
 }: {
-  icon: IconName;
+  icon?: IconName;
   title: string;
   subtitle?: string;
   actionLabel?: string;
@@ -46,8 +45,7 @@ export default function EmptyState({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <GlassCard style={styles.container}>
-      <IconCircle name={icon} color={colors.accent} size={44} iconSize={22} />
+    <View style={styles.container}>
       <View style={styles.body}>
         <AppText style={styles.title}>{title}</AppText>
         {subtitle ? <AppText style={styles.subtitle}>{subtitle}</AppText> : null}
@@ -61,7 +59,7 @@ export default function EmptyState({
         ) : null}
         {helpTopic ? <HelpLink context={{ topic: helpTopic }} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
-    </GlassCard>
+    </View>
   );
 }
 
@@ -74,14 +72,11 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       alignItems: 'flex-start',
       paddingVertical: spacing.lg,
-      paddingHorizontal: spacing.lg,
       gap: spacing.md,
-      borderLeftWidth: 3,
-      borderLeftColor: colors.accent,
     },
     body: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: spacing.xs },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
-    subtitle: { fontSize: FS.label, color: colors.textTertiary, lineHeight: 19 },
+    subtitle: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 19 },
     button: { marginTop: spacing.sm, alignSelf: 'flex-start' },
     secondaryLink: { marginTop: spacing.sm, padding: spacing.xs },
     secondaryLinkText: {

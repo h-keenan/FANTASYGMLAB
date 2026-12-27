@@ -93,10 +93,6 @@
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
-  "mobile/src/screens/PaywallScreen.tsx": {
-   "max": 4,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
   "mobile/src/screens/TrialLapsedScreen.tsx": {
    "max": 2,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
@@ -138,10 +134,6 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/DeadlineCard.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/EmptyState.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
@@ -194,10 +186,6 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/PremiumUpsellCard.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/ProPageGlass.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
@@ -364,10 +352,6 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "web-next/src/components/MyTeamCompact.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/PaywallParts.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },

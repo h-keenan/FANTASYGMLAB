@@ -63,8 +63,6 @@ function createStyles(colors: ThemeColors) {
     fallbackCentered: { alignItems: 'center', justifyContent: 'center' },
     fallback: {
       backgroundColor: colors.surfaceSolid,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border,
     },
   });
 }
