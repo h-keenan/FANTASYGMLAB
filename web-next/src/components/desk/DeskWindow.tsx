@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 
+import { LOOK } from "@/lib/look";
+
+import "./DeskSurface.css";
 import "./desk.css";
 
 /**
- * The Desk's one panel surface (web twin of mobile/src/components/desk/DeskWindow.tsx), shared by every home panel and by the
- * Desk's sheets so a look change is made once. lib/look.ts `deskWindow` says whether the Desk is frosted. On the web the
- * frosted value cannot be drawn without a literal blur, which the look guard allows only in its listed files, so the web
- * panel is solid for now: the same file is where it turns on later. Solid is a plain grey card from the surface tokens.
+ * The Desk's one panel surface (web twin of mobile/src/components/desk/DeskWindow.tsx), shared by every home panel so a look
+ * change is made once. lib/look.ts `deskWindow` picks frosted or solid; the blur itself lives in DeskSurface.css (the one file the
+ * look guard allows to paint it) and drops to solid when blur is unsupported or Reduce Transparency is on.
  */
 export function DeskWindow({ children, className = "", testId }: { children: ReactNode; className?: string; testId?: string }) {
   return (
-    <div className={`desk-window ${className}`.trim()} data-testid={testId}>
+    <div className={`desk-window ${className}`.trim()} data-look={LOOK.deskWindow} data-testid={testId}>
       {children}
     </div>
   );

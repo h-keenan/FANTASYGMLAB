@@ -1,0 +1,42 @@
+/* THE DESK ONLY (founder decision 2026-12-27): the one file that paints blur and fades on the web. check_look lists it in ALLOWED_FILES
+   and check_look.test.mjs fails any other Desk file that blurs or fades. No halo and no coloured shadow. Driven by lib/look.ts deskWindow
+   (data-look on .desk-window). Frosted falls back to solid when blur is unsupported or the person asks for less transparency. */
+
+.desk-window[data-look="frosted"] {
+  background: color-mix(in srgb, var(--color-surface-primary) 82%, transparent);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .desk-window[data-look="frosted"] {
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .desk-window[data-look="frosted"] {
+    background: var(--color-surface-primary);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not (background: color-mix(in srgb, red 50%, transparent)) {
+  .desk-window[data-look="frosted"] {
+    background: var(--color-surface-primary);
+  }
+}
+
+/* League panel: the starter's team colour on the right, fading out to the left. Text stays on the left, where the fade is clear,
+   so its contrast is the theme's own. */
+.desk-band {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(to left, var(--team-color), transparent);
+}
+
+/* NFL row: the two teams' colours fade into each other. Each team's text sits at its own end in the ink chosen for its colour. */
+.desk-game-fade {
+  background: linear-gradient(to right, var(--team-a), var(--team-b));
+}

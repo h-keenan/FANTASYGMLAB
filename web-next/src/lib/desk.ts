@@ -37,6 +37,17 @@ export interface GlancePlayerToday {
   team: string;
   status: "live" | "upcoming";
   kickoff_at: string | null;
+  /** This week's points so far (live starters only; absent on an older server). */
+  points?: number | null;
+}
+/** One NFL game your players are in. Scores only once started; `label` is the clock ("Q4 2:11", "Final"). */
+export interface GlanceGame {
+  away: string;
+  home: string;
+  away_score: number | null;
+  home_score: number | null;
+  state: "pre" | "in" | "post" | string;
+  label: string | null;
 }
 export interface GlanceLeagueLike {
   league_id: string;
@@ -63,6 +74,9 @@ export interface GlanceLike {
   is_premium?: boolean;
   leagues: GlanceLeagueLike[];
   failed_leagues?: GlanceFailedLike[];
+  /** Additive live fields; an older server sends neither. */
+  nfl_games?: GlanceGame[] | null;
+  updated_at?: string | null;
 }
 
 export type DeskRowState = "winning" | "losing" | "tied" | "won" | "lost" | "live" | "kickoff" | "bye" | "record" | "failed" | "unavailable";
@@ -226,6 +240,12 @@ export interface DeskPlayerOn {
   detail: string;
   live: boolean;
   leagueNames: string[];
+  leagueIds: string[];
+  team: string;
+  /** Kickoff time (ISO) when known. */
+  kickoff: string | null;
+  /** Points so far this week; null when we do not have them. */
+  points: number | null;
 }
 
 /** Your starters playing now or later today, each player once even when he is in several leagues. */
@@ -236,11 +256,14 @@ export function deskPlayersOn(g: GlanceLike, opts: DeskOptions = {}): DeskPlayer
       if (!p.player_id) continue;
       const seen = byId.get(p.player_id);
       if (seen) {
-        if (!seen.leagueNames.includes(l.league_name)) seen.leagueNames.push(l.league_name);
+        if (!seen.leagueNames.includes(l.league_name)) {
+          seen.leagueNames.push(l.league_name);
+          seen.leagueIds.push(l.league_id);
+        }
         continue;
       }
       const when = p.status === "live" ? "Playing now" : (formatKickoff(p.kickoff_at, opts.timeZone) ?? "Later today");
-      byId.set(p.player_id, { playerId: p.player_id, name: shortPlayerName(p.name), detail: [p.team, when].filter(Boolean).join(", "), live: p.status === "live", leagueNames: [l.league_name] });
+      byId.set(p.player_id, { playerId: p.player_id, name: shortPlayerName(p.name), detail: [p.team, when].filter(Boolean).join(", "), live: p.status === "live", leagueNames: [l.league_name], leagueIds: [l.league_id], team: p.team, kickoff: p.kickoff_at, points: typeof p.points === "number" && Number.isFinite(p.points) ? p.points : null });
     }
   }
   return [...byId.values()].sort((a, b) => Number(b.live) - Number(a.live));

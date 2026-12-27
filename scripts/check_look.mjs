@@ -30,6 +30,11 @@ export const ALLOWED_FILES = new Set([
   "mobile/src/lib/glass.ts",
   "web-next/src/lib/look.ts",
   "mobile/src/lib/look.ts",
+  // Founder decision 2026-12-27, THE DESK ONLY: frosted panels and sideways team-colour fades. All Desk blur and fade painting
+  // lives in these one-per-platform files (driven by lib/look.ts deskWindow); every other Desk file stays solid and flat, and
+  // scripts/check_look.test.mjs fails if any other file paints them or if a non-Desk file imports DeskSurface. No glow here.
+  "web-next/src/components/desk/DeskSurface.css",
+  "mobile/src/components/desk/DeskSurface.tsx",
 ]);
 
 export const KINDS = {

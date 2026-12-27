@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import fs from "node:fs";
+import path from "node:path";
+
 import { ALLOWED_FILES, KINDS, scan } from "./check_look.mjs";
+import { ROOT, sourceFiles } from "./guardrails/source.mjs";
 
 const hits = (kind, lines) => lines.filter((l) => KINDS[kind](l));
 
@@ -23,4 +27,31 @@ test("glow: halos, drop shadows and coloured native shadows are caught, a plain 
 test("gradients: CSS gradients and the app LinearGradient are caught", () => {
   assert.equal(hits("gradient", ["background: linear-gradient(180deg, #000, #111);", "import { LinearGradient } from 'expo-linear-gradient';", "background: radial-gradient(circle, red, blue)"]).length, 3);
   assert.equal(hits("gradient", ["background: var(--color-bg);"]).length, 0);
+});
+
+test("the Desk exception is exactly the two DeskSurface files, and nothing else under the Desk is allowed to blur or fade", () => {
+  const desk = [...ALLOWED_FILES].filter((f) => /desk/i.test(f));
+  assert.deepEqual(desk.sort(), ["mobile/src/components/desk/DeskSurface.tsx", "web-next/src/components/desk/DeskSurface.css"]);
+  // Any other file (Desk or not) with a blur or gradient is counted as a finding, so the ratchet fails it.
+  for (const map of [scan().glass, scan().gradient]) for (const file of map.keys()) assert.ok(!/components\/desk\//.test(file), `${file} paints blur or a fade outside DeskSurface`);
+  assert.equal(hits("glass", ["backdrop-filter: blur(20px);"]).length, 1);
+  assert.equal(hits("gradient", ["mask-image: linear-gradient(to left, #000, transparent);"]).length, 1);
+});
+
+test("the DeskSurface files carry no glow or coloured shadow", () => {
+  for (const file of ["web-next/src/components/desk/DeskSurface.css", "mobile/src/components/desk/DeskSurface.tsx"]) {
+    const abs = path.join(ROOT, file);
+    if (!fs.existsSync(abs)) continue;
+    const lines = fs.readFileSync(abs, "utf8").split("\n");
+    assert.equal(hits("glow", lines).length, 0, file);
+  }
+});
+
+test("only Desk components import DeskSurface", () => {
+  const offenders = [];
+  for (const { abs, rel } of sourceFiles(/\.(tsx?|css)$/)) {
+    if (/components\/desk\//.test(rel) || /\.test\./.test(rel)) continue;
+    if (/DeskSurface/.test(fs.readFileSync(abs, "utf8"))) offenders.push(rel);
+  }
+  assert.deepEqual(offenders, []);
 });

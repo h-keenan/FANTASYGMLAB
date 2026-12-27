@@ -1,16 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { DeskHeader } from "@/components/desk/DeskHeader";
-import { DeskPanelCard } from "@/components/desk/DeskPanelCard";
-import { DeskPanelSheet } from "@/components/desk/DeskPanelSheet";
+import { DeskPanelView } from "@/components/desk/DeskPanels";
 import { DeskList, DestinationRow, SkeletonRows } from "@/components/desk/DeskParts";
 import { useAuth } from "@/context/AuthContext";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { deskLeagueRows, deskSummary, isBeginnerMode } from "@/lib/desk";
-import { deskPanels, type DeskPanel } from "@/lib/deskPanels";
+import { deskIsLive, deskPanels, updatedAgo } from "@/lib/deskPanels";
 import { useDesk } from "@/lib/useDesk";
 
 import "./desk.css";
@@ -28,57 +27,57 @@ function NoLeague() {
   );
 }
 
-/**
- * THE DESK: the home of everything. Signed-in landing, first tab. A grid of small panels (title, one big fact, one short line);
- * tapping one opens its rows in the shared Sheet. Panels are the person's own (Desk settings); a panel with no real data hides
- * itself. Phone: two columns that fit one screen, one column at 320pt or large text. Desktop: a wider grid beside the side menu.
- * Home uses only the glance response; nothing else loads until a panel opens. `?panel=<id>` opens a panel (linkable).
- */
-const PANEL_PARAM = "panel";
+/** Live refresh, no faster than the server's own hint (lib live policy: 30 s or slower). */
+const POLL_MS = 30_000;
 
+/**
+ * THE DESK: the home of everything, drawn as a live display. One panel per league (your score, theirs, one starter on his
+ * team's colour), Your players, NFL games; Trades, Waivers and News are panels too once switched on in Desk settings. Every panel
+ * opens an existing full page (never a pop-up). Home uses only the glance response, refreshed every 30 s while the Desk is
+ * visible and something is live; otherwise it shows when the data was read.
+ */
 export function DeskPage() {
   const router = useRouter();
   const { session, loading: authLoading } = useAuth();
   const { level } = useExperienceLevel();
   const desk = useDesk();
   const mode = isBeginnerMode(level) ? "beginner" : "advanced";
-  const now = useMemo(() => new Date(), []);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [fromUrl, setFromUrl] = useState<string | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  const live = deskIsLive(desk.glance);
+  const refresh = desk.refresh;
 
   useEffect(() => {
     if (!authLoading && !session) router.replace("/");
   }, [authLoading, session, router]);
 
-  // A linked panel opens once the panels exist; the URL is kept in step without adding history entries (the Sheet owns back).
+  // Poll only while the page is visible AND a game is live; stop the moment either is false.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- reading the URL once on mount
-    setFromUrl(new URLSearchParams(window.location.search).get(PANEL_PARAM));
-  }, []);
+    if (!live) return;
+    const tick = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    const id = window.setInterval(tick, POLL_MS);
+    document.addEventListener("visibilitychange", tick);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [live, refresh]);
+
+  // "Updated 2 min ago" ticks over once a minute while nothing is live.
+  useEffect(() => {
+    if (live) return;
+    const id = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(id);
+  }, [live]);
 
   const glance = desk.glance;
   const panels = useMemo(() => (glance ? deskPanels(glance, desk.layout, mode, { now }) : []), [glance, desk.layout, mode, now]);
-  const activeId = openId ?? fromUrl;
-  const active = panels.find((p) => p.id === activeId) ?? null;
-
-  const open = useCallback((panel: DeskPanel) => {
-    setOpenId(panel.id);
-    const url = new URL(window.location.href);
-    url.searchParams.set(PANEL_PARAM, panel.id);
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
-  const close = useCallback(() => {
-    setOpenId(null);
-    setFromUrl(null);
-    const url = new URL(window.location.href);
-    url.searchParams.delete(PANEL_PARAM);
-    window.history.replaceState(window.history.state, "", url);
-  }, []);
-
   if (authLoading || !session) return <SkeletonRows />;
 
   const rows = glance ? deskLeagueRows(glance, { now, beginner: mode === "beginner" }) : [];
-  const summary = glance ? (mode === "beginner" ? "" : deskSummary(rows)) : "";
+  const summary = glance && mode === "advanced" ? deskSummary(rows) : "";
+  const updated = !live && glance ? updatedAgo(glance.updated_at, now) : "";
 
   return (
     <main className="desk" data-testid="desk" aria-labelledby="desk-title">
@@ -101,12 +100,16 @@ export function DeskPage() {
           ) : null}
           <div className="desk-grid" data-testid="desk-grid">
             {panels.map((panel) => (
-              <DeskPanelCard key={panel.id} panel={panel} onOpen={open} />
+              <DeskPanelView key={panel.id} panel={panel} />
             ))}
           </div>
+          {updated ? (
+            <p className="desk-note" data-testid="desk-updated">
+              {updated}
+            </p>
+          ) : null}
         </>
       ) : null}
-      <DeskPanelSheet panel={active} onClose={close} onRetry={desk.reload} />
     </main>
   );
 }

@@ -37,6 +37,8 @@ export interface DeskData {
   /** Replace the layout: kept on this device at once (works offline) and saved to the account, newest write wins. */
   saveLayout: (next: DeskLayout | "reset") => void;
   reload: () => void;
+  /** Re-read just the glance (no spinner, nothing else): what live polling calls. */
+  refresh: () => void;
 }
 
 /**
@@ -133,5 +135,17 @@ export function useDesk(): DeskData {
 
   const merged = saved === null ? glance : withSavedLeagues(glance, saved);
   const state = deskScreenState({ glance: merged, loading: loading && !glance, offline, savedLeagueCount: saved === null ? null : saved.length });
-  return { state, glance: merged, layout, stale, saveLayout, reload: () => setToken((t) => t + 1) };
+  const refresh = useCallback(() => {
+    if (!uid) return;
+    api.getLeaguesGlance().then(
+      (result) => {
+        setGlance(result);
+        setOffline(false);
+        setStale(false);
+        write(glanceKey(uid), { glance: result, at: Date.now() });
+      },
+      () => setStale(true),
+    );
+  }, [uid]);
+  return { state, glance: merged, layout, stale, saveLayout, reload: () => setToken((t) => t + 1), refresh };
 }

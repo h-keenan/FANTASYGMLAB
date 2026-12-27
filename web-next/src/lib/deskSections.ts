@@ -12,7 +12,7 @@
 export type DeskSport = "football";
 export type DeskMode = "advanced" | "beginner";
 /** What a section needs before it can show; with none of it the section hides itself. */
-export type DeskDataKey = "score" | "learn" | "matchups" | "actions" | "playersToday" | "tradeIdeas" | "waivers" | "news" | "none";
+export type DeskDataKey = "games" | "matchups" | "actions" | "playersToday" | "tradeIdeas" | "waivers" | "news" | "none";
 
 export interface DeskSectionDef {
   id: string;
@@ -32,14 +32,12 @@ export interface DeskSectionDef {
 
 /* prettier-ignore */
 export const DESK_SECTIONS: readonly DeskSectionDef[] = [
-  { id: "league_scores", title: "Leagues", sport: "football", modes: ["advanced"], data: "matchups", defaultOn: true, hasSource: true },
-  { id: "my_score", title: "My score", sport: "football", modes: ["beginner"], data: "score", defaultOn: true, hasSource: true },
-  { id: "needs_attention", title: "Needs attention", beginnerTitle: "To do", sport: "football", modes: ["advanced", "beginner"], data: "actions", defaultOn: true, hasSource: true },
-  { id: "players_on_now", title: "Playing now", sport: "football", modes: ["advanced", "beginner"], data: "playersToday", defaultOn: true, hasSource: true },
-  { id: "trade_ideas", title: "Trades", sport: "football", modes: ["advanced"], data: "tradeIdeas", defaultOn: true, hasSource: true },
-  { id: "waiver_targets", title: "Waivers", sport: "football", modes: ["advanced"], data: "waivers", defaultOn: true, hasSource: true },
-  { id: "news", title: "News", sport: "football", modes: ["advanced"], data: "news", defaultOn: true, hasSource: true },
-  { id: "learn", title: "Learn", sport: "football", modes: ["beginner"], data: "learn", defaultOn: true, hasSource: true },
+  { id: "league_scores", title: "Leagues", beginnerTitle: "Matchup", sport: "football", modes: ["advanced", "beginner"], data: "matchups", defaultOn: true, hasSource: true },
+  { id: "players_on_now", title: "Your players", sport: "football", modes: ["advanced", "beginner"], data: "playersToday", defaultOn: true, hasSource: true },
+  { id: "nfl_games", title: "NFL games", sport: "football", modes: ["advanced", "beginner"], data: "games", defaultOn: true, hasSource: true },
+  { id: "trade_ideas", title: "Trades", sport: "football", modes: ["advanced"], data: "tradeIdeas", defaultOn: false, hasSource: true },
+  { id: "waiver_targets", title: "Waivers", sport: "football", modes: ["advanced"], data: "waivers", defaultOn: false, hasSource: true },
+  { id: "news", title: "News", sport: "football", modes: ["advanced"], data: "news", defaultOn: false, hasSource: true },
   { id: "player_value_changes", title: "Player value changes", sport: "football", modes: ["advanced"], data: "none", defaultOn: false, hasSource: false },
 ];
 
@@ -181,7 +179,7 @@ export function visibleSections(layout: DeskLayout, have: DeskAvailability, mode
   return normalizeDeskLayout(layout).sections.flatMap((e) => {
     const def = DESK_SECTIONS.find((s) => s.id === e.id);
     if (!def || !e.on || !inMode(def, mode)) return [];
-    if (def.data !== "none" && def.data !== "score" && def.data !== "learn" && !have[def.data]) return [];
+    if (def.data !== "none" && def.data !== "games" && !have[def.data]) return [];
     return [def];
   });
 }
