@@ -103,13 +103,14 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   if (!presence.mounted) return null;
   return (
     <Animated.View
-      style={[styles.dock, { left: BAR_METRICS.sideInset, right: BAR_METRICS.sideInset, bottom: bottomOffset }, dockStyle]}
+      style={[styles.dock, { left: 0, right: 0, bottom: 0 }, dockStyle]}
       pointerEvents={scrollHidden || !visible ? 'none' : 'box-none'}
       testID="app-footer"
     >
       <BottomPill
         segment={pill.ctx}
         showPro={showPro}
+        style={[styles.bar, { paddingBottom: BAR_METRICS.pillPadding + bottomOffset }]}
         orb={<GmOrbDisc size={BAR_METRICS.buttonMinHeight} onPress={requestOrbMenu} accessibilityLabel="Open GM menu" accessibilityHint="Double tap to open the menu." />}
       >
         <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Sections">
@@ -142,9 +143,11 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     dock: { position: 'absolute', zIndex: 6 },
+    // Edge to edge like Apple's tab bar: a flat bar with a top hairline; the safe-area gap lives inside it so the orb and content clearance are unchanged.
+    bar: { borderRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: BAR_METRICS.sideInset },
     row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
-    tab: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.pill, borderWidth: 1, borderColor: 'transparent' },
-    tabOn: { flex: 2, backgroundColor: colors.accentMuted, borderColor: `${colors.accent}66` },
+    tab: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.sm },
+    tabOn: { flex: 2 },
     tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },
   });
 }

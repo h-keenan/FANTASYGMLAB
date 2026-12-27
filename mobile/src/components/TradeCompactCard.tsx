@@ -7,10 +7,9 @@ import OvrGauge from './OvrGauge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import PickAvatar from './PickAvatar';
 import { PickTap } from './PlayerOpenContext';
-import FairnessMeterRow from './FairnessMeterRow';
 import { SkeletonTradeCard } from './Skeleton';
 import { avatarSize, fairnessMeter, type FairnessMeter, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 import { Collapse, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
 
@@ -147,11 +146,16 @@ export default function TradeCompactCard({
       <PresenceSwap swapKey={resolved ? 'resolved' : 'open'} style={{ gap: spacing.sm }}>
       {resolved ? <TradeResolvedRow kind={resolved.kind} label={resolved.label} /> : <>
       <View>{typeof title === 'string' ? <AppText style={styles.title}>{title}</AppText> : title}</View>
-      {meta.length > 0 ? <AppText style={styles.meta}>{meta.join(' · ')}</AppText> : null}
       {note ? <AppText style={styles.note} testID="trade-idea-partner-fit">Their side: {note}</AppText> : null}
       {side(giveLabel, give)}
       {side(getLabel, get)}
-      {meter ? <FairnessMeterRow meter={meter} accessibilityLabel={verdictLabel && mode === 'desk' ? `${meter.description}. Market read: ${verdictLabel}` : undefined} /> : null}
+      {/* ONE plain verdict line: the fairness read in words (green when it favours you, otherwise plain), then the short facts. */}
+      {meter || meta.length > 0 ? (
+        <AppText style={styles.meta} testID="fairness-meter" accessibilityLabel={meter && verdictLabel && mode === 'desk' ? `${meter.description}. Market read: ${verdictLabel}` : meter?.description}>
+          {meter ? <AppText style={[styles.verdict, { color: meter.tone === 'success' ? colors.success : colors.textPrimary }]} testID="fairness-label">{meter.label}</AppText> : null}
+          {meta.length > 0 ? `${meter ? ' · ' : ''}${meta.join(' · ')}` : null}
+        </AppText>
+      ) : null}
       {hasBody ? (
         <>
           <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen((v) => !v)} style={styles.toggle}>
@@ -170,13 +174,14 @@ export default function TradeCompactCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { gap: spacing.sm, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
-    title: { fontSize: FS.body, fontWeight: '800', color: colors.textPrimary },
-    meta: { fontSize: FS.caption, color: colors.textTertiary },
+    card: { gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
+    meta: { fontSize: FS.label, color: colors.textSecondary },
+    verdict: { fontSize: FS.label, fontWeight: '600' },
     note: { fontSize: FS.caption, color: colors.textSecondary },
     side: { gap: 2 },
-    kicker: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.textTertiary },
-    value: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
+    kicker: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+    value: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     pickRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44 },
     pickText: { flex: 1, minWidth: 0 },
     pickRowTight: { minHeight: 0 },
@@ -186,7 +191,7 @@ function createStyles(colors: ThemeColors) {
     pick: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     pickDetail: { fontSize: FS.caption, color: colors.textSecondary },
     toggle: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
-    toggleText: { fontSize: FS.caption, fontWeight: '700', color: colors.accent },
+    toggleText: { fontSize: FS.label, fontWeight: '600', color: colors.accent },
   });
 }
 

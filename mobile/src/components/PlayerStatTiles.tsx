@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import GlassCard from './GlassCard';
+import AccentCard from './AccentCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import TierGems from './TierGems';
 import { DELTA_ARROW } from '../lib/colorMeaning';
@@ -23,7 +23,7 @@ export default function PlayerStatTiles({ tiles, wrapTile }: { tiles: readonly P
         const deltaColor = tile.delta != null ? (tile.delta > 0 ? colors.deltaUp : colors.deltaDown) : null;
         const node = (
           <View key={tile.key} style={[styles.cell, tiles.length >= 3 ? styles.cellStrip : null]} testID={`player-tile-${tile.key}`}>
-            <GlassCard radius="lg" padding="md">
+            <AccentCard compact>
               <View style={styles.center}>
                 <FitValue
                   value={tile.delta != null ? `${DELTA_ARROW[tile.delta > 0 ? 'up' : 'down']} ${tile.value}` : tile.glyph ? `${DELTA_ARROW[tile.glyph]} ${tile.value}` : tile.value}
@@ -33,7 +33,7 @@ export default function PlayerStatTiles({ tiles, wrapTile }: { tiles: readonly P
                 <AppText style={styles.label}>{tile.label}</AppText>
                 {tile.sub ? <AppText style={styles.sub}>{tile.sub}</AppText> : null}
               </View>
-            </GlassCard>
+            </AccentCard>
           </View>
         );
         return wrapTile ? wrapTile(tile.key, node) : node;
@@ -53,7 +53,7 @@ function FitValue({ value, color }: { value: string; color: string }) {
   const step = width > 0 ? fitTileValueStep(value, width, STEP_SIZE) : 'display';
   return (
     <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
-      <AppText style={{ fontSize: STEP_SIZE[step], fontWeight: '800', color, textAlign: 'center' }} numberOfLines={2} testID="player-tile-value">
+      <AppText style={{ fontSize: STEP_SIZE[step], fontWeight: '700', color, textAlign: 'left' }} numberOfLines={2} testID="player-tile-value">
         {value}
       </AppText>
     </View>
@@ -65,8 +65,8 @@ function createStyles(colors: ThemeColors) {
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     cell: { flexBasis: '48%', flexGrow: 1 },
     cellStrip: { flexBasis: '22%' },
-    center: { alignItems: 'center' },
-    label: { fontSize: FS.caption, fontWeight: '600', textAlign: 'center', color: colors.textSecondary },
-    sub: { fontSize: FS.caption, textAlign: 'center', color: colors.textSecondary },
+    center: { alignItems: 'flex-start' },
+    label: { fontSize: FS.label, fontWeight: '600', textAlign: 'left', color: colors.textSecondary },
+    sub: { fontSize: FS.caption, textAlign: 'left', color: colors.textSecondary },
   });
 }

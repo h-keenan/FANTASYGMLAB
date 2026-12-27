@@ -23,6 +23,8 @@
   --color-surface-secondary: #1c1c1e;
   --color-surface-raised: #2c2c2e;
   --color-surface-muted: #000000;
+  --segment-track: #1c1c1e;
+  --segment-selected: #48484a;
   --color-text-primary: #ffffff;
   --color-text-secondary: #aeaeb2;
   --color-text-muted: #98989f;
@@ -217,7 +219,8 @@
      match; the one pre-existing consumer (.lean-bar-track, a thin progress
      bar) reads correctly as a pill shape too, not a regression. */
   --radius-pill: 999px;
-  --radius-segment: 999px;
+  --radius-segment: 10px;
+  --radius-segment-inner: 8px;
 
   /* Elevation */
   --shadow-none: none;
@@ -331,6 +334,8 @@
     --color-surface-secondary: #ffffff;
     --color-surface-raised: #f2f2f7;
     --color-surface-muted: #e5e5ea;
+    --segment-track: #e5e5ea;
+    --segment-selected: #ffffff;
     --color-text-primary: #000000;
     --color-text-secondary: #48484a;
     --color-text-muted: #5a5a5e;
@@ -450,6 +455,8 @@
   --color-surface-secondary: #ffffff;
   --color-surface-raised: #f2f2f7;
   --color-surface-muted: #e5e5ea;
+  --segment-track: #e5e5ea;
+  --segment-selected: #ffffff;
   --color-text-primary: #000000;
   --color-text-secondary: #48484a;
   --color-text-muted: #5a5a5e;
@@ -1044,15 +1051,14 @@ a {
 .pp-tile {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  text-align: center;
+  align-items: flex-start;
+  text-align: left;
   gap: 2px;
   min-width: 0;
-  padding: var(--space-sm) var(--space-xs);
-  border-radius: var(--radius-panel);
+  padding: var(--space-md) 0 0;
 }
 .pp-tile-label { order: 2; color: var(--color-text-secondary); }
-.pp-tile-value { order: 1; align-self: stretch; text-align: center; }
+.pp-tile-value { order: 1; align-self: stretch; text-align: left; }
 .pp-tile-sub { order: 3; }
 /* Big tile values never break inside a word: they wrap only at spaces, and components/ui/FitText.tsx steps the font down
    the type ramp (display, headline, title) until the longest word fits the tile width. */
@@ -1289,20 +1295,9 @@ a {
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
 .pos-accent {
   position: relative;
-  padding-left: 8px;
 }
-.pos-accent::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--row-pos, transparent);
-  box-shadow: none;
-  pointer-events: none;
-}
+/* No coloured left rail (Apple dark): the position badge already says the position. */
+.pos-accent::before { content: none; }
 
 .position-badge-sm {
   font-size: var(--text-caption);
@@ -4031,14 +4026,14 @@ main > header:has(> h1.sr-only:only-child) {
 .pill-row-glass-scroller { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); width: 100%; gap: 4px !important; scroll-snap-type: x proximity; scroll-padding-inline: 12px; overscroll-behavior-x: contain; }
 .pill-row-glass-scroller > [role="tab"] {
   scroll-snap-align: center;
-  border-radius: var(--radius-pill, 999px);
+  border-radius: var(--radius-segment-inner);
   border: var(--border-width-default) solid transparent;
-  color: var(--color-text-muted);
+  color: var(--color-text-secondary);
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 .pill-row-glass-scroller > [role="tab"][aria-selected="true"] {
-  color: var(--color-accent);
-  background: var(--color-accent-soft) !important;
+  color: var(--color-text-primary);
+  background: var(--segment-selected) !important;
   border-color: transparent;
   box-shadow: none;
 }
@@ -5597,6 +5592,11 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   padding: var(--space-md);
   border-radius: var(--radius-lg);
 }
+/* A photo on the team colour wears no ring or halo (the prestige halo is for photos on plain surfaces). */
+.pqv-hero-top--team [class*="prestige"]::before,
+.pqv-hero-top--team [class*="prestige"]::after,
+.hero-story-head [class*="prestige"]::before,
+.hero-story-head [class*="prestige"]::after { content: none; }
 .pqv-hero-top--team .position-badge { color: inherit; }
 .pqv-hero-top--team [data-testid="injury-chip"] {
   background: var(--color-surface-primary);

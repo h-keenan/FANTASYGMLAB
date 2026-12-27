@@ -257,15 +257,7 @@
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
-  "web-next/src/components/ui/PlayerBadge.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
   "web-next/src/components/ui/RecapCard.tsx": {
-   "max": 1,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
-  "web-next/src/components/ui/SegmentedControl.tsx": {
    "max": 1,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },

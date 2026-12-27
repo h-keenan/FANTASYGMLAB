@@ -233,9 +233,9 @@ function PlayerRankRow({
 
   // List layout: the shared inline-accordion player row (compact two-line row, one open at a time, swells into a tile).
   const extraFacts: PlayerFact[] = [];
-  if (player.position && player.position_rank) extraFacts.push({ key: 'posrank', label: 'POS RANK', value: `${player.position}${player.position_rank}` });
-  if (idpConfidence) extraFacts.push({ key: 'basis', label: 'BASIS', value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
-  if (player.usage_trend) extraFacts.push({ key: 'usage', label: 'USAGE', value: player.usage_trend.label ?? 'Trending' });
+  if (player.position && player.position_rank) extraFacts.push({ key: 'posrank', label: 'Pos rank', value: `${player.position}${player.position_rank}` });
+  if (idpConfidence) extraFacts.push({ key: 'basis', label: 'Basis', value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
+  if (player.usage_trend) extraFacts.push({ key: 'usage', label: 'Usage', value: player.usage_trend.label ?? 'Trending' });
   if (sortFact) extraFacts.push(sortFact);
   const injuryKind = badgeFromInjury(injury.label);
   return (
@@ -243,6 +243,7 @@ function PlayerRankRow({
       <PlayerAccordionRow
         player={{ id: player.player_id, name: player.name ?? 'Player', position: player.position, team: player.team, age: player.age, tier: player.tier }}
         mode="desk"
+        shortName
         value={player.score ?? null}
         ovr={idpConfidence ? null : player.overall_rating ?? null}
         extraFacts={extraFacts}
@@ -407,7 +408,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
         const stat = findPlayersStat(item, activeSortOption.key);
         if (stat) {
           const pct = sortMode === 'percentile';
-          sortFactLabel = `${stat.label}${pct ? ' pct' : ''}`.toUpperCase();
+          sortFactLabel = `${stat.label}${pct ? ' pct' : ''}`;
           sortFactValue = pct ? (stat.percentile != null ? formatPlayersPercentile(stat.percentile) : '—') : formatPlayersStatValue(stat);
         }
       }

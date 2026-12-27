@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
-import GlassCard from './GlassCard';
+import AccentCard from './AccentCard';
 import { ratingChartPoints, resetMarkers } from './RatingHistoryChart';
 import SegmentedTabBar from './SegmentedTabBar';
 import Delta from './Delta';
@@ -48,10 +48,11 @@ export default function PlayerTrendCard({
   const lineColor = delta?.direction === 'up' ? colors.deltaUp : delta?.direction === 'down' ? colors.deltaDown : undefined;
 
   return (
-    <GlassCard radius="lg" padding="lg" testID="player-trend">
+    <View testID="player-trend">
+    <AccentCard style={styles.section}>
       <View style={styles.head}>
         <View style={styles.headText}>
-          <AppText style={styles.eyebrow}>VALUE TREND</AppText>
+          <AppText style={styles.eyebrow}>Value trend</AppText>
           {caption.headline && delta && read ? (
             <>
               <AppText style={styles.delta} testID="player-trend-headline">
@@ -102,7 +103,8 @@ export default function PlayerTrendCard({
         {shownResets.length ? ` Data reset ${shownResets.map((r) => monthDay(r.date)).join(', ')}: ${shownResets.some((r) => r.kind === 'step') ? 'the rating was recalculated, so the line starts after it' : 'that day is left out of the line'}.` : ''}
         {!caption.chart && latest != null && caption.headline == null && clean.length === 1 ? ` Latest rating ${latest}.` : ''}
       </AppText>
-    </GlassCard>
+    </AccentCard>
+    </View>
   );
 }
 
@@ -112,8 +114,9 @@ function createStyles(colors: ThemeColors) {
     headText: { gap: 2, flex: 1 },
     // The 30D / 90D / 1Y toggle sits in the header row, beside the headline, never over the plot.
     range: { width: 168 },
-    eyebrow: { fontSize: FS.label, fontWeight: '700', letterSpacing: 1, color: colors.accent },
-    delta: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
+    section: { gap: spacing.md },
+    eyebrow: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
+    delta: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },
     note: { fontSize: FS.caption, color: colors.textTertiary },
   });
 }

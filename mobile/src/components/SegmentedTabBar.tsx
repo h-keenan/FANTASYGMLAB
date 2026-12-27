@@ -30,7 +30,7 @@ export interface SegmentedTabOption<T extends string> {
 
 /**
  * One cohesive segmented control — a single shared track holding all
- * options, with the active option rendered as an illuminated cyan pill and
+ * options, with the active option rendered as an neutral selected fill (Apple segmented control) and
  * every other option as plain understated text — replacing the old row of
  * individually-bordered pill buttons (which read as a set of disconnected
  * buttons rather than one control). Generic over the tab key type so it can
@@ -131,7 +131,7 @@ export default function SegmentedTabBar<T extends string>({
       {options.map((option) => {
         const isActive = option.key === active;
         // Icon always matches its label (labelActive / label styles below).
-        const iconColor = isActive ? colors.accentOnTint : colors.textSecondary;
+        const iconColor = isActive ? colors.textPrimary : colors.textSecondary;
         return (
           <PressableScale
             key={option.key}
@@ -188,11 +188,9 @@ function createStyles(colors: ThemeColors) {
     track: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.background,
-      borderRadius: radii.pill,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: 3,
+      backgroundColor: colors.segmentTrack,
+      borderRadius: radii.segment,
+      padding: 2,
       gap: 2,
     },
     segment: {
@@ -200,7 +198,7 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: 44,
-      borderRadius: radii.pill,
+      borderRadius: radii.segmentInner,
     },
     trackScroll: { alignSelf: 'stretch', flexGrow: 1 },
     trackSlim: { backgroundColor: 'transparent', borderWidth: 0, borderBottomWidth: StyleSheet.hairlineWidth, borderRadius: 0, padding: 0, gap: 0 },
@@ -211,17 +209,13 @@ function createStyles(colors: ThemeColors) {
     segmentDense: { paddingHorizontal: 0 },
     slider: {
       position: 'absolute',
-      top: 3,
-      bottom: 3,
-      borderRadius: radii.pill,
-      backgroundColor: colors.accentMuted,
-      borderWidth: 1,
-      borderColor: colors.accent,
+      top: 2,
+      bottom: 2,
+      borderRadius: radii.segmentInner,
+      backgroundColor: colors.segmentSelected,
     },
     segmentActive: {
-      backgroundColor: colors.accentMuted,
-      borderWidth: 1,
-      borderColor: colors.accent,
+      backgroundColor: colors.segmentSelected,
     },
     icon: { marginBottom: 1 },
     labelRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
@@ -230,10 +224,8 @@ function createStyles(colors: ThemeColors) {
     countText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },
     labelDense: { fontSize: FS.caption, letterSpacing: -0.2 },
     label: { fontSize: FS.label, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary },
-    // accentOnTint, not accent: this label sits directly on `segmentActive`'s
-    // accentMuted fill, where light mode's plain accent falls under AA
-    // contrast (color-system audit, 2026-09-25 — see theme.ts).
-    labelActive: { color: colors.accentOnTint, fontWeight: '700' },
+    // Plain primary text on the neutral selected fill (Apple segmented control).
+    labelActive: { color: colors.textPrimary, fontWeight: '700' },
   });
 }
 

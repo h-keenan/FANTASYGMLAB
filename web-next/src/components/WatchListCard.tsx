@@ -37,7 +37,7 @@ export function WatchListCard({
 }) {
   if (items.length === 0) return null;
   return (
-    <article className="glass-surface flex flex-col" style={{ overflow: "hidden" }} data-testid="watchlist-alerts">
+    <article className="open-section flex flex-col" data-testid="watchlist-alerts">
       {items.map((item, index) => {
         const internalRoute = GAME_PLAN_INTERNAL_ROUTES[item.destination] ?? "dashboard";
         const tag = watchTag(item);

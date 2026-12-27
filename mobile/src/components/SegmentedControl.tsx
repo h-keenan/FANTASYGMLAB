@@ -15,7 +15,7 @@ export interface SegmentedControlOption<T extends string> {
 }
 
 /**
- * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of web-next
+ * Equal-width segmented control with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of web-next
  * components/ui/SegmentedControl.tsx, same props and test ids). Sentence-case labels. The pill slides with the smooth
  * spring and snaps instantly under reduce motion. For long or scrolling tab strips keep using
  * SegmentedTabBar; this is the short two-to-four option switch from the approved sheets.
@@ -79,12 +79,12 @@ export default function SegmentedControl<T extends string>({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    track: { padding: 3, borderRadius: radii.pill, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
+    track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.segmentTrack },
     inner: { flexDirection: 'row' },
-    pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.pill, backgroundColor: colors.accentMuted, borderWidth: 1, borderColor: colors.accent },
-    segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.pill },
-    segmentSelected: { backgroundColor: colors.accentMuted },
+    pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected },
+    segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
+    segmentSelected: { backgroundColor: colors.segmentSelected },
     label: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
-    labelSelected: { color: colors.accentOnTint, fontWeight: '700' },
+    labelSelected: { color: colors.textPrimary, fontWeight: '700' },
   });
 }

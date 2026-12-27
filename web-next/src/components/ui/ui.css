@@ -904,11 +904,13 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   background: var(--pill-glass-bg);
   -webkit-backdrop-filter: var(--pill-glass-blur);
   backdrop-filter: var(--pill-glass-blur);
-  border: var(--border-width-default) solid var(--glass-border, var(--color-border));
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-top: var(--border-width-default) solid var(--color-border);
+  border-radius: 0;
   box-shadow: none;
-  margin: 0 var(--bar-side-inset) var(--bar-pill-offset);
-  padding: 5px;
+  /* Edge to edge like Apple's tab bar; the safe-area gap lives inside it so the orb and the content clearance are unchanged. */
+  margin: 0;
+  padding: 5px var(--bar-side-inset) calc(5px + var(--bar-pill-offset));
 }
 .bottom-tab-bar ul { display: flex; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .bottom-tab-bar li { flex: 1 1 0; min-width: var(--bar-button-min-height); }

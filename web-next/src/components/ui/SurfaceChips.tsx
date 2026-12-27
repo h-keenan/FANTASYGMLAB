@@ -9,7 +9,7 @@ const TONE_COLOR: Record<SurfaceTone, string> = {
 
 /**
  * One small tinted context chip (a computed fact the server sends: "Handcuff: Robinson", "Win % assumes 2 projected starters").
- * Caption type, pill shape, wraps instead of clipping. Never red: tones are accent, success, warning (amber) and neutral.
+ * Caption type, plain coloured text (no pill, Apple dark), wraps instead of clipping. Never red: tones are accent, success, warning (amber) and neutral.
  * App twin: components/SurfaceChips.tsx.
  */
 export function SurfaceChipPill({ chip, testId = "surface-chip" }: { chip: SurfaceChip; testId?: string }) {
@@ -18,8 +18,8 @@ export function SurfaceChipPill({ chip, testId = "surface-chip" }: { chip: Surfa
     <span
       data-testid={testId}
       data-chip={chip.key}
-      className="inline-flex items-center text-caption font-bold px-2 min-w-0 max-w-full break-words"
-      style={{ color, borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 12%, transparent)`, lineHeight: "1.25rem" }}
+      className="inline-flex items-center text-caption font-semibold min-w-0 max-w-full break-words"
+      style={{ color, lineHeight: "1.25rem" }}
     >
       {chip.label}
     </span>

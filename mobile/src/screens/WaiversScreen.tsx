@@ -37,7 +37,7 @@ import ErrorState from '../components/ErrorState';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
 import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
 import Chip from '../components/Chip';
-import { ViewTabs } from '../components/PageControlRow';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
@@ -533,8 +533,9 @@ export default function WaiversScreen({ route, navigation }: Props) {
           />
         </View>
         {tab === 'recommended' && secondaryPriority.length > 0 ? (
-          <ViewTabs<string>
-            label="Recommendation filter"
+          <FilterDropdownButton<string>
+            select
+            label="Show"
             options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
             value={recFilter === 'all' ? 'All adds' : recFilter}
             onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
+import { Icon } from "./Icon";
 import "./ui.css";
 
 /**
@@ -20,6 +21,8 @@ export type MenuItem = {
   disabled?: boolean;
   /** Ask once before acting: the first tap turns the label into "Tap again to confirm" (reverts after 4 s), the second runs onSelect. */
   confirm?: boolean;
+  /** The current choice in a single-choice menu (a filter): drawn with a check and announced as checked. */
+  selected?: boolean;
 };
 
 export const MENU_CONFIRM_LABEL = "Tap again to confirm";
@@ -81,7 +84,7 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
       {open ? (
         <div id={id} role="menu" aria-label={label} className="ui-menu-list" data-align={align}>
           {ordered.map((item) => {
-            const common = { role: "menuitem", className: "ui-menu-item", "data-destructive": item.destructive ? "true" : undefined } as const;
+            const common = { role: item.selected === undefined ? "menuitem" : "menuitemradio", "aria-checked": item.selected, className: "ui-menu-item", "data-destructive": item.destructive ? "true" : undefined } as const;
             const choose = () => {
               if (item.confirm && armed !== item.key) {
                 setArmed(item.key);
@@ -99,7 +102,8 @@ export function Menu({ label, trigger, items, align = "end", testId = "menu" }: 
             }
             return (
               <button key={item.key} type="button" disabled={item.disabled} onClick={choose} {...common}>
-                {item.confirm && armed === item.key ? MENU_CONFIRM_LABEL : item.label}
+                <span className="flex-1">{item.confirm && armed === item.key ? MENU_CONFIRM_LABEL : item.label}</span>
+                {item.selected ? <Icon name="check" size="sm" /> : null}
               </button>
             );
           })}
