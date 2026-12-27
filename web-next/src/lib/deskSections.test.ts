@@ -37,9 +37,9 @@ describe("desk sections", () => {
   });
 
   it("a section added later joins after its default predecessor", () => {
-    const saved = { sections: ids(defaultDeskLayout()).filter((i) => i !== "news").map((id) => ({ id, on: true })) };
+    const saved = { sections: ids(defaultDeskLayout()).filter((i) => i !== "learn").map((id) => ({ id, on: true })) };
     const out = normalizeDeskLayout(saved);
-    expect(ids(out).indexOf("news")).toBe(ids(out).indexOf("player_value_changes") + 1);
+    expect(ids(out).indexOf("learn")).toBe(ids(out).indexOf("news") + 1);
   });
 
   it("a section with no real source is not listed in Edit and never renders", () => {
@@ -51,13 +51,13 @@ describe("desk sections", () => {
   it("hides list sections with no data, keeps rows, honours order and off", () => {
     const layout = moveSection(toggleSection(defaultDeskLayout(), "trade_ideas", false, 1), "waiver_targets", -3, 2);
     const shown = visibleSections(layout, { ...none, matchups: true, tradeIdeas: true, waivers: true }).map((s) => s.id);
-    expect(shown).toEqual(["league_scores", "waiver_targets", "practice_season", "assistant", "connect_league", "exposure"]);
+    expect(shown).toEqual(["league_scores", "waiver_targets"]);
   });
 
   it("move up / down and drag agree, and the ends have one action", () => {
     const l = defaultDeskLayout();
     expect(moveActions(l, "league_scores").map((a) => a.key)).toEqual(["down"]);
-    expect(moveActions(l, "exposure").map((a) => a.key)).toEqual(["up"]);
+    expect(moveActions(l, "news").map((a) => a.key)).toEqual(["up"]);
     expect(moveActions(l, "news")[0].label).toBe("Move News up");
     const a = moveSection(l, "news", -1, 5);
     const b = moveSectionTo(l, "news", "waiver_targets", 5);

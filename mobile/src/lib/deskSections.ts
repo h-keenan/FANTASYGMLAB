@@ -10,9 +10,9 @@
  */
 
 export type DeskSport = "football";
-export type DeskMode = "advanced";
+export type DeskMode = "advanced" | "beginner";
 /** What a section needs before it can show; with none of it the section hides itself. */
-export type DeskDataKey = "matchups" | "actions" | "playersToday" | "tradeIdeas" | "waivers" | "news" | "none";
+export type DeskDataKey = "score" | "learn" | "matchups" | "actions" | "playersToday" | "tradeIdeas" | "waivers" | "news" | "none";
 
 export interface DeskSectionDef {
   id: string;
@@ -21,29 +21,30 @@ export interface DeskSectionDef {
   modes: readonly DeskMode[];
   data: DeskDataKey;
   defaultOn: boolean;
-  /** A plain destination row (not a list section). */
-  row?: boolean;
   /**
    * Whether we have any real source for it today. A section without one is not listed in Edit at all (it would be a
    * switch for nothing) and never renders. player_value_changes has no per-league feed in the glance yet.
    */
   hasSource: boolean;
+  /** The title in Beginner mode when it differs ("To do" for Needs attention). */
+  beginnerTitle?: string;
 }
 
 /* prettier-ignore */
 export const DESK_SECTIONS: readonly DeskSectionDef[] = [
-  { id: "league_scores", title: "League scores", sport: "football", modes: ["advanced"], data: "matchups", defaultOn: true, hasSource: true },
-  { id: "needs_attention", title: "Needs attention", sport: "football", modes: ["advanced"], data: "actions", defaultOn: true, hasSource: true },
-  { id: "players_on_now", title: "Players on now", sport: "football", modes: ["advanced"], data: "playersToday", defaultOn: true, hasSource: true },
-  { id: "trade_ideas", title: "Trade ideas", sport: "football", modes: ["advanced"], data: "tradeIdeas", defaultOn: true, hasSource: true },
-  { id: "waiver_targets", title: "Waiver targets", sport: "football", modes: ["advanced"], data: "waivers", defaultOn: true, hasSource: true },
+  { id: "league_scores", title: "Leagues", sport: "football", modes: ["advanced"], data: "matchups", defaultOn: true, hasSource: true },
+  { id: "my_score", title: "My score", sport: "football", modes: ["beginner"], data: "score", defaultOn: true, hasSource: true },
+  { id: "needs_attention", title: "Needs attention", beginnerTitle: "To do", sport: "football", modes: ["advanced", "beginner"], data: "actions", defaultOn: true, hasSource: true },
+  { id: "players_on_now", title: "Playing now", sport: "football", modes: ["advanced", "beginner"], data: "playersToday", defaultOn: true, hasSource: true },
+  { id: "trade_ideas", title: "Trades", sport: "football", modes: ["advanced"], data: "tradeIdeas", defaultOn: true, hasSource: true },
+  { id: "waiver_targets", title: "Waivers", sport: "football", modes: ["advanced"], data: "waivers", defaultOn: true, hasSource: true },
+  { id: "news", title: "News", sport: "football", modes: ["advanced"], data: "news", defaultOn: true, hasSource: true },
+  { id: "learn", title: "Learn", sport: "football", modes: ["beginner"], data: "learn", defaultOn: true, hasSource: true },
   { id: "player_value_changes", title: "Player value changes", sport: "football", modes: ["advanced"], data: "none", defaultOn: false, hasSource: false },
-  { id: "news", title: "News", sport: "football", modes: ["advanced"], data: "news", defaultOn: false, hasSource: true },
-  { id: "practice_season", title: "Practice season", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
-  { id: "assistant", title: "Search FantasyDesk", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
-  { id: "connect_league", title: "Connect a league", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
-  { id: "exposure", title: "Exposure", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
 ];
+
+export const deskSectionTitle = (def: DeskSectionDef, mode: DeskMode): string => (mode === "beginner" && def.beginnerTitle) || def.title;
+const inMode = (def: DeskSectionDef, mode: DeskMode) => def.modes.includes(mode) && def.hasSource;
 
 export const DESK_LAYOUT_VERSION = 1;
 export const DESK_LAYOUT_MAX = 32;
@@ -97,11 +98,11 @@ export function normalizeDeskLayout(raw: unknown): DeskLayout {
   return layout;
 }
 
-/** The sections Edit lists: the ones we have a real source for, in the layout's order. */
-export function editableSections(layout: DeskLayout): Array<DeskSectionDef & { on: boolean }> {
+/** The sections the settings page lists for this mode: the ones we have a real source for, in the layout's order. */
+export function editableSections(layout: DeskLayout, mode: DeskMode = "advanced"): Array<DeskSectionDef & { on: boolean }> {
   return normalizeDeskLayout(layout).sections.flatMap((e) => {
     const def = DESK_SECTIONS.find((s) => s.id === e.id);
-    return def && def.hasSource ? [{ ...def, on: e.on }] : [];
+    return def && inMode(def, mode) ? [{ ...def, on: e.on }] : [];
   });
 }
 
@@ -110,38 +111,37 @@ export function toggleSection(layout: DeskLayout, id: string, on: boolean, now: 
   return { ...base, sections: base.sections.map((e) => (e.id === id ? { ...e, on } : e)), updated_at: now };
 }
 
-const listedFlag = (id: string) => Boolean(DESK_SECTIONS.find((s) => s.id === id)?.hasSource);
-
-/** Move one section by `delta` places among the sections Edit lists (what Move up / Move down and a drag both do). */
-export function moveSection(layout: DeskLayout, id: string, delta: number, now: number): DeskLayout {
+/** Move one section by `delta` places among the sections the settings page lists for this mode (what Move up / Move down do). */
+export function moveSection(layout: DeskLayout, id: string, delta: number, now: number, mode: DeskMode = "advanced"): DeskLayout {
   const base = normalizeDeskLayout(layout);
-  const listed = base.sections.filter((e) => listedFlag(e.id));
+  const listedIds = new Set(editableSections(base, mode).map((e) => e.id));
+  const listed = base.sections.filter((e) => listedIds.has(e.id));
   const from = listed.findIndex((e) => e.id === id);
   const to = Math.max(0, Math.min(listed.length - 1, from + delta));
   if (from < 0 || from === to) return base;
   const reordered = listed.slice();
   const [moved] = reordered.splice(from, 1);
   reordered.splice(to, 0, moved);
-  // Entries with no source keep their own slots; the listed ones fill the rest in the new order.
+  // Entries not listed for this mode keep their own slots; the listed ones fill the rest in the new order.
   let cursor = 0;
-  return { ...base, sections: base.sections.map((e) => (listedFlag(e.id) ? reordered[cursor++] : e)), updated_at: now };
+  return { ...base, sections: base.sections.map((e) => (listedIds.has(e.id) ? reordered[cursor++] : e)), updated_at: now };
 }
 
 /** Move `id` to the slot of `targetId` (drag and drop). */
-export function moveSectionTo(layout: DeskLayout, id: string, targetId: string, now: number): DeskLayout {
-  const listed = editableSections(layout);
+export function moveSectionTo(layout: DeskLayout, id: string, targetId: string, now: number, mode: DeskMode = "advanced"): DeskLayout {
+  const listed = editableSections(layout, mode);
   const from = listed.findIndex((e) => e.id === id);
   const to = listed.findIndex((e) => e.id === targetId);
   if (from < 0 || to < 0) return normalizeDeskLayout(layout);
-  return moveSection(layout, id, to - from, now);
+  return moveSection(layout, id, to - from, now, mode);
 }
 
 /** "Move up" / "Move down" availability and the spoken name, so a drag is never the only way (both platforms). */
-export function moveActions(layout: DeskLayout, id: string): Array<{ key: "up" | "down"; label: string; delta: number }> {
-  const listed = editableSections(layout);
+export function moveActions(layout: DeskLayout, id: string, mode: DeskMode = "advanced"): Array<{ key: "up" | "down"; label: string; delta: number }> {
+  const listed = editableSections(layout, mode);
   const i = listed.findIndex((e) => e.id === id);
   if (i < 0) return [];
-  const title = listed[i].title;
+  const title = deskSectionTitle(listed[i], mode);
   const out: Array<{ key: "up" | "down"; label: string; delta: number }> = [];
   if (i > 0) out.push({ key: "up", label: `Move ${title} up`, delta: -1 });
   if (i < listed.length - 1) out.push({ key: "down", label: `Move ${title} down`, delta: 1 });
@@ -177,11 +177,11 @@ export interface DeskAvailability {
 }
 
 /** The sections to draw, in order: on, with a real source, and (for list sections) with data. Rows always show. */
-export function visibleSections(layout: DeskLayout, have: DeskAvailability): DeskSectionDef[] {
+export function visibleSections(layout: DeskLayout, have: DeskAvailability, mode: DeskMode = "advanced"): DeskSectionDef[] {
   return normalizeDeskLayout(layout).sections.flatMap((e) => {
     const def = DESK_SECTIONS.find((s) => s.id === e.id);
-    if (!def || !e.on || !def.hasSource) return [];
-    if (def.data !== "none" && !have[def.data]) return [];
+    if (!def || !e.on || !inMode(def, mode)) return [];
+    if (def.data !== "none" && def.data !== "score" && def.data !== "learn" && !have[def.data]) return [];
     return [def];
   });
 }
