@@ -28,7 +28,8 @@ export function SegmentedControl<T extends string>({
   ariaLabel?: string;
   testId?: string;
 }) {
-  const index = Math.max(0, options.findIndex((option) => option.key === active));
+  const found = options.findIndex((option) => option.key === active);
+  const index = Math.max(0, found); // no match (nothing chosen yet): no segment is lit and the fill is hidden
   const pill = segmentedPill(options.length, index);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (next: number) => {
@@ -61,6 +62,7 @@ export function SegmentedControl<T extends string>({
           transform: `translateX(${(pill.offsetPct / pill.widthPct) * 100}%)`,
           borderRadius: "var(--radius-segment-inner)",
           background: "var(--segment-selected)",
+          display: found < 0 ? "none" : undefined,
         }}
       />
       {options.map((option, i) => {
@@ -76,7 +78,7 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.key)}
-            className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
+            className="relative z-10 flex flex-1 items-center justify-center whitespace-nowrap px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
             style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}
           >
             {option.label}

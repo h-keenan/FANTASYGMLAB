@@ -46,7 +46,6 @@ export function SimCollapse({
   badge,
   children,
   testId,
-  glow = false,
 }: {
   title: string;
   summary?: string;
@@ -60,7 +59,6 @@ export function SimCollapse({
   badge?: ReactNode;
   children: ReactNode;
   testId?: string;
-  glow?: boolean;
 }) {
   return (
     <CompactModule
@@ -68,7 +66,6 @@ export function SimCollapse({
       testId={testId}
       tone={tone === "muted" ? "accent" : tone}
       defaultOpen={defaultOpen}
-      glow={glow}
       action={action}
       label={title}
       parts={parts ?? (summary ? [{ key: "s", text: summary }] : [])}
@@ -242,14 +239,8 @@ export function SimGeneratedChip({ label = SIM_GENERATED_CLASS_LABEL, onInfo, in
       data-testid="generated-chip"
     >
       <span
-        className="inline-flex items-center gap-1 whitespace-nowrap px-2 py-0.5 text-caption font-extrabold "
-        style={{
-          borderRadius: "var(--radius-pill)",
-          background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
-          boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 40%, transparent)",
-          color: "var(--color-accent)",
-          letterSpacing: "var(--letter-spacing-badge)",
-        }}
+        className="inline-flex items-center gap-1 whitespace-nowrap text-caption font-bold"
+        style={{ color: "var(--color-accent)" }}
       >
         {label}
         <Icon name="info" size="sm" />

@@ -153,7 +153,7 @@ export function SimBadgeChips({ items, label = 'Achievements' }: { items: SimAch
   return (
     <View style={[common.wrapRow, { gap: 8 }]} accessibilityLabel={label} testID="sim-badge-chips">
       {items.map((a) => (
-        <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 10, borderRadius: 999, backgroundColor: colors.border + '55' }}>
+        <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 10 }}>
           <SimAchievementBadge a={a} size={28} />
           <AppText style={[common.bodyStrong, { fontSize: FS.caption }]}>
             {a.name} <AppText style={common.muted}>{a.season_label}</AppText>

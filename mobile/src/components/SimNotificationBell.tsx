@@ -165,7 +165,7 @@ export function SimNotificationBell({ notif, onOpenTab }: { notif: ReturnType<ty
             </View>
             {groups.map((group) => (
               <View key={group.week} accessibilityLabel={group.label}>
-                <AppText style={[styles.groupLabel, { color: colors.textTertiary }]}>{group.label.toUpperCase()}</AppText>
+                <AppText style={[styles.groupLabel, { color: colors.textTertiary }]}>{group.label}</AppText>
                 {group.items.map((item) => {
                   const isNew = item.seq > seenCursor;
                   return (

@@ -32,7 +32,7 @@ export default function TradeHubHoldCard({ hold, ideaCount }: { hold: TradeHubHo
   return (
     <AccentCard accent={colors.accent} style={styles.card}>
       <View style={styles.head}>
-        <View style={[styles.glyph, { backgroundColor: colors.accentMuted }]}>
+        <View style={styles.glyph}>
           <Ionicons name="pause-outline" size={18} color={colors.accent} />
         </View>
         <View style={styles.headText}>
@@ -47,7 +47,7 @@ export default function TradeHubHoldCard({ hold, ideaCount }: { hold: TradeHubHo
         const fs = factorStyle(line.factor);
         return (
           <View key={`${line.factor}-${index}`} style={styles.row}>
-            <View style={[styles.glyph, { backgroundColor: fs.color + '26' }]}>
+            <View style={styles.glyph}>
               <Ionicons name={fs.icon} size={16} color={fs.color} />
             </View>
             <View style={styles.rowText}>

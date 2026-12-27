@@ -7,10 +7,9 @@ import GlassCard from './GlassCard';
 import { SimFaceTile } from './SimHomeParts';
 import { SimTeamLink, simToneColor, type SimCtx } from './SimGameParts';
 import { SimTeamLogo } from './SimTeamIdentity';
-import ToneBadge, { withAlpha } from './ToneBadge';
+import ToneBadge from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { api } from '../lib/api';
-import { simCrestSpec } from '../lib/simCrest';
 import { simCoreScorers, simFaceMeta, simHeroModel, simRivals, simTeamIdentityCaption } from '../lib/simHomeView';
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from '../lib/simGame';
 import { FS, spacing, type ThemeColors } from '../theme';
@@ -40,11 +39,10 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   const names = useMemo(() => ({ ...simTeamNameMap(league?.teams), ...Object.fromEntries((home?.standings?.rows ?? []).map((r) => [r.team_id, r.name])) }), [league?.teams, home?.standings?.rows]);
   const rivals = simRivals({ standings: home?.standings?.rows ?? league?.standings, schedule: league?.schedule, youId: game.you?.team_id, nextOpponentId: home?.matchup?.opponent?.team_id ?? null, names });
   const core = simCoreScorers(roster);
-  const tint = simCrestSpec(name).primary;
   const diff = hero.pointDiff;
   return (
     <View style={styles.stack} testID="sim-team-identity">
-      <GlassCard primary padding="lg" style={{ backgroundColor: withAlpha(tint, 0.2) }}>
+      <GlassCard open primary padding="lg">
         <View style={styles.center}>
           <SimTeamLogo name={name} size="sheet" label />
           <AppText style={[styles.eyebrow, { color: colors.accent }]}>{simTeamIdentityCaption(hero)}</AppText>
@@ -73,7 +71,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
       </GlassCard>
 
       {rivals.length > 0 ? (
-        <GlassCard testID="sim-team-rivals">
+        <GlassCard open testID="sim-team-rivals">
           <AppText style={[styles.eyebrow, { color: colors.premium }]}>Rivals</AppText>
           {rivals.map((r) => (
             <View key={r.teamId} style={styles.rival}>
@@ -89,7 +87,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
       ) : null}
 
       {core.length > 0 ? (
-        <GlassCard testID="sim-team-core">
+        <GlassCard open testID="sim-team-core">
           <View style={styles.between}>
             <AppText style={[styles.eyebrow, { color: colors.accent }]}>Your core</AppText>
             <AppText style={styles.caption}>Top scorers this season</AppText>

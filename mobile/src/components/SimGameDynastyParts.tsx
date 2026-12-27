@@ -62,8 +62,6 @@ export function SimCollapse({
   badge?: ReactNode;
   children: ReactNode;
   testID?: string;
-  /** Web draws the premium glow; the app's CompactModule has none, so this is accepted and ignored. */
-  glow?: boolean;
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -297,10 +295,6 @@ function createStyles(colors: ThemeColors) {
       gap: 4,
       paddingHorizontal: 8,
       paddingVertical: 3,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: colors.accent,
-      backgroundColor: colors.accentMuted,
     },
     generatedChipText: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.6, color: colors.accent },
     noticeBody: { gap: spacing.md, paddingBottom: spacing.sm },

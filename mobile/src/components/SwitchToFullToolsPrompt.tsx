@@ -9,7 +9,7 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { trackSwitchAccepted, trackSwitchDismissed, trackSwitchOffered } from '../lib/beginnerAnalytics';
 import { SWITCH_PROMPT, showsSwitchPrompt } from '../lib/beginnerBridge';
 import { readSwitchOffer, settleSwitchOffer } from '../lib/bridgeOfferDevice';
-import { radii, spacing, FS } from '../theme';
+import { spacing, FS } from '../theme';
 
 /**
  * "Switch to the full tools?" (twin of web-next's SwitchToFullToolsPrompt): ONE short prompt on Today, shown once after a
@@ -37,7 +37,7 @@ export default function SwitchToFullToolsPrompt() {
   const styles = useMemo(() => StyleSheet.create({ stack: { gap: spacing.sm }, row: { flexDirection: 'row', gap: spacing.sm } }), []);
   if (!visible || !level) return null;
   return (
-    <GlassCard testID="switch-prompt" style={{ borderColor: colors.accent, borderRadius: radii.lg }}>
+    <GlassCard open testID="switch-prompt">
       <View style={styles.stack}>
         <AppText style={{ fontSize: FS.titleSm, fontWeight: '800', color: colors.textPrimary }}>{SWITCH_PROMPT.title}</AppText>
         <AppText style={{ fontSize: FS.body, color: colors.textSecondary }}>{SWITCH_PROMPT.body}</AppText>

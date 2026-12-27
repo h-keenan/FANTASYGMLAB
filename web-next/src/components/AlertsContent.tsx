@@ -117,9 +117,7 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
           style={{
             width: "1.5rem",
             height: "1.5rem",
-            borderRadius: "var(--radius-pill)",
             color: accent,
-            background: `color-mix(in srgb, ${accent} 15%, transparent)`,
           }}
         >
           <EventTypeGlyph eventType={alert.event_type} size={13} />
@@ -133,7 +131,6 @@ export function AlertRow({ alert, onOpen }: { alert: AlertItem; onOpen: (alert: 
               height: "9px",
               borderRadius: "50%",
               background: "var(--color-accent)",
-              boxShadow: "0 0 0 3px color-mix(in srgb, var(--color-accent) 25%, transparent)",
             }}
           />
         ) : null}

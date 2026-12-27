@@ -45,7 +45,7 @@ export function SimStandingsList({ rows, playoffTeams }: { rows: SimStandingRow[
   const openTeam = useContext(SimTeamOpenContext);
   // One kit row per team inside one surface, the dashed line under the last playoff team; the whole row opens the team.
   return (
-    <GlassCard padding="none">
+    <GlassCard open padding="none">
       <View accessibilityLabel="Standings">
         {rows.map((row, index) => {
           const v = simLeagueStandingRowView(row, playoffTeams ?? 0, simPlayoffStatusLabel(row.playoff_status));

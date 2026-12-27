@@ -50,7 +50,7 @@ export function TopProspectsAtPick({
     <section className="open-section flex flex-col gap-3" data-testid="top-prospects-at-pick" aria-label="Top prospects at your pick">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="m-0 text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>Top prospects at your pick</h2>
-        {chip ? <ToneBadge label={chip} color="var(--color-warning)" /> : null}
+        {chip ? <ToneBadge label={chip} color="var(--color-accent)" /> : null}
       </div>
       {failed ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>Could not load prospects right now. Open the Prospects tab to try again.</p>

@@ -68,7 +68,7 @@ export default function TradeFinderNoResults({
         <View style={styles.reasons}>
           {reasons.map((reason) => (
             <View key={reason.code} style={styles.reasonRow}>
-              <View style={[styles.reasonGlyph, { backgroundColor: colors.warningMuted }]}>
+              <View style={styles.reasonGlyph}>
                 <Ionicons name="alert-outline" size={12} color={colors.warning} />
               </View>
               <AppText style={styles.reason}>{reason.text}</AppText>

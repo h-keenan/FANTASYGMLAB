@@ -37,6 +37,7 @@ export default function GlassCard({
   radius = 'lg',
   primary,
   variant,
+  open,
   onPress,
   accessibilityLabel,
   style,
@@ -48,6 +49,8 @@ export default function GlassCard({
   padding?: SurfacePadding;
   /** Kit name for `primary`: 'primary' is the page's main module (no glow in the current look). */
   variant?: SurfaceVariant;
+  /** An open section: plain content under a hairline, no fill, border, radius or edges (the Apple dark default for page content). */
+  open?: boolean;
   /** Makes the whole card one button (min 44pt). Without it the card is a plain View. */
   onPress?: () => void;
   /** Spoken name when the card is a button. */
@@ -62,10 +65,10 @@ export default function GlassCard({
   const styles = useMemo(() => createStyles(colors), [colors]);
   const pad = padding ? normalizeSurfacePadding(padding) : compact ? 'sm' : 'md';
   const isPrimary = primary || (variant !== undefined && normalizeSurfaceVariant(variant) === 'primary');
-  const cardStyle = [styles.card, radius === 'md' && styles.radiusMd, isPrimary && styles.primary, styles[pad], onPress && styles.tap, style];
+  const cardStyle = [open ? styles.open : styles.card, !open && radius === 'md' && styles.radiusMd, !open && isPrimary && styles.primary, open ? styles.openPad : styles[pad], onPress && styles.tap, style];
   const inner = (
     <>
-      <GlassEdges radius={radius === 'md' ? radii.md : radii.lg} shade />
+      {open ? null : <GlassEdges radius={radius === 'md' ? radii.md : radii.lg} shade />}
       {children}
     </>
   );
@@ -91,6 +94,8 @@ function createStyles(colors: ThemeColors) {
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.glassBorder,
     },
+    open: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    openPad: { paddingVertical: spacing.md },
     radiusMd: { borderRadius: radii.md },
     // No glow: the primary module keeps the same solid card (kept as a prop so existing call sites stay valid).
     primary: { borderColor: colors.glassGlowBorder },

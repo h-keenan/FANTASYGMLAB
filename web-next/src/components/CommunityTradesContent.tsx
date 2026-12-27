@@ -72,9 +72,9 @@ function ReactionRow({
             onClick={() => onReact(emoji, active)}
             className="flex items-center justify-center gap-1 px-3 min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] text-xs font-bold"
             style={{
-              borderRadius: "var(--radius-pill)",
+              borderRadius: "var(--radius-button)",
               border: `var(--border-width-default) solid ${active ? "var(--color-accent)" : "var(--color-border)"}`,
-              background: active ? "color-mix(in srgb, var(--color-accent) 10%, transparent)" : "transparent",
+              background: "transparent",
               color: active ? "var(--color-accent)" : "var(--color-text-secondary)",
             }}
           >

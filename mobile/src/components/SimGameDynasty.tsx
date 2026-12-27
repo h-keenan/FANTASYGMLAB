@@ -87,7 +87,7 @@ export function SimDynastyResult({ summary, onNewGame, onHub }: { summary: SimDy
   const champion = view.titles > 0;
   return (
     <View style={common.stack} testID="dynasty-result">
-      <AccentCard accent={champion ? colors.success : colors.accent} glow={champion}>
+      <AccentCard accent={champion ? colors.success : colors.accent}>
         <AppText style={styles.kicker}>Dynasty in review</AppText>
         <SimPopIn>
           <View style={common.row}>

@@ -29,7 +29,7 @@ import {
 import { STANDINGS_EMPTY } from "@/lib/leagueStandings";
 import { RANKINGS_COPY, type RankingsView } from "@/lib/leagueRankingsView";
 import { RankingsHero, TopAndYouList } from "@/components/RankingsGlass";
-import { LargeTitle } from "@/components/ui/TitleKit";
+import { LargeTitle, PageHeaderRow } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SectionHeading } from "@/components/SectionHeading";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -402,10 +402,11 @@ export function LeagueRankingsContent({
       {leagueId ? <PageTabBar family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} hideHeading />
       {/* ONE header row: the large title left, the Standings / Roster power switch right (the hero is the first module). */}
-      <div className="flex items-center justify-between gap-3" data-testid="rankings-title-row">
-        <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
-        {notReady ? null : (
-          <div className="w-48 shrink-0">
+      <PageHeaderRow
+        testId="rankings-title-row"
+        title={<LargeTitle>{RANKINGS_COPY.title}</LargeTitle>}
+        tabs={
+          notReady ? null : (
             <SegmentedControl<RankingsView>
               ariaLabel="Rankings view"
               options={[
@@ -416,9 +417,9 @@ export function LeagueRankingsContent({
               onChange={setView}
               testId="rankings-view-select"
             />
-          </div>
-        )}
-      </div>
+          )
+        }
+      />
 
       {notReady ? (
         <EmptyState title="Rankings aren't ready yet" subtitle={teamRankingsReasonMessage(data.reason)} />

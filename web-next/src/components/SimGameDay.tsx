@@ -92,7 +92,7 @@ export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap:
       {!inHero && day.chips.length ? (
         <ul className="flex flex-wrap justify-center gap-2" aria-label="Week highlights">
           {day.chips.map((c) => (
-            <li key={c}><span className="inline-flex px-3 py-1 text-xs font-extrabold" style={{ borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-accent) 45%, transparent)", color: "var(--color-accent)" }}>{c}</span></li>
+            <li key={c}><span className="inline-flex px-3 py-1 text-xs font-extrabold" style={{ color: "var(--color-accent)" }}>{c}</span></li>
           ))}
         </ul>
       ) : null}

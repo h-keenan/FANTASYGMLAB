@@ -532,7 +532,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
   const nameOf = (pick: unknown) => (pick as { player?: SimGamePlayer } | null | undefined)?.player;
   return (
     <SimPopIn style={common.stack}>
-      <AccentCard accent={colors.success} glow>
+      <AccentCard accent={colors.success}>
         <AppText style={styles.kicker}>Draft complete</AppText>
         <AppText style={common.title}>Your team is set for Week 1.</AppText>
         {mine ? (

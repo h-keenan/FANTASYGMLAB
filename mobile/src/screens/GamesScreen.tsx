@@ -152,7 +152,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
   return (
     <View style={styles.section}>
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} /> : null}
-      <GlassCard radius="md" style={styles.card}>
+      <GlassCard open style={styles.card}>
         <View>
           <AppText style={[styles.bigOdds, { color: percentColor(colors, mine.playoff_probability) }]}>
             {formatOdds(mine.playoff_probability)}
@@ -172,7 +172,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
             Proj {mine.median_final_wins}-{mine.median_final_losses}
           </AppText>
           <AppText style={styles.muted}>Seed #{mine.median_seed}</AppText>
-          {status ? <ToneBadge label={status} color={mine.clinched ? colors.success : colors.danger} /> : null}
+          {status ? <ToneBadge label={status} color={mine.clinched ? colors.success : colors.textSecondary} /> : null}
         </View>
       </GlassCard>
       <AppText style={styles.note} testID="games-odds-note">
@@ -185,7 +185,7 @@ function SeasonSim({ leagueId, colors, styles, navigation }: Shared) {
       <WhatIf leagueId={leagueId} data={data} colors={colors} styles={styles} navigation={navigation} />
 
       <SectionHeading title="Playoff odds" caption="Same simulation for every team." />
-      <GlassCard radius="md" style={styles.card2}>
+      <GlassCard open style={styles.card2}>
         {data.teams.map((team, index) => (
           <View key={team.roster_id} style={[styles.teamRow, team.mine && styles.teamRowMine, index > 0 && styles.divider]}>
             <AppText style={styles.rank}>{index + 1}</AppText>
@@ -261,7 +261,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
   return (
     <View style={styles.section}>
       <SectionHeading title="What if" caption={`Pro. Up to ${MAX_PLAYERS} players on each side.`} />
-      <GlassCard radius="md" style={styles.card2}>
+      <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>DROP</AppText>
         {data.roster.map((player) => (
           <PlayerIdentityRow
@@ -279,7 +279,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
           />
         ))}
       </GlassCard>
-      <GlassCard radius="md" style={styles.card2}>
+      <GlassCard open style={styles.card2}>
         <AppText style={styles.label}>ADD</AppText>
         {adds.map((player) => (
           <PlayerIdentityRow
@@ -331,7 +331,7 @@ function WhatIf({ leagueId, data, colors, styles }: Shared & { data: GamesSeason
       {error ? <AppText style={styles.error}>{error}</AppText> : null}
       {result?.reason ? <ReasonText reason={result.reason} styles={styles} /> : null}
       {result && !result.reason && change && result.baseline && result.scenario ? (
-        <GlassCard radius="md" style={styles.card2}>
+        <GlassCard open style={styles.card2}>
           <View style={styles.rowBetween}>
             <AppText style={styles.muted}>
               {formatOdds(result.baseline.playoff_probability)} {'->'}{' '}
@@ -448,7 +448,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
         <EmptyState icon="calendar-outline" title="No matchups this week" />
       ) : (
         data.matchups.map((matchup) => (
-          <GlassCard radius="md" key={matchup.matchup_id} style={styles.pickCard}>
+          <GlassCard open key={matchup.matchup_id} style={styles.pickCard}>
             <View style={styles.pickRow}>
               {matchup.teams.map((team) => {
                 const picked = matchup.my_pick === team.roster_id;
@@ -491,7 +491,7 @@ function Pickem({ leagueId, colors, styles, navigation }: Shared) {
         caption={data.leaderboard_scope === 'you' ? 'Showing your picks only.' : 'League members who made picks.'}
       />
       {data.leaderboard && data.leaderboard.length > 0 ? (
-        <GlassCard radius="md" style={styles.card2}>
+        <GlassCard open style={styles.card2}>
           {data.leaderboard.map((row, i) => (
             <View key={row.roster_id} style={[styles.teamRow, row.mine && styles.teamRowMine, i > 0 && styles.divider]}>
               <AppText style={styles.rank}>{row.rank}</AppText>

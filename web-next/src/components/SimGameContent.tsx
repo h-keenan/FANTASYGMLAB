@@ -1001,7 +1001,7 @@ function SetupForm({
       ) : null}
       {step === 2 ? (
       <MotionIn index={custom ? 5 : 2} count={cardCount}>
-        <section className="glass-surface p-4 min-w-0 flex flex-col gap-3" aria-label="Lineup management">
+        <section className="open-section min-w-0 flex flex-col gap-3" aria-label="Lineup management">
           <SetupToggleGroup>
             {watching ? null : <SetupToggleRow first label="Auto-set my lineup" note="Starts your best healthy players each week. You can still change it." checked={state.auto} onChange={(v) => set("auto", v)} />}
             {canWatch ? <SetupToggleRow first={watching} label="Mock draft, then watch the season" note="Draft your team, then the season plays itself on the settings below. Counts as your free season." checked={state.watch} onChange={(v) => set("watch", v)} /> : null}

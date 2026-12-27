@@ -70,7 +70,7 @@ export function HeroCard({
           {stats.map((stat) => (
             <div key={stat.label} className="min-w-0 flex-1">
               <p className="text-title font-bold tabular-nums" style={{ color: stat.money ? "var(--color-success)" : "var(--color-text-primary)" }}>{stat.value}</p>
-              <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{stat.label}</p>
+              {stat.label ? <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{stat.label}</p> : null}
             </div>
           ))}
         </div>

@@ -123,7 +123,7 @@ function createStyles(colors: ThemeColors) {
     chipSub: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     chipName: { fontSize: FS.bodySm, fontWeight: '800', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-    statusChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.pill, borderWidth: 1 },
+    statusChip: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, minHeight: 44, paddingHorizontal: spacing.md, borderRadius: radii.md, borderWidth: 1 },
     statusLabel: { fontSize: FS.caption, fontWeight: '700' },
   });
 }

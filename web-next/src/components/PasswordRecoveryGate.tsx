@@ -52,7 +52,7 @@ export function PasswordRecoveryGate() {
       className="fixed inset-0 flex items-center justify-center p-4"
       style={{ background: "var(--color-scrim)", zIndex: "var(--z-overlay-dialog, 90)" }}
     >
-      <div className="glass-surface flex w-full max-w-sm flex-col gap-4 p-6">
+      <div className="flex w-full max-w-sm flex-col gap-4">
         <div className="flex flex-col gap-0.5">
           <h2 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
             Set a new password

@@ -48,7 +48,7 @@ function Face({ player, size = 44 }: { player: WrappedPlayer; size?: number }) {
 function Chip({ label, tone, colors }: { label: string; tone: WrappedTone; colors: ThemeColors }) {
   const color = toneColor(colors, tone);
   return (
-    <View style={{ borderWidth: 1, borderColor: color, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: colors.surface, alignSelf: 'flex-start' }}>
+    <View style={{ alignSelf: 'flex-start' }}>
       <AppText style={{ color, fontSize: FS.caption, fontWeight: '700' }}>{label}</AppText>
     </View>
   );
@@ -81,7 +81,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
       <View style={styles.rows}>
         {rows.map((r) => (
           <View key={r.label} style={styles.row}>
-            <AppText style={styles.rowLabel}>{r.label.toUpperCase()}</AppText>
+            <AppText style={styles.rowLabel}>{r.label}</AppText>
             <AppText style={styles.rowValue}>{r.value}</AppText>
           </View>
         ))}
@@ -99,7 +99,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
   const Block = ({ b }: { b: WrappedBlock }) => (
     <View style={[styles.panel, { flex: 1 }]}>
       <View style={styles.rowBetween}>
-        <AppText style={styles.rowLabel}>{b.label.toUpperCase()}</AppText>
+        <AppText style={styles.rowLabel}>{b.label}</AppText>
         {b.badge ? <Chip label={b.badge} tone={b.tone} colors={colors} /> : null}
       </View>
       <AppText style={[styles.heroSmall, { fontSize: card.id === 'close' ? 34 : 52 }]}>
@@ -258,7 +258,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
           <View style={[styles.rows, { alignSelf: 'stretch' }]}>
             {view.subs.map((s) => (
               <View key={s.label} style={styles.row}>
-                <AppText style={styles.rowLabel}>{s.label.toUpperCase()}</AppText>
+                <AppText style={styles.rowLabel}>{s.label}</AppText>
                 <Chip label={s.letter} tone={wrappedGradeTone(s.letter)} colors={colors} />
               </View>
             ))}
@@ -299,7 +299,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
         <View style={{ gap: spacing.md }} testID="wrapped-value">
           {view.items.map((it) => (
             <View key={it.label} style={styles.panel}>
-              <AppText style={[styles.rowLabel, { color: it.tone === 'good' ? colors.success : colors.textTertiary }]}>{it.label.toUpperCase()}</AppText>
+              <AppText style={[styles.rowLabel, { color: it.tone === 'good' ? colors.success : colors.textTertiary }]}>{it.label}</AppText>
               <PickLine row={it.row} colors={colors} styles={styles} />
             </View>
           ))}
@@ -315,7 +315,7 @@ function CardBody({ card, colors, styles, onUnlock }: { card: WrappedCard; color
           <View style={[styles.rows, { alignSelf: 'stretch' }]}>
             {view.rows.map((r) => (
               <View key={r.label} style={styles.row}>
-                <AppText style={styles.rowLabel}>{r.label.toUpperCase()}</AppText>
+                <AppText style={styles.rowLabel}>{r.label}</AppText>
                 <AppText style={[styles.rowValue, r.tone === 'good' ? { color: colors.success } : null]}>{r.value}</AppText>
               </View>
             ))}
@@ -379,7 +379,7 @@ function LegacySeasonWrapped({ deck, visible, onClose, lastFooter }: { deck: Wra
         </View>
         <ScrollView contentContainerStyle={styles.body}>
           <View style={{ gap: 4 }}>
-            <AppText style={styles.eyebrow}>{(card.id === 'intro' ? deck.season_label : card.eyebrow).toUpperCase()}</AppText>
+            <AppText style={styles.eyebrow}>{card.id === 'intro' ? deck.season_label : card.eyebrow}</AppText>
             <AppText style={styles.title}>{card.title}</AppText>
             {card.sub ? <AppText style={styles.sub}>{card.sub}</AppText> : null}
           </View>
@@ -452,7 +452,7 @@ function createStyles(colors: ThemeColors) {
     footer: { padding: spacing.lg, paddingBottom: 34 },
     panel: { backgroundColor: colors.sheetBacking, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, padding: spacing.lg, gap: spacing.md },
     locked: { alignItems: 'center', borderColor: colors.premium },
-    lockDisc: { width: 56, height: 56, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.accent, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentMuted },
+    lockDisc: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', },
     proTag: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.premium },
     bar: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated, alignSelf: 'stretch' },
     center: { alignItems: 'center', gap: spacing.sm },
@@ -470,9 +470,9 @@ function createStyles(colors: ThemeColors) {
     rowValue: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary, flexShrink: 1, textAlign: 'right' },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
     dot: { width: 12, height: 12, borderRadius: radii.pill, borderWidth: 2, borderColor: colors.accent },
-    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', backgroundColor: colors.backgroundElevated, borderRadius: radii.pill, paddingVertical: 4, overflow: 'hidden' },
+    netPill: { textAlign: 'center', fontSize: FS.caption, fontWeight: '700', paddingVertical: 4, overflow: 'hidden' },
     track: { height: 8, borderRadius: radii.pill, backgroundColor: colors.backgroundElevated },
-    gradeDisc: { width: 68, height: 68, borderRadius: radii.pill, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+    gradeDisc: { width: 68, height: 68, alignItems: 'center', justifyContent: 'center' },
     gradeLetter: { fontSize: FS.display, fontWeight: '800' },
     personaName: { fontSize: FS.headline, fontWeight: '800', color: colors.textPrimary, textAlign: 'center' },
   });

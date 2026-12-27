@@ -77,7 +77,7 @@ export function SimWeekRecapView({
   const myWaivers = (recap.waivers ?? []).filter((w) => w.team_id === youId);
   return (
     <View style={common.stack} testID="week-recap">
-      <AccentCard accent={toneColor} glow={game?.result === 'win'}>
+      <AccentCard accent={toneColor}>
         <AppText style={styles.kicker}>
           {title}
           {total > 1 ? ` · ${index + 1} of ${total}` : ''}
@@ -175,7 +175,7 @@ export function SimWeekRecapView({
       {(recap.injuries ?? []).length > 0 ? (
         <View style={common.stack}>
           <SectionHeading title="Injuries" icon={REVIEW_ICON.injury} />
-          <GlassCard padding="none">
+          <GlassCard open padding="none">
             {recap.injuries!.map((inj, i) => {
               const v = simRecapInjuryRowView(inj);
               const player = { ...inj.player, status: 'out' as const, out_weeks: inj.weeks, injury: inj.injury };
@@ -200,7 +200,7 @@ export function SimWeekRecapView({
       {myWaivers.length > 0 ? (
         <View style={common.stack}>
           <SectionHeading title="Your waiver claims" icon={REVIEW_ICON.waiver} />
-          <GlassCard padding="none">
+          <GlassCard open padding="none">
             {myWaivers.map((w, i) => {
               const v = simRecapWaiverRowView(w);
               return (
@@ -319,7 +319,7 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   return (
     <View style={common.stack} testID="final-result">
       {dynasty ? <SimDynastyResult summary={result.dynasty} onNewGame={onNewGame} onHub={onHub} /> : (
-      <AccentCard accent={toneColor} glow>
+      <AccentCard accent={toneColor}>
         <AppText style={styles.kicker}>Season in review</AppText>
         <SimPopIn style={common.row}>
           <AppText style={[styles.grade, { color: toneColor }]} accessibilityLabel={`Grade ${view.letter}`}>

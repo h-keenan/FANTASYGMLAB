@@ -16,7 +16,7 @@ export function PlayoffSosTables({ sos }: { sos: PlayoffSos }) {
       return (
         <section key={pos} className="flex flex-col gap-2" aria-label={`${names.upper} playoff schedules`}>
           <h2 style={{ font: "var(--type-section-title)" }}>{names.upper} playoff schedules</h2>
-          <div className="glass-surface overflow-hidden">
+          <div className="open-list overflow-hidden">
             <table className="w-full text-sm border-collapse">
               <caption className="sr-only">{`${names.upper} fantasy playoff strength of schedule, easiest first`}</caption>
               <thead>

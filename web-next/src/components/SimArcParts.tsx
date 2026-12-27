@@ -84,7 +84,7 @@ export function SimRaceLegend({ arc, model }: { arc: SimArc; model: SimRaceModel
     <ul className="flex flex-wrap gap-2" aria-label="Chart legend">
       {chips.map((c) => (
         <li key={c.key}>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold" style={{ borderRadius: "var(--radius-pill)", border: `1px solid color-mix(in srgb, ${ROLE_COLOR[c.role]} 45%, transparent)`, color: ROLE_COLOR[c.role] }}>
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-extrabold" style={{ color: ROLE_COLOR[c.role] }}>
             <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 8, background: ROLE_COLOR[c.role] }} />
             {c.label}
           </span>
@@ -177,7 +177,7 @@ export function SimFormRow({ arc }: { arc: SimArc }) {
       <ul className="flex gap-1.5" aria-label="Your last results">
         {form.letters.map((l) => (
           <li key={l.week} title={l.title} aria-label={l.title}>
-            <span className="inline-flex h-7 w-7 items-center justify-center text-xs font-extrabold" style={{ borderRadius: "var(--radius-pill)", color: simToneColor(l.tone), border: `2px solid color-mix(in srgb, ${simToneColor(l.tone)} 60%, transparent)` }}>{l.letter}</span>
+            <span className="inline-flex h-7 w-7 items-center justify-center text-xs font-extrabold" style={{ color: simToneColor(l.tone) }}>{l.letter}</span>
           </li>
         ))}
       </ul>
@@ -231,7 +231,7 @@ export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string 
       </div>
       <ul className="flex flex-wrap gap-2">
         {rival.chips.map((c) => (
-          <li key={c}><span className="inline-flex px-2.5 py-1 text-xs font-bold" style={{ borderRadius: "var(--radius-pill)", border: "1px solid var(--color-border)", color: "var(--color-text-secondary)" }}>{c}</span></li>
+          <li key={c}><span className="inline-flex px-2.5 py-1 text-xs font-bold" style={{ color: "var(--color-text-secondary)" }}>{c}</span></li>
         ))}
       </ul>
       <p className="text-caption" style={{ color: "var(--color-text-muted)" }}>{rival.since}</p>
@@ -241,7 +241,7 @@ export function SimRivalryCard({ arc, youName }: { arc: SimArc; youName: string 
 
 /** Everything the full arc screen shows, in one scroll: the race, the picture, your path, form, awards history and rivalry. */
 export function SimSeasonArcBody({ arc, youName, youId, onOpenPlayer }: { arc: SimArc; youName: string; youId?: string | null; onOpenPlayer?: (p: SimGamePlayer) => void }) {
-  const section = "glass-surface flex flex-col gap-3 p-4";
+  const section = "open-section flex flex-col gap-3";
   return (
     <div className="flex flex-col gap-3" data-testid="sim-arc-screen">
       <section className={section} aria-label="The race">
