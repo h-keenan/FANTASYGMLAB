@@ -3493,6 +3493,8 @@ export interface DevicePreferencesResponse {
   experience_level?: ExperienceLevelValue | null;
   experience_goal?: ExperienceGoalValue | null;
   last_league: { league_id: string; league_name: string } | null;
+  /** The saved Desk layout; null until the account saves one. Absent on an older server (the layout then lives on the device). */
+  desk_layout?: import('./deskSections').DeskLayout | null;
 }
 
 export type DashboardItemCategory = 'top_priority' | 'watch' | 'waiver_opportunity' | 'league_movement';
@@ -5307,6 +5309,9 @@ export const api = {
   getDevicePreferences: () => authorizedFetch<DevicePreferencesResponse>('/v1/preferences'),
   /** Set by the onboarding carousel's last step, same call as web-next's
    * OnboardingCarousel (`api.setExperienceLevel`). */
+  /** Save (or reset) the Desk layout. The newest write wins; other settings are untouched. */
+  saveDeskLayout: (layout: import('./deskSections').DeskLayout | { reset: true }) =>
+    authorizedPost<DevicePreferencesResponse>('/v1/preferences', { desk_layout: layout }),
   setExperienceLevel: (level: ExperienceLevelValue) =>
     authorizedPost<DevicePreferencesResponse>('/v1/preferences', { experience_level: level }),
   updateDevicePreferences: (body: {

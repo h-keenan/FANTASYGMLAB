@@ -161,7 +161,7 @@ export default function FirstLeagueGuideScreen({ navigation }: Props) {
   const connect = () => {
     trackEvent(GUIDE_EVENTS.connectClicked);
     completeOnboarding();
-    navigation.reset({ index: 0, routes: [{ name: 'Home' }] });
+    navigation.reset({ index: 0, routes: [{ name: 'Desk' }] });
   };
 
   const practice = () => {

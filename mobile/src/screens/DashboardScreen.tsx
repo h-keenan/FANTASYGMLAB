@@ -378,7 +378,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (!staleLaunchLeague) return;
     void clearLastLeague();
-    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Home' }] }));
+    navigation.dispatch(CommonActions.reset({ index: 0, routes: [{ name: 'Desk' }] }));
   }, [staleLaunchLeague, navigation]);
 
   useEffect(() => {
@@ -386,7 +386,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
       headerLeft: navigation.canGoBack()
         ? undefined
         : () => (
-            <PressableScale hitSlop={8} onPress={() => navigation.navigate('Home')} accessibilityRole="button" accessibilityLabel="All leagues">
+            <PressableScale hitSlop={8} onPress={() => navigation.navigate('Desk')} accessibilityRole="button" accessibilityLabel="The Desk">
               <Ionicons name="home-outline" size={20} color={colors.textPrimary} />
             </PressableScale>
           ),

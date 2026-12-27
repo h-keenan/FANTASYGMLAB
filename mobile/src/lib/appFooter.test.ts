@@ -8,10 +8,10 @@ import { BAR_PILL_HEIGHT, barPillBottomOffset } from './bottomBarMetrics.ts';
 const L = { leagueId: '123', leagueName: 'The League' };
 const ESPN = { leagueId: 'espn:1:2026', leagueName: 'Imported' };
 
-test('tabs: league row and global row, every tab has an icon and a label', () => {
-  assert.deepEqual(footerTabs(true).map((t) => t.label), ['Today', 'Team', 'Trades', 'League']);
-  assert.deepEqual(footerTabs(false).map((t) => t.label), ['Home', 'Fantasy Sim', 'News']);
-  for (const t of [...footerTabs(true), ...footerTabs(false)]) assert.ok(t.glyph && t.label);
+test('one bar on every screen: five tabs, or four for the Beginner Desk', () => {
+  assert.deepEqual(footerTabs().map((t) => t.label), ['Desk', 'Team', 'Trades', 'Players', 'More']);
+  assert.deepEqual(footerTabs(true).map((t) => t.label), ['Desk', 'My team', 'Learn', 'More']);
+  for (const t of [...footerTabs(false), ...footerTabs(true)]) assert.ok(t.glyph && t.label);
 });
 
 test('league comes from route params only when both are present', () => {
@@ -21,25 +21,41 @@ test('league comes from route params only when both are present', () => {
 });
 
 test('lit tab by route', () => {
-  assert.equal(footerActiveTab('Dashboard', true), 'today');
-  for (const r of ['MyTeam', 'Players', 'Waivers', 'Matchup', 'PlayerDetail']) assert.equal(footerActiveTab(r, true), 'team');
-  for (const r of ['Trades', 'TradeHistory', 'TradeOffer']) assert.equal(footerActiveTab(r, true), 'trades');
-  for (const r of ['Teams', 'Games', 'Commissioner']) assert.equal(footerActiveTab(r, true), 'league');
-  assert.equal(footerActiveTab('Home', false), 'home');
-  assert.equal(footerActiveTab('News', false), 'news');
-  assert.equal(footerActiveTab('More', false), null);
-  assert.equal(footerActiveTab(undefined, false), null);
+  for (const r of ['Desk', 'DeskEdit', 'Home', 'Dashboard']) assert.equal(footerActiveTab(r), 'desk', r);
+  for (const r of ['MyTeam', 'Waivers', 'Matchup', 'GmPlan', 'FantasySim']) assert.equal(footerActiveTab(r), 'team', r);
+  for (const r of ['Players', 'PlayerDetail', 'PlayerCompare']) assert.equal(footerActiveTab(r), 'players', r);
+  for (const r of ['Trades', 'TradeHistory', 'TradeOffer']) assert.equal(footerActiveTab(r), 'trades', r);
+  for (const r of ['More', 'News', 'Teams', 'Community', 'Games']) assert.equal(footerActiveTab(r), 'more', r);
+  assert.equal(footerActiveTab('Learn', true), 'learn');
+  assert.equal(footerActiveTab(undefined), null);
+});
+
+test('beginner: Trades and Players pages light More because those tabs are not there', () => {
+  assert.equal(footerActiveTab('Trades', true), 'more');
+  assert.equal(footerActiveTab('Players', true), 'more');
+  assert.equal(footerActiveTab('MyTeam', true), 'team');
 });
 
 test('tab targets: every tab goes somewhere, ESPN leagues only to supported screens', () => {
-  for (const t of footerTabs(true)) assert.ok(footerTabTarget(t.key, L), t.key);
-  for (const t of footerTabs(false)) assert.ok(footerTabTarget(t.key, null), t.key);
-  assert.equal(footerTabTarget('team', null), null);
+  for (const t of footerTabs(false)) assert.ok(footerTabTarget(t.key, L), t.key);
+  for (const t of footerTabs(true)) assert.ok(footerTabTarget(t.key, null), t.key);
+  assert.equal(footerTabTarget('desk', null)?.name, 'Desk');
+  assert.equal(footerTabTarget('learn', null)?.name, 'Learn');
+  assert.equal(footerTabTarget('more', L)?.params?.leagueId, '123');
   assert.equal(footerTabTarget('trades', L)?.name, 'Trades');
+  assert.equal(footerTabTarget('players', L)?.name, 'Players');
   const espnTrades = footerTabTarget('trades', ESPN);
   assert.equal(espnTrades?.name, 'Trades');
   assert.equal(espnTrades?.params?.initialTab, 'make');
-  assert.equal(footerTabTarget('sim', null)?.name, 'GmGame');
+  assert.equal(footerTabTarget('nope', L), null);
+});
+
+test('no league: Team, Trades and Players open the connect state', () => {
+  for (const key of ['team', 'trades', 'players']) {
+    const t = footerTabTarget(key, null);
+    assert.equal(t?.name, 'Home', key);
+    assert.equal(t?.params?.openAddLeague, true, key);
+  }
 });
 
 test('family tabs open the same screens the in-page strip opens', () => {

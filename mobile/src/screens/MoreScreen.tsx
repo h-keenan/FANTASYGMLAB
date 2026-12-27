@@ -51,6 +51,9 @@ import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { useDensity, type UiDensity } from '../context/DensityContext';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { EXPERIENCE_LEVEL_OPTIONS, type ExperienceLevel } from '../lib/experienceCopy';
+import { isBeginnerMode } from '../lib/desk';
+import { requestOrbMenu, requestOrbSearch } from '../lib/orbEvents';
+import SegmentedControl from '../components/SegmentedControl';
 import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import ReferralCard from '../components/ReferralCard';
@@ -550,6 +553,12 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
+        {/* The assistant and the page menu lived on the GM orb in the bar; the orb is out of the bar, so they are rows here (and on The Desk). */}
+        <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
+          <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
+          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu" description="Every page, in one list" onPress={requestOrbMenu} showDivider={false} />
+        </Surface>
+
         <SectionHeading title="Account" topGap={isGuest ? 0 : 16} />
         <Surface padding="none" style={styles.groupCard}>
           {isGuest ? (
@@ -669,6 +678,32 @@ export default function MoreScreen({ navigation, route }: Props) {
                   }}
                 />
               ))}
+            </View>
+          ) : null}
+          <SettingsRow
+            icon="albums-outline"
+            iconColor={colors.accent}
+            label="Desk"
+            description="Beginner is simpler words and fewer things. Advanced shows every league and lets you edit your Desk."
+            value={isBeginnerMode(experienceLevel) ? 'Beginner' : 'Advanced'}
+            chevronOpen={openRow === 'desk'}
+            onPress={() => toggleRow('desk')}
+            showDivider={openRow !== 'desk'}
+          />
+          {openRow === 'desk' ? (
+            <View style={styles.expanded} testID="desk-mode-setting">
+              <SegmentedControl
+                options={[
+                  { key: 'beginner', label: 'Beginner' },
+                  { key: 'advanced', label: 'Advanced' },
+                ]}
+                active={isBeginnerMode(experienceLevel) ? 'beginner' : 'advanced'}
+                onChange={(next) => {
+                  if ((next === 'beginner') === isBeginnerMode(experienceLevel)) return;
+                  // Applies at once (the bar and The Desk change with it); the provider restores the old mode if the save fails.
+                  setExperienceLevel(next).catch(() => {});
+                }}
+              />
             </View>
           ) : null}
           <SettingsRow

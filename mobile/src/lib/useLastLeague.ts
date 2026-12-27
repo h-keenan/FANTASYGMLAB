@@ -1,22 +1,31 @@
 import { useEffect, useState } from 'react';
+import { DeviceEventEmitter } from 'react-native';
 
-import { getLastLeague, type LastLeague } from './lastLeague';
+import { getLastLeague } from './lastLeague';
+
+/** Fired after the league switch on The Desk changes the current league, so the bottom bar re-reads it without a route change. */
+export const LAST_LEAGUE_CHANGED_EVENT = 'fd:last-league-changed';
 
 /**
- * The league the person last opened, for league-less screens (News, Trade
- * History, Community) that want a "next step" into a league page. `null`
- * until read and when there is none, so the link is simply not shown.
+ * The league the person last opened. League-less screens use it for a "next step" into a league page, and the bottom bar uses it
+ * as the league Team, Trades and Players act on from The Desk, More and Learn. Re-read when the route changes (pass the route
+ * name) or the Desk's league switch fires. Null until read and when there is none (those tabs then open the connect state).
  */
-export function useLastLeague(): LastLeague | null {
-  const [league, setLeague] = useState<LastLeague | null>(null);
+export function useLastLeague(routeName?: string): { leagueId: string; leagueName: string } | null {
+  const [last, setLast] = useState<{ leagueId: string; leagueName: string } | null>(null);
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener(LAST_LEAGUE_CHANGED_EVENT, () => setTick((n) => n + 1));
+    return () => sub.remove();
+  }, []);
   useEffect(() => {
     let cancelled = false;
-    void getLastLeague().then((last) => {
-      if (!cancelled) setLeague(last);
+    getLastLeague().then((value) => {
+      if (!cancelled) setLast(value);
     });
     return () => {
       cancelled = true;
     };
-  }, []);
-  return league;
+  }, [routeName, tick]);
+  return last;
 }

@@ -36,82 +36,92 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
   return typeof p.leagueId === 'string' && p.leagueId && typeof p.leagueName === 'string' && p.leagueName ? { leagueId: p.leagueId, leagueName: p.leagueName } : null;
 }
 
-/** Inside a league: Today / Team / Trades / League. Outside: Home / Fantasy Sim / News. (The orb is the More slot, not a tab.) */
-export function footerTabs(inLeague: boolean): BottomTab[] {
-  if (inLeague) {
+/**
+ * THE bottom bar, the same on every screen (founder, 2026-12-27; twin of web's shellTabs): Desk, Team, Trades, Players, More.
+ * The Beginner Desk has Desk, My team, Learn, More. Team, Trades and Players act on the current league (the one on screen,
+ * else the one opened last); with none they open the connect state. The GM orb is not in the bar: its menu and search are rows
+ * on The Desk and in More.
+ */
+export function footerTabs(beginner = false): BottomTab[] {
+  if (beginner) {
     return [
-      { key: 'today', label: 'Today', glyph: 'home' },
-      { key: 'team', label: 'Team', glyph: 'team' },
-      { key: 'trades', label: 'Trades', glyph: 'trades' },
-      { key: 'league', label: 'League', glyph: 'league' },
+      { key: 'desk', label: 'Desk', glyph: 'home' },
+      { key: 'team', label: 'My team', glyph: 'team' },
+      { key: 'learn', label: 'Learn', glyph: 'news' },
+      { key: 'more', label: 'More', glyph: 'more' },
     ];
   }
   return [
-    { key: 'home', label: 'Home', glyph: 'home' },
-    { key: 'sim', label: 'Fantasy Sim', glyph: 'fantasySim' },
-    { key: 'news', label: 'News', glyph: 'news' },
+    { key: 'desk', label: 'Desk', glyph: 'home' },
+    { key: 'team', label: 'Team', glyph: 'team' },
+    { key: 'trades', label: 'Trades', glyph: 'trades' },
+    { key: 'players', label: 'Players', glyph: 'players' },
+    { key: 'more', label: 'More', glyph: 'more' },
   ];
 }
 
-const LEAGUE_ROUTE_TAB: Record<string, string> = {
-  Dashboard: 'today',
-  LeagueDetail: 'today',
-  GmTargets: 'today',
-  TeamStance: 'today',
+const ROUTE_TAB: Record<string, string> = {
+  Desk: 'desk',
+  DeskEdit: 'desk',
+  Home: 'desk', // Manage leagues belongs to the Desk
+  Dashboard: 'desk', // a league's own Today opens from the Desk
+  LeagueDetail: 'desk',
+  Portfolio: 'desk',
+  Alerts: 'desk',
   MyTeam: 'team',
   Matchup: 'team',
-  Players: 'team',
-  PlayerDetail: 'team',
-  PlayerCompare: 'team',
   Waivers: 'team',
   GmPlan: 'team',
+  GmTargets: 'team',
+  TeamStance: 'team',
   FantasySim: 'team',
   DraftCenter: 'team',
+  LiveDraft: 'team',
   TeamRoster: 'team',
+  Players: 'players',
+  PlayerDetail: 'players',
+  PlayerCompare: 'players',
+  CollegeProspects: 'players',
   Trades: 'trades',
   TradeOffer: 'trades',
   TradeHistory: 'trades',
-  Teams: 'league',
-  Games: 'league',
-  Commissioner: 'league',
+  Learn: 'learn',
 };
-const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', News: 'news' };
 
-/** The lit tab for a route; null when the page is none of the tabs (the orb's More pages: Account, Community, ...). */
-export function footerActiveTab(routeName: string | null | undefined, inLeague: boolean): string | null {
+/** The lit tab for a route. Anything that is not a tab's own section lights More (the Beginner Desk has no Trades or Players tab either). */
+export function footerActiveTab(routeName: string | null | undefined, beginner = false): string | null {
   if (!routeName) return null;
-  return (inLeague ? LEAGUE_ROUTE_TAB : OUTSIDE_ROUTE_TAB)[routeName] ?? null;
+  const tab = ROUTE_TAB[routeName] ?? 'more';
+  if (beginner && (tab === 'trades' || tab === 'players')) return 'more';
+  return tab;
 }
 
 export type FooterTarget = { name: string; params?: Record<string, unknown> };
 
-/** Where a footer tab goes. Imported (ESPN) leagues only open screens they support, as the family strip does. */
+/** Where a footer tab goes. With no league, Team, Trades and Players open the connect state (Home's add-league sheet). Imported (ESPN) leagues only open screens they support. */
 export function footerTabTarget(key: string, league: FooterLeague | null): FooterTarget | null {
   switch (key) {
-    case 'home':
-      return { name: 'Home' };
-    case 'sim':
-      return { name: 'GmGame' };
-    case 'news':
-      return { name: 'News' };
+    case 'desk':
+      return { name: 'Desk' };
+    case 'learn':
+      return { name: 'Learn' };
+    case 'more':
+      return league ? { name: 'More', params: { leagueId: league.leagueId, leagueName: league.leagueName } } : { name: 'More' };
   }
-  if (!league) return null;
+  if (key !== 'team' && key !== 'trades' && key !== 'players') return null;
+  if (!league) return { name: 'Home', params: { openAddLeague: true } };
   const params = { leagueId: league.leagueId, leagueName: league.leagueName };
   const home: FooterTarget = { name: leagueHomeRoute(league.leagueId), params };
   const pick = (name: string): FooterTarget => (isEspnLeagueId(league.leagueId) && !espnRouteSupported(name) ? home : { name, params });
   switch (key) {
-    case 'today':
-      return home;
     case 'team':
       return pick('MyTeam');
     case 'trades': {
       const t = pick('Trades');
       return isEspnLeagueId(league.leagueId) && t.name === 'Trades' ? { name: 'Trades', params: { ...params, initialTab: 'make' } } : t;
     }
-    case 'league':
-      return pick('Teams');
     default:
-      return null;
+      return pick('Players');
   }
 }
 

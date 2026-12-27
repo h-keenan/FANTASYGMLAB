@@ -5,8 +5,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StackActions } from '@react-navigation/routers';
 
 import AppText from './AppText';
-import BottomPill from './BottomPill';
-import GmOrbDisc from './GmOrbDisc';
 import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -14,25 +12,24 @@ import { navigationRef } from '../navigation/navigationRef';
 import { appFooterChrome } from '../lib/appFooterChrome';
 import { footerActiveTab, footerEnabled, footerLeagueOf, footerTabs, footerTabTarget } from '../lib/appFooter';
 import { bottomTabAriaLabel } from '../lib/bottomNav';
+import { isBeginnerMode } from '../lib/desk';
+import { useExperienceLevel } from '../context/ExperienceLevelContext';
+import { useLastLeague } from '../lib/useLastLeague';
 import { BAR_METRICS, BAR_PILL_HEIGHT, barPillBottomOffset } from '../lib/bottomBarMetrics';
 import { setPillBarPresent } from '../lib/bottomPillStore';
 import { footerScrollStore } from '../lib/footerScrollStore';
 import { haptic } from '../lib/haptic';
 import { EASE, MOTION_MS } from '../lib/motion';
-import { requestOrbMenu } from '../lib/orbEvents';
 import { useSimGameOwnsOrb } from '../lib/simGameChrome';
 import { usePresence } from '../lib/usePresence';
-import { usePillState } from '../lib/useBottomPillContext';
 import { useShowProTags } from '../lib/useShowProTags';
 import { FS, radii, spacing, type ThemeColors } from '../theme';
 
 /**
- * The app's smart footer (twin of web's AppShellBar), mounted ONCE at the root next to the GM orb and driven by the current
- * route. It is the existing BottomPill with the GM orb inside it:
- *   State A, global row: the orb (it is More, the where-to-go sheet) then icon tabs, the lit one wearing icon + label in a
- *   cyan capsule. In a league: Today, Team, Trades, League. Outside: Home, Fantasy Sim, News.
- *   State B, page context: the orb stays and the page's own tabs (PageFamilyTabs registers them through
- *   useBottomPillContext) replace the global tabs.
+ * The app's bottom bar (twin of web's AppShellBar), mounted ONCE at the root and driven by the current route. One bar on every
+ * screen: Desk, Team, Trades, Players, More (Beginner: Desk, My team, Learn, More), each an icon with its label, the lit one in
+ * the accent. The GM orb is not in it (its menu and search are rows on The Desk and in More) and pages keep their own segmented
+ * control (lib/appFooter.ts holds the rules).
  * It slides and fades with the motion tokens (a crossfade only under Reduce Motion), hides while scrolling down and
  * returns scrolling up (lib/footerScrollStore.ts, instant under Reduce Motion), and hides while the keyboard is open.
  * Not drawn on the Fantasy Sim (it owns its bar and orb), the first-run flow, modals, or tablets.
@@ -45,7 +42,6 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   const reduced = useReducedMotion();
   const simOwns = useSimGameOwnsOrb();
   const showPro = useShowProTags();
-  const pill = usePillState();
   const scrollHidden = useSyncExternalStore(footerScrollStore.subscribe, footerScrollStore.get, footerScrollStore.get);
 
   const enabled = footerEnabled({ routeName, windowWidth: width, simOwnsChrome: simOwns, hideChrome });
@@ -62,7 +58,8 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
   // The orb stops floating exactly while the footer is enabled for the route (a hidden-by-keyboard footer does not bring it back).
   useEffect(() => {
     appFooterChrome.set(enabled);
-    setPillBarPresent(enabled);
+    // Pages keep their own segmented control (one tab row per page): no page tabs are ever folded into the bar.
+    setPillBarPresent(false);
     return () => {
       appFooterChrome.set(false);
       setPillBarPresent(false);
@@ -88,11 +85,14 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
     return { opacity: 1 - away, transform: [{ translateY: shift * away }] };
   });
 
-  const league = footerLeagueOf(routeParams);
-  const tabs = footerTabs(Boolean(league));
-  const lit = footerActiveTab(routeName, Boolean(league));
+  const { level } = useExperienceLevel();
+  const beginner = isBeginnerMode(level);
+  const lastLeague = useLastLeague(routeName);
+  const league = footerLeagueOf(routeParams) ?? lastLeague;
+  const tabs = footerTabs(beginner);
+  const lit = footerActiveTab(routeName, beginner);
   const go = (key: string) => {
-    if (key === lit) return;
+    if (key === lit && key !== 'more') return;
     const target = footerTabTarget(key, league);
     if (!target || !navigationRef.isReady()) return;
     haptic('select');
@@ -107,12 +107,7 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
       pointerEvents={scrollHidden || !visible ? 'none' : 'box-none'}
       testID="app-footer"
     >
-      <BottomPill
-        segment={pill.ctx}
-        showPro={showPro}
-        style={[styles.bar, { paddingBottom: BAR_METRICS.pillPadding + bottomOffset }]}
-        orb={<GmOrbDisc size={BAR_METRICS.buttonMinHeight} onPress={requestOrbMenu} accessibilityLabel="Open GM menu" accessibilityHint="Double tap to open the menu." />}
-      >
+      <View style={[styles.bar, { paddingBottom: BAR_METRICS.pillPadding + bottomOffset }]}>
         <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Sections">
           {tabs.map((tab) => {
             const on = tab.key === lit;
@@ -123,19 +118,18 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
                 accessibilityLabel={bottomTabAriaLabel(tab)}
                 accessibilityState={{ selected: on }}
                 onPress={() => go(tab.key)}
-                style={[styles.tab, on && styles.tabOn]}
+                style={styles.tab}
+                testID={`footer-tab-${tab.key}`}
               >
-                <TabIcon name={tab.glyph} color={on ? colors.accentOnTint : colors.textTertiary} size={20} />
-                {on ? (
-                  <AppText style={styles.tabText} numberOfLines={1} maxFontSizeMultiplier={1.25}>
-                    {tab.label}
-                  </AppText>
-                ) : null}
+                <TabIcon name={tab.glyph} color={on ? colors.accent : colors.textSecondary} size={20} />
+                <AppText style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1} maxFontSizeMultiplier={1.25}>
+                  {tab.label}
+                </AppText>
               </PressableScale>
             );
           })}
         </View>
-      </BottomPill>
+      </View>
     </Animated.View>
   );
 }
@@ -143,11 +137,11 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     dock: { position: 'absolute', zIndex: 6 },
-    // Edge to edge like Apple's tab bar: a flat bar with a top hairline; the safe-area gap lives inside it so the orb and content clearance are unchanged.
-    bar: { borderRadius: 0, borderWidth: 0, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: BAR_METRICS.sideInset },
-    row: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 2 },
-    tab: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.sm },
-    tabOn: { flex: 2 },
-    tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },
+    // Edge to edge like Apple's tab bar: a flat bar with a top hairline; the safe-area gap lives inside it so content clearance is unchanged.
+    bar: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, backgroundColor: colors.surface, paddingTop: BAR_METRICS.pillPadding + BAR_METRICS.pillBorder, paddingHorizontal: BAR_METRICS.sideInset },
+    row: { flexDirection: 'row', alignItems: 'center' },
+    tab: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, alignItems: 'center', justifyContent: 'center', gap: 2, borderRadius: radii.sm },
+    tabText: { fontSize: FS.caption, fontWeight: '600', color: colors.textSecondary },
+    tabTextOn: { color: colors.accent },
   });
 }

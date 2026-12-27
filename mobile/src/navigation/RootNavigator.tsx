@@ -36,7 +36,6 @@ import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { trackScreen } from '../lib/analytics';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
 import { createLazyLoader, preloadInSequence, type LazyLoader } from '../lib/lazyModule';
-import { getLastLeague } from '../lib/lastLeague';
 import { decideLaunchRoute, type LaunchRoute } from '../lib/launchRoute';
 import { lapsedTrialExpiration } from '../lib/revenuecat';
 import { getShownTrialLapseExpiration } from '../lib/trialLapsedSeen';
@@ -63,6 +62,9 @@ function lazyScreen(load: () => { default: React.ComponentType<any> }): React.Co
 }
 
 /* eslint-disable @typescript-eslint/no-require-imports */
+const DeskScreen = lazyScreen(() => require('../screens/DeskScreen'));
+const DeskEditScreen = lazyScreen(() => require('../screens/DeskEditScreen'));
+const LearnScreen = lazyScreen(() => require('../screens/LearnScreen'));
 const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
 const TeamRosterScreen = lazyScreen(() => require('../screens/TeamRosterScreen'));
 const PaywallScreen = lazyScreen(() => require('../screens/PaywallScreen'));
@@ -109,6 +111,11 @@ export type RootStackParamList = {
    * league switcher's "Add a league" row). */
   /** `focus: 'standing'` scrolls to the cross-league standing section (the retired Portfolio page). */
   Home: { openAddLeague?: boolean; focus?: 'standing' } | undefined;
+  /** THE DESK: Home for everything; the signed-in app opens here. */
+  Desk: undefined;
+  DeskEdit: undefined;
+  /** Beginner Desk's reading tab. `term` puts that glossary word first. */
+  Learn: { term?: string } | undefined;
   Onboarding: { replay?: boolean } | undefined;
   LeagueDetail: { leagueId: string; leagueName: string };
   TeamRoster: { ownerName: string; playerIds: string[]; leagueId: string; leagueName: string; rosterId: string };
@@ -272,7 +279,7 @@ const AuthStack = createNativeStackNavigator();
 // The destinations most sessions open first, warmed one per turn once the
 // first screen has settled so tapping them does not pay their module
 // evaluation. Everything else loads on first open.
-const TOP_SCREEN_LOADERS = [DashboardScreen, TradesScreen, PlayersScreen, GmPlanScreen, WaiversScreen].map(
+const TOP_SCREEN_LOADERS = [DeskScreen, DashboardScreen, TradesScreen, PlayersScreen, GmPlanScreen, WaiversScreen].map(
   (screen) => screen.loader,
 );
 const PRELOAD_GAP_MS = 150;
@@ -395,23 +402,19 @@ export default function RootNavigator() {
     if (onboardingComplete === null) return;
     let cancelled = false;
     (async () => {
-      let last: unknown = null;
       let trialLapseUnseen = false;
       if (onboardingComplete === true) {
         try {
-          last = await getLastLeague();
-          if (last) {
-            // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
-            // which runs the trial-lapse redirect itself, rather than risk skipping it.
-            const lapse = await Promise.race([
-              lapsedTrialExpiration(),
-              new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
-            ]);
-            trialLapseUnseen =
-              lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
-          }
+          // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
+          // which runs the trial-lapse redirect itself, rather than risk skipping it.
+          const lapse = await Promise.race([
+            lapsedTrialExpiration(),
+            new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
+          ]);
+          trialLapseUnseen =
+            lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
         } catch {
-          last = null;
+          trialLapseUnseen = false;
         }
       }
       if (cancelled) return;
@@ -419,7 +422,6 @@ export default function RootNavigator() {
         decideLaunchRoute({
           signedIn: true,
           onboardingComplete,
-          lastLeague: last,
           trialLapseUnseen,
           pendingPushTap: pushTapQueue.isHoldingScreen(),
           showcaseMode: isShowcaseModeEnabled(),
@@ -472,7 +474,7 @@ export default function RootNavigator() {
           // skipping the tutorial lands on Home without any manual
           // navigation.reset call from OnboardingScreen itself.
           key={showOnboardingFirst ? 'onboarding-first' : 'app'}
-          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? 'Dashboard' : 'Home'}
+          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Desk' ? 'Desk' : 'Home'}
           screenOptions={{
             // Default iOS behavior shows the previous screen's title next to
             // the back chevron — on a league-scoped stack that repeats the
@@ -509,6 +511,11 @@ export default function RootNavigator() {
             component={OnboardingScreen}
             options={{ headerShown: false, gestureEnabled: false }}
           />
+          {/* THE DESK: the home of everything. Its title is its own large title, so the navigator header is hidden. */}
+          <AppStack.Screen name="Desk" component={DeskScreen} options={{ headerShown: false }} />
+          <AppStack.Screen name="DeskEdit" component={DeskEditScreen} options={{ headerShown: false }} />
+          <AppStack.Screen name="Learn" component={LearnScreen} options={{ headerShown: false }} />
+          {/* Home is Manage leagues now (add, archive, restore, your standing and Exposure): one step from the Desk. */}
           <AppStack.Screen
             name="Home"
             component={HomeScreen}
@@ -548,11 +555,7 @@ export default function RootNavigator() {
           <AppStack.Screen name="PlayerCompare" component={PlayerCompareScreen} />
           <AppStack.Screen name="Waivers" component={EspnWaiversScreen} />
           <AppStack.Screen name="Recap" component={RecapRedirect} />
-          <AppStack.Screen
-            name="Dashboard"
-            component={EspnDashboardScreen}
-            initialParams={launchRoute?.name === 'Dashboard' ? launchRoute.params : undefined}
-          />
+          <AppStack.Screen name="Dashboard" component={EspnDashboardScreen} />
           <AppStack.Screen name="Trades" component={TradesScreen} />
           <AppStack.Screen name="TradeOffer" component={TradeOfferScreen} />
           <AppStack.Screen name="Teams" component={TeamsScreen} />
