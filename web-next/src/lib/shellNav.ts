@@ -1,8 +1,7 @@
 import type { BottomTab } from "@/lib/bottomNav";
 import { pathOwnsBottomStack, pathOwnsPhoneChrome } from "@/lib/bottomNav";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
-import { HOME_PATH } from "@/lib/retiredRoutes";
-import { TERMS } from "@/lib/terms";
+import { DESK_PATH, LEARN_PATH } from "@/lib/retiredRoutes";
 
 /**
  * Pure logic for the site-wide phone shell (Phase B of docs/mobile-ux-plan-2026-11.md):
@@ -51,33 +50,51 @@ export function shellLeagueContext(pathLeagueId: string | null | undefined, sear
   return { leagueId, leagueName: search.get("name") || (leagueId ? unnamed : "") };
 }
 
-/** League context: Today / Team / Trades / League / More. Outside a league: Your leagues (switching + your standing across every league) / Fantasy Sim / News / More. */
-export function shellTabs(ctx: ShellContext): BottomTab[] {
-  if (ctx.leagueId) {
-    const id = encodeURIComponent(ctx.leagueId);
-    const q = `?name=${encodeURIComponent(ctx.leagueName || ctx.leagueId)}`;
+export type ShellCurrentLeague = { id: string; name: string } | null;
+export type ShellTabOptions = {
+  /** The league Team / Trades / Players act on: the one in the path, else the last one opened. Null with no league. */
+  current?: ShellCurrentLeague;
+  /** The Beginner Desk: Desk, My team, Learn, More. Everything else stays reachable through More. */
+  beginner?: boolean;
+};
+
+/** The league's own page of a section, or the bare section route (which resolves the league, or shows the connect state). */
+export function sectionHref(segment: "my-team" | "trade-hub" | "players", current: ShellCurrentLeague | undefined): string {
+  if (!current) return `/${segment}`;
+  return `/${segment}/${encodeURIComponent(current.id)}?name=${encodeURIComponent(current.name || current.id)}`;
+}
+
+/**
+ * THE bottom bar, the same on every screen (founder, 2026-12-27): Desk, Team, Trades, Players, More. Team, Trades and
+ * Players act on the current league; with none they open the connect state. The Beginner Desk has Desk, My team, Learn, More.
+ */
+export function shellTabs(ctx: ShellContext, opts: ShellTabOptions = {}): BottomTab[] {
+  const current: ShellCurrentLeague = ctx.leagueId ? { id: ctx.leagueId, name: ctx.leagueName } : (opts.current ?? null);
+  if (opts.beginner) {
     return [
-      { key: "today", label: "Today", glyph: "home", href: `/dashboard/${id}${q}` },
-      { key: "team", label: "Team", glyph: "team", href: `/my-team/${id}${q}` },
-      { key: "trades", label: "Trades", glyph: "trades", href: `/trade-hub/${id}${q}` },
-      { key: "league", label: "League", glyph: "league", href: `/league-rankings/${id}${q}` },
+      { key: "desk", label: "Desk", glyph: "home", href: DESK_PATH },
+      { key: "team", label: "My team", glyph: "team", href: sectionHref("my-team", current) },
+      { key: "learn", label: "Learn", glyph: "news", href: LEARN_PATH },
       { key: "more", label: "More", glyph: "more" },
     ];
   }
   return [
-    { key: "home", label: TERMS.yourLeagues, glyph: "home", href: HOME_PATH },
-    { key: "sim", label: "Fantasy Sim", glyph: "fantasySim", href: "/gm-game" },
-    { key: "news", label: "News", glyph: "news", href: "/news" },
+    { key: "desk", label: "Desk", glyph: "home", href: DESK_PATH },
+    { key: "team", label: "Team", glyph: "team", href: sectionHref("my-team", current) },
+    { key: "trades", label: "Trades", glyph: "trades", href: sectionHref("trade-hub", current) },
+    { key: "players", label: "Players", glyph: "players", href: sectionHref("players", current) },
     { key: "more", label: "More", glyph: "more" },
   ];
 }
 
-const LEAGUE_SEGMENT_TAB: Record<string, string> = {
-  dashboard: "today",
-  alerts: "today", // retired route: redirects to the Alerts section of Today
+const SEGMENT_TAB: Record<string, string> = {
+  desk: "desk",
+  leagues: "desk", // Manage leagues and Exposure belong to the Desk
+  portfolio: "desk", // retired route: redirects to /leagues#standing
+  dashboard: "desk", // a league's own Today opens from the Desk
+  alerts: "desk",
   "my-team": "team",
   matchup: "team",
-  players: "team",
   waivers: "team",
   "gm-plan": "team",
   "fantasy-sim": "team",
@@ -85,33 +102,24 @@ const LEAGUE_SEGMENT_TAB: Record<string, string> = {
   "team-situation": "team",
   "draft-center": "team",
   "live-draft": "team",
-  "player-compare": "team",
-  "college-scouting": "team",
+  players: "players",
+  "player-compare": "players",
+  "college-scouting": "players",
   "trade-hub": "trades",
   "trade-finder": "trades",
   "trade-analyzer": "trades",
   "trade-offer": "trades",
   "trade-history": "trades",
-  "league-rankings": "league",
-  "league-recaps": "more", // retired route: redirects to News > My League
-  news: "more", // News (NFL / My League) keeps the league context through `?league=`
-  games: "league",
-  commissioner: "league",
-};
-
-const OUTSIDE_SEGMENT_TAB: Record<string, string> = {
-  leagues: "home", // Home: the league list with your standing across every league
-  portfolio: "home", // retired route: redirects to the Standing section of Home
-  "gm-game": "sim",
-  news: "news",
+  learn: "learn",
 };
 
 /** The lit tab for a path. Anything that is not a tab's own section lights More. */
-export function shellActiveTab(pathname: string | null | undefined, inLeague: boolean): string {
+export function shellActiveTab(pathname: string | null | undefined, _inLeague?: boolean, beginner = false): string {
   const segment = (pathname || "").split("/").filter(Boolean)[0] ?? "";
-  if (inLeague) return LEAGUE_SEGMENT_TAB[segment] ?? "more";
-  if (segment === "") return "home";
-  return OUTSIDE_SEGMENT_TAB[segment] ?? "more";
+  if (segment === "") return "desk";
+  const tab = SEGMENT_TAB[segment] ?? "more";
+  if (beginner && (tab === "trades" || tab === "players")) return "more"; // those pages are in More for the Beginner Desk
+  return tab;
 }
 
 /** Paths where the shell bar can render: signed in, not the onboarding "/" flow... except outside a league "/" is Home. */
@@ -123,7 +131,7 @@ export function shellBarVisible(opts: { enabled: boolean; signedIn: boolean; pat
   return true;
 }
 
-const TAB_ROOT_SEGMENTS = new Set(["dashboard", "my-team", "trade-hub", "league-rankings", "news", "leagues"]);
+const TAB_ROOT_SEGMENTS = new Set(["desk", "learn", "dashboard", "my-team", "trade-hub", "players", "league-rankings", "news", "leagues"]);
 const PARENT_SEGMENT: Record<string, string> = {
   "trade-finder": "trade-hub",
   "trade-analyzer": "trade-hub",
@@ -146,7 +154,7 @@ export function shellParent(pathname: string | null | undefined, ctx: ShellConte
     return { label: PAGE_TITLE_BY_SEGMENT[parentSeg] ?? "Back", href: `/${parentSeg}/${id}${q}` };
   }
   if (ctx.leagueId) return { label: PAGE_TITLE_BY_SEGMENT.dashboard ?? "Today", href: `/dashboard/${id}${q}` };
-  return { label: TERMS.yourLeagues, href: "/" };
+  return { label: "The Desk", href: DESK_PATH };
 }
 
 /** DOM id of the page-aware action strip slot that sits above the tab bar. */

@@ -10,7 +10,9 @@ import { isSelectionAction, moreBadgeSummary, moreBadgeTotal } from "@/lib/botto
 import { useShellBadges } from "@/lib/shellBadgeStore";
 import { useFooterHideOnScroll } from "@/lib/useFooterHideOnScroll";
 import { getPillState, getServerPillState, setPillBarPresent, subscribePill } from "@/lib/bottomPillStore";
-import { routeFamilyPillContext } from "@/lib/pageFamilyPill";
+import { useCurrentLeague } from "@/lib/useCurrentLeague";
+import { useExperienceLevel } from "@/context/ExperienceLevelContext";
+import { isBeginnerMode } from "@/lib/desk";
 import { shellActiveTab, shellLeagueContext, shellTabs, SHELL_ACTION_SLOT_ID } from "@/lib/shellNav";
 import { useSearchParams } from "@/lib/useSearchParams";
 import { useShellNav } from "@/lib/useShellNav";
@@ -34,14 +36,19 @@ export function AppShellBar() {
   return <ShellBarInner />;
 }
 
+const isSimPath = (pathname: string | null) => pathname === "/gm-game" || Boolean(pathname?.startsWith("/gm-game/"));
+
 function ShellBarInner() {
   const pathname = usePathname();
   const params = useParams<{ leagueId?: string }>();
   const searchParams = useSearchParams();
   const { leagueId, leagueName } = shellLeagueContext(params?.leagueId ? decodeURIComponent(params.leagueId) : null, searchParams, UNNAMED_LEAGUE);
   const moreBadges = useShellBadges();
-  const tabs = shellTabs({ leagueId, leagueName }).map((t) => (t.key === "more" ? { ...t, badge: moreBadgeTotal(moreBadges), badgeSummary: moreBadgeSummary(moreBadges) } : t));
-  const active = shellActiveTab(pathname, Boolean(leagueId));
+  const current = useCurrentLeague();
+  const { level } = useExperienceLevel();
+  const beginner = isBeginnerMode(level);
+  const tabs = shellTabs({ leagueId, leagueName }, { current, beginner }).map((t) => (t.key === "more" ? { ...t, badge: moreBadgeTotal(moreBadges), badgeSummary: moreBadgeSummary(moreBadges) } : t));
+  const active = shellActiveTab(pathname, Boolean(leagueId), beginner);
   const [moreOpen, setMoreOpen] = useState(false);
   const pill = useSyncExternalStore(subscribePill, getPillState, getServerPillState);
   // Pro markers on paid tabs only for a person known to be on Free (null while loading: no marker rather than a wrong one).
@@ -50,14 +57,16 @@ function ShellBarInner() {
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return; // no media queries (tests, very old browsers): the in-page tabs stay
     const mq = window.matchMedia("(max-width: 767px)");
-    const sync = () => setPillBarPresent(mq.matches);
+    // Only the Fantasy Sim still drives a page-aware pill. Everywhere else the bar is the plain five tabs and the pages keep
+    // their own segmented control (one tab row per page), so they are told no pill is on screen.
+    const sync = () => setPillBarPresent(mq.matches && isSimPath(pathname));
     sync();
     mq.addEventListener("change", sync);
     return () => {
       mq.removeEventListener("change", sync);
       setPillBarPresent(false);
     };
-  }, []);
+  }, [pathname]);
   // Hide on scroll down, back on scroll up; a selection (the primary is the submit) keeps the footer in place.
   useFooterHideOnScroll(isSelectionAction(pill.ctx?.primary));
   return (
@@ -71,7 +80,7 @@ function ShellBarInner() {
           testId="shell-tab-bar"
           showPro={showPro}
           // A page registers its own context (counts, primary); until it does, the route alone gives the family tabs, so nothing flashes.
-          context={pill.ctx ?? routeFamilyPillContext(pathname, leagueId, leagueName)}
+          context={isSimPath(pathname) ? pill.ctx : null}
           onSelect={(key) => {
             if (key === "more") setMoreOpen(true);
           }}

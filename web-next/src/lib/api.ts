@@ -4871,6 +4871,8 @@ export interface DevicePreferencesResponse {
   experience_level: "new_to_fantasy" | "beginner" | "advanced" | null;
   experience_goal: "win_now" | "rebuilding" | "exploring" | null;
   last_league: { league_id: string; league_name: string } | null;
+  /** The saved Desk layout; null until the account saves one (then the default applies, no prompt). Absent on an older server. */
+  desk_layout?: import("@/lib/deskSections").DeskLayout | null;
 }
 
 export const api = {
@@ -4881,6 +4883,14 @@ export const api = {
   /** Cross-device account preferences (GET /v1/preferences). Read by
    * ExperienceLevelContext for `experience_level`. */
   getDevicePreferences: () => authorizedRequest<DevicePreferencesResponse>("/v1/preferences"),
+
+  /** All leagues at a glance, plus the Desk's matchup, action and players-today fields when the server has them (every one optional). */
+  getLeaguesGlance: (signal?: AbortSignal) =>
+    authorizedRequest<import("@/lib/desk").GlanceLike & { ok: boolean; upsell?: { title: string; body: string } | null }>("/v1/leagues-glance", { signal }),
+
+  /** Save (or reset) the Desk layout. The newest write wins; other settings are untouched. */
+  saveDeskLayout: (layout: import("@/lib/deskSections").DeskLayout | { reset: true }) =>
+    authorizedRequest<DevicePreferencesResponse>("/v1/preferences", { method: "POST", jsonBody: { desk_layout: layout } }),
 
   /** Display density / theme from the Account page (partial update). */
   updateDevicePreferences: (body: { ui_density?: "guided" | "compact"; theme_mode?: "light" | "dark" | "auto" }) =>

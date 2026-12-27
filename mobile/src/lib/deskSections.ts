@@ -40,7 +40,7 @@ export const DESK_SECTIONS: readonly DeskSectionDef[] = [
   { id: "player_value_changes", title: "Player value changes", sport: "football", modes: ["advanced"], data: "none", defaultOn: false, hasSource: false },
   { id: "news", title: "News", sport: "football", modes: ["advanced"], data: "news", defaultOn: false, hasSource: true },
   { id: "practice_season", title: "Practice season", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
-  { id: "assistant", title: "Ask FantasyDesk", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
+  { id: "assistant", title: "Search FantasyDesk", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
   { id: "connect_league", title: "Connect a league", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
   { id: "exposure", title: "Exposure", sport: "football", modes: ["advanced"], data: "none", defaultOn: true, row: true, hasSource: true },
 ];

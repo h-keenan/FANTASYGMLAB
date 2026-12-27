@@ -37,9 +37,14 @@ export function leagueSegmentHref(segment: string, leagueId: string, leagueName:
   return `/${segment}/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}${anchor ? `#${anchor}` : ""}`;
 }
 
-/** Home: the league list with your standing across every league (formerly the Portfolio page). */
-export const HOME_PATH = "/leagues";
-export const PORTFOLIO_REDIRECT_TARGET = `${HOME_PATH}#standing`;
+/** The Desk: Home for everything (founder, 2026-12-27). The first tab and where a signed-in person lands. */
+export const DESK_PATH = "/desk";
+export const HOME_PATH = DESK_PATH;
+/** Beginner mode's reading tab. */
+export const LEARN_PATH = "/learn";
+/** Manage leagues (archive, restore, add), your standing and Exposure: the former Home page, now one step from the Desk. */
+export const MANAGE_LEAGUES_PATH = "/leagues";
+export const PORTFOLIO_REDIRECT_TARGET = `${MANAGE_LEAGUES_PATH}#standing`;
 
 /** `/players/[id]?tab=prospects`, the home of College Scouting. */
 export function prospectsHref(leagueId: string, leagueName: string): string {
