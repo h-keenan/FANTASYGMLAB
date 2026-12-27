@@ -31,7 +31,7 @@ import type {
   ReviewTone,
 } from '../lib/simReview';
 import { reviewSectionParts } from '../lib/simReview';
-import { radii, spacing, FS } from '../theme';
+import { fontWeights, radii, spacing, FS } from '../theme';
 import { swipeLockProps } from './swipeLock';
 
 /**
@@ -239,7 +239,7 @@ function TallyGroup({ group }: { group: ReviewTallyGroup }) {
   const { colors } = useThemeMode();
   return (
     <View style={{ gap: spacing.xs }} testID="review-tally-group">
-      <AppText style={[styles.kind, { color: colors.textTertiary }]}>{group.title}</AppText>
+      <AppText style={{ fontSize: FS.caption, fontWeight: fontWeights.bold, color: colors.textTertiary }}>{group.title}</AppText>
       <GlassCard padding="none">
         {group.rows.map((r, i) => (
           <ListRow

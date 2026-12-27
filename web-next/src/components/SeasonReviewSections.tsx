@@ -224,7 +224,7 @@ function GameRow({ row }: { row: ReviewGameRow }) {
 function TallyGroup({ group }: { group: ReviewTallyGroup }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="review-tally-group">
-      <span className="text-caption uppercase" style={{ color: "var(--color-text-muted)", fontWeight: "var(--font-weight-bold)", letterSpacing: "var(--letter-spacing-badge)" }}>{group.title}</span>
+      <span className="text-caption" style={{ color: "var(--color-text-muted)", fontWeight: "var(--font-weight-bold)" }}>{group.title}</span>
       <Surface padding="none">
         {group.rows.map((r, i) => (
           <ListRow
