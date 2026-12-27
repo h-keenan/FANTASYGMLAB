@@ -35,7 +35,7 @@ export function ValueTable({
   caption: string;
 }) {
   return (
-    <div className="glass-surface overflow-hidden">
+    <div className="open-list overflow-hidden">
       <table className="w-full text-sm border-collapse">
         <caption className="sr-only">{caption}</caption>
         <thead>

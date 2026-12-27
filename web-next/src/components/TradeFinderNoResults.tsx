@@ -64,9 +64,7 @@ export function TradeFinderNoResults({
                   style={{
                     width: 20,
                     height: 20,
-                    borderRadius: "var(--radius-pill)",
-                    background: "color-mix(in srgb, var(--color-warning) 15%, transparent)",
-                    color: "var(--color-warning)",
+                    color: "var(--color-text-secondary)",
                   }}
                   aria-hidden="true"
                 >

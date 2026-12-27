@@ -69,7 +69,7 @@ export function ValueSignalsCard({ leagueId }: { leagueId: string }) {
         maxHighlights: 3,
       });
   return (
-    <CompactModule id="trades.signals" title="Buy low / Sell high" testId="value-signals" tone="accent" parts={parts}>
+    <CompactModule id="trades.signals" title="Buy low / Sell high" testId="value-signals" tone="accent" parts={parts} wrapSummary>
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>Value rating trend against this season&apos;s production.</p>
       {!status && data.buy_low.length === 0 && data.sell_high.length === 0 ? (
         <p className="text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="value-signals-none">

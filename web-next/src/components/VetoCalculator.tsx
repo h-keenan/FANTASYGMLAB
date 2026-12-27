@@ -93,7 +93,7 @@ function AssetChips({ label, items, fromTeam }: { label: string; items: string[]
           {items.map((name, i) => (
             <li
               key={`${name}-${i}`}
-              className="glass-surface px-2 py-1 text-sm"
+              className="py-1 text-sm"
               style={{ color: "var(--color-text-primary)" }}
             >
               {vetoAssetLabel(name, fromTeam)}
@@ -205,7 +205,7 @@ export function VetoResult({ result, leagueId }: { result: VetoCheckResponse; le
         ))}
       </div>
       {result.reasons?.length ? (
-        <div className="glass-surface p-4 flex flex-col gap-2">
+        <div className="open-section flex flex-col gap-2">
           <SectionHeading>Why</SectionHeading>
           <ul className="flex flex-col gap-1 list-disc pl-4">
             {result.reasons.map((reason) => (
@@ -217,7 +217,7 @@ export function VetoResult({ result, leagueId }: { result: VetoCheckResponse; le
         </div>
       ) : null}
       {result.limits?.length ? (
-        <details className="glass-surface p-4" data-testid="veto-limits">
+        <details className="open-section" data-testid="veto-limits">
           <summary className="text-sm font-bold cursor-pointer" style={{ color: "var(--color-text-primary)" }}>
             How this is calculated
           </summary>
@@ -330,8 +330,8 @@ function VetoBuilder({ leagueId, lens, pool }: { leagueId: string; lens: string;
     const setPicks = which === "a" ? setAPicks : setBPicks;
     return (
       <div
-        className="glass-surface flex flex-col gap-1 min-w-0 p-3"
-        style={side === which ? { borderColor: "var(--color-accent)" } : undefined}
+        className="open-section flex flex-col gap-1 min-w-0"
+        style={side === which ? { borderTopColor: "var(--color-accent)" } : undefined}
         data-testid={`veto-send-${which}`}
       >
         <Caption>{`${nameOf(which === "a" ? teamA : teamB) || (which === "a" ? "Team A" : "Team B")} sends`}</Caption>

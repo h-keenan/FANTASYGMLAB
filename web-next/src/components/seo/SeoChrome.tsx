@@ -68,7 +68,7 @@ export function SpokeNav({ className = "" }: { className?: string }) {
       <ul className="seo-tool-grid" data-testid="seo-tool-grid">
         {links.map((link) => (
           <li key={link.href}>
-            <Link href={link.href} className="glass-surface seo-tool-chip">
+            <Link href={link.href} className="seo-tool-chip">
               <span className="seo-tool-chip-icon">
                 <NavDestinationGlyph name={link.glyph} size={18} />
               </span>
@@ -100,7 +100,7 @@ export function AppCta({
 }) {
   const link = (href: string) => withUtm(href, "seo", campaign, content);
   return (
-    <section className="glass-surface flex flex-col gap-3 p-4" aria-label="Open FantasyDesk">
+    <section className="open-section flex flex-col gap-3" aria-label="Open FantasyDesk">
       <h2 style={{ font: "var(--type-section-title)" }}>{title}</h2>
       <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {body}

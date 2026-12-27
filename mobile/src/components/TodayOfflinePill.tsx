@@ -5,7 +5,7 @@ import AppText from './AppText';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { isOffline, subscribeConnectivity } from '../lib/connectivity';
 import { OFFLINE_ACTIONS_PAUSED_TEXT } from '../lib/offlineToday';
-import { radii, spacing, type ThemeColors, FS } from '../theme';
+import { spacing, type ThemeColors, FS } from '../theme';
 
 /**
  * The one-line "actions are paused" pill on Today while the device is offline (the view is the last-known one; the shared
@@ -29,7 +29,7 @@ export default function TodayOfflinePill({ bottom }: { bottom: number }) {
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: spacing.lg },
-    pill: { borderRadius: radii.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
+    pill: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
     text: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary, textAlign: 'center' },
   });
 }
