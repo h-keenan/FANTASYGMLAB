@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/Button";
 import type { ReactNode } from "react";
 
 import { Tag } from "@/components/ui/Tag";
@@ -42,13 +42,6 @@ export function HeroCard({
   onPrimary?: () => void;
   testId?: string;
 }) {
-  const buttonClass = "flex w-full items-center justify-center text-body font-bold";
-  const buttonStyle = {
-    minHeight: "var(--touch-target-min)",
-    borderRadius: "var(--radius-pill)",
-    background: "var(--color-accent)",
-    color: "var(--color-on-accent)",
-  } as const;
   return (
     <section
       data-testid={testId}
@@ -76,13 +69,13 @@ export function HeroCard({
       ) : null}
       {children}
       {primaryLabel && primaryHref ? (
-        <Link href={primaryHref} data-testid={PRIMITIVE_TEST_IDS.heroAction} className={buttonClass} style={buttonStyle}>
+        <ButtonLink href={primaryHref} fullWidth data-testid={PRIMITIVE_TEST_IDS.heroAction}>
           {primaryLabel}
-        </Link>
+        </ButtonLink>
       ) : primaryLabel && onPrimary ? (
-        <button type="button" data-testid={PRIMITIVE_TEST_IDS.heroAction} onClick={onPrimary} className={buttonClass} style={buttonStyle}>
+        <Button fullWidth data-testid={PRIMITIVE_TEST_IDS.heroAction} onClick={onPrimary}>
           {primaryLabel}
-        </button>
+        </Button>
       ) : null}
     </section>
   );

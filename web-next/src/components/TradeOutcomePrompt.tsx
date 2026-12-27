@@ -14,6 +14,7 @@ import { emitTradeOutcomeAnswered } from "@/lib/tradeOutcomeEvents";
 import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { SheetHandle } from "@/components/SheetHandle";
 import { PlayerLine } from "@/components/ui/PlayerLine";
+import { Button } from "@/components/Button";
 import { SheetCloseButton } from "@/components/ui/SheetChrome";
 
 // "/" is the signed-out landing page and the signup/Sleeper-import/paywall
@@ -126,8 +127,6 @@ export function TradeOutcomePrompt() {
   const summary = current.trade_summary ?? { send: [], receive: [], partner_team_name: "", value_edge_label: "" };
   const partner = current.partner_team_name || summary.partner_team_name || "your trade partner";
 
-  const buttonBase = "flex-1 text-sm font-bold py-2 px-3 disabled:opacity-60";
-
   return (
     <section
       role="region"
@@ -165,59 +164,20 @@ export function TradeOutcomePrompt() {
 
       <div className="flex flex-col gap-2" aria-busy={answering}>
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={answering}
-            onClick={() => void answer("yes")}
-            className={buttonBase}
-            style={{ background: "var(--color-success)", color: "var(--color-on-accent)", borderRadius: "var(--radius-control)" }}
-          >
+          <Button variant="primary" size="sm" className="flex-1" disabled={answering} onClick={() => void answer("yes")}>
             Yes, it happened
-          </button>
-          <button
-            type="button"
-            disabled={answering}
-            onClick={() => void answer("no")}
-            className={buttonBase}
-            style={{
-              background: "var(--surface-raised)",
-              color: "var(--color-text-secondary)",
-              border: "var(--border-width-default) solid var(--border-standard)",
-              borderRadius: "var(--radius-control)",
-            }}
-          >
+          </Button>
+          <Button variant="secondary" size="sm" className="flex-1" disabled={answering} onClick={() => void answer("no")}>
             No
-          </button>
+          </Button>
         </div>
         <div className="flex gap-2">
-          <button
-            type="button"
-            disabled={answering}
-            onClick={() => void answer("still_pending")}
-            className={buttonBase}
-            style={{
-              background: "var(--surface-raised)",
-              color: "var(--color-text-secondary)",
-              border: "var(--border-width-default) solid var(--border-standard)",
-              borderRadius: "var(--radius-control)",
-            }}
-          >
+          <Button variant="secondary" size="sm" className="flex-1" disabled={answering} onClick={() => void answer("still_pending")}>
             Still pending
-          </button>
-          <button
-            type="button"
-            disabled={answering}
-            onClick={() => void answer("didnt_send")}
-            className={buttonBase}
-            style={{
-              background: "var(--surface-raised)",
-              color: "var(--color-text-secondary)",
-              border: "var(--border-width-default) solid var(--border-standard)",
-              borderRadius: "var(--radius-control)",
-            }}
-          >
+          </Button>
+          <Button variant="secondary" size="sm" className="flex-1" disabled={answering} onClick={() => void answer("didnt_send")}>
             Didn&apos;t send
-          </button>
+          </Button>
         </div>
       </div>
     </section>

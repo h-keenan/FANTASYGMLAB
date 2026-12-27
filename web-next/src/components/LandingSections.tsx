@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
+import { ButtonLink } from "@/components/Button";
 import { LandingCreateLink } from "@/components/LandingCreateLink";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
@@ -35,9 +36,9 @@ export function LandingHero() {
         </p>
         <div className="lv2-cta-row" id={LANDING_HERO_CTA_ID}>
           <LandingCreateLink testId="landing-create" />
-          <Link href={SAMPLE_ROUTE} className="lv2-btn lv2-btn-quiet" data-testid="sample-league-link">
+          <ButtonLink href={SAMPLE_ROUTE} variant="ghost" fullWidth data-testid="sample-league-link">
             Try a sample league, no account needed
-          </Link>
+          </ButtonLink>
         </div>
         <p className="lv2-fine">Read-only. We never ask for your Sleeper or Yahoo password and never change your lineup.</p>
       </div>
@@ -140,9 +141,9 @@ export function LandingSim() {
           <span className="lv2-chip">Pro adds more seasons and dynasty</span>
         </div>
         <div className="lv2-cta-row">
-          <Link href={SIM_QUICKSTART_PATH} className="lv2-btn lv2-btn-primary" data-testid="practice-season-link">
+          <ButtonLink href={SIM_QUICKSTART_PATH} variant="primary" fullWidth data-testid="practice-season-link">
             {PLAY_LABEL}
-          </Link>
+          </ButtonLink>
         </div>
         <p className="lv2-fine">Fantasy Sim uses generated players, not real NFL players.</p>
       </div>
@@ -199,9 +200,9 @@ export function LandingFinal() {
       </h2>
       <div className="lv2-cta-row">
         <LandingCreateLink />
-        <Link href={SAMPLE_ROUTE} className="lv2-btn lv2-btn-quiet">
+        <ButtonLink href={SAMPLE_ROUTE} variant="ghost" fullWidth>
           Try a sample league
-        </Link>
+        </ButtonLink>
       </div>
       <LandingPlatforms />
     </section>

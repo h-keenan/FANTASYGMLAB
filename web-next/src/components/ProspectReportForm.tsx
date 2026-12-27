@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/Button";
 import { MAX_GRADE, MAX_ROUND_PROJECTION, MIN_GRADE, MIN_ROUND_PROJECTION, type CollegeProspect } from "@/lib/api";
 import { PillRow } from "@/components/PillRow";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
@@ -120,19 +121,9 @@ export function ProspectReportForm({
       </div>
 
       <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onSubmit}
-          disabled={busy || draft.grade == null}
-          className="px-3 py-1.5 text-xs font-bold"
-          style={{
-            background: "var(--color-accent)",
-            color: "var(--color-on-accent)",
-            opacity: busy || draft.grade == null ? 0.6 : 1,
-          }}
-        >
+        <Button size="sm" onClick={onSubmit} disabled={busy || draft.grade == null}>
           {hasReport ? "Update grade" : "Submit grade"}
-        </button>
+        </Button>
         {hasReport ? (
           <ConfirmInPlace
             variant="row"

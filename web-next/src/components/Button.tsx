@@ -38,7 +38,8 @@ function palette(variant: ButtonVariant, disabled: boolean): CSSProperties {
   }
 }
 
-function buttonLook({ variant = "primary", size = "md", fullWidth = false }: ButtonLook, disabled: boolean, className: string, style?: CSSProperties) {
+/** Class and inline style of the shared button, for the rare link that needs its own click handler (LandingConnectLink). */
+export function buttonLook({ variant = "primary", size = "md", fullWidth = false }: ButtonLook, disabled: boolean, className: string, style?: CSSProperties) {
   return {
     className: `btn-plain btn-${variant} ${size === "sm" ? "px-3 text-xs" : "px-4 text-sm"} min-h-[var(--button-height)] inline-flex items-center justify-center text-center font-bold ${fullWidth ? "w-full" : "self-start"} ${className}`.trim(),
     style: {

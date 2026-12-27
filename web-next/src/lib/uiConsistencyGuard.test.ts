@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
  *  3. One corner for text fields and selects: `.filter-input` / `.filter-select` take `--radius-control` like <Input>/<Select>.
  *  4. One caption on the in-row value stat: "Value" (web and app twins), never a second wording per page.
  *  5. A person's name in a JSX text slot goes through <PlayerName> (J. Surname ladder), never a bare `{player.name}`.
+ *  6. No hand-made call-to-action buttons: a <button>, <a> or <Link> whose own style paints a solid accent / success / danger
+ *     background is a CTA that bypasses the shared Button (and so its one look). Use <Button> / <ButtonLink>.
  */
 const WEB_ROOT = path.resolve(__dirname, "..");
 const APP_ROOT = path.resolve(__dirname, "../../../mobile/src");
@@ -75,5 +77,21 @@ describe("ui consistency guard (audit 4)", () => {
     // SimGameHomeCards lists names inside a wrapping sentence ("Give A, B"), where the full name wraps and is never cut.
     const hits = scan(WEB_ROOT, />\s*\{(?:player|p)\.name\}\s*</, /app\/design\/|SimGameHomeCards\.tsx$/);
     expect(hits).toEqual([]);
+  });
+
+  it("has no hand-made solid-fill CTA buttons or links outside the shared Button (rule 6)", () => {
+    const hand = /<(button|a|Link)\b[^>]*style=\{\{[^}]*background: *"var\(--color-(accent|accent-strong|success|danger|premium)\)"/;
+    // Selected/on toggles that carry state, not actions: they keep their shape on purpose.
+    const toggles = /components\/GmPlanContent\.tsx$/;
+    const hits: string[] = [];
+    for (const file of walk(WEB_ROOT)) {
+      if (toggles.test(file) || /components\/Button\.tsx$/.test(file)) continue;
+      const src = readFileSync(file, "utf8");
+      const re = new RegExp(hand.source, "g");
+      for (let m = re.exec(src); m; m = re.exec(src)) hits.push(`${path.relative(WEB_ROOT, file)}: ${m[0].slice(0, 90).replace(/\n/g, " ")}`);
+    }
+    expect(hits).toEqual([]);
+    // The old landing-only button look is gone (it had a cyan glow and a bigger radius than Button).
+    expect(readFileSync(path.join(WEB_ROOT, "app/globals.css"), "utf8")).not.toMatch(/\.lv2-btn\b/);
   });
 });

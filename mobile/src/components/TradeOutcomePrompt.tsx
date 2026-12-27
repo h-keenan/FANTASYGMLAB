@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, View } from 'react-native';
-import PressableScale from './PressableScale';
+import Button from './Button';
 import AppText from './AppText';
 
 import { api, type PendingTradeOutcome, type TradeOutcomeAnswer } from '../lib/api';
@@ -102,26 +102,12 @@ export default function TradeOutcomePrompt() {
           ) : (
             <>
               <View style={styles.row}>
-                <PressableScale style={[styles.button, styles.yesButton]} onPress={() => void answer('yes')}>
-                  <AppText style={styles.yesButtonText}>Yes, it happened</AppText>
-                </PressableScale>
-                <PressableScale style={[styles.button, styles.secondaryButton]} onPress={() => void answer('no')}>
-                  <AppText style={styles.secondaryButtonText}>No</AppText>
-                </PressableScale>
+                <Button label="Yes, it happened" onPress={() => void answer('yes')} style={styles.button} />
+                <Button label="No" variant="secondary" onPress={() => void answer('no')} style={styles.button} />
               </View>
               <View style={styles.row}>
-                <PressableScale
-                  style={[styles.button, styles.secondaryButton]}
-                  onPress={() => void answer('still_pending')}
-                >
-                  <AppText style={styles.secondaryButtonText}>Still pending</AppText>
-                </PressableScale>
-                <PressableScale
-                  style={[styles.button, styles.secondaryButton]}
-                  onPress={() => void answer('didnt_send')}
-                >
-                  <AppText style={styles.secondaryButtonText}>Didn't send</AppText>
-                </PressableScale>
+                <Button label="Still pending" variant="secondary" onPress={() => void answer('still_pending')} style={styles.button} />
+                <Button label="Didn't send" variant="secondary" onPress={() => void answer('didnt_send')} style={styles.button} />
               </View>
             </>
           )}
@@ -170,17 +156,7 @@ function createStyles(colors: ThemeColors) {
   summaryLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
   summaryValue: { fontSize: FS.body, color: colors.textPrimary },
   row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  button: {
-    flex: 1,
-    borderRadius: radii.md,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  yesButton: { backgroundColor: colors.success },
-  yesButtonText: { color: colors.onAccent, fontSize: FS.body, fontWeight: '700' },
-  secondaryButton: { backgroundColor: colors.surfaceSolid, borderWidth: 1, borderColor: colors.border },
-  secondaryButtonText: { color: colors.textSecondary, fontSize: FS.bodySm, fontWeight: '600' },
+  button: { flex: 1 },
   spinner: { marginVertical: spacing.md },
   });
 }
