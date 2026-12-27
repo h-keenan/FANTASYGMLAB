@@ -300,9 +300,9 @@ export default function MyTeamScreen({ route, navigation }: Props) {
     <>
       {bestBall && myTeamData?.lineup_advice_message ? <AppText style={styles.bestBallNote}>{myTeamData.lineup_advice_message}</AppText> : null}
       {openSlotsText ? <AppText style={[styles.disclaimer, { color: colors.warning, marginBottom: 0 }]}>{openSlotsText}</AppText> : null}
-      {flaggedStarters > 0 ? <Button label="Fix lineup" size="sm" variant="secondary" accent onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null}
     </>
   );
+  const lineupAction = flaggedStarters > 0 ? <Button label="Fix lineup" onPress={() => navigation.navigate('Matchup', { leagueId, leagueName })} /> : null;
 
   return (
     <View style={styles.root}>
@@ -361,6 +361,7 @@ export default function MyTeamScreen({ route, navigation }: Props) {
                 keeperIds={keeperIds}
                 onOpen={openRow}
                 notes={t.key === 'starters' ? lineupNotes : undefined}
+                after={t.key === 'starters' ? lineupAction : undefined}
               />
             ))}
             {keepers && (keepers.candidates ?? []).length > 0 ? (

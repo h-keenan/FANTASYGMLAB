@@ -536,6 +536,21 @@ describe("MyTeamContent", () => {
   });
 });
 
+describe("MyTeamContent Fix lineup", () => {
+  it("is one full-width primary button under the starters list, only when a starter is flagged", () => {
+    const flagged = { ...MY_TEAM, starters: [player({ player_id: "9", name: "Hurt Starter", ruled_out: true, injury_label: "Out" }), ...MY_TEAM.starters] };
+    const { rerender } = render(<MyTeamContent leagueId="L1" leagueName="Lg" myTeam={flagged} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    const section = screen.getByTestId("roster-group-starters");
+    const link = within(section).getByRole("link", { name: "Fix lineup" });
+    expect(link.className).toContain("w-full");
+    const list = section.querySelector(".glass-surface") as HTMLElement;
+    expect(list.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list).not.toContainElement(link);
+    rerender(<MyTeamContent leagueId="L1" leagueName="Lg" myTeam={MY_TEAM} needs={NEEDS} teamRanking={TEAM_RANKING} leagueSize={10} />);
+    expect(screen.queryByRole("link", { name: "Fix lineup" })).not.toBeInTheDocument();
+  });
+});
+
 describe("MyTeamContent best ball", () => {
   it("replaces the suggested Starters/Bench split with one roster list and the best ball note", () => {
     render(
