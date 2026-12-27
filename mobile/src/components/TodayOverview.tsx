@@ -571,7 +571,7 @@ function createStyles(colors: ThemeColors) {
     detailText: { flex: 1, minWidth: 0, color: colors.textSecondary, fontSize: FS.bodySm },
     statusText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
     bigWrap: { minWidth: 0, flexShrink: 1 },
-    big: { fontSize: FS.display, fontWeight: '800', lineHeight: 32, color: colors.textPrimary },
+    big: { fontSize: FS.display, fontWeight: '800', lineHeight: 40, color: colors.textPrimary },
     caption: { fontSize: FS.label, color: colors.textTertiary },
     reason: { fontSize: FS.label, color: colors.textSecondary },
     bottomRow: { marginTop: 'auto', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

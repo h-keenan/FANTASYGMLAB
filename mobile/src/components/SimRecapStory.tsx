@@ -275,7 +275,7 @@ export default function SimWeekRecapStory({
             {/* A plain regular-season week has no headline word: the chip below says win or loss once. Playoff rounds and byes keep theirs. */}
             {!heroModel || outcome.trophy ? (
               <MotionIn>
-                <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
+                <AppText style={{ fontSize: FS.hero, lineHeight: 48, fontWeight: '800', color: tc, textAlign: 'center' }} testID="recap-headline">{outcome.headline}</AppText>
               </MotionIn>
             ) : null}
             {outcome.sub && (!heroModel || outcome.trophy) ? <AppText style={[common.bodyStrong, { textAlign: 'center', color: colors.textSecondary }]}>{outcome.sub}</AppText> : null}
@@ -312,7 +312,7 @@ export default function SimWeekRecapStory({
       return (
         <>
           <HeroZone tone={colors.premium} compact>
-            <AppText style={{ fontSize: FS.hero, lineHeight: 44, fontWeight: '800', color: colors.premium, textAlign: 'center' }} testID="recap-awards-headline">{`Week ${recap.week} awards`}</AppText>
+            <AppText style={{ fontSize: FS.hero, lineHeight: 48, fontWeight: '800', color: colors.premium, textAlign: 'center' }} testID="recap-awards-headline">{`Week ${recap.week} awards`}</AppText>
           </HeroZone>
           <SimAwardsList awards={recap.awards ?? []} youId={facts.youId} onOpenPlayer={ctx.openPlayer} />
           {arcForRivalry ? <SimRivalryCard arc={arcForRivalry} youName={youName} /> : null}

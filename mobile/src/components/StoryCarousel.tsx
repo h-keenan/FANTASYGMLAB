@@ -190,7 +190,7 @@ function createStyles(colors: ThemeColors, accent?: string, sentenceCase = false
     closeText: { fontSize: FS.title, lineHeight: 24, color: colors.textSecondary },
     head: { paddingHorizontal: spacing.lg, gap: 4 },
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, ...caps },
-    title: { fontSize: FS.display, lineHeight: 33, fontWeight: '900', color: colors.textPrimary },
+    title: { fontSize: FS.display, lineHeight: 40, fontWeight: '900', color: colors.textPrimary },
     subtitle: { fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
     kicker: { paddingHorizontal: spacing.lg, fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textTertiary, ...caps },
     stage: { flex: 1, minHeight: 0 },

@@ -81,8 +81,8 @@ export function TradeSummaryRow({
           <SideStack players={receive} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-sm font-extrabold" style={{ color: "var(--color-text-primary)" }}>{swapText || partner}</p>
-          <p className="m-0 truncate text-xs" style={{ color: "var(--color-text-muted)" }}>
+          <p className="m-0 break-words text-sm font-extrabold" style={{ color: "var(--color-text-primary)" }}>{swapText || partner}</p>
+          <p className="m-0 break-words text-xs" style={{ color: "var(--color-text-muted)" }}>
             {partner}
             {date ? ` · ${date}` : ""}
           </p>
