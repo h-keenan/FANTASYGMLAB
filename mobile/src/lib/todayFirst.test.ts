@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { test } from 'vitest';
+import { test } from 'node:test';
 
-import { ALSO_TODAY_KEYS, alsoToday, buildDoThisFirst, foldedKeys, moreToday } from './todayFirst';
-import { buildTodayOverview, byeEntries, type TodayOverviewInput } from './todayOverview';
+import { ALSO_TODAY_KEYS, alsoToday, buildDoThisFirst, foldedKeys, moreToday } from './todayFirst.ts';
+import { buildTodayOverview, byeEntries, type TodayOverviewInput } from './todayOverview.ts';
 import type { Decision } from './decisionQueue';
 
 const NOW = 1_800_000_000_000;
