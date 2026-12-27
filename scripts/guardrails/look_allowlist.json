@@ -6,7 +6,7 @@
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "mobile/src/components/AnimatedCard.tsx": {
-   "max": 10,
+   "max": 3,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
   },
   "mobile/src/components/InjuryChip.tsx": {
@@ -167,10 +167,6 @@
   }
  },
  "gradient": {
-  "mobile/src/components/AnimatedCard.tsx": {
-   "max": 3,
-   "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"
-  },
   "mobile/src/components/GmOrb.tsx": {
    "max": 2,
    "why": "Old look (glass, glow or gradient) on a screen not converted to Apple dark yet; baseline only, convert the screen and lower this"

@@ -23,10 +23,10 @@ export default function SampleLeagueBanner({ onConnect }: { onConnect: () => voi
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
     <View style={styles.wrap} accessibilityRole="summary" testID="sample-banner">
-      <ToneBadge label={SAMPLE_BANNER_TITLE} color={colors.accent} />
-      <AppText style={styles.body} numberOfLines={1}>
-        {SAMPLE_BANNER_BODY}
-      </AppText>
+      <View style={styles.text}>
+        <ToneBadge label={SAMPLE_BANNER_TITLE} color={colors.accent} />
+        <AppText style={styles.body}>{SAMPLE_BANNER_BODY}</AppText>
+      </View>
       <Button label={SAMPLE_CTA_LABEL} onPress={onConnect} size="sm" />
     </View>
   );
@@ -50,15 +50,14 @@ function createStyles(colors: ThemeColors) {
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.cardBorder,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.accent,
     backgroundColor: colors.surface,
   } as const;
   return StyleSheet.create({
-    // One slim row: badge, short note, CTA.
-    wrap: { ...card, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
+    // One row: label and note (wraps, never cut) on the left, the CTA on the right.
+    wrap: { ...card, flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
+    text: { flex: 1, minWidth: 0, gap: 2 },
     module: { ...card, gap: spacing.sm, padding: spacing.md },
     moduleTitle: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
-    body: { flex: 1, fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
+    body: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18 },
   });
 }

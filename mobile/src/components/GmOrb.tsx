@@ -245,7 +245,7 @@ const SHOW_ORB_DEBUG_OVERLAY = process.env.EXPO_PUBLIC_SHOW_ORB_DEBUG_OVERLAY ==
 function DestIcon({ name, tab, color, current }: { name: IconName; tab?: TabIconName; color: string; current: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  return <IconCircle name={name} tab={tab} color={current ? colors.accent : color} iconSize={17} style={styles.destIconCircle} />;
+  return <IconCircle name={name} tab={tab} color={current ? colors.accent : colors.textSecondary} iconSize={20} style={styles.destIconCircle} />;
 }
 
 /**
@@ -296,7 +296,6 @@ function NavRow({
       style={[
         styles.destRow,
         isCurrent && styles.destRowCurrent,
-        { borderLeftColor: isCurrent ? colors.accent : destination.color },
       ]}
       onPress={onPress}
       accessibilityRole="button"
@@ -326,7 +325,7 @@ function NavRow({
         </View>
       ) : null}
       {isCurrent ? (
-        <AppText style={styles.destCurrentBadge}>CURRENT</AppText>
+        <AppText style={styles.destCurrentBadge}>Current</AppText>
       ) : (
         <Icon name="chevron-right" size="sm" color={colors.textTertiary} />
       )}
@@ -1125,10 +1124,6 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
-    // Actual color comes from the inline style in NavRow (per-destination,
-    // or accent when current) — this just reserves the thin edge and gives
-    // every row a value so nothing renders unstyled before that overrides.
-    borderLeftWidth: 3,
   },
   // The active-navigation treatment (coridian_'s "exactly one visual
   // language for active navigation") is still one thing — a background
@@ -1146,7 +1141,7 @@ function createStyles(colors: ThemeColors) {
   // contrast on light mode there (color-system audit, 2026-09-25).
   destTextCurrent: { color: colors.accentOnTint },
   destSubtitle: { fontSize: FS.caption, color: colors.textTertiary, marginTop: 1 },
-  destCurrentBadge: { fontSize: FS.caption, fontWeight: '700', color: colors.accentOnTint, letterSpacing: 0.6 },
+  destCurrentBadge: { fontSize: FS.caption, fontWeight: '700', color: colors.accentOnTint },
   unreadCountBadge: {
     minWidth: 18,
     height: 18,

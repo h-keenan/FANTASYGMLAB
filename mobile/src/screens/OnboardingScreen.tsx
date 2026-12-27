@@ -143,7 +143,10 @@ function SlideIn({ active, direction, children }: { active: boolean; direction: 
   }));
   return <Animated.View style={[styles_slideFill, style]}>{children}</Animated.View>;
 }
-const styles_slideFill = { alignItems: 'stretch' as const, alignSelf: 'stretch' as const };
+// flexGrow 1 so the welcome slide's scoreboard hero can fill the page (a ScrollView's content does not stretch its children otherwise).
+const styles_slideFill = { alignItems: 'stretch' as const, alignSelf: 'stretch' as const, flexGrow: 1 };
+const styles_riseFill = { alignItems: 'stretch' as const, alignSelf: 'stretch' as const };
+const styles_riseGrow = { ...styles_riseFill, flexGrow: 1 };
 
 // "Signal" stagger (web parity: .onboarding-slide > * rise, 70ms apart):
 // each child of the active step fades up 14px, one after another. Opacity and
@@ -152,7 +155,7 @@ const RISE_PX = 14;
 const RISE_MS = 480;
 const RISE_STAGGER_MS = 70;
 
-function Rise({ active, index, children }: { active: boolean; index: number; children: React.ReactNode }) {
+function Rise({ active, index, grow = false, children }: { active: boolean; index: number; grow?: boolean; children: React.ReactNode }) {
   const reduceMotion = useReducedMotion();
   const progress = useSharedValue(1);
   useLayoutEffect(() => {
@@ -170,17 +173,17 @@ function Rise({ active, index, children }: { active: boolean; index: number; chi
     opacity: progress.value,
     transform: [{ translateY: (1 - progress.value) * RISE_PX }],
   }));
-  return <Animated.View style={[styles_slideFill, style]}>{children}</Animated.View>;
+  return <Animated.View style={[grow ? styles_riseGrow : styles_riseFill, style]}>{children}</Animated.View>;
 }
 
 /** Wraps each top-level child of a step (unwrapping one fragment) in <Rise>. */
-function staggered(node: React.ReactNode, active: boolean): React.ReactNode {
+function staggered(node: React.ReactNode, active: boolean, grow = false): React.ReactNode {
   const parts =
     React.isValidElement<{ children?: React.ReactNode }>(node) && node.type === React.Fragment
       ? React.Children.toArray(node.props.children)
       : React.Children.toArray(node);
   return parts.map((part, i) => (
-    <Rise key={i} active={active} index={i}>
+    <Rise key={i} active={active} index={i} grow={grow}>
       {part}
     </Rise>
   ));
@@ -596,7 +599,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
             showsVerticalScrollIndicator={false}
           >
             <SlideIn active={stepKeys[index] === key} direction={direction}>
-              {staggered(renderStep(key), stepKeys[index] === key)}
+              {staggered(renderStep(key), stepKeys[index] === key, !isReplay && key === 'welcome')}
             </SlideIn>
           </ScrollView>
         ))}
