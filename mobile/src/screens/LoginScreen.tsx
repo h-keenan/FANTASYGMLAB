@@ -323,6 +323,7 @@ function createStyles(colors: ThemeColors) {
   },
   title: {
     ...typography.title,
+    lineHeight: 40,
     fontSize: FS.display,
     color: colors.textPrimary,
     textAlign: 'center',

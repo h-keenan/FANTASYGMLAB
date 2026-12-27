@@ -446,7 +446,7 @@ function createStyles(colors: ThemeColors) {
     segment: { flex: 1, height: 4, borderRadius: radii.pill },
     body: { flexGrow: 1, padding: spacing.lg, paddingTop: spacing.xl, justifyContent: 'flex-start' },
     eyebrow: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 1.2, color: colors.textTertiary },
-    title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 34 },
+    title: { fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 40 },
     sub: { fontSize: FS.bodySm, color: colors.textSecondary },
     tap: { position: 'absolute', top: 110, bottom: 90, width: '25%' },
     footer: { padding: spacing.lg, paddingBottom: 34 },

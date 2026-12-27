@@ -187,7 +187,7 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
   return (
     <AccentCard accent="var(--color-accent)" compact as="section" data-testid="offseason-hero">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="min-w-0 truncate text-sm font-extrabold">{simOffseasonHeading(off)}</h2>
+        <h2 className="min-w-0 break-words text-sm font-extrabold">{simOffseasonHeading(off)}</h2>
         <span className="shrink-0 text-xs" style={{ color: "var(--color-text-muted)" }}>
           Next: season {off.season_no + 1}/{off.seasons} · {off.year}
         </span>

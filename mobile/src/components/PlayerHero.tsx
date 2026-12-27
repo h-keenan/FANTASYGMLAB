@@ -376,7 +376,7 @@ function createStyles(colors: ThemeColors) {
     peekSummary: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
     infoCol: { flex: 1, alignItems: 'flex-start', gap: spacing.sm, paddingTop: spacing.xs },
     nameRow: { flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', gap: spacing.sm },
-    name: { flexShrink: 1, fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 32, letterSpacing: -0.3 },
+    name: { flexShrink: 1, fontSize: FS.display, fontWeight: '800', color: colors.textPrimary, lineHeight: 40, letterSpacing: -0.3 },
     rookieLine: { fontSize: FS.label, color: colors.textSecondary },
     metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
     teamLogo: { width: 16, height: 16 },

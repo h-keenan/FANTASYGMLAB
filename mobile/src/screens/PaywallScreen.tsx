@@ -765,7 +765,7 @@ function createStyles(colors: ThemeColors) {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    height: 48,
+    minHeight: 48,
     marginTop: spacing.md,
     borderRadius: radii.sm,
     borderWidth: 1,

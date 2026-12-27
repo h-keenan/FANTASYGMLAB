@@ -50,7 +50,15 @@ function interFamilyFor(style: TextProps['style']): string {
   return WEIGHT_TO_INTER_FAMILY[weight] ?? 'Inter_400Regular';
 }
 
+/**
+ * React Native's default `flexShrink` is 0 (the web's is 1), so a long label, email or name in a row next to another
+ * element runs past the row's edge and is cut off by the screen instead of wrapping. Every AppText therefore shrinks to
+ * the room it has (wraps, or ellipsizes where the caller set `numberOfLines`); a style that must hold its width sets
+ * `flexShrink: 0` and, being later in the array, wins.
+ */
+const BASE_TEXT_STYLE = { flexShrink: 1 } as const;
+
 export default function AppText({ style, variant, ...rest }: AppTextProps) {
   const merged = variant ? [typography[variant], style] : style;
-  return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[{ fontFamily: interFamilyFor(merged) }, merged]} />;
+  return <Text maxFontSizeMultiplier={MAX_FONT_SCALE} {...rest} style={[BASE_TEXT_STYLE, { fontFamily: interFamilyFor(merged) }, merged]} />;
 }
