@@ -77,8 +77,9 @@ function createStyles(colors: ThemeColors) {
       padding: spacing.xl,
     },
     kicker: {
-      ...typography.kicker,
-      color: colors.accent,
+      ...typography.body,
+      fontWeight: '600',
+      color: colors.textSecondary,
       marginBottom: spacing.xs,
     },
     note: {

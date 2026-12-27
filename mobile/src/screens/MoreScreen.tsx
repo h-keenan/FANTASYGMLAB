@@ -54,6 +54,8 @@ import { EXPERIENCE_LEVEL_OPTIONS, type ExperienceLevel } from '../lib/experienc
 import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import ReferralCard from '../components/ReferralCard';
+import ConfirmInPlace from '../components/ConfirmInPlace';
+import GroupedList from '../components/GroupedList';
 import Toggle from '../components/Toggle';
 import { effectsPrefs, useEffectsPrefs } from '../lib/effectsPrefs';
 import NotificationControls from '../components/NotificationControls';
@@ -163,7 +165,7 @@ export default function MoreScreen({ navigation, route }: Props) {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [pushCategories, setPushCategories] = useState<Record<PushCategory, boolean> | null>(null);
   const [updatingCategory, setUpdatingCategory] = useState<PushCategory | null>(null);
-  const { deleteAccount, session, isGuest } = useAuth();
+  const { deleteAccount, session, isGuest, signOut } = useAuth();
   const [trialEnd, setTrialEnd] = useState<string | null>(null);
   // The basketball entry shows only when the server's flag is on (the week answers ok); off means no entry at all.
   const [basketballOn, setBasketballOn] = useState(false);
@@ -534,7 +536,7 @@ export default function MoreScreen({ navigation, route }: Props) {
         contentContainerStyle={[styles.content, { paddingTop: headerHeight, paddingBottom: orbClearance }]}
       >
         {isGuest ? null : (
-          <Surface padding="md" style={styles.profileCard}>
+          <View style={styles.profileCard}>
             <TeamAvatar avatarId={null} name={profileName} size={56} />
             <View style={styles.profileText}>
               <AppText style={styles.profileName} numberOfLines={1}>{profileName}</AppText>
@@ -542,10 +544,8 @@ export default function MoreScreen({ navigation, route }: Props) {
                 <AppText style={styles.rowDescription} numberOfLines={1}>{me.email || session?.user?.email}</AppText>
               ) : null}
             </View>
-            <View style={[styles.planBadge, plan === 'pro' && { borderColor: colors.premium }]}>
-              <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
-            </View>
-          </Surface>
+            <AppText style={[styles.planBadgeText, plan === 'pro' && { color: colors.premium }]}>{planName}</AppText>
+          </View>
         )}
 
         {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
@@ -811,17 +811,6 @@ export default function MoreScreen({ navigation, route }: Props) {
             right={exporting ? <ActivityIndicator size="small" color={colors.textSecondary} /> : undefined}
             showDivider={!isGuest}
           />
-          {isGuest ? null : (
-            <SettingsRow
-              icon="trash-outline"
-              iconColor={colors.danger}
-              label="Delete account"
-              onPress={onDeleteAccount}
-              disabled={deleting}
-              right={deleting ? <ActivityIndicator size="small" color={colors.danger} /> : null}
-              showDivider={false}
-            />
-          )}
         </Surface>
 
         {/* Hidden dev path: long-press (1.5s) opens the design-system reference. */}
@@ -919,6 +908,17 @@ export default function MoreScreen({ navigation, route }: Props) {
               ))
             : null}
         </Surface>
+
+        {/* Sign out is reachable from here as well as Home; Delete account is the one destructive row, always last. */}
+        {isGuest ? null : (
+          <GroupedList
+            testID="more-session"
+            items={[
+              { key: 'signout', label: 'Sign out', control: <ConfirmInPlace label="Sign out" buttonVariant="secondary" size="sm" onConfirm={() => signOut()} /> },
+              { key: 'delete', label: deleting ? 'Deleting account' : 'Delete account', destructive: true, onPress: deleting ? undefined : onDeleteAccount },
+            ]}
+          />
+        )}
       </ScrollView>
       <ReportProblemSheet open={reporting} onClose={() => setReporting(false)} screen="more" />
 
@@ -1032,11 +1032,8 @@ function SettingsRow({
         <Icon name={chevronOpen ? 'chevron-up' : 'chevron-right'} size="sm" color={colors.textSecondary} />
       </View>
     ) : undefined;
-  const leadingNode = leading ? (
-    leading
-  ) : icon ? (
-    <IconCircle name={icon} color={disabled ? colors.textDisabled : iconColor ?? colors.textSecondary} />
-  ) : undefined;
+  // Plain grouped rows: no coloured icon tile. A crest or a photo passed as `leading` still shows.
+  const leadingNode = leading ?? undefined;
   return (
     <ListRow
       avatar={leadingNode}
@@ -1081,10 +1078,9 @@ function createStyles(colors: ThemeColors) {
     // Web wraps Preferences in one glass card; the option tiles nest as glassInset.
     prefsCard: { padding: spacing.md, paddingBottom: 0 },
     referralWrap: { marginTop: 16 },
-    profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+    profileCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm },
     profileText: { flex: 1, minWidth: 0 },
     profileName: { fontSize: FS.titleSm, fontWeight: fontWeights.bold, color: colors.textPrimary },
-    planBadge: { borderWidth: 1, borderColor: colors.border, borderRadius: radii.pill, paddingHorizontal: spacing.sm, paddingVertical: 4 },
     planBadgeText: { fontSize: FS.label, fontWeight: fontWeights.bold, color: colors.textSecondary },
     valueGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
     expanded: { gap: spacing.sm, paddingBottom: spacing.md, paddingHorizontal: spacing.lg },

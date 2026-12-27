@@ -2,7 +2,6 @@
 
 import { UNNAMED_LEAGUE } from "@/lib/leagueName";
 import { shellLeagueContext } from "@/lib/shellNav";
-import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import Image from "next/image";
 import { OPEN_SEARCH_EVENT } from "@/lib/orbSearch";
 import Link from "next/link";
@@ -17,7 +16,7 @@ import { LANDING_SIGNIN_EVENT } from "@/lib/landingSample";
 import { BRAND_NAME } from "@/lib/brand";
 import { PAGE_TITLE_BY_SEGMENT } from "@/lib/navDestinations";
 import { PAGE_INFO_SLOT_ID } from "@/components/PageTitle";
-import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
+import { Menu } from "@/components/ui/Menu";
 import { pathOwnsPhoneChrome } from "@/lib/bottomNav";
 import { LeagueIdentity, LeagueSwitcherSheet, ShellHeader } from "@/components/ShellHeader";
 import { headerSlotsFor, headerTemplateFor, headerTitleFor } from "@/lib/appHeader";
@@ -173,7 +172,6 @@ export function AppHeader() {
   const { session, loading, signOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const [menuOpen, setMenuOpen] = useState(false);
   // Pages with their own phone header + bottom bar (the Fantasy Sim game) hide this one below 768px.
   const ownChrome = Boolean(session) && pathOwnsPhoneChrome(pathname);
   // Phone shell flag (Phase B): the standard ShellHeader replaces this row below 768px.
@@ -231,106 +229,33 @@ export function AppHeader() {
           </Button>
         ) : null}
 
-        <div className="relative">
-          <button
-            type="button"
-            onClick={() => setMenuOpen((open) => !open)}
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label="Account"
-            className="inline-flex items-center justify-center"
-            style={ICON_BUTTON_STYLE}
-          >
+        <Menu
+          label="Account"
+          testId="header-account-menu"
+          trigger={
             <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <circle cx="12" cy="8" r="4" />
               <path d="M4 21c0-4 3.5-7 8-7s8 3 8 7" />
             </svg>
-          </button>
-
-          {menuOpen ? (
-            <>
-              {/* Full-viewport click-catcher to close on outside click —
-                  simpler and more robust than a document-level listener for
-                  a menu this small. */}
-              <OverlayPortal>
-                <button
-                  type="button"
-                  aria-hidden
-                  tabIndex={-1}
-                  className="fixed inset-0"
-                  style={{ background: "transparent", zIndex: 40 }}
-                  onClick={() => setMenuOpen(false)}
-                />
-              </OverlayPortal>
-              <div
-                role="menu"
-                className="glass-surface absolute right-0 top-full mt-1 flex flex-col py-1 min-w-[12rem]"
-                style={{
-                  zIndex: 50,
-                  // This button is always the last header item, so right-0
-                  // is correct (nothing clips today), but clamping width is
-                  // a cheap safety net consistent with the other two header
-                  // menus' fix, for the "audit all of the menus" ask.
-                  maxWidth: "calc(100vw - 2rem)",
-                }}
-              >
-                <Link
-                  href="/methodology"
-                  role="menuitem"
-                  onClick={() => setMenuOpen(false)}
-                  className="px-3 py-3 text-xs font-semibold"
-                  style={{ color: "var(--color-text-secondary)" }}
-                >
-                  How We Evaluate
-                </Link>
-                {session ? (
-                  // Account/Settings (coridian_, 2026-10-19) — account
-                  // chrome, not a feature page, so it lives in this Menu
-                  // dropdown next to the legal links rather than in
-                  // navDestinations.ts's GM orb/sidebar nav list.
-                  <Link
-                    href="/account"
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="px-3 py-3 text-xs font-semibold"
-                    style={{ color: "var(--color-text-secondary)", borderTop: "var(--border-width-default) solid var(--color-border)" }}
-                  >
-                    Account settings
-                  </Link>
-                ) : null}
-                {LEGAL_LINKS.map((item) => (
-                  <Link
-                    key={item.pageKey}
-                    href={`/legal/${item.pageKey}`}
-                    role="menuitem"
-                    onClick={() => setMenuOpen(false)}
-                    className="px-3 py-3 text-xs font-semibold"
-                    style={{ color: "var(--color-text-secondary)" }}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-                {session ? (
-                  <ConfirmInPlace
-                    plain
-                    variant="row"
-                    mode="tap-again"
-                    label="Sign out"
-                    triggerRole="menuitem"
-                    triggerClassName="px-3 py-3 text-xs font-semibold text-left w-full"
-                    triggerStyle={{ color: "var(--color-danger)", borderTop: "var(--border-width-default) solid var(--color-border)", background: "transparent", cursor: "pointer" }}
-                    className="w-full"
-                    onConfirm={async () => {
-                      await signOut();
-                      setMenuOpen(false);
-                      router.replace("/");
-                    }}
-                  />
-                ) : null}
-              </div>
-            </>
-          ) : null}
-        </div>
+          }
+          items={[
+            { key: "methodology", label: "How We Evaluate", href: "/methodology" },
+            ...(session ? [{ key: "account", label: "Account settings", href: "/account" }] : []),
+            ...LEGAL_LINKS.map((item) => ({ key: item.pageKey, label: item.label, href: `/legal/${item.pageKey}` })),
+            ...(session
+              ? [
+                  {
+                    key: "signout",
+                    label: "Sign out",
+                    destructive: true,
+                    onSelect: () => {
+                      void signOut().then(() => router.replace("/"));
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
       </div>
     </header>
