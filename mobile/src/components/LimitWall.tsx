@@ -7,7 +7,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { trackUse } from '../lib/analytics';
 import type { LimitWallModel } from '../lib/limitWall';
 import AccentCard from './AccentCard';
-import PremiumGlow from './PremiumGlow';
 import AppText from './AppText';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -29,7 +28,6 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
   }, [feature]);
 
   return (
-    <PremiumGlow radius={radii.md} pulse={false} strength={0.6}>
       <AccentCard accent={colors.premium} style={styles.card}>
         <View style={styles.titleRow}>
           <Ionicons name="lock-closed" size={16} color={colors.premium} />
@@ -41,7 +39,7 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
         <AppText style={styles.pro}>{wall.proLine}</AppText>
         <Button
           label={wall.ctaLabel}
-          variant="premium"
+          variant="primary"
           onPress={() => {
             trackUse(feature, 'upsell_tapped', { tier: 'free' });
             navigation.navigate('Paywall');
@@ -49,7 +47,6 @@ export default function LimitWall({ wall, feature }: { wall: LimitWallModel; fea
           style={styles.button}
         />
       </AccentCard>
-    </PremiumGlow>
   );
 }
 

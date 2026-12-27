@@ -35,7 +35,6 @@ export function PlanOption({
         borderStyle: "solid",
         borderColor: selected ? "var(--color-premium)" : "var(--color-border)",
         background: selected ? "color-mix(in srgb, var(--color-premium) 10%, transparent)" : undefined,
-        boxShadow: selected ? "0 0 24px var(--color-premium-glow-soft)" : undefined,
       }}
     >
       <span

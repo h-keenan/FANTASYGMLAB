@@ -206,7 +206,7 @@ export function SimMakeRoomSheet({
             trailing={
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 6 }}>
                 {simMakeRoomOptions(player, moveContext(state)).map((to) => (
-                  <Button key={to} size="sm" variant={to === 'cut' ? 'danger' : 'secondary'} label={MAKE_ROOM_LABEL[to]} outline={to === 'cut'} onPress={() => void onPick(player, to)} />
+                  <Button key={to} size="sm" variant="secondary" label={MAKE_ROOM_LABEL[to]} onPress={() => void onPick(player, to)} />
                 ))}
               </View>
             }

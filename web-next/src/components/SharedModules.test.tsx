@@ -17,9 +17,9 @@ describe("shared UI modules", () => {
     expect(style.background).toBe("var(--color-accent-strong)");
   });
 
-  it("Button keeps a 44px touch target", () => {
+  it("Button is 48px tall (never under the 44px touch target)", () => {
     render(<Button size="sm">Tap</Button>);
-    expect(screen.getByRole("button", { name: "Tap" }).className).toContain("min-h-[var(--touch-target-min)]");
+    expect(screen.getByRole("button", { name: "Tap" }).className).toContain("min-h-[var(--button-height)]");
   });
 
   it("EmptyState renders a next-step button that fires", () => {

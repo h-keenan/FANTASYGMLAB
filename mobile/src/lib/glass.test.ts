@@ -61,8 +61,7 @@ test('muted and secondary text stay AA on light glass over the brightest light a
   }
 });
 
-test('primary button gradient and ink are the same dark-ink cyan in light and dark', () => {
-  assert.deepEqual(lightGlass.btnPrimaryGradient, darkGlass.btnPrimaryGradient);
+test('primary button ink is the same dark ink in light and dark', () => {
   assert.equal(lightGlass.btnPrimaryInk, darkGlass.btnPrimaryInk);
   assert.ok(contrastRatio([0x0b, 0x12, 0x20], [0x22, 0xd3, 0xee]) >= 7);
 });

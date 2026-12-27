@@ -291,7 +291,7 @@ function MovesSlide({ body, colors, styles }: { body: Body<'moves'>; colors: The
         <Rise i={0}>
           <GlassCard padding="md" style={{ gap: spacing.sm }}>
             <AppText style={styles.name}>{WRAPPED_COPY.tradeLocked}</AppText>
-            <Button label={WRAPPED_COPY.unlock} variant="premium" onPress={() => navigation.navigate('Paywall')} />
+            <Button label={WRAPPED_COPY.unlock} variant="primary" onPress={() => navigation.navigate('Paywall')} />
           </GlassCard>
         </Rise>
       ) : null}
@@ -662,7 +662,7 @@ function CardShareButton({ deck, cardId }: { deck: WrappedDeck; cardId: string }
   };
   return (
     <>
-      <Button label={WRAPPED_COPY.shareCard} variant="secondary" accent onPress={onPress} loading={busy} />
+      <Button label={WRAPPED_COPY.shareCard} variant="secondary" onPress={onPress} loading={busy} />
       <WrappedShareCard model={model} shareRef={ref} />
     </>
   );

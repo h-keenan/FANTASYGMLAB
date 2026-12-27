@@ -367,7 +367,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
               </View>
             </View>
             <Button
-              variant="premium"
+              variant="primary"
               label={manageBilling(billingSource, 'app').action === 'web_account' ? manageBilling(billingSource, 'app').label : PRO_PAGE_COPY.manageApp}
               onPress={() =>
                 manageBilling(billingSource, 'app').action === 'web_account'
@@ -392,7 +392,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
             </GlassCard>
           </View>
 
-          <Button variant="secondary" accent label="Done" onPress={exit} style={styles.doneButton} />
+          <Button variant="secondary" label="Done" onPress={exit} style={styles.doneButton} />
           <HelpLink context={{ topic: 'paywall' }} />
         </ScrollView>
       </View>
@@ -484,7 +484,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
       ) : loadError ? (
         <View style={styles.loadErrorBlock}>
           <AppText style={styles.error}>{loadError}</AppText>
-          <Button variant="secondary" accent label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
+          <Button variant="secondary" label="Try again" loading={retrying} onPress={onRetry} style={styles.retryButton} />
         </View>
       ) : packages.length === 0 ? (
         <AppText style={styles.error}>No subscription plans are available right now.</AppText>
@@ -623,7 +623,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
 
       {isGuest ? (
         <View>
-          <Button label={GUEST_PURCHASE_CTA} variant="premium" onPress={() => setCreateAccountOpen(true)} />
+          <Button label={GUEST_PURCHASE_CTA} variant="primary" onPress={() => setCreateAccountOpen(true)} />
           <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
         </View>
       ) : (
@@ -638,7 +638,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </View>
       ) : null}
       <Button
-        variant="premium"
+        variant="primary"
         label={trial ? trialCtaLabel(trial) : 'Continue'}
         onPress={() => selected && onPurchase(selected)}
         disabled={!selected}

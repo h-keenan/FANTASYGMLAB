@@ -231,7 +231,7 @@ export function TradeHubContent({
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {tradeHubGateBody(entitlement.free_limit, null)}
           </p>
-          <ButtonLink href="/premium" variant="premium" size="sm">
+          <ButtonLink href="/premium" variant="primary" size="sm">
             {TRADE_HUB_UPGRADE_LABEL}
           </ButtonLink>
         </div>

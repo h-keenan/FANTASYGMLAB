@@ -24,7 +24,7 @@ export function UsageProTeaser({ gate, feature = "advanced_usage" }: { gate: Usa
           <li key={item}>{item}</li>
         ))}
       </ul>
-      <ButtonLink href="/premium" variant="premium" size="sm" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
+      <ButtonLink href="/premium" variant="primary" size="sm" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
         Upgrade to Pro <Icon name="arrow-right" size="sm" />
       </ButtonLink>
     </AccentCard>

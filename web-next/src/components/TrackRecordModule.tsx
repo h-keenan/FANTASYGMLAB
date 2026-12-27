@@ -61,7 +61,7 @@ export function TrackRecordView({ record }: { record: TrackRecordResponse }) {
           <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Advice vs your own calls and confidence calibration
           </span>
-          <ButtonLink href="/premium" variant="premium" size="sm">
+          <ButtonLink href="/premium" variant="primary" size="sm">
             See Pro
           </ButtonLink>
         </div>

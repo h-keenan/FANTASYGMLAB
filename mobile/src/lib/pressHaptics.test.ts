@@ -19,8 +19,8 @@ describe('pressHaptic (the shared pressable rule)', () => {
     assert.equal(pressHaptic({ explicit: false, role: 'tab' }), null);
   });
   it('primary buttons play a light impact; secondary and ghost stay quiet; a prop overrides', () => {
-    for (const v of ['primary', 'premium', 'danger', 'accentOutline']) assert.equal(buttonHaptic(v), 'tap');
-    for (const v of ['secondary', 'ghost', 'dangerOutline', 'premiumOutline']) assert.equal(buttonHaptic(v), false);
+    for (const v of ['primary', 'danger']) assert.equal(buttonHaptic(v), 'tap');
+    for (const v of ['secondary', 'ghost']) assert.equal(buttonHaptic(v), false);
     assert.equal(buttonHaptic('primary', false), false);
     assert.equal(buttonHaptic('ghost', 'success'), 'success');
   });

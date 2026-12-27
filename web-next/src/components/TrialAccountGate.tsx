@@ -37,7 +37,7 @@ export function TrialAccountGate({ onSignedIn }: { onSignedIn?: () => void }) {
           <SignInForm onSignedIn={() => onSignedIn?.()} />
         </div>
       ) : (
-        <Button variant="premium" type="button" onClick={() => setOpen(true)} style={{ alignSelf: "auto" }}>
+        <Button variant="primary" type="button" onClick={() => setOpen(true)} style={{ alignSelf: "auto" }}>
           Create account
         </Button>
       )}

@@ -28,7 +28,7 @@ export function LimitWall({ wall, feature }: { wall: LimitWallModel; feature: st
       <p className="text-sm m-0" style={{ color: "var(--color-text-secondary)" }}>
         {wall.proLine}
       </p>
-      <ButtonLink href="/premium" variant="premium" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
+      <ButtonLink href="/premium" variant="primary" onClick={() => trackUse(feature, "upsell_tapped", { tier: "free" })}>
         {wall.ctaLabel} <Icon name="arrow-right" size="sm" />
       </ButtonLink>
     </AccentCard>

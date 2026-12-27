@@ -202,7 +202,7 @@ export function SimMakeRoomSheet({
             trailing={
               <span className="flex flex-wrap items-center justify-end gap-1.5">
                 {simMakeRoomOptions(player, moveContext(state)).map((to) => (
-                  <Button key={to} size="sm" variant={to === "cut" ? "danger" : "secondary"} outline={to === "cut"} aria-label={`${MAKE_ROOM_LABEL[to]} ${player.name}`} onClick={() => void onPick(player, to)}>
+                  <Button key={to} size="sm" variant="secondary" aria-label={`${MAKE_ROOM_LABEL[to]} ${player.name}`} onClick={() => void onPick(player, to)}>
                     {MAKE_ROOM_LABEL[to]}
                   </Button>
                 ))}

@@ -70,7 +70,7 @@ export default function ConfirmInPlace({
   onConfirm,
   errorText = DEFAULT_ERROR_TEXT,
   disabled = false,
-  buttonVariant = 'danger',
+  buttonVariant = 'secondary',
   size = 'md',
   icon,
   rowContent,
@@ -160,7 +160,7 @@ export default function ConfirmInPlace({
         </AppText>
       </PressableScale>
     ) : (
-      <Button label={label} variant={buttonVariant} outline={buttonVariant === 'danger'} size={size} disabled={disabled} onPress={onTrigger} />
+      <Button label={label} variant={buttonVariant} size={size} disabled={disabled} onPress={onTrigger} />
     );
 
   const panel = (

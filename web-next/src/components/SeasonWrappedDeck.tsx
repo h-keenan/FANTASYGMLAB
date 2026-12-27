@@ -235,7 +235,7 @@ function MovesSlide({ body }: { body: Body<"moves"> }) {
       ) : body.tradeLocked ? (
         <Surface padding="md" className="wrapped-rise" style={rise(0)} testId="wrapped-locked">
           <p className="text-body-sm font-semibold">{WRAPPED_COPY.tradeLocked}</p>
-          <ButtonLink href="/premium" variant="premium" fullWidth aria-label="Unlock your best trade with Pro">{WRAPPED_COPY.unlock}</ButtonLink>
+          <ButtonLink href="/premium" variant="primary" fullWidth aria-label="Unlock your best trade with Pro">{WRAPPED_COPY.unlock}</ButtonLink>
         </Surface>
       ) : null}
       {body.pickup ? (
@@ -569,7 +569,7 @@ function CardShareButton({ deck, cardId, itemId }: { deck: WrappedDeck; cardId: 
   });
   return (
     <div className="flex flex-col gap-1">
-      <Button variant="secondary" accent fullWidth onClick={share.onClick} disabled={share.busy}>{share.label(WRAPPED_COPY.shareCard)}</Button>
+      <Button variant="secondary" fullWidth onClick={share.onClick} disabled={share.busy}>{share.label(WRAPPED_COPY.shareCard)}</Button>
       {share.status ? <span role="status" className="text-center text-caption" style={{ color: "var(--color-text-muted)" }}>{share.status}</span> : null}
     </div>
   );

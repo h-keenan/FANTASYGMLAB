@@ -265,7 +265,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         {acquisition.addNow && addNowHref ? (
           <>
             <AddNowLink href={addNowHref} steal={player.steal_available === true} />
-            <Button fullWidth variant="secondary" accent onClick={review}>
+            <Button fullWidth variant="secondary" onClick={review}>
               {WAIVER_COPY.reviewAdd}
             </Button>
           </>
@@ -907,7 +907,7 @@ export function WaiversContent({
                   Pro also adds usage trends and role flags to each pickup.
                 </p>
               ) : null}
-              <ButtonLink href="/premium" variant="premium" size="sm">
+              <ButtonLink href="/premium" variant="primary" size="sm">
                 Upgrade <Icon name="arrow-right" size="sm" />
               </ButtonLink>
             </div>

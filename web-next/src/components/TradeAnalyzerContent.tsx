@@ -1090,7 +1090,7 @@ export function TradeAnalyzerContent({
           <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Role changes for players in this trade
           </span>
-          <ButtonLink href="/premium" variant="premium" size="sm">
+          <ButtonLink href="/premium" variant="primary" size="sm">
             See Pro
           </ButtonLink>
         </div>

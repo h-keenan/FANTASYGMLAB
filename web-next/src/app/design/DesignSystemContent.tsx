@@ -489,9 +489,6 @@ export function DesignSystemContent() {
             <Variant label="Danger">
               <Button variant="danger">Delete account</Button>
             </Variant>
-            <Variant label="Danger outline">
-              <Button variant="danger" outline>Remove league</Button>
-            </Variant>
             <Variant label="Disabled primary">
               <Button disabled>Analyze trade</Button>
             </Variant>
@@ -523,27 +520,27 @@ export function DesignSystemContent() {
       </Family>
 
       {/* PREMIUM */}
-      <Family id="premium" title="Pro" note="Everything premium is gold with a soft glow (owner, 2026-10-23). Primary cyan stays for non-premium actions.">
-        <Spec name="Button premium" path="web-next/src/components/Button.tsx" note="variant premium, or premium + outline. Dark ink on gold; glow pulses like the prestige rings (static under reduced motion).">
+      <Family id="premium" title="Pro" note="Pro actions use the same plain buttons as everything else (primary cyan, secondary outline, text). Gold stays on badges and locked-card borders only.">
+        <Spec name="Pro buttons" path="web-next/src/components/Button.tsx" note="No special variant: primary for the one upgrade action, secondary or ghost (text) for Restore purchases.">
           <div className="grid grid-cols-2 gap-3">
             <Variant label="Pro">
-              <Button variant="premium">Manage Billing</Button>
+              <Button variant="primary">Manage Billing</Button>
             </Variant>
             <Variant label="Disabled">
-              <Button variant="premium" disabled>
+              <Button variant="primary" disabled>
                 Manage Billing
               </Button>
             </Variant>
             <Variant label="Loading">
-              <Button variant="premium" loading>
+              <Button variant="primary" loading>
                 Opening…
               </Button>
             </Variant>
             <Variant label="Outline (Restore)">
-              <Button variant="premium" outline>Restore purchases</Button>
+              <Button variant="secondary">Restore purchases</Button>
             </Variant>
             <Variant label="Link">
-              <ButtonLink href="/design#premium" variant="premium" size="sm">
+              <ButtonLink href="/design#premium" variant="primary" size="sm">
                 Upgrade →
               </ButtonLink>
             </Variant>

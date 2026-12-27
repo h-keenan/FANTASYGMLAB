@@ -204,6 +204,8 @@
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-control: 14px;
+  --radius-button: 10px;
+  --button-height: 48px;
   --radius-panel: 20px;
   --radius-sheet: 28px;
   /* Brand-continuity audit, 2026-10-17: this was 2px — barely rounds a
@@ -667,9 +669,6 @@ body {
   --glass-specular: rgba(255, 255, 255, 0.28);
   --glass-shade: rgba(0, 0, 0, 0.35);
   --glass-sheen: rgba(255, 255, 255, 0.14);
-  --btn-specular-primary: rgba(255, 255, 255, 0.65);
-  --btn-specular-secondary: rgba(255, 255, 255, 0.28);
-  --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
   --btn-primary-ink: #0b1220;
   --glass-glow-border: rgba(103, 232, 249, 0.45);
   --glass-glow-shadow:
@@ -698,9 +697,6 @@ body {
     --glass-specular: rgba(255, 255, 255, 0.9);
     --glass-shade: rgba(10, 30, 45, 0.12);
     --glass-sheen: rgba(255, 255, 255, 0.6);
-    --btn-specular-primary: rgba(255, 255, 255, 0.65);
-    --btn-specular-secondary: rgba(255, 255, 255, 0.9);
-    --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
     --glass-glow-border: rgba(0, 118, 140, 0.55);
     --glass-glow-shadow:
       inset 0 1px 0 #fff,
@@ -730,9 +726,6 @@ body {
   --glass-specular: rgba(255, 255, 255, 0.9);
   --glass-shade: rgba(10, 30, 45, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.6);
-  --btn-specular-primary: rgba(255, 255, 255, 0.65);
-  --btn-specular-secondary: rgba(255, 255, 255, 0.9);
-  --btn-primary-gradient: linear-gradient(180deg, #7ceefc, #22d3ee 55%, #1bb8d2);
   --glass-glow-border: rgba(0, 118, 140, 0.55);
   --glass-glow-shadow:
     inset 0 1px 0 #fff,
@@ -760,7 +753,6 @@ body {
   box-shadow: var(--glass-glow-shadow), inset 0 -1px 0 var(--glass-shade);
 }
 /* A row/chip nested inside glass: lighter tint + catch-light, NO backdrop-filter of its own (one blur per stack). */
-.btn-primary-glass { background-image: var(--btn-primary-gradient); }
 .glass-nested {
   background: var(--glass-nested-bg);
   border: 1px solid var(--glass-nested-border);
@@ -2639,41 +2631,14 @@ a {
   }
 }
 
-/* Premium glow (owner 2026-10-23): the prestige-ring glow recipe in gold.
-   box-shadow only (no layout shift). `.premium-glow` pulses gently like the
-   prestige rings; reduced-motion gets the static glow. `.premium-glow-card`
-   is the same glow, static, for a large locked card. */
-@keyframes premium-glow-pulse {
-  0%, 100% {
-    box-shadow: 0 0 8px var(--color-premium-glow-soft), 0 0 20px var(--color-premium-glow-soft), 0 0 36px var(--color-premium-glow-soft);
-  }
-  50% {
-    box-shadow: 0 0 10px var(--color-premium-glow), 0 0 26px var(--color-premium-glow), 0 0 52px var(--color-premium-glow-soft);
-  }
-}
-.premium-glow {
-  box-shadow: 0 0 10px var(--color-premium-glow), 0 0 22px var(--color-premium-glow), 0 0 44px var(--color-premium-glow-soft);
-  animation: premium-glow-pulse 2.5s ease-in-out infinite;
-}
+/* Premium surface (formerly a pulsing gold glow): a plain gold border, no shadow. Buttons no longer glow. */
 .premium-glow-card {
   border-color: var(--color-premium);
-  box-shadow: 0 0 12px var(--color-premium-glow-soft), 0 0 30px var(--color-premium-glow-soft), 0 0 56px var(--color-premium-glow-soft);
 }
-.premium-glow:active:not(:disabled) {
-  animation: none;
-  filter: brightness(0.94);
-  box-shadow: 0 0 3px var(--color-premium-glow-soft);
-}
-.premium-glow:disabled,
-.premium-glow[aria-disabled="true"] {
-  animation: none;
-  box-shadow: none;
-}
-@media (prefers-reduced-motion: reduce) {
-  .premium-glow {
-    animation: none;
-  }
-}
+
+/* Plain buttons (components/Button.tsx): one height, one radius, a simple darker-fill press state. */
+.btn-plain:active:not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.9); }
+.btn-ghost:active:not(:disabled) { filter: none; opacity: 0.7; }
 
 /* Landing page forced-dark scope (src/app/page.tsx) — coridian_, 2026-10-18:
    screenshotted the real site in light mode (a real, common system

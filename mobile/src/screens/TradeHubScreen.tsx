@@ -503,7 +503,7 @@ function AllTradesFooter({
         <AppText style={styles.gateBody}>
           Free shows {entitlement?.free_limit} ideas across All Trades. Go Pro to browse every team.
         </AppText>
-        <Button label={TRADE_HUB_UPGRADE_LABEL} variant="premium" onPress={onUpgrade} style={styles.gatePrimaryButton} />
+        <Button label={TRADE_HUB_UPGRADE_LABEL} variant="primary" onPress={onUpgrade} style={styles.gatePrimaryButton} />
       </AnimatedCard>
     );
   }
@@ -543,7 +543,7 @@ function TradeHubGateCard({
             style={styles.gatePrimaryButton}
           />
         ) : null}
-        <Button label="Upgrade to Pro" variant="premium" onPress={onUpgrade} style={styles.gatePrimaryButton} />
+        <Button label="Upgrade to Pro" variant="primary" onPress={onUpgrade} style={styles.gatePrimaryButton} />
       </View>
     </AnimatedCard>
   );

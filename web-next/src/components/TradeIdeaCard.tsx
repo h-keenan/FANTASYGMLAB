@@ -100,7 +100,7 @@ export function ShareTradeButton({
     <>
     <Button
       ref={observe}
-      variant="secondary" accent
+      variant="secondary"
       onClick={onShare}
       disabled={preparingImage}
       // coridian_, 2026-10-18: "The share trade button is still just text": it is a real bordered button now,

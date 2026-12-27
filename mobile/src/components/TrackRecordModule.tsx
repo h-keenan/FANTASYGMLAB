@@ -70,7 +70,7 @@ export function TrackRecordView({ record, onUpgrade }: { record: TrackRecordResp
       {showLock ? (
         <View style={styles.lock} testID="track-record-lock">
           <AppText style={styles.secondary}>Pro: advice vs your own calls and confidence calibration</AppText>
-          {onUpgrade ? <Button label="See Pro" variant="premium" size="sm" onPress={onUpgrade} /> : null}
+          {onUpgrade ? <Button label="See Pro" variant="primary" size="sm" onPress={onUpgrade} /> : null}
         </View>
       ) : null}
     </CompactModule>
