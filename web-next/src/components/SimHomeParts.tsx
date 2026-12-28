@@ -79,7 +79,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{model.eyebrow}</span>
         <h2 className="min-w-0 break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{model.name}</h2>
         <div className="flex flex-wrap items-center gap-1.5">
-          {model.streak ? <span data-testid="sim-hero-streak"><ToneBadge label={simStreakText(model.streak.signed)} color={model.streak.signed > 0 ? "var(--color-success)" : "var(--color-warning)"} size="sm" /></span> : null}
+          {model.streak ? <span data-testid="sim-hero-streak" data-delta={model.streak.signed > 0 ? "up" : "down"}><ToneBadge label={simStreakText(model.streak.signed)} color={model.streak.signed > 0 ? "var(--color-success)" : "var(--color-warning)"} size="sm" /></span> : null}
           {model.rankLabel ? <ToneBadge label={model.rankLabel} color="var(--color-accent)" size="sm" /> : null}
           {model.playoff ? <SimChipPill chip={model.playoff} /> : null}
         </div>
