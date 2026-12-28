@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterable, Mapping, Protocol
 
 from modules import idp_scoring
+from modules.coerce import float_finite_or_default as _num  # blank/NA/NaN/inf -> 0.0
 
 SOURCE_NAME = "nflverse"
 ATTRIBUTION_TEXT = "Stats: nflverse (nflverse.com), CC BY 4.0. Re-scored by FantasyDesk."
@@ -72,19 +73,6 @@ class StatsSource(Protocol):
     name: str
 
     def fetch_week(self, season: int, week: int) -> WeekSnapshot: ...
-
-
-def _num(value: Any) -> float:
-    if value is None:
-        return 0.0
-    text = str(value).strip()
-    if text in ("", "NA", "NaN", "nan", "null"):
-        return 0.0
-    try:
-        out = float(text)
-    except ValueError:
-        return 0.0
-    return out if out == out else 0.0
 
 
 # canonical stat key -> nflverse columns that are summed
