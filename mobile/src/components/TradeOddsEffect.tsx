@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useQuery } from '@tanstack/react-query';
 
 import AppText from './AppText';
+import { Icon } from './Icon';
 import { api } from '../lib/api';
 import { tradeOddsView, type WhatIfTone } from '../lib/gamesPresentation';
 import { queryKeys } from '../lib/queryKeys';
@@ -75,7 +76,7 @@ export default function TradeOddsEffect({
     return (
       <PressableScale onPress={() => navigation.navigate('Paywall')} testID="trade-odds-upsell">
         <AppText style={styles.caption}>
-          {response.upsell?.title ?? 'See how a trade moves your odds'}. <AppText style={styles.upgrade}>Pro</AppText>
+          {response.upsell?.title ?? 'See how a trade moves your odds'}. <AppText style={styles.upgrade}>Pro</AppText> <Icon name="arrow-right" size="sm" color={colors.premium} />
         </AppText>
       </PressableScale>
     );

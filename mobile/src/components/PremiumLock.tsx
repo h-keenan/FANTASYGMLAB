@@ -67,6 +67,7 @@ export default function PremiumLock({ title, description, feature, previewKey, l
       ) : null}
       <Button
         label="Upgrade"
+        trailingIcon="arrow-right"
         variant="primary"
         onPress={() => {
           trackUse(gateFeature, 'upsell_tapped', { tier: 'free' });

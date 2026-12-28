@@ -699,15 +699,18 @@ function TeamsValues({
       <DashboardStatRow
         style={{ marginBottom: 0 }}
         items={[
-          { label: 'Your value', value: formatSeasonValue(comparison.my_season_value) },
+          { label: 'Your value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.my_season_value) },
           {
             label: 'Proj margin',
+            icon: 'trophy-outline',
             value: margin != null ? formatSigned(margin) : 'n/a',
             tone: margin != null && signedTone(margin) === 'positive' ? 'positive' : undefined,
           },
-          { label: 'Their value', value: formatSeasonValue(comparison.opponent_season_value) },
+          { label: 'Their value', icon: 'american-football-outline', iconColor: colors.success, value: formatSeasonValue(comparison.opponent_season_value) },
           {
             label: 'Value margin',
+            icon: 'shield-outline',
+            iconColor: colors.violet,
             value: valueMargin,
             tone: comparison.edge === 'you' ? 'positive' : undefined,
           },

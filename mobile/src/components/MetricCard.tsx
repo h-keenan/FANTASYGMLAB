@@ -29,6 +29,7 @@ type IoniconName = React.ComponentProps<typeof Ionicons>['name'];
 export default function MetricCard({
   label,
   icon,
+  iconColor,
   value,
   percentile,
   valueColor,
@@ -51,6 +52,8 @@ export default function MetricCard({
    * MetricCard caller (Dashboard snapshot, PlayerDetail stat grids, etc.)
    * keeps its plain text-only label unchanged. */
   icon?: IoniconName;
+  /** Tint for the icon (a semantic theme color, as web's per-metric snapshot glyphs); defaults to the accent. */
+  iconColor?: string;
   value: string | number | null;
   /** Dollar amount that counts to its new value (TickNumber: tween cap + reduced motion) instead of showing `value` as text. Undefined keeps the plain `value` text. */
   amount?: number | null;
@@ -106,6 +109,7 @@ export default function MetricCard({
     const denseBody = (
       <>
         <View style={styles.denseLabelRow}>
+          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? colors.accent} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={styles.denseLabel} numberOfLines={1}>
             {label}
           </AppText>
@@ -134,7 +138,7 @@ export default function MetricCard({
     <>
       <View style={[styles.labelRow, centered && styles.labelRowCentered]}>
         <View style={[styles.labelTextRow, centered && styles.centeredText]}>
-          {icon ? <Ionicons name={icon} size={11} color={colors.accent} style={styles.labelIcon} /> : null}
+          {icon ? <Ionicons name={icon} size={11} color={iconColor ?? colors.accent} style={styles.labelIcon} accessibilityElementsHidden importantForAccessibility="no" /> : null}
           <AppText style={[styles.label, centered && styles.centeredText]} numberOfLines={centered ? 2 : 1}>
             {label}
           </AppText>

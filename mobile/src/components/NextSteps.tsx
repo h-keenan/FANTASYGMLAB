@@ -54,7 +54,8 @@ export default function NextSteps({
             variant="secondary"
             size="sm"
             style={steps.length === 2 ? styles.cell : undefined}
-            label={`${NEXT_STEPS[step].label} →`}
+            label={NEXT_STEPS[step].label}
+            trailingIcon="arrow-right"
             onPress={() => {
               const target = NEXT_STEPS[step];
               navigation.navigate(target.route as 'Matchup', { leagueId, leagueName, ...(target.params ?? {}) } as never);
