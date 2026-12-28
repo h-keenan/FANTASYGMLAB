@@ -64,4 +64,3 @@ export class ProfileDb implements BillingStore {
     return Promise.resolve({ ok: true, error: "" });
   }
 }
-
