@@ -339,9 +339,11 @@ export default function MyTeamScreen({ route, navigation }: Props) {
 
         {tab === 'roster' ? (
           <>
-            <HeroEnter scope="my-team-rooms">
-              <RoomStrength bars={roomBars} />
-            </HeroEnter>
+            <View style={styles.roomsGap}>
+              <HeroEnter scope="my-team-rooms">
+                <RoomStrength bars={roomBars} />
+              </HeroEnter>
+            </View>
             {rosterTabs.map((t) => (
               <RosterSection
                 key={t.key}
@@ -463,6 +465,7 @@ function createStyles(colors: ThemeColors) {
   root: { flex: 1, backgroundColor: 'transparent' },
   container: { flex: 1, backgroundColor: 'transparent' },
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
+  roomsGap: { marginVertical: spacing.md },
   tabBar: { marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },

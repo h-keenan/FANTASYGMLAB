@@ -272,16 +272,16 @@ export default function WaiverRecommendationCard({
             <AppText style={styles.scoreLabel}>Value</AppText>
           </View>
           <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} size="md" />
+          <InfoMark
+            label="this waiver target"
+            beginnerOnly
+            lines={[
+              copy.help('waiverValue'),
+              copy.help('faab'),
+              player.confidence_label ? copy.help('waiverConfidence') : null,
+            ]}
+          />
         </View>
-        <InfoMark
-          label="this waiver target"
-          beginnerOnly
-          lines={[
-            copy.help('waiverValue'),
-            copy.help('faab'),
-            player.confidence_label ? copy.help('waiverConfidence') : null,
-          ]}
-        />
         {addNowButton}
         {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="ghost" style={styles.quietLink} onPress={onPress} /> : null}
       </HeroCard>

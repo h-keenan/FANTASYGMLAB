@@ -459,8 +459,10 @@ export default function WaiversScreen({ route, navigation }: Props) {
             need: teamNeedStat({ needs_model: needsModel, needed_positions: neededPositions }),
             room: rosterRoomChip(rosterState),
           })}
-          action={
-            !isEspnLeagueId(leagueId) ? (
+        >
+          <View style={styles.headerBody}>
+            {/* In the body, not the header row: beside the need chip it squeezed the title to "Free...". The main card has its own Add now link. */}
+            {!isEspnLeagueId(leagueId) ? (
               <PressableScale
                 onPress={() => void Linking.openURL(sleeperLeagueUrl(leagueId))}
                 accessibilityRole="link"
@@ -469,10 +471,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
               >
                 <TextWithArrow style={styles.sleeperLink} icon="arrow-up-right">Sleeper</TextWithArrow>
               </PressableScale>
-            ) : undefined
-          }
-        >
-          <View style={styles.headerBody}>
+            ) : null}
             <AppText style={styles.headerSubtitle}>Ranked by fit for your team.</AppText>
             <AppText style={styles.headerSubtitle}>
               {`Free agents ranked for your roster, ordered by fit for ${

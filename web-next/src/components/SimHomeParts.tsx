@@ -14,7 +14,7 @@ import { Delta } from "@/components/ui/Delta";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
-import {simStreakText, 
+import {simStreakText,
   simFeedOpenLabel,
   simFeedRowView,
   simFeedTarget,
