@@ -1,18 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import DeskBackdrop, { DESK_BOTTOM } from '../components/desk/DeskBackdrop';
-import { DeskHeader, DeskNote, DeskSkeleton, GameRail, Hero, LeaguesWindow, MovesPanel, PlayersPanel, StepsWindow, styles as deskStyles } from '../components/desk/DeskParts';
+import { DeskHeader, DeskNote, DeskSkeleton, GameRail, Hero, LeaguesWindow, MovesPanel, PlayersPanel, StepsWindow, TodayButton, styles as deskStyles } from '../components/desk/DeskParts';
 import { useAuth } from '../context/AuthContext';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { footerClearance } from '../lib/appFooter';
 import { contentWidth, deskPictureLayout, heroMinHeight } from '../lib/deskLayout';
-import { beginnerLeague, deskHeadline, liveFeedNote, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, type DeskGameView, type FirstStep } from '../lib/deskView';
-import { setLastLeague } from '../lib/lastLeague';
+import { beginnerLeague, deskHeadline, liveFeedNote, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, todayTarget, type DeskGameView, type FirstStep } from '../lib/deskView';
+import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { lastUpdatedText } from '../lib/offlineToday';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { useMotion } from '../lib/useMotion';
@@ -52,6 +52,18 @@ export default function DeskScreen() {
   }, []);
 
   const { glance, moves, live } = state.snapshot;
+
+  // The Today button opens the league used last (read again each time the Desk comes back into view).
+  const [lastLeagueId, setLastLeagueId] = useState<string | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      let on = true;
+      void getLastLeague().then((l) => on && setLastLeagueId(l?.leagueId ?? null));
+      return () => {
+        on = false;
+      };
+    }, []),
+  );
   const view = screenState(glance, live, state.loaded.glance, state.failed.glance);
   const leagues = useMemo(() => glance?.leagues ?? [], [glance]);
   const headline = useMemo(() => (view.loading ? null : deskHeadline({ glance, moves, live, now, glanceLoaded: state.loaded.glance })), [view.loading, glance, moves, live, now, state.loaded.glance]);
@@ -96,6 +108,12 @@ export default function DeskScreen() {
     void setLastLeague({ leagueId: l.league_id, leagueName: l.league_name });
     navigation.navigate('Matchup', { leagueId: l.league_id, leagueName: l.league_name });
   };
+  const today = useMemo(() => todayTarget(leagues, lastLeagueId), [leagues, lastLeagueId]);
+  const openToday = () => {
+    if (!today) return;
+    void setLastLeague(today);
+    navigation.navigate('Dashboard', today);
+  };
   const openGame = (g: DeskGameView) => navigation.navigate('DeskGame', { game: g.game });
   const openStep = (key: FirstStep['key']) => {
     if (key === 'connect') navigation.navigate('Home', { openAddLeague: true });
@@ -138,6 +156,7 @@ export default function DeskScreen() {
               <DeskSkeleton beginner={beginner} />
             ) : (
               <>
+                {today ? <TodayButton leagueName={today.leagueName} onOpen={openToday} /> : null}
                 {games.length ? <GameRail games={games} onOpen={openGame} /> : null}
                 {noteText ? <DeskNote text={noteText} /> : null}
                 {!glance && state.failed.glance ? <DeskNote text="Your leagues did not load." action="Try again" onAction={onRefresh} /> : null}

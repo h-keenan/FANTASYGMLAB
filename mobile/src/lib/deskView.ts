@@ -408,3 +408,10 @@ export function liveFeedNote(live: DeskLive | null): string | null {
   if (skipped.length) return `Live plays for ${skipped.map((l) => l.league_name).join(', ')} are not available right now.`;
   return null;
 }
+
+/** The league the Today button opens: the one used last if it is still one of yours, else the first; null with no leagues (no button). */
+export function todayTarget(leagues: readonly { league_id: string; league_name: string }[], lastLeagueId: string | null | undefined): { leagueId: string; leagueName: string } | null {
+  if (!leagues.length) return null;
+  const pick = leagues.find((l) => l.league_id === lastLeagueId) ?? leagues[0];
+  return { leagueId: pick.league_id, leagueName: pick.league_name };
+}

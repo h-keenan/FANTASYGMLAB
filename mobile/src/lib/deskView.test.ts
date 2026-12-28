@@ -137,3 +137,12 @@ test('beginner: one matchup and first steps that exist', () => {
   assert.deepEqual(firstSteps(false).map((s) => s.key), ['connect', 'sample', 'practice']);
   assert.deepEqual(firstSteps(true).map((s) => s.key), ['guide', 'practice']);
 });
+
+test('Today button: last league if still yours, else the first, none without leagues', async () => {
+  const { todayTarget } = await import('./deskView.ts');
+  const ls = [{ league_id: 'A', league_name: 'Alpha' }, { league_id: 'B', league_name: 'Bravo' }];
+  assert.deepEqual(todayTarget(ls, 'B'), { leagueId: 'B', leagueName: 'Bravo' });
+  assert.deepEqual(todayTarget(ls, 'gone'), { leagueId: 'A', leagueName: 'Alpha' });
+  assert.deepEqual(todayTarget(ls, null), { leagueId: 'A', leagueName: 'Alpha' });
+  assert.equal(todayTarget([], 'A'), null);
+});

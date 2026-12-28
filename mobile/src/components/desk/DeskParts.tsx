@@ -321,6 +321,10 @@ export const styles = StyleSheet.create({
   brand: { fontSize: FS.titleSm, fontWeight: fontWeights.bold },
   avatarHit: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   hero: { justifyContent: 'flex-end', paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, gap: spacing.xs },
+  todayButton: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingHorizontal: spacing.lg, paddingVertical: spacing.sm },
+  todayText: { flex: 1, minWidth: 0 },
+  todayLabel: { fontSize: FS.bodyLg, lineHeight: 22, fontWeight: fontWeights.bold },
+  todayLeague: { fontSize: FS.bodySm, lineHeight: 20 },
   heroTitle: { fontSize: FS.display, lineHeight: 40, fontWeight: fontWeights.bold },
   heroDetail: { fontSize: FS.bodyLg, lineHeight: 24 },
   rail: { paddingHorizontal: spacing.md, gap: 9, paddingVertical: 4 },
@@ -352,3 +356,21 @@ export const styles = StyleSheet.create({
   note: { marginHorizontal: spacing.md, padding: spacing.md, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   noteAction: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.sm },
 });
+
+/** One tap to the existing Today page of the league used last. Solid panel so it reads over both pictures; zooms like every window. */
+export function TodayButton({ leagueName, onOpen }: { leagueName: string; onOpen: () => void }) {
+  const { panel, colors } = usePanel();
+  return (
+    <ZoomWindow onOpen={onOpen} accessibilityLabel={`Today, ${leagueName}`} accessibilityHint="Opens Today for this league" style={[panel, styles.todayButton]} testID="desk-today">
+      <View style={styles.todayText}>
+        <AppText style={[styles.todayLabel, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
+          Today
+        </AppText>
+        <AppText style={[styles.todayLeague, { color: colors.textSecondary }]} numberOfLines={1} maxFontSizeMultiplier={1.3}>
+          {leagueName}
+        </AppText>
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+    </ZoomWindow>
+  );
+}
