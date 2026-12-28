@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
+import FrostedBackdrop from './FrostedBackdrop';
 import { ToastSlot } from './UndoToast';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { NOTICE_MS, noticeText, noticeToneFor, type NoticeTone } from '../lib/notice';
@@ -56,6 +57,7 @@ function NoticeBody({ message, tone }: { message: string; tone: NoticeTone }) {
   const edge = tone === 'error' ? colors.danger : tone === 'success' ? colors.success : colors.glassBorder;
   return (
     <View style={[styles.toast, { borderColor: edge }]} accessibilityLiveRegion="polite" accessibilityRole="alert" testID="notice-toast">
+      <FrostedBackdrop radius={radii.pill} />
       <AppText style={styles.text}>{message}</AppText>
     </View>
   );
@@ -78,7 +80,8 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: spacing.md,
       borderRadius: radii.pill,
       borderWidth: 1,
-      backgroundColor: colors.backgroundElevated,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill
+      overflow: 'hidden',
       ...shadows.resting,
     },
     text: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, textAlign: 'center' },

@@ -72,7 +72,7 @@
 .ui-sheet-eyebrow {
   margin: 0 0 2px;
   font-size: var(--text-caption);
-  font-weight: 700; 
+  font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--color-accent);
 }
@@ -667,7 +667,7 @@
   padding: 0;
   font-size: var(--text-caption);
   font-weight: 800;
-  letter-spacing: var(--letter-spacing-badge); 
+  letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
 .ui-fs-options {
@@ -1200,7 +1200,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-story-kicker {
   padding: 0 var(--space-lg);
   font-size: var(--text-caption);
-  font-weight: 800; 
+  font-weight: 800;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
