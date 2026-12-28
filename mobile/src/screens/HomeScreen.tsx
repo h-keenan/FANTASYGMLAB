@@ -744,14 +744,12 @@ export default function HomeScreen({ navigation, route }: Props) {
 
             <View style={styles.quickActions}>
               {defaultLeague ? (
-                <GlassCard primary style={styles.heroPad}>
                 <ContinueInHero
                   league={defaultLeague}
                   glance={heroGlance?.find((entry) => entry.league_id === defaultLeague.league_id) ?? null}
                   onOpen={() => openLeague(defaultLeague.league_id, defaultLeague.league_name || 'League')}
                   onOpenWaivers={() => navigation.navigate('Waivers', { leagueId: defaultLeague.league_id, leagueName: defaultLeague.league_name || 'League' })}
                 />
-                </GlassCard>
               ) : null}
               <GlassCard padding="none">
                 <ListRow
@@ -1189,7 +1187,6 @@ function createStyles(colors: ThemeColors) {
   container: { flex: 1, backgroundColor: 'transparent' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md, marginBottom: spacing.lg, paddingVertical: spacing.sm },
-  heroPad: { paddingVertical: 0 },
   accountText: { flex: 1, minWidth: 0, gap: 4 },
   email: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   planTag: { alignSelf: 'flex-start' },

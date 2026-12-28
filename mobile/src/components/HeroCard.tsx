@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import CardFrost, { FrostScope } from './CardFrost';
 import AppText from './AppText';
 import Button from './Button';
 import Tag from './Tag';
@@ -63,6 +64,8 @@ export default function HeroCard({
   return (
     <HeroEnter scope={enterScope ?? testID}>
     <View testID={testID} style={styles.card}>
+      <CardFrost radius={radii.lg} />
+      <FrostScope>
       <View style={[styles.header, block ? { backgroundColor: block, padding: spacing.lg, borderRadius: radii.lg } : null]} testID={block ? 'hero-team-block' : undefined}>
         {leading}
         <View style={styles.headerText}>
@@ -88,6 +91,7 @@ export default function HeroCard({
           <Button label={primaryLabel} onPress={onPrimary} variant="primary" />
         </View>
       ) : null}
+      </FrostScope>
     </View>
     </HeroEnter>
   );
@@ -98,10 +102,11 @@ function createStyles(colors: ThemeColors) {
     card: {
       overflow: 'hidden',
       gap: spacing.md,
-      paddingVertical: spacing.lg,
+      padding: spacing.lg,
       borderRadius: radii.lg,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: colors.border,
+      backgroundColor: colors.glass,
+      borderWidth: 1,
+      borderColor: colors.glassGlowBorder,
     },
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     headerText: { flex: 1, minWidth: 0 },

@@ -491,7 +491,7 @@ export default function PlayerQuickViewSheet({
     <>
     <SheetModal visible transparent animationType="fade" onRequestClose={explorer ? () => setExplorer(null) : onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close player quick view">
-        <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} onDismiss={onClose} testID="player-quick-view">
+        <SwipeDismissCard style={[styles.sheet, snap === 'peek' ? (peekPx != null ? { minHeight: peekPx, maxHeight: peekPx } : styles.sheetPeek) : styles.sheetFull]} showHandle={false} onDismiss={onClose} testID="player-quick-view">
           <View
             style={styles.grip}
             accessible

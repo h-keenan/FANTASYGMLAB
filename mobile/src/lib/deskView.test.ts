@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { beginnerLeague, deskHeadline, deskMode, firstSteps, gameViews, leagueView, movesPanel, moveDestination, movePlayer, movesToShow, newEventsFor, playerViews, pollIntervalMs, standingLine } from './deskView.ts';
+import { beginnerLeague, deskHeadline, deskMode, firstSteps, gameViews, leagueView, movesPanel, moveDestination, movePlayer, movesToShow, newEventsFor, playerViews, pollIntervalMs, standingLine, tint } from './deskView.ts';
 import type { DeskGlance, DeskLive, DeskMoves } from './deskTypes.ts';
 
 const NOW = Date.parse('2026-12-27T15:00:00Z');
@@ -161,4 +161,10 @@ test('moves: the leagues read stands in while the server has no moves list, and 
 test('a move without a team gets it from the leagues read', () => {
   const glance = { leagues: [{ league_id: 'L', league_name: 'W', playing_today: [{ player_id: '7', name: 'A B', team: 'KC', position: 'WR' }] }] };
   assert.equal(movePlayer({ id: 'x', league_id: 'L', league_name: 'W', kind: 'lineup', headline: 'Start A. B', players: [{ player_id: '7', name: 'A B' }] }, glance, null)?.team, 'KC');
+});
+
+test('tint reads both team colour formats, so a photo card is never grey for a known team', () => {
+  assert.equal(tint('#003594', 0.85), 'rgba(0, 53, 148, 0.85)');
+  assert.equal(tint('hsl(210 50% 40%)', 0.3), 'hsla(210, 50%, 40%, 0.3)');
+  assert.equal(tint(null, 0.4), 'rgba(255,255,255,0.1)');
 });

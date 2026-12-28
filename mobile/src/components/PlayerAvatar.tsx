@@ -41,7 +41,10 @@ const HALO: Record<Exclude<TierGlowIntensity, null>, { reach: number; opacity: n
  * player's VALUE level (the ring keeps his position colour), brightest at the photo's edge and fading to nothing, with no visible rim.
  */
 function PrestigeGlow({ size, color, intensity }: { size: number; color: string; intensity: Exclude<TierGlowIntensity, null> }) {
-  const { reach, opacity } = HALO[intensity];
+  // List-row photos sit close together, so their halo stays tight and soft; the big photos get the full one.
+  const small = size < 72;
+  const reach = HALO[intensity].reach * (small ? 0.6 : 1);
+  const opacity = HALO[intensity].opacity * (small ? 0.7 : 1);
   const { durationMs } = GLOW_STYLE_BY_INTENSITY[intensity];
   const gradientId = React.useId().replace(/:/g, '');
   const pulse = useSharedValue(0);
@@ -66,7 +69,10 @@ function PrestigeGlow({ size, color, intensity }: { size: number; color: string;
       <Svg width={box} height={box}>
         <Defs>
           <RadialGradient id={gradientId} cx="50%" cy="50%" r="50%">
-            <Stop offset={Math.max(0, edge - 0.08)} stopColor={color} stopOpacity={opacity} />
+            {/* Empty behind the photo: the photos are see-through cut-outs, so a filled centre would tint the player's background. */}
+            <Stop offset={0} stopColor={color} stopOpacity={0} />
+            <Stop offset={Math.max(0, edge - 0.04)} stopColor={color} stopOpacity={0} />
+            <Stop offset={Math.max(0, edge - 0.03)} stopColor={color} stopOpacity={opacity} />
             <Stop offset={edge + (1 - edge) * 0.45} stopColor={color} stopOpacity={opacity * 0.38} />
             <Stop offset={1} stopColor={color} stopOpacity={0} />
           </RadialGradient>
