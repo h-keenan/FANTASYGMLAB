@@ -3,6 +3,8 @@
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ListRow } from "@/components/ui/kit";
 import { SectionHeading } from "@/components/SectionHeading";
+import { PositionBadge } from "@/components/PositionBadge";
+import { posAccentStyle } from "@/lib/playerPresentation";
 import type { DayLineupRow } from "@/lib/todayDay";
 
 /**
@@ -15,17 +17,19 @@ export function TodayLineupList({ rows }: { rows: ReadonlyArray<DayLineupRow> })
   return (
     <section className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-lineup">
       <SectionHeading sentenceCase>Your lineup</SectionHeading>
-      <div className="plain-list">
+      <div className="today-lineup-card glass-surface">
         {rows.map((r) => (
+          <div key={r.key} className="pos-accent" style={posAccentStyle(r.position)}>
           <ListRow
-            key={r.key}
             avatar={r.playerId ? <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" nonInteractive="the row names the player" /> : <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{r.slot}</span>}
             title={r.name}
+            titleExtra={r.position ? <PositionBadge position={r.position} /> : undefined}
             subtitle={[r.playerId ? r.slot : null, r.injury, r.sub].filter(Boolean).join(" \u00B7 ")}
             value={r.value ?? undefined}
             valueLabel={r.valueKind === "points" ? "points" : r.valueKind === "projected" ? "projected" : undefined}
             testId="today-lineup-row"
           />
+          </div>
         ))}
       </div>
     </section>

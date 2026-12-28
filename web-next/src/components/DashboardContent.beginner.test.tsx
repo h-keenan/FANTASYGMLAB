@@ -75,7 +75,7 @@ describe("DashboardContent for a beginner", () => {
     // The Playoffs row is a plain row (no "?" in it); the rank glossary lives on My Team.
     expect(screen.getByTestId("overview-playoffs").querySelectorAll("[data-info-mark]")).toHaveLength(0);
     expect(screen.queryByText(/What "This season" means/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^This week checks six things at a glance/)).toBeInTheDocument(); // the This week help
+    expect(screen.getByText(/^This week lists what needs you first/)).toBeInTheDocument(); // the This week help
   });
 
   it("tells a beginner no move is needed when no row needs action", async () => {

@@ -23,6 +23,8 @@ export interface ListRowProps {
   /** Crest, avatar or icon (40px box). Decorative: the title names the row. */
   avatar?: ReactNode;
   title: string;
+  /** A small node right after the title, such as a position pill. */
+  titleExtra?: ReactNode;
   subtitle?: string;
   /** Trailing value ("91", "$9"). Ignored when `trailing` is given. */
   value?: string;
@@ -44,6 +46,7 @@ export interface ListRowProps {
 export function ListRow({
   avatar,
   title,
+  titleExtra,
   subtitle,
   value,
   valueLabel,
@@ -66,7 +69,7 @@ export function ListRow({
         </span>
       ) : null}
       <span className="kit-row-main">
-        <span className="kit-row-title">{title}</span>
+        <span className="kit-row-title">{title}{titleExtra ? <span className="kit-row-title-extra">{titleExtra}</span> : null}</span>
         {subtitle ? <span className="kit-row-subtitle">{subtitle}</span> : null}
       </span>
       {trailing || value ? (

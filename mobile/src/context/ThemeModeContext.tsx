@@ -3,7 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import { useColorScheme } from 'react-native';
 
 import { api } from '../lib/api';
-import { DEFAULT_THEME_MODE, type ThemeMode } from '../lib/themeCopy';
+import { APP_DEFAULT_THEME_MODE, type ThemeMode } from '../lib/themeCopy';
 import { resolveIsDark } from '../lib/themeResolve';
 import { darkColors, lightColors, type ThemeColors } from '../theme';
 
@@ -13,7 +13,7 @@ const KEY = 'fgl:theme-mode';
 // Auto (follow the device) until the person picks otherwise (the same default web
 // uses, from the shared lib/themeCopy.ts). Only a tap on a theme option, or the
 // account's saved choice, ever writes a stored value, so a stored value is always a real choice.
-const DEFAULT_MODE: ThemeMode = DEFAULT_THEME_MODE;
+const DEFAULT_MODE: ThemeMode = APP_DEFAULT_THEME_MODE;
 
 interface ThemeModeContextValue {
   mode: ThemeMode;

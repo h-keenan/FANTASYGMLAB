@@ -37,7 +37,7 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
               <PlayerAvatarSlot player={{ id: row.player.id, name: row.player.name, position: row.player.position, team: row.player.team, tier: row.player.tier }} tier="row" nonInteractive="the row's action is the tap target" />
               <span className="flex min-w-0 flex-1 basis-28 flex-col">
                 <span className="truncate text-caption font-extrabold " style={{ ...KICKER, color: /trade/i.test(row.kicker) ? "var(--color-cat-trades)" : /waiver/i.test(row.kicker) ? "var(--color-cat-waivers)" : KICKER.color }}>{row.kicker}</span>
-                <span className="line-clamp-3 text-body-sm font-extrabold leading-snug">{row.title}</span>
+                <span className="text-body-sm font-extrabold leading-snug">{row.title}</span>
                 {row.sub ? (
                   (() => {
                     // A "+14 value" sub-line is a real trade value change: the shared Delta (never a plain coloured string).

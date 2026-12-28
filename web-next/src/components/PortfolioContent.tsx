@@ -320,6 +320,7 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
         <div className="min-w-0 flex-1">
           {/* Same Sleeper CDN avatar the user's own roster has everywhere else. The whole header row opens the
               dashboard; the archive menu is its own 44px control beside it, never inside the row. */}
+          {/* team-tap-exempt: the user's own team inside the row that opens its dashboard (no second tap target in a link) */}
           <ListRow
             divider={false}
             avatar={<TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />}
@@ -390,7 +391,7 @@ function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league:
       )}
 
       <ButtonLink href={dashboardHref} variant="ghost" fullWidth className="mt-3">
-        Open {league.league_name} Dashboard →
+        Open {league.league_name} Dashboard
       </ButtonLink>
       </div>
       </Surface>

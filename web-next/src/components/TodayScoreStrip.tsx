@@ -12,7 +12,7 @@ export function TodayScoreStrip({ games }: { games: ReadonlyArray<DayGame> }) {
   if (games.length === 0) return null;
   return (
     <section aria-label="Today's games" data-testid="today-score-strip">
-      <ul className="today-strip" role="list">
+      <ul className="today-strip glass-surface" role="list">
         {games.map((g) => (
           <li key={g.key} className="today-strip-game" data-state={g.state} data-testid="today-strip-game">
             {[g.away, g.home].map((side) => {

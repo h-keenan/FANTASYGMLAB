@@ -11,6 +11,9 @@ import { TodayHealthModule } from "@/components/TodayHealthModule";
 import { DismissibleModule, TodayRestoreLine } from "@/components/DismissibleModule";
 import { SkeletonTodayHero } from "@/components/Skeleton";
 import { TodayMatchupCard } from "@/components/TodayMatchupCard";
+import { TodayScoreStrip } from "@/components/TodayScoreStrip";
+import { TodayLineupList } from "@/components/TodayLineupList";
+import { todayGames, todayLineupRows } from "@/lib/todayDay";
 import { TodayPriorityCard } from "@/components/TodayPriorityCard";
 import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref, handledRows } from "@/components/TodayDoFirst";
 import { LargeTitle } from "@/components/ui/TitleKit";
@@ -271,6 +274,10 @@ export function DashboardContent({
           <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
         </DismissibleModule>
       ) : null}
+
+      {/* The real games of the players in this matchup (nothing without a matchup), then the lineup with points or projections. */}
+      <TodayScoreStrip games={sampleToday ? sampleToday.day.games : todayGames(teamStatus.matchup)} />
+      <TodayLineupList rows={sampleToday ? sampleToday.day.lineup : todayLineupRows(teamStatus.matchup)} />
 
       {/* Desktop (1024+) keeps the ranked list; phones read the same decisions as the "Also today" rows inside the overview below. */}
       {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (

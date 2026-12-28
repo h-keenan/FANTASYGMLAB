@@ -102,7 +102,7 @@ const TEXT_SECONDARY = { color: "var(--color-text-secondary)" } as const;
 /** A tile that has nothing to draw (muted, or "all handled" with no figure): its one line of status, two lines at most. */
 function StatusText({ r }: { r: OverviewRow }) {
   return (
-    <span className="line-clamp-2 text-sm font-bold" style={r.state === "muted" ? TEXT_SECONDARY : undefined} data-testid="overview-status">
+    <span className="text-sm font-bold" style={r.state === "muted" ? TEXT_SECONDARY : undefined} data-testid="overview-status">
       {r.status}
     </span>
   );
@@ -135,7 +135,7 @@ function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
         {r.big}
       </span>
       {r.caption ? (
-        <span className="line-clamp-2 pt-1 text-sm leading-tight" style={TEXT_MUTED} data-testid="overview-caption">
+        <span className="pt-1 text-sm leading-tight" style={TEXT_MUTED} data-testid="overview-caption">
           {" "}
           {r.caption.split(" \u00B7 ").map((part, i) => (
             <span key={part} className="whitespace-nowrap">{i > 0 ? " \u00B7 " : ""}{part}</span>
@@ -289,7 +289,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-base font-extrabold leading-snug [overflow-wrap:break-word] [text-wrap:balance]" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
-            {r.caption ? <span className="line-clamp-2 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+            {r.caption ? <span className="text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>
           {action ? <span className="flex shrink-0 items-center self-stretch" data-testid="overview-action-slot">{action}</span> : null}
         </span>
@@ -302,7 +302,7 @@ function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string 
         <span className="flex min-w-0 items-center gap-3">
           <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
           <span className="flex min-w-0 flex-1 flex-col">
-            <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
+            <span className="min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
             {r.reason ? <span className="pt-0.5 text-sm font-semibold leading-snug [overflow-wrap:break-word]" style={TEXT_SECONDARY} data-testid="overview-relevance">{r.reason}</span> : null}
             {r.caption ? <span className="truncate pt-0.5 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
           </span>

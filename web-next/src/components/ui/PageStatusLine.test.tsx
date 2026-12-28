@@ -22,8 +22,8 @@ describe("PageStatusLine", () => {
 
   it("the Matchup hero kicker does not repeat the week the status line shows", () => {
     const base = { week: 10, live: false, final: false, myName: "You", opponentName: "Mike", myScore: null, opponentScore: null, myProjected: 100, opponentProjected: 90, winPercent: 60, kickedOff: false, playersLeft: null, swing: [] };
-    expect(matchupCardModel(base).kicker).toBe("WEEK 10");
-    expect(matchupCardModel({ ...base, omitWeek: true }).kicker).toBe("HEAD TO HEAD");
-    expect(matchupCardModel({ ...base, live: true, omitWeek: true }).kicker).toBe("LIVE");
+    expect(matchupCardModel(base).kicker).toBe("Week 10");
+    expect(matchupCardModel({ ...base, omitWeek: true }).kicker).toBe("Head to head");
+    expect(matchupCardModel({ ...base, live: true, omitWeek: true }).kicker).toBe("Live");
   });
 });
