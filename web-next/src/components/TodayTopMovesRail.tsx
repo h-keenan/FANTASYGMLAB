@@ -23,7 +23,7 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   return (
     <section className={`today-rail glass-surface flex-col gap-2 p-3.5${solo ? " today-rail-solo" : ""}`} aria-labelledby="today-rail-heading" data-testid="today-rail">
-      <h2 id="today-rail-heading" className="m-0 text-label font-extrabold uppercase" style={KICKER}>
+      <h2 id="today-rail-heading" className="m-0 text-label font-extrabold " style={KICKER}>
         Top moves
       </h2>
       {rows.length === 0 ? (
@@ -36,13 +36,13 @@ export function TodayTopMovesRail({ rows, leagueId, leagueName, tradeHref, userI
             <li key={row.key} className="pos-accent flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-2 rounded-[var(--radius-card,12px)] p-2" style={{ ...posAccentStyle(row.player.position), background: "color-mix(in srgb, var(--color-text-primary) 5%, transparent)", border: "1px solid var(--glass-nested-border, var(--color-border))" }} data-testid="today-rail-row">
               <PlayerAvatarSlot player={{ id: row.player.id, name: row.player.name, position: row.player.position, team: row.player.team, tier: row.player.tier }} tier="row" nonInteractive="the row's action is the tap target" />
               <span className="flex min-w-0 flex-1 basis-28 flex-col">
-                <span className="truncate text-caption font-extrabold uppercase" style={{ ...KICKER, color: /trade/i.test(row.kicker) ? "var(--color-cat-trades)" : /waiver/i.test(row.kicker) ? "var(--color-cat-waivers)" : KICKER.color }}>{row.kicker}</span>
+                <span className="truncate text-caption font-extrabold " style={{ ...KICKER, color: /trade/i.test(row.kicker) ? "var(--color-cat-trades)" : /waiver/i.test(row.kicker) ? "var(--color-cat-waivers)" : KICKER.color }}>{row.kicker}</span>
                 <span className="line-clamp-3 text-body-sm font-extrabold leading-snug">{row.title}</span>
                 {row.sub ? (
                   (() => {
                     // A "+14 value" sub-line is a real trade value change: the shared Delta (never a plain coloured string).
                     const m = /^([+\u2212-])\s?(\d[\d,]*(?:\.\d+)?)\s+value\b/i.exec(row.sub);
-                    return m ? <Delta value={(m[1] === "+" ? 1 : -1) * Number(m[2].replace(/,/g, ""))} label="value" className="text-caption uppercase" /> : <span className="truncate text-caption" style={{ color: "var(--color-text-muted)" }}>{row.sub}</span>;
+                    return m ? <Delta value={(m[1] === "+" ? 1 : -1) * Number(m[2].replace(/,/g, ""))} label="value" className="text-caption " /> : <span className="truncate text-caption" style={{ color: "var(--color-text-muted)" }}>{row.sub}</span>;
                   })()
                 ) : null}
               </span>

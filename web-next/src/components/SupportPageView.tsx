@@ -37,7 +37,7 @@ export function SupportPageView({ heading }: { heading: string }) {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold uppercase inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+        <Link href="/" className="text-xs font-bold  inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
           <Icon name="arrow-left" size="sm" /> {BRAND_NAME}
         </Link>
         <h1 style={{ font: "var(--font-page-title)" }}>{heading}</h1>

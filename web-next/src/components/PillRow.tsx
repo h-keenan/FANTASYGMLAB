@@ -210,7 +210,7 @@ export function PillRow({
           const isActive = option.value === active;
           const tabbable = isActive || (!hasActive && index === 0);
           const hasIcon = Boolean(option.icon || option.glyph);
-          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center font-bold uppercase ${
+          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center font-bold  ${
             hasIcon ? "text-[length:var(--segmented-font-size-stacked)] sm:text-[length:var(--segmented-font-size)]" : "text-[length:var(--segmented-font-size)]"
           }`;
           const style = {

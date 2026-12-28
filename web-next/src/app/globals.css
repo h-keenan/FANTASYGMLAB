@@ -70,6 +70,10 @@
   --color-action: #facc15;
   --color-warning: #f59e0b;
   --color-danger: #ff9090;
+  --color-danger-strong: #c4262e;
+  --color-on-danger: #ffffff;
+  --segment-track: rgba(255, 255, 255, 0.07);
+  --segment-selected: rgba(103, 232, 249, 0.14);
   --color-diagnostic: #8b93ff;
   --color-muted: rgba(229, 231, 235, 0.52);
   /* information/experimental/premium are the same brand hue as
@@ -238,7 +242,7 @@
      TYPE_RAMP / FS; web-next/src/lib/typeScale.test.ts fails if they drift). 12px is the floor. Components use the
      Tailwind utilities (text-caption, text-label, text-body-sm, text-body, text-body-lg, text-title-sm, text-title,
      text-headline, text-display, text-hero) or var(--text-*); arbitrary sizes are blocked by scripts/check_type_scale.mjs.
-     label = caps eyebrow (pair with uppercase + tracking-[0.08em]); hero = hero numerals (.hero-numeral, 44 from 1280). */
+     label = caps eyebrow (pair with  + tracking-[0.08em]); hero = hero numerals (.hero-numeral, 44 from 1280). */
   /* Legacy names kept as aliases of the ramp. */
   --font-size-display: var(--text-display);
   --font-size-page-title: var(--text-headline);
@@ -344,6 +348,10 @@
     --color-action: #7a5200;
     --color-warning: #8f4200;
     --color-danger: #ab0a1c;
+    --color-danger-strong: #ab0a1c;
+    --color-on-danger: #ffffff;
+    --segment-track: rgba(10, 30, 45, 0.06);
+    --segment-selected: rgba(0, 95, 112, 0.18);
     --color-diagnostic: #4535c4;
     --color-muted: rgba(16, 24, 32, 0.45);
     --color-information: var(--color-accent);
@@ -462,6 +470,10 @@
   --color-action: #7a5200;
   --color-warning: #8f4200;
   --color-danger: #ab0a1c;
+  --color-danger-strong: #ab0a1c;
+  --color-on-danger: #ffffff;
+  --segment-track: rgba(10, 30, 45, 0.06);
+  --segment-selected: rgba(0, 95, 112, 0.18);
   --color-diagnostic: #4535c4;
   --color-muted: rgba(16, 24, 32, 0.45);
   --color-information: var(--color-accent);
@@ -1624,8 +1636,7 @@ a {
   color: color-mix(in srgb, var(--pb) 70%, var(--color-text-primary));
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.04em; 
   white-space: nowrap;
 }
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
@@ -1881,8 +1892,7 @@ a {
 }
 .pqv-source-label {
   font-size: var(--text-caption);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 700; 
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -2080,7 +2090,7 @@ a {
   margin-top: var(--space-xs);
 }
 .pqv-owner-tag { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 0.25rem; }
-.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
+.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.06em; color: var(--color-text-muted); }
 .pqv-tier-mismatch-note {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
@@ -2218,8 +2228,7 @@ a {
 .pqv-usage h3,
 .pqv-awards h3,
 .pqv-bio h3 {
-  font-size: var(--text-caption);
-  text-transform: uppercase;
+  font-size: var(--text-caption); 
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
   margin: 0 0 var(--space-sm) 0;
@@ -2254,8 +2263,7 @@ a {
 .pqv-decision-fit h3 {
   margin: 0;
   font-size: var(--text-caption);
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 800; 
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-accent);
 }
@@ -2302,8 +2310,7 @@ a {
 }
 .pqv-stat-label {
   font-size: var(--text-caption);
-  color: var(--color-text-muted);
-  text-transform: uppercase;
+  color: var(--color-text-muted); 
   letter-spacing: var(--letter-spacing-label);
 }
 .pqv-stat-value {
@@ -2705,6 +2712,10 @@ body:has(.fd-landing-dark) {
   --color-action: #facc15;
   --color-warning: #f59e0b;
   --color-danger: #ff9090;
+  --color-danger-strong: #c4262e;
+  --color-on-danger: #ffffff;
+  --segment-track: rgba(255, 255, 255, 0.07);
+  --segment-selected: rgba(103, 232, 249, 0.14);
   --color-diagnostic: #8b93ff;
   --color-muted: rgba(229, 231, 235, 0.52);
   --color-information: var(--color-accent);
@@ -3759,8 +3770,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   margin: 0;
   text-align: center;
   font-size: var(--text-caption);
-  letter-spacing: var(--letter-spacing-eyebrow);
-  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-eyebrow); 
   color: var(--color-text-muted);
 }
 .pe-bar--focus {
@@ -4519,16 +4529,14 @@ select optgroup {
 }
 .pqv-news-heading {
   font-size: var(--text-caption);
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 800; 
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
 .pqv-news-item { display: flex; flex-direction: column; gap: 1px; margin-top: var(--space-xs); }
 .pqv-news-kicker {
   font-size: var(--text-caption);
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 800; 
   color: var(--color-text-muted);
 }
 .pqv-news-title { font-size: var(--text-body-sm); font-weight: 700; color: var(--color-text-primary); }
@@ -4560,8 +4568,7 @@ button.hl-tile {
   cursor: pointer;
 }
 .hl-label {
-  font-size: var(--text-caption);
-  text-transform: uppercase;
+  font-size: var(--text-caption); 
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -4592,8 +4599,7 @@ button.hl-tile {
 }
 .sr-head h3 {
   margin: 0;
-  font-size: var(--text-caption);
-  text-transform: uppercase;
+  font-size: var(--text-caption); 
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -6159,8 +6165,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin-bottom: 12px;
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em; 
   color: var(--color-accent);
 }
 .lv2-fine {
@@ -6413,8 +6418,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-cmp th {
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.08em; 
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {

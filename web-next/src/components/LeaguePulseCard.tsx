@@ -138,7 +138,7 @@ export function LeaguePulseCard({
           <div key={highlight.key} className="flex items-center gap-3">
             <div className="flex-1 flex flex-col min-w-0">
               <span
-                className="uppercase"
+                className=""
                 style={{ font: "var(--type-supporting-metadata)", letterSpacing: "var(--letter-spacing-badge)", color: toneColor(highlight.tone) }}
               >
                 {highlight.label}

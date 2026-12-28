@@ -71,7 +71,7 @@ export function PortfolioFreeStanding() {
       <SectionHeading note={first.league_name ?? undefined}>{PORTFOLIO_FREE_HEADING}</SectionHeading>
       <StatStrip items={items} columns={3} />
       <div className="flex flex-col gap-1" data-testid="portfolio-locked-rows">
-        <span className="flex items-center gap-2 text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="flex items-center gap-2 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {PORTFOLIO_LOCKED_HEADING}
           <NavProMarker />
         </span>

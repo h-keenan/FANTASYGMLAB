@@ -69,7 +69,7 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
     <dl className="flex flex-col gap-2 border-t pt-3" style={{ borderColor: "var(--color-border)" }}>
       {rows.map((r) => (
         <div key={r.label} className="flex items-baseline justify-between gap-3">
-          <dt className="text-caption font-extrabold uppercase" style={eyebrow}>{r.label}</dt>
+          <dt className="text-caption font-extrabold " style={eyebrow}>{r.label}</dt>
           <dd className="text-right text-sm font-bold tabular-nums">{r.value}</dd>
         </div>
       ))}
@@ -81,7 +81,7 @@ function BlockPanel({ block }: { block: WrappedBlock }) {
   return (
     <div style={panel} className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold uppercase" style={eyebrow}>{block.label}</span>
+        <span className="text-caption font-extrabold " style={eyebrow}>{block.label}</span>
         {block.badge ? <Chip label={block.badge} tone={block.tone} /> : null}
       </div>
       <p className="flex items-baseline gap-1 font-extrabold leading-none tabular-nums" style={{ fontSize: "var(--wrapped-hero, 56px)" }}>
@@ -216,7 +216,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
                 <div className="flex items-center gap-3">
                   <Face player={view.miss} size={36} />
                   <div className="min-w-0 text-xs">
-                    <p className="text-caption font-extrabold uppercase" style={eyebrow}>Biggest miss</p>
+                    <p className="text-caption font-extrabold " style={eyebrow}>Biggest miss</p>
                     <p className="font-bold">{wrappedPlayerLine(view.miss)}</p>
                     {view.missLine ? <p style={{ color: "var(--color-text-muted)" }}>{view.missLine}</p> : null}
                   </div>
@@ -231,7 +231,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
         <div className="flex flex-col gap-3" data-testid="wrapped-consistency">
           {view.items.map((item, i) => (
             <div key={item.player.id} style={panel} className="flex flex-col gap-3">
-              <p className="text-caption font-extrabold uppercase" style={eyebrow}>{i === 0 ? "Mr. Consistent" : "Rollercoaster"}</p>
+              <p className="text-caption font-extrabold " style={eyebrow}>{i === 0 ? "Mr. Consistent" : "Rollercoaster"}</p>
               <div className="flex items-center justify-between gap-2">
                 <PlayerHead player={item.player} size={36} />
                 <Chip label={item.tally} tone="neutral" />
@@ -248,7 +248,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
           {view.sides.map((s, i) => (
             <div key={i} style={panel} className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
-                <span className="text-caption font-extrabold uppercase" style={eyebrow}>{i === 0 ? "Best trade" : "Worst trade"} · Wk {s.week}</span>
+                <span className="text-caption font-extrabold " style={eyebrow}>{i === 0 ? "Best trade" : "Worst trade"} · Wk {s.week}</span>
                 <Chip label={s.grade} tone={wrappedGradeTone(s.grade)} />
               </div>
               {s.got.map((p) => (
@@ -286,7 +286,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
           <dl className="flex w-full flex-col gap-2">
             {view.subs.map((s) => (
               <div key={s.label} className="flex items-center justify-between">
-                <dt className="text-caption font-extrabold uppercase" style={eyebrow}>{s.label}</dt>
+                <dt className="text-caption font-extrabold " style={eyebrow}>{s.label}</dt>
                 <dd className="flex h-7 min-w-7 items-center justify-center rounded-full px-2 text-xs font-extrabold" style={{ border: `1px solid ${toneColor(wrappedGradeTone(s.letter))}`, color: toneColor(wrappedGradeTone(s.letter)) }}>{s.letter}</dd>
               </div>
             ))}
@@ -327,7 +327,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
         <div className="flex flex-col gap-3" data-testid="wrapped-value">
           {view.items.map((it) => (
             <div key={it.label} style={panel} className="flex flex-col gap-2">
-              <span className="text-caption font-extrabold uppercase" style={{ ...eyebrow, color: it.tone === "good" ? "var(--color-success)" : "var(--color-text-muted)" }}>{it.label}</span>
+              <span className="text-caption font-extrabold " style={{ ...eyebrow, color: it.tone === "good" ? "var(--color-success)" : "var(--color-text-muted)" }}>{it.label}</span>
               <PickLine row={it.row} chip />
             </div>
           ))}
@@ -343,7 +343,7 @@ export function WrappedCardBody({ card }: { card: WrappedCard }) {
           <dl className="flex w-full flex-col gap-2 border-t pt-3" style={{ borderColor: "var(--color-border)" }}>
             {view.rows.map((r) => (
               <div key={r.label} className="flex items-baseline justify-between gap-3">
-                <dt className="text-caption font-extrabold uppercase" style={eyebrow}>{r.label}</dt>
+                <dt className="text-caption font-extrabold " style={eyebrow}>{r.label}</dt>
                 <dd className="text-right text-sm font-bold" style={{ color: r.tone === "good" ? "var(--color-success)" : undefined }}>{r.value}</dd>
               </div>
             ))}
@@ -427,7 +427,7 @@ function LegacySeasonWrapped({ deck, itemId, onClose, startIndex = 0, lastFooter
           <button type="button" className="absolute inset-y-0 left-0 z-10 w-1/4" aria-label="Previous card" onClick={() => go(-1)} disabled={index === 0} />
           <button type="button" className="absolute inset-y-0 right-0 z-10 w-1/4" aria-label="Next card" onClick={() => go(1)} disabled={index === last} />
           <header className="flex flex-col gap-1">
-            <p className="text-caption font-extrabold uppercase" style={eyebrow}>{card.id === "intro" ? deck.season_label : card.eyebrow}</p>
+            <p className="text-caption font-extrabold " style={eyebrow}>{card.id === "intro" ? deck.season_label : card.eyebrow}</p>
             <h2 className="text-3xl font-extrabold leading-tight">{card.title}</h2>
             {card.sub ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{card.sub}</p> : null}
           </header>

@@ -42,6 +42,7 @@ const PAIRS: Array<[string, string]> = [
   ['onAccent', 'color-on-accent'],
   ['danger', 'color-danger'],
   ['dangerStrong', 'color-danger-strong'],
+  ['onDanger', 'color-on-danger'],
   ['success', 'color-success'],
   ['warning', 'color-warning'],
   ['premiumFill', 'color-premium-fill'],
@@ -173,33 +174,26 @@ test('tier ramp matches web in dark and light', () => {
 test('sheetBacking matches web --sheet-backing and keeps text readable', () => {
   const ui = readFileSync(resolve(process.cwd(), '../web-next/src/components/ui/ui.css'), 'utf8');
   const glass = readFileSync(resolve(process.cwd(), 'src/lib/glass.ts'), 'utf8');
-  // Web: one alias of the card surface, no per-theme override. App: the same value in both themes.
-  assert.match(ui, /--sheet-backing:\s*var\(--color-surface-primary\);/);
-  assert.doesNotMatch(ui, /--sheet-backing:\s*#/);
+  const webVals = [...ui.matchAll(/--sheet-backing:\s*(#[0-9a-fA-F]{6});/g)].map((m) => m[1].toLowerCase());
   const appVals = [...glass.matchAll(/sheetBacking:\s*'(#[0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
-  assert.equal(appVals[0], cssVar(darkCss, 'color-surface-primary'), 'dark sheetBacking');
-  assert.equal(appVals[1], cssVar(lightCss, 'color-surface-primary'), 'light sheetBacking');
+  assert.equal(webVals[0], appVals[0], 'dark sheetBacking');
+  assert.equal(webVals[1], appVals[1], 'light sheetBacking');
+  assert.equal(webVals.length, 3, 'dark plus two light selectors');
 });
 
-// Surface tokens: the glass-named tokens are plain aliases of the solid grey ramp on both platforms (the "Apple dark" look), dark and light.
-test('surface (glass-named) tokens match web in dark and light', async () => {
+// Liquid Glass phase 1: the static specular / shade / sheen / button tokens are one value set on both platforms.
+test('liquid glass phase 1 tokens match web in dark and light', async () => {
   const { darkGlass, lightGlass } = await import('./glass.ts');
   const norm = (v: string) => v.toLowerCase().replace(/\s+/g, '');
-  const glassStart = css.indexOf('--frost:');
-  const glassCss = css.slice(glassStart, css.indexOf('.glass-surface {', glassStart));
-  const darkBlock = `${darkCss}\n${glassCss}`;
-  const lightBlock = `${css.slice(css.indexOf(':root[data-theme="light"] {'))}\n${glassCss}`;
-  for (const [mode, block, g] of [['dark', darkBlock, darkGlass], ['light', lightBlock, lightGlass]] as const) {
-    assert.equal(norm(g.glass), cssVar(block, 'glass-bg'), `${mode} glass`);
-    assert.equal(norm(g.glassInset), cssVar(block, 'glass-nested-bg'), `${mode} nested`);
-    assert.equal(norm(g.glassBorder), cssVar(block, 'glass-border'), `${mode} border`);
-    assert.equal(norm(g.glassDivider), cssVar(block, 'glass-divider'), `${mode} divider`);
-    assert.equal(norm(g.glassInput), cssVar(block, 'glass-input-bg'), `${mode} input`);
-    assert.equal(norm(g.glassInputBorder), cssVar(block, 'glass-input-border'), `${mode} input border`);
+  const darkStart = css.indexOf('--glass-bg:');
+  const darkGlassCss = css.slice(darkStart, css.indexOf('@media (prefers-color-scheme: light)', darkStart));
+  const lightGlassCss = css.slice(css.indexOf(':root[data-theme="light"] {\n  --glass-bg'));
+  for (const [mode, block, g] of [['dark', darkGlassCss, darkGlass], ['light', lightGlassCss, lightGlass]] as const) {
     assert.equal(norm(g.glassSpecular), cssVar(block, 'glass-specular'), `${mode} specular`);
     assert.equal(norm(g.glassShade), cssVar(block, 'glass-shade'), `${mode} shade`);
+    assert.equal(norm(g.glassDivider), cssVar(block, 'glass-divider'), `${mode} divider`);
     assert.equal(norm(g.glassSheen), cssVar(block, 'glass-sheen'), `${mode} sheen`);
-    assert.equal(norm(g.btnPrimaryInk), cssVar(block, 'btn-primary-ink'), `${mode} primary ink`);
+    assert.equal(norm(g.btnPrimaryInk), cssVar(darkGlassCss, 'btn-primary-ink'), `${mode} primary ink`);
   }
-  assert.equal(cssVar(darkCss, 'radius-sheet'), '12px');
+  assert.equal(cssVar(darkCss, 'radius-sheet'), '28px');
 });

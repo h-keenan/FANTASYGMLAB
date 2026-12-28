@@ -12,7 +12,7 @@ import { simFmtPts, type SimWeekRecap } from "@/lib/simGame";
 import { useShareImage } from "@/lib/useShareImage";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 
-const EYEBROW = "text-label font-extrabold uppercase";
+const EYEBROW = "text-label font-extrabold ";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 /** Share the week's result: the Season-in-Review card filled with the week (rendered in the browser ahead of the tap). */

@@ -285,7 +285,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
     >
 
       <div className="glass-surface flex flex-col gap-1 p-4">
-        <span className="text-xs font-bold uppercase" style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
+        <span className="text-xs font-bold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
           Drop
         </span>
         {data.roster.map((player) => (
@@ -294,7 +294,7 @@ function WhatIfSection({ leagueId, data }: { leagueId: string; data: GamesSeason
       </div>
 
       <div className="glass-surface flex flex-col gap-2 p-4">
-        <span className="text-xs font-bold uppercase" style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
+        <span className="text-xs font-bold " style={{ letterSpacing: "var(--letter-spacing-tight)" }}>
           Add
         </span>
         {adds.map((player) => (

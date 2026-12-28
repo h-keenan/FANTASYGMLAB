@@ -150,7 +150,7 @@ export function SetupSummaryCard({ headline, chips, detail, testId }: { headline
         data-testid="sim-setup-hero"
         style={{ borderTop: "3px solid var(--color-accent)" }}
       >
-        <p className="text-xs uppercase font-extrabold" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>Your league</p>
+        <p className="text-xs  font-extrabold" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>Your league</p>
         <p className="text-lg font-extrabold leading-snug" aria-live="polite">{headline}</p>
         <ul className="flex flex-wrap gap-2" aria-label="League at a glance">
           {chips.map((chip) => (

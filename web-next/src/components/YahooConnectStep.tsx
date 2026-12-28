@@ -163,7 +163,7 @@ export function YahooConnectStep({ onPick, disabled }: { onPick: (league: YahooL
 
   return (
     <div className="flex flex-col gap-3" data-testid="yahoo-leagues">
-      <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+      <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
         {YAHOO_PICK_HEADING}
       </span>
       {message ? (

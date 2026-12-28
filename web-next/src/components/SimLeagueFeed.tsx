@@ -24,7 +24,7 @@ function UpsetHero({ item, names, onOpen }: { item: SimFeedItem; names: Record<s
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" style={{ boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-premium) 40%, transparent)" }} aria-label="Upset of the week" data-testid="sim-feed-upset">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-premium)" }}>Upset of the week</span>
+        <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-premium)" }}>Upset of the week</span>
         {item.week != null ? <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{`Week ${item.week}`}</span> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">

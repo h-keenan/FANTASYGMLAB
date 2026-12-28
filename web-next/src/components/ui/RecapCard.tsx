@@ -26,7 +26,7 @@ function Row({ row, extra }: { row: RecapCardRow; extra?: ReactNode }) {
   const body = (
     <>
       <span className="flex w-full items-center justify-between gap-3">
-        <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {row.label}
         </span>
         <span className="min-w-min break-words text-right text-sm font-extrabold" style={{ color: TONE[row.tone ?? "muted"] }}>
@@ -74,7 +74,7 @@ export function RecapCard({ model, extras, testId = "recap-card" }: { model: Rec
   return (
     <AccentCard accent="var(--color-accent)" as="section" compact data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {model.kicker}
         </span>
         {model.badge && simGradeIndex(model.badge) >= 0 ? (

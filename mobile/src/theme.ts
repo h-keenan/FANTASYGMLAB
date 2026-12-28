@@ -3,58 +3,133 @@ import { Platform } from 'react-native';
 import { darkGlass, lightGlass } from './lib/glass';
 
 /**
- * Shared design tokens: colors, spacing, radii, shadows and motion constants. Presentation only, no product logic.
+ * Shared design tokens — colors, spacing, radii, shadows, and motion
+ * constants. Kept deliberately small: this is a client-side presentation
+ * layer only, it doesn't encode any product/valuation logic.
  *
- * THE look is "Apple dark" (founder decision 2026-12-27): plain black / grouped light grey pages, solid grey cards, one blue accent,
- * green for positive and money, red only for Delete and injuries, yellow for Questionable, radius 8 to 12, system font. Every value
- * here mirrors web-next/src/app/globals.css (asserted by lib/webTokenSync.test.ts) and clears 4.5:1 text contrast in both modes
- * (lib/contrast.test.ts). Auto (follow the device) is the default; Night and Day force one (context/ThemeModeContext.tsx).
+ * Accent family (accent, rim gradients, on-accent ink) matches web-next's
+ * globals.css (--color-accent / --color-accent-strong /
+ * --color-brand-mark-ink) as of the 2026-10-19 liquid-glass pass, so both
+ * platforms share one FantasyDesk accent.
  */
 
 /**
- * Dark palette. Surface ramp, each step solid: background (#000) < surface (#1c1c1e, cards, sheets) < backgroundElevated (#2c2c2e, a
- * tile nested in a card, a chip or track fill), plus two line weights (border < borderStrong). Mapping to web-next globals.css:
- * background=--color-bg, surface=--color-surface-primary, backgroundElevated=--color-surface-raised (dark) / --color-surface-muted
- * (light), border/borderStrong=--color-border(-strong), text*=--color-text-*. `border` is a line token: for solid chip/track/disc
- * fills use `backgroundElevated`, never `border`.
+ * Dark surface ramp — three steppable solid tiers (background < surface <
+ * backgroundElevated) plus two line weights (border < borderStrong).
+ * `background` is true OLED black per direct feedback (2026-09-22) — every
+ * other tier shifted down the same ramp so the *relative* contrast steps
+ * that made the original ramp legible are preserved, just anchored to #000
+ * instead of #0D1117.
+ *
+ * Relative contrast between neighbours:
+ *   surface -> backgroundElevated  ~1.26
+ *   backgroundElevated -> border   ~1.19
+ *   border -> borderStrong         ~1.28
+ * `border` deliberately sits *above* `backgroundElevated` so a rim reads on
+ * all three surfaces — in dark mode a rim catches light, it doesn't cut a
+ * groove. Hue stays 213-217deg throughout, desaturating slightly as it
+ * lightens so the top of the ramp doesn't skew blue.
+ *
+ * `border` is a *line* token: for solid chip/track/disc fills use
+ * `backgroundElevated`, never `border`.
+ */
+/*
+ * 2026-10-27 (coridian_: "sync the palette to web"): the neutral ramp, text
+ * greys and borders below now mirror web-next globals.css byte for byte
+ * (asserted by lib/webTokenSync.test.ts). Mapping: background=--color-bg,
+ * surface=--color-surface-primary, backgroundElevated=--color-surface-raised
+ * (dark) / --color-surface-muted (light, since light raised is plain white),
+ * border/borderStrong=--color-border(-strong), text*=--color-text-*,
+ * textDisabled=--color-muted composited over background. The 2026-09 contrast
+ * audit's hand-tuned greys were replaced; the AA checks it protected are now
+ * enforced against the synced values in lib/glass.test.ts. Comments below that
+ * quote old hexes or ratios describe that earlier audit.
  */
 const darkColors = {
   background: '#000000',
-  backgroundElevated: '#2c2c2e',
-  segmentTrack: '#1c1c1e', // segmented control track (web --segment-track)
-  segmentSelected: '#48484a', // its selected segment, a neutral grey (web --segment-selected)
-  surface: '#1c1c1e',
-  surfaceSolid: '#1c1c1e',
-  border: '#38383a',
-  borderStrong: '#545458',
-  cardBorder: '#38383a',
+  backgroundElevated: '#3d4248',
+  surface: '#1f2226',
+  surfaceSolid: '#1f2226',
+  border: '#2a2e35',
+  borderStrong: '#64748b',
+  // Concept-sheet card outline: every card there reads with a faint cyan
+  // edge against the navy background, not a neutral gray hairline. Scoped
+  // to AnimatedCard's default border only (never swapped in for the
+  // generic `border`/`borderStrong` line tokens, which stay neutral for
+  // dividers, inputs, and non-card outlines) so this doesn't cascade into
+  // unrelated UI that was never meant to look "branded."
+  cardBorder: 'rgba(103,232,249,0.28)',
   hairline: 'rgba(255,255,255,0.08)',
-  // Solid card surface, nested tile, rim (lib/glass.ts; web --glass-*).
+  segmentTrack: 'rgba(255,255,255,0.07)', // segmented control track (web --segment-track)
+  segmentSelected: 'rgba(103,232,249,0.14)', // its selected segment (web --segment-selected)
+  // Shared liquid-glass surface (lib/glass.ts): translucent card fill, nested-tile tint, rim.
   ...darkGlass,
-  textPrimary: '#ffffff',
-  textSecondary: '#aeaeb2',
-  textTertiary: '#98989f',
-  textDisabled: '#5a5a5e',
-  accent: '#4da3ff',
-  accentSoft: '#409cff',
-  accentMuted: 'rgba(77,163,255,0.10)',
-  accentOnTint: '#4da3ff',
-  accentStrong: '#0071e3',
-  onAccent: '#ffffff',
-  danger: '#ff6961',
-  dangerStrong: '#d70015',
-  dangerMuted: 'rgba(255,105,97,0.10)',
-  success: '#30d158',
-  successBright: '#30d158',
-  money: '#30d158',
-  successMuted: 'rgba(48,209,88,0.16)',
-  warning: '#ff9f0a',
-  warningMuted: 'rgba(255,159,10,0.16)',
-  injury: '#ff6961',
-  injuryMuted: 'rgba(255,105,97,0.10)',
-  injuryGlow: 'transparent',
-  injuryQuestionable: '#ffd60a',
-  injuryQuestionableMuted: 'rgba(255,214,10,0.16)',
+  textPrimary: '#f7f8fa',
+  textSecondary: '#e5e7eb',
+  // Color-system audit (2026-09-25): raised from #6F7A87 — that value only
+  // hit 3.79:1 against `backgroundElevated` (fails WCAG AA's 4.5:1 for
+  // normal text; MetricCard's note text and InsightRow-style secondary
+  // captions render at this size). #7F8A97 clears 4.72:1 against
+  // backgroundElevated and 5.39:1 against surface while staying a visible
+  // step below textSecondary (8.61:1/7.53:1) — the muted-text-unreadable
+  // dark-mode failure mode the audit brief calls out by name. The old value
+  // didn't disappear: it's `textDisabled` below, since a WaiverRecommendationCard
+  // comment on file documented exactly this token being read as "inert/disabled"
+  // when used for merely-secondary copy — the two meanings needed separate colors.
+  textTertiary: '#a8adb7',
+  // Genuinely inactive/disabled content (distinct from textTertiary's
+  // "readable but secondary" role). WCAG's contrast minimums don't apply to
+  // disabled UI text, so this intentionally sits below AA (3.79:1 on
+  // backgroundElevated, 4.33:1 on surface) — legible enough to read the
+  // label, dim enough to unambiguously signal "not interactive right now."
+  textDisabled: '#777879',
+  // Liquid-glass pass, 2026-10-19 (Zach + coridian_, mockup approved):
+  // matches web-next's --color-accent exactly (web-next/src/app/globals.css)
+  // — the two platforms were drifting apart (web moved to this lighter,
+  // less saturated cyan; mobile stayed on the older #00D4FF brand-sheet
+  // value). Soft/muted/badge variants recomputed from the new base the
+  // same way the old ones related to #00D4FF, so the internal contrast
+  // relationships this file's own comments document stay intact.
+  accent: '#67e8f9',
+  accentSoft: '#9FF3FC',
+  accentMuted: 'rgba(103,232,249,0.14)',
+  // On-tint text/icon variant — for cyan content painted directly over an
+  // `accentMuted` fill (selected segment labels, "CURRENT" nav badge, GM
+  // Stance's active pill). Dark mode's plain `accent` already clears AA by
+  // a wide margin there, so this is an alias today; it exists so components
+  // can consistently reach for "the color for cyan text on a cyan tint" and
+  // get the light-mode-correct answer for free (see lightColors.accentOnTint,
+  // which is NOT an alias).
+  accentOnTint: '#67e8f9',
+  // Solid-fill cyan for primary buttons: web-next's --color-accent-strong (Button primary uses it,
+  // not --color-accent). Lighter `accent` stays for text/icons/rims.
+  accentStrong: '#22d3ee',
+  // Text/icons drawn ON a solid `accent` fill (primary buttons). The light
+  // cyan accent needs dark ink, same as web's --color-brand-mark-ink on
+  // its accent buttons; white text on #67e8f9 is ~1.4:1 and unreadable.
+  onAccent: '#0B1220',
+  // Status colors synced to web-next (--color-danger / --color-success / --color-warning and their
+  // -soft fills) so red send / green get read identically on both platforms (parity pass 4).
+  danger: '#ff9090',
+  onDanger: '#ffffff', // label on the solid Delete button
+  dangerStrong: '#c4262e', // solid fill under white text on the Delete button; web --color-danger-strong
+  dangerMuted: 'rgba(239,68,68,0.15)',
+  success: '#25cc61',
+  successBright: '#4ADE80',
+  // Money text (FAAB, prices, budgets). Same green family as success but its own token so
+  // money is always green without reading as a win/healthy judgment; synced to web --color-money.
+  money: '#4ade80',
+  successMuted: 'rgba(34,197,94,0.15)',
+  warning: '#f59e0b',
+  warningMuted: 'rgba(245,158,11,0.14)',
+  // Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never verdicts, bars, rings or tags). Synced to web --color-injury*.
+  injury: '#ff5c63',
+  injuryMuted: 'rgba(255,92,99,0.16)',
+  injuryGlow: 'rgba(255,92,99,0.7)',
+  injuryQuestionable: '#ffd24a',
+  injuryQuestionableMuted: 'rgba(255,210,74,0.16)',
+  // Colour with meaning (2026-12-04), synced to web --color-grade-* / --color-delta-* / --color-cat-*: grade = green to slate (never red);
+  // delta = green up / amber down / slate flat (always arrow + signed number); category = module icon tile + header dot only.
   gradeA: '#4ade80',
   gradeB: '#7fd6a0',
   gradeC: '#a9bbd0',
@@ -69,68 +144,115 @@ const darkColors = {
   catNews: '#e08cf0',
   catPlayoffs: '#aebfd6',
   catNextWeek: '#7f8cf5',
+  // Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes; synced to web --color-platform-*.
   platformSleeper: '#2b63e0',
   platformYahoo: '#6001d2',
   platformEspn: '#c2410c',
   platformFleaflicker: '#0b7285',
   platformMfl: '#2b7a3e',
   onPlatform: '#FFFFFF',
-  premium: '#4da3ff',
-  premiumMuted: 'rgba(77,163,255,0.10)',
-  premiumFill: '#0071e3',
-  onPremium: '#ffffff',
-  badgeBackground: 'rgba(77,163,255,0.10)',
-  badgeText: '#409cff',
-  violet: '#4da3ff',
-  opportunity: '#30d158',
+  premium: '#E8B13A',
+  premiumMuted: 'rgba(255,196,61,0.14)',
+  // Premium gold button set (owner 2026-10-23: anything premium is ALWAYS gold with a glow).
+  // onPremium on premiumFill is ~12:1.
+  premiumFill: '#E0A526',
+  onPremium: '#1A1300',
+  badgeBackground: 'rgba(103,232,249,0.14)',
+  badgeText: '#9FF3FC',
+  violet: '#8B93FF',
+  // web --color-opportunity (waivers / games accent); synced by webTokenSync.test.ts.
+  opportunity: '#14b8a6',
+  // Color-system audit (2026-10-03): promoted out of GmOrb.tsx's
+  // debugOverlayText, which hardcoded '#00FF88' with no light-mode
+  // counterpart at all (the exact "rogue hardcoded color" failure mode this
+  // audit exists to catch). Deliberately NOT an alias of `success`
+  // (#22C55E): that token means "positive/healthy/favorable value" per the
+  // semantic-consistency rule in UI_COLOR_SYSTEM_AUDIT.md §4, and this is a
+  // classic-terminal-green diagnostic readout (raw window/inset pixel
+  // measurements behind the opt-in EXPO_PUBLIC_SHOW_ORB_DEBUG_OVERLAY flag)
+  // with no positive/negative judgment attached — reusing `success` here
+  // would blur that meaning the first time someone reads green-on-black and
+  // assumes "this measurement is good." 15.66:1 against solid black.
   diagnosticText: '#00FF88',
 };
 
 /**
- * Light palette: Apple grouped light grey page (#f2f2f7), white cards, the same hues darkened to clear 4.5:1 as text on a light ground.
+ * Light theme: "glacier ice white" per direct feedback (2026-09-22) — a
+ * cool pale-blue backdrop (not stark white) with pure-white cards standing
+ * up off it, and the same brand hues darkened just enough to clear AA text
+ * contrast on a light ground (the dark theme's accent/danger/success/
+ * premium are tuned for a near-black backdrop and fail contrast used as
+ * text here).
  */
 const lightColors = {
-  background: '#f2f2f7',
-  backgroundElevated: '#e5e5ea',
-  segmentTrack: '#e5e5ea',
-  segmentSelected: '#ffffff',
-  surface: '#ffffff',
-  surfaceSolid: '#ffffff',
-  border: '#d1d1d6',
-  borderStrong: '#8e8e93',
-  cardBorder: '#d1d1d6',
-  hairline: 'rgba(60,60,67,0.12)',
+  background: '#d9e3ea',
+  backgroundElevated: '#cddae4',
+  surface: '#f8fbfd',
+  surfaceSolid: '#f8fbfd',
+  border: '#8497a5',
+  borderStrong: '#475765',
+  cardBorder: 'rgba(5,110,124,0.25)',
+  hairline: 'rgba(10,30,45,0.08)',
+  segmentTrack: 'rgba(10,30,45,0.06)',
+  segmentSelected: 'rgba(0,95,112,0.18)',
   ...lightGlass,
-  textPrimary: '#000000',
-  textSecondary: '#48484a',
-  textTertiary: '#5a5a5e',
-  textDisabled: '#aeaeb2',
-  accent: '#005fc2',
-  accentSoft: '#005fc2',
-  accentMuted: 'rgba(0,95,194,0.12)',
-  accentOnTint: '#005fc2',
-  accentStrong: '#005fc2',
-  onAccent: '#ffffff',
-  danger: '#d70015',
-  dangerStrong: '#d70015',
-  dangerMuted: 'rgba(215,0,21,0.1)',
-  success: '#1b7f37',
-  successBright: '#1b7f37',
-  money: '#1b7f37',
-  successMuted: 'rgba(27,127,55,0.12)',
-  warning: '#8f4a00',
-  warningMuted: 'rgba(143,74,0,0.12)',
-  injury: '#d70015',
-  injuryMuted: 'rgba(215,0,21,0.1)',
-  injuryGlow: 'transparent',
+  textPrimary: '#101820',
+  textSecondary: '#34424d',
+  // Color-system audit (2026-09-25): darkened from #6B8494 — that value hit
+  // only 3.13:1 against `backgroundElevated` and 3.92:1 against `surface`,
+  // both under WCAG AA's 4.5:1 (this is the light-mode "secondary text is
+  // too faint" failure mode named in the audit brief). #4F6878 clears
+  // 4.67:1 / 5.86:1 on those two surfaces (4.91:1 further down on
+  // `background`) while staying a visible step above the new `textDisabled`
+  // below and a visible step below `textSecondary`. Old value preserved as
+  // `textDisabled` rather than discarded — same rationale as darkColors.
+  textTertiary: '#4a5762',
+  // Genuinely inactive/disabled content — see darkColors.textDisabled for
+  // the split rationale. Intentionally under AA (3.13-3.92:1 depending on
+  // surface): WCAG's text-contrast minimums don't apply to disabled
+  // controls, and this needs to read as dimmer than textTertiary.
+  textDisabled: '#8a9096',
+  // Liquid-glass pass, 2026-10-19: matches web-next's light-mode
+  // --color-accent / --color-accent-strong exactly (same source as the
+  // dark-mode accent change above) — web already had to solve the "this
+  // light cyan needs to be darkened for AA contrast" problem this file's
+  // own comments describe; reusing its exact values keeps both platforms'
+  // light themes in sync instead of maintaining two independently-tuned
+  // answers to the same contrast problem.
+  accent: '#005f70',
+  accentSoft: '#0891a3',
+  accentMuted: 'rgba(0,95,112,0.2)',
+  // On-tint text/icon variant for cyan content painted over an
+  // `accentMuted` fill or the pale `backgroundElevated` sheet surface —
+  // web-next's --color-accent-strong, its own stronger/on-tint variant.
+  accentOnTint: '#00505f',
+  accentStrong: '#00505f',
+  // Light theme's accent is a dark teal, so white reads cleanly on it.
+  onAccent: '#FFFFFF',
+  danger: '#ab0a1c',
+  onDanger: '#ffffff',
+  dangerStrong: '#ab0a1c',
+  dangerMuted: 'rgba(225,30,50,0.2)',
+  success: '#066626',
+  successBright: '#22C55E',
+  money: '#0b6a2c',
+  successMuted: 'rgba(10,150,60,0.22)',
+  warning: '#8f4200',
+  warningMuted: 'rgba(235,110,0,0.22)',
+  // Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never verdicts, bars, rings or tags). Synced to web --color-injury*.
+  injury: '#b3122a',
+  injuryMuted: 'rgba(179,18,42,0.14)',
+  injuryGlow: 'rgba(179,18,42,0.55)',
   injuryQuestionable: '#7a5200',
-  injuryQuestionableMuted: 'rgba(160,110,0,0.16)',
-  gradeA: '#12742f',
+  injuryQuestionableMuted: 'rgba(160,110,0,0.2)',
+  // Colour with meaning (2026-12-04), synced to web --color-grade-* / --color-delta-* / --color-cat-*: grade = green to slate (never red);
+  // delta = green up / amber down / slate flat (always arrow + signed number); category = module icon tile + header dot only.
+  gradeA: '#15803d',
   gradeB: '#2d7a52',
   gradeC: '#4b6179',
   gradeD: '#566274',
   gradeF: '#5f6877',
-  deltaUp: '#12742f',
+  deltaUp: '#15803d',
   deltaDown: '#8f4200',
   deltaFlat: '#475569',
   catLineup: '#1d5fa8',
@@ -139,20 +261,41 @@ const lightColors = {
   catNews: '#9a2fb0',
   catPlayoffs: '#4a5d78',
   catNextWeek: '#4338ca',
+  // Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes; synced to web --color-platform-*.
   platformSleeper: '#2b63e0',
   platformYahoo: '#6001d2',
   platformEspn: '#c2410c',
   platformFleaflicker: '#0b7285',
   platformMfl: '#2b7a3e',
   onPlatform: '#FFFFFF',
-  premium: '#005fc2',
-  premiumMuted: 'rgba(0,95,194,0.12)',
-  premiumFill: '#005fc2',
-  onPremium: '#ffffff',
-  badgeBackground: 'rgba(0,95,194,0.12)',
-  badgeText: '#005fc2',
-  violet: '#005fc2',
-  opportunity: '#1b7f37',
+  // Color-system audit (2026-09-25): darkened from #B8860B, which measured
+  // only 3.25:1 on a plain white surface (fails AA's 4.5:1) and a
+  // near-invisible 2.86:1 when used as chip text directly on its own
+  // `premiumMuted` fill (PlayerIdentityRow's "watch" injury pill) — the
+  // brief's explicit "amber has sufficient contrast" light-mode check.
+  // #8A6508 clears 5.32:1 on white and 4.68:1 on the premiumMuted-tinted
+  // composite, matching the ~AA-plus target `danger`/`success` already hit
+  // as plain text (4.81:1 / 4.42:1) without drifting the hue toward brown.
+  premium: '#7a5200',
+  premiumMuted: 'rgba(240,170,0,0.28)',
+  // onPremium on premiumFill is ~9.8:1 (AA). The glow is a deeper amber so it reads on white.
+  premiumFill: '#F2A900',
+  onPremium: '#140E00',
+  badgeBackground: 'rgba(0,95,112,0.18)',
+  badgeText: '#005f70',
+  violet: '#4535c4',
+  opportunity: '#00645a',
+  // Color-system audit (2026-10-03): see darkColors.diagnosticText for why
+  // this is its own token rather than `success`. Unlike every other pair in
+  // this file, dark and light share one literal value on purpose: this text
+  // only ever renders inside GmOrb's debug overlay, which paints its own
+  // fixed `rgba(0,0,0,0.75)` scrim regardless of theme mode (see
+  // debugOverlay in GmOrb.tsx) — there is no light backdrop for this token
+  // to adapt to, so independently retuning the light value would just be
+  // picking a different number with no contrast basis. Still routed through
+  // `colors.diagnosticText` (not re-hardcoded) so it's keyed per theme like
+  // everything else and automatically correct if that scrim ever becomes
+  // theme-aware.
   diagnosticText: '#00FF88',
 };
 
@@ -350,13 +493,13 @@ export function awardTierColor(
 export const gradients = {
   // Neutral: top stop equals --color-bg so no navy tint at the top (2026-11-04).
   hero: ['#000000', '#000000'] as const,
-  // One blue, not a gradient: both stops are web-next --color-accent-strong.
-  accent: ['#0071e3', '#0071e3'] as const,
+  // web-next --color-accent -> --color-accent-strong
+  accent: ['#67e8f9', '#22d3ee'] as const,
 };
 
 export const lightGradients = {
-  hero: ['#f2f2f7', '#f2f2f7'] as const,
-  accent: ['#005fc2', '#005fc2'] as const,
+  hero: ['#FFFFFF', '#EAF3F8'] as const,
+  accent: ['#67e8f9', '#22d3ee'] as const,
   /**
    * GridBackground's full-screen wash, light mode only — deliberately NOT
    * `hero` above (coridian_, verbal, 2026-10-06: "the header becomes
@@ -386,7 +529,7 @@ export const lightGradients = {
    * this is already near the practical ceiling). `textPrimary` clears
    * ~15.5:1 against it, no concern there.
    */
-  headerWash: ['#f2f2f7', '#f2f2f7'] as const,
+  headerWash: ['#d9e3ea', '#d9e3ea'] as const,
 };
 
 /**
@@ -445,15 +588,15 @@ export const sheetHeight = { min: '56%', max: '80%' } as const;
 export const tracking = { tight: -0.3 };
 
 export const radii = {
-  sm: 8,
-  md: 10,
-  lg: 12,
-  sheet: 12, // top corners of a bottom sheet (web --radius-sheet)
-  segment: 10, // segmented control track (web --radius-segment)
-  segmentInner: 8, // its selected segment
-  pill: 999, // circles only (avatars, dots); chips and buttons use sm/md
-  tile: 12,
-  input: 10,
+  sm: 10,
+  md: 14,
+  lg: 20,
+  sheet: 28, // top corners of a bottom sheet (web --radius-sheet)
+  segment: 999, // segmented control track (web --radius-segment)
+  segmentInner: 999, // its selected segment
+  pill: 999,
+  tile: 20,
+  input: 14,
 };
 
 /**

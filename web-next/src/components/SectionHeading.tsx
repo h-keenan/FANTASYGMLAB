@@ -38,14 +38,14 @@ export function SectionHeading({
   action?: ReactNode;
   /** Inline help (<InfoMark label=...>) placed directly after the title it explains, never at the far edge. */
   help?: ReactNode;
-  /** Sentence-case, accent-colored label ("Also today") instead of the uppercase title. */
+  /** Sentence-case, accent-colored label ("Also today") instead of the  title. */
   sentenceCase?: boolean;
 }) {
   const font = "var(--type-app-section-title)";
   const title = (
     <h2
       id={id}
-      className={sentenceCase ? undefined : "uppercase"}
+      className={sentenceCase ? undefined : ""}
       style={sentenceCase ? { font, letterSpacing: 0, color: "var(--color-accent)" } : { font, letterSpacing: "0.02em" }}
     >
       {children}
@@ -74,7 +74,7 @@ export function SectionHeading({
     <div className={className}>
       {kicker ? (
         <span
-          className="uppercase font-extrabold"
+          className=" font-extrabold"
           style={{ font: "var(--type-supporting-metadata)", color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}
         >
           {kicker}

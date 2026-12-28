@@ -263,7 +263,7 @@ export function EspnImportForm({
         </div>
         {preview.ok ? (
           <>
-            <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+            <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
               {importStepTitle("team", copy.label)}
             </span>
             <div className="flex flex-col gap-2" role="radiogroup" aria-label={`Your ${copy.label} team`}>
@@ -500,7 +500,7 @@ export function EspnImportForm({
 function StepProgress({ step }: { step: ImportStepKey }) {
   return (
     <div className="flex items-center gap-2" data-testid="import-step-progress">
-      <span className="text-xs font-bold uppercase tracking-wide" style={{ color: "var(--color-text-muted)" }}>
+      <span className="text-xs font-bold  tracking-wide" style={{ color: "var(--color-text-muted)" }}>
         {importStepProgress(step)}
       </span>
       <span aria-hidden="true" className="flex items-center gap-1">

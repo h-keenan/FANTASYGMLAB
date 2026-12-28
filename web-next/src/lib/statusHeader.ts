@@ -327,7 +327,7 @@ export function buildTodayStatusHeader(input: TodayStatusInput): StatusHeaderMod
   if (standing?.playoffOdds) stats.push({ key: "odds", label: "Playoffs", value: standing.playoffOdds, tone: toneOf(standing.tone), href: hrefs.rankings });
   if (tradeCount > 0) stats.push({ key: "trades", label: "Trades", value: `${tradeCount} ${tradeCount === 1 ? "idea" : "ideas"}`, href: hrefs.trades });
   return statusHeaderModel({
-    kicker: "THIS WEEK",
+    kicker: "This week",
     headline,
     context: queueNext ? (hero?.context ?? null) : queueNothing ? (queueNothing.detail ?? hero?.context ?? null) : (hero?.context ?? null),
     ring,
@@ -473,7 +473,7 @@ export interface SimStatusInput {
 export function buildSimStatusHeader(input: SimStatusInput): StatusHeaderModel {
   const pct = input.winProb != null ? Math.min(99, Math.max(1, Math.round(input.winProb * 100))) : null;
   const ring = input.bye ? null : pct != null ? statusRing(pct, `${pct}%`, `Win chance ${pct}%`) : null;
-  const kicker = [input.week != null ? `WEEK ${input.week}` : null, input.seasonLabel ? input.seasonLabel.toUpperCase() : null].filter(Boolean).join(" · ") || "HOME";
+  const kicker = [input.week != null ? `Week ${input.week}` : null, input.seasonLabel ? input.seasonLabel : null].filter(Boolean).join(" · ") || "Home";
   const stats: StatusMiniStat[] = [];
   if (input.rank != null) stats.push({ key: "standing", label: "Standing", value: `#${input.rank}${input.teams ? ` of ${input.teams}` : ""}`, tone: input.inPlayoffs ? "success" : undefined });
   stats.push({ key: "injuries", label: "Injuries", value: String(input.injuredCount), tone: input.injuredCount > 0 ? "danger" : "success" });

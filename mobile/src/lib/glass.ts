@@ -1,6 +1,20 @@
+import { LOOK } from './look.ts';
+
 /**
- * Surface tokens (web twin: --glass-* in globals.css). ONE definition of the card surface the whole app shares. Today: a solid grey
- * card (see below). Pure data (no react-native import) so it is unit-testable.
+ * Liquid-glass surface tokens (coridian_, 2026-10-24: "lots of transparent
+ * liquid-glass modules"). ONE definition of the translucent card surface the
+ * whole app shares, mirroring web-next's `.glass-surface` (globals.css):
+ * a translucent fill so the root AppBackground shows through, plus a faint
+ * light rim. Pure data (no react-native import) so it is unit-testable.
+ *
+ * - `glass`: top-level module/card fill.
+ * - `glassInset`: a tile nested inside a glass card (needs to read against
+ *   the glass behind it, so it is a light/dark tint, not another glass).
+ * - `glassBorder`: the rim for glass cards.
+ *
+ * No live blur per card on purpose: lists of cards with a BlurView each are
+ * expensive (and Android blur is inconsistent); the ambient background is
+ * what makes the translucency read. Use GlassPanel for one-off hero blur.
  */
 export interface GlassTokens {
   glass: string;
@@ -29,12 +43,48 @@ export interface GlassTokens {
   btnPrimaryInk: string;
 }
 
-// The "Apple dark" decision (2026-12-27): surfaces are solid grey, so these are plain colors (no alpha, no highlight layers). They keep
-// their `glass*` names so every existing GlassCard / GlassPanel call site follows. Frosted glass comes back by changing lib/look.ts
-// and these values together; nothing else in the app paints a translucent surface (scripts/check_look.mjs).
-const CLEAR = 'rgba(0,0,0,0)';
+const darkFrosted: GlassTokens = {
+  // 2026-12-03 glass tune (approved mockups). Native has no per-card blur, so the fill stays a little denser than
+  // web's (0.56 vs web 0.50-0.62 over a blurred backdrop); AA is asserted over the brightest aurora in glass.test.ts.
+  glass: 'rgba(34,39,48,0.56)', // was rgba(28,32,40,0.58)
+  glassInset: 'rgba(255,255,255,0.07)', // was 0.06
+  glassBorder: 'rgba(255,255,255,0.16)', // was 0.14
+  glassDivider: 'rgba(255,255,255,0.16)',
+  glassInput: 'rgba(255,255,255,0.07)', // was 0.05
+  glassInputBorder: 'rgba(255,255,255,0.16)', // was 0.14
+  glassHighlight: 'rgba(255,255,255,0.08)',
+  glassGlowBorder: 'rgba(103,232,249,0.45)',
+  glassGlowShadow: '#22d3ee',
+  sheetBacking: '#23262b',
+  glassSpecular: 'rgba(255,255,255,0.28)',
+  glassShade: 'rgba(0,0,0,0.35)',
+  glassSheen: 'rgba(255,255,255,0.14)',
+  btnPrimaryInk: '#0b1220',
+};
 
-export const darkGlass: GlassTokens = {
+const lightFrosted: GlassTokens = {
+  // 2026-12-25 light = same Liquid Glass look as dark (coridian_): tinted white glass over the visible aurora. Native has no
+  // per-card blur, so the fill is denser (0.80) than web's 0.74-0.78; AA over the brightest light aurora is asserted in glass.test.ts.
+  glass: 'rgba(255,255,255,0.80)',
+  glassInset: 'rgba(10,30,45,0.05)',
+  glassBorder: 'rgba(255,255,255,0.45)',
+  glassDivider: 'rgba(10,30,45,0.3)',
+  glassInput: 'rgba(255,255,255,0.7)',
+  glassInputBorder: 'rgba(10,30,45,0.38)',
+  glassHighlight: 'rgba(255,255,255,0.55)',
+  glassGlowBorder: 'rgba(0,118,140,0.55)',
+  glassGlowShadow: '#00768c',
+  sheetBacking: '#f8fbfd',
+  glassSpecular: 'rgba(255,255,255,0.9)',
+  glassShade: 'rgba(10,30,45,0.12)',
+  glassSheen: 'rgba(255,255,255,0.6)',
+  btnPrimaryInk: '#0b1220',
+};
+
+
+// Flat grey surfaces, used while lib/look.ts says `surface: "solid"`.
+const CLEAR = 'rgba(0,0,0,0)';
+const darkSolid: GlassTokens = {
   glass: '#1c1c1e', // web --glass-bg (--color-surface-primary)
   glassInset: '#2c2c2e', // web --glass-nested-bg (--color-surface-raised)
   glassBorder: '#38383a',
@@ -51,7 +101,7 @@ export const darkGlass: GlassTokens = {
   btnPrimaryInk: '#ffffff',
 };
 
-export const lightGlass: GlassTokens = {
+const lightSolid: GlassTokens = {
   glass: '#ffffff',
   glassInset: '#f2f2f7',
   glassBorder: '#d1d1d6',
@@ -67,6 +117,11 @@ export const lightGlass: GlassTokens = {
   glassSheen: CLEAR,
   btnPrimaryInk: '#ffffff',
 };
+
+
+// The ONE place a translucent surface value is chosen (scripts/check_look.mjs).
+export const darkGlass: GlassTokens = LOOK.surface === 'frosted' ? darkFrosted : darkSolid;
+export const lightGlass: GlassTokens = LOOK.surface === 'frosted' ? lightFrosted : lightSolid;
 
 export function parseRgba(value: string): { r: number; g: number; b: number; a: number } {
   const m = value.match(/rgba?\(([^)]+)\)/);

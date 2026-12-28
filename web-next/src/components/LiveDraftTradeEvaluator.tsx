@@ -55,7 +55,7 @@ function CheckList({
   return (
     <div className="flex flex-col gap-1 min-w-0">
       <span
-        className="text-xs font-bold uppercase"
+        className="text-xs font-bold "
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         {label}
@@ -274,7 +274,7 @@ export function LiveDraftTradeEvaluator({
           <>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold uppercase" style={{ color: "var(--color-danger)" }}>
+                <span className="text-xs font-bold " style={{ color: "var(--color-danger)" }}>
                   You send
                 </span>
                 <CheckList
@@ -299,7 +299,7 @@ export function LiveDraftTradeEvaluator({
                 />
               </div>
               <div className="flex flex-col gap-2">
-                <span className="text-xs font-bold uppercase" style={{ color: "var(--color-success)" }}>
+                <span className="text-xs font-bold " style={{ color: "var(--color-success)" }}>
                   You receive
                 </span>
                 <CheckList
@@ -356,7 +356,7 @@ export function LiveDraftTradeEvaluator({
                 <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
                   <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={result.send_assets} total={result.send_total !== null ? { text: Math.round(result.send_total).toLocaleString(), color: "var(--color-text-secondary)" } : undefined} />
                   <div
-                    className="hidden sm:flex items-center justify-center text-xs font-bold uppercase self-stretch"
+                    className="hidden sm:flex items-center justify-center text-xs font-bold  self-stretch"
                     style={{ color: "var(--color-accent)" }}
                     aria-hidden="true"
                   >
@@ -366,7 +366,7 @@ export function LiveDraftTradeEvaluator({
                 </div>
                 <div className="flex items-baseline gap-2 flex-wrap">
                   <span
-                    className="text-xs uppercase font-bold"
+                    className="text-xs  font-bold"
                     style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
                   >
                     Trade value
@@ -374,7 +374,7 @@ export function LiveDraftTradeEvaluator({
                   <span className="text-2xl font-black" style={{ color: toneColor, fontVariantNumeric: "tabular-nums" }}>
                     {formatTradeGain(result.delta)}
                   </span>
-                  <span className="text-xs font-bold uppercase" style={{ color: toneColor }}>
+                  <span className="text-xs font-bold " style={{ color: toneColor }}>
                     {result.verdict}
                   </span>
                 </div>

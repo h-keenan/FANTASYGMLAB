@@ -1,22 +1,19 @@
 "use client";
 
-import { OverlayPortal } from "@/components/ui/OverlayPortal";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/EmptyState";
-import { SheetHandle } from "@/components/SheetHandle";
 import { useAuth } from "@/context/AuthContext";
 import { markAlertReadSynced, overlayPendingAlertReads, reconcileAlertReads } from "@/lib/alertReadSync";
 import { alertsReasonMessage } from "@/lib/alertsPresentation";
 import { trackUse } from "@/lib/analytics";
 import { api, type AlertItem, type AlertsResponse } from "@/lib/api";
-import { useOverlay } from "@/lib/useOverlay";
-import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonList } from "@/components/Skeleton";
 import { Icon } from "@/components/ui/Icon";
+import { Sheet } from "@/components/ui/Sheet";
 
 // Rows render only inside the opened dropdown, so their module (AlertsContent) loads on first open.
 const AlertRow = dynamic(() => import("@/components/AlertsContent").then((m) => m.AlertRow), { ssr: false });
@@ -101,18 +98,6 @@ export function AlertsBell({
     load();
   };
 
-  // One pop-up at a time (lib/overlayStack.ts): scroll lock, history and layering belong to the overlay runtime.
-  const overlay = useOverlay({ title: "Alerts", onClose: close, enabled: open });
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && overlay.isTop) close();
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, close, overlay.isTop]);
-
-  const { sheetRef, sheetStyle } = useSheetDragDismiss<HTMLDivElement>({ onDismiss: close, enabled: open });
   const notice = data?.reason ? alertsReasonMessage(data.reason) : null;
 
   return (
@@ -151,61 +136,27 @@ export function AlertsBell({
           </span>
         ) : null}
       </button>
-      {open ? (
-        <OverlayPortal>
-        <div className="fixed inset-0" style={{ zIndex: overlay.zIndex }} hidden={overlay.hidden}>
-          <div
-            data-testid="alerts-backdrop"
-            className="absolute inset-0"
-            style={{ background: "var(--color-scrim)" }}
-            onClick={close}
-          />
-          <div
-            ref={sheetRef}
-            role="dialog"
-            aria-label="Alerts"
-            className="glass-surface absolute flex flex-col left-2 right-2 md:left-auto md:right-4 md:w-96"
-            style={{ top: "3.5rem", maxHeight: "70vh", ...sheetStyle }}
-          >
-            <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-              <h2 style={{ font: "var(--font-card-title)", color: "var(--color-text-primary)" }}>Alerts</h2>
-              <button
-                type="button"
-                aria-label="Close alerts"
-                onClick={close}
-                className="text-sm"
-                style={{ color: "var(--color-text-muted)" }}
-              >
-                <Icon name="close" size="sm" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4" style={{ minHeight: 0 }}>
-              {!data && !failed ? (
-                <SkeletonList label="alerts" count={4} />
-              ) : failed ? (
-                <ErrorState bare message="Could not load Alerts." onRetry={load} />
-              ) : notice ? (
-                <p className="text-sm py-4" style={{ color: "var(--color-text-muted)" }}>
-                  {notice}
-                </p>
-              ) : items.length === 0 ? (
-                <div className="py-3">
-                  <EmptyState title="All quiet" subtitle="No relevant news for your roster right now." />
-                </div>
-              ) : (
-                items.map((alert) => <AlertRow key={alert.alert_key} alert={alert} onOpen={markRead} />)
-              )}
-            </div>
-            <div className="px-4 py-3" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
-              <Link href={alertsHref} onClick={close} className="text-sm font-bold" style={{ color: "var(--color-accent)" }}>
-                View all alerts <Icon name="arrow-right" size="sm" />
-              </Link>
-            </div>
-            <SheetHandle />
+      <Sheet open={open} onClose={close} title="Alerts" size="sm" testId="alerts-sheet" footer={
+        <Link href={alertsHref} onClick={close} className="text-sm font-bold" style={{ color: "var(--color-accent)" }}>
+          View all alerts <Icon name="arrow-right" size="sm" />
+        </Link>
+      }>
+        {!data && !failed ? (
+          <SkeletonList label="alerts" count={4} />
+        ) : failed ? (
+          <ErrorState bare message="Could not load Alerts." onRetry={load} />
+        ) : notice ? (
+          <p className="text-sm py-4" style={{ color: "var(--color-text-secondary)" }}>
+            {notice}
+          </p>
+        ) : items.length === 0 ? (
+          <div className="py-3">
+            <EmptyState title="All quiet" subtitle="No relevant news for your roster right now." />
           </div>
-        </div>
-        </OverlayPortal>
-      ) : null}
+        ) : (
+          items.map((alert) => <AlertRow key={alert.alert_key} alert={alert} onOpen={markRead} />)
+        )}
+      </Sheet>
     </>
   );
 }

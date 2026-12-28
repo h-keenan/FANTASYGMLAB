@@ -50,7 +50,7 @@ export function PlayerTrendCard({
       <div className="pp-trend-head">
         <div className="flex flex-col">
           {bare ? null : (
-            <h2 className="text-label font-bold uppercase tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
+            <h2 className="text-label font-bold  tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
               Value trend
             </h2>
           )}

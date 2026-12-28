@@ -133,7 +133,7 @@ function WhyBlock({ item, reason }: { item: WaiverBoardItem; reason: string | nu
             style={i > 0 ? { borderTop: "var(--border-width-default) solid var(--color-border)" } : undefined}
             data-testid={`evidence-${r.signal}`}
           >
-            <span className="text-caption uppercase font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>{r.label}</span>
+            <span className="text-caption  font-bold shrink-0" style={{ color: "var(--color-text-muted)" }}>{r.label}</span>
             <span className="text-body-sm text-right min-w-0" style={{ color: r.tone === "good" ? "var(--color-success)" : "var(--color-text-secondary)" }}>{r.text}</span>
           </div>
         ))}
@@ -354,7 +354,7 @@ const SORT_OPTIONS = (Object.keys(EXPLORE_SORT_LABEL) as ExploreSort[]).map((val
 export function WaiverExploreTable({ players, board, limit = 60 }: { players: ReadonlyArray<WaiverPlayer>; board: WaiverBoard | null | undefined; limit?: number }) {
   const [sort, setSort] = useState<ExploreSort>("delta");
   const rows = useMemo(() => sortExplore(exploreRows(players, board), sort, true).slice(0, limit), [players, board, sort, limit]);
-  const th = "text-caption uppercase font-bold text-right px-2 py-1 whitespace-nowrap";
+  const th = "text-caption  font-bold text-right px-2 py-1 whitespace-nowrap";
   return (
     <section className="flex flex-col gap-2" aria-labelledby="explore-all-heading" data-testid="waiver-explore-table">
       <SectionHeading><span id="explore-all-heading">Explore all {players.length}</span></SectionHeading>
@@ -366,7 +366,7 @@ export function WaiverExploreTable({ players, board, limit = 60 }: { players: Re
         <table className="w-full text-sm" style={{ borderCollapse: "collapse", minWidth: "34rem" }}>
           <thead>
             <tr style={{ color: "var(--color-text-muted)" }}>
-              <th className="text-caption uppercase font-bold text-left px-2 py-1">Player</th>
+              <th className="text-caption  font-bold text-left px-2 py-1">Player</th>
               <th className={th}>Usage</th>
               <th className={th}>PPG</th>
               <th className={th}>Rank</th>

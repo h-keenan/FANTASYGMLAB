@@ -52,7 +52,7 @@ export function TradeVerdictHero({ verdict, headerExtra }: { verdict: TradeVerdi
       aria-label="Trade verdict"
       style={{ borderRadius: "var(--radius-panel)", borderLeft: `var(--border-width-semantic) solid ${color}` }}
     >
-      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         Trade verdict
       </span>
       <h2 className="m-0 text-3xl font-black leading-tight [text-wrap:balance]" data-testid="verdict-headline" style={{ color: "var(--color-text-primary)" }}>
@@ -128,7 +128,7 @@ export function FactRow({ label, color, summary, children, testId }: { label: st
         aria-controls={hasBody ? bodyId : undefined}
         onClick={() => hasBody && setOpen((v) => !v)}
       >
-        <span className="w-12 shrink-0 pt-0.5 text-caption font-extrabold uppercase" style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+        <span className="w-12 shrink-0 pt-0.5 text-caption font-extrabold " style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
         <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-primary)" }}>{summary}</span>
         {hasBody ? <span aria-hidden="true" className="shrink-0 text-caption" style={{ color: "var(--color-text-muted)" }}><Icon name={open ? "chevron-up" : "chevron-down"} size="sm" /></span> : null}
       </button>

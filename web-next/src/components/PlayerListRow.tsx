@@ -95,7 +95,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
   if (stat.grade !== undefined) {
     return (
       <span className="inline-flex items-center gap-1" data-stat={stat.key}>
-        <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+        <span className="text-caption font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
           {stat.label}
         </span>{" "}
         <LetterGrade grade={stat.grade} size="sm" />
@@ -108,7 +108,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
     return (
       <TapForWhy metric="ovr" spoken={`OVR ${stat.rating}, overall rating`}>
         <span className="inline-flex items-center gap-1" data-stat={stat.key}>
-          <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+          <span className="text-caption font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
             {stat.label}
           </span>{" "}
           <OvrGauge rating={stat.rating} size="sm" />
@@ -122,7 +122,7 @@ function StatPill({ stat }: { stat: PlayerListStat }) {
       style={{ background: "var(--glass-input-bg)" }}
       data-stat={stat.key}
     >
-      <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+      <span className="text-caption font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
         {stat.label}
       </span>{" "}
       <span className="text-xs font-bold" style={{ color: stat.tone ? TONE_COLOR[stat.tone] : "var(--color-text-primary)" }}>

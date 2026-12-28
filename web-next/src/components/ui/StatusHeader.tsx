@@ -71,7 +71,7 @@ export function StatusRingMark({ ring, size = 54 }: { ring: StatusRing; size?: n
 function MiniStat({ stat }: { stat: StatusMiniStat }) {
   const body = (
     <>
-      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {stat.label}
       </span>
       <span className="min-w-min break-words text-base font-extrabold tabular-nums" style={{ color: stat.tone ? TONE[stat.tone] : "var(--color-text-primary)" }}>
@@ -100,7 +100,7 @@ function RowFigure({ item }: { item: StatusAttentionItem }) {
         <span className="text-base font-extrabold" style={{ color: "var(--color-accent)" }}>
           {item.grade}
         </span>
-        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)" }}>
           GRADE
         </span>
       </span>
@@ -112,7 +112,7 @@ function RowFigure({ item }: { item: StatusAttentionItem }) {
       <span className="text-base font-extrabold tabular-nums" style={{ color: item.stat.tone ? TONE[item.stat.tone] : "var(--color-text-primary)" }}>
         {item.stat.value}
       </span>
-      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
+      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)" }}>
         {item.stat.label}
       </span>
     </span>
@@ -208,7 +208,7 @@ export function StatusHeader({
       {model.ring ? <StatusRingMark ring={model.ring} /> : null}
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>
             {model.kicker}
           </span>
           {badge}
@@ -244,7 +244,7 @@ export function StatusHeader({
         ) : null}
         {model.attention.length > 0 ? (
           <div className="flex flex-col" data-testid="status-attention">
-            <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
               {attentionTitle}
             </span>
             <ul className="m-0 flex list-none flex-col p-0">

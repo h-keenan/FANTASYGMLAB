@@ -66,7 +66,7 @@ function RecentTrades({ trades }: { trades: NonNullable<ManagerTendenciesDetailR
                 assets.length ? (
                   <div key={label} className="flex flex-col gap-1">
                     <span
-                      className="text-xs uppercase font-extrabold"
+                      className="text-xs  font-extrabold"
                       style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
                     >
                       {label}
@@ -318,7 +318,7 @@ export function ManagerProfileSheet({
                             <li key={key}>
                               <AccentCard accent={tone} compact as="div">
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+                                  <span className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
                                     {title}
                                   </span>
                                   {badge ? <ToneBadge label={badge} color={tone} /> : null}

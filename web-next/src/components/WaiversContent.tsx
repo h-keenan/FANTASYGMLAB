@@ -154,7 +154,7 @@ export function StatStrip({ items }: { items: WaiverStatItem[] }) {
               <Money>{item.value}</Money>
             )}
           </span>
-          <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption  font-bold" style={{ color: "var(--color-text-muted)" }}>
             {item.label}
           </span>
         </div>
@@ -206,7 +206,7 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
   return (
     <div className="flex items-center gap-2">
       <div className="flex flex-col items-start gap-0.5">
-        <span className="text-caption uppercase font-bold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption  font-bold" style={{ color: "var(--color-text-muted)" }}>
           Value
         </span>
         <span

@@ -563,7 +563,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
   return (
     <div className="flex flex-col gap-3 enter-rise" data-testid="draft-recap">
       <AccentCard accent="var(--color-success)" as="section">
-        <p className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Draft complete</p>
+        <p className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Draft complete</p>
         <p className="text-lg font-extrabold">Your team is set for Week 1.</p>
         {mine ? (
           <div className="flex items-center gap-3">

@@ -1,30 +1,25 @@
 /**
- * Experience-level copy: the one place that decides what a beginner sees
- * differently from an advanced user.
+ * Experience-level copy (mobile). Mirrors web-next/src/lib/experienceCopy.ts:
+ * the one place that decides what a beginner sees differently from an
+ * advanced user, based on the onboarding answer ("How much dynasty
+ * experience do you have?") stored through POST /v1/preferences as
+ * `experience_level` ("new_to_fantasy" | "beginner" | "advanced" | null).
  *
- * The onboarding carousel asks "How much dynasty experience do you have?"
- * and stores the answer in the user_settings blob through
- * POST /v1/preferences (`experience_level`, which can be "new_to_fantasy",
- * "beginner", "advanced" or null). This module is how pages use that
- * answer. It only changes copy, never features:
- *
+ * Copy only, never features:
  * - "new_to_fantasy" and "beginner": key first-run surfaces add short
  *   plain-language helper text and spell out a few abbreviations. Added
  *   2026-10-27 (onboarding audit P1): "new_to_fantasy" is a third, more
  *   granular level alongside the original "beginner" — both get today's
- *   beginner copy; this only changed which accounts land on "beginner" vs
- *   the new value, never the copy itself or how it's gated.
- * - "advanced": today's terse copy, unchanged. `label()` returns the
+ *   beginner copy.
+ * - "advanced" and null (unanswered, skipped, or an account older than the
+ *   question): today's terse copy, unchanged. `label()` returns the
  *   caller's current label and `help()` returns null.
- * - null (never answered, skipped, or the preference read failed): beginner-
- *   lite. Short "?" help shows (`showsHelp`), but none of the relabels
- *   (`isBeginner` stays false). Skipping must never read as "I know my stuff".
  *
- * Every explanation below describes what the engine actually computes. The
- * source is noted next to each entry; update the copy if that code changes.
- * The mobile app has a byte-identical copy of the BEGINNER_HELP and
- * BEGINNER_LABELS maps (mobile/src/lib/experienceCopy.ts), and a web test
- * checks that the two stay in sync.
+ * The BEGINNER_HELP, BEGINNER_LABELS, PLAIN_COPY and EXPERIENCE_LEVEL_OPTIONS
+ * blocks below are byte-identical to web's; a
+ * web-next test compares them, so edit both files together. Each
+ * explanation describes what the engine actually computes (source noted
+ * per entry). Pure TS (no React Native imports) so node --test can run it.
  */
 
 export type ExperienceLevel = "new_to_fantasy" | "beginner" | "advanced";
@@ -66,7 +61,7 @@ export const BEGINNER_HELP = {
   todayOrientation:
     "This is Today: your team's briefing for this week. Start with the top card; the round logo button opens Team, Trades, League and More.",
   dashboardGamePlan:
-    "This week checks six things at a glance: your lineup, waiver adds, trades, news on your players, next week's byes and your playoff odds. Green means handled; amber means there is something to do.",
+    "This week lists what needs you first, then the rest at a glance: your lineup, waiver adds, trades, news on your players, next week's byes and your playoff odds.",
   dashboardNothingUrgent:
     "No move is needed right now. Before game day, check Matchup to confirm your lineup is set in your league app.",
   dashboardSnapshot:

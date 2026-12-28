@@ -96,7 +96,6 @@ export function ShareCrest({ name, size }: { name: string; size: number }) {
           lineHeight: 1,
           fontWeight: 900,
           color: spec.ink,
-          textShadow: `0 0 ${Math.max(2, Math.round(size / 24))}px ${spec.halo}, 0 0 ${Math.max(2, Math.round(size / 24))}px ${spec.halo}`,
         }}
       >
         {art.letter}

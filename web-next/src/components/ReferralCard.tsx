@@ -57,7 +57,7 @@ export function ReferralCard({
     <section className="glass-surface p-4 flex flex-col gap-3" aria-labelledby="account-referral-heading">
       <h2
         id="account-referral-heading"
-        className="text-xs font-bold uppercase"
+        className="text-xs font-bold "
         style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}
       >
         Invite friends

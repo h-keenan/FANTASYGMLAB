@@ -63,7 +63,7 @@ export function SimRecentStrip({ cards, onOpenPlayer, onFullBoard }: { cards: Si
   return (
     <div className="flex flex-col gap-1" data-testid="recent-picks-wrap">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Just drafted</span>
+        <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Just drafted</span>
         {onFullBoard ? (
           <button type="button" onClick={onFullBoard} className="tap-link text-xs font-bold" style={{ color: "var(--color-accent)", minHeight: "var(--touch-target-min)" }} data-testid="recent-full-board">
             Full board

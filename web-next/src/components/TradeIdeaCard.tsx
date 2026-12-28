@@ -248,7 +248,7 @@ export function TradeIdeaCardView({
           {tags.map((tag) => (
             <span
               key={tag.label}
-              className="flex items-center gap-1 px-1.5 py-0.5 uppercase text-xs font-extrabold"
+              className="flex items-center gap-1 px-1.5 py-0.5  text-xs font-extrabold"
               style={{
                 color: tag.color,
                 background: "var(--color-surface-muted)",
@@ -331,7 +331,7 @@ export function TradeIdeaCardView({
       ) : null}
 
       <div className="flex items-baseline gap-2">
-        <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Balance
         </span>
         <span className="text-xl font-black" style={{ color: deltaColor, fontVariantNumeric: "tabular-nums" }}>
@@ -352,7 +352,7 @@ export function TradeIdeaCardView({
       <div className="flex flex-col gap-3 pt-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
           {showExplanations && moreReason ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs uppercase font-bold" style={{ color: "var(--color-information)" }}>
+              <span className="text-xs  font-bold" style={{ color: "var(--color-information)" }}>
                 Why this works
               </span>
               <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>

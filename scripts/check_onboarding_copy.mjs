@@ -17,6 +17,7 @@ const FILES = [
   "web-next/src/components/OnboardingShell.tsx",
   "web-next/src/lib/onboardingFeatures.ts",
   "web-next/src/lib/experienceCopy.ts",
+  "web-next/src/components/OnboardingPlans.tsx",
   "mobile/src/components/OnboardingPlans.tsx",
   "mobile/src/lib/onboardingPlans.ts",
   "mobile/src/screens/OnboardingScreen.tsx",

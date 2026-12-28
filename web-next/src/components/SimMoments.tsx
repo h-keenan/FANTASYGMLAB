@@ -151,7 +151,7 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
             >
               <PlayerAvatar playerId={visible.player.headshot_id ?? null} name={visible.player.name} position={visible.player.pos} team={visible.player.team} size={40} />
               <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>{simBannerEyebrow(visible)}</span>
+                <span className="text-caption font-extrabold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>{simBannerEyebrow(visible)}</span>
                 <span className="text-base font-extrabold whitespace-nowrap">{simMomentShortName(visible.player.name)}</span>
                 <span className="flex min-w-0 items-center gap-1.5 text-xs" style={{ color: "var(--color-text-muted)" }}>
                   <PositionBadge position={visible.player.pos} />
@@ -177,7 +177,7 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
           {!expanded && !more ? <p className="px-3 pb-1.5 text-center text-caption" style={{ color: "var(--color-text-muted)" }}>Tap to expand · swipe up to dismiss</p> : null}
           <Collapse open={expanded}>
             <div className="flex flex-col gap-3 px-3 pb-3 pt-2" style={{ borderTop: "1px solid var(--color-border)" }}>
-              <span className="text-caption font-extrabold uppercase" style={eyebrow}>Your board so far</span>
+              <span className="text-caption font-extrabold " style={eyebrow}>Your board so far</span>
               {rows.map((r) => {
                 const g = simPickMomentGrade(r.value_over_adp);
                 return (

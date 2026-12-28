@@ -41,7 +41,7 @@ function RoleChip({ role }: { role: LineupRole }) {
 function TrailingCaption({ fact, position, rank }: { fact: PlayerFact; position?: string | null; rank?: number | null }) {
   const label = fact.key === "value" ? positionRankLabel(position, rank) : null;
   if (!label) {
-    return <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
+    return <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
   }
   return (
     <span
@@ -65,7 +65,7 @@ export function usePlayerAccordion() {
 function Fact({ fact }: { fact: PlayerFact }) {
   return (
     <div className="flex min-w-0 flex-col" data-fact={fact.key}>
-      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>
+      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>
       <span className="text-sm font-extrabold tabular-nums" style={{ color: fact.tone ? TONE[fact.tone] : "var(--color-text-primary)" }}><Money>{fact.value}</Money></span>
     </div>
   );

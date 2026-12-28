@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * The one status pill: a small uppercase rounded pill tinted from one
+ * The one status pill: a small  rounded pill tinted from one
  * semantic color (15% fill of the same color as the text). Owner decision
  * (docs/ui-module-inventory.md B9): rounded pill everywhere. Position badges
  * share the pill shape but keep their own per-position tint in
@@ -43,7 +43,7 @@ export function ToneBadge({
     <span
       data-testid={testId}
       title={title ?? (truncate ? label : undefined)}
-      className={`${size === "xs" ? "px-1.5 text-caption leading-4 inline-flex items-center" : "px-1.5 py-0.5 text-xs"} font-extrabold uppercase ${truncate ? "block min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap" : wrap || label.includes(" ") ? "min-w-min max-w-full break-words box-decoration-clone" : "whitespace-nowrap shrink-0"}`}
+      className={`${size === "xs" ? "px-1.5 text-caption leading-4 inline-flex items-center" : "px-1.5 py-0.5 text-xs"} font-extrabold  ${truncate ? "block min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap" : wrap || label.includes(" ") ? "min-w-min max-w-full break-words box-decoration-clone" : "whitespace-nowrap shrink-0"}`}
       style={{
         borderRadius: "var(--radius-pill)",
         background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`,

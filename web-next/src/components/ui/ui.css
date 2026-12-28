@@ -72,8 +72,7 @@
 .ui-sheet-eyebrow {
   margin: 0 0 2px;
   font-size: var(--text-caption);
-  font-weight: 700;
-  text-transform: uppercase;
+  font-weight: 700; 
   letter-spacing: 0.03em;
   color: var(--color-accent);
 }
@@ -668,8 +667,7 @@
   padding: 0;
   font-size: var(--text-caption);
   font-weight: 800;
-  letter-spacing: var(--letter-spacing-badge);
-  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-badge); 
   color: var(--color-text-muted);
 }
 .ui-fs-options {
@@ -1070,7 +1068,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
   transform: translateX(var(--ind-x, 0px));
   background: color-mix(in srgb, #fff 10%, transparent);
   box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 14%, transparent);
-  transition: transform 180ms var(--ease-out, ease-out), width 180ms var(--ease-out, ease-out); will-change: transform, width;
+  transition: transform 180ms var(--ease-out, ease-out); will-change: transform;
 }
 .pill-tabs:not([data-measured]) .pill-indicator { visibility: hidden; }
 .pill-tab-text { display: inline-block; white-space: nowrap; }
@@ -1202,8 +1200,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-story-kicker {
   padding: 0 var(--space-lg);
   font-size: var(--text-caption);
-  font-weight: 800;
-  text-transform: uppercase;
+  font-weight: 800; 
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -1350,7 +1347,7 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 .ui-recap-standing-rec { display: flex; flex-direction: column; align-items: flex-end; font-size: var(--text-label); font-weight: 700; }
 .ui-recap-standing-rec small { font-size: var(--text-caption); font-weight: 600; color: var(--color-text-muted); }
 .ui-recap-standing-move { min-width: 2.25rem; text-align: right; font-size: var(--text-label); font-weight: 800; }
-.ui-recap-cut { display: flex; align-items: center; gap: 8px; list-style: none; margin: 2px 0; font-size: var(--text-caption); font-weight: 800; text-transform: uppercase; letter-spacing: var(--letter-spacing-badge); color: var(--color-warning); }
+.ui-recap-cut { display: flex; align-items: center; gap: 8px; list-style: none; margin: 2px 0; font-size: var(--text-caption); font-weight: 800; letter-spacing: var(--letter-spacing-badge); color: var(--color-warning); }
 .ui-recap-cut::before, .ui-recap-cut::after { content: ""; flex: 1; border-top: 1px dashed var(--color-warning); }
 .ui-recap-score { display: flex; align-items: center; align-self: start; min-height: 64px; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ui-recap-score-num { font-size: clamp(1.625rem, 8.4vw, 3.5rem); font-weight: 800; line-height: 1; }

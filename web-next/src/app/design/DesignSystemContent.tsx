@@ -178,7 +178,7 @@ function Family({ id, title, note, children }: { id: string; title: string; note
       >
         <h2
           id={`${id}-h`}
-          className="uppercase"
+          className=""
           style={{ font: "var(--font-page-title)", letterSpacing: "var(--letter-spacing-eyebrow)" }}
         >
           {title}
@@ -237,7 +237,7 @@ function Spec({
 function DuplicateFlag() {
   return (
     <span
-      className="px-1.5 py-0.5 text-caption font-black uppercase"
+      className="px-1.5 py-0.5 text-caption font-black "
       style={{
         background: "var(--color-warning)",
         color: "#000",
@@ -253,7 +253,7 @@ function DuplicateFlag() {
 function Label({ children }: { children: ReactNode }) {
   return (
     <span
-      className="uppercase text-caption font-bold"
+      className=" text-caption font-bold"
       style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       {children}
@@ -320,7 +320,7 @@ export function DesignSystemContent() {
     >
       <header className="flex flex-col gap-3">
         <span
-          className="uppercase font-extrabold"
+          className=" font-extrabold"
           style={{ font: "var(--type-supporting-metadata)", color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}
         >
           Owner review / hidden
@@ -388,7 +388,7 @@ export function DesignSystemContent() {
           {TYPE_SCALE.map(([label, font]) => (
             <div key={label} className="flex flex-col">
               <Label>{label}</Label>
-              <span style={{ font, textTransform: label.includes("section") ? "uppercase" : undefined }}>
+              <span style={{ font, textTransform: label.includes("section") ? "" : undefined }}>
                 Dynasty value looks strong
               </span>
             </div>
@@ -866,7 +866,7 @@ export function DesignSystemContent() {
       </Family>
 
       {/* 7. HEADERS */}
-      <Family id="headers" title="Headers" note="Section titles are uppercase with tight tracking; page titles use --font-page-title.">
+      <Family id="headers" title="Headers" note="Section titles are  with tight tracking; page titles use --font-page-title.">
         <Spec name="SectionHeading" path="web-next/src/components/SectionHeading.tsx" note="Plain, kicker + note, and with a right-aligned action.">
           <SectionHeading>Team Snapshot</SectionHeading>
           <SectionHeading kicker="Head-to-head" note="Based on current starters.">

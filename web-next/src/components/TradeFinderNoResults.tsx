@@ -124,7 +124,7 @@ export function TradeFinderClosestSection({
   return (
     <section className="flex flex-col gap-3" aria-label="Closest options">
       <span
-        className="text-xs uppercase font-bold"
+        className="text-xs  font-bold"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         Closest options (stretch)

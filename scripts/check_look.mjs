@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// Guard for the "Apple dark" look (founder decision 2026-12-27: plain black and grey like Apple's own apps, a matching light version).
-// Blocks glass (blur and backdrop-filter), glow and coloured shadows, and gradients from coming back, in web-next/src and mobile/src
-// (tests and comments excluded). Small caps labels are blocked by check_caps_copy.mjs, which runs next to this one.
+// Guard for the look switches in lib/look.ts (founder decisions 2026-12-27 and 2026-12-28, the "combined style").
+// Each kind of decoration is checked only while its switch is OFF, so the guard follows the one source of truth instead of pinning a look:
+//   glass (blur, backdrop-filter) and glow / coloured shadows   are checked while LOOK.surface is "solid"
+//   gradients                                                   are checked while LOOK.background is "plain"
+//   text glow (text-shadow, textShadow)                         is checked ALWAYS: no glow behind text in either look
+// in web-next/src and mobile/src (tests and comments excluded). Small caps labels are blocked by check_caps_copy.mjs, which runs next to this one.
 //
 // Two places are allowed to paint these, because the founder may bring frosted glass and the animated background back later and each
 // must be one switch (lib/look.ts): the files in ALLOWED_FILES. Everywhere else is a finding.
@@ -17,6 +20,13 @@ import { execFileSync } from "node:child_process";
 import { ROOT, sourceFiles, codeLines, ratchet, finish } from "./guardrails/source.mjs";
 
 const ALLOW_PATH = path.join(ROOT, "scripts/guardrails/look_allowlist.json");
+
+// The two switches, read from the twin look.ts (web and app are byte-identical, so the app copy is enough).
+const lookSource = fs.readFileSync(path.join(ROOT, "mobile/src/lib/look.ts"), "utf8");
+export const LOOK = {
+  background: /background:\s*"(plain|ambient)"/.exec(lookSource)?.[1] ?? "plain",
+  surface: /surface:\s*"(solid|frosted)"/.exec(lookSource)?.[1] ?? "solid",
+};
 
 // The one-switch places: the ambient background and the frosted edge/blur components (all inert while lib/look.ts says plain/solid),
 // and the surface token files.
@@ -43,14 +53,22 @@ export const KINDS = {
   // Glow and coloured shadows: drop-shadow, text-shadow, a zero-offset halo, an accent/colour-mix shadow, a non-black native shadow, any "glow" identifier.
   glow: (line) => {
     if (/(box-shadow|boxShadow)\s*:\s*none/.test(line)) return false;
-    if (/drop-shadow\(|text-shadow\s*:|textShadow|\bglow/i.test(line)) return true;
+    if (/text-shadow\s*:|textShadow/.test(line)) return false; // counted by textGlow
+    if (/drop-shadow\(|\bglow/i.test(line)) return true;
     if (/(box-shadow|boxShadow)\s*:[^;]*(0 0 \d|color-mix|rgba\((34|103|255, 92|240)\b)/i.test(line)) return true;
     if (/shadowColor\s*:/.test(line) && !/shadowColor\s*:\s*['"](#000|#000000|black|transparent)['"]/.test(line)) return true;
     return /shadow-\[[^\]]*(accent|cyan|rgba|color-mix|#)/.test(line);
   },
+  // Glow behind text: never allowed, in either look.
+  textGlow: (line) => /text-shadow\s*:\s*(?!none)\S|textShadow\s*:/.test(line),
   // Gradients: CSS gradients and the app's LinearGradient.
   gradient: (line) => /(linear|radial|conic)-gradient\(|\bLinearGradient\b|expo-linear-gradient|\bbg-gradient-|gradient-to-/.test(line),
 };
+
+/** The kinds that are checked under the current LOOK. */
+export function activeKinds() {
+  return Object.keys(KINDS).filter((k) => (k === "glass" || k === "glow" ? LOOK.surface === "solid" : k === "gradient" ? LOOK.background === "plain" : true));
+}
 
 export function scan() {
   const found = Object.fromEntries(Object.keys(KINDS).map((k) => [k, new Map()]));
@@ -58,7 +76,7 @@ export function scan() {
     if (ALLOWED_FILES.has(rel)) continue;
     for (const code of codeLines(fs.readFileSync(abs, "utf8"))) {
       if (!code.trim()) continue;
-      for (const [kind, test] of Object.entries(KINDS)) if (test(code)) found[kind].set(rel, (found[kind].get(rel) ?? 0) + 1);
+      for (const kind of activeKinds()) if (KINDS[kind](code)) found[kind].set(rel, (found[kind].get(rel) ?? 0) + 1);
     }
   }
   return found;
@@ -95,10 +113,10 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   }
   const allow = JSON.parse(fs.readFileSync(ALLOW_PATH, "utf8"));
   const problems = [];
-  for (const kind of Object.keys(KINDS)) problems.push(...ratchet(found[kind], allow[kind] ?? {}, `${kind} site(s)`));
+  for (const kind of activeKinds()) problems.push(...ratchet(found[kind], allow[kind] ?? {}, `${kind} site(s)`));
   const base = process.env.LOOK_BASE ? baseAllow(process.env.LOOK_BASE) : null;
   if (base) {
-    for (const kind of Object.keys(KINDS)) {
+    for (const kind of activeKinds()) {
       for (const [file, a] of Object.entries(allow[kind] ?? {})) {
         const was = base[kind]?.[file]?.max;
         if (was === undefined) problems.push(`${kind} ${file}: new allowlist entry (the baseline may only shrink)`);
@@ -107,5 +125,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
     }
   }
   const total = Object.values(found).reduce((n, m) => n + [...m.values()].reduce((a, b) => a + b, 0), 0);
-  finish("check_look", problems, "The look is plain black/grey with solid surfaces: no glass, glow, coloured shadow or gradient. Use the shared Surface/GlassCard tokens; the only switches are lib/look.ts, AppBackground and the --frost token.", `${total} legacy sites in screens not converted yet, none new`);
+  finish("check_look", problems, "Decoration follows lib/look.ts: glass and coloured shadows only through the --frost / glass tokens while surface is solid, gradients only through AppBackground while background is plain, and never a glow behind text.", `${total} legacy sites in checked kinds, none new`);
 }

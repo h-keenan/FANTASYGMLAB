@@ -92,7 +92,7 @@ export function EmbeddedCheckoutModal({
         <SheetHandle />
         <OverlayBack overlay={overlay} />
         <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-2">
-          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
             Checkout
           </span>
           <button

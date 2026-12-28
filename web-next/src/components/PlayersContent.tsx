@@ -121,7 +121,7 @@ function sortedStatFact(player: RankedPlayer, sortOption: PlayersSortOption, sor
   const stat = findPlayersStat(player, sortOption.key);
   if (!stat) return null;
   const display = sortMode === "percentile" ? (stat.percentile != null ? formatPlayersPercentile(stat.percentile) : "—") : formatPlayersStatValue(stat);
-  return { key: `stat-${stat.label}`, label: `${stat.label}${sortMode === "percentile" ? " pct" : ""}`.toUpperCase(), value: display };
+  return { key: `stat-${stat.label}`, label: `${stat.label}${sortMode === "percentile" ? " pct" : ""}`, value: display };
 }
 
 function PlayerRow({
@@ -446,7 +446,7 @@ export function PlayersContent({
             <div className="flex flex-col gap-4">
               {pickSeasons.map(([season, seasonPicks]) => (
                 <div key={season} className="flex flex-col gap-2">
-                  <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+                  <span className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
                     {season || "Future"}
                   </span>
                   <div className="glass-surface">

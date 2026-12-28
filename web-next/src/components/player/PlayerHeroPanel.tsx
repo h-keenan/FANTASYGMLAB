@@ -71,7 +71,7 @@ export function PlayerHeroPanel({
       <PlayerAvatar playerId={playerId} tier={tier} size={72} name={name} position={position} team={team} fallbackLabel={heroInitials(name)} />
       <div className="pp-hero-id">
         {kicker ? (
-          <p className="text-label font-bold uppercase tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
+          <p className="text-label font-bold  tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
             {kicker}
           </p>
         ) : null}

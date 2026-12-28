@@ -231,7 +231,7 @@ function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph
 
 function SectionHeading({ id, children, color }: { id: string; children: React.ReactNode; color?: string }) {
   return (
-    <h2 id={id} className="text-xs font-bold uppercase px-1" style={{ color: color ?? "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+    <h2 id={id} className="text-xs font-bold  px-1" style={{ color: color ?? "var(--color-text-muted)", letterSpacing: "0.03em" }}>
       {children}
     </h2>
   );
