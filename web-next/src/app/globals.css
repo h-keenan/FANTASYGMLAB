@@ -1638,7 +1638,7 @@ a {
   color: color-mix(in srgb, var(--pb) 70%, var(--color-text-primary));
   font-weight: 800;
   line-height: 1;
-  letter-spacing: 0.04em; 
+  letter-spacing: 0.04em;
   white-space: nowrap;
 }
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
@@ -1894,7 +1894,7 @@ a {
 }
 .pqv-source-label {
   font-size: var(--text-caption);
-  font-weight: 700; 
+  font-weight: 700;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -2230,7 +2230,7 @@ a {
 .pqv-usage h3,
 .pqv-awards h3,
 .pqv-bio h3 {
-  font-size: var(--text-caption); 
+  font-size: var(--text-caption);
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
   margin: 0 0 var(--space-sm) 0;
@@ -2265,7 +2265,7 @@ a {
 .pqv-decision-fit h3 {
   margin: 0;
   font-size: var(--text-caption);
-  font-weight: 800; 
+  font-weight: 800;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-accent);
 }
@@ -2312,7 +2312,7 @@ a {
 }
 .pqv-stat-label {
   font-size: var(--text-caption);
-  color: var(--color-text-muted); 
+  color: var(--color-text-muted);
   letter-spacing: var(--letter-spacing-label);
 }
 .pqv-stat-value {
@@ -2649,162 +2649,8 @@ a {
 .btn-plain:active:not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.9); }
 .btn-ghost:active:not(:disabled) { filter: none; opacity: 0.7; }
 
-/* Landing page forced-dark scope (src/app/page.tsx) — coridian_, 2026-10-18:
-   screenshotted the real site in light mode (a real, common system
-   preference, not a hypothetical) and it's completely flat — plain white
-   background, no visual hook. Rather than design and maintain a SEPARATE
-   light-mode treatment for the one screen most responsible for a new
-   visitor's first impression, this forces the same dark palette the
-   OnboardingCarousel already uses (immediately after this) regardless of
-   the visitor's system theme — one deliberate brand moment before the
-   rest of the app, which does respect the normal light/dark toggle, takes
-   over. Re-asserts every token the light-mode media query above overrides,
-   so any component rendered inside .fd-landing-dark (SignInForm, AgeGate,
-   SleeperImportForm, OnboardingPaywall — unmodified) resolves the same
-   dark var(--color-*) values those components already reference, with no
-   per-component changes needed. */
-.fd-landing-dark,
-[data-onboarding-root],
-/* The site Header and the page canvas sit OUTSIDE .fd-landing-dark, so on a
-   light-mode phone they rendered the light theme (white band, dark logo and
-   MENU, light status-bar area) above the forced-dark landing. While the
-   landing is mounted, body takes the same dark tokens. */
-body:has(.fd-landing-dark) {
-  --glass-bg:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
-    linear-gradient(165deg, rgba(54, 60, 70, 0.56), rgba(18, 21, 26, 0.68));
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-divider: rgba(255, 255, 255, 0.16);
-  --glass-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    inset 0 0 40px rgba(255, 255, 255, 0.04),
-    0 20px 40px rgba(0, 0, 0, 0.35);
-  --glass-input-bg: rgba(255, 255, 255, 0.08);
-  --glass-input-border: rgba(255, 255, 255, 0.22);
-  --glass-nested-bg: rgba(255, 255, 255, 0.07);
-  --glass-nested-border: rgba(255, 255, 255, 0.12);
-  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  --glass-glow-border: rgba(103, 232, 249, 0.45);
-  --glass-glow-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.34),
-    inset 0 0 44px rgba(34, 211, 238, 0.09),
-    0 0 34px rgba(34, 211, 238, 0.24),
-    0 20px 40px rgba(0, 0, 0, 0.35);
-  --color-bg: #000000;
-  --color-shell: #000000;
-  /* Glass surfaces, matching body's own override above — this block
-     forces dark mode regardless of system theme, so it always wants the
-     dark glass values, never the light ones. */
-  --color-surface-primary: rgba(31, 34, 38, 0.82);
-  --color-surface-secondary: rgba(31, 34, 38, 0.82);
-  --color-surface-raised: rgba(61, 66, 72, 0.85);
-  --color-surface-muted: #000000;
-  --color-text-primary: #f7f8fa;
-  --color-text-secondary: #e5e7eb;
-  --color-text-muted: #a8adb7;
-  --color-border: #2a2e35;
-  --color-border-strong: #64748b;
-  --color-accent: #67e8f9;
-  --color-accent-strong: #22d3ee;
-  --color-on-accent: #0b1220;
-  --color-accent-soft: rgba(103, 232, 249, 0.14);
-  --color-success: #25cc61;
-  --color-money: #4ade80;
-  --color-opportunity: #14b8a6;
-  --color-action: #facc15;
-  --color-warning: #f59e0b;
-  --color-danger: #ff9090;
-  --color-danger-strong: #c4262e;
-  --color-on-danger: #ffffff;
-  --segment-track: rgba(255, 255, 255, 0.07);
-  --segment-selected: rgba(103, 232, 249, 0.14);
-  --color-diagnostic: #8b93ff;
-  --color-muted: rgba(229, 231, 235, 0.52);
-  --color-information: var(--color-accent);
-  --color-premium: #e5ad32;
-  --color-premium-fill: #e0a526;
-  --color-on-premium: #1a1300;
-  --color-premium-glow: rgba(240, 170, 40, 0.85);
-  --color-premium-glow-soft: rgba(240, 170, 40, 0.45);
-  /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #ff5c63;
-  --color-injury-soft: rgba(255, 92, 99, 0.16);
-  --color-injury-glow: rgba(255, 92, 99, 0.7);
-  --color-injury-q: #ffd24a;
-  --color-injury-q-soft: rgba(255, 210, 74, 0.16);
-  --color-experimental: var(--color-diagnostic);
-  --color-prestige-elite: #d8b85a;
-  --color-prestige-starter: #d7dbe2;
-  --color-prestige-contributor: #9da4ae;
-  --color-prestige-development: #79818c;
-  --color-prestige-depth: #626a75;
-  --color-prestige-replacement: #ef6a6a;
-  --color-tier-generational: #7ff5c9;
-  --color-tier-elite: #67d4ee;
-  --color-tier-impact-starter: #86b8e6;
-  --color-tier-starter: #a3b6cf;
-  --color-tier-contributor: #aab4c2;
-  --color-tier-committee-role: #9aa4b4;
-  --color-tier-depth-developmental: #8793a3;
-  --color-grade-a: #4ade80;
-  --color-grade-b: #7fd6a0;
-  --color-grade-c: #a9bbd0;
-  --color-grade-d: #93a0b2;
-  --color-grade-f: #8793a3;
-  --color-delta-up: #4ade80;
-  --color-delta-down: #f59e0b;
-  --color-delta-flat: #94a3b8;
-  --color-cat-lineup: #5bb8f5;
-  --color-cat-waivers: #2dd4bf;
-  --color-cat-trades: #b09cff;
-  --color-cat-news: #e08cf0;
-  --color-cat-playoffs: #aebfd6;
-  --color-cat-next-week: #7f8cf5;
-  --color-position-qb: #d8f34a;
-  --color-position-rb: #4ade80;
-  --color-position-wr: #38bdf8;
-  --color-position-te: #fb923c;
-  --color-position-k: #a78bfa;
-  --color-position-dst: #d4d4d8;
-  --color-position-dl: #f472b6;
-  --color-position-lb: #2dd4bf;
-  --color-position-db: #818cf8;
-  --color-position-flex: #d4d4d8;
-  --color-success-soft: rgba(34, 197, 94, 0.15);
-  --color-opportunity-soft: rgba(20, 184, 166, 0.14);
-  --color-action-soft: rgba(250, 204, 21, 0.14);
-  --color-warning-soft: rgba(245, 158, 11, 0.14);
-  /* Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes, white ink (>=4.5:1). */
-  --color-platform-sleeper: #2b63e0;
-  --color-platform-yahoo: #6001d2;
-  --color-platform-espn: #c2410c;
-  --color-platform-fleaflicker: #0b7285;
-  --color-platform-mfl: #2b7a3e;
-  --color-platform-on: #ffffff;
-  --color-danger-soft: rgba(239, 68, 68, 0.15);
-  --color-information-soft: rgba(103, 232, 249, 0.12);
-  --color-diagnostic-soft: rgba(139, 147, 255, 0.12);
-  --color-muted-soft: rgba(229, 231, 235, 0.06);
-  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.9);
-  --shadow-surface-inset: inset 0 1px 0 rgba(248, 250, 252, 0.025);
-  --shadow-control: 0 2px 0 rgba(0, 0, 0, 0.32);
-  --shadow-card: 0 3px 0 rgba(0, 0, 0, 0.34);
-  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.46);
-  --chip-fill-pct: 15%;
-  --chip-ring-pct: 0%;
-  --segmented-active-bg: var(--color-information-soft);
-  --segmented-active-fg: var(--color-text-primary);
-  --pill-active-bg: color-mix(in srgb, var(--color-accent) 12%, transparent);
-  --pill-active-fg: var(--color-accent);
-  color-scheme: dark;
-}
-body:has(.fd-landing-dark) {
-  background: var(--color-bg);
-  color: var(--color-text-primary);
-}
-body:has(.fd-landing-dark) .brand-mark-icon {
-  filter: invert(1);
-}
+/* The landing follows the phone's light or dark setting like every other page (ocyws, 2026-12-28; also scripts/sim_layout_playwright/theme_contrast.mjs).
+   .fd-landing-dark keeps its name and its animated field; it no longer forces dark tokens. */
 .fd-landing-dark,
 [data-onboarding-root] {
   background: var(--color-bg);
@@ -2910,10 +2756,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
    one-time exception to the rest of the app's sharp-cornered design
    language (--radius-panel defaults to --radius-none everywhere else):
    rounded "liquid glass" cards over an animated grayscale field-line
-   texture, approved via a Design-canvas mockup, 2026-10-18. Fixed black
-   background regardless of the app's normal light/dark toggle — this is a
-   brief intro screen, not a persistent themed surface, and the field
-   texture only reads on black. */
+   texture, approved via a Design-canvas mockup, 2026-10-18. Follows the phone's light or dark setting. */
 .onboarding-shell {
   position: fixed;
   inset: 0;
@@ -2931,8 +2774,8 @@ body:has(.fd-landing-dark) .brand-mark-icon {
      the orb's own open sheet all also sit at 50) to be unambiguously the
      top layer, not just nominally higher than one of them. */
   z-index: 100;
-  background: #000;
-  color: #f5f7fa;
+  background: var(--color-bg);
+  color: var(--color-text-primary);
   overflow: hidden;
 }
 /* Perf 2026-11: the drifting line field used to animate background-position, which repaints the whole viewport layer
@@ -3772,7 +3615,7 @@ body:has(.fd-landing-dark) .brand-mark-icon {
   margin: 0;
   text-align: center;
   font-size: var(--text-caption);
-  letter-spacing: var(--letter-spacing-eyebrow); 
+  letter-spacing: var(--letter-spacing-eyebrow);
   color: var(--color-text-muted);
 }
 .pe-bar--focus {
@@ -4531,14 +4374,14 @@ select optgroup {
 }
 .pqv-news-heading {
   font-size: var(--text-caption);
-  font-weight: 800; 
+  font-weight: 800;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
 .pqv-news-item { display: flex; flex-direction: column; gap: 1px; margin-top: var(--space-xs); }
 .pqv-news-kicker {
   font-size: var(--text-caption);
-  font-weight: 800; 
+  font-weight: 800;
   color: var(--color-text-muted);
 }
 .pqv-news-title { font-size: var(--text-body-sm); font-weight: 700; color: var(--color-text-primary); }
@@ -4570,7 +4413,7 @@ button.hl-tile {
   cursor: pointer;
 }
 .hl-label {
-  font-size: var(--text-caption); 
+  font-size: var(--text-caption);
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -4601,7 +4444,7 @@ button.hl-tile {
 }
 .sr-head h3 {
   margin: 0;
-  font-size: var(--text-caption); 
+  font-size: var(--text-caption);
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -6167,7 +6010,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   margin-bottom: 12px;
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em; 
+  letter-spacing: 0.08em;
   color: var(--color-accent);
 }
 .lv2-fine {
@@ -6420,7 +6263,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-cmp th {
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0.08em; 
+  letter-spacing: 0.08em;
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
@@ -6571,4 +6414,3 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
 }
-

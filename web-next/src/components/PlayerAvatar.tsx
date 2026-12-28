@@ -177,7 +177,7 @@ export function PlayerAvatar({
           overflow: "hidden",
           border: `${borderWidth}px solid ${ringColor}`,
           background: posVar ? `color-mix(in srgb, ${posColor} 18%, var(--color-surface-muted))` : "var(--color-surface-muted)",
-          color: posColor,
+          color: `color-mix(in srgb, ${posColor} 60%, var(--color-text-primary))`, // pulled toward the text colour so initials stay readable on the tint in both themes
           // The circle's own CSS box is the size reference, not the `size` prop: a shell (the PQV header) may resize the circle
           // with CSS (112px full, 56px peek), and a font sized from the prop overflowed the smaller circle (coridian_, "pqv still
           // opens wrong", 2026-11-14). The label is sized in container-query units of this circle (cqw = 1% of its content width).
