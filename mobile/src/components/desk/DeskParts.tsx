@@ -43,13 +43,13 @@ export function TeamLogo({ team, size = 22 }: { team: string; size?: number }) {
   return <Image source={{ uri }} style={{ width: size, height: size }} contentFit="contain" cachePolicy="disk" accessibilityIgnoresInvertColors accessible={false} onError={() => setFailed(true)} />;
 }
 
-/** This week's NFL games as one horizontal strip. Read-only: a game has no page of its own, so the cards are not buttons. */
-export function GameRail({ games }: { games: DeskGameView[] }) {
+/** This week's NFL games as one horizontal strip. With `onOpen` each card is a button that opens the game's page. */
+export function GameRail({ games, onOpen }: { games: DeskGameView[]; onOpen?: (g: DeskGameView) => void }) {
   const { live } = usePanel();
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail} testID="desk-games" accessibilityLabel="This week's NFL games">
       {games.map((g) => (
-        <View key={g.id} accessible accessibilityLabel={g.label} style={styles.gameCard}>
+        <PressableScale key={g.id} onPress={onOpen ? () => onOpen(g) : undefined} disabled={!onOpen} accessibilityRole={onOpen ? 'button' : undefined} accessibilityLabel={g.label} accessibilityHint={onOpen ? 'Opens the game' : undefined} style={styles.gameCard}>
           <View style={[styles.gameFill, { backgroundColor: '#15161a' }]}>
             <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.awayColor, GAME_TINT_ALPHA), height: '50%' }]} />
             <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.homeColor, GAME_TINT_ALPHA), top: '50%' }]} />
@@ -59,7 +59,7 @@ export function GameRail({ games }: { games: DeskGameView[] }) {
             <GameLine team={g.away} score={g.awayScore} />
             <GameLine team={g.home} score={g.homeScore} />
           </View>
-        </View>
+        </PressableScale>
       ))}
     </ScrollView>
   );

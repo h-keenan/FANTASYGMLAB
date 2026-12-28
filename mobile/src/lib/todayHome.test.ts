@@ -47,17 +47,20 @@ test('lineup meters: points vs projection, amber while behind, green at or above
   assert.equal(projectionCaption(rows[3]), null);
 });
 
-test('strength rings: slot ranks averaged per room; no needs model means none', () => {
-  const rings = strengthRings({
-    positions: [
-      { position: 'QB', slot_ranks: [{ rank: 3, of: 12 }] },
-      { position: 'WR', slot_ranks: [{ rank: 2, of: 12 }, { rank: 5, of: 12 }] },
-      { position: 'RB', slot_ranks: [] },
-    ],
-  });
-  assert.deepEqual(rings.map((r) => [r.position, r.rank, r.of, r.fill]), [['QB', 3, 12, 82], ['WR', 4, 12, 73]]);
-  assert.deepEqual(strengthRings(null), []);
-  assert.deepEqual(strengthRings({ positions: [{ position: 'QB', slot_ranks: [{ rank: 1, of: 1 }] }] }), []);
+test('strength rings: the server room rank wins; with only slot ranks the first starter slot is shown by name, never averaged', () => {
+  const rings = strengthRings(
+    [{ position: 'QB', rank: 3, of: 12 }],
+    {
+      positions: [
+        { position: 'QB', slot_ranks: [{ slot: 'QB1', rank: 9, of: 12 }] },
+        { position: 'WR', slot_ranks: [{ slot: 'WR1', rank: 2, of: 12 }, { slot: 'WR2', rank: 9, of: 12 }] },
+        { position: 'RB', slot_ranks: [] },
+      ],
+    },
+  );
+  assert.deepEqual(rings.map((r) => [r.position, r.rank, r.of, r.fill, r.caption]), [['QB', 3, 12, 82, '3rd of 12'], ['WR', 2, 12, 91, 'WR1 2nd of 12']]);
+  assert.deepEqual(strengthRings(null, null), []);
+  assert.deepEqual(strengthRings([{ position: 'QB', rank: 1, of: 1 }], { positions: [{ position: 'QB', slot_ranks: [{ rank: 1, of: 1 }] }] }), []);
 });
 
 test('outlook rows: only ranks the server sent, for my roster', () => {

@@ -6,7 +6,7 @@
  *   - Move gauges: overall rating, this week's projection, value score and tier come from the matchup and waivers reads Today
  *     already makes; the lineup swap's gain is the server's own.
  *   - Lineup meters: points so far vs the projection, both from the matchup read.
- *   - Team strength rings: the needs model's slot ranks (older servers have no needs_model: the section is hidden).
+ *   - Team strength rings: the server's room ranks (team profile), else the starter slot's own rank from the needs model; else hidden.
  *   - Long-term outlook: draft capital and roster age ranks from the league's team rankings.
  *   - NFL scores: this week's games from /v1/desk/live where the server has it, else the games of the players in your matchup.
  */
@@ -190,29 +190,50 @@ export { kickoffLabel };
 
 export interface StrengthRing {
   position: string;
-  /** 1 = best of `of`. The average of the room's starter slot ranks (WR1, WR2, WR3), rounded. */
+  /** 1 = best of `of`. */
   rank: number;
   of: number;
   /** 0 to 100, best = 100. */
   fill: number;
+  /** "3rd of 12" for the server's own room rank; "WR1 3rd of 12" when only the starter slot's rank exists (never an average). */
+  caption: string;
 }
 
 export interface NeedsModelInput {
-  positions?: ReadonlyArray<{ position: string; slot_ranks?: ReadonlyArray<{ rank: number; of: number }> | null }> | null;
+  positions?: ReadonlyArray<{ position: string; slot_ranks?: ReadonlyArray<{ slot?: string; rank: number; of: number }> | null }> | null;
+}
+
+/** The team profile's own per-room league ranks (opponentProfile.rooms; the server ranks each room's score across the league). */
+export interface RoomRankInput {
+  position: string;
+  rank: number;
+  of: number;
 }
 
 const ROOMS = ['QB', 'RB', 'WR', 'TE'];
+const ord = (n: number): string => {
+  const t = n % 100;
+  const o = t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[n % 10] ?? 'th';
+  return `${n}${o}`;
+};
+const validRank = (rank: unknown, of: unknown): boolean => finite(rank) && finite(of) && of >= 2 && rank >= 1 && rank <= of;
 
-/** QB / RB / WR / TE rings from the needs model's slot ranks. A room the model did not rank is left out; none ranked means no section. */
-export function strengthRings(model: NeedsModelInput | null | undefined): StrengthRing[] {
+/**
+ * QB / RB / WR / TE rings. The server's own room rank (team profile `rooms`) wins. Where only the needs model's slot ranks exist, the
+ * ring shows the room's first starter slot (WR1) with its own rank and says so in the caption; ranks are never averaged. A room
+ * with neither is left out; none ranked means no section.
+ */
+export function strengthRings(rooms: ReadonlyArray<RoomRankInput> | null | undefined, model: NeedsModelInput | null | undefined): StrengthRing[] {
   const out: StrengthRing[] = [];
   for (const position of ROOMS) {
+    const room = (rooms ?? []).find((r) => r.position === position && validRank(r.rank, r.of));
+    if (room) {
+      out.push({ position, rank: room.rank, of: room.of, fill: Math.round(((room.of - room.rank) / (room.of - 1)) * 100), caption: `${ord(room.rank)} of ${room.of}` });
+      continue;
+    }
     const row = (model?.positions ?? []).find((p) => p.position === position);
-    const slots = (row?.slot_ranks ?? []).filter((s) => finite(s.rank) && finite(s.of) && s.of >= 2 && s.rank >= 1 && s.rank <= s.of);
-    if (!slots.length) continue;
-    const of = slots[0].of;
-    const rank = Math.max(1, Math.min(of, Math.round(slots.reduce((sum, s) => sum + s.rank, 0) / slots.length)));
-    out.push({ position, rank, of, fill: Math.round(((of - rank) / (of - 1)) * 100) });
+    const slot = (row?.slot_ranks ?? []).find((s) => validRank(s.rank, s.of));
+    if (slot) out.push({ position, rank: slot.rank, of: slot.of, fill: Math.round(((slot.of - slot.rank) / (slot.of - 1)) * 100), caption: `${(slot.slot ?? '').trim() ? `${slot.slot} ` : ''}${ord(slot.rank)} of ${slot.of}` });
   }
   return out;
 }

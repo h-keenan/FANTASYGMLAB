@@ -22,6 +22,7 @@ import { ordinal } from '../lib/percentile';
 import { tierTextLabel } from '../lib/playerTier';
 import { moveGauges, projectionCaption, type LineupMeterRow, type MoveGaugeView, type OtherLeagueRow, type OutlookRow, type PlayerFacts, type StrengthRing } from '../lib/todayHome';
 import { shortPlayerName } from '../lib/playerNameDisplay';
+import { todayDoFirstView } from '../lib/todayHeroView';
 import { LINK_HIT_SLOP, fontWeights, radii, spacing, type ThemeColors, FS } from '../theme';
 
 /**
@@ -86,12 +87,15 @@ function moveWord(d: Decision): string {
 export function TodayMoves({
   decisions,
   facts,
+  bidLine,
   leagueId,
   leagueName,
   onOpen,
   onSeeAll,
 }: {
   decisions: ReadonlyArray<Decision>;
+  /** The first move's suggested waiver bid ("Bid $0-$1"), when the waivers read has one. */
+  bidLine?: string | null;
   facts: ReadonlyMap<string, PlayerFacts>;
   leagueId: string;
   leagueName: string;
@@ -105,7 +109,11 @@ export function TodayMoves({
     <View style={styles.section} testID="today-moves">
       <SectionHeading title="Moves" sentenceCase right={<SectionLink label="See all" hint="Opens Moves across all your leagues" onPress={onSeeAll} />} />
       <View style={styles.stack}>
-        {shown.map((d) => {
+        {shown.map((d, index) => {
+          // The top move keeps what the old "Do this first" card said: the suggested bid and who the add covers (the cut), when the server sends them.
+          const first = index === 0 ? todayDoFirstView(d, bidLine) : null;
+          const bid = first?.bid ?? null;
+          const covers = first?.covers ?? null;
           const swap = d.kind === 'lineup' ? d.swaps[0] : null;
           const lead = swap?.replacement ?? d.players[0] ?? null;
           const gaugePlayers = swap
@@ -121,15 +129,16 @@ export function TodayMoves({
               key={d.key}
               title={d.title}
               sub={`${moveWord(d)} in ${leagueName}`}
-              detail={d.summary}
+              detail={covers ? `${d.summary}\n${covers.note}: ${shortPlayerName(covers.player.name)}` : d.summary}
               player={lead ? { id: lead.id, name: lead.name, team: lead.team, position: lead.position } : null}
               gauges={
-                gauges.length > 0 || gain != null ? (
+                gauges.length > 0 || gain != null || bid ? (
                   <>
                     {gauges.map((g) => (
                       <GaugeGroup key={g.key} g={g} valueRow={!swap} />
                     ))}
                     {gain != null ? <Delta value={gain} decimals={1} label="gain" /> : null}
+                    {bid ? <AppText style={styles.bid}>{bid.value} <AppText style={styles.gaugeCaption}>{bid.label}</AppText></AppText> : null}
                   </>
                 ) : undefined
               }
@@ -196,7 +205,7 @@ export function TodayLineupMeters({ rows, week, onSeeAll }: { rows: ReadonlyArra
 // NFL scores
 // ---------------------------------------------------------------------------------------------------------------------
 
-export function TodayScores({ games, week }: { games: DeskGameView[]; week: number | null }) {
+export function TodayScores({ games, week, onOpen }: { games: DeskGameView[]; week: number | null; onOpen: (g: DeskGameView) => void }) {
   const { styles } = useStyles();
   if (games.length === 0) return null;
   return (
@@ -204,7 +213,7 @@ export function TodayScores({ games, week }: { games: DeskGameView[]; week: numb
       <View style={styles.inset}>
         <SectionHeading title="NFL scores" sentenceCase right={week != null ? <AppText style={styles.muted}>Week {week}</AppText> : undefined} />
       </View>
-      <GameRail games={games} />
+      <GameRail games={games} onOpen={onOpen} />
     </View>
   );
 }
@@ -223,10 +232,10 @@ export function TodayStrength({ rings, outlook, leagueSize }: { rings: ReadonlyA
         {rings.length > 0 ? (
           <View style={styles.rings}>
             {rings.map((r) => (
-              <View key={r.position} style={styles.ringCell} accessible accessibilityLabel={`${r.position}, ${ordinal(r.rank)} of ${r.of}`}>
+              <View key={r.position} style={styles.ringCell} accessible accessibilityLabel={`${r.position}, ${r.caption}`}>
                 <CircularProgressRing percent={r.fill} size={64} strokeWidth={6} color={r.fill >= 50 ? colors.success : colors.warning} valueLabel={`#${r.rank}`} valueFontScale={0.28} />
                 <AppText style={styles.ringPos}>{r.position}</AppText>
-                <AppText style={styles.muted}>{ordinal(r.rank)} of {r.of}</AppText>
+                <AppText style={styles.muted}>{r.caption}</AppText>
               </View>
             ))}
           </View>
@@ -292,6 +301,7 @@ function createStyles(colors: ThemeColors) {
     gaugeName: { fontSize: FS.bodySm, fontWeight: fontWeights.semibold, color: colors.textPrimary },
     gaugeProj: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.textPrimary },
     gaugeCaption: { fontSize: FS.bodySm, color: colors.textSecondary },
+    bid: { fontSize: FS.bodyLg, fontWeight: fontWeights.bold, color: colors.successBright },
     tierRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     lineupRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingHorizontal: spacing.lg, paddingVertical: spacing.md, minHeight: 64 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },

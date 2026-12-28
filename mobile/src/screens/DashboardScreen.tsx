@@ -280,6 +280,14 @@ export default function DashboardScreen({ route, navigation }: Props) {
     queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
     enabled: gates.belowFold && !isEspnLeagueId(leagueId),
   });
+  // The server's own per-room league ranks (the team profile of your roster); an older server may not answer: the rings then use the starter slot's rank.
+  const myRosterId = matchupQuery.data?.my_team?.roster_id;
+  const profileQuery = useQuery({
+    queryKey: queryKeys.teamProfile(leagueId, myRosterId ?? ''),
+    queryFn: () => api.getTeamProfile(leagueId, myRosterId as string),
+    enabled: gates.belowFold && Boolean(myRosterId) && !isEspnLeagueId(leagueId),
+    retry: false,
+  });
   // Your other leagues and the NFL scores strip read the app's shared saved-then-fresh store (lib/deskData.ts). Hydrating it is
   // local; the refresh (two network reads) is mounted only once the below-the-fold gate is open, so it never competes with Today.
   const deskState = useDeskState();
@@ -598,6 +606,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
           <TodayMoves
             decisions={queue.all}
             facts={moveFacts}
+            bidLine={first?.bidLine ?? null}
             leagueId={leagueId}
             leagueName={leagueName}
             onOpen={(r) => navigate(r.name, r.params)}
@@ -608,9 +617,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
       <TodayLineupMeters rows={lineupRows} week={week} onSeeAll={() => navigate('Matchup', { leagueId, leagueName })} />
 
-      <TodayScores games={scoreGames} week={week} />
+      <TodayScores games={scoreGames} week={week} onOpen={(g) => navigate('GameDetail', { game: g.game })} />
 
-      <TodayStrength rings={strengthRings(needsQuery.data?.needs_model)} outlook={outlookRows(teamRankings, matchup?.my_team?.roster_id)} leagueSize={teamRankings && teamRankings.length > 1 ? teamRankings.length : null} />
+      <TodayStrength rings={strengthRings(profileQuery.data?.rooms, needsQuery.data?.needs_model)} outlook={outlookRows(teamRankings, matchup?.my_team?.roster_id)} leagueSize={teamRankings && teamRankings.length > 1 ? teamRankings.length : null} />
 
       <TodayOtherLeagues
         rows={otherLeagueRows(deskState.snapshot.glance, leagueId, Date.now())}

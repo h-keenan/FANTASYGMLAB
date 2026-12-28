@@ -138,6 +138,7 @@ function generalDestinations(colors: ThemeColors): Destination[] {
   return [
     // Moves across every league and Play (games), with the first-league guide for newcomers.
     { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
+    { label: 'Your players', route: 'YourPlayers', icon: 'people-outline', color: colors.accent, subtitle: 'Every player of yours across leagues, live or playing today' },
     { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim, practice season and games' },
     { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
@@ -205,6 +206,8 @@ interface SavedLeagueRow {
 }
 
 const CLOSE_MS = 260;
+/** The same beat LeagueHeaderMenu used before: iOS drops a second modal presented while the first is still closing. */
+const PICKER_DELAY_MS = 450;
 
 /**
  * THE app menu: one destination sheet, opened by the header's one menu button (LeagueHeaderMenu on league pages,
@@ -676,7 +679,7 @@ export default function GmOrb() {
   // A page's own row opens a picker (a sheet of its own): iOS will not present it while this one is still closing, so it waits a beat.
   const runPageRow = (row: OrbMenuRow) => {
     closeSheet();
-    setTimeout(row.onPress, CLOSE_MS + 60);
+    setTimeout(row.onPress, PICKER_DELAY_MS);
   };
 
   const openPlayer = (player: RankedPlayer) => {

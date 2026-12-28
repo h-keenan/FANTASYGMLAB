@@ -26,6 +26,7 @@ import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
+import type { DeskGame } from '../lib/deskTypes';
 import { DeskRedirectScreen } from './openToday';
 import MenuHeaderButton from '../components/MenuHeaderButton';
 import { createLegacyRedirectScreen } from '../components/LegacyRouteRedirect';
@@ -67,6 +68,8 @@ function lazyScreen(load: () => { default: React.ComponentType<any> }): React.Co
 /* eslint-disable @typescript-eslint/no-require-imports */
 const MovesScreen = lazyScreen(() => require('../screens/MovesScreen'));
 const PlayScreen = lazyScreen(() => require('../screens/PlayScreen'));
+const YourPlayersScreen = lazyScreen(() => require('../screens/YourPlayersScreen'));
+const GameDetailScreen = lazyScreen(() => require('../screens/GameDetailScreen'));
 const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
 const TeamRosterScreen = lazyScreen(() => require('../screens/TeamRosterScreen'));
 const PaywallScreen = lazyScreen(() => require('../screens/PaywallScreen'));
@@ -118,6 +121,9 @@ export type RootStackParamList = {
   /** Moves across every league (Today's "See all") and Play (from the menu). */
   Moves: undefined;
   Play: undefined;
+  /** Your players across leagues (menu, General) and one NFL game opened from Today's scores. */
+  YourPlayers: undefined;
+  GameDetail: { game: DeskGame };
   Onboarding: { replay?: boolean } | undefined;
   LeagueDetail: { leagueId: string; leagueName: string };
   TeamRoster: { ownerName: string; playerIds: string[]; leagueId: string; leagueName: string; rosterId: string };
@@ -519,6 +525,8 @@ export default function RootNavigator() {
           />
           <AppStack.Screen name="Desk" component={DeskRedirectScreen} />
           <AppStack.Screen name="Moves" component={MovesScreen} options={{ title: 'Moves', headerRight: () => <MenuHeaderButton /> }} />
+          <AppStack.Screen name="YourPlayers" component={YourPlayersScreen} options={{ title: 'Your players', headerRight: () => <MenuHeaderButton /> }} />
+          <AppStack.Screen name="GameDetail" component={GameDetailScreen} options={{ title: '', headerRight: () => <MenuHeaderButton /> }} />
           <AppStack.Screen name="Play" component={PlayScreen} options={{ title: 'Play', headerRight: () => <MenuHeaderButton /> }} />
           <AppStack.Screen
             name="Home"

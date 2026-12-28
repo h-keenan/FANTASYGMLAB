@@ -659,7 +659,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             icon="school-outline"
             iconColor={colors.violet}
             label="Experience level"
-            description="Sets how much The Desk shows. Beginner is one matchup, your players, games and first steps."
+            description="Sets how much Today shows. Beginner is one matchup, your players, games and first steps."
             value={experienceTitle}
             chevronOpen={openRow === 'experience'}
             onPress={() => toggleRow('experience')}
