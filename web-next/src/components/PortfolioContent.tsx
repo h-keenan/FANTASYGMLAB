@@ -625,20 +625,23 @@ export function PortfolioContent({
     }
   };
 
-  if (!data.is_premium && savedLeagueCount !== 0) {
+  if (!data.is_premium) {
     return (
       <main className="page-shell">
         <PageTitle page="Your leagues" />
         <div id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
-          <PortfolioFreeStanding />
+          <PortfolioFreeStanding noLeagues={savedLeagueCount === 0} />
         </div>
-        <PremiumUpsellCard
-          bare
-          kicker="Portfolio"
-          upsell={data.upsell}
-          fallbackTitle="See every league at a glance"
-          fallbackBody="Portfolio is a Pro feature. Free accounts keep one saved league, so there's nothing to aggregate yet. Upgrade to Pro to save every league you're in and see your record, rank, and top need or opportunity across all of them in one place."
-        />
+        {/* No league yet: the start choices above are the next step, not Pro. */}
+        {savedLeagueCount === 0 ? null : (
+          <PremiumUpsellCard
+            bare
+            kicker="Portfolio"
+            upsell={data.upsell}
+            fallbackTitle="See every league at a glance"
+            fallbackBody="Portfolio is a Pro feature. Free accounts keep one saved league, so there's nothing to aggregate yet. Upgrade to Pro to save every league you're in and see your record, rank, and top need or opportunity across all of them in one place."
+          />
+        )}
       </main>
     );
   }
