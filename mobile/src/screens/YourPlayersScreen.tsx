@@ -28,7 +28,7 @@ export default function YourPlayersScreen() {
   const glance = state.snapshot.glance;
   const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.md, gap: spacing.md }} testID="your-players-screen">
+    <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.md }} testID="your-players-screen">
       <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
         Your players
       </AppText>
@@ -39,10 +39,11 @@ export default function YourPlayersScreen() {
               key={p.id}
               title={p.name}
               sub={[p.position, p.team].filter(Boolean).join(', ')}
-              detail={[p.leagueName, p.points ? '' : p.when].filter(Boolean).join(', ')}
-              trailing={p.points}
+              detail={p.leagueName}
+              trailing={p.points ?? p.when}
+              trailingMuted={!p.points}
               player={p}
-              accessibilityLabel={`${p.name}${p.points ? `, ${p.points} points` : ''}, ${p.leagueName}`}
+              accessibilityLabel={`${p.name}${p.points ? `, ${p.points} points` : p.when ? `, plays ${p.when}` : ''}, ${p.leagueName}`}
               accessibilityHint="Opens the player page"
               onOpen={() => {
                 void setLastLeague({ leagueId: p.leagueId, leagueName: p.leagueName });

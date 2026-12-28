@@ -32,6 +32,7 @@ export default function PhotoCard({
   player,
   leading,
   trailing,
+  trailingMuted,
   gauges,
   tall,
   done,
@@ -49,6 +50,8 @@ export default function PhotoCard({
   leading?: React.ReactNode;
   /** A big number (points). */
   trailing?: string | null;
+  /** The trailing text is a time ("5:25 AM"), not points: quiet colour and size, so a game not yet played never looks like a score. */
+  trailingMuted?: boolean;
   /** Optional gauge row (shared OvrGauge / TierGems / Delta), drawn under the sub line. */
   gauges?: React.ReactNode;
   tall?: boolean;
@@ -97,7 +100,7 @@ export default function PhotoCard({
           {gauges ? <View style={styles.gauges}>{gauges}</View> : null}
           {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
-        {trailing ? <AppText style={[styles.trailing, { color: isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
+        {trailing ? <AppText style={[styles.trailing, trailingMuted ? styles.trailingTime : null, { color: trailingMuted ? colors.textSecondary : isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
       </PressableScale>
     </View>
   );
@@ -116,4 +119,5 @@ const styles = StyleSheet.create({
   sub: { fontSize: FS.bodySm, lineHeight: 19, fontWeight: fontWeights.semibold },
   detail: { fontSize: FS.bodySm, lineHeight: 19 },
   trailing: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold },
+  trailingTime: { fontSize: FS.bodySm, lineHeight: 20, fontWeight: fontWeights.semibold },
 });

@@ -47,7 +47,7 @@ export default function PlayScreen() {
     { key: 'games', icon: 'trophy', color: colors.success, title: 'Games', detail: firstLeague ? "What-if simulator and weekly pick'em for your league" : 'Connect a league to use the what-if simulator and pick\'em', go: () => void withLeague('Games') },
   ];
   return (
-    <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.md, gap: spacing.md }} testID="play-screen">
+    <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.lg, gap: spacing.md }} testID="play-screen">
       <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>
         Play
       </AppText>
