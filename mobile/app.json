@@ -46,6 +46,7 @@
       ],
       "./plugins/withIosMinDeploymentTarget.js",
       "./plugins/withLiveActivities.js",
+      "./plugins/withHomeWidgetsAndroid.js",
       [
         "expo-splash-screen",
         {

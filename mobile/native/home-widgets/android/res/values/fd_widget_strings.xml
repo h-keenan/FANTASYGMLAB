@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="fd_matchup_widget_desc">Your score, your opponent\'s score and when it was last updated.</string>
+  <string name="fd_move_widget_desc">The next thing to do in your leagues, and by when.</string>
+  <string name="fd_alerts_widget_desc">The newest alerts for your league.</string>
+  <string name="fd_refresh_description">Refresh. Opens FantasyDesk to update this widget.</string>
+</resources>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/fd_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/fd_widget_bg"
+  android:padding="12dp">
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:importantForAccessibility="noHideDescendants">
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="FantasyDesk"
+      android:textColor="@color/fd_secondary"
+      android:textSize="12sp"
+      android:textStyle="bold"
+      android:maxLines="1" />
+    <TextView
+      android:id="@+id/fd_msg_title"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="6dp"
+      android:textColor="@color/fd_primary"
+      android:textSize="14sp"
+      android:textStyle="bold"
+      android:maxLines="3"
+      android:ellipsize="end" />
+    <TextView
+      android:id="@+id/fd_msg_detail"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="4dp"
+      android:textColor="@color/fd_secondary"
+      android:textSize="12sp"
+      android:maxLines="2"
+      android:ellipsize="end" />
+    <View
+      android:layout_width="match_parent"
+      android:layout_height="0dp"
+      android:layout_weight="1" />
+    <TextView
+      android:id="@+id/fd_msg_button"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:background="@drawable/fd_widget_button_bg"
+      android:paddingStart="12dp"
+      android:paddingEnd="12dp"
+      android:paddingTop="5dp"
+      android:paddingBottom="5dp"
+      android:textColor="@color/fd_button_text"
+      android:textSize="12sp"
+      android:textStyle="bold"
+      android:maxLines="1" />
+  </LinearLayout>
+</FrameLayout>

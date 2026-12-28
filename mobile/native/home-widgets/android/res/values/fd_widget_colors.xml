@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="fd_card">#FFFFFF</color>
+  <color name="fd_primary">#121214</color>
+  <color name="fd_secondary">#5C5C66</color>
+  <color name="fd_dim">#6E6E78</color>
+  <color name="fd_accent">#0061D1</color>
+  <color name="fd_positive">#127833</color>
+  <color name="fd_amber">#B36600</color>
+  <color name="fd_red">#C72929</color>
+  <color name="fd_track">#D9D9D9</color>
+  <color name="fd_button_text">#FFFFFF</color>
+  <color name="fd_refresh_bg">#E6E6EA</color>
+</resources>
