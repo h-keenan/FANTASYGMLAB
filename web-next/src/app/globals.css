@@ -5699,6 +5699,24 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .today-shell [data-testid="overview-nextWeek-panel"] { order: 9; }
 }
 
+/* Today, 1280+: a tidy grid (combined look). Rows: Do this first (12) / matchup 8 + Top moves rail 4, equal height / score strip (12) /
+   lineup list (12) / "This week" heading / lineup 6 + news 6 / playoffs 6 + next week 6, each pair equal height with no empty gaps.
+   The strip and the lineup list sit between the matchup and the rail in the markup, so `order` puts the matchup and rail side by side. */
+@media (min-width: 1280px) {
+  .today-shell > [data-testid="today-matchup"], .today-shell > [data-testid="team-status-hero-loading"],
+  .today-shell > .today-rail:not(.today-rail-solo) { order: 1; align-self: stretch; }
+  .today-shell > [data-testid="today-score-strip"], .today-shell > [data-testid="today-lineup"],
+  .today-shell .today-overview > :first-child { order: 2; }
+  .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="overview-news"],
+  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="overview-nextWeek"] { min-height: 150px !important; }
+}
+/* My Team, 1024+: hero then room strength in the left column (5), the roster in the right column (7) spanning both rows, so the columns end together. */
+@media (min-width: 1024px) {
+  .myteam-grid > [data-testid="team-hero"] { grid-column: 1 / span 5; grid-row: 1; }
+  .myteam-grid > [data-testid="room-strength"] { grid-column: 1 / span 5; grid-row: 2; align-self: start; }
+  .myteam-grid > [data-testid="roster-tab"] { grid-column: 6 / span 7; grid-row: 1 / span 2; }
+}
+
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
 .matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
 .matchup-desk { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: var(--page-gap); align-items: start; }
