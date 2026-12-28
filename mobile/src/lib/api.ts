@@ -1,3 +1,4 @@
+import type { DeskLive, DeskMoves } from './deskTypes';
 import { createBasketballClient } from './basketball';
 import { BAD_RESPONSE_MESSAGE, friendlyStatusMessage, isRetryableSessionLookupError } from './badDayCopy';
 import type { WaiverBoard } from './waiverBoard';
@@ -5074,6 +5075,11 @@ export const api = {
   /** "All leagues at a glance" cards for the My Leagues screen (Premium).
    * Server-cached per league for a few minutes (cache_ttl_seconds). */
   getLeaguesGlance: () => authorizedFetch<LeaguesGlanceResponse>('/v1/leagues-glance'),
+  /** The Desk (app home). Each part may 404 on an older server; lib/deskStore.ts treats that as "not there", never an error. */
+  getDeskMoves: () => authorizedFetch<DeskMoves>('/v1/desk/moves'),
+  setDeskMoveDone: (moveId: string, done: boolean) =>
+    authorizedPost<{ ok: boolean; done?: Record<string, number> }>('/v1/desk/moves/done', { move_id: moveId, done }),
+  getDeskLive: () => authorizedFetch<DeskLive>('/v1/desk/live'),
   /** `strategy='auto'` lets the server resolve the declared team stance
    * (same mapping as GET /team-stance), so no stance round trip is needed. */
   getTradeHubIdeas: (

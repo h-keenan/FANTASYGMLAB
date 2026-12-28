@@ -13,6 +13,7 @@ import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import LeagueCrest from './LeagueCrest';
+import DeskHeaderButton from './DeskHeaderButton';
 import GlassCard from './GlassCard';
 import IconCircle from './IconCircle';
 import ListRow from './ListRow';
@@ -42,7 +43,7 @@ interface SavedLeagueRow {
  * Because of that row the button now shows from one saved league up (it
  * used to need two); still hidden with zero.
  */
-export default function LeagueSwitcherHeaderButton({
+function LeagueSwitcher({
   leagueId,
   leagueName,
 }: {
@@ -151,6 +152,16 @@ export default function LeagueSwitcherHeaderButton({
           </SwipeDismissCard>
         </Pressable>
       </SheetModal>
+    </>
+  );
+}
+
+/** Every league page's header: the way back to The Desk, then the league switcher (hidden with no saved leagues). */
+export default function LeagueSwitcherHeaderButton(props: { leagueId: string; leagueName: string }) {
+  return (
+    <>
+      <DeskHeaderButton />
+      <LeagueSwitcher {...props} />
     </>
   );
 }

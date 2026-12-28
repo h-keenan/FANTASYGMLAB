@@ -196,7 +196,7 @@ export function tint(color: string | null, alpha: number): string {
 }
 
 export interface DeskHeadline {
-  kind: 'event' | 'live' | 'kickoff' | 'move' | 'result' | 'connect' | 'offseason' | 'quiet';
+  kind: 'event' | 'live' | 'kickoff' | 'move' | 'result' | 'connect' | 'offseason' | 'quiet' | 'unavailable';
   title: string;
   /** A leading "+7.4" token, split out so the screen can color it green. */
   lead: string | null;
@@ -248,7 +248,10 @@ function nextKickoff(leagues: DeskLeague[], games: DeskGame[], now: number): { a
 
 export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   const { glance, moves, live, now } = input;
-  const leagues = glance?.leagues ?? [];
+  if (!glance) {
+    return { kind: 'unavailable', title: 'Your Desk could not load', lead: null, detail: 'Check your connection, then pull down to try again.', flashTeam: null };
+  }
+  const leagues = glance.leagues ?? [];
   const isLive = live?.state === 'live' || leagues.some((l) => l.matchup?.status === 'live');
 
   const event = isLive ? latestEvent(live) : null;
@@ -292,7 +295,7 @@ export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   if (live?.state === 'offseason') {
     return { kind: 'offseason', title: 'No games this week', lead: null, detail: leagues.length ? 'Your leagues are waiting for the season.' : 'Connect a league or play a practice season while you wait.', flashTeam: null };
   }
-  if (input.glanceLoaded && leagues.length === 0) {
+  if (leagues.length === 0) {
     return { kind: 'connect', title: 'Connect your first league', lead: null, detail: 'Bring in a league, try the sample league, or play a practice season.', flashTeam: null };
   }
   return { kind: 'quiet', title: 'Nothing needs you right now', lead: null, detail: leagues.length ? 'Your leagues are set.' : '', flashTeam: null };

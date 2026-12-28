@@ -49,7 +49,6 @@ test('headline order: event, live league, kickoff, move, result, then a fallback
   assert.equal(r.kind, 'result');
   assert.match(r.title, /lost/);
   for (const input of [
-    { glance: null, moves: null, live: null },
     { glance: { leagues: [] }, moves: null, live: null },
     { glance: { leagues: [] }, moves: null, live: { state: 'offseason' } },
     { glance: { leagues: [league()] }, moves: { state: 'all_clear' }, live: null },
@@ -57,6 +56,11 @@ test('headline order: event, live league, kickoff, move, result, then a fallback
     const h = deskHeadline({ ...input, now: NOW, glanceLoaded: true } as never);
     assert.ok(h.title.length > 0);
   }
+});
+
+test('no glance at all says so plainly instead of claiming everything is fine', () => {
+  const h = deskHeadline({ glance: null, moves: null, live: null, now: NOW, glanceLoaded: false });
+  assert.equal(h.kind, 'unavailable');
 });
 
 test('an event that helps your opponent does not flash and says so', () => {

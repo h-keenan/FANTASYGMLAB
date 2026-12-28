@@ -30,7 +30,7 @@ import { FS, radii, spacing, type ThemeColors } from '../theme';
  * The app's smart footer (twin of web's AppShellBar), mounted ONCE at the root next to the GM orb and driven by the current
  * route. It is the existing BottomPill with the GM orb inside it:
  *   State A, global row: the orb (it is More, the where-to-go sheet) then icon tabs, the lit one wearing icon + label in a
- *   cyan capsule. In a league: Today, Team, Trades, League. Outside: Home, Fantasy Sim, News.
+ *   cyan capsule. In a league: Today, Team, Trades, League. Outside: the Desk's Desk, Moves, Play, Leagues (labels always shown).
  *   State B, page context: the orb stays and the page's own tabs (PageFamilyTabs registers them through
  *   useBottomPillContext) replace the global tabs.
  * It slides and fades with the motion tokens (a crossfade only under Reduce Motion), hides while scrolling down and
@@ -116,6 +116,25 @@ export default function AppFooter({ routeName, routeParams, hideChrome }: { rout
         <View style={styles.row} accessibilityRole="tablist" accessibilityLabel="Sections">
           {tabs.map((tab) => {
             const on = tab.key === lit;
+            // The Desk's own bar (outside a league): every tab wears its label under the icon. Inside a league the lit tab keeps the capsule.
+            if (!league) {
+              return (
+                <PressableScale
+                  key={tab.key}
+                  accessibilityRole="tab"
+                  accessibilityLabel={bottomTabAriaLabel(tab)}
+                  accessibilityState={{ selected: on }}
+                  onPress={() => go(tab.key)}
+                  style={[styles.tabStacked, on && styles.tabOnStacked]}
+                  testID={`footer-tab-${tab.key}`}
+                >
+                  <TabIcon name={tab.glyph} color={on ? colors.accentOnTint : colors.textSecondary} size={20} />
+                  <AppText style={[styles.tabLabel, on && styles.tabText]} numberOfLines={1} maxFontSizeMultiplier={1}>
+                    {tab.label}
+                  </AppText>
+                </PressableScale>
+              );
+            }
             return (
               <PressableScale
                 key={tab.key}
@@ -149,5 +168,8 @@ function createStyles(colors: ThemeColors) {
     tab: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: radii.sm },
     tabOn: { flex: 2 },
     tabText: { fontSize: FS.caption, fontWeight: '800', color: colors.accentOnTint },
+    tabStacked: { flex: 1, minHeight: BAR_METRICS.buttonMinHeight, alignItems: 'center', justifyContent: 'center', gap: 1, borderRadius: radii.sm },
+    tabOnStacked: { backgroundColor: colors.accentMuted },
+    tabLabel: { fontSize: FS.caption, lineHeight: 14, fontWeight: '600', color: colors.textSecondary },
   });
 }
