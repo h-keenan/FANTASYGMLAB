@@ -59,7 +59,7 @@ function GaugeGroup({ g, valueRow }: { g: MoveGaugeView; valueRow: boolean }) {
     <View style={styles.gauge} testID="move-gauge">
       {g.ovr != null ? <OvrGauge rating={g.ovr} size="sm" /> : null}
       <View style={styles.gaugeText}>
-        {g.name ? <AppText style={styles.gaugeName} numberOfLines={1}>{g.name}</AppText> : null}
+        {g.name ? <AppText style={styles.gaugeName}>{g.name}</AppText> : null}
         {g.proj != null ? (
           <AppText style={styles.gaugeProj}>
             {g.proj} <AppText style={styles.gaugeCaption}>proj</AppText>
@@ -175,7 +175,7 @@ export function TodayLineupMeters({ rows, week, onSeeAll }: { rows: ReadonlyArra
             <View key={r.key} style={[styles.lineupRow, i > 0 && styles.divider]} testID="today-lineup-row">
               <PlayerAvatarSlot player={{ id: r.playerId, name: r.name, position: r.position, team: r.team, tier: null }} tier="row" />
               <View style={styles.lineupText}>
-                <AppText style={styles.lineupName} numberOfLines={1}>{shortPlayerName(r.name)}</AppText>
+                <AppText style={styles.lineupName}>{shortPlayerName(r.name)}</AppText>
                 <AppText style={styles.muted} numberOfLines={1}>{[r.slot, r.team, r.injury, r.sub].filter(Boolean).join(' · ')}</AppText>
               </View>
               <View style={styles.lineupValue}>
