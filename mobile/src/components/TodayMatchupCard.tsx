@@ -45,8 +45,8 @@ export default function TodayMatchupCard({
   const [open, setOpen] = useState(false);
   const ring = todayMatchupRing(line);
   const swing = matchup?.my_team && matchup.opponent ? matchupSwingPlayers(swingInputsFromMatchup(matchup.my_team, matchup.opponent).inputs, matchup.opponent.team_name) : [];
-  // Green while leading, amber while behind (never red); before kickoff the win chance decides; no model: muted.
-  const toneKey: 'success' | 'warning' | 'muted' = ring.chip ? ring.chip.tone : ring.pct == null ? 'muted' : ring.pct >= 50 ? 'success' : 'warning';
+  // Green while leading, amber while behind (never red); before kickoff the win chance's band decides (mid band reads green); no model: muted.
+  const toneKey: 'success' | 'warning' | 'muted' = ring.chip ? ring.chip.tone : ring.tone === 'muted' ? 'muted' : ring.tone === 'warning' ? 'warning' : 'success';
   const tone = { success: colors.success, warning: colors.warning, muted: colors.textTertiary }[toneKey];
   const chipColor = ring.chip ? (ring.chip.tone === 'warning' ? colors.warning : colors.success) : colors.textTertiary;
   const projected = (n: number | null) => (n != null ? `${n.toFixed(1)} projected` : null);

@@ -293,7 +293,7 @@ function NavRow({
           {hasNew ? <View style={[styles.newDot, { backgroundColor: destination.color }]} /> : null}
           {showPro && destination.pro ? <ToneBadge label="Pro" color={colors.premium} size="xs" /> : null}
         </View>
-        <AppText style={styles.destSubtitle} numberOfLines={2}>
+        <AppText style={styles.destSubtitle}>
           {destination.subtitle}
         </AppText>
       </View>
