@@ -1633,7 +1633,7 @@ def add_lobby_routes(
     @guarded
     def my_lobbies(user: dict[str, Any] = Depends(require_user)):
         uid, s = str(user.get("id") or ""), store()
-        rows = s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)])
+        rows = [r for r in s.by_ids([str(m["lobby_id"]) for m in s.memberships(uid)]) if r.get("kind") != "friends"]
         mem = s.members([str(r["id"]) for r in rows])
         return lobby.reply(lobbies=[lobby.lobby_view(r, mem[str(r["id"])], uid) for r in rows])
 
