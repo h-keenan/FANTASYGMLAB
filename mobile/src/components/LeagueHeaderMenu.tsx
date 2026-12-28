@@ -65,7 +65,7 @@ export default function LeagueHeaderMenu({
   // iOS will not present a second modal while the first is still closing, so the next panel opens after a short beat.
   const goTo = useCallback((next: Exclude<Panel, 'menu' | null>) => {
     setPanel(null);
-    timer.current = setTimeout(() => setPanel(next), 300);
+    timer.current = setTimeout(() => setPanel(next), 450);
   }, []);
   const close = useCallback(() => setPanel(null), []);
 
