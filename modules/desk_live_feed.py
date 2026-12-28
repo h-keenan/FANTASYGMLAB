@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Protocol
 
 from modules import live_big_plays, live_stat_lines, redis_cache
+from modules.coerce import number_or_default
 from modules.player_names import short_player_name
 
 logger = logging.getLogger(__name__)
@@ -99,16 +100,12 @@ def _lock_key(season: int, week: int) -> str:
     return redis_cache.build_cache_key("desk_live_feed_lock", int(season), int(week))
 
 
-def _num(value: Any) -> float:
-    return float(value) if isinstance(value, (int, float)) and value == value else 0.0
-
-
 def _empty_state() -> dict[str, Any]:
     return {"t": None, "changed_at": None, "baseline_at": None, "snap": {}, "events": []}
 
 
 def _event_id(season: int, week: int, pid: str, line: Mapping[str, Any]) -> str:
-    signature = "|".join(f"{k}={_num(line.get(k)):g}" for k in EVENT_KEYS)
+    signature = "|".join(f"{k}={number_or_default(line.get(k)):g}" for k in EVENT_KEYS)
     digest = hashlib.sha1(f"{season}:{week}:{pid}:{signature}".encode()).hexdigest()[:12]
     return f"ev_{digest}"
 
@@ -138,7 +135,7 @@ def _headline(name: str | None, team: str | None, description: str) -> str:
 
 
 def _clean_delta(delta: Mapping[str, Any]) -> dict[str, float]:
-    return {k: round(float(v), 1) for k, v in delta.items() if k in EVENT_KEYS and _num(v) > 0}
+    return {k: round(float(v), 1) for k, v in delta.items() if k in EVENT_KEYS and number_or_default(v) > 0}
 
 
 def _build_event(season: int, week: int, pid: str, delta: dict[str, float], line: Mapping[str, Any], now: float, players: Any) -> dict[str, Any] | None:
@@ -166,12 +163,12 @@ def _apply_correction(events: list[dict[str, Any]], pid: str, key: str, amount: 
 
     touched: list[dict[str, Any]] = []
     remaining = amount
-    for event in sorted(events, key=lambda e: -_num(e.get("at"))):
+    for event in sorted(events, key=lambda e: -number_or_default(e.get("at"))):
         if remaining <= 0:
             break
         if event.get("player_id") != pid or event.get("status") == "withdrawn":
             continue
-        have = _num((event.get("delta") or {}).get(key))
+        have = number_or_default((event.get("delta") or {}).get(key))
         if have <= 0:
             continue
         take = min(have, remaining)
@@ -211,7 +208,7 @@ def diff(
     baseline_ok = (
         bool(snap)
         and state.get("t") is not None
-        and now - _num(state.get("t")) <= MAX_BASELINE_AGE_SECONDS
+        and now - number_or_default(state.get("t")) <= MAX_BASELINE_AGE_SECONDS
     )
     changed = lines != snap
     if baseline_ok:
@@ -222,7 +219,7 @@ def diff(
                 continue
             positive: dict[str, float] = {}
             for key in EVENT_KEYS:
-                move = _num(line.get(key)) - _num(before.get(key))
+                move = number_or_default(line.get(key)) - number_or_default(before.get(key))
                 if move < -0.05:
                     _apply_correction(events + fresh, pid, key, -move, now)
                 elif move > 0.05:
@@ -245,9 +242,9 @@ def diff(
     events = [
         e
         for e in events
-        if _num(e.get("at")) >= cutoff and (e.get("status") != "withdrawn" or _num(e.get("withdrawn_at")) >= withdrawn_cutoff)
+        if number_or_default(e.get("at")) >= cutoff and (e.get("status") != "withdrawn" or number_or_default(e.get("withdrawn_at")) >= withdrawn_cutoff)
     ]
-    events.sort(key=lambda e: -_num(e.get("at")))
+    events.sort(key=lambda e: -number_or_default(e.get("at")))
     return {
         "t": now,
         "changed_at": now if changed and baseline_ok else state.get("changed_at"),
@@ -293,7 +290,7 @@ def refresh(
         client = redis_cache.get_redis_client()
         key = state_key(season, week)
         state = _load(client, key)
-        if state.get("t") is not None and now - _num(state.get("t")) < MIN_REFRESH_SECONDS:
+        if state.get("t") is not None and now - number_or_default(state.get("t")) < MIN_REFRESH_SECONDS:
             return state, "ok"
         if not client.set(_lock_key(season, week), "1", nx=True, ex=LOCK_SECONDS):
             return state, "ok"
@@ -398,7 +395,7 @@ def feed_state(status: str, state: Mapping[str, Any] | None, *, live: bool, now:
         return "unavailable"
     if live and (status == "stats_missing" and not state.get("t")):
         return "stats_missing"
-    if live and state.get("t") is not None and now - _num(state["t"]) > STATS_LATE_SECONDS:
+    if live and state.get("t") is not None and now - number_or_default(state["t"]) > STATS_LATE_SECONDS:
         return "stats_late"
     if live and (state.get("t") is None or state.get("baseline_at") == state.get("t")):
         return "warming_up"  # only the first reading exists: nothing to compare yet
