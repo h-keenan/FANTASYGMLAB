@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useMemo, useState, type 
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
+import FrostedBackdrop from './FrostedBackdrop';
 import Button from './Button';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, scrim, spacing, type ThemeColors, FS } from '../theme';
@@ -50,6 +51,7 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => (cancel ? run(cancel) : onClose())} accessibilityLabel="Close" accessibilityRole="button" />
         <View style={styles.card} accessibilityViewIsModal accessibilityRole="alert" testID="dialog">
+          <FrostedBackdrop radius={radii.lg} />
           <AppText style={styles.title}>{options.title}</AppText>
           {options.message ? <AppText style={styles.message}>{options.message}</AppText> : null}
           <View style={styles.actions}>
@@ -67,7 +69,7 @@ function DialogView({ options, onClose }: { options: DialogOptions | null; onClo
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     backdrop: { flex: 1, backgroundColor: scrim, alignItems: 'center', justifyContent: 'center', padding: spacing.lg },
-    card: { width: '100%', maxWidth: 360, backgroundColor: colors.sheetBacking, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.glassBorder, padding: spacing.lg, gap: spacing.sm },
+    card: { width: '100%', maxWidth: 360, backgroundColor: 'transparent', overflow: 'hidden', borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.glassBorder, padding: spacing.lg, gap: spacing.sm },
     title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, textAlign: 'center' },
     message: { fontSize: FS.bodySm, color: colors.textSecondary, textAlign: 'center' },
     actions: { gap: spacing.sm, marginTop: spacing.sm },
