@@ -17,6 +17,7 @@ from typing import Any, Mapping, Sequence
 from modules.sim.game_awards import season_award_tally
 from modules.sim.game_engine import _brief
 from modules.sim.game_state import GameState, apply_event
+from modules.sim.game_trade_roundup import trade_roundup_for
 from modules.sim.game_types import GameSnapshot
 
 _log = logging.getLogger(__name__)
@@ -425,6 +426,9 @@ def build_review(
             "team_count": len(snap.tids),
             "champion_path": _path(snap, final, champion) if champion else None,
             "your_path": _path(snap, final, user) if champion != user else None,
+            "trade_roundup": trade_roundup_for(
+                snap, events, final.season_no, live_offer_ids=[o["id"] for o in final.offers], current_season=final.season_no,
+                season_over=final.status in ("complete", "offseason")),
         }
     except Exception:  # noqa: BLE001 - the grade must still ship
         _log.exception("sim season review failed")
