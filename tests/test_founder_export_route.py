@@ -151,3 +151,40 @@ def test_export_allowlist_includes_data_freshness_and_auth_signups(client, monke
     assert body["export_schema_version"] == 1
     assert body["report"]["data_freshness"]["event_saving_enabled"] is True
     assert body["report"]["onboarding_conversion"]["auth_signups"]["new_permanent_accounts"] is None
+
+
+def test_export_carries_feature_adoption_and_premium_counts_only(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    rep = {
+        **REPORT,
+        "product_modules": [
+            {"module": "trade_hub", "users": 2, "sessions": 3, "views": 5, "meaningful_interactions": 1, "user_key": "acct_x"}
+        ],
+        "premium": [{"event": "paywall_viewed", "label": "Paywall viewed", "count": 4, "secret_internal": 1}, {"count": 9}],
+    }
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=rep):
+        report = _get(client, params={"window": "30d"}).json()["report"]
+    assert report["product_modules"] == [
+        {"module": "trade_hub", "users": 2, "sessions": 3, "views": 5, "meaningful_interactions": 1}
+    ]
+    assert report["premium"] == [{"event": "paywall_viewed", "label": "Paywall viewed", "count": 4}]
+
+
+def test_real_report_rows_match_the_exported_count_fields(tmp_path):
+    from modules import founder_analytics as fa
+    from services import mobile_api_service as svc
+
+    report = fa.build_report(path=tmp_path / "none.jsonl", window_key="30d")
+    out = svc._founder_export_count_tables(report)
+    for table, (name_key, count_keys) in svc._FOUNDER_EXPORT_COUNT_TABLES.items():
+        assert out[table] and set(count_keys) | {name_key} <= set(out[table][0])
+
+
+def test_saving_note_only_when_saving_is_off(tmp_path):
+    from modules import founder_analytics as fa
+
+    def notes(on):
+        rep = fa.build_report(path=tmp_path / "none.jsonl", window_key="7d", writes_enabled=on)
+        return [n for n in rep["partial_notes"] if "DYNASTYGM_LAUNCH_ANALYTICS" in n]
+
+    assert notes(True) == [] and len(notes(False)) == 1
