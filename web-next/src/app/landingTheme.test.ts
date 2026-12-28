@@ -12,7 +12,7 @@ function rule(selector: string): string {
   return css.slice(open + 1, css.indexOf("}", open));
 }
 
-describe("landing forced-dark theme", () => {
+describe("landing theme", () => {
   it("glass surfaces read tokens, not a hard-coded color-scheme branch", () => {
     const surface = rule(".glass-surface {");
     expect(surface).toContain("var(--glass-bg)");
@@ -20,15 +20,13 @@ describe("landing forced-dark theme", () => {
     expect(rule(".glass-input {")).toContain("var(--glass-input-bg)");
   });
 
-  it("forced-dark scope redeclares the glass tokens and covers the page body (header)", () => {
-    const start = css.indexOf(".fd-landing-dark,\n[data-onboarding-root],");
-    expect(start).toBeGreaterThan(-1);
-    const block = css.slice(start, css.indexOf("color-scheme: dark;", start));
-    expect(block).toContain("body:has(.fd-landing-dark)");
-    expect(block).toContain("--glass-bg:");
-    expect(block).toContain("--glass-input-bg:");
-    expect(block).toContain("--color-bg: #000000");
-    expect(css).toMatch(/body:has\(\.fd-landing-dark\) \.brand-mark-icon \{\s*filter: invert\(1\)/);
+  it("the landing follows the phone's light or dark setting: no forced-dark token scope (combined look, 2026-12-28)", () => {
+    // Replaces the old "forced-dark scope" pin: theme_contrast.mjs requires a light landing in light mode, and the founders chose to follow the phone.
+    expect(css).not.toContain("body:has(.fd-landing-dark) {\n  --glass-bg");
+    expect(css).not.toMatch(/body:has\(\.fd-landing-dark\) \.brand-mark-icon \{\s*filter: invert\(1\)/);
+    const shell = rule(".onboarding-shell {");
+    expect(shell).toContain("background: var(--color-bg)");
+    expect(shell).not.toContain("background: #000");
   });
 
   it("landing share-card variant swaps the h1 copy with a CSS flag, not a rerender", () => {

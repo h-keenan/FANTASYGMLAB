@@ -316,9 +316,11 @@ export function MyTeamContent({
           primary={heroPrimary}
         />
 
+        {/* Room strength sits under the hero (left column from 1024, so the two columns end together); on a phone the order is unchanged. */}
+        {tab === "roster" ? <RoomStrength bars={roomBars} /> : null}
+
         {tab === "roster" ? (
           <div className="roster-rail flex flex-col gap-[var(--page-gap)]" data-testid="roster-tab">
-            <RoomStrength bars={roomBars} />
             {tabs.map((t) => (
               <RosterSection
                 key={t.value}
