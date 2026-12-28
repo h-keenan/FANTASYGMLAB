@@ -100,7 +100,7 @@ describe("PortfolioContent", () => {
     expect(screen.getByText("Listed questionable with a hamstring issue.")).toBeInTheDocument();
     expect(screen.getByText("Top Priority")).toBeInTheDocument();
     expect(screen.getByText("Watch")).toBeInTheDocument();
-    expect(screen.getByText("Open Dynasty Overlords Dashboard →")).toBeInTheDocument();
+    expect(screen.getByText("Open Dynasty Overlords Dashboard")).toBeInTheDocument();
   });
 
   // coridian_, 2026-10-19 (screenshot): "this is a trade and a usage

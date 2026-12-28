@@ -37,7 +37,7 @@ import ErrorState from '../components/ErrorState';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
 import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
 import Chip from '../components/Chip';
-import FilterDropdownButton from '../components/FilterDropdownButton';
+import { ViewTabs } from '../components/PageControlRow';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
 import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
@@ -533,9 +533,8 @@ export default function WaiversScreen({ route, navigation }: Props) {
           />
         </View>
         {tab === 'recommended' && secondaryPriority.length > 0 ? (
-          <FilterDropdownButton<string>
-            select
-            label="Show"
+          <ViewTabs<string>
+            label="Recommendation filter"
             options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
             value={recFilter === 'all' ? 'All adds' : recFilter}
             onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}
@@ -852,6 +851,8 @@ function BestAvailableCard({
     <AnimatedCard
       style={styles.bestAvailableCard}
       onPress={onPress}
+      glow={visual.glow}
+      glowColor={prestige.color ?? undefined}
     >
       <View style={styles.bestAvailableTopRow}>
         {visual.prestigeLabel ? (
@@ -1160,6 +1161,10 @@ function createStyles(colors: ThemeColors) {
   filterPills: { marginBottom: spacing.sm },
   freeAgentTrailingChips: { flexDirection: 'row', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' },
   positionRankPill: {
+    backgroundColor: colors.backgroundElevated,
+    borderRadius: radii.pill,
+    paddingHorizontal: spacing.xs + 2,
+    paddingVertical: 1,
   },
   positionRankText: { fontSize: FS.caption, fontWeight: '700', color: colors.textSecondary },
   // Grid (2-up compact card) mode — see FreeAgentRow's `grid` branch. Same

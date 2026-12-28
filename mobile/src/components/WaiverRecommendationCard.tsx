@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import HeroCard from './HeroCard';
 import PlayerAvatarSlot from './PlayerAvatarSlot';
-import { WAIVER_COPY, WAIVER_ROW_COPY, waiverHeroKicker, waiverHeroSub, dedupeHeroFacts, waiverRowSub, waiverSheetTitle, waiverWhyText } from '../lib/waiverHeroView';
+import { WAIVER_COPY, WAIVER_ROW_COPY, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverRowSub, waiverSheetTitle, waiverWhyText } from '../lib/waiverHeroView';
 import ListRow from './ListRow';
 import { Sheet } from './Sheet';
 import Button from './Button';
@@ -141,6 +141,42 @@ const pillStyles = StyleSheet.create({
   text: { fontSize: FS.caption, fontWeight: '800', letterSpacing: 0.3 },
 });
 
+/** Up to two reason chips from real, already-computed signals only
+ * (lib/waiverChips.ts); renders nothing when none apply. */
+function ReasonChips({ player }: { player: WaiverPriorityAdd }) {
+  const { colors } = useThemeMode();
+  const chips = waiverReasonChips(player);
+  if (chips.length === 0) return null;
+  return (
+    <View style={chipStyles.row}>
+      {chips.map((chip) => (
+        <View key={chip} style={[chipStyles.chip, { borderColor: `${colors.accent}70`, backgroundColor: `${colors.accent}1A` }]}>
+          <AppText style={[chipStyles.text, { color: colors.accent }]}>
+            {chip}
+          </AppText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Display-only role flag chip (modules/usage_trends.py); never feeds the score, rank or bid. */
+function UsageFlagChip({ player }: { player: WaiverPriorityAdd }) {
+  const { colors } = useThemeMode();
+  const flag = player.usage_flag;
+  if (!flag) return null;
+  const tint = flag.tone === 'positive' ? colors.success : toneColor(colors, 'negative');
+  return (
+    <View style={chipStyles.row}>
+      <View style={[chipStyles.chip, { borderColor: `${tint}70`, backgroundColor: `${tint}1A` }]}>
+        <AppText style={[chipStyles.text, { color: tint }]}>
+          {flag.label}
+        </AppText>
+      </View>
+    </View>
+  );
+}
+
 const chipStyles = StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
   chip: { borderRadius: radii.pill, borderWidth: 1, paddingHorizontal: spacing.sm, paddingVertical: 2, flexShrink: 1 },
@@ -202,14 +238,6 @@ export default function WaiverRecommendationCard({
 
   const contextChips = waiverContextChips(player, waiverReasonChips(player, 6));
   const confidenceHint = faabConfidenceHint(player.faab);
-  // ONE plain line: value, overall, then the reasons, context and usage facts, each said once (a need is not also a tag).
-  const heroFacts = dedupeHeroFacts([
-    player.score != null ? `Value ${Math.round(player.score)}` : '',
-    player.overall_rating != null ? `Overall ${Math.round(player.overall_rating)}` : '',
-    ...waiverReasonChips(player),
-    ...contextChips.map((chip) => chip.label),
-    player.usage_flag?.label ?? '',
-  ]);
   const moveParts: CompactPart[] = [
     { key: 'move', text: player.drop_suggestion?.drop ? `Add ${abbreviatePlayerName(player.name)}, drop ${abbreviatePlayerName(player.drop_suggestion.drop.name)}` : 'Roster move and reasoning', strong: true },
   ];
@@ -223,7 +251,8 @@ export default function WaiverRecommendationCard({
         title={abbreviatePlayerName(player.name) || 'Unknown player'}
         subtitle={waiverHeroSub(player)}
         leading={<PlayerAvatarSlot player={{ id: player.player_id, name: player.name || 'Unknown player', position: player.position, team: player.team, tier: player.tier }} tier="sheet" />}
-        stats={[{ value: heroBid.primary, label: heroBid.isBid ? WAIVER_COPY.suggestedBid : '', money: heroBid.isBid }]}
+        tag={waiverNeedTag(player) ?? undefined}
+        stats={[{ value: heroBid.primary, label: heroBid.isBid ? WAIVER_COPY.suggestedBid : heroBid.secondary, money: heroBid.isBid }]}
         primaryLabel={addNowButton ? undefined : WAIVER_COPY.reviewAdd}
         onPrimary={onPress}
       >
@@ -233,7 +262,16 @@ export default function WaiverRecommendationCard({
           </Money>
         ) : null}
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
-        <AppText style={styles.heroWhy} testID="waiver-hero-facts">{heroFacts.join(' \u00B7 ')}</AppText>
+        <ReasonChips player={player} />
+        <SurfaceChipRow chips={contextChips} testID="waiver-context-chips" />
+        <UsageFlagChip player={player} />
+        <View style={styles.metricsRow}>
+          <View style={styles.scoreBlock}>
+            <AppText style={styles.scoreNumberPrimary}>{player.score != null ? Math.round(player.score) : '—'}</AppText>
+            <AppText style={styles.scoreLabel}>Value</AppText>
+          </View>
+          <OverallRatingBadge rating={player.overall_rating} positionRank={player.position_rank} size="md" />
+        </View>
         <InfoMark
           label="this waiver target"
           beginnerOnly
@@ -247,6 +285,7 @@ export default function WaiverRecommendationCard({
         {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="secondary" onPress={onPress} /> : null}
       </HeroCard>
         <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
+        <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />
         {confidenceHint ? (
           <AppText style={styles.faabWhy} testID="faab-low-confidence">
             {confidenceHint}
@@ -303,7 +342,7 @@ export default function WaiverRecommendationCard({
   const flag = player.usage_flag;
   const ownDrop = player.drop_suggestion?.drop ?? null;
   const pill = (key: string, label: string, tint: string, icon: 'flash' | 'trending-up' | 'trending-down') => (
-    <View key={key} style={[chipStyles.chip, compactChip.chip]} testID="waiver-reason">
+    <View key={key} style={[chipStyles.chip, compactChip.chip, { backgroundColor: `${tint}1F` }]} testID="waiver-reason">
       <Ionicons name={icon} size={12} color={tint} />
       <AppText style={[chipStyles.text, { color: tint }]}>
         {label}
@@ -408,9 +447,9 @@ function createStyles(colors: ThemeColors) {
     heroWhy: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },
     faabWhy: { marginTop: spacing.sm, fontSize: FS.label, lineHeight: 18, color: colors.textSecondary },
     scoreBlock: { alignItems: 'flex-start', gap: 1 },
-    scoreNumberPrimary: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary },
-    scoreNumberCompact: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
-    scoreLabel: { fontSize: FS.caption, fontWeight: '600', color: colors.textTertiary },
+    scoreNumberPrimary: { fontSize: FS.headline, fontWeight: '800', color: colors.accent },
+    scoreNumberCompact: { fontSize: FS.titleSm, fontWeight: '700', color: colors.accent },
+    scoreLabel: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, letterSpacing: 0.5 },
     metricsDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
     breakdownRow: {
       flexDirection: 'row',
