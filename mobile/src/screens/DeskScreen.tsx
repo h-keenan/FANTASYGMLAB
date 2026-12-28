@@ -53,7 +53,7 @@ export default function DeskScreen() {
 
   const { glance, moves, live } = state.snapshot;
   const view = screenState(glance, live, state.loaded.glance, state.failed.glance);
-  const leagues = glance?.leagues ?? [];
+  const leagues = useMemo(() => glance?.leagues ?? [], [glance]);
   const headline = useMemo(() => (view.loading ? null : deskHeadline({ glance, moves, live, now, glanceLoaded: state.loaded.glance })), [view.loading, glance, moves, live, now, state.loaded.glance]);
   const games = useMemo(() => gameViews(live, glance, now), [live, glance, now]);
   const players = useMemo(() => playerViews(leagues, now), [leagues, now]);

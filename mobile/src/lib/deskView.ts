@@ -189,6 +189,9 @@ export function gameViews(live: DeskLive | null, glance: DeskGlance | null, now:
     .slice(0, 16);
 }
 
+/** Strength of a team color over the dark game card; at this strength white, light grey and the live-clock blue all clear 4.5:1 for all 32 teams (deskContrast.test.ts). */
+export const GAME_TINT_ALPHA = 0.3;
+
 /** hsl(h s% l%) from lib/teamColors as hsla, for a tint over the dark game card. */
 export function tint(color: string | null, alpha: number): string {
   const m = color?.match(/hsl\((\d+)\s+(\d+)%\s+(\d+)%\)/);

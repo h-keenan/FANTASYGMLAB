@@ -15,10 +15,10 @@ import type { DeskPictureLayout } from '../../lib/deskLayout';
  * over the picture). Founder decision 2026-12-28, app Desk only: scripts/check_look.mjs lists this file in ALLOWED_FILES.
  *
  * Swapping the artwork is the PICTURES table below. The pictures are one image each (window, stadium, desk); the headline sits
- * over the stadium, so it needs a scrim: dark in dark mode (white text), pale in light mode (dark text). Both pass 4.5:1 for
- * the headline and the small lines under it.
+ * over the stadium, so it needs a scrim: dark in dark mode (white text), pale in light mode (dark text). Measured against the
+ * artwork at 390 wide: headline text 9:1 or better, the green +points token 4.5:1 or better (HERO_GREEN in light), header 6.9:1.
  */
-/* eslint-disable @typescript-eslint/no-require-imports */
+ 
 const PICTURES = {
   dark: { phone: require('../../../assets/desk/home_phone.jpg'), tablet: require('../../../assets/desk/home_tablet.jpg') },
   light: { phone: require('../../../assets/desk/home-day_phone.jpg'), tablet: require('../../../assets/desk/home-day_tablet.jpg') },
@@ -28,7 +28,10 @@ export const PAGE_PICTURES = {
   dark: require('../../../assets/desk/stad_phone.jpg'),
   light: require('../../../assets/desk/stad-day_phone.jpg'),
 } as const;
-/* eslint-enable @typescript-eslint/no-require-imports */
+ 
+
+/** The green "+7.4" over the picture: darker than the theme green in light mode, which sits on a pale scrim. */
+export const HERO_GREEN = { dark: '#30d158', light: '#0e6527' } as const;
 
 /** Colors the picture ends in, so a pull past the bottom edge is not a seam. */
 export const DESK_BOTTOM = { dark: '#120b0d', light: '#d9c4ab' } as const;
@@ -43,10 +46,11 @@ export default function DeskBackdrop({ layout, flashTeam, flashKey }: { layout: 
     <View pointerEvents="none" style={[styles.fill, { height: layout.height }]} testID="desk-backdrop" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" contentPosition="top" transition={0} />
       {/* top: keeps the header readable over the sky and the lights */}
-      <LinearGradient colors={[`rgba(${scrim},${isDark ? 0.55 : 0.6})`, `rgba(${scrim},0)`]} style={[styles.abs, { top: 0, height: 120 }]} />
+      <LinearGradient colors={[`rgba(${scrim},${isDark ? 0.8 : 0.6})`, `rgba(${scrim},0)`]} style={[styles.abs, { top: 0, height: 120 }]} />
       {/* headline: the stronger the picture behind the words, the stronger this is */}
       <LinearGradient
-        colors={[`rgba(${scrim},0)`, `rgba(${scrim},${isDark ? 0.82 : 0.84})`]}
+        colors={[`rgba(${scrim},0)`, `rgba(${scrim},${isDark ? 0.6 : 0.68})`, `rgba(${scrim},${isDark ? 0.88 : 0.9})`]}
+        locations={[0, 0.4, 1]}
         style={[styles.abs, { top: headlineTop, height: layout.windowEnd - headlineTop + 8 }]}
       />
       <LightsFlash team={flashTeam} flashKey={flashKey} height={Math.max(80, layout.windowEnd * 0.3)} />

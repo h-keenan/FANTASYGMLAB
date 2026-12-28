@@ -24,8 +24,8 @@ export default function DeskPlayersScreen() {
   const insets = useSafeAreaInsets();
   const { panel, colors, divider } = usePanel();
   const state = useDeskState();
-  const leagues = state.snapshot.glance?.leagues ?? [];
-  const players = useMemo(() => playerViews(leagues, Date.now()), [leagues]);
+  const glance = state.snapshot.glance;
+  const players = useMemo(() => playerViews(glance?.leagues ?? [], Date.now()), [glance]);
   return (
     <ScrollView contentContainerStyle={{ paddingTop: headerHeight + spacing.md, paddingBottom: footerClearance(insets.bottom, spacing.xl), paddingHorizontal: spacing.md, gap: spacing.md }} testID="desk-players-screen">
       <AppText style={[styles.title, { color: colors.textPrimary }]} accessibilityRole="header" maxFontSizeMultiplier={1.3}>

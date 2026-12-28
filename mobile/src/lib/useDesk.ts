@@ -19,12 +19,12 @@ export function useDeskState(): DeskState {
  * server's own hint from /v1/desk/live; without a hint (nothing live, or an older server) there is no polling at all. The
  * heavier glance and moves reads are refreshed at most every 60 s while live, on top of the live read.
  */
-export function useDeskRefresh(parts: Array<'glance' | 'moves' | 'live'>, opts: { poll: boolean }): () => Promise<void> {
+export function useDeskRefresh(parts: ('glance' | 'moves' | 'live')[], opts: { poll: boolean }): () => Promise<void> {
   const focused = useIsFocused();
   const state = useDeskState();
   const hint = state.snapshot.live?.poll_hint_seconds ?? null;
   const partsKey = parts.join(',');
-  const refresh = useCallback(() => deskStore.refresh(partsKey.split(',') as Array<'glance' | 'moves' | 'live'>), [partsKey]);
+  const refresh = useCallback(() => deskStore.refresh(partsKey.split(',') as ('glance' | 'moves' | 'live')[]), [partsKey]);
   const lastHeavy = useRef(0);
 
   useEffect(() => {
@@ -44,7 +44,7 @@ export function useDeskRefresh(parts: Array<'glance' | 'moves' | 'live'>, opts: 
       if (AppState.currentState !== 'active') return;
       const heavyDue = Date.now() - lastHeavy.current >= 60_000;
       if (heavyDue) lastHeavy.current = Date.now();
-      void deskStore.refresh(heavyDue ? (partsKey.split(',') as Array<'glance' | 'moves' | 'live'>) : ['live']);
+      void deskStore.refresh(heavyDue ? (partsKey.split(',') as ('glance' | 'moves' | 'live')[]) : ['live']);
     }, every);
     return () => clearInterval(id);
   }, [focused, every, partsKey]);

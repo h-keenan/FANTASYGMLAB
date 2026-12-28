@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useHeaderHeight } from '@react-navigation/elements';
@@ -29,7 +29,7 @@ export default function MovesScreen() {
   const navigation = useNavigation<any>();
   const headerHeight = useHeaderHeight();
   const insets = useSafeAreaInsets();
-  const { panel, colors, divider, isDark } = usePanel();
+  const { panel, colors } = usePanel();
   const state = useDeskState();
   const refresh = useDeskRefresh(['moves'], { poll: false });
   const offline = useOffline();

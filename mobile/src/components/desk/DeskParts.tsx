@@ -8,9 +8,10 @@ import PlayerAvatarSlot from '../PlayerAvatarSlot';
 import PressableScale from '../PressableScale';
 import Skeleton from '../Skeleton';
 import ZoomWindow from './ZoomWindow';
+import { HERO_GREEN } from './DeskBackdrop';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import { teamLogoUrl } from '../../lib/avatarFallback';
-import { tint, type DeskGameView, type DeskHeadline, type DeskLeagueView, type DeskPlayerView, type FirstStep, type MovesPanelView } from '../../lib/deskView';
+import { GAME_TINT_ALPHA, tint, type DeskGameView, type DeskHeadline, type DeskLeagueView, type DeskPlayerView, type FirstStep, type MovesPanelView } from '../../lib/deskView';
 import { FS, fontWeights, spacing } from '../../theme';
 
 /** A Desk window's face: a solid, slightly see-through panel. Dark in dark mode, white in light mode, so text on it clears 4.5:1 over the picture. */
@@ -87,8 +88,8 @@ export function Hero({ headline, minHeight, loading }: { headline: DeskHeadline 
             {headline.title}
           </AppText>
           {headline.detail || headline.lead ? (
-            <AppText style={[styles.heroDetail, { color: isDark ? '#e5e5ea' : colors.textSecondary }]} maxFontSizeMultiplier={1.3}>
-              {headline.lead ? <AppText style={{ color: isDark ? colors.successBright : colors.success, fontWeight: fontWeights.bold }}>{headline.lead} </AppText> : null}
+            <AppText style={[styles.heroDetail, { color: colors.textPrimary }]} maxFontSizeMultiplier={1.3}>
+              {headline.lead ? <AppText style={{ color: HERO_GREEN[isDark ? 'dark' : 'light'], fontWeight: fontWeights.bold }}>{headline.lead} </AppText> : null}
               {headline.detail}
             </AppText>
           ) : null}
@@ -105,8 +106,8 @@ export function GameRail({ games, onOpen }: { games: DeskGameView[]; onOpen: (g:
       {games.map((g) => (
         <ZoomWindow key={g.id} onOpen={() => onOpen(g)} accessibilityLabel={g.label} accessibilityHint="Opens the game" style={styles.gameCard}>
           <View style={[styles.gameFill, { backgroundColor: '#15161a' }]}>
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.awayColor, 0.4), height: '50%' }]} />
-            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.homeColor, 0.4), top: '50%' }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.awayColor, GAME_TINT_ALPHA), height: '50%' }]} />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: tint(g.homeColor, GAME_TINT_ALPHA), top: '50%' }]} />
             <AppText style={[styles.gameStatus, { color: g.live ? live : '#d1d1d6' }]} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {g.status}
             </AppText>
