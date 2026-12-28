@@ -85,6 +85,8 @@ export interface RevenueCatConfig {
   webhookAuthToken: string;
   entitlementLookupKey: string;
   frontOfficeEntitlementLookupKey: string;
+  /** REVENUECAT_ALLOW_SANDBOX: let sandbox (TestFlight / App Review) purchases unlock Pro while billing mode is live. Default OFF. */
+  allowSandbox: boolean;
 }
 
 export function loadRevenueCatConfig(env: Env): RevenueCatConfig {
@@ -96,10 +98,13 @@ export function loadRevenueCatConfig(env: Env): RevenueCatConfig {
     webhookAuthToken: v("REVENUECAT_WEBHOOK_AUTH_TOKEN"),
     entitlementLookupKey: v("REVENUECAT_ENTITLEMENT_LOOKUP_KEY") || "premium",
     frontOfficeEntitlementLookupKey: v("REVENUECAT_FRONT_OFFICE_ENTITLEMENT_LOOKUP_KEY") || "front_office",
+    allowSandbox: ["1", "true", "yes", "on"].includes(v("REVENUECAT_ALLOW_SANDBOX").toLowerCase()),
   };
 }
 export const rcApiConfigured = (c: RevenueCatConfig) => !!c.secretKey && !!c.projectId;
 export const rcExpectedEnvironment = (c: RevenueCatConfig) => (c.billingMode === "live" ? "PRODUCTION" : "SANDBOX");
+/** Sandbox purchases are only ever special in live mode: in test mode SANDBOX is already the expected environment. */
+export const rcSandboxUnlockAllowed = (c: RevenueCatConfig) => c.billingMode === "live" && c.allowSandbox;
 
 export interface SupabaseConfig {
   url: string;
