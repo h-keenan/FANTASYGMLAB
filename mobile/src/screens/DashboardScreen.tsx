@@ -2,7 +2,6 @@ import { TERMS } from '../lib/terms';
 import FirstValueOfferCard from '../components/FirstValueOfferCard';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import ValueStat from '../components/ValueStat';
 import EmptyState from '../components/EmptyState';
@@ -25,6 +24,7 @@ import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import CollegeFootballInterestPrompt from '../components/CollegeFootballInterestPrompt';
 import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
+import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { isStaleLeagueError } from '../lib/launchRoute';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
@@ -38,12 +38,14 @@ import DirectionCheckinCard from '../components/DirectionCheckinCard';
 import TradeDeadlineCard from '../components/TradeDeadlineCard';
 import { DismissibleModule, TodayRestoreLine } from '../components/DismissibleModule';
 import TodayMatchupCard from '../components/TodayMatchupCard';
-import TodayScoreStrip from '../components/TodayScoreStrip';
-import TodayLineupList from '../components/TodayLineupList';
-import { todayGames, todayLineupRows } from '../lib/todayDay';
-import TodayPriorityCard from '../components/TodayPriorityCard';
+import { TodayLineupMeters, TodayMoves, TodayOtherLeagues, TodayScores, TodayStrength } from '../components/TodayHome';
+import { todayGames } from '../lib/todayDay';
+import { dayGamesToViews, lineupMeterRows, otherLeagueRows, outlookRows, playerFactsById, strengthRings } from '../lib/todayHome';
+import { gameViews } from '../lib/deskView';
+import { setLastLeague } from '../lib/lastLeague';
+import { useDeskRefresh, useDeskState } from '../lib/useDesk';
 import { buildDoThisFirst } from '../lib/todayFirst';
-import { TodayAllClear, TodayDoFirstCard, decisionRoute, handledRows } from '../components/TodayDoFirst';
+import { TodayAllClear, handledRows } from '../components/TodayDoFirst';
 import { nextLockAtMs } from '../lib/lineupLock';
 import { LargeTitle } from '../components/TitleKit';
 import { TODAY_COPY } from '../lib/todayHeroView';
@@ -272,6 +274,15 @@ export default function DashboardScreen({ route, navigation }: Props) {
     enabled: gates.belowFold,
   });
   const guillotine = guillotineQuery.data?.is_guillotine ? guillotineQuery.data : null;
+  // The team-strength rings read the needs model's slot ranks (older servers send none: the section hides).
+  const needsQuery = useQuery({
+    queryKey: queryKeys.myTeamNeeds(leagueId),
+    queryFn: () => api.getLeagueMyTeamNeeds(leagueId),
+    enabled: gates.belowFold && !isEspnLeagueId(leagueId),
+  });
+  // Your other leagues and the NFL scores strip read the app's shared saved-then-fresh store (lib/deskData.ts). Hydrating it is
+  // local; the refresh (two network reads) is mounted only once the below-the-fold gate is open, so it never competes with Today.
+  const deskState = useDeskState();
   // Backs the "new recap ready" module below — same ready/incomplete gate
   // AlertsScreen's own recap-ready card already uses.
   // Below-the-fold reads (recap, waivers) wait for the same gate as the rest.
@@ -369,7 +380,7 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   useScreenHeaderTitle(navigation, TERMS.today, leagueName);
 
-  // Opened straight from launch (lib/launchRoute.ts): nothing under this screen, so give the header a way to Home, and if the
+  // Opened straight from launch (lib/launchRoute.ts): nothing under this screen (the header menu has "Your leagues"), and if the
   // league turns out to be gone, forget it and fall back to Home instead of leaving the user on a dead Today.
   const staleLaunchLeague =
     dashboardQuery.isError && !dashboardData && isStaleLeagueError(dashboardQuery.error) && !navigation.canGoBack();
@@ -381,13 +392,6 @@ export default function DashboardScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     navigation.setOptions({
-      headerLeft: navigation.canGoBack()
-        ? undefined
-        : () => (
-            <PressableScale hitSlop={8} onPress={() => navigation.navigate('Home')} accessibilityRole="button" accessibilityLabel="All leagues">
-              <Ionicons name="home-outline" size={20} color={colors.textPrimary} />
-            </PressableScale>
-          ),
       headerRight: () => (
         <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName}
           extras={[{ key: 'alerts', title: 'Alerts', iconName: 'notifications-outline', onPress: () => navigation.navigate('Dashboard', { leagueId, leagueName, focus: 'alerts' }) }]}
@@ -543,6 +547,14 @@ export default function DashboardScreen({ route, navigation }: Props) {
   const first = matchupQuery.isPending ? null : buildDoThisFirst(queue, overview);
   const heroDecision = first?.decision ?? null;
   const beginnerItems = matchupQuery.isPending ? [] : buildBeginnerWeekly({ overview, matchup: matchupLine ? { week: matchupLine.week, opponentName: matchupLine.opponentName } : null });
+  // The new Today's data (lib/todayHome.ts): numbers behind each Move's gauges, the lineup meters, the scores strip.
+  const moveFacts = playerFactsById([matchup?.my_team?.starters, matchup?.my_team?.real_starters, matchup?.opponent?.starters, waiversQuery.data?.priority_adds]);
+  const lineupRows = lineupMeterRows(matchup as never);
+  const week = matchup?.week ?? dashboardData?.this_week?.week ?? null;
+  const nowMs = Date.now();
+  const liveGames = deskState.snapshot.live?.games?.length ? gameViews(deskState.snapshot.live, null, nowMs) : [];
+  const matchupGames = dayGamesToViews(todayGames(matchup));
+  const scoreGames = liveGames.length ? liveGames : matchupGames.length ? matchupGames : gameViews(null, deskState.snapshot.glance, nowMs);
   const hasNewsFeed = rosterAlerts.rostered.length > 0 || watchItems.length > 0 || rosterAlerts.roundupNotice != null || rosterAlerts.recapReadyWeek != null;
   return (
     <View style={styles.root}>
@@ -551,14 +563,12 @@ export default function DashboardScreen({ route, navigation }: Props) {
       {/* Module order: lib/dashboardLayout.ts DASHBOARD_MODULE_ORDER (same on web). */}
       {/* The title and its freshness lines are ONE head group (rhythm.title between them); the content container's gap (rhythm.stack) spaces every module under it. Web twin: data-testid="today-head". */}
       <View style={styles.head} testID="today-head">
-        <LargeTitle>{TODAY_COPY.title}</LargeTitle>
+        <LargeTitle>{leagueName}</LargeTitle>
         {dashboardData ? <StaleNote updatedAt={dashboardQuery.dataUpdatedAt} refreshFailed={dashboardQuery.isRefetchError} /> : null}
         {/* Served from last-known provider data after a failed refresh: say how old it is (shared FreshnessLabel). */}
         {dashboardData?.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={dashboardData.sleeper_data_as_of} style={styles.headLine} /> : null}
         <FreshnessLabel datasets={['values', 'injuries']} style={styles.headLine} />
       </View>
-      <TodayScoreStrip games={todayGames(matchup)} />
-
       {session?.user?.id ? (
         <StartHereCard
           userId={session.user.id}
@@ -582,34 +592,34 @@ export default function DashboardScreen({ route, navigation }: Props) {
         </DismissibleModule>
       ) : null}
 
-      {/* "Do this first" (lib/todayFirst.ts): the top-ranked decision. A lineup swap keeps its two-photo card; every other kind uses the shared hero. */}
-      {first?.lineup ? (
-        <View>
-          <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
-          <TodayPriorityCard
-            view={first.lineup.view}
-            kicker={`${TODAY_COPY.doThisFirst} · Lineup`}
-            note={first.note}
-            onPress={() => navigate('Matchup', first.lineup && first.lineup.swap.out?.id && first.lineup.swap.replacement?.id ? { leagueId, leagueName, plan: 'swap', out: first.lineup.swap.out.id, in: first.lineup.swap.replacement.id } : { leagueId, leagueName, plan: 'all' })}
+      {/* Moves (the approved Today picture): the ranked decisions as photo cards, the top one first. At most three; "See all" is every league. */}
+      {!matchupQuery.isPending && queue.all.length > 0 ? (
+        <DismissibleModule leagueId={leagueId} id="hero" label="Moves">
+          <TodayMoves
+            decisions={queue.all}
+            facts={moveFacts}
+            leagueId={leagueId}
+            leagueName={leagueName}
+            onOpen={(r) => navigate(r.name, r.params)}
+            onSeeAll={() => navigate('Moves')}
           />
-          </DismissibleModule>
-        </View>
-      ) : first ? (
-        <View>
-          <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
-          <TodayDoFirstCard
-            decision={first.decision}
-            bidLine={first.bidLine}
-            onPress={() => {
-              const r = decisionRoute(first.decision, leagueId, leagueName);
-              navigate(r.name, r.params);
-            }}
-          />
-          </DismissibleModule>
-        </View>
+        </DismissibleModule>
       ) : null}
 
-      <TodayLineupList rows={todayLineupRows(matchup)} />
+      <TodayLineupMeters rows={lineupRows} week={week} onSeeAll={() => navigate('Matchup', { leagueId, leagueName })} />
+
+      <TodayScores games={scoreGames} week={week} />
+
+      <TodayStrength rings={strengthRings(needsQuery.data?.needs_model)} outlook={outlookRows(teamRankings, matchup?.my_team?.roster_id)} leagueSize={teamRankings && teamRankings.length > 1 ? teamRankings.length : null} />
+
+      <TodayOtherLeagues
+        rows={otherLeagueRows(deskState.snapshot.glance, leagueId, Date.now())}
+        onOpen={(row) => {
+          void setLastLeague({ leagueId: row.id, leagueName: row.name });
+          navigation.replace('Dashboard', { leagueId: row.id, leagueName: row.name });
+        }}
+      />
+
 
       <SwitchToFullToolsPrompt />
 
@@ -712,9 +722,16 @@ export default function DashboardScreen({ route, navigation }: Props) {
       <CollegeFootballInterestPrompt />
       <PushPermissionPrompt leagueLoaded={!!session?.user?.id && !!dashboardData} />
       </ScrollView>
+      {belowFoldOpen ? <DeskRefresher /> : null}
       <TodayOfflinePill bottom={orbClearance} />
     </View>
   );
+}
+
+/** Refreshes the shared leagues-glance and live-games reads while Today is on screen (no polling). Renders nothing. */
+function DeskRefresher() {
+  useDeskRefresh(['glance', 'live'], { poll: false });
+  return null;
 }
 
 const NOT_READY_MESSAGES: Record<string, string> = {

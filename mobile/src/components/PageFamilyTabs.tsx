@@ -6,7 +6,6 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
 import { useShowProTags } from '../lib/useShowProTags';
-import type { PillContext } from '../lib/bottomNav';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 
 /**
@@ -15,9 +14,7 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
  * (`replace`, so the back stack does not grow one entry per tab), except tabs the host handles itself (`onLocalSelect`
  * returns true), e.g. the Trades host's Hub / Finder / Analyzer panes.
  *
- * On a phone the app footer (components/AppFooter.tsx) shows these same tabs in its pill (web's pillOwnsTabs rule): this
- * registers them as the pill's page context and draws no row of its own while the pill owns them. Consolidated, not removed:
- * with no footer (tablet, footer off for the route) the row below renders as before.
+ * The tab row stays on the page: the app's bottom bar is always the same five items (Today, Team, Players, Waivers, Trades).
  */
 export default function PageFamilyTabs({
   family,
