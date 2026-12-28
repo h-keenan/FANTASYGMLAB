@@ -161,7 +161,7 @@ export function useNavDestinations(
   // Account-wide chrome that used to be reachable only through the header
   // MENU (Account) or from inside an upsell card (Pro). Not league-scoped.
   const accountDestinations: NavDestination[] = [
-    { label: "Pro", path: "/premium", subtitle: "Plans, trial, and billing", glyph: "pro", color: "var(--color-premium)" },
+    { label: "Pro", path: "/premium", subtitle: "Plans and billing", glyph: "pro", color: "var(--color-premium)" },
     { label: "Account", path: "/account", subtitle: "Sign-in, preferences, and settings", glyph: "account", color: "var(--color-text-secondary)" },
   ];
 

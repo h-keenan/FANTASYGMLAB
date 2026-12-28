@@ -28,7 +28,7 @@ export function AppStoreModules({ links = APP_STORE_LINKS }: { links?: AppStoreL
     <section aria-labelledby="app-store-modules-heading" className="w-full flex flex-col gap-2">
       <h2
         id="app-store-modules-heading"
-        className="text-xs font-bold "
+        className="text-xs font-bold uppercase"
         style={{ color: "var(--color-text-secondary)", letterSpacing: "0.03em" }}
       >
         Get the app

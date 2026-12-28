@@ -23,7 +23,7 @@ export function PickValuationBreakdown({ pick }: { pick: PickValuationLike }) {
     <div className="flex flex-col gap-2 px-3 pb-2" data-testid="pick-valuation">
       {buckets.length > 0 && total > 0 ? (
         <div className="flex flex-col gap-1">
-          <span className="text-caption font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Where it likely lands in the round
           </span>
           <div className="flex h-2 w-full overflow-hidden" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={buckets.map((b) => `${b.label} ${b.pct}%`).join(", ")} data-testid="pick-buckets">

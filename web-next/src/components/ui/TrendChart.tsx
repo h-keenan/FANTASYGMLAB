@@ -125,7 +125,7 @@ export function TrendChart(props: TrendChartProps) {
             {formatY(only.y)}
             {unit ? <span className="ml-1 text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>{unit}</span> : null}
           </span>
-          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{only.label ?? formatX(only.x)}</span>
+          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{only.label ?? formatX(only.x)}</span>
         </div>
         {compact ? null : (
           <div className="trend-stat-track" aria-hidden="true">

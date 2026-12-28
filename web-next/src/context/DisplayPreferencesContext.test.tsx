@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,6 +9,7 @@ import { api } from "@/lib/api";
 import {
   DENSITY_OPTIONS,
   DENSITY_STORAGE_KEY,
+  OLED_STORAGE_KEY,
   DEFAULT_THEME_MODE,
   THEME_BOOT_SCRIPT,
   THEME_OPTIONS,
@@ -15,6 +18,7 @@ import {
   normalizeThemeMode,
   themeAttribute,
 } from "@/lib/displayPreferences";
+import { OLED_GLOW_SCALE } from "@/lib/oledBlackCopy";
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ session: { user: { id: "user-1" } } }),
@@ -48,7 +52,7 @@ function prefs(over: Record<string, unknown> = {}) {
   return {
     ok: true,
     ui_density: "guided",
-    theme_mode: "auto",
+    theme_mode: "dark",
     theme_mode_set: false,
     experience_level: null,
     experience_goal: null,
@@ -86,33 +90,27 @@ describe("displayPreferences helpers", () => {
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
   });
 
-  it("boot script sets nothing on any page when no choice is saved, so the device decides before first paint (no flash)", () => {
+  it("boot script opens dark on every page when no choice is saved, and keeps a saved Auto", () => {
     window.localStorage.clear();
     for (const path of ["/sample-league", "/portfolio", "/"]) {
       window.history.pushState({}, "", path);
       document.documentElement.removeAttribute("data-theme");
       new Function(THEME_BOOT_SCRIPT)();
-      expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+      expect(document.documentElement.getAttribute("data-theme")).toBe(DEFAULT_THEME_MODE);
     }
     window.localStorage.setItem(THEME_STORAGE_KEY, "garbage");
+    document.documentElement.removeAttribute("data-theme");
     new Function(THEME_BOOT_SCRIPT)();
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    document.documentElement.removeAttribute("data-theme");
     window.localStorage.setItem(THEME_STORAGE_KEY, "auto");
     new Function(THEME_BOOT_SCRIPT)();
     expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
     window.history.pushState({}, "", "/");
   });
 
-  it("boot script still applies a saved Night, which is a real choice", () => {
-    window.localStorage.setItem(THEME_STORAGE_KEY, "dark");
-    document.documentElement.removeAttribute("data-theme");
-    new Function(THEME_BOOT_SCRIPT)();
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-  });
-
-  it("defaults to auto, and Auto alone is described as the default", () => {
-    expect(DEFAULT_THEME_MODE).toBe("auto");
-    expect(THEME_OPTIONS.filter((o) => o.description.includes("The default")).map((o) => o.value)).toEqual(["auto"]);
+  it("defaults to dark", () => {
+    expect(DEFAULT_THEME_MODE).toBe("dark");
   });
 });
 
@@ -124,29 +122,15 @@ describe("DisplayPreferencesProvider", () => {
     vi.mocked(api.updateDevicePreferences).mockReset().mockResolvedValue(prefs());
   });
 
-  it("keeps Auto, the device's own setting, when the account never picked a theme, and stores nothing", async () => {
-    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact", theme_mode: "auto" }));
+  it("keeps the dark default when the account never picked a theme", async () => {
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ ui_density: "compact" }));
     render(
       <DisplayPreferencesProvider>
         <Probe />
       </DisplayPreferencesProvider>,
     );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|auto|on"));
-    expect(document.documentElement.hasAttribute("data-theme")).toBe(false);
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
-    expect(api.updateDevicePreferences).not.toHaveBeenCalled();
-  });
-
-  it("an account's saved Night still wins over the Auto default", async () => {
-    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs({ theme_mode: "dark", theme_mode_set: true }));
-    render(
-      <DisplayPreferencesProvider>
-        <Probe />
-      </DisplayPreferencesProvider>,
-    );
-    await waitFor(() => expect(screen.getByTestId("state").textContent).toContain("|dark|"));
+    await waitFor(() => expect(screen.getByTestId("state").textContent).toBe("compact|false|dark|on"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("dark");
   });
 
   it("adopts a theme the account picked elsewhere (the app)", async () => {
@@ -189,5 +173,48 @@ describe("OptionRadioGroup", () => {
     expect(screen.getByRole("radio", { name: /Guided/ }).getAttribute("aria-checked")).toBe("true");
     fireEvent.click(screen.getByRole("radio", { name: /Compact/ }));
     expect(onChange).toHaveBeenCalledWith("compact");
+  });
+});
+
+function OledProbe() {
+  const { oledBlack, setOledBlack } = useDisplayPreferences();
+  return <button onClick={() => setOledBlack(!oledBlack)}>{`oled-${oledBlack}`}</button>;
+}
+
+describe("OLED black", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.removeAttribute("data-oled");
+    vi.mocked(api.getDevicePreferences).mockResolvedValue(prefs());
+  });
+
+  it("is off by default, then sets data-oled and persists when switched on and off", () => {
+    render(
+      <DisplayPreferencesProvider>
+        <OledProbe />
+      </DisplayPreferencesProvider>,
+    );
+    fireEvent.click(screen.getByText("oled-false"));
+    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
+    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("on");
+    fireEvent.click(screen.getByText("oled-true"));
+    expect(document.documentElement.hasAttribute("data-oled")).toBe(false);
+    expect(window.localStorage.getItem(OLED_STORAGE_KEY)).toBe("off");
+  });
+
+  it("restores a saved choice on mount", () => {
+    window.localStorage.setItem(OLED_STORAGE_KEY, "on");
+    render(
+      <DisplayPreferencesProvider>
+        <OledProbe />
+      </DisplayPreferencesProvider>,
+    );
+    expect(screen.getByText("oled-true")).toBeTruthy();
+    expect(document.documentElement.getAttribute("data-oled")).toBe("on");
+  });
+
+  it("keeps the CSS glow scale in step with the shared constant", () => {
+    const css = readFileSync(path.join(process.cwd(), "src/app/globals.css"), "utf8");
+    expect(css).toContain(`--oled-glow: ${OLED_GLOW_SCALE};`);
   });
 });

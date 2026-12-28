@@ -65,7 +65,7 @@ const KICKER: Record<SimRecapPageKey, string> = {
 /** A loss / elimination is slate (the recap tone "muted"), never red: there are no red verdicts. */
 const toneVar = (tone: SimRecapOutcome["tone"]) => (tone === "muted" ? "var(--color-text-secondary)" : `var(--color-${tone})`);
 
-/** A page: the hero zone (fills the top of the screen, centered) then the supporting rows. */
+/** A page: the hero zone (fills the top of the screen, centered, with a one-shot accent glow) then the supporting rows. */
 function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; children: ReactNode }) {
   return (
     <div className="ui-recap" style={{ "--recap-tone": toneVar(tone) } as CSSProperties}>
@@ -74,9 +74,10 @@ function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; c
   );
 }
 
-function HeroZone({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+function HeroZone({ children, glow = true, compact = false }: { children: ReactNode; glow?: boolean; compact?: boolean }) {
   return (
     <div className={compact ? "ui-recap-hero ui-recap-hero--compact" : "ui-recap-hero"}>
+      {glow ? <span className="ui-recap-glow" aria-hidden="true" data-testid="recap-glow" /> : null}
       {children}
     </div>
   );
@@ -94,7 +95,7 @@ function Hero({ value, caption, color }: { value: ReactNode; caption?: string; c
 function Fact({ label, children, accent }: { label: string; children: ReactNode; accent?: string }) {
   return (
     <div className="ui-recap-fact" style={accent ? ({ "--accent": accent } as CSSProperties) : undefined}>
-      <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
+      <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label}</span>
       <span className="min-w-0 text-right text-sm font-bold">{children}</span>
     </div>
   );
@@ -157,7 +158,7 @@ function StandingsList({ rows, spots, onOpenTeam }: { rows: SimStandingsRow[]; s
 const performer = (label: string, p: { name: string; pts: number; player: SimGamePlayer | null }, ctx: SimCtx, accent: string) =>
   p.player ? (
     <MotionIn key={label}>
-      <p className="mb-0.5 text-xs font-extrabold " style={{ color: accent, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</p>
+      <p className="mb-0.5 text-xs font-extrabold uppercase" style={{ color: accent, letterSpacing: "var(--letter-spacing-badge)" }}>{label}</p>
       <SimPlayerLine player={p.player} stats={[{ key: "pts", label: "Pts", value: simFmtPts(p.pts), tone: label === "Best performer" ? "success" : undefined }, ...gradeStat(p.player)]} onOpen={ctx.openPlayer} />
     </MotionIn>
   ) : (
@@ -324,7 +325,7 @@ export function SimWeekRecapStory({
             ) : hero ? (
               <span className="enter-pop"><SimAchievementBadge a={hero} size={64} /></span>
             ) : null}
-            <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.eyebrow}</p>
+            <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.eyebrow}</p>
             <MotionIn>
               <p className="ui-recap-headline" data-testid="recap-achievement-headline">{m.headline}</p>
             </MotionIn>
@@ -468,7 +469,7 @@ export function SimWeekRecapStory({
         <Page tone={m.youChampion || outcome.variant === "runner_up" ? "premium" : "accent"}>
           <HeroZone>
             <span className="ui-recap-trophy enter-pop"><TrophyIcon size={72} color="var(--color-premium)" /></span>
-            <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.youChampion ? "Your finish" : "Champion"}</p>
+            <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{m.youChampion ? "Your finish" : "Champion"}</p>
             <p className="ui-recap-headline" data-testid="season-headline">{m.youChampion ? "Champions" : m.championName ?? "Season complete"}</p>
             {m.championName && !m.youChampion ? <SimTeamLogo name={m.championName} size="card" label /> : null}
             <p className="ui-recap-sub">{m.youChampion ? `${youName} won it all.` : `You finished ${m.finish}.`}</p>

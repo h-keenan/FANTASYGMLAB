@@ -12,7 +12,7 @@ export function GainSplit({ gains }: { gains: OfferGainLines }) {
     <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2" data-testid="gain-split">
       {gains.you ? (
         <div className="flex flex-col gap-0.5 min-w-0" data-testid="gain-you">
-          <span className="flex items-center gap-1.5 text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="flex items-center gap-1.5 text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             You gain
             <Delta value={gains.you.points} decimals={1} suffix=" pts" epsilon={0.05} hideFlat testId="gain-you-delta" className="text-caption normal-case" />
           </span>
@@ -25,7 +25,7 @@ export function GainSplit({ gains }: { gains: OfferGainLines }) {
       ) : null}
       {gains.they ? (
         <div className="flex flex-col gap-0.5 min-w-0" data-testid="gain-they">
-          <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             They gain
           </span>
           {gains.they.text ? (

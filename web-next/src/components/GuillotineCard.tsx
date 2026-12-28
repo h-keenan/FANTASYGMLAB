@@ -81,7 +81,7 @@ export function GuillotineCard({ data }: { data: GuillotineResponse | null }) {
   return (
     <AccentCard accent={color} as="section" compact>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
           Guillotine
         </span>
         <ToneBadge label={view.badge.label} color={color} />

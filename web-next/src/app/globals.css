@@ -1,15 +1,13 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------- */
-/* FantasyDesk design tokens: the "Apple dark" look (founder decision      */
-/* 2026-12-27; docs/ui-patterns.md "The look"). Plain black / grouped grey */
-/* pages, solid grey cards, one blue accent, the system font. The app's    */
-/* palette (mobile/src/theme.ts, lib/glass.ts) mirrors these values and    */
-/* mobile/src/lib/webTokenSync.test.ts pins the two together;              */
-/* lib/contrast.test.ts fails any text colour under 4.5:1. Auto is the      */
-/* default (the device decides via prefers-color-scheme), or data-theme    */
-/* forces Night / Day. modules/design_tokens.py is the retired            */
-/* Streamlit palette and no longer the source.                             */
+/* DynastyGM design tokens, ported verbatim from                          */
+/* modules/design_tokens.py (DESIGN_TOKEN_CSS / LIGHT_MODE_TOKENS).       */
+/* This is the single source of truth shared with the Streamlit app and  */
+/* the mobile app (mobile/src/theme.ts). Do not hand-edit hex values here */
+/* without updating modules/design_tokens.py first — re-derive, don't    */
+/* drift. Dark is the default/launch-time theme; light overrides via     */
+/* prefers-color-scheme, matching the Python app's server-resolved mode. */
 /* ---------------------------------------------------------------------- */
 
 :root {
@@ -19,17 +17,15 @@
      compression this applies). */
   --color-bg: #000000;
   --color-shell: #000000;
-  --color-surface-primary: #1c1c1e;
-  --color-surface-secondary: #1c1c1e;
-  --color-surface-raised: #2c2c2e;
+  --color-surface-primary: #1f2226;
+  --color-surface-secondary: #1f2226;
+  --color-surface-raised: #3d4248;
   --color-surface-muted: #000000;
-  --segment-track: #1c1c1e;
-  --segment-selected: #48484a;
-  --color-text-primary: #ffffff;
-  --color-text-secondary: #aeaeb2;
-  --color-text-muted: #98989f;
-  --color-border: #38383a;
-  --color-border-strong: #545458;
+  --color-text-primary: #f7f8fa;
+  --color-text-secondary: #e5e7eb;
+  --color-text-muted: #a8adb7;
+  --color-border: #2a2e35;
+  --color-border-strong: #64748b;
   --border-width-default: 1px;
   --border-width-semantic: 3px;
 
@@ -54,29 +50,28 @@
   --border-accent: var(--color-accent);
 
   /* Brand accent (fixed, not themed) */
-  --color-brand-accent: #4da3ff;
+  --color-brand-accent: #22d3ee;
   --color-brand-bg: #000000;
-  --color-brand-surface: #1c1c1e;
-  --color-brand-mark-ink: #000000;
+  --color-brand-surface: #1f2226;
+  --color-brand-mark-ink: #0b1220;
   /* Ink on an accent-strong fill: dark on the cyan (dark theme), white on the deep teal (light theme). Mirrors mobile colors.onAccent. */
-  --color-on-accent: #ffffff;
+  --color-on-accent: #0b1220;
 
   /* One modal backdrop darkness for every sheet and dialog (web GmOrb, checkout; mobile theme.colors.scrim). */
   --color-scrim: rgba(0, 0, 0, 0.6);
 
   /* Interaction and meaning */
-  --color-accent: #4da3ff;
-  --color-accent-strong: #0071e3;
-  --color-accent-soft: rgba(77, 163, 255, 0.10);
-  --color-success: #30d158;
-  --color-money: #30d158;
-  --color-opportunity: var(--color-success);
-  --color-action: #ffd60a;
-  --color-warning: #ff9f0a;
-  --color-danger: #ff6961;
-  --color-danger-strong: #d70015;
-  --color-diagnostic: var(--color-accent);
-  --color-muted: rgba(235, 235, 245, 0.45);
+  --color-accent: #67e8f9;
+  --color-accent-strong: #22d3ee;
+  --color-accent-soft: rgba(103, 232, 249, 0.14);
+  --color-success: #25cc61;
+  --color-money: #4ade80;
+  --color-opportunity: #14b8a6;
+  --color-action: #facc15;
+  --color-warning: #f59e0b;
+  --color-danger: #ff9090;
+  --color-diagnostic: #8b93ff;
+  --color-muted: rgba(229, 231, 235, 0.52);
   /* information/experimental/premium are the same brand hue as
      accent/diagnostic/action respectively in BOTH themes (verified against
      modules/design_tokens.py — DESIGN_TOKEN_HEX and its light-mode
@@ -86,18 +81,18 @@
      literal twice, so this file has one source of truth per actual color
      rather than two names that must be kept in sync by hand. */
   --color-information: var(--color-accent);
-  --color-premium: var(--color-accent);
+  --color-premium: var(--color-action);
   /* Premium gold set (owner 2026-10-23: anything premium is ALWAYS gold with a glow). Fill + ink are AA (>= 9:1); the glow reuses the prestige-ring recipe. */
-  --color-premium-fill: var(--color-accent-strong);
-  --color-on-premium: #ffffff;
-  --color-premium-glow: transparent;
-  --color-premium-glow-soft: transparent;
+  --color-premium-fill: #e0a526;
+  --color-on-premium: #1a1300;
+  --color-premium-glow: rgba(240, 170, 40, 0.85);
+  --color-premium-glow-soft: rgba(240, 170, 40, 0.45);
   /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #ff6961;
-  --color-injury-soft: rgba(255, 105, 97, 0.10);
-  --color-injury-glow: transparent;
-  --color-injury-q: #ffd60a;
-  --color-injury-q-soft: rgba(255, 214, 10, 0.16);
+  --color-injury: #ff5c63;
+  --color-injury-soft: rgba(255, 92, 99, 0.16);
+  --color-injury-glow: rgba(255, 92, 99, 0.7);
+  --color-injury-q: #ffd24a;
+  --color-injury-q-soft: rgba(255, 210, 74, 0.16);
   --color-experimental: var(--color-diagnostic);
 
   /* Player prestige */
@@ -146,10 +141,10 @@
   --color-position-flex: #d4d4d8;
 
   /* Semantic soft surfaces */
-  --color-success-soft: rgba(48, 209, 88, 0.16);
-  --color-opportunity-soft: var(--color-success-soft);
-  --color-action-soft: rgba(255, 214, 10, 0.16);
-  --color-warning-soft: rgba(255, 159, 10, 0.16);
+  --color-success-soft: rgba(34, 197, 94, 0.15);
+  --color-opportunity-soft: rgba(20, 184, 166, 0.14);
+  --color-action-soft: rgba(250, 204, 21, 0.14);
+  --color-warning-soft: rgba(245, 158, 11, 0.14);
   /* Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes, white ink (>=4.5:1). */
   --color-platform-sleeper: #2b63e0;
   --color-platform-yahoo: #6001d2;
@@ -157,10 +152,10 @@
   --color-platform-fleaflicker: #0b7285;
   --color-platform-mfl: #2b7a3e;
   --color-platform-on: #ffffff;
-  --color-danger-soft: rgba(255, 105, 97, 0.10);
-  --color-information-soft: var(--color-accent-soft);
-  --color-diagnostic-soft: var(--color-accent-soft);
-  --color-muted-soft: rgba(235, 235, 245, 0.08);
+  --color-danger-soft: rgba(239, 68, 68, 0.15);
+  --color-information-soft: rgba(103, 232, 249, 0.12);
+  --color-diagnostic-soft: rgba(139, 147, 255, 0.12);
+  --color-muted-soft: rgba(229, 231, 235, 0.06);
 
   /* Spacing */
   --space-2xs: 2px;
@@ -205,29 +200,28 @@
      to real values. */
   --radius-none: 0;
   --radius-square: var(--radius-none);
-  --radius-sm: 8px;
-  --radius-md: 10px;
-  --radius-lg: 12px;
-  --radius-control: 10px;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-control: 14px;
   --radius-button: 10px;
   --button-height: 48px;
-  --radius-panel: 12px;
-  --radius-sheet: 12px;
+  --radius-panel: 20px;
+  --radius-sheet: 28px;
   /* Brand-continuity audit, 2026-10-17: this was 2px — barely rounds a
      corner, not a real capsule — while mobile's radii.pill is a true 999px
      pill for exactly this token's purpose (position/tier chips). Fixed to
      match; the one pre-existing consumer (.lean-bar-track, a thin progress
      bar) reads correctly as a pill shape too, not a regression. */
   --radius-pill: 999px;
-  --radius-segment: 10px;
-  --radius-segment-inner: 8px;
+  --radius-segment: 999px;
 
   /* Elevation */
   --shadow-none: none;
-  --shadow-control: none;
-  --shadow-card: none;
-  --shadow-overlay: none;
-  --shadow-surface-inset: none;
+  --shadow-control: 0 2px 0 rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 3px 0 rgba(0, 0, 0, 0.34);
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.46);
+  --shadow-surface-inset: inset 0 1px 0 rgba(248, 250, 252, 0.025);
 
   /* Opacity */
   --opacity-primary: 1;
@@ -268,7 +262,7 @@
   --line-height-body: 1.45;
   --line-height-caption: 1.35;
   --line-height-badge: 1;
-  --letter-spacing-badge: 0;
+  --letter-spacing-badge: 0.085em;
   --letter-spacing-eyebrow: 0.08em;
   --letter-spacing-label: 0.05em;
   --letter-spacing-tight: -0.02em;
@@ -309,7 +303,7 @@
   --type-caption-emphasis: var(--font-weight-metadata) var(--font-size-caption) / var(--line-height-caption) var(--font-family-sans);
 
   /* Focus, controls, motion */
-  --focus-ring: 0 0 0 3px rgba(10, 132, 255, 0.9);
+  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.9);
   --control-min-height: 44px;
   --touch-target-min: 44px;
   /* Shared segmented/tab control tokens (PillRow, TabStack). */
@@ -328,45 +322,42 @@
 
 @media (prefers-color-scheme: light) {
   :root:not([data-theme="dark"]) {
-    --color-bg: #f2f2f7;
-    --color-shell: #f2f2f7;
-    --color-surface-primary: #ffffff;
-    --color-surface-secondary: #ffffff;
-    --color-surface-raised: #f2f2f7;
-    --color-surface-muted: #e5e5ea;
-    --segment-track: #e5e5ea;
-    --segment-selected: #ffffff;
-    --color-text-primary: #000000;
-    --color-text-secondary: #48484a;
-    --color-text-muted: #5a5a5e;
-    --color-border: #d1d1d6;
-    --color-border-strong: #8e8e93;
+    --color-bg: #d9e3ea;
+    --color-shell: #cbd8e1;
+    --color-surface-primary: #f8fbfd;
+    --color-surface-secondary: #e9f0f5;
+    --color-surface-raised: #ffffff;
+    --color-surface-muted: #cddae4;
+    --color-text-primary: #101820;
+    --color-text-secondary: #34424d;
+    --color-text-muted: #4a5762;
+    --color-border: #8497a5;
+    --color-border-strong: #475765;
 
-    --color-accent: #005fc2;
-    --color-accent-strong: #005fc2;
+    --color-accent: #005f70;
+    --color-accent-strong: #00505f;
     --color-on-accent: #ffffff;
-    --color-accent-soft: rgba(0, 95, 194, 0.12);
-    --color-success: #1b7f37;
-    --color-money: #1b7f37;
-    --color-opportunity: var(--color-success);
+    --color-accent-soft: rgba(0, 95, 112, 0.2);
+    --color-success: #066626;
+    --color-money: #0b6a2c;
+    --color-opportunity: #00645a;
     --color-action: #7a5200;
-    --color-warning: #8f4a00;
-    --color-danger: #d70015;
-    --color-danger-strong: #d70015;
-    --color-diagnostic: var(--color-accent);
-    --color-muted: rgba(60, 60, 67, 0.55);
+    --color-warning: #8f4200;
+    --color-danger: #ab0a1c;
+    --color-diagnostic: #4535c4;
+    --color-muted: rgba(16, 24, 32, 0.45);
     --color-information: var(--color-accent);
-    --color-premium: var(--color-accent);
-    --color-premium-fill: var(--color-accent-strong);
-    --color-on-premium: #ffffff;
-    --color-premium-glow: transparent;
-    --color-premium-glow-soft: transparent;
+    --color-premium: var(--color-action);
+    --color-premium-fill: #f2a900;
+    --color-on-premium: #140e00;
+    --color-premium-glow: rgba(190, 125, 0, 0.8);
+    --color-premium-glow-soft: rgba(190, 125, 0, 0.42);
     /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-    --color-injury: #d70015;
-    --color-injury-soft: rgba(215, 0, 21, 0.1);
-    --color-injury-glow: transparent;
+    --color-injury: #b3122a;
+    --color-injury-soft: rgba(179, 18, 42, 0.14);
+    --color-injury-glow: rgba(179, 18, 42, 0.55);
     --color-injury-q: #7a5200;
-    --color-injury-q-soft: rgba(160, 110, 0, 0.16);
+    --color-injury-q-soft: rgba(160, 110, 0, 0.2);
     --color-experimental: var(--color-diagnostic);
 
     --color-prestige-elite: #7d5b07;
@@ -384,12 +375,12 @@
     --color-tier-contributor: #475569;
     --color-tier-committee-role: #4d5967;
     --color-tier-depth-developmental: #52525b;
-    --color-grade-a: #12742f;
+    --color-grade-a: #15803d;
     --color-grade-b: #2d7a52;
     --color-grade-c: #4b6179;
     --color-grade-d: #566274;
     --color-grade-f: #5f6877;
-    --color-delta-up: #12742f;
+    --color-delta-up: #15803d;
     --color-delta-down: #8f4200;
     --color-delta-flat: #475569;
     --color-cat-lineup: #1d5fa8;
@@ -400,7 +391,7 @@
     --color-cat-next-week: #4338ca;
 
     --color-position-qb: #687a1f;
-    --color-position-rb: #12742f;
+    --color-position-rb: #15803d;
     --color-position-wr: #0369a1;
     --color-position-te: #c2410c;
     --color-position-k: #6d28d9;
@@ -410,10 +401,10 @@
     --color-position-db: #4338ca;
     --color-position-flex: #3f3f46;
 
-    --color-success-soft: rgba(27, 127, 55, 0.12);
-    --color-opportunity-soft: var(--color-success-soft);
-    --color-action-soft: rgba(160, 110, 0, 0.16);
-    --color-warning-soft: rgba(143, 74, 0, 0.12);
+    --color-success-soft: rgba(10, 150, 60, 0.22);
+    --color-opportunity-soft: rgba(0, 160, 145, 0.22);
+    --color-action-soft: rgba(240, 170, 0, 0.28);
+    --color-warning-soft: rgba(235, 110, 0, 0.22);
   /* Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes, white ink (>=4.5:1). */
   --color-platform-sleeper: #2b63e0;
   --color-platform-yahoo: #6001d2;
@@ -421,20 +412,20 @@
   --color-platform-fleaflicker: #0b7285;
   --color-platform-mfl: #2b7a3e;
   --color-platform-on: #ffffff;
-    --color-danger-soft: rgba(215, 0, 21, 0.1);
-    --color-information-soft: var(--color-accent-soft);
-    --color-diagnostic-soft: var(--color-accent-soft);
-    --color-muted-soft: rgba(60, 60, 67, 0.08);
+    --color-danger-soft: rgba(225, 30, 50, 0.2);
+    --color-information-soft: rgba(0, 150, 175, 0.22);
+    --color-diagnostic-soft: rgba(90, 70, 240, 0.2);
+    --color-muted-soft: rgba(16, 24, 32, 0.1);
 
-    --focus-ring: 0 0 0 3px rgba(0, 95, 194, 0.9);
-    --shadow-surface-inset: none;
+    --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.9);
+    --shadow-surface-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
     /* Real elevation in light mode: dark's hard 3px offset reads as a
        smudge on a pale page, so light uses a tight contact shadow plus a
        soft ambient one, tinted to the page hue. */
-    --shadow-control: none;
-    --shadow-card: none;
-    --shadow-overlay: none;
+    --shadow-control: 0 1px 2px rgba(15, 40, 60, 0.28), 0 2px 6px rgba(15, 40, 60, 0.12);
+    --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.24), 0 6px 18px rgba(15, 40, 60, 0.16);
+    --shadow-overlay: 0 12px 36px rgba(15, 40, 60, 0.34);
     /* Tone chips: stronger fill plus a hairline ring so they separate from
        the card the way dark's saturated tints do. */
     --pill-active-bg: var(--color-accent);
@@ -449,45 +440,42 @@
 }
 /* Manual Day override (Account > Theme); same rules as the media query above. */
 :root[data-theme="light"] {
-  --color-bg: #f2f2f7;
-  --color-shell: #f2f2f7;
-  --color-surface-primary: #ffffff;
-  --color-surface-secondary: #ffffff;
-  --color-surface-raised: #f2f2f7;
-  --color-surface-muted: #e5e5ea;
-  --segment-track: #e5e5ea;
-  --segment-selected: #ffffff;
-  --color-text-primary: #000000;
-  --color-text-secondary: #48484a;
-  --color-text-muted: #5a5a5e;
-  --color-border: #d1d1d6;
-  --color-border-strong: #8e8e93;
+  --color-bg: #d9e3ea;
+  --color-shell: #cbd8e1;
+  --color-surface-primary: #f8fbfd;
+  --color-surface-secondary: #e9f0f5;
+  --color-surface-raised: #ffffff;
+  --color-surface-muted: #cddae4;
+  --color-text-primary: #101820;
+  --color-text-secondary: #34424d;
+  --color-text-muted: #4a5762;
+  --color-border: #8497a5;
+  --color-border-strong: #475765;
 
-  --color-accent: #005fc2;
-  --color-accent-strong: #005fc2;
+  --color-accent: #005f70;
+  --color-accent-strong: #00505f;
   --color-on-accent: #ffffff;
-  --color-accent-soft: rgba(0, 95, 194, 0.12);
-  --color-success: #1b7f37;
-  --color-money: #1b7f37;
-  --color-opportunity: var(--color-success);
+  --color-accent-soft: rgba(0, 95, 112, 0.2);
+  --color-success: #066626;
+  --color-money: #0b6a2c;
+  --color-opportunity: #00645a;
   --color-action: #7a5200;
-  --color-warning: #8f4a00;
-  --color-danger: #d70015;
-  --color-danger-strong: #d70015;
-  --color-diagnostic: var(--color-accent);
-  --color-muted: rgba(60, 60, 67, 0.55);
+  --color-warning: #8f4200;
+  --color-danger: #ab0a1c;
+  --color-diagnostic: #4535c4;
+  --color-muted: rgba(16, 24, 32, 0.45);
   --color-information: var(--color-accent);
-  --color-premium: var(--color-accent);
-  --color-premium-fill: var(--color-accent-strong);
-  --color-on-premium: #ffffff;
-  --color-premium-glow: transparent;
-  --color-premium-glow-soft: transparent;
+  --color-premium: var(--color-action);
+  --color-premium-fill: #f2a900;
+  --color-on-premium: #140e00;
+  --color-premium-glow: rgba(190, 125, 0, 0.8);
+  --color-premium-glow-soft: rgba(190, 125, 0, 0.42);
   /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
-  --color-injury: #d70015;
-  --color-injury-soft: rgba(215, 0, 21, 0.1);
-  --color-injury-glow: transparent;
+  --color-injury: #b3122a;
+  --color-injury-soft: rgba(179, 18, 42, 0.14);
+  --color-injury-glow: rgba(179, 18, 42, 0.55);
   --color-injury-q: #7a5200;
-  --color-injury-q-soft: rgba(160, 110, 0, 0.16);
+  --color-injury-q-soft: rgba(160, 110, 0, 0.2);
   --color-experimental: var(--color-diagnostic);
 
   --color-prestige-elite: #7d5b07;
@@ -505,12 +493,12 @@
   --color-tier-contributor: #475569;
   --color-tier-committee-role: #4d5967;
   --color-tier-depth-developmental: #52525b;
-  --color-grade-a: #12742f;
+  --color-grade-a: #15803d;
   --color-grade-b: #2d7a52;
   --color-grade-c: #4b6179;
   --color-grade-d: #566274;
   --color-grade-f: #5f6877;
-  --color-delta-up: #12742f;
+  --color-delta-up: #15803d;
   --color-delta-down: #8f4200;
   --color-delta-flat: #475569;
   --color-cat-lineup: #1d5fa8;
@@ -521,7 +509,7 @@
   --color-cat-next-week: #4338ca;
 
   --color-position-qb: #687a1f;
-  --color-position-rb: #12742f;
+  --color-position-rb: #15803d;
   --color-position-wr: #0369a1;
   --color-position-te: #c2410c;
   --color-position-k: #6d28d9;
@@ -531,10 +519,10 @@
   --color-position-db: #4338ca;
   --color-position-flex: #3f3f46;
 
-  --color-success-soft: rgba(27, 127, 55, 0.12);
-  --color-opportunity-soft: var(--color-success-soft);
-  --color-action-soft: rgba(160, 110, 0, 0.16);
-  --color-warning-soft: rgba(143, 74, 0, 0.12);
+  --color-success-soft: rgba(10, 150, 60, 0.22);
+  --color-opportunity-soft: rgba(0, 160, 145, 0.22);
+  --color-action-soft: rgba(240, 170, 0, 0.28);
+  --color-warning-soft: rgba(235, 110, 0, 0.22);
   /* Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes, white ink (>=4.5:1). */
   --color-platform-sleeper: #2b63e0;
   --color-platform-yahoo: #6001d2;
@@ -542,20 +530,20 @@
   --color-platform-fleaflicker: #0b7285;
   --color-platform-mfl: #2b7a3e;
   --color-platform-on: #ffffff;
-  --color-danger-soft: rgba(215, 0, 21, 0.1);
-  --color-information-soft: var(--color-accent-soft);
-  --color-diagnostic-soft: var(--color-accent-soft);
-  --color-muted-soft: rgba(60, 60, 67, 0.08);
+  --color-danger-soft: rgba(225, 30, 50, 0.2);
+  --color-information-soft: rgba(0, 150, 175, 0.22);
+  --color-diagnostic-soft: rgba(90, 70, 240, 0.2);
+  --color-muted-soft: rgba(16, 24, 32, 0.1);
 
-  --focus-ring: 0 0 0 3px rgba(0, 95, 194, 0.9);
-  --shadow-surface-inset: none;
+  --focus-ring: 0 0 0 3px rgba(0, 95, 112, 0.9);
+  --shadow-surface-inset: inset 0 1px 0 rgba(255, 255, 255, 0.9);
 
   /* Real elevation in light mode: dark's hard 3px offset reads as a
      smudge on a pale page, so light uses a tight contact shadow plus a
      soft ambient one, tinted to the page hue. */
-  --shadow-control: none;
-  --shadow-card: none;
-  --shadow-overlay: none;
+  --shadow-control: 0 1px 2px rgba(15, 40, 60, 0.28), 0 2px 6px rgba(15, 40, 60, 0.12);
+  --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.24), 0 6px 18px rgba(15, 40, 60, 0.16);
+  --shadow-overlay: 0 12px 36px rgba(15, 40, 60, 0.34);
   /* Tone chips: stronger fill plus a hairline ring so they separate from
      the card the way dark's saturated tints do. */
   --pill-active-bg: var(--color-accent);
@@ -656,42 +644,115 @@ body {
    forced-dark landing page: near-white translucent cards under white text
    (the washed-out "Get started" card, 2026-10-24). */
 :root {
-  /* THE look switches. The "Apple dark" decision (2026-12-27) is solid grey surfaces on a plain page. Frosted glass and an
-     animated background may come back, and each is controlled in exactly ONE place: --frost here (the only backdrop-filter
-     value any rule may use; "none" is solid) and components/AppBackground.tsx (the only ambient background; it renders
-     nothing while lib/look.ts says "plain"). scripts/check_look.mjs fails any other glass, glow, gradient or caps label. */
-  --frost: none;
-  --glass-bg: var(--color-surface-primary);
-  --glass-border: var(--color-border);
-  --glass-divider: var(--color-border);
-  --glass-shadow: none;
-  --glass-input-bg: var(--color-surface-raised);
-  --glass-input-border: var(--color-border-strong);
-  /* A row or tile nested inside a card: the next step up the grey ramp, no rim. */
-  --glass-nested-bg: var(--color-surface-raised);
-  --glass-nested-border: transparent;
-  --glass-nested-shadow: none;
-  --glass-specular: rgba(0, 0, 0, 0);
-  --glass-shade: rgba(0, 0, 0, 0);
-  --glass-sheen: rgba(0, 0, 0, 0);
-  --btn-primary-ink: var(--color-on-accent);
-  --glass-glow-border: var(--color-border);
-  --glass-glow-shadow: none;
+  /* 2026-12-03 liquid-glass tune (owner-approved mockups): a lighter fill so the aurora shows through (was 0.55/0.78),
+     a top-edge catch-light as the first background layer (one property, no pseudo-element, so it never covers content),
+     an inner glow and a drop shadow. Alpha is the AA floor measured against the brightest aurora pixel (see
+     docs/ui-patterns.md "Liquid glass tune"). */
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(54, 60, 70, 0.56), rgba(18, 21, 26, 0.68));
+  --glass-border: rgba(255, 255, 255, 0.16);
+  /* Thin rules (header underlines, row separators): equals the dark rim; light needs ink because its rim is a white highlight. */
+  --glass-divider: rgba(255, 255, 255, 0.16);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 40px rgba(255, 255, 255, 0.04),
+    0 20px 40px rgba(0, 0, 0, 0.35);
+  --glass-input-bg: rgba(255, 255, 255, 0.07);
+  --glass-input-border: rgba(255, 255, 255, 0.16);
+  /* Nested rows/chips sit INSIDE a glass card: a lighter tint, a catch-light, and no blur of their own. */
+  --glass-nested-bg: rgba(255, 255, 255, 0.07);
+  --glass-nested-border: rgba(255, 255, 255, 0.12);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  /* The ONE accent glow: only the primary module of a page (.glass-surface--primary). */
+  /* Liquid Glass phase 1 (static): one value set, mirrored in mobile/src/lib/glass.ts (asserted by mobile webTokenSync.test.ts). */
+  --glass-specular: rgba(255, 255, 255, 0.28);
+  --glass-shade: rgba(0, 0, 0, 0.35);
+  --glass-sheen: rgba(255, 255, 255, 0.14);
+  --btn-primary-ink: #0b1220;
+  --glass-glow-border: rgba(103, 232, 249, 0.45);
+  --glass-glow-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 44px rgba(34, 211, 238, 0.09),
+    0 0 34px rgba(34, 211, 238, 0.24),
+    0 20px 40px rgba(0, 0, 0, 0.35);
 }
-/* The surface: a solid grey card (Surface / GlassCard on the app). One rim, no shadow, no blur. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --glass-bg:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
+      linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
+    --glass-border: rgba(255, 255, 255, 0.45);
+    --glass-divider: rgba(10, 30, 45, 0.3);
+    --glass-shadow:
+      inset 0 1px 0 #fff,
+      0 0 0 1px rgba(10, 30, 45, 0.1),
+      0 2px 4px rgba(15, 40, 60, 0.08),
+      0 14px 30px rgba(40, 70, 120, 0.16);
+    --glass-input-bg: rgba(255, 255, 255, 0.95);
+    --glass-input-border: rgba(10, 30, 45, 0.38);
+    --glass-nested-bg: rgba(10, 30, 45, 0.05);
+    --glass-nested-border: rgba(10, 30, 45, 0.16);
+    --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --glass-specular: rgba(255, 255, 255, 0.9);
+    --glass-shade: rgba(10, 30, 45, 0.12);
+    --glass-sheen: rgba(255, 255, 255, 0.6);
+    --glass-glow-border: rgba(0, 118, 140, 0.55);
+    --glass-glow-shadow:
+      inset 0 1px 0 #fff,
+      inset 0 0 44px rgba(0, 170, 205, 0.1),
+      0 0 0 1px rgba(0, 118, 140, 0.3),
+      0 0 30px rgba(0, 170, 205, 0.22),
+      0 14px 30px rgba(40, 70, 120, 0.16);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:root[data-theme="light"] {
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.78), rgba(236, 246, 252, 0.74));
+  --glass-border: rgba(255, 255, 255, 0.45);
+  --glass-divider: rgba(10, 30, 45, 0.3);
+  --glass-shadow:
+    inset 0 1px 0 #fff,
+    0 0 0 1px rgba(10, 30, 45, 0.1),
+    0 2px 4px rgba(15, 40, 60, 0.08),
+    0 14px 30px rgba(40, 70, 120, 0.16);
+  --glass-input-bg: rgba(255, 255, 255, 0.95);
+  --glass-input-border: rgba(10, 30, 45, 0.38);
+  --glass-nested-bg: rgba(10, 30, 45, 0.05);
+  --glass-nested-border: rgba(10, 30, 45, 0.16);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --glass-specular: rgba(255, 255, 255, 0.9);
+  --glass-shade: rgba(10, 30, 45, 0.12);
+  --glass-sheen: rgba(255, 255, 255, 0.6);
+  --glass-glow-border: rgba(0, 118, 140, 0.55);
+  --glass-glow-shadow:
+    inset 0 1px 0 #fff,
+    inset 0 0 44px rgba(0, 170, 205, 0.1),
+    0 0 0 1px rgba(0, 118, 140, 0.3),
+    0 0 30px rgba(0, 170, 205, 0.22),
+    0 14px 30px rgba(40, 70, 120, 0.16);
+}
+/* Write backdrop-filter WITHOUT a hand-written -webkit- twin: with both, the
+   production CSS optimizer kept only the -webkit- one, so Chrome/Firefox/
+   Android got no blur and every glass menu, sheet and card was see-through
+   with the page text ghosting through (2026-11-02 audit). The build adds the
+   prefix itself where Safari needs it. */
 .glass-surface {
   background: var(--glass-bg);
-  backdrop-filter:var(--frost);
+  backdrop-filter: blur(28px) saturate(180%);
   border: 1px solid var(--glass-border);
   border-radius: var(--radius-panel);
-  box-shadow: var(--glass-shadow);
+  /* Phase 1: a 1px bottom inner shade for thickness; the top specular is the first inset in --glass-shadow. */
+  box-shadow: var(--glass-shadow), inset 0 -1px 0 var(--glass-shade);
 }
-/* The page's one primary module is no longer distinguished by a glow; kept so existing call sites stay valid. */
+/* The one accent glow on a page: the primary module only (Today's matchup hero). Never on tiles, rows or lists. */
 .glass-surface--primary {
   border-color: var(--glass-glow-border);
-  box-shadow: none;
+  box-shadow: var(--glass-glow-shadow), inset 0 -1px 0 var(--glass-shade);
 }
-/* A row/chip nested inside a surface: the next grey step. */
+/* A row/chip nested inside glass: lighter tint + catch-light, NO backdrop-filter of its own (one blur per stack). */
 .glass-nested {
   background: var(--glass-nested-bg);
   border: 1px solid var(--glass-nested-border);
@@ -736,6 +797,198 @@ body {
   font-size: var(--font-size-body);
   line-height: var(--line-height-body);
   font-weight: var(--font-weight-body);
+  /* coridian_, 2026-10-18: "the grey background on the modules needs to be
+     like a frosted glass so a little opacity so you can see the animated
+     background whilst also being able to read." Overridden here (not in
+     :root above) specifically so :root's own values stay byte-identical to
+     modules/design_tokens.py's ported hex values, per this file's own
+     top-of-file comment — this is a web-next-only presentational choice
+     shadowing them for actual rendering, not a change to the shared
+     source of truth Streamlit/mobile also read from. Every card already
+     reads these same var(--color-surface-*) names via inline style, so
+     this alone reaches every one of them with no per-component changes.
+     coridian_, same day, later (screenshot): "These modules still aren't
+     frosted so I can see the background" — 0.82 alpha with no blur reads
+     as basically solid, not glass. Lowered further here, paired with the
+     real backdrop-filter blur below (see the [style*=...] rule after this
+     block) — true blur finally has a hook to reach every card without the
+     shared card class this file's own earlier comment said didn't exist. */
+  /* 2026-12-03 glass tune: same lighter, cooler fill as --glass-bg (was 31/34/38 at 0.6 and 61/66/72 at 0.65). */
+  --color-surface-primary: rgba(40, 45, 53, 0.56);
+  --color-surface-secondary: rgba(40, 45, 53, 0.56);
+  --color-surface-raised: rgba(66, 73, 83, 0.6);
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) body {
+    --color-surface-primary: rgba(250, 252, 254, 0.94);
+    --color-surface-secondary: rgba(233, 240, 245, 0.94);
+    --color-surface-raised: rgba(255, 255, 255, 0.97);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:where(:root[data-theme="light"]) body {
+  --color-surface-primary: rgba(250, 252, 254, 0.94);
+  --color-surface-secondary: rgba(233, 240, 245, 0.94);
+  --color-surface-raised: rgba(255, 255, 255, 0.97);
+}
+
+/* The actual frosted-glass blur, site-wide, with no per-component changes:
+   every card in this app sets its background inline as literally
+   `var(--color-surface-primary|secondary|raised)` — that's real,
+   matchable text in the rendered `style` HTML attribute, so an attribute-
+   contains selector reaches every one of them without a shared card
+   class existing. A modest 10px blur (not the heavier 22px glass/sheet
+   treatment GM orb's menu and PQV's modal use for their own bigger
+   surfaces) keeps this cheap across dozens of simultaneously-visible
+   cards on a single page — backdrop-filter is real GPU cost, and this
+   app's own performance work earlier today is reason enough not to be
+   careless with it here. */
+[style*="var(--color-surface-primary)"],
+[style*="var(--color-surface-secondary)"],
+[style*="var(--color-surface-raised)"] {
+  backdrop-filter: blur(10px) saturate(180%);
+}
+
+/* coridian_, 2026-10-18: "Add that moving background from signup to be
+   throughout the app let's test something. We need one for dark and one
+   for light mode." The same animated field-line + light-sweep texture
+   OnboardingCarousel/the landing page use (see .onboarding-field/
+   .onboarding-sweep below), fixed to the viewport behind every page's own
+   content instead of scoped to one shell. Unlike the landing page's
+   deliberate FORCED dark (.fd-landing-dark), this respects the visitor's
+   real prefers-color-scheme — every other page already does, and this is
+   meant to live alongside existing pages, not replace their theme. Line
+   color flips from white (dark mode, matching the original) to the dark
+   ink color (light mode) rather than reusing one color at a flipped
+   opacity, since the same alpha of white-on-dark vs. dark-on-white reads
+   very differently in practice. z-index: -1 relies on nothing else in this
+   app using a negative z-index (checked: nothing does) to stay behind
+   every real page element without needing to touch 20+ page files. */
+.app-background-field,
+.app-background-sweep {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+}
+/* 2026-12-03 glass tune: the approved mockups add a soft cyan/indigo aurora (top, mid, lower) under the field lines. Pure radial
+   gradients (already soft, so no filter: blur raster cost), moved with transform only so they stay on the compositor. */
+.app-background-aurora {
+  position: fixed;
+  z-index: -1;
+  pointer-events: none;
+  left: -10%;
+  right: -10%;
+  will-change: transform;
+}
+.app-background-aurora--top {
+  top: -20%;
+  height: 80%;
+  background:
+    radial-gradient(48% 55% at 28% 30%, rgba(34, 211, 238, 0.36), transparent 70%),
+    radial-gradient(46% 52% at 74% 22%, rgba(139, 147, 255, 0.38), transparent 70%);
+  animation: onboarding-aurora-drift 18s ease-in-out infinite;
+}
+.app-background-aurora--mid {
+  top: 30%;
+  left: -20%;
+  right: -20%;
+  height: 40%;
+  background:
+    radial-gradient(40% 60% at 25% 50%, rgba(139, 147, 255, 0.2), transparent 70%),
+    radial-gradient(40% 60% at 80% 50%, rgba(34, 211, 238, 0.18), transparent 70%);
+  animation: onboarding-aurora-drift 26s ease-in-out infinite;
+}
+.app-background-aurora--low {
+  bottom: -15%;
+  height: 55%;
+  background:
+    radial-gradient(50% 55% at 70% 60%, rgba(34, 211, 238, 0.28), transparent 70%),
+    radial-gradient(40% 50% at 20% 70%, rgba(139, 147, 255, 0.3), transparent 70%);
+  animation: onboarding-aurora-drift 22s ease-in-out infinite reverse;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-background-aurora { animation: none; }
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 170, 205, 0.3), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 240, 0.3), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--mid { background: radial-gradient(40% 60% at 25% 50%, rgba(110, 100, 240, 0.16), transparent 70%), radial-gradient(40% 60% at 80% 50%, rgba(0, 170, 205, 0.16), transparent 70%); }
+  :where(:root:not([data-theme="dark"])) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 170, 205, 0.24), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 240, 0.24), transparent 70%); }
+}
+:where(:root[data-theme="light"]) .app-background-aurora--top { background: radial-gradient(48% 55% at 28% 30%, rgba(0, 170, 205, 0.3), transparent 70%), radial-gradient(46% 52% at 74% 22%, rgba(110, 100, 240, 0.3), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--mid { background: radial-gradient(40% 60% at 25% 50%, rgba(110, 100, 240, 0.16), transparent 70%), radial-gradient(40% 60% at 80% 50%, rgba(0, 170, 205, 0.16), transparent 70%); }
+:where(:root[data-theme="light"]) .app-background-aurora--low { background: radial-gradient(50% 55% at 70% 60%, rgba(0, 170, 205, 0.24), transparent 70%), radial-gradient(40% 50% at 20% 70%, rgba(110, 100, 240, 0.24), transparent 70%); }
+.app-background-field {
+  inset: 0 0 0 -480px;
+  opacity: 0.55;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+  animation: field-drift-x 14s linear infinite;
+  will-change: transform;
+}
+.app-background-sweep {
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06) 45%, rgba(255, 255, 255, 0.14) 50%, rgba(255, 255, 255, 0.06) 55%, transparent);
+  animation: onboarding-sweep 9s ease-in-out infinite;
+}
+/* Perf audit 2026-11: the viewport-sized field animates background-position (a repaint every frame) and the beam moves
+   a 140%-tall layer; measured ~0.5 s of main-thread time per 5 s idle at 4x CPU throttle on a 390px phone. People who
+   ask for reduced motion (and low-power modes that set it) get the static texture, with no animation cost at all. */
+@media (prefers-reduced-motion: reduce) {
+  .app-background-field,
+  .app-background-sweep {
+    animation: none;
+  }
+}
+/* OLED black (Account > OLED black): the base is already pure black, so the setting only dims the ambient glow, field lines
+   and sweep to --oled-glow of their strength (pinned to OLED_GLOW_SCALE in lib/oledBlackCopy.ts). Dark only: Day ignores it. */
+:root[data-oled="on"][data-theme="dark"] {
+  --oled-glow: 0.3;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-oled="on"]:not([data-theme="light"]) {
+    --oled-glow: 0.3;
+  }
+}
+:root[data-oled="on"][data-theme="dark"] .app-background-aurora,
+:root[data-oled="on"][data-theme="dark"] .app-background-sweep {
+  opacity: var(--oled-glow);
+}
+:root[data-oled="on"][data-theme="dark"] .app-background-field {
+  opacity: calc(0.55 * var(--oled-glow));
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-aurora,
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-sweep {
+    opacity: var(--oled-glow);
+  }
+  :root[data-oled="on"]:not([data-theme="light"]) .app-background-field {
+    opacity: calc(0.55 * var(--oled-glow));
+  }
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .app-background-field {
+    opacity: 0.7;
+    background:
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+  }
+  :where(:root:not([data-theme="dark"])) .app-background-sweep {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:where(:root[data-theme="light"]) .app-background-field {
+  opacity: 0.7;
+  background:
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+}
+:where(:root[data-theme="light"]) .app-background-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
 }
 
 /* Real FD brand mark (Zach, 2026-10-18 — finally unblocking the "FD
@@ -759,17 +1012,95 @@ body {
   filter: none;
 }
 
-/* GM orb's "Where to go" sheet: the shared solid sheet surface (ui.css .ui-sheet); this only keeps the class as a hook. */
+/* GM orb's "Where to go" bottom sheet — coridian_, 2026-10-18: "that
+   background animation should be on the GM orb menu, and you should be
+   able to swipe down from the GM orb to exit out of it or tap off of it
+   to exit out of it" (tap-off already worked via the backdrop button).
+   A glass tint + backdrop-blur instead of an opaque surface color so the
+   same field/sweep texture (contained here, not the viewport-fixed global
+   layer which sits behind this sheet's own background) is actually
+   visible — same complaint as "the modules have 0% opacity, so you can't
+   see it through the module," scoped to this one self-contained sheet
+   rather than every surface in the app. */
 .gm-orb-sheet {
   position: relative;
   overflow: hidden;
-  background: var(--sheet-backing);
-  border-top: 1px solid var(--color-border);
-  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: rgba(31, 34, 38, 0.72);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  /* Liquid-glass pass, 2026-10-19: rounded top corners only — this is a
+     bottom sheet flush with the screen edge, not a floating card, so the
+     generic .glass-surface class (which rounds every corner) doesn't fit
+     here; same radius scale, applied manually. */
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
-.ui-sheet.gm-orb-sheet >:not(script) {
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .gm-orb-sheet {
+    background: rgba(255, 255, 255, 0.72);
+    border-top: 1px solid rgba(16, 24, 32, 0.1);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:where(:root[data-theme="light"]) .gm-orb-sheet {
+  background: rgba(255, 255, 255, 0.72);
+  border-top: 1px solid rgba(16, 24, 32, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+.ui-sheet.gm-orb-sheet {
+  /* Sheet glass variant: the shared --sheet-glass-bg / --sheet-glass-blur (ui.css), so it matches PQV and confirm sheets; the drifting texture sits on top. */
+  background: var(--sheet-glass-bg);
+  backdrop-filter: var(--sheet-glass-blur);
+  -webkit-backdrop-filter: var(--sheet-glass-blur);
+}
+.ui-sheet.gm-orb-sheet >:not(.gm-orb-sheet-field):not(.gm-orb-sheet-sweep) {
   position: relative;
   z-index: 1;
+}
+.gm-orb-sheet-field,
+.gm-orb-sheet-sweep {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+.gm-orb-sheet-field {
+  inset: 0 0 0 -480px;
+  opacity: 0.4;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+  animation: field-drift-x 14s linear infinite;
+  will-change: transform;
+}
+.gm-orb-sheet-sweep {
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 55%, transparent);
+  animation: onboarding-sweep 9s ease-in-out infinite;
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .gm-orb-sheet-field {
+    opacity: 0.7;
+    background:
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+  }
+  :where(:root:not([data-theme="dark"])) .gm-orb-sheet-sweep {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:where(:root[data-theme="light"]) .gm-orb-sheet-field {
+  opacity: 0.7;
+  background:
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+}
+:where(:root[data-theme="light"]) .gm-orb-sheet-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
 }
 * {
   box-sizing: border-box;
@@ -967,7 +1298,7 @@ a {
 /* Team colour (decoration only): a gradient edge + corner glow on the player hero and a crest ring on the team pill. Never status. */
 .team-hero {
   position: relative;
-  box-shadow: -10px -8px 44px -14px color-mix(in srgb, var(--tm) 60%, transparent), 0 20px 40px rgba(0, 0, 0, 0.28) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), -10px -8px 44px -14px color-mix(in srgb, var(--tm) 60%, transparent), 0 20px 40px rgba(0, 0, 0, 0.28) !important;
 }
 .team-hero-edge {
   position: absolute;
@@ -1051,14 +1382,15 @@ a {
 .pp-tile {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  text-align: left;
+  align-items: center;
+  text-align: center;
   gap: 2px;
   min-width: 0;
-  padding: var(--space-md) 0 0;
+  padding: var(--space-sm) var(--space-xs);
+  border-radius: var(--radius-panel);
 }
 .pp-tile-label { order: 2; color: var(--color-text-secondary); }
-.pp-tile-value { order: 1; align-self: stretch; text-align: left; }
+.pp-tile-value { order: 1; align-self: stretch; text-align: center; }
 .pp-tile-sub { order: 3; }
 /* Big tile values never break inside a word: they wrap only at spaces, and components/ui/FitText.tsx steps the font down
    the type ramp (display, headline, title) until the longest word fits the tile width. */
@@ -1084,8 +1416,8 @@ a {
   align-items: center;
   gap: var(--space-sm);
   min-height: var(--touch-target-min);
-  padding: var(--space-xs) 0;
-  border-bottom: 1px solid var(--color-border);
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--radius-panel);
   color: var(--color-text-primary);
   font-size: var(--text-body-sm);
   font-weight: 700;
@@ -1286,28 +1618,45 @@ a {
   justify-content: center;
   flex-shrink: 0;
   box-sizing: border-box;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--pb) 45%, transparent);
+  background: color-mix(in srgb, var(--pb) 14%, transparent);
   color: color-mix(in srgb, var(--pb) 70%, var(--color-text-primary));
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 /* Row accent bar (colour with meaning): a 3px bar in the row's POSITION colour, on every shared player row (waivers, trades, rankings). */
 .pos-accent {
   position: relative;
+  padding-left: 8px;
 }
-/* No coloured left rail (Apple dark): the position badge already says the position. */
-.pos-accent::before { content: none; }
+.pos-accent::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--row-pos, transparent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--row-pos, transparent) 55%, transparent);
+  pointer-events: none;
+}
 
 .position-badge-sm {
   font-size: var(--text-caption);
-  min-width: 2rem;
-  justify-content: flex-start;
+  height: 20px;
+  min-width: 32px;
+  padding: 0 8px;
 }
 .position-badge-md {
   font-size: var(--text-label);
-  min-width: 2.4rem;
-  justify-content: flex-start;
+  height: 24px;
+  min-width: 38px;
+  padding: 0 10px;
 }
 
 /* Position-colored plain text (e.g. "Biggest Need: Running Back") — ports
@@ -1383,17 +1732,19 @@ a {
      doesn't assume. */
   /* The ONE sheet glass (ui.css --sheet-glass-bg, 99%+ opaque): page text behind a pop-up must never read through its header or cards. */
   background: var(--sheet-glass-bg);
-  backdrop-filter: var(--frost);
-  -webkit-backdrop-filter: var(--frost);
-  border: 1px solid var(--color-border);
+  backdrop-filter: var(--sheet-glass-blur);
+  -webkit-backdrop-filter: var(--sheet-glass-blur);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-panel);
   box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
     var(--shadow-overlay);
 }
 @media (prefers-color-scheme: light) {
   :where(:root:not([data-theme="dark"])) .pqv-modal {
     border-color: rgba(10, 30, 45, 0.1);
     box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.6),
       var(--shadow-overlay);
   }
 }
@@ -1401,6 +1752,7 @@ a {
 :where(:root[data-theme="light"]) .pqv-modal {
   border-color: rgba(10, 30, 45, 0.1);
   box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
     var(--shadow-overlay);
 }
 /* coridian_, 2026-10-18: "Also need that moving background behind the
@@ -1409,6 +1761,50 @@ a {
    never scrolls away; .pqv-modal itself no longer scrolls (overflow:hidden
    above) specifically so these absolutely-positioned layers stay fixed to
    the modal's own box instead of being part of its scrollable content. */
+.pqv-field,
+.pqv-sweep {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+}
+.pqv-field {
+  inset: 0 0 0 -480px;
+  opacity: 0.4;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+  animation: field-drift-x 14s linear infinite;
+  will-change: transform;
+}
+.pqv-sweep {
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05) 45%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 55%, transparent);
+  animation: onboarding-sweep 9s ease-in-out infinite;
+}
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) .pqv-field {
+    opacity: 0.7;
+    background:
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+      repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+  }
+  :where(:root:not([data-theme="dark"])) .pqv-sweep {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
+  }
+}
+/* Manual Day override (Account > Theme); same rules as the media query above. */
+:where(:root[data-theme="light"]) .pqv-field {
+  opacity: 0.7;
+  background:
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.1) 0px, rgba(16, 40, 70, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(16, 40, 70, 0.04) 0px, rgba(16, 40, 70, 0.04) 1.5px, transparent 1.5px, transparent 24px);
+}
+:where(:root[data-theme="light"]) .pqv-sweep {
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.45) 50%, rgba(255, 255, 255, 0.18) 55%, transparent);
+}
 .pqv-scroll {
   position: relative;
   z-index: 1;
@@ -1486,6 +1882,7 @@ a {
 .pqv-source-label {
   font-size: var(--text-caption);
   font-weight: 700;
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -1507,7 +1904,7 @@ a {
   display: inline-flex;
   border-radius: 50%;
   /* Blur only: a 0-blur spread ring here drew a hard edge around the glow. */
-  box-shadow: none;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--color-accent) 28%, transparent);
 }
 /* Archetype (tier) pill: rounded, with an icon, bordered in the tier's own
    prestige color — same color the avatar ring already uses. */
@@ -1559,6 +1956,9 @@ a {
   display: inline-flex;
   align-items: center;
   gap: var(--space-xs);
+  padding: 2px var(--space-md);
+  border-radius: var(--radius-pill);
+  border: var(--border-width-default) solid var(--color-border);
   color: var(--color-text-secondary);
   font-size: var(--text-body-sm);
   white-space: nowrap;
@@ -1650,7 +2050,7 @@ a {
   color: var(--color-text-secondary);
 }
 .pqv-stat-tile--positive .pqv-stat-tile-divider {
-  background: color-mix(in srgb, var(--color-success) 10%, transparent);
+  background: color-mix(in srgb, var(--color-success) 35%, transparent);
 }
 .pqv-stat-tile--warning .pqv-stat-tile-divider {
   background: color-mix(in srgb, var(--color-warning) 35%, transparent);
@@ -1680,7 +2080,7 @@ a {
   margin-top: var(--space-xs);
 }
 .pqv-owner-tag { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; gap: 0.25rem; }
-.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0;color: var(--color-text-muted); }
+.pqv-owner-label { flex: none; font-size: var(--text-caption); font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-text-muted); }
 .pqv-tier-mismatch-note {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
@@ -1819,6 +2219,7 @@ a {
 .pqv-awards h3,
 .pqv-bio h3 {
   font-size: var(--text-caption);
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
   margin: 0 0 var(--space-sm) 0;
@@ -1854,6 +2255,7 @@ a {
   margin: 0;
   font-size: var(--text-caption);
   font-weight: 800;
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-accent);
 }
@@ -1901,6 +2303,7 @@ a {
 .pqv-stat-label {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-label);
 }
 .pqv-stat-value {
@@ -2086,7 +2489,7 @@ a {
   .pqv-modal .pqv-avatar-glow > *, .pqv-modal .pqv-avatar-glow > .prestige-glow > * { box-sizing: border-box; flex: none; width: 100% !important; height: 100% !important; aspect-ratio: 1 / 1; min-width: 0; object-fit: cover; transition: border-width 240ms var(--ease-out, ease-out); }
   .pqv-modal .pqv-peek-fold { max-height: 14rem; opacity: 1; transition: max-height 240ms var(--ease-out, ease-out), opacity 180ms linear, margin 240ms var(--ease-out, ease-out); }
   .pqv-modal .pqv-hero { transition: row-gap 240ms var(--ease-out, ease-out); }
-  .pqv-modal[data-snap="peek"] .pqv-avatar-glow { width: 56px; height: 56px; box-shadow: none; }
+  .pqv-modal[data-snap="peek"] .pqv-avatar-glow { width: 56px; height: 56px; box-shadow: 0 0 13px color-mix(in srgb, var(--color-accent) 28%, transparent); }
   .pqv-modal[data-snap="peek"] .pqv-avatar-glow > *, .pqv-modal[data-snap="peek"] .pqv-avatar-glow > .prestige-glow > * { border-width: 3px !important; }
   .pqv-modal[data-snap="peek"] .pqv-peek-fold { max-height: 0; opacity: 0; margin-top: 0; margin-bottom: 0; padding-top: 0; padding-bottom: 0; overflow: hidden; pointer-events: none; }
   .pqv-modal[data-snap="peek"] .pqv-hero { row-gap: 0; }
@@ -2237,7 +2640,158 @@ a {
 .btn-plain:active:not(:disabled):not([aria-disabled="true"]) { filter: brightness(0.9); }
 .btn-ghost:active:not(:disabled) { filter: none; opacity: 0.7; }
 
-
+/* Landing page forced-dark scope (src/app/page.tsx) — coridian_, 2026-10-18:
+   screenshotted the real site in light mode (a real, common system
+   preference, not a hypothetical) and it's completely flat — plain white
+   background, no visual hook. Rather than design and maintain a SEPARATE
+   light-mode treatment for the one screen most responsible for a new
+   visitor's first impression, this forces the same dark palette the
+   OnboardingCarousel already uses (immediately after this) regardless of
+   the visitor's system theme — one deliberate brand moment before the
+   rest of the app, which does respect the normal light/dark toggle, takes
+   over. Re-asserts every token the light-mode media query above overrides,
+   so any component rendered inside .fd-landing-dark (SignInForm, AgeGate,
+   SleeperImportForm, OnboardingPaywall — unmodified) resolves the same
+   dark var(--color-*) values those components already reference, with no
+   per-component changes needed. */
+.fd-landing-dark,
+[data-onboarding-root],
+/* The site Header and the page canvas sit OUTSIDE .fd-landing-dark, so on a
+   light-mode phone they rendered the light theme (white band, dark logo and
+   MENU, light status-bar area) above the forced-dark landing. While the
+   landing is mounted, body takes the same dark tokens. */
+body:has(.fd-landing-dark) {
+  --glass-bg:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
+    linear-gradient(165deg, rgba(54, 60, 70, 0.56), rgba(18, 21, 26, 0.68));
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-divider: rgba(255, 255, 255, 0.16);
+  --glass-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    inset 0 0 40px rgba(255, 255, 255, 0.04),
+    0 20px 40px rgba(0, 0, 0, 0.35);
+  --glass-input-bg: rgba(255, 255, 255, 0.08);
+  --glass-input-border: rgba(255, 255, 255, 0.22);
+  --glass-nested-bg: rgba(255, 255, 255, 0.07);
+  --glass-nested-border: rgba(255, 255, 255, 0.12);
+  --glass-nested-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  --glass-glow-border: rgba(103, 232, 249, 0.45);
+  --glass-glow-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    inset 0 0 44px rgba(34, 211, 238, 0.09),
+    0 0 34px rgba(34, 211, 238, 0.24),
+    0 20px 40px rgba(0, 0, 0, 0.35);
+  --color-bg: #000000;
+  --color-shell: #000000;
+  /* Glass surfaces, matching body's own override above — this block
+     forces dark mode regardless of system theme, so it always wants the
+     dark glass values, never the light ones. */
+  --color-surface-primary: rgba(31, 34, 38, 0.82);
+  --color-surface-secondary: rgba(31, 34, 38, 0.82);
+  --color-surface-raised: rgba(61, 66, 72, 0.85);
+  --color-surface-muted: #000000;
+  --color-text-primary: #f7f8fa;
+  --color-text-secondary: #e5e7eb;
+  --color-text-muted: #a8adb7;
+  --color-border: #2a2e35;
+  --color-border-strong: #64748b;
+  --color-accent: #67e8f9;
+  --color-accent-strong: #22d3ee;
+  --color-on-accent: #0b1220;
+  --color-accent-soft: rgba(103, 232, 249, 0.14);
+  --color-success: #25cc61;
+  --color-money: #4ade80;
+  --color-opportunity: #14b8a6;
+  --color-action: #facc15;
+  --color-warning: #f59e0b;
+  --color-danger: #ff9090;
+  --color-diagnostic: #8b93ff;
+  --color-muted: rgba(229, 231, 235, 0.52);
+  --color-information: var(--color-accent);
+  --color-premium: #e5ad32;
+  --color-premium-fill: #e0a526;
+  --color-on-premium: #1a1300;
+  --color-premium-glow: rgba(240, 170, 40, 0.85);
+  --color-premium-glow-soft: rgba(240, 170, 40, 0.45);
+  /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
+  --color-injury: #ff5c63;
+  --color-injury-soft: rgba(255, 92, 99, 0.16);
+  --color-injury-glow: rgba(255, 92, 99, 0.7);
+  --color-injury-q: #ffd24a;
+  --color-injury-q-soft: rgba(255, 210, 74, 0.16);
+  --color-experimental: var(--color-diagnostic);
+  --color-prestige-elite: #d8b85a;
+  --color-prestige-starter: #d7dbe2;
+  --color-prestige-contributor: #9da4ae;
+  --color-prestige-development: #79818c;
+  --color-prestige-depth: #626a75;
+  --color-prestige-replacement: #ef6a6a;
+  --color-tier-generational: #7ff5c9;
+  --color-tier-elite: #67d4ee;
+  --color-tier-impact-starter: #86b8e6;
+  --color-tier-starter: #a3b6cf;
+  --color-tier-contributor: #aab4c2;
+  --color-tier-committee-role: #9aa4b4;
+  --color-tier-depth-developmental: #8793a3;
+  --color-grade-a: #4ade80;
+  --color-grade-b: #7fd6a0;
+  --color-grade-c: #a9bbd0;
+  --color-grade-d: #93a0b2;
+  --color-grade-f: #8793a3;
+  --color-delta-up: #4ade80;
+  --color-delta-down: #f59e0b;
+  --color-delta-flat: #94a3b8;
+  --color-cat-lineup: #5bb8f5;
+  --color-cat-waivers: #2dd4bf;
+  --color-cat-trades: #b09cff;
+  --color-cat-news: #e08cf0;
+  --color-cat-playoffs: #aebfd6;
+  --color-cat-next-week: #7f8cf5;
+  --color-position-qb: #d8f34a;
+  --color-position-rb: #4ade80;
+  --color-position-wr: #38bdf8;
+  --color-position-te: #fb923c;
+  --color-position-k: #a78bfa;
+  --color-position-dst: #d4d4d8;
+  --color-position-dl: #f472b6;
+  --color-position-lb: #2dd4bf;
+  --color-position-db: #818cf8;
+  --color-position-flex: #d4d4d8;
+  --color-success-soft: rgba(34, 197, 94, 0.15);
+  --color-opportunity-soft: rgba(20, 184, 166, 0.14);
+  --color-action-soft: rgba(250, 204, 21, 0.14);
+  --color-warning-soft: rgba(245, 158, 11, 0.14);
+  /* Platform monogram badges (PlatformBadge): fixed per-platform hues, identical in both themes, white ink (>=4.5:1). */
+  --color-platform-sleeper: #2b63e0;
+  --color-platform-yahoo: #6001d2;
+  --color-platform-espn: #c2410c;
+  --color-platform-fleaflicker: #0b7285;
+  --color-platform-mfl: #2b7a3e;
+  --color-platform-on: #ffffff;
+  --color-danger-soft: rgba(239, 68, 68, 0.15);
+  --color-information-soft: rgba(103, 232, 249, 0.12);
+  --color-diagnostic-soft: rgba(139, 147, 255, 0.12);
+  --color-muted-soft: rgba(229, 231, 235, 0.06);
+  --focus-ring: 0 0 0 3px rgba(103, 232, 249, 0.9);
+  --shadow-surface-inset: inset 0 1px 0 rgba(248, 250, 252, 0.025);
+  --shadow-control: 0 2px 0 rgba(0, 0, 0, 0.32);
+  --shadow-card: 0 3px 0 rgba(0, 0, 0, 0.34);
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.46);
+  --chip-fill-pct: 15%;
+  --chip-ring-pct: 0%;
+  --segmented-active-bg: var(--color-information-soft);
+  --segmented-active-fg: var(--color-text-primary);
+  --pill-active-bg: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  --pill-active-fg: var(--color-accent);
+  color-scheme: dark;
+}
+body:has(.fd-landing-dark) {
+  background: var(--color-bg);
+  color: var(--color-text-primary);
+}
+body:has(.fd-landing-dark) .brand-mark-icon {
+  filter: invert(1);
+}
 .fd-landing-dark,
 [data-onboarding-root] {
   background: var(--color-bg);
@@ -2268,6 +2822,50 @@ a {
 /* Same hand-rolled animated field-line + sweep background the carousel
    uses — one consistent "intriguing" visual moment across the whole
    pre-signup experience instead of two different treatments. */
+.fd-landing-dark .onboarding-field,
+.fd-landing-dark .onboarding-sweep {
+  position: absolute;
+  z-index: 0;
+}
+.fd-landing-dark .onboarding-field {
+  inset: 0 0 0 -480px;
+  opacity: 0.55;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+  animation: field-drift-x 14s linear infinite;
+  will-change: transform;
+}
+.fd-landing-dark .onboarding-sweep {
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.06) 45%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 55%,
+    transparent
+  );
+  /* coridian_, 2026-10-19: "on desktop, that background animation looks a
+     little clunky because of the width of the screen, so you can see the
+     animation stop and then loop" — this beam's own width/travel distance
+     scale with the landing page's full-bleed width, but the shared
+     onboarding-sweep keyframe's ease-in-out timing decelerates to a near-
+     stop right at each end of its path before instantly snapping back to
+     the start. On a narrow surface (PQV's modal, the onboarding carousel)
+     that deceleration happens over a much shorter physical distance and
+     reads as a soft glow; on a wide desktop viewport the same deceleration
+     plays out over hundreds of extra pixels of empty runway, so the
+     "slow... stop... jump" is plainly visible. linear removes the
+     deceleration (so there's nothing to visibly "stop") without touching
+     the travel path, duration, angle, or color — every other reuse of the
+     shared keyframe (PQV, onboarding carousel) is untouched. */
+  animation: onboarding-sweep 7s linear infinite;
+}
 .fd-landing-dark > * {
   position: relative;
   z-index: 1;
@@ -2320,16 +2918,72 @@ a {
      the orb's own open sheet all also sit at 50) to be unambiguously the
      top layer, not just nominally higher than one of them. */
   z-index: 100;
-  background: var(--color-bg);
-  color: var(--color-text-primary);
+  background: #000;
+  color: #f5f7fa;
   overflow: hidden;
 }
 /* Perf 2026-11: the drifting line field used to animate background-position, which repaints the whole viewport layer
    every frame on the main thread (and re-blurs every glass card above it). Same drift, same distance and speed, but as
    a compositor-only transform: the box is 480px wider on the left and slides right by 480px, so the visible texture
    is the same moving field lines. Scoped to the always-on page field and the two clipped sheet/modal fields. */
-
-
+@keyframes field-drift-x {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(480px, 0, 0);
+  }
+}
+@keyframes onboarding-sweep {
+  0% {
+    transform: translateX(-60%) rotate(18deg);
+  }
+  100% {
+    transform: translateX(160%) rotate(18deg);
+  }
+}
+.onboarding-field {
+  position: absolute;
+  inset: 0 0 0 -480px;
+  z-index: 0;
+  opacity: 0.55;
+  background:
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.1) 0px, rgba(255, 255, 255, 0.1) 3px, transparent 3px, transparent 96px),
+    repeating-linear-gradient(112deg, rgba(255, 255, 255, 0.035) 0px, rgba(255, 255, 255, 0.035) 1.5px, transparent 1.5px, transparent 24px);
+  animation: field-drift-x 14s linear infinite;
+  will-change: transform;
+  /* coridian_, 2026-10-18: "Account creation does not work" — a real,
+     severe regression from today's landing-page reuse of this class
+     (#1167). position:absolute + z-index:0 sits ABOVE plain in-flow
+     static content in paint/hit-test order regardless of DOM order (CSS
+     stacking: positioned descendants with z-index >= 0 paint above
+     non-positioned in-flow descendants). OnboardingCarousel.tsx never hit
+     this because its real content sits inside .onboarding-content
+     (position:relative, z-index:2, explicitly layered above this). The
+     landing page's hero/tabs/SignInForm have no such wrapper, so this
+     layer silently absorbed every click/tap across the entire page —
+     sign-in, sign-up, tab switching, all of it. .onboarding-sweep already
+     had this; this one just didn't. */
+  pointer-events: none;
+}
+.onboarding-sweep {
+  position: absolute;
+  top: -20%;
+  left: 0;
+  width: 34%;
+  height: 140%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.06) 45%,
+    rgba(255, 255, 255, 0.14) 50%,
+    rgba(255, 255, 255, 0.06) 55%,
+    transparent
+  );
+  animation: onboarding-sweep 7s ease-in-out infinite;
+}
 .onboarding-content {
   position: relative;
   z-index: 2;
@@ -2360,8 +3014,20 @@ a {
     max-width: 34rem;
   }
 }
+.onboarding-glass {
+  background: rgba(255, 255, 255, 0.045);
+  backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 12px 36px rgba(0, 0, 0, 0.45);
+  border-radius: var(--radius-panel);
+}
+/* Inside the tour the panel sits on the shared sheet backing, so text never depends on what the aurora is doing behind it. */
+.onboarding-shell .onboarding-glass {
+  background: var(--sheet-glass-bg);
+}
 /* "Start your first league" guide: a soft accent glow behind the hero, large step badges, platform tiles. */
 .guide-hero {
+  background: radial-gradient(120% 70% at 12% 0%, color-mix(in srgb, var(--color-accent) 20%, transparent), transparent 62%);
   border-radius: var(--radius-panel);
   padding: var(--space-md) 0;
 }
@@ -2380,11 +3046,12 @@ a {
   justify-content: center;
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   font-size: var(--text-title-sm);
   font-weight: 800;
-  color: var(--color-on-accent);
-  background: var(--color-accent-strong);
+  color: var(--color-bg, #0d1117);
+  background: linear-gradient(145deg, var(--color-accent), color-mix(in srgb, var(--color-accent) 55%, #1d4ed8));
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--color-accent) 35%, transparent);
 }
 .guide-platforms {
   display: grid;
@@ -2398,16 +3065,16 @@ a {
   gap: 6px;
   min-height: 44px;
   padding: 10px 6px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-raised);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--color-text-secondary);
   font-weight: 600;
   transition: border-color var(--motion-fast, 160ms) ease, background var(--motion-fast, 160ms) ease;
 }
 .guide-platform[aria-selected="true"] {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 14%, transparent);
   color: var(--color-text-primary);
 }
 .guide-platform-mark {
@@ -2419,13 +3086,7 @@ a {
   border-radius: 10px;
   font-weight: 800;
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-.onboarding-glass {
-  background: var(--color-surface-primary);
-  backdrop-filter: var(--frost);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--color-accent) 16%, transparent);
 }
 .onboarding-topbar {
   display: flex;
@@ -2511,29 +3172,14 @@ a {
     animation: none;
   }
 }
-/* First screen: the visual fills the top, the copy and the one button sit below, nothing above the visual. */
-.onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
-.onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
-.onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
-.onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
-.onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
-/* Wide screens: the visual fills the left 55% edge to edge and full height; the copy and the one button sit in the right column. */
-@media (min-width: 900px) {
-  .onboarding-content--hero { max-width: none; }
-  .onboarding-welcome { flex-direction: row; }
-  .onboarding-welcome .scoreboard-hero { flex: 0 0 55%; min-height: 100dvh; }
-  .onboarding-welcome-copy { flex: 1 1 auto; justify-content: flex-end; padding: var(--space-xl) var(--space-2xl, 48px) 11rem; max-width: 40rem; }
-  .onboarding-footer--welcome { box-sizing: border-box; position: fixed; right: 0; bottom: 0; margin-left: 0; width: 45%; max-width: 45%; padding-left: var(--space-2xl, 48px); padding-right: var(--space-2xl, 48px); padding-bottom: var(--space-2xl, 48px); }
-}
-.onboarding-link { min-height: 2.75rem; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-body-lg); cursor: pointer; }
 .onboarding-back {
   padding: var(--space-md) var(--space-lg);
   border-radius: var(--radius-control);
   background: none;
-  color: var(--color-accent);
-  border: 0;
+  color: var(--color-text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   font-size: var(--font-size-body);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-button);
   cursor: pointer;
 }
 /* Segmented progress bar: one segment per step, the current and earlier ones filled. */
@@ -2546,17 +3192,21 @@ a {
   flex: 1 1 0;
   height: 4px;
   border-radius: 999px;
-  background: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.16);
   transition: background 0.2s;
 }
-.onboarding-dot--active { background: var(--color-accent); }
-/* Plain text button (accent), present on every slide. */
+.onboarding-dot--active {
+  background: var(--color-accent-strong);
+}
+/* 44px glass pill, present on every slide. */
 .onboarding-skip {
   font-size: var(--text-body);
   font-weight: 600;
-  color: var(--color-accent);
-  background: transparent;
-  border: 0;
+  color: var(--color-text-primary);
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  backdrop-filter: blur(14px) saturate(160%);
   cursor: pointer;
 }
 .onboarding-hero {
@@ -2571,6 +3221,11 @@ a {
 }
 /* Zach, 2026-10-18: the real FD mark (public/brand-mark-white.png) replaces
    the earlier placeholder gradient-square "FD" text box here. */
+.onboarding-mark {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+}
 .onboarding-headline {
   margin: 0;
   font-size: var(--text-display);
@@ -2623,6 +3278,35 @@ a {
   font-weight: 700;
   line-height: 1.25;
 }
+.onboarding-how,
+.onboarding-game {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  padding: var(--space-md);
+}
+.onboarding-how-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-sm);
+}
+.onboarding-game {
+  border-color: var(--color-accent-strong);
+}
+.onboarding-game-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.onboarding-game-label {
+  font-size: var(--text-title);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.onboarding-game + a,
+.onboarding-how + a {
+  margin-top: var(--space-sm);
+}
 .onboarding-no-league {
   margin-top: var(--space-md);
 }
@@ -2648,12 +3332,71 @@ a {
 .onboarding-signin {
   min-height: 2.75rem;
   padding: 0 var(--space-md);
-  border: 0;
-  background: transparent;
-  color: var(--color-accent);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text-primary);
   font-size: var(--font-size-caption);
   font-weight: 600;
   cursor: pointer;
+}
+.onboarding-pick.onboarding-pick--big {
+  min-height: 5rem;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-md);
+}
+.onboarding-pick-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.onboarding-pick-icon {
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+}
+.onboarding-radio {
+  flex: 0 0 auto;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  border: 2px solid var(--color-text-muted);
+}
+.onboarding-pick--selected .onboarding-radio {
+  border-color: var(--color-accent);
+  background: radial-gradient(var(--color-accent) 45%, transparent 50%);
+}
+.onboarding-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+.onboarding-chip {
+  min-height: 2.75rem;
+  flex: 1 1 0;
+  justify-content: center;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 var(--space-md);
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+}
+.onboarding-chip--on {
+  background: var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
+  color: var(--color-on-accent);
 }
 .onboarding-team-grid {
   display: grid;
@@ -2671,8 +3414,8 @@ a {
   gap: 2px;
   padding: var(--space-xs) 0;
   border-radius: var(--radius-control);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-raised);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.07);
   color: var(--color-text-primary);
   font-size: var(--font-size-caption);
   font-weight: 600;
@@ -2690,7 +3433,7 @@ a {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--color-surface-raised);
+  background: rgba(255, 255, 255, 0.1);
   font-size: var(--font-size-caption);
   font-weight: 700;
 }
@@ -2698,8 +3441,24 @@ a {
   position: relative;
 }
 .onboarding-team--selected {
-  border: 2px solid var(--color-accent-strong);
+  border-color: var(--color-accent-strong);
   background: var(--color-accent-soft);
+}
+.onboarding-team-check {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  width: 1.1rem;
+  height: 1.1rem;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--color-accent-strong);
+  color: var(--color-on-accent);
+}
+.onboarding-team-confirm {
+  margin-top: var(--space-sm);
+  padding: 0 var(--space-md);
 }
 /* Live example cards on replay slides (components/OnboardingFeatureCard.tsx). */
 .onboarding-sample {
@@ -2716,6 +3475,24 @@ a {
   margin: 0;
   font-size: var(--text-caption);
   color: var(--color-text-muted);
+}
+.onboarding-point {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-md);
+  min-height: 4rem;
+}
+.onboarding-tag {
+  flex: 0 0 auto;
+  width: 2.5rem;
+  height: 2.5rem;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
 }
 .onboarding-feature {
   gap: var(--space-sm);
@@ -2744,7 +3521,7 @@ a {
   position: absolute;
   inset: calc((var(--touch-target-min) - 7px) / 2);
   border-radius: 999px;
-  background: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.28);
   transition: background 0.2s;
 }
 .onboarding-value-dot--active::after {
@@ -2775,6 +3552,21 @@ a {
   margin-bottom: var(--space-md);
   flex: 1;
 }
+.onboarding-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--space-md);
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.15s, background 0.15s;
+}
+.onboarding-pick--selected {
+  border-color: var(--color-accent-strong) !important;
+  background: var(--color-accent-soft) !important;
+}
 
 /* "Signal" onboarding refresh (2026-10-26): a slow cyan -> violet aurora
    (--color-accent-strong / --color-diagnostic) behind the existing field
@@ -2783,10 +3575,35 @@ a {
    children. Scoped to .onboarding-shell so the landing page and app
    background (which share .onboarding-field) are untouched. Mobile twin:
    mobile/src/screens/OnboardingScreen.tsx (same hues and rhythm). */
-
+@keyframes onboarding-aurora-drift {
+  0% { transform: translate3d(-4%, -2%, 0) scale(1); }
+  50% { transform: translate3d(4%, 3%, 0) scale(1.08); }
+  100% { transform: translate3d(-4%, -2%, 0) scale(1); }
+}
 @keyframes onboarding-rise {
   from { opacity: 0; transform: translate3d(0, 14px, 0); }
   to { opacity: 1; transform: none; }
+}
+.onboarding-aurora {
+  position: absolute;
+  inset: -20% -10% auto -10%;
+  height: 80%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(48% 55% at 28% 30%, color-mix(in srgb, var(--color-accent-strong) 38%, transparent), transparent 70%),
+    radial-gradient(46% 52% at 74% 22%, color-mix(in srgb, var(--color-diagnostic) 42%, transparent), transparent 70%);
+  filter: blur(36px);
+  animation: onboarding-aurora-drift 18s ease-in-out infinite;
+}
+.onboarding-shell .onboarding-field {
+  opacity: 0.22;
+}
+.onboarding-shell .onboarding-sweep {
+  opacity: 0.45;
+}
+.onboarding-mark {
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--color-accent-strong) 70%, transparent));
 }
 .onboarding-shell .onboarding-headline {
   font-weight: 800;
@@ -2794,7 +3611,21 @@ a {
   font-variant-numeric: tabular-nums;
 }
 .onboarding-gradient {
-  color: var(--color-accent);
+  background: linear-gradient(100deg, var(--color-accent) 0%, var(--color-accent-strong) 40%, var(--color-diagnostic) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.onboarding-dot--active {
+  box-shadow: 0 0 10px color-mix(in srgb, var(--color-accent-strong) 80%, transparent);
+}
+/* The halo belongs to a LIVE primary button only. It used to hang on the last child, which is the disabled-reason wrapper span
+   (never :disabled), so a disabled Continue glowed cyan. */
+.onboarding-footer > button:last-child:not(:disabled),
+.onboarding-footer > a:last-child,
+.onboarding-footer > :last-child > button:not(:disabled) {
+  box-shadow: 0 0 24px color-mix(in srgb, var(--color-accent-strong) 45%, transparent);
 }
 .onboarding-slide > *,
 .onboarding-hero > * {
@@ -2812,6 +3643,7 @@ a {
 }
 .onboarding-cards > :nth-child(2) { animation-delay: 90ms; }
 @media (prefers-reduced-motion: reduce) {
+  .onboarding-aurora,
   .onboarding-slide > *,
   .onboarding-hero > *,
   .onboarding-cards > * {
@@ -2928,6 +3760,7 @@ a {
   text-align: center;
   font-size: var(--text-caption);
   letter-spacing: var(--letter-spacing-eyebrow);
+  text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .pe-bar--focus {
@@ -3031,7 +3864,7 @@ a {
   color: var(--color-accent);
   font-size: var(--text-caption);
   font-weight: 800;
-  letter-spacing: 0;
+  letter-spacing: 0.04em;
   line-height: 1.5;
   white-space: nowrap;
 }
@@ -3093,7 +3926,7 @@ a {
   border-radius: 50%;
 }
 .pe-face--me {
-  box-shadow: none;
+  box-shadow: 0 0 10px var(--color-accent);
 }
 .pe-marker--picked .pe-face {
   box-shadow: 0 0 0 2px var(--color-action);
@@ -3396,7 +4229,7 @@ select optgroup {
   border: 6px solid var(--glass-border, rgba(255, 255, 255, 0.16));
   border-radius: 2rem;
   background: var(--color-bg);
-  box-shadow: none;
+  box-shadow: var(--glass-glow-shadow, 0 16px 40px rgba(0, 0, 0, 0.5)), 0 0 90px rgba(99, 102, 241, 0.22);
   overflow: hidden;
 }
 .lp-device-img {
@@ -3478,7 +4311,10 @@ select optgroup {
 /* Product-first hero (liquid glass, see docs/ui-patterns.md): headline, the real trade card, two paths, a free line, a
    3-step strip. The brand mark lives in the site header only. Cyan -> indigo key phrase (--color-diagnostic), no red. */
 .lp-h1-accent {
-  color: var(--color-accent);
+  background: linear-gradient(90deg, var(--color-accent), var(--color-diagnostic, #818cf8));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .lp-trade {
   display: flex;
@@ -3488,9 +4324,9 @@ select optgroup {
 /* The one allowed glow (a key analytical module): the glass-glow border tokens on the hero card only. */
 .lp-trade [data-testid="landing-trade-card"] {
   border: 1px solid var(--glass-glow-border);
-  box-shadow: none;
-  backdrop-filter: var(--frost);
-  -webkit-backdrop-filter: var(--frost);
+  box-shadow: var(--glass-glow-shadow);
+  backdrop-filter: blur(18px) saturate(1.3);
+  -webkit-backdrop-filter: blur(18px) saturate(1.3);
 }
 .lp-trade-foot {
   margin: 0;
@@ -3537,7 +4373,10 @@ select optgroup {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: none;
+  background:
+    radial-gradient(60% 38% at 82% 6%, rgba(34, 211, 238, 0.2), transparent 70%),
+    radial-gradient(70% 42% at 8% 30%, rgba(99, 102, 241, 0.22), transparent 72%),
+    radial-gradient(60% 30% at 70% 62%, rgba(20, 184, 166, 0.12), transparent 70%);
 }
 
 /* Wide landing hero: copy left, a product screen right (hidden below 1024px, where the hero stays one column). */
@@ -3609,8 +4448,8 @@ select optgroup {
 /* A draft row the user just picked: cyan flash, then slide out and collapse
    (~220ms) while the server call is in flight. Reduced motion: quick fade. */
 @keyframes sim-row-drafted {
-  0% { background: color-mix(in srgb, var(--color-accent) 10%, transparent); max-height: 96px; opacity: 1; transform: none; }
-  45% { background: color-mix(in srgb, var(--color-accent) 10%, transparent); max-height: 96px; opacity: 1; transform: none; }
+  0% { background: color-mix(in srgb, var(--color-accent) 30%, transparent); max-height: 96px; opacity: 1; transform: none; }
+  45% { background: color-mix(in srgb, var(--color-accent) 22%, transparent); max-height: 96px; opacity: 1; transform: none; }
   100% { background: transparent; max-height: 0; opacity: 0; transform: translateX(24px); }
 }
 /* The draft-pick banner cross-fade: opacity only, so reduced motion keeps the same timing. */
@@ -3681,6 +4520,7 @@ select optgroup {
 .pqv-news-heading {
   font-size: var(--text-caption);
   font-weight: 800;
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-badge);
   color: var(--color-text-muted);
 }
@@ -3688,6 +4528,7 @@ select optgroup {
 .pqv-news-kicker {
   font-size: var(--text-caption);
   font-weight: 800;
+  text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .pqv-news-title { font-size: var(--text-body-sm); font-weight: 700; color: var(--color-text-primary); }
@@ -3720,6 +4561,7 @@ button.hl-tile {
 }
 .hl-label {
   font-size: var(--text-caption);
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -3751,6 +4593,7 @@ button.hl-tile {
 .sr-head h3 {
   margin: 0;
   font-size: var(--text-caption);
+  text-transform: uppercase;
   letter-spacing: var(--letter-spacing-label);
   color: var(--color-text-muted);
 }
@@ -3929,16 +4772,55 @@ main > header:has(> h1.sr-only:only-child) {
   white-space: nowrap;
 }
 
-/* Light theme: the shared tokens above are the whole light look (Apple dark decision, 2026-12-27); no extra shadows, halos or texture. */
+/* Light-theme calm pass (coridian_ 2026-11-10: "on light mode this dashboard
+   does not look good whatsoever"). Appended last so it wins over the token
+   blocks above without editing them (they are also touched by the theme
+   toggle work). Covers both the system light scheme and a manual
+   data-theme="light". Dark is untouched. Three fixes: no diagonal-stripe page
+   texture, no gold halos (a thin ring + one soft contact shadow instead), and
+   flatter card elevation. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
+    --color-premium-glow: rgba(190, 125, 0, 0.25);
+    --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
+  }
+  :root:not([data-theme="dark"]) .premium-glow-card {
+    box-shadow: 0 0 0 1px var(--color-premium-glow-soft), 0 2px 8px rgba(15, 40, 60, 0.1);
+  }
+  :root:not([data-theme="dark"]) .premium-glow {
+    animation: none;
+    box-shadow: 0 1px 3px rgba(15, 40, 60, 0.22);
+  }
+}
+:root[data-theme="light"] {
+  --shadow-card: 0 1px 2px rgba(15, 40, 60, 0.16), 0 3px 10px rgba(15, 40, 60, 0.08);
+  --color-premium-glow: rgba(190, 125, 0, 0.25);
+  --color-premium-glow-soft: rgba(190, 125, 0, 0.14);
+  /* Injury chip (coridian_ approved red for the injury chip and its glyph ONLY, 2026-12-18; never for verdicts, bars, rings or tags). Questionable is yellow. */
+  --color-injury: #b3122a;
+  --color-injury-soft: rgba(179, 18, 42, 0.14);
+  --color-injury-glow: rgba(179, 18, 42, 0.55);
+  --color-injury-q: #7a5200;
+  --color-injury-q-soft: rgba(160, 110, 0, 0.2);
+}
+:root[data-theme="light"] .premium-glow-card {
+  box-shadow: 0 0 0 1px var(--color-premium-glow-soft), 0 2px 8px rgba(15, 40, 60, 0.1);
+}
+:root[data-theme="light"] .premium-glow {
+  animation: none;
+  box-shadow: 0 1px 3px rgba(15, 40, 60, 0.22);
+}
+
 /* Fantasy Sim persistent action bar (SimActionBar). Phones: the floating glass
    .action-pill (ui.css) above the bottom tab bar. md+: a floating glass bar inside the page column. */
 @media (min-width: 768px) {
   .sim-action-bar {
     background: var(--glass-bg);
-    backdrop-filter: var(--frost);
+    backdrop-filter: blur(28px) saturate(180%);
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-panel);
-    box-shadow: var(--glass-shadow);
+    box-shadow: var(--glass-shadow), 0 0 24px color-mix(in srgb, var(--color-accent) 14%, transparent);
     padding-bottom: 0.5rem;
   }
 }
@@ -3964,7 +4846,7 @@ main > header:has(> h1.sr-only:only-child) {
 @media (min-width: 768px) {
   .sim-recap-cta {
     background: var(--glass-bg);
-    backdrop-filter: var(--frost);
+    backdrop-filter: blur(28px) saturate(180%);
     border: 1px solid var(--glass-border);
     border-radius: var(--radius-panel);
     box-shadow: var(--glass-shadow);
@@ -3980,7 +4862,7 @@ main > header:has(> h1.sr-only:only-child) {
   bottom: 0;
   height: 2px;
   background: var(--color-information);
-  box-shadow: none;
+  box-shadow: 0 0 10px var(--color-information);
   pointer-events: none;
 }
 .tab-indicator[data-animate="true"] {
@@ -4009,10 +4891,11 @@ main > header:has(> h1.sr-only:only-child) {
   /* Solid glass: an OPAQUE base (page background) under the translucent tint, so scrolled content never shows
      through; the blur only softens the shadow edge. */
   background-color: var(--color-bg);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  background-image: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 46%, transparent), color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 18%, transparent));
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  backdrop-filter: blur(20px) saturate(170%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
-  box-shadow: none;
+  box-shadow: 0 6px 10px -8px rgb(0 0 0 / 0.5);
 }
 @media (max-width: 767px) {
   body:has(.shell-header) .pill-row-glass { top: var(--bar-header-height, 52px); }
@@ -4026,16 +4909,16 @@ main > header:has(> h1.sr-only:only-child) {
 .pill-row-glass-scroller { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); width: 100%; gap: 4px !important; scroll-snap-type: x proximity; scroll-padding-inline: 12px; overscroll-behavior-x: contain; }
 .pill-row-glass-scroller > [role="tab"] {
   scroll-snap-align: center;
-  border-radius: var(--radius-segment-inner);
+  border-radius: var(--radius-pill, 999px);
   border: var(--border-width-default) solid transparent;
-  color: var(--color-text-secondary);
+  color: var(--color-text-muted);
   transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
 }
 .pill-row-glass-scroller > [role="tab"][aria-selected="true"] {
-  color: var(--color-text-primary);
-  background: var(--segment-selected) !important;
-  border-color: transparent;
-  box-shadow: none;
+  color: var(--color-accent);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--color-accent) 22%, transparent), color-mix(in srgb, var(--color-accent) 9%, transparent)) !important;
+  border-color: color-mix(in srgb, var(--color-accent) 40%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 16%, transparent), 0 0 14px color-mix(in srgb, var(--color-accent) 22%, transparent), inset 0 -2px 0 var(--color-premium, var(--color-accent));
 }
 .pill-row-glass-scroller > [role="tab"]:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -4119,17 +5002,18 @@ main > header:has(> h1.sr-only:only-child) {
 .premium-columns { display: flex; flex-direction: column; gap: var(--page-gap); }
 .premium-cta-sticky {
   position: sticky;
-  /* Sits above the phone tab bar (its measured height, published by BottomDock), never behind it. */
-  bottom: var(--bottom-clearance, 0px);
+  bottom: 0;
   z-index: 5;
   padding: var(--space-sm) var(--page-gutter) calc(var(--space-sm) + env(safe-area-inset-bottom));
   margin-inline: calc(var(--page-gutter) * -1);
-  background: var(--color-bg);
+  background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  backdrop-filter: blur(20px) saturate(160%);
   border-top: 1px solid var(--color-border);
 }
 @media (min-width: 1024px) {
   .premium-columns { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
-  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; }
+  .premium-cta-sticky { position: static; margin: 0; padding: 0; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
 /* ---- Player card system (components/PlayerCardKit.tsx, docs/player-card.md) ----
@@ -4507,8 +5391,8 @@ main > header:has(> h1.sr-only:only-child) {
   padding: 0 0.5rem;
   min-height: var(--bar-header-height);
   background: color-mix(in srgb, var(--color-bg) 93%, transparent);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
 }
 /* One 52px row (back, team chip, bell, search, menu) plus the ribbon (week, season, record) that folds on scroll: the Desk header anatomy. */
@@ -4561,14 +5445,14 @@ main > header:has(> h1.sr-only:only-child) {
   padding: 0;
   margin: 0;
   background: color-mix(in srgb, var(--color-surface-primary) 78%, transparent);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   box-shadow: none;
 }
 .pqv-modal .tabs-sticky::before {
   background: color-mix(in srgb, var(--color-surface-primary) 78%, transparent);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
 }
 .tabs-panel[data-dir="1"] {
   animation: tabs-slide-from-right 160ms ease-out;
@@ -4640,12 +5524,13 @@ main > header:has(> h1.sr-only:only-child) {
   flex-direction: column;
   padding: 0 0.5rem;
   min-height: 52px;
-  background: var(--color-bg);
-  -webkit-backdrop-filter: var(--frost);
-  backdrop-filter: var(--frost);
+  background: color-mix(in srgb, var(--color-bg) 93%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
   border-bottom: var(--border-width-default) solid var(--glass-divider, var(--color-border));
   /* Phase 1 glass: top specular line and a faint top-down sheen (static, no motion). */
-  box-shadow: none;
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  background-image: linear-gradient(180deg, var(--glass-sheen), transparent 60%);
 }
 /* The header row (back / identity or title / actions) and the context ribbon under it (UI pass 7, direction V2). */
 .shell-header-row { display: flex; align-items: center; gap: 0.375rem; min-height: 52px; min-width: 0; }
@@ -4657,7 +5542,7 @@ main > header:has(> h1.sr-only:only-child) {
 .shell-header[data-collapsed="true"] .shell-header-ribbon { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
 .shell-header-ribbon-inner { display: flex; min-height: 0; gap: 0.375rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-bottom: 0.5rem; } /* chips that do not fit scroll, never clip */
 .shell-header-ribbon-inner::-webkit-scrollbar { display: none; }
-.shell-header-chip { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.25rem;  font-size: var(--text-caption); font-weight: 800; white-space: nowrap; }
+.shell-header-chip { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.625rem; border-radius: var(--radius-pill); border: var(--border-width-default) solid var(--glass-border, var(--color-border)); background: var(--glass-input-bg, var(--color-surface-muted)); font-size: var(--text-caption); font-weight: 800; white-space: nowrap; }
 @media (prefers-reduced-motion: reduce) { .shell-header-ribbon { transition: none; } }
 .shell-header-back {
   display: inline-flex;
@@ -4731,8 +5616,8 @@ main > header:has(> h1.sr-only:only-child) {
 .motion-in[data-motion="in"] { animation: motion-in var(--motion-base) var(--ease-out) both; }
 
 /* A value that just changed: a quick green (up) or red (down) glow behind it. */
-@keyframes motion-flash-up { 0% { background-color: color-mix(in srgb, var(--color-success) 10%, transparent); } 100% { background-color: transparent; } }
-@keyframes motion-flash-down { 0% { background-color: color-mix(in srgb, var(--color-danger) 10%, transparent); } 100% { background-color: transparent; } }
+@keyframes motion-flash-up { 0% { background-color: color-mix(in srgb, var(--color-success) 38%, transparent); } 100% { background-color: transparent; } }
+@keyframes motion-flash-down { 0% { background-color: color-mix(in srgb, var(--color-danger) 38%, transparent); } 100% { background-color: transparent; } }
 .motion-flash-up { animation: motion-flash-up 1100ms var(--ease-out) both; border-radius: 6px; }
 .motion-flash-down { animation: motion-flash-down 1100ms var(--ease-out) both; border-radius: 6px; }
 
@@ -4748,7 +5633,7 @@ main > header:has(> h1.sr-only:only-child) {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-accent) 10%, transparent) 50%, transparent 70%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--color-accent) 22%, transparent) 50%, transparent 70%);
   animation: motion-sweep 600ms var(--ease-in-out) both;
 }
 
@@ -4895,20 +5780,73 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   .hero-numeral { font-size: var(--text-hero); line-height: 1; }
 }
 
-/* Today (Apple dark): one column on a phone. From 1024 two columns: the matchup, lead story and lineup on the left, the lists
-   (Also today, More, status, news) on the right. No cards or tiles: sections and hairline lists. */
-.today-cols { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
-.today-main, .today-side { display: flex; flex-direction: column; gap: var(--section-gap); min-width: 0; }
-@media (min-width: 1024px) {
-  .today-cols { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+/* Today: hero + the bento tiles share one grid (2 columns from 768, 3 from 1280, 4 from 1600). The overview section and its
+   row container are `display: contents` so each tile is a direct grid item; the hero spans two columns; every other child
+   (notices, heading, "See all", upsells) spans the row. Tiles stretch to their row, so their fixed phone heights become floors. */
+@media (min-width: 768px) {
+  .today-shell { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; align-content: start; gap: 20px; }
+  .today-shell > * { grid-column: 1 / -1; }
+  .today-shell .today-overview, .today-shell .bento-rows { display: contents; }
+  .today-shell .today-overview > * { grid-column: 1 / -1; }
+  .today-shell .today-overview > :first-child { margin-bottom: -12px; }
+  .today-shell .today-overview > :last-child:not(.bento-rows) { margin-top: -12px; }
+  /* One desktop floor (taller than the phone heights) so loaded content never outgrows its skeleton: rows are the same height before and after. */
+  .today-shell [data-tile-span] { height: auto !important; min-height: 176px; }
+  .today-shell [data-tile-span="2"] { grid-column: span 2 !important; }
+  .today-shell [data-tile-mode="quiet"][data-tile-span="1"] { min-height: 96px; }
+  .today-shell [data-tile-mode="quiet"][data-tile-span="2"] { min-height: 52px; }
 }
-/* A plain list: hairline above and below, rows separated by hairlines, no fill and no inset (the page gutter is the margin). */
-.plain-list { margin: 0; padding: 0; list-style: none; border-top: var(--border-width-default) solid var(--color-border); border-bottom: var(--border-width-default) solid var(--color-border); }
-.plain-list > * + * { border-top: var(--border-width-default) solid var(--color-border); }
-.plain-list > [data-portfolio-sentinel] { border-top: 0; }
-.plain-list .kit-row { padding-inline: 0; border-bottom-color: transparent; }
-.hero-story { background: transparent; }
-.hero-story-head[style*="background"] { padding: var(--space-lg); border-radius: var(--radius-md); }
+/* Every row is full at every width. 2 columns (768 to 1023): the phone's own slots (1+1, 2, 2, 1+1). From 1024 the Today page is the
+   desktop cockpit on a 12-column grid: the hero spans 8 beside the Top-moves rail on 4 (the hero's row; both stretch to the taller),
+   then two 12-wide rows of tiles: lineup 6 + news 6, playoffs 6 + next week 6 (waiver and trade live in the rail, so they are not repeated). The hero is always
+   its own row, so "This week" sits above every overview tile. `order` carries the sequence (tiles 2n, their open panel 2n+1,
+   See all / upsell 20, anything after Today's overview 30), and `dense` backfills a panel's row. The rail is desktop-only. */
+.today-rail, .today-hero-desktop { display: none; }
+@media (min-width: 768px) {
+  .today-shell > [data-testid="today-matchup"],
+  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: 1 / -1; }
+  .today-shell .today-overview ~ * { order: 30; }
+  .today-shell .today-overview > :last-child:not(.bento-rows) { order: 20; }
+  .today-shell .today-overview > .bento-rows ~ * { order: 20; }
+}
+/* 1024 to 1279 the content column is only about 700px (the sidebar is beside it), so the hero is its own row, the rail a full row of
+   two-up face rows under it and the tiles keep their 2-column slots. The 12-column cockpit starts at 1280. */
+@media (min-width: 1024px) {
+  .today-shell > .today-rail { display: flex; grid-column: 1 / -1; min-width: 0; }
+  /* One home per action: the rail owns the waiver add and the trade, so their tiles step aside (the hero strip owns the lineup move). */
+  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"],
+  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { display: none !important; }
+  .today-rail > ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .today-hero-desktop { display: flex; }
+  /* A little more life than the phone hero: a soft accent aurora in the glass, the same tokens as the page background. */
+  .today-hero { background-image: radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--color-accent) 12%, transparent), transparent 60%), radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--color-success) 9%, transparent), transparent 65%); }
+}
+@media (min-width: 1280px) {
+  .today-shell { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .today-shell > [data-testid="today-matchup"],
+  .today-shell > [data-testid="team-status-hero-loading"] { grid-column: span 8; }
+  .today-shell > .today-rail { grid-column: span 4; align-self: start; }
+  .today-shell > [data-testid="today-matchup"], .today-shell > [data-testid="team-status-hero-loading"] { align-self: start; }
+  .today-shell > .today-rail.today-rail-solo { grid-column: 1 / -1; }
+  .today-rail > ul { display: flex; }
+  .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"],
+  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"],
+  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"],
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { grid-column: span 6 !important; }
+  /* Two full 6+6 rows: lineup + news, then playoffs + next week (the waiver and trade tiles live in the rail). */
+  .today-shell [data-testid="overview-lineup"], .today-shell [data-testid="skeleton-tile-lineup"] { order: 2; }
+  .today-shell [data-testid="overview-lineup-panel"] { order: 3; }
+  .today-shell [data-testid="overview-news"], .today-shell [data-testid="skeleton-tile-news"] { order: 4; }
+  .today-shell [data-testid="overview-news-panel"] { order: 5; }
+  .today-shell [data-testid="overview-playoffs"], .today-shell [data-testid="skeleton-tile-playoffs"] { order: 6; }
+  .today-shell [data-testid="overview-playoffs-panel"] { order: 7; }
+  .today-shell [data-testid="overview-waivers"], .today-shell [data-testid="skeleton-tile-waivers"] { order: 10; }
+  .today-shell [data-testid="overview-waivers-panel"] { order: 11; }
+  .today-shell [data-testid="overview-trades"], .today-shell [data-testid="skeleton-tile-trades"] { order: 12; }
+  .today-shell [data-testid="overview-trades-panel"] { order: 13; }
+  .today-shell [data-testid="overview-nextWeek"], .today-shell [data-testid="skeleton-tile-nextWeek"] { order: 8; }
+  .today-shell [data-testid="overview-nextWeek-panel"] { order: 9; }
+}
 
 /* Matchup: from 1024 the hero + lineup comparison on the left, the live reads (players left, win odds, swing, insights) on the right. */
 .matchup-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--page-gap); }
@@ -4935,7 +5873,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 /* Motion kit 2 (docs/ui-patterns.md, "Motion spec"). Compositor-only: transform and opacity. */
 .progress-fill { transform-origin: left center; transition: transform var(--motion-slow) var(--ease-out); will-change: transform; }
 .rank-chip { display: inline-flex; align-items: center; font-size: var(--text-caption); font-weight: 800; line-height: 1; padding: 0.125rem 0.3rem; border-radius: var(--radius-pill); animation: rank-chip-in var(--motion-base) var(--ease-out) both; }
-.rank-chip[data-dir="up"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 10%, transparent); }
+.rank-chip[data-dir="up"] { color: var(--color-success); background: color-mix(in srgb, var(--color-success) 16%, transparent); }
 .rank-chip[data-dir="down"] { color: var(--color-text-muted); background: color-mix(in srgb, var(--color-text-muted) 16%, transparent); }
 .rank-chip[data-dir="accent"] { color: var(--color-accent); background: var(--color-accent-soft); }
 @keyframes rank-chip-in { from { opacity: 0; transform: translateY(4px) scale(0.9); } to { opacity: 1; transform: none; } }
@@ -5067,8 +6005,8 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   min-height: 3.5rem;
   padding: var(--space-md);
   border-radius: var(--radius-md);
-  border: 1px solid var(--color-border);
-  background: var(--color-surface-primary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
   color: var(--color-text-primary);
   text-decoration: none;
 }
@@ -5125,7 +6063,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   width: 100%;
 }
 .lv2 .onboarding-glass {
-  border-radius: var(--radius-lg);
+  border-radius: 20px;
 }
 .lv2-flow {
   display: flex;
@@ -5137,8 +6075,6 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   gap: 34px;
   padding: var(--space-lg) 0 0;
 }
-.lv2-hero-visual { display: flex; min-height: 42dvh; max-height: 26rem; overflow: hidden; border-radius: var(--radius-lg); }
-.lv2-account-link { display: inline-flex; align-items: center; justify-content: center; min-height: var(--touch-target-min); color: var(--color-accent); font-size: var(--text-body-lg); text-decoration: none; }
 .lv2-hero-copy {
   text-align: left;
   min-width: 0;
@@ -5190,12 +6126,14 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   place-items: center;
   width: 48px;
   height: 48px;
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   background: var(--color-accent-soft);
   color: var(--color-accent);
 }
 .lv2-game {
   margin-top: 18px;
+  padding: 18px 16px 20px;
+  border-color: var(--color-accent-strong);
 }
 .lv2-game-head {
   display: flex;
@@ -5217,8 +6155,16 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-lede--sec {
   margin-top: 14px;
 }
+.lv2-eyebrow {
+  margin-bottom: 12px;
+  font-size: var(--text-caption);
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
 .lv2-fine {
-  margin: 18px 0 0;
+  margin: 14px 0 0;
   font-size: var(--text-body-sm);
   color: var(--color-text-muted);
 }
@@ -5240,9 +6186,9 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   width: min(300px, 78vw);
   margin: 0 auto;
   padding: 9px;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
-  box-shadow: none;
+  border-radius: 40px;
+  background: linear-gradient(160deg, #2b3038, #0d0f12);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 .lv2-phone img {
   display: block;
@@ -5251,21 +6197,39 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   aspect-ratio: var(--lv2-crop, auto);
   object-fit: cover;
   object-position: top;
-  border-radius: var(--radius-lg);
-  background: var(--color-surface-raised);
+  border-radius: 32px;
+  background: #05070a;
 }
 .lv2-sec {
   padding: 0;
   min-width: 0;
 }
-.ob-list.lv2-pgrid,
-.ob-list.lv2-steps,
-.ob-list.lv2-trust {
-  display: block;
+.lv2-pgrid,
+.lv2-steps {
+  display: grid;
+  gap: 10px;
   margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lv2-pl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  padding: 16px 18px;
+}
+.lv2-pl b {
+  font-size: var(--text-title-sm);
+  font-weight: 650;
+}
+.lv2-pl span {
+  grid-column: 1 / -1;
+  font-size: var(--text-body);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
 }
 .lv2-dot {
-  flex: 0 0 auto;
   display: inline-block;
   width: 9px;
   height: 9px;
@@ -5286,6 +6250,27 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   border-radius: 999px;
   font-size: var(--text-label);
   color: var(--color-text-muted);
+}
+.lv2-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px;
+}
+.lv2-step p {
+  margin: 4px 0 0;
+  color: var(--color-text-secondary);
+}
+.lv2-step-n {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent);
+  font-weight: 700;
 }
 .lv2-fine--center {
   text-align: center;
@@ -5341,9 +6326,9 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   place-items: center;
   width: 44px;
   height: 44px;
-  border: 1px solid var(--color-border);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 50%;
-  background: var(--color-surface-primary);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--color-text-secondary);
   font-size: var(--text-title-sm);
   cursor: pointer;
@@ -5361,7 +6346,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--color-border-strong);
+  background: rgba(255, 255, 255, 0.25);
 }
 .lv2-dots i.on {
   width: 22px;
@@ -5376,19 +6361,26 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 }
 .lv2-chip {
   padding: 7px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-primary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
   font-size: var(--text-body-sm);
   color: var(--color-text-secondary);
+}
+.lv2-chip--gold {
+  border-color: rgba(224, 165, 38, 0.4);
+  color: var(--color-premium-fill);
 }
 .lv2-trust {
   display: grid;
   gap: 12px;
   margin-top: 24px;
 }
+.lv2-trust-card {
+  padding: 20px;
+}
 .lv2-learn {
-  margin: 20px 0 0;
+  margin: 0;
   font-size: var(--text-body-sm);
   color: var(--color-text-secondary);
 }
@@ -5397,12 +6389,13 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.lv2-trust-card p {
+  margin: 6px 0 0;
+  color: var(--color-text-secondary);
+}
 .lv2-cmp {
-  margin-top: 20px;
+  margin-top: 12px;
   padding: 6px 8px;
-  background: var(--color-surface-primary);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
   overflow-x: auto;
 }
 .lv2-cmp table {
@@ -5413,18 +6406,19 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 .lv2-cmp th,
 .lv2-cmp td {
   padding: 13px 14px;
-  border-bottom: 1px solid var(--color-border);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   text-align: left;
   color: var(--color-text-secondary);
 }
 .lv2-cmp th {
   font-size: var(--text-caption);
   font-weight: 650;
-  letter-spacing: 0;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--color-text-muted);
 }
 .lv2-cmp th.lv2-cmp-pro {
-  color: var(--color-accent);
+  color: var(--color-premium-fill);
 }
 .lv2-cmp td:last-child {
   color: var(--color-text-primary);
@@ -5439,8 +6433,7 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   bottom: 0;
   z-index: 5;
   padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-  background: var(--color-bg);
-  border-top: 1px solid var(--color-border);
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.85) 40%);
   transform: translateY(110%);
   transition: transform 380ms cubic-bezier(0.3, 1.2, 0.5, 1);
   pointer-events: none;
@@ -5460,30 +6453,16 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
   display: none;
 }
 @media (min-width: 900px) {
-  /* Text and the main button beside the visual, so the button is in the first view without scrolling. */
   .lv2-hero {
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 48px;
-    padding: 40px 0 0;
+    padding: 56px 0 0;
   }
-  .lv2-hero-copy { order: 1; }
-  .lv2-hero-visual { order: 2; min-height: 28rem; max-height: 32rem; }
   .lp.lv2 {
     --lv2-gap: 72px;
   }
   .lv2-cta-row {
     flex-direction: row;
-    flex-wrap: wrap;
     align-items: center;
-    gap: 8px 22px;
-  }
-  /* On a wide screen the primary button keeps a normal width and the sample-league link sits beside it, not stretched across half the page. */
-  .lv2-cta-row > * {
-    width: auto;
-    flex: 0 0 auto;
-    min-width: 12rem;
-    padding-inline: var(--space-xl);
+    gap: 22px;
   }
   .lv2-phone {
     width: 310px;
@@ -5536,103 +6515,5 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 /* Today, phones and tablets (below 1024): a row with something to do lives in the "Do this first" hero or the "Also today" group, so its
    bento tile (and open panel) steps aside. From 1024 the Top-moves rail and the cockpit tiles are unchanged. */
 @media (max-width: 1023.98px) {
+  .today-shell .today-phone-folded { display: none !important; }
 }
-
-/* Onboarding plans step (components/OnboardingPlans.tsx): Free and Pro as two plain columns, then the real plans. */
-.onboarding-plans { display: flex; flex-direction: column; gap: var(--space-md); }
-.onboarding-plan-table { padding: var(--space-sm) var(--space-md); }
-.onboarding-plan-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-sm);
-  padding: var(--space-sm) 0;
-  font-size: var(--font-size-caption);
-  color: var(--color-text-secondary);
-  border-top: 1px solid var(--color-border);
-}
-.onboarding-plan-row:first-child { border-top: 0; }
-.onboarding-plan-head { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); }
-.onboarding-plan-label { font-weight: 600; color: var(--color-text-primary); }
-.onboarding-plan-pro { color: var(--color-text-primary); font-weight: 700; }
-.onboarding-plan-head .onboarding-plan-pro { color: var(--color-accent); }
-.onboarding-plan-price { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); text-align: right; }
-.onboarding-plan-price small { font-weight: 400; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
-.onboarding-plan-terms { margin: 0; text-align: center; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
-.onboarding-plan-terms a { color: var(--color-accent); text-decoration: underline; }
-.onboarding-plan-failed { display: flex; flex-direction: column; gap: var(--space-sm); }
-.onboarding-sport { opacity: 1; }
-.onboarding-sport--soon { opacity: 0.6; }
-.onboarding-sport-check {
-  flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center;
-  border-radius: var(--radius-button); background: var(--color-accent-strong); color: var(--color-on-accent);
-}
-.onboarding-sport-soon-tag {
-  flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
-  border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
-}
-
-/* Apple dark: an open section is plain content under a hairline, not a card (docs/ui-patterns.md, "Open sections"). */
-.open-section {
-  border-top: 1px solid var(--color-border);
-  padding-top: var(--space-md);
-}
-
-/* The shared page header row (PageHeaderRow): title and tabs on one line when the tabs get at least 15rem, else tabs on their own row. */
-.page-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-sm) var(--space-md); }
-.page-head-title { flex: 0 0 auto; }
-.page-head-title h1 { white-space: nowrap; }
-.page-head-tabs { flex: 1 1 15rem; min-width: 0; }
-.page-head[data-one-line] { flex-wrap: nowrap; }
-
-/* Apple dark: a list is plain rows with hairlines between them, no box around it. */
-.open-list { border-top: 1px solid var(--color-border); }
-
-/* Apple dark player card (group 5b): the photo and name sit on the team colour, the key numbers are large plain text under it, no tiles, pills or glow. */
-.pqv-field,
-.pqv-sweep { display: none; }
-.pqv-modal { box-shadow: none; background: var(--color-surface-primary); }
-.pqv-hero-top {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  column-gap: var(--space-md);
-  align-items: center;
-}
-.pqv-hero-top--team {
-  padding: var(--space-md);
-  border-radius: var(--radius-lg);
-}
-/* A photo on the team colour wears no ring or halo (the prestige halo is for photos on plain surfaces). */
-.pqv-hero-top--team [class*="prestige"]::before,
-.pqv-hero-top--team [class*="prestige"]::after,
-.hero-story-head [class*="prestige"]::before,
-.hero-story-head [class*="prestige"]::after { content: none; }
-.pqv-modal .pqv-hero-top--team .pqv-hero-avatar-col :is(span, img) { border: 0 !important; box-shadow: none !important; }
-.pqv-hero-top--team .position-badge { color: inherit; }
-.pqv-hero-top--team [data-testid="injury-chip"] {
-  background: var(--color-surface-primary);
-  padding: 2px 8px;
-  border-radius: 6px;
-}
-.pqv-archetype-pill {
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-}
-.pqv-stat-tile {
-  min-height: 0;
-  padding: var(--space-sm) 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  align-items: flex-start;
-  text-align: left;
-}
-.pqv-stat-tile-value { font-size: var(--text-display, 2rem); font-weight: 700; }
-.pqv-stat-tile-divider { display: none; }
-.pp-hero--team { padding: var(--space-md); border-radius: var(--radius-lg); }
-.pp-hero--team .position-badge { color: inherit; }
-.pp-hero .pqv-meta-pill { padding: 0; border: none; border-radius: 0; background: none; }
-.pp-hero--team .pp-hero-id,
-.pp-hero--team .pp-hero-id * { color: inherit !important; }

@@ -99,7 +99,7 @@ function BoardRowItem({ row, top, tierColor, otherLabel, positionUpper }: { row:
             </button>
           )}
           <span className="truncate text-xs" style={{ color: "var(--color-text-muted)" }}>{metaLine(player)}</span>
-          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full" style={{ background: "var(--color-border)" }} role="img" aria-label={`${pct}% of the #1 value`}>
+          <div className="mt-0.5 h-1.5 overflow-hidden rounded-full" style={{ background: "rgba(255,255,255,0.1)" }} role="img" aria-label={`${pct}% of the #1 value`}>
             <div className="h-full rounded-full" style={{ width: `${pct}%`, background: tierColor }} data-testid="rank-bar" />
           </div>
         </div>
@@ -142,7 +142,7 @@ export function RankingsBoard({ tiers, otherLabel, positionUpper }: { tiers: rea
         return (
           <section key={`${tier.number}-${tier.tierId}`} className="glass-surface overflow-hidden" style={{ borderLeft: `4px solid ${color}` }} aria-label={`Tier ${tier.number}, ${tier.label}`} data-testid="rankings-tier">
             <header className="flex items-center justify-between gap-2 px-3 py-2.5">
-              <h2 className="flex min-w-0 items-center gap-2 text-xs font-extrabold " style={{ color, letterSpacing: "0.08em" }}>
+              <h2 className="flex min-w-0 items-center gap-2 text-xs font-extrabold uppercase" style={{ color, letterSpacing: "0.08em" }}>
                 <span className="truncate">Tier {tier.number} · {tier.label}</span>
                 <TierGems tier={tier.label} />
               </h2>

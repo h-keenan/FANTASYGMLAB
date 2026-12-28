@@ -145,8 +145,8 @@ export function ReasoningTags({ tags }: { tags: string[] }) {
       {tags.map((tag) => (
         <span
           key={tag}
-          className="text-xs font-semibold"
-          style={{ color: "var(--color-text-secondary)" }}
+          className="px-1.5 py-0.5 text-xs font-bold"
+          style={{ background: "var(--color-surface-muted)", color: "var(--color-text-secondary)" }}
         >
           {tag}
         </span>
@@ -231,7 +231,7 @@ export function TradeIdeaCardView({
           <span className="min-w-0 flex-1">
             <TeamNameLink leagueId={leagueId} rosterId={idea.partner_roster_id} name={idea.partner_team_name} avatarUrl={idea.partner_team_avatar_url} showAvatar avatarSize={24} />
           </span>
-          <span className="shrink-0 font-bold" style={{ color: deltaColor }}>{tradeIdeaGainText(gain)}</span>
+          <span className="shrink-0 font-black" style={{ color: deltaColor }}>{tradeIdeaGainText(gain)}</span>
         </span>
       }
       give={idea.package.send.map((a, i) => tradeCardAsset(a, i, openAsset))}
@@ -248,8 +248,12 @@ export function TradeIdeaCardView({
           {tags.map((tag) => (
             <span
               key={tag.label}
-              className="flex items-center gap-1 text-xs font-semibold"
-              style={{ color: tag.color }}
+              className="flex items-center gap-1 px-1.5 py-0.5 uppercase text-xs font-extrabold"
+              style={{
+                color: tag.color,
+                background: "var(--color-surface-muted)",
+                letterSpacing: "var(--letter-spacing-badge)",
+              }}
             >
               {tag.kind === "category" ? <TradeCategoryGlyph category={idea.category} /> : null}
               {tag.label}
@@ -274,8 +278,8 @@ export function TradeIdeaCardView({
             return asset ? (
               <span
                 key={playerId}
-                className="inline-flex items-center gap-1 text-xs font-bold"
-                style={{ color: "var(--color-text-primary)" }}
+                className="inline-flex items-center gap-1 pr-2 text-xs font-bold"
+                style={{ border: "var(--border-width-default) solid var(--color-accent)", borderRadius: "var(--radius-pill)", color: "var(--color-text-primary)" }}
               >
                 <PlayerTap player={{ id: playerId, name: asset.name ?? "Player", position: asset.position, team: asset.team }} className="inline-flex items-center gap-1 text-left">
                   <PlayerAvatar playerId={playerId} name={asset.name} position={asset.position} team={asset.team} size={22} />
@@ -299,8 +303,8 @@ export function TradeIdeaCardView({
       ) : null}
       {showExplanations && reason ? (
         <p
-          className="text-sm"
-          style={{ color: "var(--color-text-secondary)" }}
+          className="text-sm pl-3"
+          style={{ color: "var(--color-text-secondary)", borderLeft: "2px solid var(--color-border-strong)" }}
         >
           {reason}
         </p>
@@ -327,10 +331,10 @@ export function TradeIdeaCardView({
       ) : null}
 
       <div className="flex items-baseline gap-2">
-        <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Balance
         </span>
-        <span className="text-xl font-bold" style={{ color: deltaColor, fontVariantNumeric: "tabular-nums" }}>
+        <span className="text-xl font-black" style={{ color: deltaColor, fontVariantNumeric: "tabular-nums" }}>
           {deltaText}
         </span>
       </div>
@@ -348,7 +352,7 @@ export function TradeIdeaCardView({
       <div className="flex flex-col gap-3 pt-2" style={{ borderTop: "var(--border-width-default) solid var(--color-border)" }}>
           {showExplanations && moreReason ? (
             <div className="flex flex-col gap-1">
-              <span className="text-xs font-semibold" style={{ color: "var(--color-text-primary)" }}>
+              <span className="text-xs uppercase font-bold" style={{ color: "var(--color-information)" }}>
                 Why this works
               </span>
               <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>

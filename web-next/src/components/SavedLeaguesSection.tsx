@@ -74,7 +74,7 @@ export function SavedLeaguesSection() {
     <section className="flex flex-col gap-2" aria-labelledby="account-saved-leagues-heading">
       <h2
         id="account-saved-leagues-heading"
-        className="text-xs font-bold px-1"
+        className="text-xs font-bold uppercase px-1"
         style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}
       >
         Saved leagues
@@ -84,7 +84,7 @@ export function SavedLeaguesSection() {
           {error}
         </p>
       ) : null}
-      <ul className="enter-list open-section flex flex-col">
+      <ul className="enter-list glass-surface flex flex-col">
         {leagues.map((league, index) => (
           <li
             key={league.league_id}

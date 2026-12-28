@@ -108,7 +108,7 @@ export function rankingsHeroView(me: RankingsTeamLike, total: number, opts: { pl
   const week = opts.weekLabel ? opts.weekLabel.charAt(0).toLowerCase() + opts.weekLabel.slice(1) : "this season";
   const bar = (key: RankBarView["key"], label: string, rank: number | null, tied: boolean): RankBarView => {
     const f = rankFraction(rank, total);
-    return { key, label, rankText: rankText(rank, tied), fill: f == null || rank == null ? 0 : Math.max(0.08, (total - rank + 1) / Math.max(1, total)), tone: rankTone(rank, total) };
+    return { key, label, rankText: rankText(rank, tied), fill: f == null ? 0 : Math.max(0.08, f), tone: rankTone(rank, total) };
   };
   return {
     kicker: RANKINGS_COPY.yourStanding,

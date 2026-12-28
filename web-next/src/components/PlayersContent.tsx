@@ -5,7 +5,6 @@ import { ProspectsTab } from "@/components/ProspectsTab";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
 import { parsePlayersTab, type PlayersTab } from "@/lib/pageTabs";
 import { EmptyState } from "@/components/EmptyState";
-import { ButtonLink } from "@/components/Button";
 import { PlayerAccordionRow, usePlayerAccordion } from "@/components/ui/PlayerAccordionRow";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import type { PlayerFact } from "@/lib/playerAnatomy";
@@ -122,7 +121,7 @@ function sortedStatFact(player: RankedPlayer, sortOption: PlayersSortOption, sor
   const stat = findPlayersStat(player, sortOption.key);
   if (!stat) return null;
   const display = sortMode === "percentile" ? (stat.percentile != null ? formatPlayersPercentile(stat.percentile) : "—") : formatPlayersStatValue(stat);
-  return { key: `stat-${stat.label}`, label: `${stat.label}${sortMode === "percentile" ? " pct" : ""}`, value: display };
+  return { key: `stat-${stat.label}`, label: `${stat.label}${sortMode === "percentile" ? " pct" : ""}`.toUpperCase(), value: display };
 }
 
 function PlayerRow({
@@ -152,8 +151,8 @@ function PlayerRow({
   const extraFacts: PlayerFact[] = [];
   const sorted = sortedStatFact(player, sortOption, sortMode);
   if (sorted) extraFacts.push(sorted);
-  if (player.position && player.position_rank) extraFacts.push({ key: "posrank", label: "Pos rank", value: `${player.position}${player.position_rank}` });
-  if (idpConfidence) extraFacts.push({ key: "basis", label: "Basis", value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
+  if (player.position && player.position_rank) extraFacts.push({ key: "posrank", label: "POS RANK", value: `${player.position}${player.position_rank}` });
+  if (idpConfidence) extraFacts.push({ key: "basis", label: "BASIS", value: IDP_CONFIDENCE_LABEL[idpConfidence] ?? idpConfidence });
   const trade = idpConfidence ? null : gamePlanTileHref("trade-analyzer", leagueId, leagueName, player.player_id);
   // coridian_, 2026-10-20: "a way when searching for players to quickly add that player to a trade" (Trade Analyzer
   // ?playerId= deep link). It is the tile's one primary action; Compare is the secondary link.
@@ -161,7 +160,6 @@ function PlayerRow({
     <PlayerAccordionRow
       player={{ id: player.player_id, name: player.name || `Player ${player.player_id}`, position: player.position, team: player.team, age: player.age, tier: player.tier }}
       mode="desk"
-      shortName
       value={player.score ?? null}
       ovr={idpConfidence ? null : player.overall_rating ?? null}
       extraFacts={extraFacts}
@@ -171,9 +169,9 @@ function PlayerRow({
       onOpenProfile={() => openPlayer({ ...player, name: player.name || `Player ${player.player_id}`, sourceLabel: "Players", leagueId, leagueName })}
       primaryAction={
         trade ? (
-          <ButtonLink href={trade} size="sm">
+          <a href={trade} className="inline-flex items-center justify-center px-3 text-sm font-extrabold" style={{ minHeight: "var(--touch-target-min)", background: "var(--color-action)", color: "#1a1300", borderRadius: "var(--radius-control)" }}>
             Trade ideas
-          </ButtonLink>
+          </a>
         ) : null
       }
     >
@@ -448,7 +446,7 @@ export function PlayersContent({
             <div className="flex flex-col gap-4">
               {pickSeasons.map(([season, seasonPicks]) => (
                 <div key={season} className="flex flex-col gap-2">
-                  <span className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+                  <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
                     {season || "Future"}
                   </span>
                   <div className="glass-surface">

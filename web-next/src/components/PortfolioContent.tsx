@@ -3,31 +3,38 @@
 import { rosterValueRankLabel } from "@/lib/computedSurface";
 import { PageTitle } from "@/components/PageTitle";
 import { InfoMark } from "@/components/ui/InfoMark";
-import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   api,
+  type BriefingItem,
   type PortfolioFailedLeague,
   type PortfolioLeague,
   type PortfolioResponse,
   type PortfolioSavedLeague,
 } from "@/lib/api";
+import { categoryColorVar, categoryLabel } from "@/lib/portfolioPresentation";
+import { BriefingItemPlayers, briefingItemIsSinglePlayer } from "@/components/BriefingItemPlayers";
 import { Button, ButtonLink } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
+import { HeroCard } from "@/components/ui/HeroCard";
 import { LeagueCrest } from "@/components/LeagueCrest";
-import { ListRow } from "@/components/ui/kit";
+import { PhotoRow } from "@/components/ui/PhotoRow";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { Tag } from "@/components/ui/Tag";
 import { Icon } from "@/components/ui/Icon";
 import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
-import { LEAGUE_ROW_COPY } from "@/lib/leagueRowView";
+import { continueInStats, LEAGUE_ROW_COPY, leagueRowSub } from "@/lib/leagueRowView";
 import { shortPlayerName } from "@/lib/playerNameDisplay";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { PortfolioExposureView } from "@/components/PortfolioExposureView";
 import { PortfolioFreeStanding } from "@/components/PortfolioFreeStanding";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { SampleLeagueLink } from "@/components/SampleLeagueBanner";
-import { formatRank } from "@/components/SnapshotTile";
+import { FillBar, formatRank } from "@/components/SnapshotTile";
+import { TeamAvatar } from "@/components/TeamAvatar";
+import { ToneBadge } from "@/components/ToneBadge";
 import { SkeletonBlock } from "@/components/Skeleton";
 import { PORTFOLIO_CARD_MIN_HEIGHT, PORTFOLIO_SHELL_SKELETON_COUNT } from "@/lib/portfolioLoader";
 import { ArchivedLeaguesSection, LeagueArchiveMenu, type ArchiveResult } from "@/components/LeagueArchive";
@@ -69,6 +76,98 @@ function rankLabel(league: PortfolioLeague): string {
   return `Roster Power ${formatRank(league.power_rank, league.power_rank_tied)}`;
 }
 
+function SignalRow({ item, showDivider }: { item: BriefingItem; showDivider: boolean }) {
+  const color = categoryColorVar(item.category);
+  const label = categoryLabel(item.category);
+  // coridian_, 2026-10-18, screenshot: "not specific just says watch for no
+  // reason" — a signal like "Usage down 13% (high confidence)..." read with
+  // no subject at all, because this only ever showed reason OR headline,
+  // never both. GamePlanCard/WatchListCard show headline (the subject,
+  // e.g. "Ashton Jeanty trending down") AND reason (the detail) as two
+  // separate lines; this now does the same instead of picking just one.
+  const reasonText = item.reason || "";
+  const headlineText = item.headline || "";
+  const showReason = Boolean(reasonText) && reasonText !== headlineText;
+  if (!headlineText && !reasonText) return null;
+
+  const hasPlayerVisual = Boolean(
+    (item.presentation?.trade_package &&
+      (item.presentation.trade_package.send.length > 0 || item.presentation.trade_package.receive.length > 0)) ||
+      (item.route_player_name && item.route_player_id) ||
+      (item.mentioned_players && item.mentioned_players.length > 0),
+  );
+  // Same dedup as modules/daily_gm_briefing_ui.py's _should_show_reason:
+  // a Watch item's reason text is often the same pipe-delimited identity
+  // dump the chips below now already show — showing both is redundant.
+  const showReasonText =
+    showReason && !(item.category === "watch" && hasPlayerVisual && (reasonText.includes(" | ") || reasonText.includes(" - ")));
+
+  const badge = <ToneBadge label={label} color={color} />;
+  const text = (
+    <div className="flex flex-col flex-1 min-w-0">
+      {headlineText ? (
+        <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
+          {headlineText}
+        </span>
+      ) : null}
+      {showReasonText ? (
+        <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+          {reasonText}
+        </span>
+      ) : null}
+    </div>
+  );
+  // coridian_, 2026-10-18, screenshot: "this portfolio looks terrible, with
+  // zero player PFPs. These need to have the compact player cards that we
+  // were supposed to make" — every signal here was a pipe-separated text
+  // dump of player names with no identity at all. Same BriefingItemPlayers
+  // chips Today's Game Plan already uses.
+  const players = <BriefingItemPlayers item={item} sourceLabel="Portfolio" />;
+
+  // coridian_, 2026-10-19, screenshot: "the player card location looks
+  // really awkward with it being under the related text" — for the common
+  // single-player case, the card now sits beside the category pill instead
+  // of stacked below the article text. A trade package (2-column send/
+  // receive grid) or several mentioned players can't realistically sit
+  // beside a small pill without looking cramped, so those keep the
+  // original stacked layout.
+  if (briefingItemIsSinglePlayer(item)) {
+    return (
+      <div
+        className="flex flex-col gap-1.5 mt-2"
+        style={
+          showDivider
+            ? { paddingTop: "var(--space-sm)", borderTop: "var(--border-width-default) solid var(--color-border)" }
+            : undefined
+        }
+      >
+        <div className="flex items-center gap-2">
+          {badge}
+          {players}
+        </div>
+        {text}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="flex flex-col gap-1.5 mt-2"
+      style={
+        showDivider
+          ? { paddingTop: "var(--space-sm)", borderTop: "var(--border-width-default) solid var(--color-border)" }
+          : undefined
+      }
+    >
+      <div className="flex items-start gap-2">
+        {badge}
+        {text}
+      </div>
+      {players}
+    </div>
+  );
+}
+
 /**
  * coridian_, 2026-10-19: a league stuck mid-draft (Sleeper doesn't assign
  * roster players until the whole draft completes — same reason Dashboard's
@@ -81,7 +180,7 @@ function rankLabel(league: PortfolioLeague): string {
  */
 function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
-    <div className="plain-list">
+    <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {leagues.length === 1 ? "Draft still in progress:" : "Drafts still in progress:"} rosters will show up here
         once each draft finishes.
@@ -96,7 +195,7 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
           ariaLabel={`Watch live draft, ${league.league_name}`}
         />
       ))}
-    </div>
+    </Surface>
   );
 }
 
@@ -105,7 +204,7 @@ function DraftingLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) 
  * "Couldn't load / Not your league? Remove" list. */
 function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
   return (
-    <div className="plain-list">
+    <Surface padding="none">
       <p className="px-4 pt-3 pb-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         Portfolio isn&apos;t available for ESPN leagues yet. Open them from My Team instead.
       </p>
@@ -118,7 +217,7 @@ function EspnLeaguesNote({ leagues }: { leagues: PortfolioFailedLeague[] }) {
           href={`/my-team/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
         />
       ))}
-    </div>
+    </Surface>
   );
 }
 
@@ -167,36 +266,134 @@ function FailedLeaguesNote({
   );
 }
 
-/**
- * One league as a plain row in the Home list (Apple dark): the league name, then one line of team, record and ranks, then one
- * useful line (the first signal's headline; else the top asset; else the value rank), a chevron and the archive menu. No card,
- * no photo ring, no unlabelled bar. The other signals and the full standing live on that league's Today and My Team.
- */
-function PortfolioLeagueRow({ league, signalsPending = false, menu }: { league: PortfolioLeague; signalsPending?: boolean; menu?: ReactNode }) {
-  // `top_items` is the already-ranked/deduped signal list, falling back to a one-item list built from `top_item` for a cached response.
-  const signals = league.top_items?.length ? league.top_items : league.top_item ? [league.top_item] : [];
-  const valueRank = rosterValueRankLabel(league.roster_value_rank, league.roster_value_rank_tied);
-  const health = league.health_flag && league.health_flag !== "Stable" ? league.health_flag : "";
-  const line2 = [league.team_name || "Unclaimed team", recordLabel(league), rankLabel(league), valueRank, health].filter(Boolean).join(" \u00B7 ");
+function ContinueInHero({ league }: { league: PortfolioLeague }) {
+  const stats = continueInStats({
+    record: recordLabel(league),
+    rank: league.power_rank != null ? formatRank(league.power_rank, league.power_rank_tied) : null,
+  });
   const topAsset = league.top_asset?.name ? league.top_asset : null;
-  const lead = signals[0];
-  const useful = lead ? lead.headline || lead.reason : topAsset ? `Top asset: ${shortPlayerName(topAsset.name)}${topAsset.position ? `, ${topAsset.position}` : ""}` : "";
-  const dashboardHref = `/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`;
   return (
-    <article className="portfolio-row-in flex items-center" data-portfolio-card="" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
-      <Link href={dashboardHref} aria-label={`Open ${league.league_name} Today`} className="flex min-w-0 flex-1 items-center gap-3 py-3 no-underline" style={{ minHeight: "var(--touch-target-min)", color: "inherit" }}>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-body-lg font-semibold [overflow-wrap:break-word]" data-testid="portfolio-league-name">{league.league_name}</span>
-          <span className="text-body-sm [overflow-wrap:break-word]" style={{ color: "var(--color-text-secondary)" }} data-testid="portfolio-value-rank">{line2}</span>
-          {useful ? (
-            <span className="text-body-sm [overflow-wrap:break-word]" style={{ color: "var(--color-text-primary)" }} data-testid="portfolio-useful-line">{useful}</span>
-          ) : signalsPending ? (
-            <span className="sr-only" aria-busy="true" data-portfolio-signals-pending="">Loading signals</span>
-          ) : null}
-        </span>
-        <span aria-hidden="true" className="shrink-0" style={{ color: "var(--color-text-muted)" }}><Icon name="chevron-right" size="sm" /></span>
-      </Link>
-      <div className="shrink-0">{menu}</div>
+    <HeroCard
+      kicker={LEAGUE_ROW_COPY.continueIn}
+      title={league.league_name}
+      leading={<LeagueCrest leagueId={league.league_id} name={league.league_name} size={52} />}
+      stats={stats}
+      primaryLabel={LEAGUE_ROW_COPY.openLeague}
+      primaryHref={`/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`}
+    >
+      {topAsset ? (
+        <PhotoRow
+          last
+          title={shortPlayerName(topAsset.name)}
+          sub={leagueRowSub([LEAGUE_ROW_COPY.topAsset, topAsset.position, topAsset.team])}
+          photo={{ playerId: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}
+        />
+      ) : null}
+    </HeroCard>
+  );
+}
+
+function PortfolioLeagueCard({ league, signalsPending = false, menu }: { league: PortfolioLeague; signalsPending?: boolean; menu?: ReactNode }) {
+  // Same fallback as modules/portfolio_page.py / mobile's PortfolioScreen:
+  // `top_items` is the already-ranked/deduped signal list, falling back to
+  // a one-item list built from `top_item` for a cached/mocked response from
+  // before PR #1071 added the multi-signal list.
+  const signals = league.top_items?.length ? league.top_items : league.top_item ? [league.top_item] : [];
+  const record = recordLabel(league);
+  // Top-3 gets the gold/silver/bronze pill badge below instead of this
+  // "Roster Power #N" text — showing both would say the same rank twice
+  // (mirrors modules/portfolio_page.py: `rank_text` is only set when there's
+  // no `rank_badge`).
+  const showRankBadge = league.power_rank != null && league.power_rank <= 3;
+  const valueRank = rosterValueRankLabel(league.roster_value_rank, league.roster_value_rank_tied);
+  const metadata = [record, showRankBadge ? "" : rankLabel(league)].filter(Boolean).join(" · ");
+  const topAsset = league.top_asset?.name ? league.top_asset : null;
+  const games = (league.wins ?? 0) + (league.losses ?? 0) + (league.ties ?? 0);
+  const winFill = games > 0 ? ((league.wins ?? 0) + (league.ties ?? 0) / 2) / games : null;
+  const showHealthFlag = Boolean(league.health_flag) && league.health_flag !== "Stable";
+  const dashboardHref = `/dashboard/${encodeURIComponent(league.league_id)}?name=${encodeURIComponent(league.league_name)}`;
+
+  return (
+    <article className="portfolio-row-in" data-portfolio-card="" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
+      <Surface padding="none" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
+      <div className="flex items-center">
+        <div className="min-w-0 flex-1">
+          {/* Same Sleeper CDN avatar the user's own roster has everywhere else. The whole header row opens the
+              dashboard; the archive menu is its own 44px control beside it, never inside the row. */}
+          <ListRow
+            divider={false}
+            avatar={<TeamAvatar avatarUrl={league.team_avatar_url} name={league.team_name} size={32} />}
+            title={`${league.team_name || "Unclaimed team"} in ${league.league_name}`}
+            subtitle={metadata || undefined}
+            trailing={showRankBadge ? <ToneBadge label={formatRank(league.power_rank, league.power_rank_tied)} color="var(--color-accent)" /> : undefined}
+            href={dashboardHref}
+            ariaLabel={`Open ${league.league_name} Dashboard`}
+          />
+        </div>
+        <div className="shrink-0 pr-2">{menu}</div>
+      </div>
+      {valueRank ? (
+        <p className="px-4 text-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="portfolio-value-rank">
+          {valueRank}
+        </p>
+      ) : null}
+      <div className="flex flex-col px-4 pb-3">
+
+      {topAsset ? (
+        <div className="mt-2" data-testid="portfolio-top-asset">
+          <PhotoRow
+            last
+            title={shortPlayerName(topAsset.name)}
+            sub={leagueRowSub([LEAGUE_ROW_COPY.topAsset, topAsset.position, topAsset.team])}
+            photo={{ playerId: topAsset.player_id, name: topAsset.name ?? "", position: topAsset.position, team: topAsset.team, tier: topAsset.tier }}
+          />
+        </div>
+      ) : null}
+
+      {winFill !== null ? (
+        <div className="mt-2" data-testid="portfolio-record-bar">
+          <FillBar fill={winFill} label={`${league.league_name} win rate`} />
+        </div>
+      ) : null}
+
+      {showHealthFlag ? (
+        <div className="mt-2">
+          <Tag label={league.health_flag} tone="caution" />
+        </div>
+      ) : null}
+
+      {signals.length > 0 ? (
+        <div className="flex flex-col">
+          {/* coridian_, 2026-10-19 (screenshot): "this is a trade and a
+              usage alert and something else, but they're not clearly
+              segregated, and so it all looks one interconnected piece of
+              information" — Dashboard's own Today's Game Plan already
+              separates TOP PRIORITY/WATCH cards with a real divider
+              (GamePlanCard/WatchListCard each render as their own bordered
+              card); this compact Portfolio list stacked the same signals
+              with nothing but a category chip to tell them apart. */}
+          {signals.map((item, index) => (
+            <SignalRow key={item.recommendation_id || `${item.category}-${index}`} item={item} showDivider={index > 0} />
+          ))}
+        </div>
+      ) : signalsPending ? (
+        // Headline-first row: the signals are still being computed server-side.
+        <div className="flex flex-col gap-2 mt-3" aria-busy="true" data-portfolio-signals-pending="">
+          <span className="sr-only">Loading signals…</span>
+          <SkeletonBlock width="85%" height={14} />
+          <SkeletonBlock width="65%" height={12} />
+        </div>
+      ) : (
+        <p className="text-sm mt-2" style={{ color: "var(--color-text-muted)" }}>
+          Open this league to see your Next Move.
+        </p>
+      )}
+
+      <ButtonLink href={dashboardHref} variant="ghost" fullWidth className="mt-3">
+        Open {league.league_name} Dashboard →
+      </ButtonLink>
+      </div>
+      </Surface>
     </article>
   );
 }
@@ -226,14 +423,33 @@ export function PortfolioLeagueSkeleton({
     return () => clearTimeout(id);
   }, [league, onRetry]);
   return (
-    <article className="flex flex-col gap-2 py-3" aria-busy="true" data-portfolio-skeleton="" style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}>
+    <article
+      className="glass-surface flex flex-col p-4"
+      aria-busy="true"
+      data-portfolio-skeleton=""
+      style={{ minHeight: PORTFOLIO_CARD_MIN_HEIGHT }}
+    >
       <span className="sr-only">Loading {league ? league.league_name : "your leagues"}…</span>
-      <div className="flex min-w-0 flex-col gap-2" aria-hidden="true">
-        {league ? <span className="text-body-lg font-semibold" style={{ color: "var(--color-text-muted)" }}>{league.league_name}</span> : <SkeletonBlock width="55%" height={18} />}
-        <SkeletonBlock width="70%" height={12} />
+      <div className="flex items-start gap-2" aria-hidden="true">
+        <SkeletonBlock width={32} height={32} radius="var(--radius-pill)" />
+        <div className="flex flex-col gap-2 min-w-0 flex-1">
+          {league ? (
+            <h3 style={{ font: "var(--font-card-title)", color: "var(--color-text-muted)" }}>{league.league_name}</h3>
+          ) : (
+            <SkeletonBlock width="55%" height={18} />
+          )}
+          <SkeletonBlock width="35%" height={12} />
+        </div>
       </div>
+      <div className="flex flex-col gap-3 mt-4" aria-hidden="true">
+        <SkeletonBlock width="85%" height={14} />
+        <SkeletonBlock width="70%" height={12} />
+        <SkeletonBlock width="80%" height={14} />
+        <SkeletonBlock width="60%" height={12} />
+      </div>
+      <SkeletonBlock width="45%" height={14} className="mt-4" />
       {slow && league && onRetry ? (
-        <p className="text-xs flex items-center gap-2" style={{ color: "var(--color-text-muted)" }}>
+        <p className="text-xs mt-3 flex items-center gap-2" style={{ color: "var(--color-text-muted)" }}>
           Taking longer than usual…
           <button type="button" className="tap-link font-bold" style={{ color: "var(--color-accent)" }} onClick={() => onRetry(league.league_id)}>
             Try again
@@ -252,8 +468,9 @@ export function PortfolioLeagueSkeleton({
  * one-league cap. */
 function AddLeagueRow() {
   return (
-    <div className="plain-list">
+    <Surface padding="none">
       <ListRow
+        divider={false}
         href="/connect-league"
         title="Connect a league"
         avatar={
@@ -262,9 +479,7 @@ function AddLeagueRow() {
           </span>
         }
       />
-      {/* The account row: one place for plan, notifications and sign-out, so Home does not repeat it as a banner or a second button. */}
-      <ListRow divider={false} href="/account" title="Account" subtitle="Plan, notifications and sign out" testId="home-account-row" />
-    </div>
+    </Surface>
   );
 }
 
@@ -282,7 +497,7 @@ export function PortfolioShell() {
   return (
     <main className="page-shell" data-portfolio-shell="">
       <PortfolioHeader title="Your leagues" />
-      <div className="plain-list">
+      <div className="flex flex-col gap-4">
         {Array.from({ length: PORTFOLIO_SHELL_SKELETON_COUNT }, (_, index) => (
           <PortfolioLeagueSkeleton key={index} />
         ))}
@@ -463,7 +678,9 @@ export function PortfolioContent({
 
       {/* Home (2026-11-16: Home + Portfolio became one): the league list below is both the switcher and your standing
           across every league. The heading is the target of /portfolio's redirect (#standing). */}
-      <span id="standing" aria-hidden="true" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }} />
+      <SectionTitle id="standing" style={{ scrollMarginTop: "calc(var(--shell-header-height, 3.5rem) + 0.5rem)" }}>
+        Your standing across every league
+      </SectionTitle>
 
       {view === "exposure" ? (
         <PortfolioExposureView lens={data.lens} />
@@ -482,22 +699,22 @@ export function PortfolioContent({
           None of your saved leagues could be loaded right now. Try again in a moment.
         </p>
       ) : activeCards.length > 0 || pendingCards.length > 0 ? (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-4">
+          {activeCards.length >= 2 ? <ContinueInHero league={firstLoadedLeague(activeCards, order)} /> : null}
           <SectionTitle>{LEAGUE_ROW_COPY.allLeagues}</SectionTitle>
           <div className="flex items-center">
-            <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
+            <span className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
               Roster Power
             </span>
             <InfoMark label="Roster Power" glossary={["rosterPower"]} />
           </div>
-          <div className="plain-list">
           {cardSlots(activeCards, pendingCards, order).map((slot, position) => (
             <Fragment key={slot.league.league_id}>
               {/* The first league still waiting on the loader's window: scrolling
                   it near the viewport releases the next few (lib/portfolioLoader). */}
               {onNearEnd && position === windowSize ? <NearEndSentinel key={windowSize} onNearEnd={onNearEnd} /> : null}
               {slot.kind === "league" ? (
-                <PortfolioLeagueRow
+                <PortfolioLeagueCard
                   league={slot.league}
                   signalsPending={signalsPending.includes(slot.league.league_id)}
                   menu={
@@ -513,7 +730,6 @@ export function PortfolioContent({
               )}
             </Fragment>
           ))}
-          </div>
         </div>
       ) : null}
       <AddLeagueRow />
@@ -554,6 +770,11 @@ type CardSlot = { kind: "league"; league: PortfolioLeague } | { kind: "pending";
 /** Loaded cards and still-loading skeletons, in saved-league order (so a
  * card never jumps position when an earlier league finishes later). */
 /** The league the Continue in hero points at: the first loaded league in saved order. */
+function firstLoadedLeague(leagues: PortfolioLeague[], order?: string[]): PortfolioLeague {
+  const byId = new Map(leagues.map((league) => [league.league_id, league]));
+  return (order ?? []).map((id) => byId.get(id)).find(Boolean) ?? leagues[0];
+}
+
 function cardSlots(leagues: PortfolioLeague[], pending: PortfolioSavedLeague[], order?: string[]): CardSlot[] {
   if (!order) {
     return [

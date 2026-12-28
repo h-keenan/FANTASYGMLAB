@@ -86,7 +86,7 @@ export function ReviewCardView({ card }: { card: ReviewCard }) {
       <div className="flex flex-wrap items-start gap-2">
         <ReviewGlyphChip glyph={card.glyph} tone={card.tone} />
         <div className="flex min-w-[9rem] flex-1 flex-col">
-          <span className="text-xs font-extrabold" style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{card.label}</span>
+          <span className="text-xs uppercase font-extrabold" style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>{card.label}</span>
           <p className="text-sm font-bold break-words">{card.headline}</p>
         </div>
         <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
@@ -186,7 +186,7 @@ function LeaderGroup({ group }: { group: ReviewLeaderGroup }) {
     <div className="glass-surface flex min-w-0 flex-col gap-1 p-3" data-testid="review-leaders">
       <div className="flex items-center gap-2">
         {group.pos ? <span className="w-11 shrink-0"><PositionBadge position={group.pos} /></span> : null}
-        <span className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {group.pos ? "Leaders" : group.title}
         </span>
       </div>

@@ -96,7 +96,7 @@ export function DesktopSidebar() {
 
       {sample ? (
         <div className="flex flex-col gap-1" data-testid="sample-sidebar-views">
-          <span className="text-xs font-bold px-1" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+          <span className="text-xs font-bold uppercase px-1" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
             {SAMPLE_LEAGUE_NAME}
           </span>
           {SAMPLE_TABS.map((tab) => (
@@ -162,7 +162,7 @@ function SidebarSection({
   return (
     <div className="flex flex-col gap-1">
       <span
-        className="text-xs font-bold px-1"
+        className="text-xs font-bold uppercase px-1"
         style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}
       >
         {label}
@@ -185,7 +185,7 @@ function SidebarSection({
                   boxShadow: active ? "inset 3px 0 0 var(--color-accent)" : undefined,
                 }}
               >
-                <span className="shrink-0" style={{ color: active ? "var(--color-accent)" : "var(--color-text-secondary)" }}>
+                <span className="shrink-0" style={{ color: destination.color }}>
                   <NavDestinationGlyph name={destination.glyph} size={18} />
                 </span>
                 <span

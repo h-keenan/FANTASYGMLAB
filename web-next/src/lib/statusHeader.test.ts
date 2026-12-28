@@ -97,7 +97,7 @@ describe("FantasyDesk adapters", () => {
     expect(model.context).toBe("Week 9 vs Rival");
     expect(model.stats.map((s) => s.key)).toEqual(["standing", "odds", "trades"]);
     expect(model.primary).toEqual({ label: "Fix lineup", href: "/m" });
-    expect(model.kicker).toBe("This week");
+    expect(model.kicker).toBe("THIS WEEK");
   });
   it("Today: nothing to say means no header", () => {
     expect(buildTodayStatusHeader({ matchup: null, hero: null, lineup: null, standing: null, attention: [], tradeCount: 0, hrefs })).toBeNull();
@@ -130,7 +130,7 @@ describe("Fantasy Sim adapters", () => {
   it("Home: ring is the win chance, a bye week has no ring, the first open step is the action", () => {
     const base = { week: 7, seasonLabel: "Season 3", record: "5-1", rank: 2, teams: 12, inPlayoffs: true, opponentName: "Titans", winProb: 0.623, bye: false, injuredCount: 1, offers: 0, waiverTargets: 2, attention: [], next: { label: "Set your lineup", actionKey: "team" } };
     const model = buildSimStatusHeader(base);
-    expect(model.kicker).toBe("Week 7 · Season 3");
+    expect(model.kicker).toBe("WEEK 7 · SEASON 3");
     expect(model.headline).toBe("You are 5-1");
     expect(model.context).toBe("Next: vs Titans");
     expect(model.ring?.pct).toBe(62);

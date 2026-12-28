@@ -140,7 +140,7 @@ export function FirstLeagueGuide() {
         </Link>
       </div>
       <div className="guide-hero flex flex-col gap-2">
-        <p className="m-0 text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
+        <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.eyebrow}</p>
         <h1 style={{ font: "var(--font-page-title)" }}>{GUIDE_COPY.title}</h1>
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.intro}</p>
       </div>
@@ -152,7 +152,7 @@ export function FirstLeagueGuide() {
       </ul>
 
       <section className="onboarding-glass flex flex-col gap-3 p-4" aria-label={GUIDE_COPY.connectEyebrow}>
-        <p className="m-0 text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.connectEyebrow}</p>
+        <p className="m-0 text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>{GUIDE_COPY.connectEyebrow}</p>
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>{GUIDE_COPY.connectBody}</p>
         <ButtonLink href="/connect-league" variant="primary" fullWidth onClick={() => track(GUIDE_EVENTS.connectClicked)} data-testid="guide-connect">
           {GUIDE_COPY.connectCta}

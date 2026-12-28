@@ -18,6 +18,7 @@ import { OptionRadioGroup } from "@/components/OptionRadioGroup";
 import { useDisplayPreferences } from "@/context/DisplayPreferencesContext";
 import { useExperienceLevel } from "@/context/ExperienceLevelContext";
 import { DENSITY_OPTIONS, THEME_OPTIONS } from "@/lib/displayPreferences";
+import { OLED_BLACK_DESCRIPTION, OLED_BLACK_LABEL } from "@/lib/oledBlackCopy";
 import {
   EXPERIENCE_LEVEL_OPTIONS,
   type ExperienceLevel,
@@ -35,7 +36,7 @@ import { SleeperUsernameRelink } from "@/components/SleeperUsernameRelink";
 import { ConfirmInPlace } from "@/components/ui/ConfirmInPlace";
 import { ACCOUNT_SECTION_TITLE } from "@/lib/accountSections";
 import { Icon } from "@/components/ui/Icon";
-import { ListRow } from "@/components/ui/kit";
+import { ListRow, Surface } from "@/components/ui/kit";
 import { supportMailto } from "@/lib/support";
 import { api } from "@/lib/api";
 import { basketballData } from "@/lib/basketball";
@@ -168,18 +169,23 @@ function ToggleRow({ title, copy, toggle }: { title: string; copy: string; toggl
  * density and theme sync through /v1/preferences, so a choice made in
  * either place follows the account. College is per-browser, like the app. */
 function DisplaySettings() {
-  const { density, setDensity, themeMode, setThemeMode, collegeInterest, setCollegeInterest } = useDisplayPreferences();
+  const { density, setDensity, themeMode, setThemeMode, oledBlack, setOledBlack, collegeInterest, setCollegeInterest } = useDisplayPreferences();
   return (
     <>
       <OptionRadioGroup id="account-density-label" label="Density" options={DENSITY_OPTIONS} value={density} onChange={setDensity} />
       <OptionRadioGroup id="account-theme-label" label="Theme" options={THEME_OPTIONS} value={themeMode} onChange={setThemeMode} />
       <ToggleRow
+        title={OLED_BLACK_LABEL}
+        copy={OLED_BLACK_DESCRIPTION}
+        toggle={<Toggle checked={oledBlack} label={OLED_BLACK_LABEL} onChange={setOledBlack} />}
+      />
+      <ToggleRow
         title="College football"
         copy="Show College Scouting in the menu"
         toggle={
           <Toggle
-            label="College football"
             checked={collegeInterest === "on"}
+            stateLabel={collegeInterest === "on" ? "On" : "Off"}
             onChange={(next) => setCollegeInterest(next ? "on" : "off")}
           />
         }
@@ -188,23 +194,55 @@ function DisplaySettings() {
   );
 }
 
-/** Row icons are no longer drawn (plain grouped lists); the prop stays so call sites keep naming what a row is. */
 type RowGlyph = "mail" | "user" | "card" | "compass" | "sliders" | "bell" | "shield" | "download" | "trash" | "help" | "tour" | "grid" | "doc" | "people" | "gift" | "logout";
+
+const GLYPH_PATHS: Record<RowGlyph, string> = {
+  mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+  user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6",
+  card: "M3 6h18v12H3zM3 10h18",
+  compass: "M12 21a9 9 0 100-18 9 9 0 000 18zM15.5 8.5l-2 5-5 2 2-5z",
+  sliders: "M4 8h10M18 8h2M4 16h2M10 16h10M14 6v4M6 14v4",
+  bell: "M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4",
+  shield: "M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  trash: "M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13",
+  help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5M12 17v.1",
+  tour: "M12 21a9 9 0 100-18 9 9 0 000 18zM10 8.5v7l6-3.5z",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+  doc: "M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5",
+  people: "M9 11a3 3 0 100-6 3 3 0 000 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 11a2.5 2.5 0 100-5M18 15c2 .5 3 2 3 5",
+  gift: "M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-4-5-3-4 0M12 7c2-4 5-3 4 0",
+  logout: "M10 4H5v16h5M15 8l4 4-4 4M19 12H9",
+};
+
+function Glyph({ name, color = "var(--color-text-secondary)" }: { name: RowGlyph; color?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center"
+      style={{ width: "1.75rem", height: "1.75rem", borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 14%, transparent)`, color }}
+    >
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+        <path d={GLYPH_PATHS[name]} />
+      </svg>
+    </span>
+  );
+}
 
 function SectionHeading({ id, children, color }: { id: string; children: React.ReactNode; color?: string }) {
   return (
-    <h2 id={id} className="grouped-list-title m-0" style={color ? { color } : undefined}>
+    <h2 id={id} className="text-xs font-bold uppercase px-1" style={{ color: color ?? "var(--color-text-muted)", letterSpacing: "0.03em" }}>
       {children}
     </h2>
   );
 }
 
-/** One grouped card of rows with hairline dividers (never a card per row): the shared Apple-style grouped list look. */
+/** One grouped glass surface of icon rows with hairline dividers (never a card per row). */
 function SettingsGroup({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-2" aria-labelledby={id}>
       <SectionHeading id={id}>{title}</SectionHeading>
-      <div className="grouped-list-card flex flex-col">{children}</div>
+      <Surface padding="none" className="flex flex-col">{children}</Surface>
     </section>
   );
 }
@@ -213,6 +251,8 @@ const ROW_DIVIDER = { borderTop: "var(--border-width-default) solid var(--color-
 
 /** Icon + label + (value | action) row, built on the kit ListRow. A row with an `onPress` / `href` is tappable all over. */
 function SettingsRow({
+  icon,
+  iconColor,
   label,
   value,
   copy,
@@ -221,7 +261,7 @@ function SettingsRow({
   testId,
   children,
 }: {
-  icon?: RowGlyph;
+  icon: RowGlyph;
   iconColor?: string;
   label: string;
   value?: React.ReactNode;
@@ -235,7 +275,7 @@ function SettingsRow({
     children || (value && typeof value !== "string") ? (
       <span className="flex items-center gap-2">
         {value ? (
-          <span className="text-sm text-right min-w-0" style={{ color: "var(--color-text-secondary)" }}>
+          <span className="text-sm text-right min-w-0 break-words" style={{ color: "var(--color-text-secondary)" }}>
             {value}
           </span>
         ) : null}
@@ -244,6 +284,7 @@ function SettingsRow({
     ) : undefined;
   return (
     <ListRow
+      avatar={<Glyph name={icon} color={iconColor} />}
       title={label}
       subtitle={copy}
       value={trailing ? undefined : (value as string | undefined)}
@@ -258,12 +299,13 @@ function SettingsRow({
 
 /** A row that opens its controls on tap (native details: content stays in the DOM, keyboard accessible). */
 function ExpandSetting({
+  icon,
   label,
   value,
   flush,
   children,
 }: {
-  icon?: RowGlyph;
+  icon: RowGlyph;
   label: string;
   value?: string;
   /** Drop the content padding (a list of full-width ListRows). */
@@ -273,6 +315,9 @@ function ExpandSetting({
   return (
     <details className="settings-row group">
       <summary className="kit-row cursor-pointer list-none" data-divider="false">
+        <span aria-hidden="true" className="flex shrink-0 items-center justify-center" style={{ width: 40, height: 40 }}>
+          <Glyph name={icon} />
+        </span>
         <span className="kit-row-main">
           <span className="kit-row-title">{label}</span>
         </span>
@@ -309,20 +354,27 @@ function ProfileHeader({ user, sleeperUsername }: { user: MeResponse["user"]; sl
   const name = sleeperUsername || user.email || "Your account";
   return (
     <section aria-label="Profile">
-    <div className="flex items-center gap-3 py-2" data-testid="account-profile">
+    <Surface padding="md" className="flex items-center gap-3" testId="account-profile">
       <TeamAvatar name={name} size={56} ringColor={plan === "pro" ? "var(--color-premium)" : "var(--color-border)"} />
       <div className="flex flex-col min-w-0 flex-1 gap-1">
-        <span className="text-lg font-semibold break-words">{name}</span>
+        <span className="text-lg font-bold break-words">{name}</span>
         {sleeperUsername && user.email ? (
           <span className="text-xs break-words" style={{ color: "var(--color-text-muted)" }}>
             {user.email}
           </span>
         ) : null}
       </div>
-      <span className="text-sm font-semibold shrink-0" style={{ color: plan === "pro" ? "var(--color-premium)" : "var(--color-text-secondary)" }}>
+      <span
+        className="text-xs font-bold px-2 py-1 shrink-0"
+        style={{
+          color: plan === "pro" ? "var(--color-premium)" : "var(--color-text-secondary)",
+          border: `var(--border-width-default) solid ${plan === "pro" ? "var(--color-premium)" : "var(--color-border)"}`,
+          borderRadius: "var(--radius-pill)",
+        }}
+      >
         {plan === "pro" ? "Pro" : plan === "free" ? "Free" : "Unavailable"}
       </span>
-    </div>
+    </Surface>
     </section>
   );
 }
@@ -348,7 +400,7 @@ function PlanRow({
         icon="card"
         iconColor={plan === "pro" ? "var(--color-premium)" : undefined}
         label="Plan"
-        value={<span className="whitespace-nowrap">{plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}</span>}
+        value={plan === "pro" ? "Pro plan" : plan === "free" ? "Free plan" : "Unavailable"}
         copy={plan === "unknown" ? "We could not confirm your plan. Nothing has changed." : undefined}
       >
         {plan === "pro" && manage.action === "store_settings" ? (
@@ -412,7 +464,7 @@ function PushSettings({
   const onCount = PUSH_CATEGORY_LABELS.filter((item) => pushCategories[item.value]).length;
   return (
     <ExpandSetting icon="bell" label="Push notifications" value={`${onCount} of ${PUSH_CATEGORY_LABELS.length} on`}>
-      <div className="flex flex-col">
+      <Surface padding="none" className="flex flex-col">
         {PUSH_CATEGORY_LABELS.map((item) => (
           <ListRow
             key={item.value}
@@ -422,6 +474,7 @@ function PushSettings({
               <Toggle
                 checked={pushCategories[item.value]}
                 disabled={togglingPush === item.value}
+                stateLabel={pushCategories[item.value] ? "On" : "Off"}
                 label={item.label}
                 onChange={(next) => {
                   setTogglingPush(item.value);
@@ -431,7 +484,7 @@ function PushSettings({
             }
           />
         ))}
-      </div>
+      </Surface>
       <WebPushToggle />
       <NotificationControls />
     </ExpandSetting>
@@ -482,20 +535,14 @@ function DeleteAccountRow({ onDeleteAccount }: { onDeleteAccount: () => Promise<
   const [error, setError] = useState<string | null>(null);
 
   return (
-    <div>
-      {!confirming ? (
-        <div className="flex flex-col items-center px-4 py-2 text-center">
-          <button
-            type="button"
-            className="w-full font-semibold"
-            style={{ minHeight: "var(--touch-target-min)", color: "var(--color-danger)", background: "transparent", border: 0, fontSize: "var(--text-body-lg)" }}
-            onClick={() => setConfirming(true)}
-          >
-            {ACCOUNT_SECTION_TITLE.danger}
-          </button>
-          <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>Permanently removes your account and data.</span>
-        </div>
-      ) : null}
+    <div style={{ background: "color-mix(in srgb, var(--color-danger) 6%, transparent)" }}>
+      <SettingsRow icon="trash" iconColor="var(--color-danger)" label={ACCOUNT_SECTION_TITLE.danger} copy="Permanently removes your account and data.">
+        {!confirming ? (
+          <Button variant="danger" size="sm" onClick={() => setConfirming(true)}>
+            Delete account
+          </Button>
+        ) : null}
+      </SettingsRow>
       {confirming ? (
         <div className="flex flex-col gap-2 px-4 pb-4">
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
@@ -690,6 +737,7 @@ export function AccountContent({
                 label="Show my trades in the Community Trade Feed"
                 checked={!communityOptedOut}
                 disabled={togglingCommunity}
+                stateLabel={communityOptedOut ? "Off" : "On"}
                 onChange={(show) => {
                   setTogglingCommunity(true);
                   Promise.resolve(onToggleCommunityOptOut(!show)).finally(() => setTogglingCommunity(false));
@@ -697,6 +745,7 @@ export function AccountContent({
               />
             </SettingsRow>,
             <ActionRow key="export" icon="download" label="Export my data" busyLabel="Preparing export…" onRun={onExportData} fallbackError="Could not export your data." />,
+            <DeleteAccountRow key="delete" onDeleteAccount={onDeleteAccount} />,
           ]}
         </RowList>
       </SettingsGroup>
@@ -704,25 +753,11 @@ export function AccountContent({
       <HelpAndLegalGroup />
 
       <section aria-label="Sign out">
-        <div className="grouped-list-card">
-          <ConfirmInPlace
-            plain
-            variant="row"
-            mode="tap-again"
-            label="Sign out"
-            className="block w-full"
-            triggerClassName="w-full font-semibold"
-            triggerStyle={{ minHeight: "var(--touch-target-min)", color: "var(--color-accent)", background: "transparent", border: 0, fontSize: "var(--text-body-lg)", cursor: "pointer" }}
-            onConfirm={onSignOut}
-          />
-        </div>
-      </section>
-
-      {/* The destructive action is last, on its own, so it is never next to a routine row. */}
-      <section aria-label="Delete account">
-        <div className="grouped-list-card">
-          <DeleteAccountRow onDeleteAccount={onDeleteAccount} />
-        </div>
+      <Surface padding="none">
+        <SettingsRow icon="logout" label="Session">
+          <ConfirmInPlace label="Sign out" buttonVariant="secondary" onConfirm={onSignOut} />
+        </SettingsRow>
+      </Surface>
       </section>
     </main>
   );

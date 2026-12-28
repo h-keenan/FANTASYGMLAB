@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach } from "vitest";
 import { describe, expect, it, vi } from "vitest";
 
@@ -70,12 +70,12 @@ describe("DashboardContent for a beginner", () => {
   beforeEach(() => window.localStorage.clear());
   it("keeps the This week help; the rank-term glossary lives with the rank bars on My Team", async () => {
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={FIXTURE} />);
-    await waitFor(() => expect(document.querySelector('[data-also-key="playoffs"]')).not.toBeNull());
+    await screen.findByTestId("overview-playoffs");
     expandHelp();
     // The Playoffs row is a plain row (no "?" in it); the rank glossary lives on My Team.
-    expect(document.querySelector('[data-also-key="playoffs"]')!.querySelectorAll("[data-info-mark]")).toHaveLength(0);
+    expect(screen.getByTestId("overview-playoffs").querySelectorAll("[data-info-mark]")).toHaveLength(0);
     expect(screen.queryByText(/What "This season" means/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^This week lists what needs you first/)).toBeInTheDocument(); // the This week help
+    expect(screen.getByText(/^This week checks six things at a glance/)).toBeInTheDocument(); // the This week help
   });
 
   it("tells a beginner no move is needed when no row needs action", async () => {
@@ -104,7 +104,7 @@ describe("DashboardContent for a beginner", () => {
       ],
     };
     render(<DashboardContent leagueId="abc" leagueName="Dynasty Overlords" data={withIdea} />);
-    await screen.findByText(/Trade with Team Iron/);
+    await screen.findByText("with Team Iron");
     expandHelp();
     expect(screen.getByText(/who you give, who you get/)).toBeInTheDocument(); // the This week "?" carries the trade explainer
     expect(screen.queryByTestId("dashboard-stance-line")).not.toBeInTheDocument();

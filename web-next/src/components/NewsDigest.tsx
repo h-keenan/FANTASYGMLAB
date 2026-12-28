@@ -47,7 +47,7 @@ function RosterStrip({ players, active, onPick }: { players: NewsStripPlayer[]; 
               className="flex w-[4.25rem] shrink-0 flex-col items-center gap-1 text-center"
               style={{ minHeight: "var(--touch-target-min)" }}
             >
-              <span className="relative inline-flex">
+              <span className="relative inline-flex rounded-full" style={{ boxShadow: on ? "0 0 0 2px var(--color-accent-strong)" : undefined, transition: "box-shadow 160ms ease" }}>
                 <PlayerAvatar playerId={p.id} tier={p.tier} size={44} fallbackLabel={p.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2)} />
                 {p.unread ? (
                   <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 rounded-full" style={{ width: 11, height: 11, background: "var(--color-accent-strong)", border: "2px solid var(--color-bg, #000)" }} />

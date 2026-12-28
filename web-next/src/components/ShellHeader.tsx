@@ -101,7 +101,7 @@ export function ShellHeader({ actions }: { actions: ReactNode }) {
         ) : template === "root" ? (
           <Link href="/" aria-label="FantasyDesk home" className="shell-header-brand">
             <Image src="/brand-mark.png" alt="" width={28} height={28} className="brand-mark-icon" style={{ objectFit: "contain" }} />
-            <span className="text-sm font-extrabold " style={{ letterSpacing: "0.03em" }}>FantasyDesk</span>
+            <span className="text-sm font-extrabold uppercase" style={{ letterSpacing: "0.03em" }}>FantasyDesk</span>
           </Link>
         ) : (
           <>

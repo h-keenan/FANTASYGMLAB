@@ -166,7 +166,7 @@ export function NavSheet({
 function NavSection({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <section aria-label={label} className="flex flex-col gap-1">
-      <h3 className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+      <h3 className="text-xs font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
         {label}
       </h3>
       <div className="flex flex-col">{children}</div>

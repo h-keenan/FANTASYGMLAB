@@ -31,7 +31,10 @@ export function SimAchievementBadge({ a, size = 36 }: { a: Pick<SimAchievement, 
   const style: CSSProperties = {
     width: size,
     height: size,
+    borderRadius: "var(--radius-pill)",
     color,
+    background: a.unlocked ? `color-mix(in srgb, ${color} 14%, transparent)` : "transparent",
+    boxShadow: `inset 0 0 0 2px color-mix(in srgb, ${color} ${a.unlocked ? 70 : 35}%, transparent)`,
     opacity: a.unlocked ? 1 : 0.8,
   };
   return (
@@ -97,7 +100,7 @@ export function SimAchievementsModule({ payload, seasonNo, id = "home.achievemen
         <div className="flex flex-col gap-3">
           {groups.map((g) => (
             <section key={`${g.key}-${g.title}`} aria-label={g.title}>
-              <p className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{g.title}</p>
+              <p className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{g.title}</p>
               <ul>{g.items.map((a) => <Row key={a.id} a={a} />)}</ul>
             </section>
           ))}
@@ -137,7 +140,7 @@ export function SimBadgeChips({ items, label = "Achievements" }: { items: SimAch
   return (
     <ul className="flex flex-wrap gap-2" aria-label={label} data-testid="sim-badge-chips">
       {items.map((a) => (
-        <li key={a.id} className="inline-flex items-center gap-2 pr-2" title={a.detail}>
+        <li key={a.id} className="inline-flex items-center gap-2 pr-2" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} title={a.detail}>
           <SimAchievementBadge a={a} size={28} />
           <span className="text-xs font-bold">{a.name}<span style={{ color: "var(--color-text-muted)" }}> {a.season_label}</span></span>
         </li>

@@ -54,11 +54,14 @@ export function ReferralCard({
   if (referral && !error && !hasData) return null;
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="account-referral-heading">
-      <h2 id="account-referral-heading" className="grouped-list-title m-0">
+    <section className="glass-surface p-4 flex flex-col gap-3" aria-labelledby="account-referral-heading">
+      <h2
+        id="account-referral-heading"
+        className="text-xs font-bold uppercase"
+        style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}
+      >
         Invite friends
       </h2>
-      <div className="grouped-list-card flex flex-col gap-3 p-4">
 
       {error ? (
         <>
@@ -134,7 +137,6 @@ export function ReferralCard({
           </dl>
         </>
       )}
-      </div>
     </section>
   );
 }

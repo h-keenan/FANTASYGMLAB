@@ -24,7 +24,7 @@ import { PrivacyModeToggle } from "@/components/PrivacyMode";
  */
 function sectionLabel(text: string) {
   return (
-    <h2 className="text-xs font-bold " style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
+    <h2 className="text-xs font-bold uppercase" style={{ color: "var(--color-text-secondary)", letterSpacing: "0.04em" }}>
       {text}
     </h2>
   );
@@ -122,7 +122,7 @@ export function FounderAnalyticsContent({
         style={{ borderColor: isDurable ? "var(--color-success)" : "var(--color-warning)" }}
       >
         <span
-          className="text-xs font-bold "
+          className="text-xs font-bold uppercase"
           style={{ color: isDurable ? "var(--color-success)" : "var(--color-warning)", letterSpacing: "0.03em" }}
         >
           {isDurable ? "Durable: Supabase" : "Host-local only"}

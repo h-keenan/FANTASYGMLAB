@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { AccentCard } from "@/components/AccentCard";
 import { Button } from "@/components/Button";
 import { HelpLink } from "@/components/HelpLink";
 import { EmptyStateGlyph, StateIconRing } from "@/components/EmptyState";
@@ -39,7 +40,7 @@ export function looksTechnical(message: string): boolean {
  * had its own copy of a bare `<p role="alert">{error}</p>` with no retry
  * affordance at all — this is that block, with a real "Try again" button.
  *
- * Plain text (no card, rail or ring) with a small neutral glyph. Messages written for
+ * A warning-railed AccentCard with the shared icon ring. Messages written for
  * the user show as is; a raw exception string ("x.players is not iterable")
  * is replaced by friendly copy and kept behind a "Details" disclosure.
  *
@@ -91,9 +92,9 @@ export function ErrorState({
     };
     return (
       <Wrapper className={bare ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
-        <div className="py-2">
+        <AccentCard accent="var(--color-warning)" as="div">
           <div className="flex items-start gap-3" data-testid={session ? "error-state-session" : "error-state-league-gone"}>
-            <StateIconRing>
+            <StateIconRing accent="var(--color-warning)">
               <EmptyStateGlyph name="alert" />
             </StateIconRing>
             <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
@@ -108,16 +109,16 @@ export function ErrorState({
               </Button>
             </div>
           </div>
-        </div>
+        </AccentCard>
       </Wrapper>
     );
   }
   if (compact) {
     return (
       <section>
-        <div className="py-2">
+        <AccentCard accent="var(--color-warning)" as="div">
           <div className="flex items-center gap-3" data-testid="error-state-compact">
-            <StateIconRing>
+            <StateIconRing accent="var(--color-warning)">
               <EmptyStateGlyph name="alert" />
             </StateIconRing>
             <p role="alert" className="min-w-0 flex-1 text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
@@ -129,15 +130,15 @@ export function ErrorState({
               </Button>
             ) : null}
           </div>
-        </div>
+        </AccentCard>
       </section>
     );
   }
   return (
     <Wrapper className={bare ? "flex flex-col" : "flex-1 flex flex-col justify-center px-4 py-8 max-w-3xl w-full mx-auto"}>
-      <div className="py-2">
+      <AccentCard accent="var(--color-warning)" as="div">
         <div className="flex items-start gap-3" data-testid="error-state">
-          <StateIconRing>
+          <StateIconRing accent="var(--color-warning)">
             <EmptyStateGlyph name="alert" />
           </StateIconRing>
           <div className="flex min-w-0 flex-1 flex-col gap-1 items-start">
@@ -163,7 +164,7 @@ export function ErrorState({
             <HelpLink context={{ topic: "error_state", detail: technical ? null : message }} className="mt-1" />
           </div>
         </div>
-      </div>
+      </AccentCard>
     </Wrapper>
   );
 }

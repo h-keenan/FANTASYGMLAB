@@ -182,7 +182,7 @@ export function SimNotificationBell({ notif, onOpenTab }: { notif: ReturnType<ty
             </div>
             {groups.map((group) => (
               <section key={group.week} aria-label={group.label} className="flex flex-col">
-                <h3 className="pb-1 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{group.label}</h3>
+                <h3 className="pb-1 text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{group.label}</h3>
                 {group.items.map((item) => (
                   <button
                     key={item.id}

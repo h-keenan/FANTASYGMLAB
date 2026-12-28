@@ -152,4 +152,4 @@ export function startLeagueLoader({
 // SHARED END
 
 /** Shared by the real card and its skeleton so a row never changes height when it fills in. */
-export const PORTFOLIO_CARD_MIN_HEIGHT = 96;
+export const PORTFOLIO_CARD_MIN_HEIGHT = 176;

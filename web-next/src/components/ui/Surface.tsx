@@ -18,7 +18,6 @@ import "./ui.css";
  */
 export function Surface({
   variant = "default",
-  open = false,
   padding = "md",
   onPress,
   ariaLabel,
@@ -28,8 +27,6 @@ export function Surface({
   testId = PRIMITIVE_TEST_IDS.surface,
 }: {
   variant?: SurfaceVariant;
-  /** An open section: plain content under a hairline, no fill, border or radius (the Apple dark default for page content). */
-  open?: boolean;
   padding?: SurfacePadding;
   onPress?: () => void;
   /** Spoken name when the surface is a button. */
@@ -39,9 +36,8 @@ export function Surface({
   children: ReactNode;
   testId?: string;
 }) {
-  const classes = `${open ? "open-section" : "glass-surface"}${!open && normalizeSurfaceVariant(variant) === "primary" ? " glass-surface--primary" : ""}${onPress ? " kit-surface-tap" : ""} ${className}`.trim();
-  const pad = SURFACE_PADDING[normalizeSurfacePadding(padding)];
-  const box: CSSProperties = { ...(open ? { paddingBlock: pad, paddingInline: 0 } : { padding: pad }), ...(onPress ? { minHeight: "var(--touch-target-min)" } : null), ...style };
+  const classes = `glass-surface${normalizeSurfaceVariant(variant) === "primary" ? " glass-surface--primary" : ""}${onPress ? " kit-surface-tap" : ""} ${className}`.trim();
+  const box: CSSProperties = { padding: SURFACE_PADDING[normalizeSurfacePadding(padding)], ...(onPress ? { minHeight: "var(--touch-target-min)" } : null), ...style };
   if (onPress) {
     return (
       <button type="button" data-testid={testId} className={classes} style={box} onClick={onPress} aria-label={ariaLabel}>

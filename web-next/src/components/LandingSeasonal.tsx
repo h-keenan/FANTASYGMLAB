@@ -17,7 +17,7 @@ export function LandingSeasonal({ now = new Date() }: { now?: Date }) {
       data-testid="landing-seasonal"
       data-stage={copy.stage}
     >
-      <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
+      <p className="text-xs font-bold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
         {copy.eyebrow}
       </p>
       <h2 id="lp-seasonal-heading" className="lp-h3">

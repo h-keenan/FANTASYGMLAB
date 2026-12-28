@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 
+import { ToneBadge } from "@/components/ToneBadge";
 import type { BillingPlan } from "@/lib/api";
 import { annualSavingsPercent, perMonthEquivalent } from "@/lib/paywallCopy";
 import { planNote, savingBadge } from "@/lib/proPageView";
 
-/** One selectable plan: radio row, blue selected edge, the real saving badge on annual (only when yearly is really cheaper). */
+/** One selectable plan: radio card, gold selected state, the real saving badge on annual (only when yearly is really cheaper). */
 export function PlanOption({
   plan,
   monthlyPlan,
@@ -27,39 +28,37 @@ export function PlanOption({
       role="radio"
       aria-checked={selected}
       onClick={onSelect}
-      className="plan-option flex items-center gap-3 px-3 py-3 text-left w-full"
+      className="glass-surface plan-option flex items-center gap-3 p-3 text-left w-full"
       style={{
         minHeight: "var(--touch-target-min)",
-        borderRadius: "var(--radius-control)",
-        border: `${selected ? 2 : 1}px solid ${selected ? "var(--color-accent)" : "var(--color-border-strong)"}`,
-        background: "var(--color-surface-primary)",
+        borderWidth: 2,
+        borderStyle: "solid",
+        borderColor: selected ? "var(--color-accent)" : "var(--color-border)",
+        background: selected ? "color-mix(in srgb, var(--color-accent) 10%, transparent)" : undefined,
       }}
     >
       <span
         aria-hidden="true"
-        className="flex shrink-0 items-center justify-center"
+        className="shrink-0"
         style={{
-          width: 22,
-          height: 22,
+          width: 20,
+          height: 20,
           borderRadius: 9999,
           border: `2px solid ${selected ? "var(--color-accent)" : "var(--color-text-muted)"}`,
+          background: selected ? "radial-gradient(var(--color-accent) 45%, transparent 50%)" : "transparent",
         }}
-      >
-        {selected ? <span style={{ width: 10, height: 10, borderRadius: 9999, background: "var(--color-accent)" }} /> : null}
-      </span>
+      />
       <span className="flex flex-col min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2 text-base font-bold" style={{ color: "var(--color-text-primary)" }}>
+        <span className="flex flex-wrap items-center gap-2 text-base font-bold">
           {plan.label}
-          {savingBadge(savings) ? (
-            <span className="text-sm font-semibold" style={{ color: "var(--color-success)" }}>{savingBadge(savings)}</span>
-          ) : null}
+          {savingBadge(savings) ? <ToneBadge label={savingBadge(savings)} color="var(--color-accent)" /> : null}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
           {planNote(isAnnual, perMonth)}
         </span>
       </span>
       <span className="flex flex-col items-end shrink-0">
-        <span className="text-base font-bold" style={{ color: "var(--color-text-primary)" }}>
+        <span className="text-base font-extrabold" style={{ color: "var(--color-text-primary)" }}>
           {plan.price}
         </span>
         <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>

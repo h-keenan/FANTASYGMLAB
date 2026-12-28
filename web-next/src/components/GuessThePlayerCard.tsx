@@ -138,7 +138,7 @@ export function GuessThePlayerCard({
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-col gap-0.5">
           <span
-            className=""
+            className="uppercase"
             style={{ font: "var(--type-badge-size)", letterSpacing: "var(--letter-spacing-badge)", color: "var(--color-accent)" }}
           >
             Guess the Player

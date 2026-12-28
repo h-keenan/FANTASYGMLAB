@@ -141,7 +141,7 @@ export function PlayerNewsTab({
         sections.map((section) => (
           <section key={section.label} className="flex flex-col" aria-label={section.label}>
             <h3
-              className="font-extrabold text-xs"
+              className="uppercase font-extrabold text-xs"
               style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
             >
               {section.label}

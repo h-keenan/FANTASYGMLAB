@@ -7,7 +7,7 @@
  *    semantic border. Semantic colour lives only on small chips / badges / pills / numbers beside it.
  *  - Every win %, playoff / title odds figure and verdict word picks its tone HERE, so the same number reads the same
  *    colour on Today, Matchup, Trades, Trade Analyzer, Waivers and the Sim pages.
- *  - Bands: good (green), neutral and bad (secondary text), caution (amber). Red is for Delete and injuries only.
+ *  - Bands: good (green), neutral (secondary text), caution (amber), bad (red, chips only).
  *  - Negative deltas are not "bad": they use deltaBand (muted + a down arrow), green only for positive.
  */
 
@@ -84,7 +84,7 @@ const TOKEN: Record<VerdictBand, VerdictToken> = {
   good: "success",
   neutral: "text-secondary",
   caution: "warning",
-  bad: "text-secondary", // red is for Delete and injuries only; a long shot or a decline is grey
+  bad: "danger",
 };
 
 export function bandToken(band: VerdictBand): VerdictToken {

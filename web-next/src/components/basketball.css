@@ -44,7 +44,7 @@
   width: 100%;
   min-height: 56px;
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   text-align: left;
   background: var(--glass-nested-bg);
   border: 1px solid var(--glass-nested-border);
@@ -90,7 +90,7 @@
 }
 .bb-notice {
   padding: var(--space-md);
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   min-width: 0;
 }
 /* First-run cards: the shared story keeps its layout; only the accent and sentence case come from here. */

@@ -320,8 +320,8 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         type="button"
         aria-pressed={inQueue}
         aria-label={inQueue ? `Remove ${player.name} from queue` : `Queue ${player.name}`}
-        className="relative inline-flex items-center gap-1 px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
-        style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: "transparent" }}
+        className="relative inline-flex items-center gap-1 rounded-full px-2 text-caption font-bold after:absolute after:inset-x-0 after:-inset-y-[10px] after:content-['']"
+        style={{ minHeight: 24, color: inQueue ? "var(--color-accent)" : "var(--color-text-secondary)", background: inQueue ? "var(--color-accent-soft)" : "var(--glass-input-bg)" }}
         onClick={() => {
           setPlayers((prev) => ({ ...prev, [player.id]: player }));
           dispatchQueue({ type: inQueue ? "remove" : "add", id: player.id });
@@ -392,7 +392,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
         <SectionHeading note={`Starters: ${game.settings.slots.join(", ")}.`}>Your roster</SectionHeading>
         <ul className="grid gap-2" style={{ gridTemplateColumns: `repeat(${needs.length}, minmax(0, 1fr))` }} aria-label="Roster needs">
           {needs.map((n) => (
-            <li key={n.pos} className="open-section text-center">
+            <li key={n.pos} className="glass-surface p-2 text-center">
               <p className="text-xs font-bold">{n.pos}</p>
               <p className="text-sm font-extrabold" style={{ color: n.have >= n.starters ? "var(--color-success)" : "var(--color-warning)" }}>
                 {n.have}/{n.starters}
@@ -461,6 +461,7 @@ export function SimGameDraft({ ctx, onComplete }: { ctx: SimCtx; onComplete: (re
       title={draft.status === "complete" ? "Draft" : "Draft clock"}
       testId="draft-clock-module"
       tone="accent"
+      glow={onClock}
       persist={false}
       parts={simDraftSummaryParts(draft, game.settings.teams, need, { picking: Boolean(optimistic) })}
       preview={
@@ -562,7 +563,7 @@ export function SimDraftRecapView({ recap, ctx, onStart }: { recap: SimDraftReca
   return (
     <div className="flex flex-col gap-3 enter-rise" data-testid="draft-recap">
       <AccentCard accent="var(--color-success)" as="section">
-        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)" }}>Draft complete</p>
+        <p className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Draft complete</p>
         <p className="text-lg font-extrabold">Your team is set for Week 1.</p>
         {mine ? (
           <div className="flex items-center gap-3">

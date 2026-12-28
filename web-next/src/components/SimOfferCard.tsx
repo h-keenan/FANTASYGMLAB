@@ -29,7 +29,7 @@ function Side({ label, tone, assets, onOpenPlayer }: { label: string; tone: "mut
   const picks = assets.filter((a) => simIsPick(a));
   return (
     <div className="flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-card, 12px)", background: "var(--color-surface-muted)" }} data-testid={`sim-offer-side-${tone === "success" ? "get" : "give"}`}>
-      <span className="text-label font-extrabold " style={{ ...EYEBROW, color: tone === "success" ? "var(--color-success)" : "var(--color-text-muted)" }}>{label}</span>
+      <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: tone === "success" ? "var(--color-success)" : "var(--color-text-muted)" }}>{label}</span>
       {players.length > 0 ? (
         <ul className="flex flex-wrap items-start gap-3">
           {players.map((a) => (
@@ -88,7 +88,7 @@ export function SimOfferCard({
   const chips = simOfferChips(item, me, partner);
   const meta = partner ? [partner.persona.label, partner.record ? `#${partner.power_rank}` : null].filter(Boolean).join(" · ") : null;
   return (
-    <div className="open-section flex flex-col gap-3" data-testid="sim-offer-card">
+    <div className="glass-surface flex flex-col gap-3 p-4" style={{ borderLeft: "var(--border-width-semantic) solid var(--color-accent)" }} data-testid="sim-offer-card">
       <div className="flex items-center gap-3">
         <SimTeamLink teamId={item.from.team_id} name={item.from.name} size="card" hideName />
         <span className="flex min-w-0 flex-1 flex-col leading-tight">

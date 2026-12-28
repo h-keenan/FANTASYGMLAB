@@ -74,8 +74,8 @@ export function SimWeekRecapView({
   const mine = (recap.waivers ?? []).filter((w) => w.team_id === youId);
   return (
     <div className="flex flex-col gap-3 md:pb-2" data-testid="week-recap">
-      <AccentCard accent={simToneColor(tone)} as="section">
-        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <AccentCard accent={simToneColor(tone)} as="section" glow={game?.result === "win"}>
+        <p className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           {title}
           {total > 1 ? ` · ${index + 1} of ${total}` : ""}
         </p>
@@ -319,8 +319,8 @@ export function SimFinalView({ ctx, onNewGame, onHub }: { ctx: SimCtx; onNewGame
   return (
     <div className="flex flex-col gap-3" data-testid="final-result">
       {dynasty ? <SimDynastyResult summary={result.dynasty} onNewGame={onNewGame} onHub={onHub} /> : (
-      <AccentCard accent={simToneColor(tone)} as="section">
-        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Season in review</p>
+      <AccentCard accent={simToneColor(tone)} as="section" glow>
+        <p className="text-xs uppercase font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Season in review</p>
         <div className="flex items-center gap-4 enter-pop">
           <span className="text-5xl font-extrabold leading-none sm:text-6xl" style={{ color: simToneColor(tone) }} aria-label={`Grade ${view.letter}`}>
             {view.letter || "-"}

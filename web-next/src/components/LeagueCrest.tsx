@@ -14,12 +14,12 @@ export function LeagueCrest({ leagueId, name, avatarUrl, size = 32 }: { leagueId
   if (avatarUrl && !failed) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
-      <img src={avatarUrl} alt="" loading="lazy" decoding="async" style={{ ...dim, objectFit: "cover" }} className="shrink-0" onError={() => setFailed(true)} />
+      <img src={avatarUrl} alt="" loading="lazy" decoding="async" style={{ ...dim, objectFit: "cover", border: "2px solid var(--color-border)" }} className="shrink-0" onError={() => setFailed(true)} />
     );
   }
   const c = leagueCrestColors(leagueId || name);
   return (
-    <span aria-hidden="true" data-testid="league-crest" className="inline-flex shrink-0 items-center justify-center font-extrabold" style={{ ...dim, background: c.fill, color: c.ink, fontSize: Math.max(9, Math.round(size * 0.36)) }}>
+    <span aria-hidden="true" data-testid="league-crest" className="inline-flex shrink-0 items-center justify-center font-extrabold" style={{ ...dim, background: c.fill, color: c.ink, border: `2px solid ${c.ring}`, fontSize: Math.max(9, Math.round(size * 0.36)) }}>
       {leagueInitials(name)}
     </span>
   );

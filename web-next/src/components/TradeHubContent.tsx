@@ -21,7 +21,7 @@ import { isEspnLeagueId } from "@/lib/leaguePlatform";
 import { TRADE_HUB_UPGRADE_LABEL, tradeHubGateBody, tradeHubGateTitle } from "@/lib/tradeHubGate";
 import { TradesTabBar } from "@/components/TradesTabBar";
 import { TradeHeroCard } from "@/components/TradeHeroCard";
-import { LargeTitle, PageHeaderRow, SectionTitle } from "@/components/ui/TitleKit";
+import { LargeTitle, SectionTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TRADE_HUB_COPY } from "@/lib/tradeHeroView";
 import { tradeHubReasonMessage } from "@/lib/tradeHubPresentation";
@@ -137,9 +137,9 @@ export function TradeHubContent({
         hideHeading
       />
       {/* One compact header row: the title and the view switch share a line (route-overflow budget). */}
-      <PageHeaderRow oneLine tabsBasis="9rem"
-        title={<LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>}
-        tabs={
+      <div className="flex items-center justify-between gap-3">
+        <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
+        <div className="w-[13.5rem] shrink-0">
           <SegmentedControl<"for_you" | "all_trades">
             ariaLabel="Trade hub view"
             options={[
@@ -149,8 +149,8 @@ export function TradeHubContent({
             active={viewMode}
             onChange={setViewMode}
           />
-        }
-      />
+        </div>
+      </div>
       {data.sleeper_data_as_of ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={data.sleeper_data_as_of} className="block text-xs" /> : null}
       {viewMode === "all_trades" ? (
         <AllTradesSection key={`${data.team_strategy}-${lens}`} leagueId={leagueId} leagueName={leagueName} strategy={data.team_strategy} lens={lens} />
@@ -224,7 +224,8 @@ export function TradeHubContent({
 
       {entitlement && entitlement.hidden_count > 0 ? (
         <div
-          className="open-section flex flex-col gap-2"
+          className="p-4 flex flex-col gap-2 premium-glow-card"
+          style={{ background: "var(--color-action-soft)", border: "var(--border-width-default) solid var(--color-premium)" }}
         >
           <p className="text-sm font-bold">{tradeHubGateTitle(entitlement.hidden_count)}</p>
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>

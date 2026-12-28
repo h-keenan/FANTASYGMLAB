@@ -18,6 +18,7 @@ export type CollegeInterest = "on" | "off";
 
 export const DENSITY_STORAGE_KEY = "fgl:ui-density";
 export const THEME_STORAGE_KEY = "fgl:theme-mode";
+export const OLED_STORAGE_KEY = "fgl:oled-black";
 export const COLLEGE_INTEREST_STORAGE_KEY = "fgl:college-football-interest-web";
 
 export const DEFAULT_DENSITY: UiDensity = "guided";
@@ -49,20 +50,27 @@ export function themeAttribute(mode: ThemeMode): "light" | "dark" | null {
 }
 
 /**
- * Runs in <head> before first paint so the theme never flashes the wrong one.
- * A saved Day or Night is applied as is. A saved Auto, no saved choice, or an
- * unreadable one sets nothing: the `prefers-color-scheme` rules in globals.css
- * decide, which is the device's own setting and is already known at first
- * paint, so Auto (the default) cannot flash. Must stay in sync with
- * THEME_STORAGE_KEY, themeAttribute and DEFAULT_THEME_MODE (a unit test pins
- * them). The CSP hash of this script is computed from this string at runtime
- * (BootScripts / lib/csp.ts), so editing it needs no manual hash update.
+ * Runs in <head> before first paint so a forced Day/Night choice never
+ * flashes the system theme. Must stay in sync with THEME_STORAGE_KEY and
+ * themeAttribute (a unit test pins both).
  */
-const DEFAULT_ATTRIBUTE = themeAttribute(DEFAULT_THEME_MODE);
-
+/**
+ * Runs in <head> before first paint so the theme never flashes the wrong one.
+ * A saved Day or Night is applied as is, a saved Auto sets nothing (the
+ * `prefers-color-scheme` rules decide), and no saved choice, or an unreadable
+ * one, opens dark. Must stay in sync with THEME_STORAGE_KEY, themeAttribute and
+ * DEFAULT_THEME_MODE (a unit test pins them). The CSP hash of this script is
+ * computed from this string at runtime (BootScripts / lib/csp.ts), so editing it
+ * needs no manual hash update.
+ */
 export const THEME_BOOT_SCRIPT =
   '(function(){try{var t=localStorage.getItem("' +
   THEME_STORAGE_KEY +
-  '");var d=document.documentElement;if(t==="light"||t==="dark"){d.setAttribute("data-theme",t)}' +
-  (DEFAULT_ATTRIBUTE ? 'else if(t!=="auto"){d.setAttribute("data-theme",' + JSON.stringify(DEFAULT_ATTRIBUTE) + ")}" : "") +
-  "}catch(e){}})();";
+  '");var d=document.documentElement;if(t==="light"||t==="dark"){d.setAttribute("data-theme",t)}else if(t!=="auto"){d.setAttribute("data-theme",' +
+  JSON.stringify(DEFAULT_THEME_MODE) +
+  ')}}catch(e){}})();';
+
+/** The `data-oled` attribute on <html>; globals.css dims the ambient glow in dark mode only. */
+export function oledAttribute(on: boolean): "on" | null {
+  return on ? "on" : null;
+}

@@ -14,7 +14,7 @@ const line = (mine: number, theirs: number, pct: number) =>
 describe("Today matchup hero model", () => {
   it("never draws red: trailing and a long shot are amber, leading is green", () => {
     const behind = todayMatchupRing(line(-0.5, 44.8, 13));
-    expect(behind.chip).toEqual({ label: "Trailing by 45.3", tone: "warning" });
+    expect(behind.chip).toEqual({ label: "trailing 45.3", tone: "warning" });
     expect(behind.tone).toBe("warning");
     const longShot = todayMatchupRing(line(100, 120, 3));
     expect(longShot.tone).not.toBe("danger");
@@ -23,7 +23,7 @@ describe("Today matchup hero model", () => {
 
   it("carries both scores, both records and the win label for the hero", () => {
     const r = todayMatchupRing(line(-0.5, 44.8, 13));
-    expect([r.mine, r.theirs, r.myRecord, r.opponentRecord, r.winLabel, r.week]).toEqual(["-0.5", "44.8", "4-7", "7-4", "13% to win", "Week 12"]);
+    expect([r.mine, r.theirs, r.myRecord, r.opponentRecord, r.winLabel, r.week]).toEqual(["-0.5", "44.8", "4-7", "7-4", "13% to win", "WK 12"]);
   });
 
   it("has no record when wins / losses are not reported (nothing invented)", () => {

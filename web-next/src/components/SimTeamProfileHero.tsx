@@ -8,6 +8,7 @@ import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
 import { api } from "@/lib/api";
+import { simCrestSpec } from "@/lib/simCrest";
 import { simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from "@/lib/simGame";
 
@@ -17,7 +18,7 @@ function Stat({ value, label, tone }: { value: string; label: string; tone?: "su
   return (
     <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3">
       <span className="text-display font-extrabold leading-none tabular-nums" style={{ color: tone ? simToneColor(tone) : undefined }}>{value}</span>
-      <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>{label}</span>
+      <span className="text-caption font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>{label}</span>
     </div>
   );
 }
@@ -46,13 +47,14 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   const names = useMemo(() => ({ ...simTeamNameMap(league?.teams), ...Object.fromEntries((home?.standings?.rows ?? []).map((r) => [r.team_id, r.name])) }), [league?.teams, home?.standings?.rows]);
   const rivals = simRivals({ standings: home?.standings?.rows ?? league?.standings, schedule: league?.schedule, youId: game.you?.team_id, nextOpponentId: home?.matchup?.opponent?.team_id ?? null, names });
   const core = simCoreScorers(roster);
+  const tint = simCrestSpec(name).primary;
   const diff = hero.pointDiff;
   return (
     <section className="flex flex-col gap-3" aria-label="Team identity" data-testid="sim-team-identity">
-      <div className="open-section flex flex-col enter-rise">
+      <div className="glass-surface flex flex-col overflow-hidden enter-rise" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 24%, var(--color-surface)) 0%, var(--color-surface) 70%)`, boxShadow: `0 0 28px -10px color-mix(in srgb, ${tint} 55%, transparent)` }}>
         <div className="flex flex-col items-center gap-2 px-4 pt-5 text-center">
           <SimTeamLogo name={name} size="sheet" label />
-          <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{simTeamIdentityCaption(hero)}</span>
+          <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{simTeamIdentityCaption(hero)}</span>
           <h2 className="break-words text-headline font-extrabold leading-tight" style={{ textWrap: "balance" }}>{name}</h2>
           <div className="flex flex-wrap items-center justify-center gap-1.5 pb-3">
             {hero.streak ? <Delta pill value={hero.streak.signed} label={hero.streak.signed > 0 ? "W streak" : "L streak"} testId="sim-team-streak" /> : null}
@@ -65,18 +67,18 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
           <Stat value={hero.record ?? "-"} label="Record" />
           <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
             {typeof diff === "number" && diff !== 0 ? <Delta value={diff} decimals={0} className="text-display leading-none" testId="sim-team-diff" /> : <span className="text-display font-extrabold leading-none">{typeof diff === "number" ? "0" : "-"}</span>}
-            <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Point diff</span>
+            <span className="text-caption font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Point diff</span>
           </div>
           <div className="flex flex-1 flex-col items-center gap-0.5 px-2 py-3" style={{ borderLeft: "var(--border-width-default) solid var(--color-border)" }}>
             {hero.playoff ? <span className="text-headline font-extrabold leading-none whitespace-nowrap" style={{ color: simToneColor(hero.playoff.tone) }}>{hero.playoff.label.toUpperCase()}</span> : <span className="text-display font-extrabold leading-none">-</span>}
-            <span className="text-caption font-extrabold " style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Playoff cut</span>
+            <span className="text-caption font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-text-muted)" }}>Playoff cut</span>
           </div>
         </div>
       </div>
 
       {rivals.length > 0 ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Rivals" data-testid="sim-team-rivals">
-          <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-premium)" }}>Rivals</span>
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Rivals" data-testid="sim-team-rivals">
+          <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-premium)" }}>Rivals</span>
           <ul className="flex flex-col gap-2">
             {rivals.map((r) => (
               <li key={r.teamId} className="flex items-center gap-3">
@@ -93,9 +95,9 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
       ) : null}
 
       {core.length > 0 ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Your core" data-testid="sim-team-core">
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Your core" data-testid="sim-team-core">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-accent)" }}>Your core</span>
+            <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-accent)" }}>Your core</span>
             <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>Top scorers this season</span>
           </div>
           <ul className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-2 gap-y-2">

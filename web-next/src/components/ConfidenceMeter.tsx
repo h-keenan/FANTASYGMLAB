@@ -40,7 +40,7 @@ export function ConfidenceMeter({
   return (
     <div className="flex items-center gap-1.5" role="img" aria-label={`${label}: ${value}`}>
       <span
-        className="text-xs font-bold "
+        className="text-xs font-bold uppercase"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         {label}

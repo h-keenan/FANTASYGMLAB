@@ -29,7 +29,7 @@ const BORDER = "var(--border-width-default) solid var(--color-border)";
 
 function Row({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-3">
+    <div className="flex items-center justify-between gap-3 p-3">
       <div className="flex flex-col gap-0.5 min-w-0">
         <span className="text-sm">{title}</span>
         {description ? (
@@ -112,18 +112,18 @@ export function NotificationControls() {
     <div className="flex flex-col gap-4" aria-busy={saving}>
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Quiet hours</span>
-        <div className="flex flex-col" style={{ borderTop: BORDER, borderBottom: BORDER }}>
+        <div className="flex flex-col" style={{ border: BORDER }}>
           <Row title="Pause notifications" description="Held, not lost: anything still relevant arrives after quiet hours end">
             <Toggle
-              label="Pause notifications"
               checked={prefs.quiet_hours_enabled}
+              stateLabel={prefs.quiet_hours_enabled ? "On" : "Off"}
               disabled={saving}
               onChange={(next) => save({ quiet_hours_enabled: next }, withPrefs({ quiet_hours_enabled: next }))}
             />
           </Row>
           {prefs.quiet_hours_enabled ? (
             <>
-              <div className="flex flex-wrap items-center gap-3 py-3" style={{ borderTop: BORDER }}>
+              <div className="flex flex-wrap items-center gap-3 p-3" style={{ borderTop: BORDER }}>
                 <label className="flex items-center gap-2 text-sm">
                   From
                   <Select
@@ -171,8 +171,8 @@ export function NotificationControls() {
               <div style={{ borderTop: BORDER }}>
                 <Row title="Let urgent alerts through" description="Injuries, lineup locks and the trade deadline can still arrive">
                   <Toggle
-                    label="Let urgent alerts through"
                     checked={prefs.critical_breaks_quiet}
+                    stateLabel={prefs.critical_breaks_quiet ? "On" : "Off"}
                     disabled={saving}
                     onChange={(next) => save({ critical_breaks_quiet: next }, withPrefs({ critical_breaks_quiet: next }))}
                   />
@@ -200,11 +200,11 @@ export function NotificationControls() {
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold">Daily digest</span>
-        <div className="flex flex-col" style={{ borderTop: BORDER, borderBottom: BORDER }}>
+        <div className="flex flex-col" style={{ border: BORDER }}>
           <Row title="Batch non-urgent updates" description="Top moves, watch items, recaps and roundups arrive together once a day">
             <Toggle
-              label="Batch non-urgent updates"
               checked={digestEnabled(prefs)}
+              stateLabel={digestEnabled(prefs) ? "On" : "Off"}
               disabled={saving}
               onChange={(next) =>
                 save(digestPatch(next), (current) => ({
@@ -215,7 +215,7 @@ export function NotificationControls() {
             />
           </Row>
           {digestEnabled(prefs) ? (
-            <div className="flex items-center gap-3 py-3" style={{ borderTop: BORDER }}>
+            <div className="flex items-center gap-3 p-3" style={{ borderTop: BORDER }}>
               <label className="flex items-center gap-2 text-sm">
                 Deliver around
                 <Select
@@ -243,7 +243,7 @@ export function NotificationControls() {
       {leagues.length > 1 ? (
         <div className="flex flex-col gap-2">
           <span className="text-sm font-semibold">Per league</span>
-          <div className="flex flex-col" style={{ borderTop: BORDER, borderBottom: BORDER }}>
+          <div className="flex flex-col" style={{ border: BORDER }}>
             {leagues.map((league, index) => (
               <div key={league.league_id} style={{ borderTop: index === 0 ? "none" : BORDER }}>
                 <Row title={league.league_name || league.league_id}>

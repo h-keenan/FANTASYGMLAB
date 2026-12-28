@@ -40,7 +40,7 @@ export function SwingPlayers({ swing, onOpenPlayer, bare = false }: { swing: Mat
     <>
       {swing.length > 0 ? (
         <div className={bare ? "flex flex-col gap-2" : "flex flex-col gap-1 pt-1"} style={bare ? undefined : { borderTop: "var(--border-width-default) solid var(--color-border)" }} data-testid="matchup-swing">
-          <span className={`${bare ? "" : "pt-2 "}text-caption font-extrabold `} style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+          <span className={`${bare ? "" : "pt-2 "}text-caption font-extrabold uppercase`} style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Swing players
           </span>
           <ul className="m-0 grid list-none grid-cols-2 gap-2 p-0">
@@ -133,7 +133,7 @@ function LeftRow({ p }: { p: PlayerLeft }) {
 export function PlayersLeftList({ left, mineName, opponentName }: { left: PlayersLeft; mineName: string; opponentName: string }) {
   const side = (title: string, list: PlayerLeft[], testId: string) => (
     <div className="flex min-w-0 flex-col gap-1.5" data-testid={testId}>
-      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {title}
       </span>
       {list.length === 0 ? (
@@ -160,7 +160,7 @@ export function PlayersLeftModule({ left, mineName, opponentName }: { left: Play
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" data-testid="matchup-players-left-module" aria-label="Players left">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>Players left</span>
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }}>Players left</span>
         <ToneBadge label={`${left.mine.length} vs ${left.opponent.length}`} color="var(--color-accent)" size="xs" />
       </div>
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-lg font-extrabold" data-testid="matchup-left-headline">
@@ -179,7 +179,7 @@ export function WinOddsModule({ model, projected }: { model: MatchupCardModel; p
   const tone = model.win.tone === "danger" ? "warning" : model.win.tone;
   return (
     <section className="glass-surface flex flex-col gap-3 p-4" data-testid="matchup-win-odds-module" aria-label="Win odds and projection">
-      <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Win odds &amp; projection</span>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Win odds &amp; projection</span>
       <div className="flex items-center gap-4">
         <StatusRingMark ring={statusRing(model.win.pct, `${model.win.pct}%`, `Win odds ${model.win.pct}%`, tone)} size={72} />
         <dl className="m-0 grid min-w-0 flex-1 grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm">
@@ -337,21 +337,21 @@ export function MatchupHeroCard({
         {inner}
       </div>
     ) : (
-      <section data-testid={testId} className="enter-hero flex flex-col gap-3">
+      <AccentCard accent="var(--color-accent-strong)" as="section" data-testid={testId} className="enter-hero">
         {inner}
-      </section>
+      </AccentCard>
     );
   return wrap(
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-kicker">
+        <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
           {model.kicker}
         </span>
         {model.win && (!liveSections || desk) ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2" role="group" aria-label={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
         <span className="flex min-w-0 flex-col">
-          <span className="hero-numeral font-bold tabular-nums leading-none" style={{ fontSize: "var(--text-display)" }} data-testid="matchup-my-score">
+          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" data-testid="matchup-my-score">
             <HeroNumber text={String(model.mine.score)} countKey={`${testId}-mine`} />
           </span>
           <span className="break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
@@ -362,7 +362,7 @@ export function MatchupHeroCard({
           vs
         </span>
         <span className="flex min-w-0 flex-col items-end text-right">
-          <span className="hero-numeral font-bold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)", fontSize: "var(--text-display)" }} data-testid="matchup-opp-score">
+          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-opp-score">
             <HeroNumber text={String(model.opponent.score)} countKey={`${testId}-opp`} />
           </span>
           <span className="max-w-full break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
@@ -399,7 +399,7 @@ export function MatchupTicker({ model, week, href, testId = "matchup-ticker" }: 
   return (
     <AccentCard accent="var(--color-accent)" as="section" compact data-testid={testId}>
       <Link href={href} aria-label={`Matchup: ${compactSummaryText(parts)}. Open`} className="flex items-center gap-2" style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}>
-        <span className="w-11 shrink-0 text-caption font-extrabold " style={{ color: "var(--color-text-muted)" }}>
+        <span className="w-11 shrink-0 text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)" }}>
           {parts[0].text}
         </span>
         <span className="min-w-0 flex-1 truncate text-sm font-extrabold tabular-nums">{parts[1].text}</span>

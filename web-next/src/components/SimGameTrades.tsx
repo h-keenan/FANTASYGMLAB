@@ -261,7 +261,7 @@ function VerdictCard({ verdict }: { verdict: SimTradeVerdict }) {
     <div data-testid="trade-verdict" className="enter-pop flex flex-col gap-2">
       <p className="text-sm" data-decision={verdict.decision}>
         {verdict.reason}
-        {chips ? <span className="ml-1.5 text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>{chips}</span> : null}
+        {chips ? <span className="ml-1.5 text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)" }}>{chips}</span> : null}
       </p>
       {verdict.decision === "counter" && verdict.counter ? (
         <TradeCompactCard

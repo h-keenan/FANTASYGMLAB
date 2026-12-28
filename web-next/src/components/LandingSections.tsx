@@ -3,13 +3,10 @@ import Link from "next/link";
 import { NavDestinationGlyph } from "@/components/NavDestinationGlyph";
 import { ButtonLink } from "@/components/Button";
 import { LandingCreateLink } from "@/components/LandingCreateLink";
-import { LandingSignInLink } from "@/components/LandingSignInLink";
-import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { LandingPlatforms } from "@/components/LandingPlatforms";
 import { LandingSimCarousel } from "@/components/LandingSimCarousel";
 import {
   LANDING_SCREEN_SLIDES,
-  LANDING_SIM_POINTS,
   LANDING_COMPARE,
   LANDING_PLATFORMS,
   LANDING_PLATFORM_LEGEND,
@@ -27,9 +24,6 @@ export const LANDING_HERO_CTA_ID = "lv2-hero-cta";
 export function LandingHero() {
   return (
     <header className="lv2-hero lp-marketing">
-      <div className="lv2-hero-visual">
-        <ScoreboardHero />
-      </div>
       <div className="lv2-hero-copy">
         {/* For utm_campaign=share_card the h1 swaps to the shared-analysis line via a pre-paint flag (lib/landingShare.ts). */}
         <h1 className="lv2-h1">
@@ -42,7 +36,6 @@ export function LandingHero() {
         </p>
         <div className="lv2-cta-row" id={LANDING_HERO_CTA_ID}>
           <LandingCreateLink testId="landing-create" />
-          <LandingSignInLink />
           <ButtonLink href={SAMPLE_ROUTE} variant="ghost" fullWidth data-testid="sample-league-link">
             Try a sample league, no account needed
           </ButtonLink>
@@ -56,17 +49,16 @@ export function LandingHero() {
 export function LandingConnectStrip() {
   return (
     <section aria-labelledby="lv2-connect-h" className="lv2-sec">
+      <div className="lv2-eyebrow">Connect your league</div>
       <h2 id="lv2-connect-h" className="lv2-h2">
         Bring your league from any major platform.
       </h2>
-      <ul className="ob-list lv2-pgrid" data-testid="landing-platform-status">
+      <ul className="lv2-pgrid" data-testid="landing-platform-status">
         {LANDING_PLATFORMS.map((pf) => (
-          <li key={pf.name} className="ob-row lv2-pl" data-full={pf.full ? "true" : "false"}>
-            <span className="ob-row-text">
-              <b className="ob-row-title">{pf.name}</b>
-              <span className="ob-row-body">{pf.note}</span>
-            </span>
+          <li key={pf.name} className="lv2-pl onboarding-glass" data-full={pf.full ? "true" : "false"}>
+            <b>{pf.name}</b>
             <i className={`lv2-dot ${pf.full ? "lv2-dot-full" : "lv2-dot-part"}`} aria-hidden="true" />
+            <span>{pf.note}</span>
           </li>
         ))}
       </ul>
@@ -82,11 +74,12 @@ export function LandingConnectStrip() {
 export function LandingBeats() {
   return (
     <section aria-labelledby="lv2-beats-h" className="lv2-sec">
+      <div className="lv2-eyebrow">What you get</div>
       <h2 id="lv2-beats-h" className="lv2-h2">
         One place that knows your team.
       </h2>
       <LandingSimCarousel slides={LANDING_SCREEN_SLIDES} label="FantasyDesk screens" eagerFirst />
-      <p className="lv2-fine lv2-fine--center">Screens from the sample league. Every team, player and number is made up.</p>
+      <p className="lv2-fine lv2-fine--center">These screens are drawn illustrations, not live data.</p>
     </section>
   );
 }
@@ -94,16 +87,20 @@ export function LandingBeats() {
 export function LandingNewToFantasy() {
   return (
     <section aria-labelledby="lpx-new-heading" className="lv2-sec" data-testid="landing-new-to-fantasy">
+      <div className="lv2-eyebrow">New to fantasy?</div>
       <h2 id="lpx-new-heading" className="lv2-h2">
         Start with a team you like. We explain the rest.
       </h2>
-      <ol className="ob-list lv2-steps">
-        {LANDING_STEPS.map((s) => (
-          <li key={s.title} className="ob-row">
-            <span className="ob-row-text">
-              <h3 className="ob-row-title">{s.title}</h3>
-              <span className="ob-row-body">{s.body}</span>
+      <ol className="lv2-steps">
+        {LANDING_STEPS.map((s, i) => (
+          <li key={s.title} className="lv2-step onboarding-glass">
+            <span className="lv2-step-n" aria-hidden="true">
+              {i + 1}
             </span>
+            <div>
+              <h3 className="lv2-h3 lv2-h3--sm">{s.title}</h3>
+              <p>{s.body}</p>
+            </div>
           </li>
         ))}
       </ol>
@@ -121,33 +118,28 @@ export function LandingNewToFantasy() {
 export function LandingSim() {
   return (
     <section aria-labelledby="lv2-sim-h" className="lv2-sec">
+      <div className="lv2-eyebrow">{SIM_LABEL}</div>
       <h2 id="lv2-sim-h" className="lv2-h2 lv2-h2--icon">
         <span className="lv2-sim-glyph" aria-hidden="true">
           <NavDestinationGlyph name="fantasySim" size={28} />
         </span>
         Practice season. Your first one is free.
       </h2>
-      <div className="lv2-game" data-testid="landing-sim-card">
+      <div className="onboarding-glass lv2-game" data-testid="landing-sim-card">
         <div className="lv2-game-head">
           <span className="lv2-game-label">
             <NavDestinationGlyph name="fantasySim" size={20} /> {SIM_LABEL}
           </span>
-          <span className="lv2-fine">1 free season</span>
+          <span className="lv2-chip lv2-chip--gold">1 free season</span>
         </div>
         <p className="lv2-lede lv2-lede--sec">
           Draft a team, run your lineup, make trades and play every week to a final grade. A safe way to learn before you play for real.
         </p>
-        <ul className="ob-list lv2-trust" data-testid="landing-sim-points">
-          {LANDING_SIM_POINTS.map((t) => (
-            <li key={t.title} className="ob-row">
-              <span className="ob-row-text">
-                <h3 className="ob-row-title">{t.title}</h3>
-                <span className="ob-row-body">{t.body}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-        <p className="lv2-fine">Draft, every week, playoffs, final grade. Pro adds more seasons and dynasty.</p>
+        <LandingSimCarousel />
+        <div className="lv2-chips">
+          <span className="lv2-chip">Draft, every week, playoffs, final grade</span>
+          <span className="lv2-chip">Pro adds more seasons and dynasty</span>
+        </div>
         <div className="lv2-cta-row">
           <ButtonLink href={SIM_QUICKSTART_PATH} variant="primary" fullWidth data-testid="practice-season-link">
             {PLAY_LABEL}
@@ -162,20 +154,19 @@ export function LandingSim() {
 export function LandingPlainTerms() {
   return (
     <section aria-labelledby="lv2-terms-h" className="lv2-sec">
+      <div className="lv2-eyebrow">Plain terms</div>
       <h2 id="lv2-terms-h" className="lv2-h2">
         Free to start. Pro when you want the full picture.
       </h2>
-      <ul className="ob-list lv2-trust">
+      <div className="lv2-trust">
         {LANDING_TERMS.map((t) => (
-          <li key={t.title} className="ob-row">
-            <span className="ob-row-text">
-              <h3 className="ob-row-title">{t.title}</h3>
-              <span className="ob-row-body">{t.body}</span>
-            </span>
-          </li>
+          <div key={t.title} className="onboarding-glass lv2-trust-card">
+            <h3 className="lv2-h3 lv2-h3--sm">{t.title}</h3>
+            <p>{t.body}</p>
+          </div>
         ))}
-      </ul>
-      <div className="lv2-cmp">
+      </div>
+      <div className="onboarding-glass lv2-cmp">
         <table>
           <thead>
             <tr>

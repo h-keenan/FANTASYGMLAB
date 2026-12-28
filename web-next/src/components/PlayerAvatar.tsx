@@ -119,14 +119,20 @@ export function PlayerAvatar({
   // Colour with meaning: the ring is the player's POSITION colour (the "who"). Tier is a separate cue (gem pips / ice ramp); it only
   // colours the ring for a player whose position is unknown.
   const ringPosVar = positionColorVar(position ?? (source.kind === "monogram" ? source.position : undefined));
-  const posColorValue = `var(${ringPosVar ?? tierIdentity.colorVar})`;
-  // No ring at all (Apple dark look, founder review 2026-12-27): the position colour lives in the monogram tint and the prestige glow.
+  const ringColor = `var(${ringPosVar ?? tierIdentity.colorVar})`;
   // --sim-scale is set by the Fantasy Sim shell at desktop widths so photos grow with the screen; 1 everywhere else.
   const px = `calc(${size}px * var(--sim-scale, 1))`;
   // `maxWidth: none` + `flexShrink: 0`: Tailwind's preflight gives every <img> `max-width: 100%`, so in a narrow grid/flex
   // column the width was capped while the fixed height stayed, drawing a tall oval (coridian_ 2026-11-16, Sim lineup).
   // A photo is always a circle; a too-narrow column overflows instead of squashing it.
   const dimension = { width: px, height: px, borderRadius: "50%", maxWidth: "none", flexShrink: 0 };
+  // coridian_, 2026-10-18: "The prestige ring is still too small around
+  // player PFP's" — a flat 2px border read fine at the 24-32px sizes most
+  // list rows use, but PQV's 112px hero avatar (bumped up from 88px
+  // earlier today) made the same 2px ring proportionally even thinner.
+  // Scales up only for the larger hero-sized avatars; small list rows stay
+  // exactly as they were.
+  const borderWidth = size >= 80 ? 5 : size >= 40 ? 3 : 2;
   // coridian_: the ring color's meaning is never explained anywhere — a
   // hover tooltip naming the tier is the cheapest fix that doesn't require
   // new on-page UI real estate. Only shown when a caller actually passed a
@@ -140,7 +146,7 @@ export function PlayerAvatar({
   const glowIntensity = tier ? tierGlowIntensity(tierIdentity.tierId) : null;
   const glowStyle: GlowStyle | undefined = glowIntensity
     ? {
-        "--glow-color": posColorValue,
+        "--glow-color": ringColor,
         "--glow-min": GLOW_STYLE_BY_INTENSITY[glowIntensity].min,
         "--glow-max": GLOW_STYLE_BY_INTENSITY[glowIntensity].max,
         "--glow-duration": GLOW_STYLE_BY_INTENSITY[glowIntensity].duration,
@@ -169,8 +175,9 @@ export function PlayerAvatar({
           alignItems: "center",
           justifyContent: "center",
           overflow: "hidden",
+          border: `${borderWidth}px solid ${ringColor}`,
           background: posVar ? `color-mix(in srgb, ${posColor} 18%, var(--color-surface-muted))` : "var(--color-surface-muted)",
-          color: `color-mix(in srgb, ${posColor} 60%, var(--color-text-primary))`, // the position colour pulled toward the text colour so initials stay readable on the tint in both themes
+          color: posColor,
           // The circle's own CSS box is the size reference, not the `size` prop: a shell (the PQV header) may resize the circle
           // with CSS (112px full, 56px peek), and a font sized from the prop overflowed the smaller circle (coridian_, "pqv still
           // opens wrong", 2026-11-14). The label is sized in container-query units of this circle (cqw = 1% of its content width).
@@ -208,7 +215,7 @@ export function PlayerAvatar({
       // so deferring the load shifts nothing.
       loading={eager ? "eager" : "lazy"}
       decoding="async"
-      style={{ ...dimension, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === imgSrc ? 1 : 0 }}
+      style={{ ...dimension, border: `${borderWidth}px solid ${ringColor}`, objectFit: source.kind === "teamLogo" ? "contain" : "cover", objectPosition: "top", background: source.kind === "teamLogo" ? "var(--color-surface-muted)" : undefined, opacity: loadedKey === imgSrc ? 1 : 0 }}
       className="shrink-0 photo-fade"
       onLoad={() => setLoadedKey(imgSrc)}
       onError={() => setFailed({ id: playerId, keys: [...failedKeys, source.key] })}

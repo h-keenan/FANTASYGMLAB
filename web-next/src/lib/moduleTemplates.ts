@@ -79,7 +79,7 @@ export const MODULE_TEMPLATES: readonly ModuleTemplateSpec[] = [
     name: "Matchup hero / ticker",
     purpose: "One matchup model, two forms: the page hero (score, win chance, bar, swing players with avatars) and the one-line ticker for stacks.",
     required: ["scores", "winChance"],
-    collapsed: "Ticker: 'Week 7 · You 112.4 - 98.1 Mike · 71%'; the hero is always open.",
+    collapsed: "Ticker: 'WK 7 · You 112.4 - 98.1 Mike · 71%'; the hero is always open.",
     tier: "T2",
     minHeight: 48,
     maxHeight: 320,

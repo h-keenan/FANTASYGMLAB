@@ -60,9 +60,9 @@ describe("verdictBand and helpers", () => {
     expect(deltaBand(0)).toBe("neutral");
   });
   it("converts to tokens, css vars and tones", () => {
-    expect(bandToken("bad")).toBe("text-secondary");
+    expect(bandToken("bad")).toBe("danger");
     expect(bandColorVar("neutral")).toBe("var(--color-text-secondary)");
-    expect(verdictColorVar("decline")).toBe("var(--color-text-secondary)");
+    expect(verdictColorVar("decline")).toBe("var(--color-danger)");
     expect(bandCompactTone("neutral")).toBe("muted");
     expect(bandSimTone("neutral")).toBe("accent");
   });

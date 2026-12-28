@@ -13,7 +13,7 @@ import type { SimGamePlayer, SimHomeInjury, SimLeagueResponse } from "@/lib/simG
 import { SIM_FEED_FILTERS, simFeedFilter, simFeedItems, simFeedTarget, type SimFeedFilter, type SimFeedItem } from "@/lib/simHomeView";
 import { simPreview } from "@/lib/simLayout";
 
-const EYEBROW = {  } as const;
+const EYEBROW = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 /** The week's biggest upset as a hero: both crests, the score, and how far down the standings the winner was. */
 function UpsetHero({ item, names, onOpen }: { item: SimFeedItem; names: Record<string, string>; onOpen: (item: SimFeedItem) => void }) {
@@ -22,9 +22,9 @@ function UpsetHero({ item, names, onOpen }: { item: SimFeedItem; names: Record<s
   const w = names[s.winnerId] ?? "Winner";
   const l = names[s.loserId] ?? "Loser";
   return (
-    <section className="open-section flex flex-col gap-3" aria-label="Upset of the week" data-testid="sim-feed-upset">
+    <section className="glass-surface flex flex-col gap-3 p-4" style={{ boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-premium) 40%, transparent)" }} aria-label="Upset of the week" data-testid="sim-feed-upset">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-premium)" }}>Upset of the week</span>
+        <span className="text-label font-extrabold uppercase" style={{ ...EYEBROW, color: "var(--color-premium)" }}>Upset of the week</span>
         {item.week != null ? <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{`Week ${item.week}`}</span> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-2">

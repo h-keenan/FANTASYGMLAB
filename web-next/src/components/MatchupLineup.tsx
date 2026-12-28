@@ -331,7 +331,7 @@ function CompactSide({
               <span className="sr-only">{primary.label}</span>
             </span>
           ) : null}
-          {flag ? <span className="font-extrabold " style={{ color: DOT_COLOR[flag.tone] }}>{flag.kind === "doubtful" ? "D" : "Q"}</span> : null}
+          {flag ? <span className="font-extrabold uppercase" style={{ color: DOT_COLOR[flag.tone] }}>{flag.kind === "doubtful" ? "D" : "Q"}</span> : null}
           {gameLine ? <span>{gameLine}</span> : null}
         </span>
         {live && expanded && card.statLine ? (
@@ -375,7 +375,7 @@ function CompactSide({
   return (
     <div
       className="relative min-w-0 rounded-lg px-0.5 py-1"
-      style={undefined}
+      style={live ? { background: "color-mix(in srgb, var(--color-accent) 12%, transparent)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent)" } : emphasis === "win" ? { background: "color-mix(in srgb, var(--color-accent) 9%, transparent)" } : undefined}
       data-live={live ? "true" : undefined}
     >
       {pulseKey > 0 ? <span key={pulseKey} className="player-card-pulse" aria-hidden="true" /> : null}
@@ -468,7 +468,7 @@ function PhoneLegend() {
     ["out", "danger", "Out"],
   ];
   return (
-    <p className="m-0 flex items-center gap-x-3 gap-y-1 flex-wrap text-caption font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="slot-legend">
+    <p className="m-0 flex items-center gap-x-3 gap-y-1 flex-wrap text-caption font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="slot-legend">
       {items.map(([kind, tone, label]) => (
         <span key={label} className="inline-flex items-center gap-1">
           <StatusGlyph kind={kind} tone={tone} />

@@ -72,7 +72,7 @@ export function ManagerTendenciesCard({
   return (
     <div className="flex flex-col gap-1.5" aria-label="How this manager trades">
       <span
-        className="text-xs font-bold"
+        className="text-xs uppercase font-bold"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         Their history

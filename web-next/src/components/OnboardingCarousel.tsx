@@ -58,6 +58,9 @@ export function OnboardingCarousel({ onDone }: { onDone: () => void; replay?: bo
   if (!portalRoot) return null;
   return createPortal(
     <div className="onboarding-shell" role="region" aria-label="Welcome tour">
+      <div className="onboarding-aurora" aria-hidden="true" />
+      <div className="onboarding-field" aria-hidden="true" />
+      <div className="onboarding-sweep" aria-hidden="true" />
 
       <div
         className="onboarding-content"

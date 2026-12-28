@@ -10,7 +10,7 @@ export function RankingsMoves({ moves }: { moves: readonly BoardRow[] }) {
   if (moves.length === 0) return null;
   return (
     <section aria-labelledby="rankings-moves-title" className="flex flex-col gap-2" data-testid="rankings-moves">
-      <h2 id="rankings-moves-title" className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "0.08em" }}>
+      <h2 id="rankings-moves-title" className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "0.08em" }}>
         Biggest moves this week
       </h2>
       <ul className="m-0 grid list-none grid-cols-3 gap-2 p-0">
@@ -27,9 +27,9 @@ export function RankingsMoves({ moves }: { moves: readonly BoardRow[] }) {
           return (
             <li key={player.player_id} className="min-w-0">
               {slug ? (
-                <Link href={PLAYER_PATH(slug)} className="flex min-w-0 items-center gap-2 py-2" aria-label={`${player.name}, rating ${weekDelta! > 0 ? "up" : "down"} ${Math.abs(weekDelta!)} this week`}>{body}</Link>
+                <Link href={PLAYER_PATH(slug)} className="glass-surface flex min-w-0 items-center gap-2 px-2 py-2" aria-label={`${player.name}, rating ${weekDelta! > 0 ? "up" : "down"} ${Math.abs(weekDelta!)} this week`}>{body}</Link>
               ) : (
-                <div className="flex min-w-0 items-center gap-2 py-2">{body}</div>
+                <div className="glass-surface flex min-w-0 items-center gap-2 px-2 py-2">{body}</div>
               )}
             </li>
           );

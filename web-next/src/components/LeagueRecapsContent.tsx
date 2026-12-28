@@ -150,7 +150,7 @@ export function LeagueRecapsContent({
         {embedded ? (
           // News > My league: ONE compact header module (the league's name and the four views) so the first module starts within the 110px budget
           // and the strip never scrolls sideways (equal-width tabs). The News switch above stays where it is on the NFL tab.
-          <section className="open-section flex min-w-0 flex-col gap-2" style={{ borderRadius: "var(--radius-panel)" }} data-testid="league-memory-controls">
+          <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid="league-memory-controls">
             <span className="min-w-0 break-words text-sm font-bold" style={{ color: "var(--color-text-secondary)" }} data-testid="recap-league-name">
               {leagueName}
             </span>

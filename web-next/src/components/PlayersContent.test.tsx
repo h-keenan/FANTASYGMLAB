@@ -233,7 +233,7 @@ describe("PlayersContent", () => {
     it("defaults to sorting by Value (the server's existing order) and hides the Raw/Percentile toggle", () => {
       render(<PlayersContent leagueId="league1" leagueName="Dynasty Overlords" data={WITH_STATS} />);
 
-      const rows = screen.getAllByText(/Receiver$/).filter((el) => el.classList.contains("sr-only")).map((el) => el.textContent);
+      const rows = screen.getAllByText(/Receiver$/).map((el) => el.textContent);
       expect(rows).toEqual(["Alpha Receiver", "Beta Receiver"]);
       expect(screen.queryByText("Raw")).not.toBeInTheDocument();
       expect(screen.queryByText("Percentile")).not.toBeInTheDocument();
@@ -246,7 +246,7 @@ describe("PlayersContent", () => {
 
       // Beta has the higher Rec Yards total (1400 vs 600) despite a lower
       // Value score — the stat sort, not the server's default order, wins.
-      const rows = screen.getAllByText(/Receiver$/).filter((el) => el.classList.contains("sr-only")).map((el) => el.textContent);
+      const rows = screen.getAllByText(/Receiver$/).map((el) => el.textContent);
       expect(rows).toEqual(["Beta Receiver", "Alpha Receiver"]);
       expandRow(0);
       expect(screen.getByText("1400")).toBeInTheDocument();

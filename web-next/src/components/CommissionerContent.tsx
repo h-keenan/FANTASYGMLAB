@@ -67,7 +67,7 @@ function EfficiencyBars({ team }: { team: IntegrityTeam }) {
   if (!team.series.length) return null;
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
+      <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         Lineup efficiency by week
       </span>
       <div
@@ -114,7 +114,7 @@ function Bullets({ title, items, icon, color }: { title: string; items: string[]
   if (!items.length) return null;
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-xs font-bold " style={{ color }}>
+      <span className="text-xs font-bold uppercase" style={{ color, letterSpacing: "var(--letter-spacing-badge)" }}>
         {title}
       </span>
       <div className="flex flex-col gap-1.5">
@@ -312,7 +312,7 @@ export function CommissionerView({
       <CalendarCard calendar={data.calendar} />
       <div className="flex flex-col gap-1">
         <div className="flex items-center">
-          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-xs font-bold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             How is your draft order set?
           </span>
           <InfoMark
@@ -374,7 +374,7 @@ export function CommissionerView({
       {rest.length ? (
         <section className="flex flex-col gap-3">
           <SectionHeading>{flagged.length ? "Everyone else" : "Team lineups"}</SectionHeading>
-          <div className="open-section flex items-center justify-between gap-3" data-testid="integrity-rest-summary">
+          <div className="glass-surface p-4 flex items-center justify-between gap-3" data-testid="integrity-rest-summary">
             <IconRow icon="check" color="var(--color-success)" textClassName="text-sm font-bold">
               <span style={{ color: "var(--color-success)" }}>{restSummary(data.teams, flagged.length)}</span>
             </IconRow>

@@ -318,7 +318,7 @@ export function SwapSheet({
                   <Fragment key={candidate.player.player_id}>
                     {startsGroup && index > 0 ? (
                       <li
-                        className="pt-3 pb-1 text-xs font-bold "
+                        className="pt-3 pb-1 text-xs font-bold uppercase"
                         style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}
                       >
                         Swap with another starter

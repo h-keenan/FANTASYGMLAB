@@ -117,12 +117,12 @@ describe("SimWeekRecapStory", () => {
       ...over,
     }) as unknown as SimWeekRecap;
 
-  it("championship win: trophy, 'Champions' headline, confetti, then the season page", () => {
+  it("championship win: trophy, 'Champions' headline, confetti, glow, then the season page", () => {
     render(<SimWeekRecapStory recap={final({ champion: "9" })} index={0} total={1} ctx={ctx} onNext={() => {}} onClose={() => {}} onFixLineup={() => {}} />);
     expect(screen.getByTestId("recap-headline")).toHaveTextContent("Champions");
     expect(screen.getByTestId("recap-trophy")).toBeInTheDocument();
     expect(screen.getByTestId("confetti")).toBeInTheDocument();
-    expect(screen.queryByTestId("recap-glow")).toBeNull();
+    expect(screen.getByTestId("recap-glow")).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: /^Go to / }).at(-1)).toHaveAttribute("aria-label", expect.stringContaining("Season complete"));
   });
 

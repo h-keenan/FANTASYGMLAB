@@ -83,7 +83,7 @@ function CompareGridRow({
     >
       <div className="flex justify-center min-w-0">{left}</div>
       <div
-        className="text-center font-bold break-words"
+        className="text-center uppercase font-bold break-words"
         style={{
           color: "var(--color-text-secondary)",
           fontSize: "var(--font-size-badge)",
@@ -271,7 +271,7 @@ function OpponentChips({ label, players, onPick }: { label: string; players: Ran
   if (players.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label={label}>
-      <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-xs font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {label}
       </span>
       <ul className="flex flex-wrap gap-2">
@@ -313,7 +313,7 @@ function NarrativeBlock({
       {narrative.a ? (
         <div className="min-w-0">
           <div
-            className="font-bold mb-1"
+            className="uppercase font-bold mb-1"
             style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {playerA.name || "Player A"}
@@ -326,7 +326,7 @@ function NarrativeBlock({
       {narrative.b ? (
         <div className="min-w-0">
           <div
-            className="font-bold mb-1"
+            className="uppercase font-bold mb-1"
             style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {playerB.name || "Player B"}

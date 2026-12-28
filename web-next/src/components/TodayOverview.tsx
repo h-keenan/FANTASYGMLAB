@@ -7,20 +7,27 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ButtonLink } from "@/components/Button";
 import { FreeLimitNote } from "@/components/FreeLimitNote";
 import { SectionHeading } from "@/components/SectionHeading";
+import { SkeletonAlsoToday, SkeletonBentoGrid } from "@/components/Skeleton";
 import { InfoMark } from "@/components/ui/InfoMark";
-import { TRADES_BLOCK_COPY } from "@/lib/dashboardLayout";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
-import { SkeletonAlsoToday } from "@/components/Skeleton";
+import { TRADES_BLOCK_COPY } from "@/lib/dashboardLayout";
+import { CategoryTile, Tile } from "@/components/ui/Tile";
 import { Collapse } from "@/components/ui/Presence";
+import { StatusRingMark } from "@/components/ui/StatusHeader";
+import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
+import { statusRing } from "@/lib/statusHeader";
+import { BENTO_GAP, BENTO_SLOTS } from "@/lib/todayBento";
 import { PlayerName } from "@/components/PlayerName";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { playerSurname } from "@/lib/playerNameDisplay";
 import { markAlertReadSynced } from "@/lib/alertReadSync";
 import { thisWeekHref } from "@/lib/thisWeek";
 import { matchupPlanParams } from "@/lib/todayView";
 import type { Decision, DecisionSwap } from "@/lib/decisionQueue";
 import { alsoToday, foldedKeys, moreToday, type AlsoTodayRow, type MoreTodayRow } from "@/lib/todayFirst";
-import { type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
+import { overviewTermKeys } from "@/lib/beginnerWeekly";
+import { isQuietRow, quietLine, wordClamp, type OverviewAction, type OverviewDetail, type OverviewKey, type OverviewPlayer, type OverviewRow, type TodayOverview as Overview } from "@/lib/todayOverview";
 import { ALERTS_SECTION_HASH } from "@/components/DashboardAlerts";
 import { Icon } from "@/components/ui/Icon";
 import { motionSafeScrollBehavior } from "@/lib/scrollBehavior";
@@ -92,6 +99,54 @@ function FaceStack({ players, more = 0, size = 28 }: { players: OverviewPlayer[]
 const TEXT_MUTED = { color: "var(--color-text-muted)" } as const;
 const TEXT_SECONDARY = { color: "var(--color-text-secondary)" } as const;
 
+/** A tile that has nothing to draw (muted, or "all handled" with no figure): its one line of status, two lines at most. */
+function StatusText({ r }: { r: OverviewRow }) {
+  return (
+    <span className="line-clamp-2 text-sm font-bold" style={r.state === "muted" ? TEXT_SECONDARY : undefined} data-testid="overview-status">
+      {r.status}
+    </span>
+  );
+}
+
+/** The status the header dot used to carry, now a small chip under the figure (a check + "Set", a chevron + "Bye": the shared Icon, never a typed glyph). Only rows with a real, plain-language status. */
+function statusChipFor(r: OverviewRow): { text: string; tone: "up" | "down"; icon: "check" | "chevron-down" } | null {
+  // A lineup in trouble says so ONCE, through the swap it shows (never again as a chip); only "Set" is a chip.
+  if (r.key === "lineup") return r.big && r.state === "ok" ? { text: "Set", tone: "up", icon: "check" } : null;
+  if (r.key === "nextWeek" && r.big) return r.state === "ok" ? { text: "Clear", tone: "up", icon: "check" } : r.state === "act" ? { text: "Bye", tone: "down", icon: "chevron-down" } : null;
+  return null;
+}
+
+function StatusChip({ r }: { r: OverviewRow }) {
+  const chip = statusChipFor(r);
+  if (!chip) return null;
+  const color = chip.tone === "up" ? "var(--color-delta-up)" : "var(--color-delta-down)";
+  return (
+    <span className="mt-1 inline-flex w-fit max-w-full items-center gap-1 truncate text-caption font-extrabold uppercase" data-testid="overview-status-chip" data-tone={chip.tone} style={{ color, background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <Icon name={chip.icon} size="sm" />
+      {chip.text}
+    </span>
+  );
+}
+
+function BigFigure({ r, color }: { r: OverviewRow; color?: string }) {
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="flex h-8 items-center truncate text-3xl font-extrabold leading-none tabular-nums" style={{ color: color ?? "var(--color-text-primary)" }} data-testid="overview-big">
+        {r.big}
+      </span>
+      {r.caption ? (
+        <span className="line-clamp-2 pt-1 text-sm leading-tight" style={TEXT_MUTED} data-testid="overview-caption">
+          {" "}
+          {r.caption.split(" \u00B7 ").map((part, i) => (
+            <span key={part} className="whitespace-nowrap">{i > 0 ? " \u00B7 " : ""}{part}</span>
+          ))}
+        </span>
+      ) : null}
+      <StatusChip r={r} />
+    </span>
+  );
+}
+
 function ActionButton({ r, href, userId, leagueId }: { r: OverviewRow; href: string; userId: string; leagueId: string }) {
   const a = r.action as OverviewAction;
   return (
@@ -111,10 +166,178 @@ function ActionButton({ r, href, userId, leagueId }: { r: OverviewRow; href: str
   );
 }
 
-/** The trailing figure of a row: a bid is money (green), a value gain is the shared Delta, anything else plain secondary text. No pill. */
+/** A "+14 value" trade chip is a real value delta: draw it as the shared Delta pill. Any other chip ("Bid $3-$6") stays a plain badge. */
+const VALUE_CHIP = /^([+\u2212-])\s?(\d[\d,]*(?:\.\d+)?)\s+value\b/i;
+function OverviewChip({ r }: { r: OverviewRow }) {
+  const m = r.key === "trades" ? VALUE_CHIP.exec(r.chip ?? "") : null;
+  if (m) {
+    const n = Number(m[2].replace(/,/g, ""));
+    return <Delta value={m[1] === "+" ? n : -n} pill suffix="" label="value" testId="overview-chip" className="text-caption uppercase" />;
+  }
+  return <ToneBadge label={r.chip ?? ""} color={r.key === "waivers" ? "var(--color-money)" : "var(--color-accent)"} size="xs" truncate testId="overview-chip" />;
+}
+
+/** Which tiles carry their action inside the tile; the rest (no room on a half tile) open it in the tap panel. */
+const INLINE_ACTION: ReadonlySet<OverviewKey> = new Set(["lineup", "waivers", "trades"]);
+
+function TileBody({ r, href, userId, leagueId }: { r: OverviewRow; href: string | null; userId: string; leagueId: string }) {
+  const action = r.action && href && INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
+  switch (r.key) {
+    case "lineup": {
+      if (!r.big && !r.reason) return <StatusText r={r} />;
+      if (r.state !== "act") {
+        // Fine: "6/6 starters active" + "Set" chip, with a compact stack of the starters' faces on the right.
+        return (
+          <span className="flex min-w-0 items-center justify-between gap-3">
+            <BigFigure r={r} />
+            <FaceStack players={r.faces} more={r.facesMore} />
+          </span>
+        );
+      }
+      const swap = r.swap;
+      const gain = swap?.gain != null && swap.gain > 0 ? `+${swap.gain.toFixed(1)} pts` : null;
+      return (
+        <>
+          {r.big ? (
+            <span className="flex min-w-0 items-center justify-between gap-2" data-testid="overview-issue">
+              <span className="text-xl font-extrabold leading-none" style={{ color: "var(--color-warning)" }} data-testid="overview-big">{r.big}</span>
+              <span className="shrink-0 text-sm font-bold" style={{ color: "var(--color-accent)" }} data-testid="overview-see-all-issues">see all</span>
+            </span>
+          ) : null}
+          <span className="flex min-w-0 items-center gap-3" data-testid={r.big ? undefined : "overview-issue"}>
+            {swap?.out && swap.replacement ? (
+              <span className="flex shrink-0 items-center gap-2" data-testid="overview-swap-faces">
+                <PlayerAvatarSlot player={ref(swap.out)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+                <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
+                <PlayerAvatarSlot player={ref(swap.replacement)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+              </span>
+            ) : (
+              <FaceStack players={r.faces.slice(0, 3)} more={Math.max(0, r.faces.length - 3) + r.facesMore} />
+            )}
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-base font-extrabold leading-snug [overflow-wrap:break-word]" data-testid="overview-swap">
+                {swap?.out && swap.replacement ? `${playerSurname(swap.out.name)} \u2192 ${playerSurname(swap.replacement.name)}` : r.reason}
+              </span>
+              {gain ? <span className="text-sm font-bold" style={{ color: "var(--color-delta-up)" }} data-testid="overview-swap-gain">{gain}</span> : null}
+            </span>
+            {action}
+          </span>
+        </>
+      );
+    }
+    case "playoffs": {
+      if (!r.big) return <StatusText r={r} />;
+      const tone = r.state === "ok" ? "success" : r.state === "act" ? "warning" : "muted";
+      return (
+        <>
+          <span className="flex min-w-0 items-center gap-3">
+            {r.ring != null ? <StatusRingMark ring={statusRing(r.ring, `${r.ring}%`, `Playoff odds ${r.ring}%`, tone)} size={52} /> : null}
+            <BigFigure r={r} />
+          </span>
+          {r.reason ? (
+            <span className="mt-auto break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">
+              {r.reason}
+            </span>
+          ) : null}
+        </>
+      );
+    }
+    case "waivers": {
+      const lead = r.players[0];
+      if (!lead) return <StatusText r={r} />;
+      return (
+        <>
+          <span className="flex min-w-0 items-center gap-3">
+            <PlayerAvatarSlot player={ref(lead)} tier="card" nonInteractive="the tile's toggle is the tap target" />
+            <span className="flex min-w-0 flex-1 flex-col">
+              <PlayerName name={lead.name} short className="block min-w-0 text-base font-extrabold" />
+              {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED}>{r.caption}</span> : null}
+            </span>
+            {r.drop ? (
+              <span className="flex min-w-0 shrink-0 items-center gap-2" data-testid="overview-drop">
+                <span aria-hidden="true" style={TEXT_MUTED}><Icon name="arrow-right" size="sm" /></span>
+                <PlayerAvatarSlot player={ref(r.drop)} tier="dense" nonInteractive="the tile's toggle is the tap target" />
+                <span className="flex max-w-[5.5rem] min-w-0 flex-col text-xs leading-tight" style={TEXT_MUTED}>
+                  <span>drop </span>
+                  <PlayerName name={r.drop.name} short className="block min-w-0" style={TEXT_SECONDARY} />
+                </span>
+              </span>
+            ) : null}
+          </span>
+          <span className="mt-auto flex min-w-0 items-center justify-between gap-2">
+            <span className="min-w-0 break-words text-sm leading-snug" style={TEXT_SECONDARY} data-testid="overview-reason">{r.reason ?? r.status}</span>
+            {action}
+          </span>
+        </>
+      );
+    }
+    case "trades": {
+      if (r.state !== "act") {
+        return (
+          <>
+            <StatusText r={r} />
+            {r.caption ? <span className="truncate text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          </>
+        );
+      }
+      return (
+        <span className="flex min-w-0 flex-1 items-center gap-3">
+          <span className="flex shrink-0 items-center gap-2">
+            <FaceStack players={r.give} />
+            <span aria-hidden="true" style={TEXT_MUTED}><Icon name="swap" size="sm" /></span>
+            <FaceStack players={r.get} />
+          </span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="text-base font-extrabold leading-snug [overflow-wrap:break-word] [text-wrap:balance]" data-testid="overview-name">{r.partner ? `with ${r.partner}` : r.status}</span>
+            {r.caption ? <span className="line-clamp-2 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          </span>
+          {action ? <span className="flex shrink-0 items-center self-stretch" data-testid="overview-action-slot">{action}</span> : null}
+        </span>
+      );
+    }
+    case "news": {
+      const p = r.players[0];
+      if (!p) return <StatusText r={r} />;
+      return (
+        <span className="flex min-w-0 items-center gap-3">
+          <PlayerAvatarSlot player={ref(p)} tier="row" nonInteractive="the tile's toggle is the tap target" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="line-clamp-2 min-w-0 text-sm font-bold leading-snug [overflow-wrap:break-word]" title={r.status} data-testid="overview-status">{wordClamp(r.status)}</span>
+            {r.reason ? <span className="pt-0.5 text-sm font-semibold leading-snug [overflow-wrap:break-word]" style={TEXT_SECONDARY} data-testid="overview-relevance">{r.reason}</span> : null}
+            {r.caption ? <span className="truncate pt-0.5 text-sm" style={TEXT_MUTED} data-testid="overview-caption">{r.caption}</span> : null}
+          </span>
+        </span>
+      );
+    }
+    default:
+      // nextWeek
+      if (!r.big) return <StatusText r={r} />;
+      return (
+        <>
+          <BigFigure r={r} color={r.state === "act" ? "var(--color-warning)" : undefined} />
+          <span className="mt-auto flex min-w-0"><FaceStack players={r.faces} /></span>
+        </>
+      );
+  }
+}
+
+function DetailPanel({ r, panelId, leagueId, leagueName, userId, href, body, folded = false }: { folded?: boolean; r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
+  const action = r.action && href && !INLINE_ACTION.has(r.key) ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
+  return (
+    <div id={panelId} className={`glass-surface flex flex-col gap-2 p-3${folded ? " today-phone-folded" : ""}`} style={{ gridColumn: "1 / -1" }} data-testid={`overview-${r.key}-panel`}>
+      {r.details.map((d, i) => (
+        <DetailLine key={`${d.text}-${i}`} d={d} leagueId={leagueId} leagueName={leagueName} />
+      ))}
+      {action ? <span className="flex">{action}</span> : null}
+      {body}
+    </div>
+  );
+}
+
+/** The "Also today" chip: a bid is money (green), a value gain is the shared Delta pill, anything else a plain accent badge. */
 function AlsoChip({ chip }: { chip: NonNullable<AlsoTodayRow["chip"]> }) {
-  if (chip.kind === "value" && chip.value != null) return <Delta value={chip.value} suffix="" label="value" testId="today-also-chip" className="text-body-sm" />;
-  return <span className="text-body-sm font-semibold" style={{ color: chip.kind === "bid" ? "var(--color-money)" : "var(--color-text-secondary)" }} data-testid="today-also-chip">{chip.label}</span>;
+  if (chip.kind === "value" && chip.value != null) return <Delta value={chip.value} pill suffix="" label="value" testId="today-also-chip" className="text-caption" />;
+  return <ToneBadge label={chip.label} color={chip.kind === "bid" ? "var(--color-money)" : "var(--color-accent)"} size="xs" testId="today-also-chip" />;
 }
 
 /** A row title: plain words and player names (the shared PlayerName, "J. Surname", never cut or split). */
@@ -130,7 +353,7 @@ function AlsoTitle({ parts }: { parts: AlsoTodayRow["parts"] }) {
 function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r: OverviewRow; panelId: string; leagueId: string; leagueName: string; userId: string; href: string | null; body?: ReactNode }) {
   const action = r.action && href ? <ActionButton r={r} href={href} userId={userId} leagueId={leagueId} /> : null;
   return (
-    <div id={panelId} className="flex flex-col gap-2 pb-3" data-testid={`today-also-${r.key}-panel`}>
+    <div id={panelId} className="flex flex-col gap-2 px-3 pb-3" data-testid={`today-also-${r.key}-panel`}>
       {r.key === "trades" && (r.give.length > 0 || r.get.length > 0) ? (
         <div className="flex items-center gap-2">
           <FaceStack players={r.give} />
@@ -163,12 +386,12 @@ function AlsoPanel({ r, panelId, leagueId, leagueName, userId, href, body }: { r
  * the hero) as short rows in ONE grouped glass surface: category tile, faces, a one-line title, one chip, a chevron. A tap opens the
  * row's panel under it (one open at a time, shared with the tiles). Hidden from 1024 up, where the Top-moves rail owns the same decisions.
  */
-function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", noFaces = false, help, rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { heading?: string; prefix?: string; noFaces?: boolean; help?: ReactNode; rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
+function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", rows, byKey, openKey, setOpenKey, leagueId, leagueName, userId, tradeHref, newsBody }: { heading?: string; prefix?: string; rows: ReadonlyArray<AlsoTodayRow | MoreTodayRow>; byKey: Map<OverviewKey, OverviewRow>; openKey: OverviewKey | null; setOpenKey: (k: OverviewKey | null) => void; leagueId: string; leagueName: string; userId: string; tradeHref: string; newsBody?: ReactNode }) {
   return (
-    <div className="flex flex-col gap-[var(--heading-gap)]" data-testid={prefix}>
-      <SectionHeading id={`${prefix}-heading`} sentenceCase help={help}>{heading}</SectionHeading>
-      <ul className="plain-list" aria-labelledby={`${prefix}-heading`}>
-        {rows.map((row) => {
+    <div className="flex flex-col gap-[var(--heading-gap)] lg:hidden" data-testid={prefix}>
+      <SectionHeading id={`${prefix}-heading`} sentenceCase>{heading}</SectionHeading>
+      <ul className="glass-surface m-0 flex list-none flex-col overflow-hidden p-0" aria-labelledby={`${prefix}-heading`}>
+        {rows.map((row, i) => {
           const r = byKey.get(row.key) as OverviewRow;
           const href = r.action ? actionHref(r.action, leagueId, leagueName, tradeHref) : null;
           const body = r.key === "news" ? newsBody : undefined;
@@ -176,7 +399,7 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", noFaces
           const panelId = `today-also-panel-${row.key}`;
           const expandable = r.details.length > 0 || Boolean(r.action && href) || Boolean(r.reason) || body != null;
           return (
-            <li key={row.key} className="min-w-0" data-testid={`${prefix}-row`} data-also-key={row.key}>
+            <li key={row.key} className="min-w-0" style={i > 0 ? { borderTop: "1px solid var(--color-border)" } : undefined} data-testid={`${prefix}-row`} data-also-key={row.key}>
               <button
                 type="button"
                 onClick={expandable ? () => setOpenKey(open ? null : row.key) : undefined}
@@ -184,10 +407,11 @@ function AlsoTodayGroup({ heading = "Also today", prefix = "today-also", noFaces
                 aria-controls={expandable ? panelId : undefined}
                 aria-label={[row.title, row.sub, row.chip?.label].filter(Boolean).join(". ")}
                 data-testid={`today-also-${row.key}-toggle`}
-                className="flex w-full min-w-0 items-center gap-3 py-2 text-left"
+                className="flex w-full min-w-0 items-center gap-3 px-3 py-2 text-left"
                 style={{ minHeight: "var(--touch-target-min)", color: "inherit", background: "transparent", border: 0 }}
               >
-                {!noFaces && row.players.length > 0 ? <FaceStack players={row.players} /> : null}
+                <CategoryTile category={row.key} />
+                {row.players.length > 0 ? <FaceStack players={row.players} /> : null}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <AlsoTitle parts={row.parts} />
                   {row.sub ? <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_MUTED}>{row.sub}</span> : null}
@@ -226,15 +450,9 @@ export function TodayOverview({
   entitlement,
   quietReason,
   heroKind = null,
-  showHandled = false,
-  sample = false,
 }: {
   /** The kind of the "Do this first" decision above (lib/todayFirst.ts): its row is not drawn again below. `null`: no hero, every act row is listed. */
   heroKind?: Decision["kind"] | null;
-  /** No hero is carrying the handled rows, so list them here (otherwise the "All clear" section owns them). */
-  showHandled?: boolean;
-  /** The labelled sample league: made-up players have no photo, so no faces are drawn. */
-  sample?: boolean;
   /** The dashboard's `quiet_reason`: said as one muted line when every tile is quiet. */
   quietReason?: string | null;
   overview: Overview;
@@ -271,43 +489,79 @@ export function TodayOverview({
     return (
       <section className="today-overview flex flex-col gap-2" aria-busy="true" data-testid="today-overview-loading">
         <SkeletonAlsoToday />
+        <SkeletonBentoGrid />
       </section>
     );
   }
   const planHref = `/gm-plan/${encodeURIComponent(leagueId)}?name=${encodeURIComponent(leagueName)}`;
   const { overflow } = overview;
   const byKey = new Map(overview.rows.map((r) => [r.key, r] as const));
-  // One list for every breakpoint: rows with something to do ("Also today"), the standing rows ("More"), then what is quiet.
+  // Phones: rows with something to do live in the hero or the Also today group; their tiles fold away below 1024 (CSS .today-phone-folded).
   const also = alsoToday(overview, heroKind);
   const more = moreToday(overview);
-  const shown = new Set<OverviewKey>([...also.map((r) => r.key), ...more.map((m) => m.key), ...foldedKeys(overview, heroKind)]);
-  // Rows with nothing to do stay reachable as plain lines: an unavailable row says why; a handled row is here only when no hero lists it under "All clear".
-  const quiet = overview.rows.filter((r) => !shown.has(r.key) && (r.state === "muted" || (r.state === "ok" && showHandled)));
-  // The beginner "?" that explains the week (and trades when the Trades row has an idea) sits on the first list heading.
-  const weekHelp = (
-    <InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />
-  );
+  const folded = new Set([...foldedKeys(overview, heroKind), ...more.map((m) => m.key)]);
   const quietReasonText = quietReasonLine(quietReason, overview.rows.length > 0 && overview.rows.every((r) => r.state !== "act"));
   return (
-    <section className="today-overview flex flex-col gap-[var(--section-gap)]" aria-label="Your week" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
-      <h2 id="today-overview-heading" className="sr-only">
+    <section className="today-overview flex flex-col gap-[var(--heading-gap)]" aria-labelledby="today-overview-heading" data-testid="today-overview" data-fgl-dashboard-useful="true" data-fgl-this-week="true" data-fgl-dashboard-complete="true">
+      <div className={also.length > 0 || more.length > 0 ? "hidden lg:block" : undefined}>
+      <SectionHeading
+        id="today-overview-heading"
+        help={<InfoMark label="your week at a glance" lines={[copy.help("dashboardGamePlan"), overview.rows.every((r) => r.state !== "act") ? copy.help("dashboardNothingUrgent") : null, overview.rows.some((r) => r.key === "trades" && r.state === "act") && copy.isBeginner ? TRADES_BLOCK_COPY.beginnerExplainer : null]} glossary={["playoffs"]} beginnerOnly />}
+      >
         This week
-      </h2>
-      {also.length > 0 ? <AlsoTodayGroup noFaces={sample} help={weekHelp} rows={also} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} newsBody={newsBody} /> : null}
-      {more.length > 0 ? <AlsoTodayGroup heading="More" prefix="today-more" help={also.length === 0 ? weekHelp : undefined} rows={more} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} /> : null}
-      {quiet.length > 0 ? (
-        <div className="flex flex-col gap-[var(--heading-gap)]" data-testid="today-quiet">
-          <SectionHeading sentenceCase>Status</SectionHeading>
-          <ul className="plain-list">
-            {quiet.map((r) => (
-              <li key={r.key} id={r.key === "news" ? ALERTS_SECTION_HASH : undefined} className="flex min-w-0 flex-col py-2" data-testid={`overview-${r.key}`}>
-                <span className="text-body font-semibold">{r.label}</span>
-                <span className="text-body-sm [overflow-wrap:break-word]" style={TEXT_SECONDARY} data-testid="overview-status">{r.status}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      </SectionHeading>
+      </div>
+      {also.length > 0 ? <AlsoTodayGroup rows={also} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} newsBody={newsBody} /> : null}
+      {more.length > 0 ? <AlsoTodayGroup heading="More" prefix="today-more" rows={more} byKey={byKey} openKey={openKey} setOpenKey={setOpenKey} leagueId={leagueId} leagueName={leagueName} userId={userId} tradeHref={tradeHref} /> : null}
+      <div className="bento-rows grid grid-cols-2" style={{ gap: BENTO_GAP }} data-testid="overview-rows">
+        {(() => {
+          // The detail panel opens full width under the tile's grid row: after the second half tile, or right after a wide one.
+          const out: ReactNode[] = [];
+          let panel: ReactNode = null;
+          let col = 0;
+          for (const slot of BENTO_SLOTS) {
+            const r = byKey.get(slot.key);
+            if (!r) continue;
+            const a = r.action;
+            const href = a ? actionHref(a, leagueId, leagueName, tradeHref) : null;
+            const body = r.key === "news" ? newsBody : undefined;
+            const hasPanel = r.details.length > 0 || body != null || Boolean(a && href && !INLINE_ACTION.has(r.key));
+            const open = openKey === r.key && hasPanel;
+            const panelId = `overview-panel-${r.key}`;
+            out.push(
+              <Tile
+                key={r.key}
+                kicker={r.key === "waivers" && r.label === "Waiver adds" ? "Waiver add" : r.label}
+                state={r.state}
+                span={slot.span}
+                quiet={isQuietRow(r)}
+                summary={quietLine(r)}
+                testId={`overview-${r.key}`}
+                id={r.key === "news" ? ALERTS_SECTION_HASH : undefined}
+                className={folded.has(r.key) ? "today-phone-folded" : ""}
+                label={`${r.label}: ${r.status}`}
+                onToggle={hasPanel ? () => setOpenKey((cur) => (cur === r.key ? null : r.key)) : undefined}
+                expanded={hasPanel ? open : undefined}
+                controls={hasPanel ? panelId : undefined}
+                category={slot.key}
+                info={overviewTermKeys(r).length > 0 ? <InfoMark label={r.label} glossary={overviewTermKeys(r)} beginnerOnly /> : undefined}
+                trailing={r.chip && r.state === "act" ? <OverviewChip r={r} /> : undefined}
+              >
+                <TileBody r={r} href={href} userId={userId} leagueId={leagueId} />
+              </Tile>,
+            );
+            if (open) panel = <DetailPanel key={`${r.key}-panel`} r={r} panelId={panelId} leagueId={leagueId} leagueName={leagueName} userId={userId} href={href} body={body} folded={folded.has(r.key)} />;
+            col += slot.span;
+            if (col >= 2) {
+              col = 0;
+              if (panel) out.push(panel);
+              panel = null;
+            }
+          }
+          if (panel) out.push(panel);
+          return out;
+        })()}
+      </div>
       {quietReasonText ? (
         <p className="m-0 text-sm" style={{ color: "var(--color-text-muted)" }} data-testid="overview-quiet-reason">
           {quietReasonText}

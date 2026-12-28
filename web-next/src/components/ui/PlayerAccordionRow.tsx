@@ -27,13 +27,8 @@ const TONE: Record<FactTone, string> = {
   danger: "var(--color-danger)",
   warning: "var(--color-warning)",
   muted: "var(--color-text-muted)",
-  accent: "var(--color-text-primary)", // numbers are plain text, never blue (Apple dark)
+  accent: "var(--color-accent)",
 };
-
-/** "VALUE" -> "Value", "POS RANK" -> "Pos rank": labels are plain sentence case (Apple dark, no small caps). */
-function sentenceCase(label: string) {
-  return label.charAt(0).toUpperCase() + label.slice(1).toLowerCase();
-}
 
 const ROLE_COLOR: Record<LineupRole["tone"], string> = { success: "var(--color-success)", accent: "var(--color-accent)", muted: "var(--color-text-muted)" };
 
@@ -46,13 +41,13 @@ function RoleChip({ role }: { role: LineupRole }) {
 function TrailingCaption({ fact, position, rank }: { fact: PlayerFact; position?: string | null; rank?: number | null }) {
   const label = fact.key === "value" ? positionRankLabel(position, rank) : null;
   if (!label) {
-    return <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }}>{sentenceCase(fact.label)}</span>;
+    return <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>;
   }
   return (
     <span
-      className="text-caption font-semibold tabular-nums"
+      className="text-caption font-extrabold tabular-nums px-1.5"
       data-testid="row-rank-chip"
-      style={{ color: "var(--color-text-muted)" }}
+      style={{ borderRadius: "var(--radius-pill)", background: "color-mix(in srgb, var(--color-text-primary) 8%, transparent)", color: "var(--color-text-secondary)", lineHeight: "1.125rem" }}
       aria-label={`${label} at his position, value`}
     >
       {label}
@@ -70,8 +65,8 @@ export function usePlayerAccordion() {
 function Fact({ fact }: { fact: PlayerFact }) {
   return (
     <div className="flex min-w-0 flex-col" data-fact={fact.key}>
-      <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }}>{sentenceCase(fact.label)}</span>
-      <span className="text-sm font-bold tabular-nums" style={{ color: fact.tone ? TONE[fact.tone] : "var(--color-text-primary)" }}><Money>{fact.value}</Money></span>
+      <span className="text-caption font-extrabold uppercase" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{fact.label}</span>
+      <span className="text-sm font-extrabold tabular-nums" style={{ color: fact.tone ? TONE[fact.tone] : "var(--color-text-primary)" }}><Money>{fact.value}</Money></span>
     </div>
   );
 }
@@ -119,8 +114,6 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
   selected?: boolean;
   /** The ONE short reason line under the meta line (News headline, waiver or trade reason). Shown in full: it wraps, it is never clamped. Names never take this slot. */
   headline?: string | null;
-  /** Always "J. Surname" (the shared PlayerName `short`). */
-  shortName?: boolean;
 };
 
 /**
@@ -132,7 +125,7 @@ export type PlayerAccordionRowProps = PlayerFactsInput & {
  * figure, padding) expands the row. The expand control is a full-row button under the content; the avatar and name
  * sit above it. Mobile twin: components/PlayerAccordionRow.tsx; logic: lib/playerAnatomy.ts.
  */
-export function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, selected, shortName = false, ...input }: PlayerAccordionRowProps) {
+export function PlayerAccordionRow({ open, onToggle, badges = [], role, positionLabel, primaryAction, onOpenProfile, children, testId = "player-accordion-row", ariaLabel, gradeTile, metaParts, hidePosition = false, trailingAction, headline, onOpenPlayer, nonInteractive, selected, ...input }: PlayerAccordionRowProps) {
   const { player } = input;
   const model = playerRowModel(input);
   const split = !nonInteractive && canOpenPlayer(player);
@@ -172,7 +165,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             <PlayerAvatarSlot player={player} tier="row" onOpen={onOpenPlayer} className="pointer-events-auto" />
           <span className="flex min-w-0 flex-1 flex-col">
             <PlayerTap player={player} onOpen={onOpenPlayer} className="pointer-events-auto flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-left" minHeight={28}>
-              <PlayerName name={player.name} short={shortName} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
+              <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
               {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
               <PlayerBadges badges={badges} />
               {role ? <RoleChip role={role} /> : null}
@@ -186,7 +179,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
           </span>
           {model.trailing && input.mode !== "sim" ? (
             <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
-              <span className="text-base font-bold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}><Money>{model.trailing.value}</Money></span>
+              <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}><Money>{model.trailing.value}</Money></span>
               <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
             </span>
           ) : null}
@@ -222,7 +215,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             <PlayerAvatarSlot player={player} tier="row" nonInteractive="the whole row button expands the row, no player tap" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <PlayerName name={player.name} short={shortName} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
+                <PlayerName name={player.name} className="min-w-0 text-sm font-bold" style={{ color: "var(--color-text-primary)" }} />
                 {hidePosition ? null : <PositionBadge position={player.position} label={positionLabel ?? undefined} />}
                 <PlayerBadges badges={badges} />
               {role ? <RoleChip role={role} /> : null}
@@ -236,7 +229,7 @@ export function PlayerAccordionRow({ open, onToggle, badges = [], role, position
             </span>
             {model.trailing && input.mode !== "sim" ? (
               <span className="flex shrink-0 flex-col items-end" data-testid="row-trailing">
-                <span className="text-base font-bold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}>{model.trailing.value}</span>
+                <span className="text-base font-extrabold tabular-nums leading-5" style={{ color: model.trailing.tone ? TONE[model.trailing.tone] : "var(--color-text-primary)" }}>{model.trailing.value}</span>
                 <TrailingCaption fact={model.trailing} position={player.position} rank={input.positionRank} />
               </span>
             ) : null}

@@ -12,7 +12,7 @@ import { simFmtPts, type SimWeekRecap } from "@/lib/simGame";
 import { useShareImage } from "@/lib/useShareImage";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
 
-const EYEBROW = "text-label font-extrabold";
+const EYEBROW = "text-label font-extrabold uppercase";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 /** Share the week's result: the Season-in-Review card filled with the week (rendered in the browser ahead of the tap). */
@@ -92,7 +92,7 @@ export function SimGameDayRows({ recap, ctx, youName, inHero = false }: { recap:
       {!inHero && day.chips.length ? (
         <ul className="flex flex-wrap justify-center gap-2" aria-label="Week highlights">
           {day.chips.map((c) => (
-            <li key={c}><span className="inline-flex px-3 py-1 text-xs font-extrabold" style={{ color: "var(--color-accent)" }}>{c}</span></li>
+            <li key={c}><span className="inline-flex px-3 py-1 text-xs font-extrabold" style={{ borderRadius: "var(--radius-pill)", border: "1px solid color-mix(in srgb, var(--color-accent) 45%, transparent)", color: "var(--color-accent)" }}>{c}</span></li>
           ))}
         </ul>
       ) : null}

@@ -74,6 +74,8 @@ export default function LandingPage() {
       <InlineScript html={LANDING_PENDING_SCRIPT} />
       <InlineScript html={LANDING_SHARE_SCRIPT} />
       <main className="fd-landing-content fd-landing-dark flex-1 flex flex-col items-center px-4 py-4 md:py-8">
+        <div className="onboarding-field" aria-hidden="true" />
+        <div className="onboarding-sweep" aria-hidden="true" />
         <div className="lp lv2">
           <LandingHero />
           <div className="lp-marketing lv2-flow">

@@ -36,21 +36,19 @@ describe("shared UI modules", () => {
     expect(stat.lastElementChild?.textContent).toBe("1,234");
   });
 
-  it("ToneBadge is plain coloured text, no pill", () => {
+  it("ToneBadge is a rounded pill", () => {
     render(<ToneBadge label="You" color="var(--color-success)" />);
-    expect(screen.getByText("You").style.borderRadius).toBe("");
-    expect(screen.getByText("You").style.background).toBe("");
+    expect(screen.getByText("You").style.borderRadius).toBe("var(--radius-pill)");
   });
 
-  it("SectionHeading is normal case", () => {
+  it("SectionHeading is uppercase", () => {
     render(<SectionHeading>Starters</SectionHeading>);
-    expect(screen.getByRole("heading", { name: "Starters" }).className).not.toContain("uppercase");
+    expect(screen.getByRole("heading", { name: "Starters" }).className).toContain("uppercase");
   });
 
-  it("AccentCard is an open block under a hairline, no coloured rail", () => {
+  it("AccentCard draws the semantic left rail", () => {
     render(<AccentCard accent="var(--color-warning)">Body</AccentCard>);
-    expect(screen.getByText("Body").style.borderLeft).toBe("");
-    expect(screen.getByText("Body").style.borderTop).toContain("var(--color-border)");
+    expect(screen.getByText("Body").style.borderLeft).toContain("var(--color-warning)");
   });
 
   it("PickPlate shows round over pick number", () => {

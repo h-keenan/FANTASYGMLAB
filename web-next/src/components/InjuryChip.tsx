@@ -27,6 +27,7 @@ export function InjuryChip({
   testId?: string;
 }) {
   const color = chip.tone === "danger" ? "var(--color-injury)" : "var(--color-injury-q)";
+  const soft = chip.tone === "danger" ? "var(--color-injury-soft)" : "var(--color-injury-q-soft)";
   const body = (
     <>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false" data-testid="injury-chip-glyph">
@@ -46,7 +47,10 @@ export function InjuryChip({
     display: "inline-flex",
     alignItems: "center",
     gap: 6,
-    padding: 0,
+    padding: "0 10px",
+    borderRadius: "var(--radius-pill)",
+    border: `1px solid color-mix(in srgb, ${color} 55%, transparent)`,
+    background: soft,
     color,
     font: "inherit",
     fontWeight: 800,
@@ -62,5 +66,14 @@ export function InjuryChip({
       {body}
     </span>
   );
-  return control;
+  if (!chip.pulse) return control;
+  return (
+    <span
+      className="prestige-glow prestige-glow--pill"
+      data-testid="injury-chip-pulse"
+      style={{ "--glow-color": "var(--color-injury-glow)", "--glow-min": "3px", "--glow-max": "9px", "--glow-duration": "1.5s" } as React.CSSProperties}
+    >
+      {control}
+    </span>
+  );
 }

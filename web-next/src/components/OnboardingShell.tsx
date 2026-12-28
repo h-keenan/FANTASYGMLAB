@@ -67,6 +67,9 @@ export function OnboardingShell({
   if (!portalRoot) return null;
   return createPortal(
     <div className="onboarding-shell">
+      <div className="onboarding-aurora" aria-hidden="true" />
+      <div className="onboarding-field" aria-hidden="true" />
+      <div className="onboarding-sweep" aria-hidden="true" />
       <div className="onboarding-content">
         {topbar ? <div className="onboarding-topbar">{topbar}</div> : null}
         <div className="onboarding-scroll">{children}</div>

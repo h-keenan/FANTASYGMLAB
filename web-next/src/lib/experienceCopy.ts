@@ -66,7 +66,7 @@ export const BEGINNER_HELP = {
   todayOrientation:
     "This is Today: your team's briefing for this week. Start with the top card; the round logo button opens Team, Trades, League and More.",
   dashboardGamePlan:
-    "This week lists what needs you first, then the rest at a glance: your lineup, waiver adds, trades, news on your players, next week's byes and your playoff odds.",
+    "This week checks six things at a glance: your lineup, waiver adds, trades, news on your players, next week's byes and your playoff odds. Green means handled; amber means there is something to do.",
   dashboardNothingUrgent:
     "No move is needed right now. Before game day, check Matchup to confirm your lineup is set in your league app.",
   dashboardSnapshot:

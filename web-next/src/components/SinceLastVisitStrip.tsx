@@ -76,7 +76,7 @@ export function SinceLastVisitStrip({
   if (items.length === 0) return null;
   return (
     <section aria-label="Since your last visit" data-testid="since-last-visit" className="flex flex-col gap-2">
-      <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "0.04em" }}>
+      <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "0.04em" }}>
         Since your last visit
       </span>
       <div className="grid grid-cols-2 gap-2 [&>*:last-child:nth-child(odd)]:col-span-2">
@@ -87,7 +87,7 @@ export function SinceLastVisitStrip({
             className="glass-surface flex flex-col px-3 py-2"
             style={{ minHeight: "var(--touch-target-min)", color: "inherit", textDecoration: "none" }}
           >
-            <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "0.04em" }}>
+            <span className="text-xs uppercase font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "0.04em" }}>
               {item.label}
             </span>
             <span className="text-sm font-bold" style={{ color: TONE[item.key] }}>

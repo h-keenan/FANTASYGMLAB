@@ -74,16 +74,14 @@ describe("AlertsBell", () => {
     renderBell();
     fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
     await screen.findByText("Ruled out");
-    // The shared Sheet closes on Escape, its X and a tap on the backdrop (it may stay mounted briefly while it leaves).
-    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Close Alerts" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Close alerts" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.mouseDown(dialog.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByTestId("alerts-backdrop"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("marks a tapped alert read through the sync and clears its badge", async () => {
@@ -101,7 +99,7 @@ describe("AlertsBell", () => {
     fireEvent.click(screen.getByRole("button", { name: "Alerts" }));
     await screen.findByText("Traded");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Close Alerts" }));
+      fireEvent.click(screen.getByRole("button", { name: "Close alerts" }));
     });
     await waitFor(() => expect(api.markAlertRead).toHaveBeenCalledTimes(2));
     expect(screen.queryByTestId("alerts-unread-badge")).toBeNull();

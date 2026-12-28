@@ -47,7 +47,7 @@ export function WeatherNoteLine({ note, testId = "weather-note" }: { note: Weath
   if (!note) return null;
   return (
     <span className="flex flex-wrap items-center gap-x-1.5 text-caption" style={{ color: "var(--color-text-secondary)" }} data-testid={testId}>
-      <span className="font-extrabold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="font-extrabold uppercase" style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
         Weather
       </span>
       <span className="min-w-0 break-words">{note.reason}</span>

@@ -30,11 +30,11 @@ import { Icon } from "@/components/ui/Icon";
  */
 
 const GREEN = "var(--color-success)";
-const BAR_GREEN = GREEN;
-const BAR_NEUTRAL = "var(--color-text-muted)";
+const BAR_GREEN = `linear-gradient(90deg, color-mix(in srgb, ${GREEN} 60%, transparent), ${GREEN})`;
+const BAR_NEUTRAL = "linear-gradient(90deg, color-mix(in srgb, var(--color-text-secondary) 45%, transparent), color-mix(in srgb, var(--color-text-secondary) 70%, transparent))";
 
 function chipStyle(state: SeatChip["state"]): React.CSSProperties {
-  if (state === "you") return { background: "var(--segment-selected)", color: "var(--color-text-primary)" };
+  if (state === "you") return { background: "var(--color-accent)", color: "var(--color-on-accent)" };
   if (state === "playoff") return { background: `color-mix(in srgb, ${GREEN} 22%, transparent)`, color: "var(--color-text-primary)" };
   return { background: "color-mix(in srgb, var(--color-text-primary) 7%, transparent)", color: "var(--color-text-secondary)" };
 }
@@ -111,13 +111,13 @@ function TeamRow({ team, view, total, myRosterId, onOpen, divider }: { team: Tea
       style={{
         cursor: "pointer",
         borderRadius: row.mine ? "var(--radius-lg, 16px)" : undefined,
-        border: "none",
-        background: row.mine ? "var(--segment-track)" : "transparent",
+        border: row.mine ? "1px solid color-mix(in srgb, var(--color-accent) 70%, transparent)" : "none",
+        background: row.mine ? "var(--color-accent-soft)" : "transparent",
         borderBottom: divider && !row.mine ? "var(--border-width-default) solid var(--color-border)" : undefined,
       }}
     >
       <span className="shrink-0 text-body font-bold tabular-nums" style={{ minWidth: "2.1rem", color: "var(--color-text-secondary)" }}>{row.rankText}</span>
-      <TeamAvatar avatarUrl={team.avatar_url} name={row.name} size={40} ringColor="var(--color-border)" />
+      <TeamAvatar avatarUrl={team.avatar_url} name={row.name} size={40} ringColor={row.mine ? "var(--color-accent)" : "var(--color-border)"} />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <span className="text-body font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>{row.name}</span>
@@ -144,7 +144,7 @@ export function TopAndYouList({ teams, view, myRosterId, onOpenManager }: { team
   return (
     <section className="flex flex-col gap-2" data-testid="top-and-you" aria-label={RANKINGS_COPY.topAndYou}>
       <SectionTitle right={<span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{teamsCountLabel(total)}</span>}>{RANKINGS_COPY.topAndYou}</SectionTitle>
-      <div className="open-section flex flex-col">
+      <div className="glass-surface flex flex-col p-1">
         <div className="enter-list flex flex-col">
           {head.map((team, i) => <TeamRow key={team.roster_id} team={team} view={view} total={total} myRosterId={myRosterId} onOpen={onOpenManager} divider={i < head.length - 1 || open} />)}
         </div>

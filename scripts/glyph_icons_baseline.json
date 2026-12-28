@@ -13,6 +13,9 @@
   "web-next/src/components/PlayerListRow.tsx": {
     "✓": 1
   },
+  "web-next/src/components/PortfolioContent.tsx": {
+    "→": 1
+  },
   "web-next/src/components/SignInForm.tsx": {
     "←": 1
   },

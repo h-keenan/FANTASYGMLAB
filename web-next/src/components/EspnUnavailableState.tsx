@@ -25,7 +25,7 @@ export function EspnUnavailableState({ leagueId }: { leagueId: string }) {
   ];
   return (
     <main className="flex-1 flex flex-col items-center justify-center gap-4 px-4 py-12 text-center">
-      <div className="w-full max-w-sm flex flex-col gap-3">
+      <div className="glass-surface w-full max-w-sm flex flex-col gap-3 p-5">
         <h1 style={{ font: "var(--font-card-title)" }}>{notAvailableMessage(leagueId)}</h1>
         <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
           {leagueName} is {importedPlatformLabel(leagueId) === "ESPN" ? "an" : "a"} {importedPlatformLabel(leagueId) || "ESPN"} league. This page needs league data FantasyDesk can only read from Sleeper so far.

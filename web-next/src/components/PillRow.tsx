@@ -183,8 +183,8 @@ export function PillRow({
           : slim
           ? { borderBottom: "var(--border-width-default) solid var(--color-border)", background: "transparent", ...(sticky ? { top: 0 } : null) }
           : {
-              border: "none",
-              background: "var(--segment-track)",
+              border: "var(--border-width-default) solid var(--glass-border, var(--color-border))",
+              background: "var(--glass-input-bg, var(--color-surface-muted))",
               borderRadius: "var(--radius-segment)",
               padding: "var(--space-xs)",
               ...(sticky ? { top: 0 } : null),
@@ -210,7 +210,7 @@ export function PillRow({
           const isActive = option.value === active;
           const tabbable = isActive || (!hasActive && index === 0);
           const hasIcon = Boolean(option.icon || option.glyph);
-          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center font-bold ${
+          const className = `${segment} relative flex items-center justify-center whitespace-nowrap text-center font-bold uppercase ${
             hasIcon ? "text-[length:var(--segmented-font-size-stacked)] sm:text-[length:var(--segmented-font-size)]" : "text-[length:var(--segmented-font-size)]"
           }`;
           const style = {
@@ -218,13 +218,13 @@ export function PillRow({
             minHeight: (sticky || slim) && !anyIcon ? "var(--segmented-height-compact)" : "var(--segmented-height)",
             padding: slim ? `0 ${slimTabInset(options.length)}px` : equalFit ? "0 var(--space-xs)" : mode === "fill" ? "0 min(var(--segmented-padding-x), 0.5rem)" : "0 var(--segmented-padding-x)",
             letterSpacing: "var(--letter-spacing-tight)",
-            background: track ? (isActive ? "var(--segment-selected)" : "transparent") : isActive && !slim && !glass ? "var(--segmented-active-bg, var(--color-information-soft))" : "transparent",
-            color: glass ? undefined : track ? (isActive ? "var(--color-text-primary)" : "var(--color-text-secondary)") : isActive ? (slim ? "var(--color-text-primary)" : "var(--segmented-active-fg, var(--color-text-primary))") : "var(--color-text-secondary)", // slim has no filled segment, so the on-accent (white in light) active fg would vanish on the sheet
+            background: track ? (isActive ? "color-mix(in srgb, var(--color-accent) 16%, transparent)" : "transparent") : isActive && !slim && !glass ? "var(--segmented-active-bg, var(--color-information-soft))" : "transparent",
+            color: glass ? undefined : track ? (isActive ? "var(--color-accent)" : "var(--color-text-secondary)") : isActive ? (slim ? "var(--color-text-primary)" : "var(--segmented-active-fg, var(--color-text-primary))") : "var(--color-text-secondary)", // slim has no filled segment, so the on-accent (white in light) active fg would vanish on the sheet
             // The sliding underline replaces the static one once measured (not drawn on the pill track).
             boxShadow: isActive && !indicator && !glass && !track ? "inset 0 -2px 0 var(--color-information)" : "none",
             borderLeft: index === 0 || slim || glass || track ? "none" : "var(--border-width-default) solid var(--color-border)",
             ...(snap ? { scrollSnapAlign: "center" } : null),
-            ...(track ? { borderRadius: "var(--radius-segment-inner)", border: "none" } : null),
+            ...(track ? { borderRadius: "var(--radius-segment)", border: `var(--border-width-default) solid ${isActive ? "color-mix(in srgb, var(--color-accent) 42%, transparent)" : "transparent"}` } : null),
           } as const;
           const common = {
             id: tabIdPrefix ? `${tabIdPrefix}-tab-${option.value}` : undefined,
