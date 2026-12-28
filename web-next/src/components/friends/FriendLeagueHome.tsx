@@ -211,7 +211,7 @@ export function FriendLeagueHome({ code }: { code: string }) {
 
 function LessonCheck({ done }: { done: boolean }) {
   return (
-    <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ border: `1.5px solid ${done ? "var(--color-positive)" : "var(--color-border)"}`, background: done ? "var(--color-positive)" : "transparent", color: "var(--color-bg, #000)" }}>
+    <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ border: `1.5px solid ${done ? "var(--color-positive)" : "var(--color-border)"}`, background: done ? "var(--color-positive)" : "transparent", color: "var(--btn-primary-ink)" }}>
       {done ? (
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
       ) : null}

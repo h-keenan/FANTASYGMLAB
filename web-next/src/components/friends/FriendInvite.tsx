@@ -96,7 +96,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
   return (
     <main className="page-shell flex flex-col gap-4">
       <div className="flex flex-col items-center gap-3 text-center">
-        <LeagueCrest leagueId={code} name={preview.host_first_name || "A"} size={56} />
+        <LeagueCrest leagueId={`${code}-host`} name={host} size={56} />
         <h1 className="text-2xl font-extrabold" data-testid="invite-title">{previewTitle(preview)}</h1>
         <p className="text-sm" style={muted}>{PREVIEW_BODY}</p>
       </div>
