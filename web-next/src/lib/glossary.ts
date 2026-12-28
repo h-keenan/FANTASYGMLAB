@@ -70,14 +70,14 @@ export const GLOSSARY = {
   },
   teamStance: { label: "Team stance", definition: BEGINNER_HELP.tradeHubPosture },
   evaluationLens: {
-    label: "Evaluation lens",
+    label: "Value view",
     definition:
       "How players are valued across the app. Dynasty weighs future upside alongside this year, Rebuild weights youth and draft picks most, and Redraft counts this season only. Change it from the league menu in the header.",
   },
   value: {
     label: "Value",
     definition:
-      "A player's worth under this league's settings and your evaluation lens, on one scale used across the app. Higher is better.",
+      "A player's worth under this league's settings and your value view, on one scale used across the app. Higher is better.",
   },
   marketAdp: {
     label: "Market ADP",

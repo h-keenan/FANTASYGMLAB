@@ -113,9 +113,9 @@ export function LeagueSwitcherSheet({
         </Surface>
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
-            Evaluation lens
+            Value view
           </span>
-          <PillRow variant="fill" ariaLabel="Evaluation lens" options={VALUATION_LENS_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={lens} onSelect={(v) => setLens(v as typeof lens)} />
+          <PillRow variant="fill" ariaLabel="Value view" options={VALUATION_LENS_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={lens} onSelect={(v) => setLens(v as typeof lens)} />
           {lensHint ? (
             <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
               {lensHint}

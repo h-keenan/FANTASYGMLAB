@@ -66,11 +66,11 @@ export default function GmStanceHeaderButton({
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
-            <AppText style={styles.title}>Team Situation</AppText>
+            <AppText style={styles.title}>Team direction</AppText>
             <AppText style={styles.subtitle}>
               {isSet
-                ? "How should this league's advice be framed? Remembered for this league: it shapes Trade Hub, Trade Analyzer, and Today suggestions, plus trade and lineup value adjustments."
-                : "Not set yet: we're reading this league as Balanced until you pick one."}
+                ? "Are you building for now or for later? Trade ideas, trade grades and Today tips lean that way. We remember it for this league."
+                : "Not set yet. We treat this league as Balanced until you pick one."}
             </AppText>
             {TEAM_STANCE_OPTIONS.map((option) => {
               const active = isSet && option.value === stance;
