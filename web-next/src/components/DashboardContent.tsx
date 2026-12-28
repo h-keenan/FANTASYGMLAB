@@ -14,14 +14,15 @@ import { TodayMatchupCard } from "@/components/TodayMatchupCard";
 import { TodayScoreStrip } from "@/components/TodayScoreStrip";
 import { TodayLineupList } from "@/components/TodayLineupList";
 import { todayGames, todayLineupRows } from "@/lib/todayDay";
-import { SAMPLE_BLOCK_COLOR } from "@/lib/sampleLeague";
 import { TodayPriorityCard } from "@/components/TodayPriorityCard";
-import { TodayAllClear, TodayDoFirstCard, decisionHref, handledRows } from "@/components/TodayDoFirst";
+import { TodayAllClear, TodayAlsoSection, TodayDoFirstCard, decisionHref, handledRows } from "@/components/TodayDoFirst";
 import { LargeTitle } from "@/components/ui/TitleKit";
-import { TODAY_COPY, todayPriorityFromSwap } from "@/lib/todayHeroView";
+import { TODAY_COPY, todayAlsoRows, todayPriorityFromSwap } from "@/lib/todayHeroView";
 import { BeginnerWeeklyCard } from "@/components/BeginnerWeeklyCard";
 import { SwitchToFullToolsPrompt } from "@/components/SwitchToFullToolsPrompt";
 import { TodayOverview, swapHref } from "@/components/TodayOverview";
+import { TodayTopMovesRail, TodayTopMovesRailSkeleton } from "@/components/TodayTopMovesRail";
+import { buildTopMovesRail } from "@/lib/todayRail";
 import { buildDoThisFirst } from "@/lib/todayFirst";
 import { useTodayAlerts } from "@/lib/useTodayAlerts";
 import { GAME_PLAN_INTERNAL_ROUTES, gamePlanTileHref, resolveGamePlanTargetPlayerId } from "@/lib/gamePlanPresentation";
@@ -241,9 +242,6 @@ export function DashboardContent({
         <FreshnessLabel datasets={["values", "injuries"]} className="block text-caption leading-snug [text-wrap:balance]" />
       </div>
 
-      {/* The real games of the players in this matchup (no league-independent slate exists); nothing without a matchup. */}
-      <TodayScoreStrip games={sampleToday ? sampleToday.day.games : todayGames(teamStatus.matchup)} />
-
       {userId ? <StartHereCard userId={userId} accountCreatedAt={accountCreatedAt} leagueId={leagueId} leagueName={leagueName} /> : null}
 
       {data.platform_notice ? (
@@ -252,22 +250,10 @@ export function DashboardContent({
         </p>
       ) : null}
 
-      <div className="today-cols">
-      <div className="today-main">
-      {!settled ? (
-        <div aria-busy="true" data-testid="team-status-hero-loading">
-          <SkeletonTodayHero />
-        </div>
-      ) : matchupLine ? (
-        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
-          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
-        </DismissibleModule>
-      ) : null}
-
       {/* This week's matchup: the one place Today states the score and the win chance (ring card, taps open the swing players). */}
       {sample && priority && move ? (
         <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
-          <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} blockColor={sample ? SAMPLE_BLOCK_COLOR : undefined} noPhotos={Boolean(sample)} />
+          <TodayPriorityCard view={priority} href={move.href} kicker={`${TODAY_COPY.doThisFirst} · Lineup`} />
         </DismissibleModule>
       ) : first?.lineup ? (
         <DismissibleModule leagueId={leagueId} id="hero" label={TODAY_COPY.doThisFirst}>
@@ -279,9 +265,28 @@ export function DashboardContent({
         </DismissibleModule>
       ) : null}
 
+      {!settled ? (
+        <div aria-busy="true" data-testid="team-status-hero-loading">
+          <SkeletonTodayHero />
+        </div>
+      ) : matchupLine ? (
+        <DismissibleModule leagueId={leagueId} id="matchup" label="this week's matchup">
+          <TodayMatchupCard leagueId={leagueId} leagueName={leagueName} line={matchupLine} matchup={teamStatus.matchup} href={`/matchup/${id}${query}`} move={heroDecision || (sample && priority) ? undefined : move} />
+        </DismissibleModule>
+      ) : null}
+
+      {/* The real games of the players in this matchup (nothing without a matchup), then the lineup with points or projections. */}
+      <TodayScoreStrip games={sampleToday ? sampleToday.day.games : todayGames(teamStatus.matchup)} />
       <TodayLineupList rows={sampleToday ? sampleToday.day.lineup : todayLineupRows(teamStatus.matchup)} />
-      </div>
-      <div className="today-side">
+
+      {/* Desktop (1024+) keeps the ranked list; phones read the same decisions as the "Also today" rows inside the overview below. */}
+      {heroDecision && todayAlsoRows(queue.all.filter((d) => d !== heroDecision), 3).length > 0 ? (
+        <div className="hidden lg:block">
+          <DismissibleModule leagueId={leagueId} id="also" label={TODAY_COPY.alsoToday}>
+            <TodayAlsoSection decisions={queue.all.filter((d) => d !== heroDecision)} leagueId={leagueId} leagueName={leagueName} />
+          </DismissibleModule>
+        </div>
+      ) : null}
 
       <TodayHealthModule snapshot={snapshot} />
 
@@ -292,6 +297,13 @@ export function DashboardContent({
           <BeginnerWeeklyCard items={beginnerItems} leagueId={leagueId} leagueName={leagueName} />
         </DismissibleModule>
       ) : null}
+
+      {/* Desktop (1024+): the Top-moves rail beside the hero; phones and tablets get the same decisions in the tiles below (CSS .today-rail). */}
+      {queuePending || !settled ? (
+        <TodayTopMovesRailSkeleton />
+      ) : (
+        <TodayTopMovesRail rows={buildTopMovesRail(overview)} leagueId={leagueId} leagueName={leagueName} tradeHref={ideaHref} userId={alerts.userId} solo={!matchupLine} />
+      )}
 
       {/* A few times a season: does the declared direction still fit? Server-decided,
           dismissible, once per moment (modules/direction_checkin.py). */}
@@ -311,8 +323,6 @@ export function DashboardContent({
         entitlement={data.entitlement}
         quietReason={sample ? null : data.quiet_reason}
         heroKind={first?.kind ?? (sample && priority ? "lineup" : null)}
-        showHandled={!(heroDecision || sample)}
-        sample={Boolean(sample)}
         newsBody={!sample && alerts.data && alerts.items && (alerts.items.length > 0 || watchItems.length > 0) ? <DashboardAlerts leagueId={leagueId} leagueName={leagueName} data={{ ...alerts.data, items: alerts.items }} userId={alerts.userId} watchItems={watchItems} /> : undefined}
       />
 
@@ -331,8 +341,6 @@ export function DashboardContent({
 
       {/* Quiet restore line: only while something is dismissed (this visit only). Easy to remove with DismissibleModule. */}
       <TodayRestoreLine leagueId={leagueId} />
-      </div>
-      </div>
 
     </Shell>
   );

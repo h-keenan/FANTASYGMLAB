@@ -7,7 +7,7 @@ const COLOR: Record<DeltaDirection, string> = { up: "var(--color-delta-up)", dow
 /**
  * THE shared delta (colour with meaning, docs/ui-patterns.md): a green triangle-up or an amber triangle-down plus a signed
  * number, so a change reads three ways (arrow, sign, colour) and never by hue alone. Down is amber, never red. Flat is a slate dash.
- * Renders nothing when `value` is missing or not finite: a delta is never fabricated. `pill` only makes it bold
+ * Renders nothing when `value` is missing or not finite: a delta is never fabricated. `pill` draws it as a tinted capsule
  * (Today's "+14 value"); the default is inline text. `label` is a trailing word ("pts this week"). Mobile twin: components/Delta.tsx.
  */
 export function Delta({
@@ -49,7 +49,7 @@ export function Delta({
       className={`inline-flex items-center gap-1 whitespace-nowrap font-extrabold tabular-nums${className ? ` ${className}` : ""}`}
       style={{
         color,
-        ...(pill ? { fontWeight: 700 } : null), // a delta is plain coloured text; `pill` only makes it bold
+        ...(pill ? { background: `color-mix(in srgb, ${color} 15%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 38%, transparent)`, borderRadius: "var(--radius-pill)", padding: "1px 8px" } : null),
         ...style,
       }}
     >

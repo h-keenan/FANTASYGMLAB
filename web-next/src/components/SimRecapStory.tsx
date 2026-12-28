@@ -65,7 +65,7 @@ const KICKER: Record<SimRecapPageKey, string> = {
 /** A loss / elimination is slate (the recap tone "muted"), never red: there are no red verdicts. */
 const toneVar = (tone: SimRecapOutcome["tone"]) => (tone === "muted" ? "var(--color-text-secondary)" : `var(--color-${tone})`);
 
-/** A page: the hero zone (fills the top of the screen, centered) then the supporting rows. */
+/** A page: the hero zone (fills the top of the screen, centered, with a one-shot accent glow) then the supporting rows. */
 function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; children: ReactNode }) {
   return (
     <div className="ui-recap" style={{ "--recap-tone": toneVar(tone) } as CSSProperties}>
@@ -74,9 +74,10 @@ function Page({ tone = "accent", children }: { tone?: SimRecapOutcome["tone"]; c
   );
 }
 
-function HeroZone({ children, compact = false }: { children: ReactNode; compact?: boolean }) {
+function HeroZone({ children, glow = true, compact = false }: { children: ReactNode; glow?: boolean; compact?: boolean }) {
   return (
     <div className={compact ? "ui-recap-hero ui-recap-hero--compact" : "ui-recap-hero"}>
+      {glow ? <span className="ui-recap-glow" aria-hidden="true" data-testid="recap-glow" /> : null}
       {children}
     </div>
   );

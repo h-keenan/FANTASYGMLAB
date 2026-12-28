@@ -7,7 +7,7 @@ import { ExpandRow } from "@/components/ui/ExpandRow";
 import { Icon } from "@/components/ui/Icon";
 import legalContent from "@/data/legalContent.json";
 import { BRAND_NAME } from "@/lib/brand";
-import { legalSectionId, splitBulletLeadIn } from "@/lib/legalSections";
+import { legalSectionIcon, legalSectionId, splitBulletLeadIn } from "@/lib/legalSections";
 import { SUPPORT_EMAIL } from "@/lib/support";
 import { absoluteUrl } from "@/lib/seo/site";
 
@@ -86,10 +86,10 @@ export function LegalPageView({ pageKey }: { pageKey: string }) {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-body-sm font-semibold inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-secondary)" }}>
+        <Link href="/" className="text-xs font-bold  inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
           <Icon name="arrow-left" size="sm" /> FantasyDesk
         </Link>
-        <p className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+        <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>
           {page.kicker}
         </p>
         <h1 style={{ font: "var(--font-page-title)" }}>{page.title}</h1>
@@ -98,12 +98,13 @@ export function LegalPageView({ pageKey }: { pageKey: string }) {
         </p>
       </div>
 
-      <ul className="plain-list m-0 flex list-none flex-col p-0" data-testid="legal-sections">
+      <ul className="m-0 flex list-none flex-col gap-3 p-0" data-testid="legal-sections">
         {page.sections.map((section, index) => (
           <ExpandRow
             key={section.title}
             testId={`legal-section-${legalSectionId(section.title)}`}
-            tone="muted"
+            className="onboarding-glass px-3"
+            icon={legalSectionIcon(section.title)}
             title={section.title}
             label={section.title}
             defaultOpen={index === 0}

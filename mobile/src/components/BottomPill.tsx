@@ -6,11 +6,13 @@ import AppText from './AppText';
 import PressableScale from './PressableScale';
 import TabIcon from './TabIcon';
 import { useThemeMode } from '../context/ThemeModeContext';
+import { LinearGradient } from 'expo-linear-gradient';
 import ToneBadge from './ToneBadge';
 import { isSelectionAction, normalizePillContext, pillActiveIndex, tabShowsPro, pillPrimaryCompact, pillScrollTarget, pillTabText, type PillContext } from '../lib/bottomNav';
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
 import GlassEdges from './GlassEdges';
+import FrostedBackdrop from './FrostedBackdrop';
 import { radii, type ThemeColors, FS } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
@@ -64,7 +66,8 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   const compactChip = context ? pillPrimaryCompact(context, layerW - 8) : false;
   return (
     <View style={[bare ? styles.bare : styles.pill, styles.line, style]} testID={testID}>
-      {bare ? null : <GlassEdges radius={radii.lg} sheen shade />}
+      {bare ? null : <FrostedBackdrop radius={28} />}
+      {bare ? null : <GlassEdges radius={28} sheen shade />}
       {orb}
       <View style={styles.cells}>
       {context ? (
@@ -95,7 +98,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
                     onLongPress={tab.shortcut ? () => { haptic('select'); tab.shortcut?.onPress(); } : undefined}
                     accessibilityHint={tab.shortcut ? `Long press for ${tab.shortcut.label}` : undefined}
                     onLayout={(e) => { tabX.current[tab.key] = { x: e.nativeEvent.layout.x, w: e.nativeEvent.layout.width }; }}
-                    style={[styles.tab, segW > 0 && { minWidth: Math.floor((segW - Math.max(0, context.tabs.length - 1)) / context.tabs.length) }]}
+                    style={[styles.tab, segW > 0 && { minWidth: Math.floor((segW - Math.max(0, context.tabs.length - 1)) / context.tabs.length) }, on && styles.tabOn]}
                   >
                     <AppText style={[styles.tabText, on && styles.tabTextOn]} numberOfLines={1} ellipsizeMode="tail" maxFontSizeMultiplier={1.25}>
                       {pillTabText(tab)}
@@ -105,6 +108,8 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
                 );
               })}
             </ScrollView>
+            {content.w > segW + 1 && content.x + segW < content.w - 1 ? <LinearGradient pointerEvents="none" colors={['transparent', colors.glass]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeEnd} /> : null}
+            {content.w > segW + 1 && content.x > 1 ? <LinearGradient pointerEvents="none" colors={[colors.glass, 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={styles.fadeStart} /> : null}
           </View>
           {context.primary ? (
             compactChip ? (
@@ -132,14 +137,19 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
 function createStyles(colors: ThemeColors) {
   const target = BAR_METRICS.buttonMinHeight;
   return StyleSheet.create({
-    // Solid grey bar (web --pill-glass-bg = the card surface): a plain fill, hairline rim, no shadow.
+    // Frosted capsule: FrostedBackdrop (one live blur, strong tint; solid under Reduce Transparency), web twin --pill-glass-bg.
     pill: {
-      borderRadius: radii.lg,
+      borderRadius: 28,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.backgroundElevated,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill (solid fallback included)
       paddingHorizontal: BAR_METRICS.pillPadding,
       paddingVertical: BAR_METRICS.pillPadding,
+      shadowColor: '#000',
+      shadowOpacity: 0.4,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
+      elevation: 6,
     },
     fill: { flex: 1, minWidth: 0 },
     line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -149,11 +159,14 @@ function createStyles(colors: ThemeColors) {
     layerOff: { position: 'absolute', left: 0, right: 0, top: 0 },
     tabs: { flex: 1, minWidth: 0, overflow: 'hidden' },
     tabsContent: { flexGrow: 1, alignItems: 'center', gap: 1 },
-    tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.md, flexShrink: 0, flexGrow: 1 },
+    fadeEnd: { position: 'absolute', right: 0, top: 0, bottom: 0, width: 18 },
+    fadeStart: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 18 },
+    tab: { minHeight: target, paddingHorizontal: 5, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderRadius: radii.pill, flexShrink: 0, flexGrow: 1 },
     tabPro: { marginLeft: 4 },
+    tabOn: { backgroundColor: colors.glassInset },
     tabText: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary },
-    tabTextOn: { color: colors.accent },
-    primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.md, backgroundColor: colors.accentStrong },
+    tabTextOn: { color: colors.textPrimary },
+    primary: { minHeight: target, paddingHorizontal: 14, justifyContent: 'center', borderRadius: radii.pill, backgroundColor: colors.accentStrong },
     primarySelection: { flex: 1, alignItems: 'center' },
     primaryIcon: { width: 44, height: 44, minHeight: 44, paddingHorizontal: 0, alignItems: 'center' },
     primaryText: { fontSize: FS.caption, fontWeight: '800', color: colors.onAccent },

@@ -52,6 +52,8 @@ function FactorGlyph({ color, children }: { color: string; children: ReactNode }
       style={{
         width: 32,
         height: 32,
+        borderRadius: "var(--radius-pill)",
+        background: `color-mix(in srgb, ${color} 15%, transparent)`,
         color,
       }}
       aria-hidden="true"

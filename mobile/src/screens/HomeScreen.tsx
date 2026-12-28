@@ -21,6 +21,7 @@ import {
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import SectionHeading from '../components/SectionHeading';
+import ToneBadge from '../components/ToneBadge';
 import { useFocusEffect } from '@react-navigation/native';
 import { useIsRestoring } from '@tanstack/react-query';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -33,8 +34,10 @@ import { SkeletonPage } from '../components/Skeleton';
 import BrandMark from '../components/BrandMark';
 import LeagueWarmupProgress from '../components/LeagueWarmupProgress';
 import EmptyState from '../components/EmptyState';
+import GlassPanel from '../components/GlassPanel';
 import GridBackground from '../components/GridBackground';
-import PlainList from '../components/PlainList';
+import IconCircle from '../components/IconCircle';
+import GlassCard from '../components/GlassCard';
 import ListRow from '../components/ListRow';
 import AddLeagueRow from '../components/AddLeagueRow';
 import LeaguesGlanceSection from '../components/LeaguesGlanceSection';
@@ -205,6 +208,11 @@ export default function HomeScreen({ navigation, route }: Props) {
 
   // The Continue in hero's record, rank and top add come from the same cached glance data (PR #2374); no extra request.
   const [heroGlance, setHeroGlance] = useState<LeagueGlance[] | null>(() => glanceCache.peek()?.data.leagues ?? null);
+  /** "7-3 \u00B7 2nd of 12" for a league, from the leagues glance; '' until it has loaded. */
+  const rowLine = (leagueId: string): string => {
+    const parts = glanceRecordParts(heroGlance?.find((entry) => entry.league_id === leagueId)?.record ?? null);
+    return [parts.record, parts.rank].filter(Boolean).join(' \u00B7 ');
+  };
 
   const closeAddLeague = () => {
     setAddOpen(false);
@@ -343,11 +351,6 @@ export default function HomeScreen({ navigation, route }: Props) {
 
   // Every league opens on its Dashboard; imported leagues show what their
   // platform data supports (lib/leaguePlatform.ts).
-  /** "7-3 \u00B7 2nd of 12" for a league, from the leagues glance (the same read the hero uses); '' until it has loaded. */
-  const rowLine = (leagueId: string): string => {
-    const parts = glanceRecordParts(heroGlance?.find((entry) => entry.league_id === leagueId)?.record ?? null);
-    return [parts.record, parts.rank].filter(Boolean).join(' \u00B7 ');
-  };
   const openLeague = (leagueId: string, leagueName: string) => {
     navigation.navigate('Dashboard', { leagueId, leagueName });
   };
@@ -698,7 +701,7 @@ export default function HomeScreen({ navigation, route }: Props) {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.accent} />}
         ListHeaderComponent={
           <>
-            <View style={styles.header}>
+            <GlassPanel style={styles.header}>
               <View style={styles.headerRow}>
                 <View style={styles.brandRow}>
                   <BrandMark width={44} />
@@ -718,9 +721,17 @@ export default function HomeScreen({ navigation, route }: Props) {
                 <PressableScale accessibilityRole="button"
                   disabled={planOf(me) === 'pro'}
                   onPress={() => (me.profile_status === 'error' ? void load() : navigation.navigate('Paywall'))}
-                  style={styles.entitlementPill}
+                  style={[
+                    styles.entitlementPill,
+                    me.profile_status !== 'error' && styles.entitlementPillPremium,
+                  ]}
                 >
-                  <AppText style={styles.entitlementText}>
+                  <AppText
+                    style={[
+                      styles.entitlementText,
+                      me.profile_status !== 'error' && styles.entitlementTextPremium,
+                    ]}
+                  >
                     {me.profile_status === 'error'
                       ? "Couldn't verify your plan: tap to retry"
                       : planOf(me) === 'pro'
@@ -729,7 +740,7 @@ export default function HomeScreen({ navigation, route }: Props) {
                   </AppText>
                 </PressableScale>
               ) : null}
-            </View>
+            </GlassPanel>
 
             {meError ? (
               <ErrorState compact title="Couldn't load your account" message={meError} onRetry={() => void load()} />
@@ -751,13 +762,14 @@ export default function HomeScreen({ navigation, route }: Props) {
                   onOpenWaivers={() => navigation.navigate('Waivers', { leagueId: defaultLeague.league_id, leagueName: defaultLeague.league_name || 'League' })}
                 />
               ) : null}
-              <PlainList>
+              <GlassCard padding="none">
                 <ListRow
                   divider={false}
+                  avatar={<IconCircle name="globe-outline" color={colors.violet} size={36} iconSize={18} />}
                   title="News"
                   onPress={() => navigation.navigate('News')}
                 />
-              </PlainList>
+              </GlassCard>
             </View>
 
             {glanceState === 'active' ? (
@@ -889,15 +901,20 @@ export default function HomeScreen({ navigation, route }: Props) {
                 isLast && styles.leagueRowLast,
                 !isLast && styles.leagueRowDivider,
               ]}
-              accessibilityLabel={[item.league_name || item.league_id, rowLine(item.league_id)].filter(Boolean).join('. ')}
               onPress={() => openLeague(item.league_id, item.league_name || 'League')}
             >
+              <LeagueCrest leagueId={item.league_id} name={item.league_name} size={36} />
               <View style={styles.leagueTextGroup}>
-                <AppText style={styles.leagueName}>{item.league_name || item.league_id}</AppText>
-                {/* One useful line: record and standing from the leagues glance, then Default. Left out until the glance loads. */}
-                {rowLine(item.league_id) || item.is_default ? (
-                  <AppText style={styles.leagueLine}>{[rowLine(item.league_id), item.is_default ? 'Default' : ''].filter(Boolean).join(' \u00B7 ')}</AppText>
-                ) : null}
+                <View style={styles.leagueNameRow}>
+                  <AppText style={styles.leagueName}>
+                    {item.league_name || item.league_id}
+                  </AppText>
+                  {item.is_default ? (
+                    <ToneBadge label="Default" color={colors.accent} textColor={colors.onAccent} solid />
+                  ) : null}
+                </View>
+                {/* Record and standing from the leagues glance (the same read the hero uses); left out until it has loaded. */}
+                {rowLine(item.league_id) ? <AppText style={styles.leagueLine}>{rowLine(item.league_id)}</AppText> : null}
               </View>
               {/* Hidden while showcase mode is on: the name shown here is a
                   stand-in, and rename prefills from it — saving would write
@@ -1182,17 +1199,29 @@ function createStyles(colors: ThemeColors) {
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   header: {
     marginHorizontal: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     marginBottom: spacing.lg,
-    gap: spacing.xs,
   },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandRow: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   brandText: { flex: 1, minWidth: 0 },
   signOutRow: { alignSelf: 'flex-start', marginTop: spacing.sm },
-  brandName: { fontSize: FS.bodySm, color: colors.textSecondary },
+  brandName: { ...typography.label, color: colors.textSecondary, letterSpacing: 0.4 },
   email: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary, marginTop: 2 },
-  entitlementPill: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  entitlementPill: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 2,
+    borderRadius: radii.pill,
+    backgroundColor: colors.accentMuted,
+  },
+  entitlementPillPremium: {
+    backgroundColor: colors.premiumMuted,
+  },
   entitlementText: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
+  entitlementTextPremium: { color: colors.premium },
   signOut: { color: colors.danger, fontSize: FS.body, fontWeight: '500' },
   titleWrap: { paddingHorizontal: spacing.lg, marginBottom: spacing.md },
   quickActions: {
@@ -1273,15 +1302,27 @@ function createStyles(colors: ThemeColors) {
   leagueRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    minHeight: 56,
+    backgroundColor: colors.glass,
+    paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
+    borderLeftWidth: StyleSheet.hairlineWidth * 1.5,
+    borderRightWidth: StyleSheet.hairlineWidth * 1.5,
+    borderColor: colors.glassBorder,
   },
-  leagueRowFirst: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-  leagueRowLast: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  leagueRowFirst: {
+    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
+    borderTopLeftRadius: radii.md,
+    borderTopRightRadius: radii.md,
+  },
+  leagueRowLast: {
+    borderBottomWidth: StyleSheet.hairlineWidth * 1.5,
+    borderBottomLeftRadius: radii.md,
+    borderBottomRightRadius: radii.md,
+  },
   leagueRowDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   leagueTextGroup: { flex: 1, marginRight: spacing.sm },
-  leagueName: { fontSize: FS.bodyLg, fontWeight: '600', color: colors.textPrimary },
+  leagueNameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  leagueName: { flexShrink: 1, fontSize: FS.titleSm, fontWeight: '500', color: colors.textPrimary },
   leagueLine: { fontSize: FS.bodySm, color: colors.textSecondary },
   renameButton: { marginLeft: spacing.sm, marginRight: spacing.sm, padding: 2 },
   error: {

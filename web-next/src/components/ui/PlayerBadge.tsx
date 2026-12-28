@@ -17,7 +17,7 @@ const TONE_COLOR: Record<BadgeTone, string> = {
 };
 
 /**
- * ONE glyph badge (docs/ui-patterns.md, "PlayerBadge"): plain bold text in the tone colour (no circle, fill or ring) carrying a
+ * ONE glyph badge (docs/ui-patterns.md, "PlayerBadge"): a 20px tinted circle (capsule for two characters) carrying a
  * letter or symbol, like Sleeper's purple R. The full word lives in `aria-label` and `title` (a long-press / hover
  * tooltip), never on screen, so a row's tag line stays one short strip. `showDetail` (quick view headers only) adds the
  * detail text beside the glyph ("Out 2 wks"). Same tint recipe as ToneBadge, existing tokens only.
@@ -33,12 +33,15 @@ export function PlayerBadge({ kind, detail, showDetail = false, testId, keyable 
       title={title}
       data-testid={testId ?? "player-badge"}
       data-badge={kind}
-      className="inline-flex shrink-0 items-center justify-center gap-1 text-caption font-bold leading-none"
+      className="inline-flex shrink-0 items-center justify-center gap-1 text-caption font-extrabold leading-none"
       style={{
         minWidth: 20,
         height: 20,
-        padding: showDetail && detail ? "0 4px 0 2px" : "0 2px",
-        color,
+        padding: showDetail && detail ? "0 8px 0 6px" : "0 5px",
+        borderRadius: "var(--radius-pill)",
+        background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`,
+        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 45%, transparent)`,
+        color: `color-mix(in srgb, ${color} 80%, var(--color-text-primary))`,
       }}
     >
       <span aria-hidden="true">{spec.glyph}</span>

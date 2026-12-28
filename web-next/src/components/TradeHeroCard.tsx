@@ -34,9 +34,9 @@ function HeroSide({ label, assets, testId }: { label: string; assets: TradeAsset
   return (
     <div
       data-testid={testId}
-      className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+      className="flex min-w-0 flex-1 flex-col items-center gap-2 p-3 text-center"
+      style={{ borderRadius: "var(--radius-md, 14px)", background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)" }}
     >
-      <p className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>{label}</p>
       {assets.map((asset, index) =>
         asset.asset_type === "pick" ? (
           <div key={`pick-${index}`} className="flex flex-col items-center gap-0.5">
@@ -55,6 +55,7 @@ function HeroSide({ label, assets, testId }: { label: string; assets: TradeAsset
           </div>
         ),
       )}
+      <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>{label}</p>
     </div>
   );
 }
@@ -90,14 +91,14 @@ export function TradeHeroCard({
         tag={tradeBandTag(idea.value_edge_band) ?? undefined}
         testId="trade-hero-card"
       >
-        <div className="flex items-stretch gap-3">
+        <div className="flex items-stretch gap-2">
           <HeroSide label={TRADE_HUB_COPY.youSend} assets={idea.package.send} testId="trade-hero-give" />
-          <span aria-hidden="true" className="self-center" style={{ color: "var(--color-text-muted)" }}><Icon name="swap" size="md" /></span>
+          <span aria-hidden="true" className="self-center text-title" style={{ color: "var(--color-text-muted)" }}><Icon name="swap" size="lg" /></span>
           <HeroSide label={TRADE_HUB_COPY.youGet} assets={idea.package.receive} testId="trade-hero-get" />
         </div>
         <div className="flex items-end justify-between gap-3">
           <div>
-            <p className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{TRADE_HUB_COPY.valueEdge}</p>
+            <p className="text-label" style={{ color: "var(--color-text-secondary)" }}>{TRADE_HUB_COPY.valueEdge}</p>
             <p data-testid="trade-hero-edge" data-tone={tone} className="text-display font-bold tabular-nums" style={{ color: EDGE_COLOR[tone] }}>
               {tradeEdgeText(idea.trade_gain)}
             </p>

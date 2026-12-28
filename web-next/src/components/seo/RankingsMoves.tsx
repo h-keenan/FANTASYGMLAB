@@ -27,9 +27,9 @@ export function RankingsMoves({ moves }: { moves: readonly BoardRow[] }) {
           return (
             <li key={player.player_id} className="min-w-0">
               {slug ? (
-                <Link href={PLAYER_PATH(slug)} className="flex min-w-0 items-center gap-2 py-2" aria-label={`${player.name}, rating ${weekDelta! > 0 ? "up" : "down"} ${Math.abs(weekDelta!)} this week`}>{body}</Link>
+                <Link href={PLAYER_PATH(slug)} className="glass-surface flex min-w-0 items-center gap-2 px-2 py-2" aria-label={`${player.name}, rating ${weekDelta! > 0 ? "up" : "down"} ${Math.abs(weekDelta!)} this week`}>{body}</Link>
               ) : (
-                <div className="flex min-w-0 items-center gap-2 py-2">{body}</div>
+                <div className="glass-surface flex min-w-0 items-center gap-2 px-2 py-2">{body}</div>
               )}
             </li>
           );

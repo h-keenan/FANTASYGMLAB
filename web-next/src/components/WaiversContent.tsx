@@ -1,5 +1,5 @@
 import { EMPTY_COPY } from "@/lib/pageCopy";
-import { verdictColorVar } from "@/lib/verdictToneCss";
+import { toneColorVar, verdictColorVar } from "@/lib/verdictToneCss";
 import { FreshnessLabel } from "@/components/ui/FreshnessLabel";
 import { TERMS } from "@/lib/terms";
 import { PageTabBar } from "@/components/PageTabBar";
@@ -20,7 +20,7 @@ import { HeroCard } from "@/components/ui/HeroCard";
 import { moreCountLabel, seeAllLabel, topCountLabel, WAIVER_LIST_SHOWN } from "@/lib/waiverPickView";
 import { SectionTitle, LargeTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, dedupeHeroFacts, waiverPositionChipLabel, waiverRowSub, waiverSheetTitle, waiverWhyText } from "@/lib/waiverHeroView";
+import { WAIVER_COPY, WAIVER_ROW_COPY, WAIVER_TAB_LABELS, waiverHeroKicker, waiverHeroSub, waiverNeedTag, waiverPositionChipLabel, waiverRowSub, waiverSheetTitle, waiverWhyText } from "@/lib/waiverHeroView";
 import { abbreviatePlayerName } from "@/lib/formatPlayerName";
 import type { CompactPart } from "@/lib/compactModule";
 import { ConfidenceMeter } from "@/components/ConfidenceMeter";
@@ -29,12 +29,13 @@ import { InfoMark } from "@/components/ui/InfoMark";
 import { OvrGauge } from "@/components/OvrGauge";
 import { Chip, ListRow, Surface } from "@/components/ui/kit";
 import { Sheet } from "@/components/ui/Sheet";
-import { Menu } from "@/components/ui/Menu";
+import { ViewTabs } from "@/components/ui/ViewTabs";
 import { PlayerAvatar } from "@/components/PlayerAvatar";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { PlayerIdentityTrigger } from "@/components/PlayerIdentityTrigger";
 import { PositionBadge } from "@/components/PositionBadge";
 import { SectionHeading } from "@/components/SectionHeading";
+import { ToneBadge } from "@/components/ToneBadge";
 import { useExperienceCopy } from "@/context/ExperienceLevelContext";
 import { usePlayerQuickView } from "@/context/PlayerQuickViewContext";
 import {
@@ -153,11 +154,33 @@ export function StatStrip({ items }: { items: WaiverStatItem[] }) {
               <Money>{item.value}</Money>
             )}
           </span>
-          <span className="text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption  font-bold" style={{ color: "var(--color-text-muted)" }}>
             {item.label}
           </span>
         </div>
       ))}
+    </div>
+  );
+}
+
+function ReasonChips({ chips }: { chips: string[] }) {
+  if (chips.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {chips.map((chip) => (
+        <ToneBadge key={chip} label={chip} color="var(--color-accent)" wrap />
+      ))}
+    </div>
+  );
+}
+
+/** Display-only role flag (modules/usage_trends.py) shown beside the other reason chips. */
+function UsageFlagChip({ player }: { player: WaiverPriorityAdd }) {
+  const flag = player.usage_flag;
+  if (!flag) return null;
+  return (
+    <div className="flex flex-wrap gap-1.5" data-testid="waiver-usage-flag">
+      <ToneBadge label={flag.label} color={toneColorVar(flag.tone)} />
     </div>
   );
 }
@@ -183,12 +206,12 @@ function ValueWithRing({ player, big = false }: { player: WaiverPlayer; big?: bo
   return (
     <div className="flex items-center gap-2">
       <div className="flex flex-col items-start gap-0.5">
-        <span className="text-caption font-semibold" style={{ color: "var(--color-text-muted)" }}>
+        <span className="text-caption  font-bold" style={{ color: "var(--color-text-muted)" }}>
           Value
         </span>
         <span
           className={big ? "text-2xl font-bold" : "text-base font-bold"}
-          style={{ color: "var(--color-text-primary)" }}
+          style={{ color: "var(--color-accent)" }}
         >
           {formatWaiverScore(player.score)}
         </span>
@@ -214,14 +237,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
   ];
   const bid = waiverBidPillText(player);
   const why = waiverWhyText(player);
-  // ONE plain line: value, overall, then the reasons, context and usage facts, each said once (a need is not also a tag).
-  const heroFacts = dedupeHeroFacts([
-    player.score != null ? `Value ${formatWaiverScore(player.score)}` : "",
-    player.overall_rating != null ? `Overall ${Math.round(player.overall_rating)}` : "",
-    ...waiverReasonChips(player),
-    ...contextChips.map((chip) => chip.label),
-    player.usage_flag?.label ?? "",
-  ]);
+  const needTag = waiverNeedTag(player);
   const ref = { id: player.player_id, name: player.name || "Unknown player", position: player.position, tier: player.tier };
   const review = () => openPlayer({ ...player, sourceLabel: "Waivers" });
   return (
@@ -231,7 +247,8 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         title={abbreviatePlayerName(player.name) || "Unknown player"}
         subtitle={waiverHeroSub(player)}
         leading={<PlayerAvatarSlot player={{ ...ref, team: player.team }} tier="sheet" eager />}
-        stats={[{ value: bid.primary, label: bid.isBid ? WAIVER_COPY.suggestedBid : "", money: bid.isBid }]}
+        tag={needTag ?? undefined}
+        stats={[{ value: bid.primary, label: bid.isBid ? WAIVER_COPY.suggestedBid : bid.secondary, money: bid.isBid }]}
         primaryLabel={acquisition.addNow && addNowHref ? undefined : WAIVER_COPY.reviewAdd}
         onPrimary={review}
       >
@@ -241,9 +258,10 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
           </p>
         ) : null}
         {player.drop_suggestion ? <SuggestedDropPair suggestion={player.drop_suggestion} showAdd={false} /> : null}
-        <p className="text-body" style={{ color: "var(--color-text-secondary)" }} data-testid="waiver-hero-facts">
-          {heroFacts.join(" \u00B7 ")}
-        </p>
+        <ReasonChips chips={waiverReasonChips(player)} />
+        <SurfaceChipRow chips={contextChips} testId="waiver-context-chips" />
+        <UsageFlagChip player={player} />
+        <ValueWithRing player={player} big />
         {acquisition.addNow && addNowHref ? (
           <>
             <AddNowLink href={addNowHref} steal={player.steal_available === true} />
@@ -254,6 +272,7 @@ function TopWaiverTargetCard({ player, addNowHref }: { player: WaiverPriorityAdd
         ) : null}
       </HeroCard>
       <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
+        <SurfaceChipRow chips={contextChips} only="hidden" testId="waiver-context-more" />
         {confidenceHint ? (
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }} data-testid="faab-low-confidence">
             {confidenceHint}
@@ -304,8 +323,8 @@ function ReasonPill({ label, kind, tone }: { label: string; kind: ReasonIconKind
   const path = kind === "up" ? "M7 17 17 7M9 7h8v8" : kind === "down" ? "M7 7l10 10M17 9v8H9" : "M13 3 5 13h6l-1 8 8-10h-6z";
   return (
     <span
-      className="inline-flex items-center gap-1 text-caption font-semibold min-w-0 max-w-full"
-      style={{ color, lineHeight: "1.25rem" }}
+      className="inline-flex items-center gap-1 text-caption font-bold px-1.5 min-w-0 max-w-full"
+      style={{ color, borderRadius: "var(--radius-pill)", background: `color-mix(in srgb, ${color} 12%, transparent)`, lineHeight: "1.25rem" }}
       data-testid="waiver-reason"
     >
       <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
@@ -455,20 +474,23 @@ function FreeAgentRow({ player }: { player: WaiverPlayer }) {
   );
 }
 
-/** One plain row (avatar, "J. Surname", position and note, value on the right) for Position Snapshot and the Stash / depth / FAAB lists. */
-function PlayerTile({ position, player, note, last = false }: { position: string; player: WaiverPlayer; note?: string; last?: boolean }) {
+/** Small tile used by Position Snapshot and the Stash / depth / FAAB rows. */
+function PlayerTile({ position, player, note }: { position: string; player: WaiverPlayer; note?: string }) {
   return (
-    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="block w-full">
-      <div className="flex items-center gap-3 py-2" style={{ minHeight: "var(--touch-target-min)", borderBottom: last ? "none" : "1px solid var(--color-border)" }}>
+    <PlayerIdentityTrigger identity={{ ...player, sourceLabel: "Waivers" }} className="min-w-[8.5rem]">
+      <div className="glass-surface flex flex-col items-center gap-1 p-3">
+        <PositionBadge position={position} />
         <PlayerAvatar playerId={player.player_id} name={player.name} position={player.position} team={player.team} tier={player.tier} size={40} />
-        <span className="flex min-w-0 flex-1 flex-col text-left">
-          <PlayerName name={player.name || "Unknown"} short className="text-body font-semibold" style={{ color: "var(--color-text-primary)" }} />
-          <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>
-            {position}
-            {note ? ` \u00B7 ${note}` : ""}
-          </span>
-        </span>
-        <ValueStat value={formatWaiverScore(player.score)} />
+        <OvrGauge rating={player.overall_rating} size="md" />
+        <PlayerName name={player.name || "Unknown"} className="text-label font-bold text-center" style={{ color: "var(--color-text-primary)" }} />
+        <div className="flex flex-col items-center gap-0.5">
+          <ValueStat value={formatWaiverScore(player.score)} align="center" />
+          {note ? (
+            <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
+              {note}
+            </span>
+          ) : null}
+        </div>
       </div>
     </PlayerIdentityTrigger>
   );
@@ -479,10 +501,10 @@ function TileRow({ title, players, highlightPlayerId, help }: { title: string; p
   return (
     <section className="flex flex-col gap-2">
       <SectionHeading help={help}>{title}</SectionHeading>
-      <div className="open-section flex flex-col">
-        {players.map((player, i) => (
+      <div className="flex gap-3 overflow-x-auto pb-1">
+        {players.map((player) => (
           <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
-            <PlayerTile position={player.position ?? ""} player={player} note={player.team ?? undefined} last={i === players.length - 1} />
+            <PlayerTile position={player.position ?? ""} player={player} note={player.team ?? undefined} />
           </HighlightTarget>
         ))}
       </div>
@@ -765,17 +787,11 @@ export function WaiversContent({
           />
         </div>
         {tab === "recommended" && secondaryPriority.length > 0 ? (
-          <Menu
-            label="Filter recommendations"
-            align="start"
-            testId="waiver-rec-filter"
-            trigger={
-              <span className="inline-flex items-center gap-1 text-body-sm font-semibold" style={{ color: "var(--color-accent)" }}>
-                {recFilter === "all" ? "Show: All adds" : `Show: ${REC_FILTER_OPTIONS.find((o) => o.value === recFilter)?.label ?? recFilter}`}
-                <Icon name="chevron-down" size="sm" />
-              </span>
-            }
-            items={REC_FILTER_OPTIONS.map((o) => ({ key: o.value, label: o.value === "all" ? "All adds" : o.label, selected: recFilter === o.value, onSelect: () => setRecFilter(o.value) }))}
+          <ViewTabs
+            label="Recommendation filter"
+            value={recFilter}
+            options={REC_FILTER_OPTIONS}
+            onChange={(value) => setRecFilter(value as WaiverRecFilter)}
           />
         ) : null}
         {tab === "explore" ? (
@@ -849,7 +865,7 @@ export function WaiversContent({
                         aria-expanded={moreOpen}
                         onClick={() => setMoreOpen((o) => !o)}
                         data-testid="more-adds-expand"
-                        className="justify-between"
+                        className="justify-between w-full gap-2"
                       >
                         <span>{seeAllLabel("adds on the wire", visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</span>
                         <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
@@ -869,9 +885,9 @@ export function WaiversContent({
           {bestAvailable.length > 0 ? (
             <section className="flex flex-col gap-2" aria-labelledby="snapshot-heading">
               <SectionTitle id="snapshot-heading">{WAIVER_COPY.positionSnapshot}</SectionTitle>
-              <div className="open-section flex flex-col">
-                {bestAvailable.map(({ position: pos, player, count }, i) => (
-                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} last={i === bestAvailable.length - 1} />
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {bestAvailable.map(({ position: pos, player, count }) => (
+                  <PlayerTile key={pos} position={pos} player={player} note={`${count} active`} />
                 ))}
               </div>
             </section>
@@ -935,7 +951,7 @@ export function WaiversContent({
             <EmptyState title="No free agents match." />
           ) : (
             <>
-              <div className="open-section flex flex-col">
+              <div className="glass-surface flex flex-col px-3">
                 {visibleFreeAgents.map((player) => (
                   <HighlightTarget key={player.player_id} active={player.player_id === highlightPlayerId}>
                     <FreeAgentRow player={player} />
@@ -965,7 +981,7 @@ export function WaiversContent({
           ) : watchlistPlayers.length === 0 ? (
             <EmptyState title="None of your Watchlist players are free agents right now." />
           ) : (
-            <div className="open-section flex flex-col">
+            <div className="glass-surface flex flex-col px-3">
               {watchlistPlayers.map((player) => (
                 <FreeAgentRow key={player.player_id} player={player} />
               ))}

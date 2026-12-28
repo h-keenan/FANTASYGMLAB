@@ -8,14 +8,12 @@ const APP = path.resolve(__dirname, "../../../mobile/src");
 const read = (root: string, rel: string) => readFileSync(path.join(root, rel), "utf8");
 
 describe("ui pass 5 picks", () => {
-  it("D1: the default PillRow is an Apple-style segmented track (radius-segment 10, neutral selected fill, no outline, no sliding underline)", () => {
+  it("D1: the default PillRow is a pill track (radius-segment, no square box, no sliding underline)", () => {
     const src = read(WEB, "components/PillRow.tsx");
     expect(src).toContain('const track = !glass && !slim;');
     expect(src).toContain('borderRadius: "var(--radius-segment)"');
-    expect(src).toContain('"var(--segment-selected)"');
-    expect(src).not.toContain("color-mix(in srgb, var(--color-accent) 42%");
     expect(src).toContain("indicator && !glass && !track");
-    expect(read(APP, "components/SegmentedTabBar.tsx")).toContain("radii.segment");
+    expect(read(APP, "components/SegmentedTabBar.tsx")).toContain("borderRadius: radii.pill");
   });
 
   it("D2: one section title scale; SectionHeading has no size prop and uses --type-app-section-title", () => {

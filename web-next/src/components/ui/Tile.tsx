@@ -73,7 +73,7 @@ function QuietIcon({ state }: { state?: OverviewState }) {
 }
 
 /**
- * THE glass tile of the bento layouts (docs/ui-patterns.md, "Tile"): a liquid-glass surface with an uppercase kicker, a status
+ * THE glass tile of the bento layouts (docs/ui-patterns.md, "Tile"): a liquid-glass surface with an  kicker, a status
  * dot and free content. Height follows the tile's mode (`lib/todayBento.ts`): fixed per span when it has content, compact when
  * `quiet` (nothing to draw: `summary` is centred with a status icon, and a wide one is a single line), the full height while
  * `loading` (the skeleton). When `onToggle` is set the whole tile is the tap target (a real button behind the content); links inside the content
@@ -134,7 +134,7 @@ export function Tile({
   const kickerEl = (
     <span className="flex min-w-0 items-center gap-2">
       {category ? <CategoryTile category={category} /> : null}
-      <span className="text-caption font-extrabold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <span className="text-caption font-extrabold  [overflow-wrap:anywhere]" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
         {kicker}
       </span>
       {info ? <span className="pointer-events-auto relative shrink-0">{info}</span> : null}

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The text-contrast gate for the "Apple dark" palette (founder decision 2026-12-27): every text color clears 4.5:1 on every surface it is
+ * The text-contrast gate for the combined palette (founder decisions 2026-12-27 and 2026-12-28): every text color clears 4.5:1 on every surface it is
  * allowed on, in dark AND light, computed from the real tokens in globals.css (aliases resolved). Twin of
  * mobile/src/lib/contrast.test.ts over theme.ts; mobile webTokenSync.test.ts pins the two palettes to each other.
  */
@@ -56,11 +56,16 @@ for (const mode of ["dark", "light"] as const) {
     it("ink on a filled accent button clears 4.5:1", () => {
       expect(contrast(token(block, "color-on-accent"), token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
     });
-    it("white label on the red Delete button clears 4.5:1 (the light red is for text only)", () => {
-      expect(contrast(token(block, "color-on-accent"), token(block, "color-danger-strong"))).toBeGreaterThanOrEqual(4.5);
+    it("the primary button label clears 4.5:1 on its fill (dark ink on bright cyan, white on dark teal)", () => {
+      const from = mode === "dark" ? css.indexOf("--btn-primary-ink:") : css.indexOf("--btn-primary-ink:", css.indexOf(':root[data-theme="light"] {\n  --glass-bg'));
+      const ink = /--btn-primary-ink:\s*(#[0-9a-f]{6})/i.exec(css.slice(from))![1];
+      expect(contrast(ink, token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
     });
-    it("the page is plain: black in dark, grouped light grey in light", () => {
-      expect(token(block, "color-bg")).toBe(mode === "dark" ? "#000000" : "#f2f2f7");
+    it("white label on the red Delete button clears 4.5:1 (the light red is for text only)", () => {
+      expect(contrast(token(block, "color-on-danger"), token(block, "color-danger-strong"))).toBeGreaterThanOrEqual(4.5);
+    });
+    it("the page colour under the animated background: black in dark, pale glacier blue in light", () => {
+      expect(token(block, "color-bg")).toBe(mode === "dark" ? "#000000" : "#d9e3ea");
     });
   });
 }

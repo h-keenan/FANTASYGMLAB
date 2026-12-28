@@ -53,7 +53,7 @@ export function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <section key={section.label} className="flex flex-col gap-2" data-testid="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <Surface open padding="none" className="enter-list" testId="news-section-surface">
+          <Surface padding="none" className="enter-list px-3" testId="news-section-surface">
             {section.stories.map((story, index) => {
               // An injury is the row's trailing chip (like the roster's status chip); other tags stay above the headline.
               const injury = story.eventTag?.tone === "caution" ? story.eventTag : null;

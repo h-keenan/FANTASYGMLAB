@@ -2,13 +2,17 @@
 
 import { PlayerName } from "@/components/PlayerName";
 import { useEffect, useId, useMemo, useReducer, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import { Button } from "@/components/Button";
 import { PickRow } from "@/components/PickRow";
 import { PillRow } from "@/components/PillRow";
 import { PlayerIdentity } from "@/components/PlayerRow";
-import { Sheet } from "@/components/ui/Sheet";
+import { SheetHandle } from "@/components/SheetHandle";
 import { ValueStat } from "@/components/ValueStat";
+import { OverlayBack } from "@/components/OverlayBack";
+import { useOverlay } from "@/lib/useOverlay";
+import { useSheetDragDismiss } from "@/lib/useSheetDragDismiss";
 import {
   SHEET_CONDITIONS,
   activeFilterCount,
@@ -25,6 +29,7 @@ import {
   type SheetFilters,
   type SheetItem,
 } from "@/lib/tradeSheetPicker";
+import { SheetHeader } from "@/components/ui/SheetChrome";
 import { Icon } from "@/components/ui/Icon";
 
 /** Header / summary dot colour for a side: the user's own "danger" (You send) side is the shared neutral grey (never red), a "success" (You get) side stays green. */
@@ -89,9 +94,14 @@ export function TradePickerSheet<T = unknown>({
   flexFilter?: boolean;
 }) {
   const [state, dispatch] = useReducer(sheetReducer, undefined, () => initialSheetState(initialSelected, firstTab(items, initialSelected), initialFilters));
+  const titleId = useId();
   const filterPanelId = useId();
   const filterButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const { sheetRef, sheetStyle, backdropStyle } = useSheetDragDismiss<HTMLDivElement>({ onDismiss: onClose });
+  // One pop-up at a time (lib/overlayStack.ts): a player card opened from a row replaces this picker on screen (it stays
+  // mounted but hidden, so selections, filters and scroll survive) and its Back returns here.
+  const overlay = useOverlay({ title, onClose });
   const filtersOpen = state.draft !== null;
   const single = mode === "single";
 
@@ -105,6 +115,15 @@ export function TradePickerSheet<T = unknown>({
   const atMax = max != null && state.selected.length >= max;
   const filterCount = activeFilterCount(state.filters);
 
+  // Focus in whenever this is the visible pop-up, focus back to the trigger on close. Scroll lock is the overlay runtime's.
+  const pickerVisible = !overlay.hidden;
+  useEffect(() => {
+    if (!pickerVisible) return;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    sheetRef.current?.focus({ preventScroll: true });
+    return () => previousFocus?.focus?.({ preventScroll: true });
+  }, [pickerVisible, sheetRef]);
+
   // Move focus into the filter panel when it opens and back to its button when it closes.
   const wasOpen = useRef(false);
   useEffect(() => {
@@ -113,33 +132,65 @@ export function TradePickerSheet<T = unknown>({
     wasOpen.current = filtersOpen;
   }, [filtersOpen]);
 
-  // The Sheet closes on Escape; while the filter panel is open Escape closes just the panel (stopPropagation keeps the Sheet from seeing it).
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (event.key === "Escape" && filtersOpen) {
+    if (event.key === "Escape") {
       event.stopPropagation();
-      dispatch({ type: "closeFilters" });
+      if (filtersOpen) dispatch({ type: "closeFilters" });
+      else overlay.back();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    // Focus trap: Tab cycles inside the dialog (inside the filter panel while it is open).
+    const root = filtersOpen && panelRef.current ? panelRef.current : sheetRef.current;
+    if (!root) return;
+    const focusable = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')).filter((el) => !el.closest('[aria-hidden="true"]'));
+    if (focusable.length === 0) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !root.contains(active) || active === sheetRef.current)) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !root.contains(active))) {
+      event.preventDefault();
+      first.focus();
     }
   }
 
+  const toneColor = sideDotColor(tone);
   const groups = state.tab === "picks" ? groupSheetItems(visible) : [{ key: "all", label: "", items: visible }];
 
-  const footerNode =
-    !filtersOpen && !single ? (
-      <div className="tps-footer">
-        <p className="text-xs tabular-nums shrink-0" style={{ color: "var(--color-text-secondary)" }} aria-live="polite">
-          {summary.count} selected
-          {summary.total > 0 ? <span style={{ color: "var(--color-text-muted)" }}> · {Math.round(summary.total).toLocaleString()}</span> : null}
-          {atMax ? <span style={{ color: "var(--color-warning)" }}> · max</span> : null}
-        </p>
-        <Button fullWidth onClick={() => onApply(state.selected)}>
-          {applyLabel(state.selected, initialSelected)}
-        </Button>
-      </div>
-    ) : null;
+  const dialog = (
+    <div
+      className="pqv-backdrop"
+      data-testid="trade-picker-backdrop"
+      style={backdropStyle}
+      hidden={overlay.hidden}
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) overlay.closeAll();
+      }}
+    >
+      <div
+        ref={sheetRef}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="pqv-modal tps-modal"
+        style={{ outline: "none", ...sheetStyle }}
+        onKeyDown={onKeyDown}
+        data-testid="trade-picker"
+      >
+        <SheetHandle />
+        <OverlayBack overlay={overlay} />
+        <SheetHeader
+          titleId={titleId}
+          title={title}
+          subtitle={subtitle}
+          leading={<span aria-hidden="true" className="mt-1.5 inline-block shrink-0" style={{ width: 8, height: 8, borderRadius: "50%", background: toneColor }} />}
+          onClose={overlay.closeAll}
+        />
 
-  return (
-    <Sheet open onClose={onClose} title={title} description={subtitle} testId="trade-picker" footer={footerNode}>
-      <div className="tps-body" onKeyDown={onKeyDown} data-testid="trade-picker-body">
         {!single && chosen.length > 0 ? (
           <ul className="tps-chips" aria-label="Selected">
             {chosen.map((item) => (
@@ -299,9 +350,23 @@ export function TradePickerSheet<T = unknown>({
           ) : null}
         </div>
 
+        {!filtersOpen && !single ? (
+          <footer className="tps-footer">
+            <p className="text-xs tabular-nums shrink-0" style={{ color: "var(--color-text-secondary)" }} aria-live="polite">
+              {summary.count} selected
+              {summary.total > 0 ? <span style={{ color: "var(--color-text-muted)" }}> · {Math.round(summary.total).toLocaleString()}</span> : null}
+              {atMax ? <span style={{ color: "var(--color-warning)" }}> · max</span> : null}
+            </p>
+            <Button fullWidth onClick={() => onApply(state.selected)}>
+              {applyLabel(state.selected, initialSelected)}
+            </Button>
+          </footer>
+        ) : null}
       </div>
-    </Sheet>
+    </div>
   );
+  // Portaled: a fixed backdrop inside a transformed/filtered ancestor is positioned against it, not the viewport.
+  return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
 }
 
 /** Open on Picks only when the side already holds picks and no players. */
@@ -385,10 +450,10 @@ export function TradeSideSummary({
   testId?: string;
 }) {
   const summary = summarizeItems(items);
-  void tone;
+  const color = sideDotColor(tone);
   const parts = [summary.players ? `${summary.players} player${summary.players === 1 ? "" : "s"}` : "", summary.picks ? `${summary.picks} pick${summary.picks === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
   return (
-    <div className="open-section flex min-w-0 flex-col gap-1" data-testid={testId}>
+    <div className="glass-surface flex min-w-0 flex-col gap-1 p-2" data-testid={testId}>
       <button
         type="button"
         className="tps-side-open"
@@ -396,7 +461,8 @@ export function TradeSideSummary({
         onClick={onOpen}
       >
         <span className="flex min-w-0 flex-col items-start gap-0.5 text-left">
-          <span className="flex items-center gap-1.5 text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+          <span className="flex items-center gap-1.5 text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+            <span aria-hidden="true" className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
             {label}
           </span>
           {items.length ? (

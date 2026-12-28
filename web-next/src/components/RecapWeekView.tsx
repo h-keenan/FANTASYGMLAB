@@ -50,8 +50,8 @@ const GOLD = "var(--color-prestige-elite)";
 function YouChip() {
   return (
     <span
-      className="inline-flex shrink-0 items-center text-caption font-bold"
-      style={{ color: "var(--color-accent)" }}
+      className="inline-flex shrink-0 items-center px-1.5 text-caption font-extrabold "
+      style={{ height: 18, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 14%, transparent)", letterSpacing: "var(--letter-spacing-badge)" }}
     >
       You
     </span>
@@ -123,8 +123,8 @@ function Chip({ children, tone }: { children: ReactNode; tone?: "success" | "acc
   const color = tone === "success" ? "var(--color-success)" : tone === "accent" ? "var(--color-accent)" : "var(--color-text-secondary)";
   return (
     <span
-      className="inline-flex items-center text-xs font-bold"
-      style={{ color }}
+      className="inline-flex items-center px-2 text-xs font-bold"
+      style={{ minHeight: 24, borderRadius: "var(--radius-pill)", color, background: `color-mix(in srgb, ${color} 12%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 28%, transparent)` }}
     >
       {children}
     </span>
@@ -209,7 +209,7 @@ function TradeStory({ story, myRosterId, onOpenHistory }: { story: RecapStory; m
     );
   }
   return (
-    <section className="open-section flex min-w-0 flex-col gap-2" style={{ borderRadius: "var(--radius-panel)" }} data-testid="recap-trade-card">
+    <section className="glass-surface flex min-w-0 flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-panel)" }} data-testid="recap-trade-card">
       <div className="min-w-0 break-words text-sm font-extrabold">{story.title}</div>
       {sides.map((side, i) => (
         <div key={`${side.roster_id}-${i}`} className="flex min-w-0 flex-col gap-1">

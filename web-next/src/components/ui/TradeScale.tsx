@@ -35,10 +35,11 @@ function Column({
 }) {
   const full = Boolean(max && assets.length >= max);
   return (
-    <div className="open-section flex min-w-0 flex-col gap-1" data-testid={`scale-${side}`}>
-      <span className="flex items-center gap-1.5 text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+    <div className="glass-surface flex min-w-0 flex-col gap-1 p-2" data-testid={`scale-${side}`} style={{ borderRadius: "var(--radius-panel)" }}>
+      <span className="flex items-center gap-1.5 text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span aria-hidden="true" className="inline-block" style={{ width: 6, height: 6, borderRadius: "50%", background: side === "give" ? "var(--color-text-muted)" : "var(--color-success)" }} />
         {label}
-        <span className="tabular-nums" style={{ color: "var(--color-text-muted)" }}>{tradeScaleCount(assets.length, max)}</span>
+        <span className="tabular-nums">{tradeScaleCount(assets.length, max)}</span>
       </span>
       {/* Rows added or removed grow in / collapse out in place (Presence); the rows already there are simply there. */}
       <PresenceList
@@ -65,8 +66,8 @@ function Column({
             tabIndex={editing && !full ? 0 : -1}
             onClick={() => onAdd(side)}
             aria-label={assets.length ? `${label}: add more` : `${label}: add players or picks${addHint ? ` (${addHint})` : ""}`}
-            className="flex w-full flex-col items-start justify-center text-sm font-semibold"
-            style={{ minHeight: assets.length ? "var(--touch-target-min)" : 64, color: "var(--color-accent)", background: "transparent" }}
+            className="flex w-full flex-col items-center justify-center text-sm font-extrabold"
+            style={{ minHeight: assets.length ? "var(--touch-target-min)" : 64, border: "1px dashed var(--color-accent)", borderRadius: "var(--radius-control)", color: "var(--color-accent)", background: "transparent" }}
             data-testid={`scale-add-${side}`}
           >
             <span aria-hidden="true"><Icon name="plus" size="sm" /></span>
@@ -145,12 +146,12 @@ export function TradeScale({
   const shown: FairnessMeter = missing ? { position: 0.5, edge: 0, label: missing, description: missing, tone: "muted" } : live;
   return (
     <section className="flex min-w-0 flex-col gap-2" data-testid={testId} data-phase={phase} aria-label="Trade">
-      <div className="grid grid-cols-2 items-start gap-4">
+      <div className="grid grid-cols-2 items-start gap-2">
         <Column side="give" label={giveLabel} assets={give} mode={mode} max={max} editing={editing} addHint={addHint?.give} onAdd={onAdd} onRemove={onRemove} />
         <Column side="get" label={getLabel} assets={get} mode={mode} max={max} editing={editing} addHint={addHint?.get} onAdd={onAdd} onRemove={onRemove} />
       </div>
       {hideMeter && !footer ? null : (
-        <div className="open-section flex flex-col gap-1">
+        <div className="glass-surface flex flex-col gap-1 p-2" style={{ borderRadius: "var(--radius-panel)" }}>
           {hideMeter ? null : <FairnessMeterRow meter={shown} />}
           {footer}
         </div>

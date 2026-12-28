@@ -153,7 +153,7 @@ function TradeMatchup({ sendAssets, receiveAssets, injuryLines }: { sendAssets: 
     <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_1.5rem_minmax(0,1fr)] gap-3 items-start">
       <ExchangeSide label="You send" dotColor="var(--color-text-muted)" assets={sendAssets} injuryLines={injuryLines} />
       <div
-        className="hidden sm:flex items-center justify-center text-xs font-bold self-stretch"
+        className="hidden sm:flex items-center justify-center text-xs font-bold  self-stretch"
         style={{ color: "var(--color-accent)" }}
         aria-hidden="true"
       >
@@ -299,7 +299,7 @@ function VerdictCard({
 
       <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {summary ? (
-          <FactRow label={whyLabel} color="var(--color-text-primary)" summary={summary} testId="verdict-why">
+          <FactRow label={whyLabel} color="var(--color-information)" summary={summary} testId="verdict-why">
             {verdict.band !== verdict.ui_verdict ? <strong>{verdict.band}</strong> : null}
             {verdict.rationale_label ? <strong>{verdict.rationale_label}</strong> : null}
             {rationaleRest ? <p className="m-0">{rationaleRest}</p> : null}
@@ -312,7 +312,7 @@ function VerdictCard({
         {riskLine || weakest || verdict.confidence ? (
           <FactRow
             label="Risks"
-            color="var(--color-text-primary)"
+            color="var(--color-warning)"
             testId="verdict-risks"
             summary={
               <>
@@ -341,7 +341,8 @@ function VerdictCard({
           key={caution.code}
           role="note"
           data-testid="verdict-caution"
-          className="open-section flex flex-col gap-0.5"
+          className="flex flex-col gap-0.5 p-3"
+          style={{ background: "var(--color-warning-soft)", borderLeft: "4px solid var(--color-warning)" }}
         >
           <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
             {caution.tag}
@@ -360,7 +361,11 @@ function VerdictCard({
               <li
                 key={`${warning.code}-${warning.position}`}
                 role={critical ? "alert" : undefined}
-                className="open-section flex flex-col gap-0.5"
+                className="flex flex-col gap-0.5 p-3"
+                style={{
+                  background: "var(--color-warning-soft)",
+                  borderLeft: "4px solid var(--color-warning)",
+                }}
               >
                 <span className="text-sm font-bold" style={{ color: "var(--color-text-primary)" }}>
                   {warning.headline}
@@ -405,7 +410,7 @@ function VerdictCard({
       {verdict.lineup_model ? (
         <div className="flex flex-col gap-1" data-testid="lineup-model">
           <span
-            className="text-xs font-bold"
+            className="text-xs  font-bold"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             Lineup impact
@@ -467,7 +472,7 @@ function VerdictCard({
       {alternatePackages.length > 0 ? (
         <div className="flex flex-col gap-2">
           <span
-            className="text-xs font-bold"
+            className="text-xs  font-bold"
             style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {alternatePackages.every((pkg) => pkg.clears_bar === false) ? "Closest counter" : "Try this instead"}
@@ -519,7 +524,7 @@ function VerdictCard({
   );
 }
 
-/** A verdict insight: bare glyph, ToneBadge label, then the text. Replaces bare uppercase text labels. */
+/** A verdict insight: tinted glyph, ToneBadge label, then the text. Replaces bare  text labels. */
 function InsightRow({
   color,
   label,
@@ -535,7 +540,13 @@ function InsightRow({
     <div className="flex items-start gap-3">
       <span
         className="inline-flex items-center justify-center shrink-0"
-        style={{ width: 24, height: 24, color }}
+        style={{
+          width: 32,
+          height: 32,
+          borderRadius: "var(--radius-pill)",
+          background: `color-mix(in srgb, ${color} 15%, transparent)`,
+          color,
+        }}
         aria-hidden="true"
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -956,7 +967,7 @@ export function TradeAnalyzerContent({
 
       {otherTeams.length > 0 ? (
         <label className="flex flex-col gap-1">
-          <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+          <span className="text-xs font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Trading with
           </span>
           <Select
@@ -1010,7 +1021,7 @@ export function TradeAnalyzerContent({
 
       {selectedTeamId !== ALL_TEAMS_ID && teamProfiles[selectedTeamId]?.team_name ? (
         <div className="flex items-center gap-2" data-testid="analyzer-partner-team">
-          <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>Partner</span>
+          <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>Partner</span>
           <TeamNameLink
             leagueId={leagueId}
             leagueName={leagueName}
@@ -1055,14 +1066,14 @@ export function TradeAnalyzerContent({
       ) : null}
 
       {planningNote ? (
-        <p className="open-section text-sm" style={{ color: "var(--color-text-secondary)" }}>
+        <p className="glass-surface text-sm p-4" style={{ color: "var(--color-text-secondary)" }}>
           {planningNote}
         </p>
       ) : null}
 
       {roleNotes.length ? (
-        <div className="open-section flex flex-col gap-1" data-testid="trade-role-notes">
-          <span className="text-body-sm font-semibold" style={{ color: "var(--color-text-secondary)" }}>
+        <div className="glass-surface p-4 flex flex-col gap-1" data-testid="trade-role-notes">
+          <span className="text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Role changes (Pro)
           </span>
           {roleNotes.map((line) => (
@@ -1074,7 +1085,7 @@ export function TradeAnalyzerContent({
       ) : null}
 
       {roleNotesLocked && !roleNotes.length ? (
-        <div className="open-section flex flex-wrap items-center gap-2" data-testid="trade-role-notes-lock">
+        <div className="glass-surface p-3 flex flex-wrap items-center gap-2" data-testid="trade-role-notes-lock">
           <ToneBadge label="Pro" color="var(--color-premium)" />
           <span className="min-w-0 flex-1 text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Role changes for players in this trade

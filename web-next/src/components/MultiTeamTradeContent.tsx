@@ -175,7 +175,7 @@ function TeamStats({ team }: { team: MultiTeamResult }) {
   return (
     <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm" style={{ fontVariantNumeric: "tabular-nums" }}>
       <span>
-        <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+        <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Value{" "}
         </span>
         <strong>{formatSigned(team.market_delta)}</strong>

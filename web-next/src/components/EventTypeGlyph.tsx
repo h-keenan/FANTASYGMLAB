@@ -48,7 +48,7 @@ export function EventTypeGlyph({ eventType, size = 14 }: { eventType: string | n
   }
 }
 
-/** Event type: glyph + label as plain text in the event's semantic tint (no pill). */
+/** Event-type pill: glyph + label in the event's semantic tint. */
 export function EventTypePill({
   eventType,
   label,
@@ -63,8 +63,13 @@ export function EventTypePill({
   return (
     <span
       data-testid={testId}
-      className="inline-flex items-center gap-1 text-xs font-bold"
-      style={{ color: `color-mix(in srgb, ${color} 80%, var(--color-text-primary))` }}
+      className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-extrabold  whitespace-nowrap"
+      style={{
+        borderRadius: "var(--radius-pill)",
+        background: `color-mix(in srgb, ${color} var(--chip-fill-pct, 15%), transparent)`,
+        color: `color-mix(in srgb, ${color} 80%, var(--color-text-primary))`,
+        letterSpacing: "var(--letter-spacing-badge)",
+      }}
     >
       <EventTypeGlyph eventType={eventType} size={12} />
       {label}

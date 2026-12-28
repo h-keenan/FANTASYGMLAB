@@ -52,7 +52,7 @@ export function ProspectListRow({
   const stats = prospect.last_season ?? null;
   const columns = prospectStatColumns(prospect.position, stats);
   return (
-    <article className="open-section flex flex-col gap-2" data-testid="prospect-row">
+    <article className="glass-surface flex flex-col gap-2 p-3" data-testid="prospect-row">
       <button type="button" onClick={onOpen} className="flex w-full items-start gap-3 text-left" aria-label={`Open ${prospect.name}`} data-testid="prospect-player">
         <ProspectAvatar logo={prospect.school_logo_url} position={prospect.position} name={prospect.name} />
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

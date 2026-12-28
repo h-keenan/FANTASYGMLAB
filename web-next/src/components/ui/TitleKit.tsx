@@ -20,20 +20,6 @@ export function LargeTitle({ children, id }: { children: ReactNode; id?: string 
 }
 
 /**
- * The shared page header row: the large title with the page's tab control. The tabs sit beside the title only when they fit
- * (15rem minimum); otherwise they drop to their own full-width row under it. The title never wraps. Used by every page that
- * pairs a title with a view switch (Trade Hub, Rankings, News), so none of them re-solves the narrow-phone case.
- */
-export function PageHeaderRow({ title, tabs, testId, tabsBasis, oneLine }: { title: ReactNode; tabs?: ReactNode; testId?: string; tabsBasis?: string; oneLine?: boolean }) {
-  return (
-    <div className="page-head" data-testid={testId} data-one-line={oneLine ? "" : undefined}>
-      <div className="page-head-title">{title}</div>
-      {tabs ? <div className="page-head-tabs" style={tabsBasis ? { flexBasis: tabsBasis } : undefined}>{tabs}</div> : null}
-    </div>
-  );
-}
-
-/**
  * Sentence-case section heading with an optional right slot (a count, a link). The older SectionHeading stays for
  * pages not yet migrated; this is the default for new and restyled pages.
  */

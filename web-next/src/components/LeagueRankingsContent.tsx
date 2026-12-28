@@ -29,7 +29,7 @@ import {
 import { STANDINGS_EMPTY } from "@/lib/leagueStandings";
 import { RANKINGS_COPY, type RankingsView } from "@/lib/leagueRankingsView";
 import { RankingsHero, TopAndYouList } from "@/components/RankingsGlass";
-import { LargeTitle, PageHeaderRow } from "@/components/ui/TitleKit";
+import { LargeTitle } from "@/components/ui/TitleKit";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SectionHeading } from "@/components/SectionHeading";
 import { CompactModule } from "@/components/ui/CompactModule";
@@ -135,7 +135,7 @@ export function RankingRow({
       >
         {rankLabel}
       </span>
-      <TeamAvatar avatarUrl={avatarUrl} name={teamName} size={32} ringColor="var(--color-border)" />
+      <TeamAvatar avatarUrl={avatarUrl} name={teamName} size={32} ringColor={firstPlace ? "var(--color-accent)" : "var(--color-border)"} />
       <div className="flex-1 flex flex-col gap-0.5 min-w-0">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-sm font-bold [overflow-wrap:anywhere]" style={{ color: "var(--color-text-primary)" }}>
@@ -276,7 +276,7 @@ function PlayoffOddsSection({ leagueId, leagueName, myRosterId, myTeam }: { leag
         result.reason || result.teams.length === 0 ? (
           <EmptyState title={playoffOddsReasonMessage(result.reason)} />
         ) : (
-          <div className="open-section flex flex-col">
+          <div className="glass-surface flex flex-col">
             {result.teams.map((team, index) => (
               <PlayoffOddsRow key={team.roster_id} team={team} rankLabel={formatRank(index + 1)} myRosterId={myRosterId} />
             ))}
@@ -326,7 +326,7 @@ function RankBoardSection({ board, teams, myRosterId, onOpenManager }: { board: 
     <section id={anchor} className="scroll-mt-4" data-testid={`rank-board-${board}`}>
       <CompactModule key={hashOpen ? "hash" : "idle"} id={`league.board.${board}`} title={config.title} parts={parts} defaultOpen={hashOpen || board === "power"} persist={!hashOpen}>
       <p className="text-xs" style={{ color: "var(--color-text-muted)" }}>{config.note}</p>
-      <div ref={listRef} className="open-section flex flex-col">
+      <div ref={listRef} className="glass-surface flex flex-col">
         {visible.map((team) => {
           const rank = team[config.rankField] as number | null;
           const tied = Boolean(team[config.tiedField]);
@@ -402,11 +402,10 @@ export function LeagueRankingsContent({
       {leagueId ? <PageTabBar family="league" active="rankings" leagueId={leagueId} leagueName={leagueName} /> : null}
       <PageTitle page="League Rankings" leagueName={leagueName} info={pageHelp} hideHeading />
       {/* ONE header row: the large title left, the Standings / Roster power switch right (the hero is the first module). */}
-      <PageHeaderRow
-        testId="rankings-title-row"
-        title={<LargeTitle>{RANKINGS_COPY.title}</LargeTitle>}
-        tabs={
-          notReady ? null : (
+      <div className="flex items-center justify-between gap-3" data-testid="rankings-title-row">
+        <LargeTitle>{RANKINGS_COPY.title}</LargeTitle>
+        {notReady ? null : (
+          <div className="w-48 shrink-0">
             <SegmentedControl<RankingsView>
               ariaLabel="Rankings view"
               options={[
@@ -417,9 +416,9 @@ export function LeagueRankingsContent({
               onChange={setView}
               testId="rankings-view-select"
             />
-          )
-        }
-      />
+          </div>
+        )}
+      </div>
 
       {notReady ? (
         <EmptyState title="Rankings aren't ready yet" subtitle={teamRankingsReasonMessage(data.reason)} />

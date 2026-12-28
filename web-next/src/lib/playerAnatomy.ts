@@ -147,13 +147,13 @@ export function playerRowModel(input: PlayerFactsInput): PlayerRowModel {
   const facts: PlayerFact[] = [];
   if (proj) facts.push({ key: "proj", label: "PROJ", value: proj });
   const value = input.value != null && Number.isFinite(input.value) ? String(Math.round(input.value)) : null;
-  if (value) facts.push({ key: "value", label: "VALUE", value, tone: "accent" });
+  if (value) facts.push({ key: "value", label: "Value", value, tone: "accent" });
   const trend = signedTrend(input.trend);
   if (trend) facts.push(trend);
   if (adp) facts.push({ key: "adp", label: "ADP", value: adp });
   if (input.ovr != null && Number.isFinite(input.ovr)) facts.push({ key: "ovr", label: "OVR", value: String(Math.round(input.ovr)) });
   for (const extra of input.extraFacts ?? []) facts.push(extra);
-  const trailing: PlayerFact | null = input.trailingFact ?? (proj ? { key: "proj", label: "PROJ", value: proj } : value ? { key: "value", label: "VALUE", value, tone: "accent" as const } : null);
+  const trailing: PlayerFact | null = input.trailingFact ?? (proj ? { key: "proj", label: "PROJ", value: proj } : value ? { key: "value", label: "Value", value, tone: "accent" as const } : null);
   return { meta, trailing, facts };
 }
 

@@ -10,7 +10,7 @@ export interface SegmentedControlOption<T extends string> {
 }
 
 /**
- * Equal-width segmented control with a sliding neutral fill (Apple segmented control) (batch-1 primitive; twin of
+ * Equal-width segmented control with a sliding glass pill (batch-1 primitive; twin of
  * mobile/src/components/SegmentedControl.tsx, same props and test id). Sentence-case labels. The pill slides with the smooth
  * spring (--spring-smooth) and does not animate under prefers-reduced-motion. For long or scrolling tab strips keep using PillRow;
  * this is the short two-to-four option switch from the approved sheets. Arrow/Home/End move the selection.
@@ -28,8 +28,7 @@ export function SegmentedControl<T extends string>({
   ariaLabel?: string;
   testId?: string;
 }) {
-  const found = options.findIndex((option) => option.key === active);
-  const index = Math.max(0, found); // no match (nothing chosen yet): no segment is lit and the fill is hidden
+  const index = Math.max(0, options.findIndex((option) => option.key === active));
   const pill = segmentedPill(options.length, index);
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
   const move = (next: number) => {
@@ -51,18 +50,18 @@ export function SegmentedControl<T extends string>({
       role="tablist"
       aria-label={ariaLabel}
       onKeyDown={onKeyDown}
-      className="relative flex p-[2px]"
-      style={{ borderRadius: "var(--radius-segment)", background: "var(--segment-track)" }}
+      className="glass-surface relative flex p-[3px]"
+      style={{ borderRadius: "var(--radius-pill)" }}
     >
       <span
         aria-hidden="true"
-        className="segment-pill motion-reduce:transition-none pointer-events-none absolute top-[2px] bottom-[2px] left-[2px]"
+        className="segment-pill motion-reduce:transition-none pointer-events-none absolute top-[3px] bottom-[3px] left-[3px]"
         style={{
-          width: `calc((100% - 4px) * ${pill.widthPct / 100})`,
+          width: `calc((100% - 6px) * ${pill.widthPct / 100})`,
           transform: `translateX(${(pill.offsetPct / pill.widthPct) * 100}%)`,
-          borderRadius: "var(--radius-segment-inner)",
-          background: "var(--segment-selected)",
-          display: found < 0 ? "none" : undefined,
+          borderRadius: "var(--radius-pill)",
+          background: "color-mix(in srgb, var(--color-accent) 16%, transparent)",
+          boxShadow: "inset 0 0 0 1px var(--color-accent)",
         }}
       />
       {options.map((option, i) => {
@@ -78,8 +77,8 @@ export function SegmentedControl<T extends string>({
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.key)}
-            className="relative z-10 flex flex-1 items-center justify-center whitespace-nowrap px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
-            style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-text-primary)" : "var(--color-text-secondary)" }}
+            className="relative z-10 flex flex-1 items-center justify-center px-2 text-body-sm after:absolute after:inset-x-0 after:-inset-y-[2px] after:content-['']"
+            style={{ minHeight: 40, fontWeight: selected ? 700 : 600, color: selected ? "var(--color-accent)" : "var(--color-text-secondary)" }}
           >
             {option.label}
           </button>

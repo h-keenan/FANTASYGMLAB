@@ -229,33 +229,35 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
     <Shell>
       <SimBanner scope={simScopeLine(forecast, data.mode, data.as_of)} />
 
-      <section className="flex flex-col gap-2">
-        <div className="flex flex-col gap-0.5 min-w-0">
-          <span className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
-            {leagueName}
-          </span>
-          <span className="text-lg font-bold break-words">{forecast.team.name}</span>
-          <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
-            Now {simFormatCurrent(forecast.current)}
-          </span>
+      <AccentCard accent={tone} glow>
+        <div className="flex items-center gap-4">
+          <div
+            aria-label={`Playoff odds ${simFormatPercent(forecast.odds.playoffs)}`}
+            className="flex items-center justify-center font-extrabold shrink-0"
+            style={{ width: 88, height: 88, borderRadius: "var(--radius-pill)", color: tone, fontSize: "var(--text-headline)", background: `color-mix(in srgb, ${tone} 15%, transparent)`, boxShadow: `inset 0 0 0 2px ${tone}` }}
+          >
+            {simFormatPercent(forecast.odds.playoffs)}
+          </div>
+          <div className="flex flex-col gap-1 min-w-0">
+            <span className="text-xs  font-bold" style={{ color: "var(--color-text-muted)" }}>
+              {leagueName}
+            </span>
+            <span className="text-lg font-bold break-words">{forecast.team.name}</span>
+            <span className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+              Now {simFormatCurrent(forecast.current)}
+            </span>
+          </div>
         </div>
-        <span
-          aria-label={`Playoff odds ${simFormatPercent(forecast.odds.playoffs)}`}
-          className="font-extrabold"
-          style={{ color: tone, fontSize: "var(--text-display)", lineHeight: 1.05 }}
-        >
-          {simFormatPercent(forecast.odds.playoffs)}
-        </span>
         <p className="text-sm font-semibold">{simHeadline(forecast)}</p>
-      </section>
+      </AccentCard>
 
-      <div className="grid grid-cols-2 gap-x-4 gap-y-2">
+      <div className="grid grid-cols-2 gap-2">
         {tiles.map(([label, value, sub]) => (
-          <div key={label} className="open-section flex flex-col gap-1">
+          <div key={label} className="glass-surface p-3 flex flex-col gap-1">
             <span className="text-xs" style={{ color: "var(--color-text-muted)" }}>
               {label}
             </span>
-            <span className="text-2xl font-bold">{value}</span>
+            <span className="text-lg font-bold">{value}</span>
             {sub ? (
               <span className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
                 {sub}
@@ -316,7 +318,7 @@ export function FantasySimContent({ leagueId, leagueName }: { leagueId: string; 
 
 function GameCard() {
   return (
-    <AccentCard accent="var(--color-border-strong)">
+    <AccentCard accent="var(--color-premium)">
       <SectionHeading note={SIM_GAME_CARD.body}>{SIM_GAME_CARD.title}</SectionHeading>
       <ButtonLink href="/gm-game" variant="secondary" fullWidth>
         {SIM_GAME_CARD.action}

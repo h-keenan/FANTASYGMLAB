@@ -62,7 +62,7 @@ export default async function PlayoffSosPage() {
         intro="Playoff schedule rankings appear here once the fantasy playoffs are close and enough games have been played to rate every defense."
         jsonLd={[]}
       >
-        <section className="open-section flex flex-col gap-2">
+        <section className="glass-surface p-4 flex flex-col gap-2">
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
             There is nothing to rank right now. Until then, dynasty rankings and the free trade analyzer work year round.
           </p>

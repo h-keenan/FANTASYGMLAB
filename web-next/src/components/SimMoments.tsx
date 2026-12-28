@@ -116,7 +116,7 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
       <div className="pointer-events-none fixed inset-x-2 z-[70] flex justify-center" style={{ top: "calc(env(safe-area-inset-top, 0px) + var(--space-2, 8px))" }}>
         <div
           className="glass-surface pointer-events-auto relative w-full max-w-md overflow-hidden"
-          style={{ border: "1px solid var(--color-border-strong)", touchAction: "pan-x" }}
+          style={{ border: "1px solid var(--color-accent)", boxShadow: "0 0 0 1px var(--color-accent-soft, transparent), 0 8px 24px rgba(0, 0, 0, 0.35)", touchAction: "pan-x" }}
           data-testid="pick-banner"
           onPointerDown={(e) => {
             dragY.current = e.clientY;
@@ -160,7 +160,7 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
                 </span>
               </span>
               {more ? (
-                <span className="shrink-0 px-2 py-0.5 text-caption font-bold" style={{ color: "var(--color-accent)" }} data-testid="pick-banner-more">+{more} more</span>
+                <span className="shrink-0 rounded-full px-2 py-0.5 text-caption font-bold" style={{ border: "1px solid var(--color-accent)", color: "var(--color-accent)" }} data-testid="pick-banner-more">+{more} more</span>
               ) : null}
               <GradeDisc letter={grade.letter} tone={grade.tone} size={36} />
             </button>
@@ -184,7 +184,7 @@ export function SimPickBanner({ queue, board, onQueue }: { queue: SimDraftPick[]
                   <div key={r.pick_no} className="flex items-center gap-2" data-testid="board-row">
                     <SimPlayerChip player={r.player} size={32} quick shortName className="min-w-0 flex-1" extra={<span className="text-xs" style={{ color: "var(--color-text-muted)" }}>Rd {r.round}, #{r.pick_no}</span>} />
                     <div className="flex flex-col items-center">
-                      <span className="inline-flex h-6 min-w-6 items-center justify-center px-1.5 text-caption font-extrabold" style={{ color: toneColor(g.tone) }}>{g.letter}</span>
+                      <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-caption font-extrabold" style={{ border: `1px solid ${toneColor(g.tone)}`, color: toneColor(g.tone) }}>{g.letter}</span>
                       <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>{simPickBoardNote(r.value_over_adp)}</span>
                     </div>
                   </div>
@@ -303,7 +303,7 @@ export function SimNoticeBanner({ queue, onQueue, belowPick = false }: { queue: 
               <div className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3">{body}</div>
             )}
             {more ? (
-              <span className="shrink-0 px-2 py-0.5 text-caption font-bold" style={{ color: "var(--color-accent)" }} data-testid="notice-banner-more">+{more} more</span>
+              <span className="shrink-0 rounded-full px-2 py-0.5 text-caption font-bold" style={{ border: "1px solid var(--color-accent)", color: "var(--color-accent)" }} data-testid="notice-banner-more">+{more} more</span>
             ) : null}
             {visible.action ? (
               <Button
@@ -362,8 +362,8 @@ export function SimWeekStamp({ recap }: { recap: Parameters<typeof simWeekStamp>
   return (
     <div className="flex flex-col items-center gap-2 enter-pop" data-testid="week-stamp">
       <span
-        className="flex h-20 w-20 items-center justify-center text-hero font-bold"
-        style={{ color: toneColor(stamp.tone) }}
+        className="flex h-20 w-20 items-center justify-center rounded-full text-4xl font-extrabold"
+        style={{ border: `4px solid ${toneColor(stamp.tone)}`, color: toneColor(stamp.tone), background: "var(--color-surface-primary)" }}
         aria-label={stamp.letter === "W" ? "Win" : stamp.letter === "L" ? "Loss" : "Tie"}
       >
         {stamp.letter}

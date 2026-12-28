@@ -337,21 +337,21 @@ export function MatchupHeroCard({
         {inner}
       </div>
     ) : (
-      <section data-testid={testId} className="enter-hero flex flex-col gap-3">
+      <AccentCard accent="var(--color-accent-strong)" as="section" data-testid={testId} className="enter-hero">
         {inner}
-      </section>
+      </AccentCard>
     );
   return wrap(
     <>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-kicker">
+        <span className="text-caption font-extrabold " style={{ color: "var(--color-accent)", letterSpacing: "var(--letter-spacing-badge)" }} data-testid="matchup-kicker">
           {model.kicker}
         </span>
         {model.win && (!liveSections || desk) ? <ToneBadge label={model.win.label} color={winTone} testId="matchup-win-chip" /> : null}
       </div>
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2" role="group" aria-label={`${model.mine.name} ${model.mine.score}, ${model.opponent.name} ${model.opponent.score}`}>
         <span className="flex min-w-0 flex-col">
-          <span className="hero-numeral font-bold tabular-nums leading-none" style={{ fontSize: "var(--text-display)" }} data-testid="matchup-my-score">
+          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" data-testid="matchup-my-score">
             <HeroNumber text={String(model.mine.score)} countKey={`${testId}-mine`} />
           </span>
           <span className="break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>
@@ -362,7 +362,7 @@ export function MatchupHeroCard({
           vs
         </span>
         <span className="flex min-w-0 flex-col items-end text-right">
-          <span className="hero-numeral font-bold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)", fontSize: "var(--text-display)" }} data-testid="matchup-opp-score">
+          <span className="hero-numeral text-3xl font-extrabold tabular-nums leading-none" style={{ color: "var(--color-text-secondary)" }} data-testid="matchup-opp-score">
             <HeroNumber text={String(model.opponent.score)} countKey={`${testId}-opp`} />
           </span>
           <span className="max-w-full break-words text-sm" style={{ color: "var(--color-text-secondary)" }}>

@@ -40,7 +40,7 @@ export default function MethodologyPage() {
   return (
     <main className="page-shell page-shell-prose">
       <div className="flex flex-col gap-2">
-        <Link href="/" className="text-xs font-bold inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
+        <Link href="/" className="text-xs font-bold  inline-flex items-center gap-1 self-start min-h-[var(--touch-target-min)]" style={{ color: "var(--color-text-muted)", letterSpacing: "0.03em" }}>
           <Icon name="arrow-left" size="sm" /> FantasyDesk
         </Link>
         <p className="text-xs font-bold " style={{ color: "var(--color-accent)", letterSpacing: "0.03em" }}>

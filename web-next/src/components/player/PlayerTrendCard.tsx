@@ -50,7 +50,7 @@ export function PlayerTrendCard({
       <div className="pp-trend-head">
         <div className="flex flex-col">
           {bare ? null : (
-            <h2 className="text-body font-semibold" style={{ color: "var(--color-text-primary)" }}>
+            <h2 className="text-label font-bold  tracking-[0.08em]" style={{ color: "var(--color-accent)" }}>
               Value trend
             </h2>
           )}
@@ -91,7 +91,7 @@ export function PlayerTrendCard({
   );
   if (bare) return <div className="flex flex-col gap-2" data-testid="player-trend">{body}</div>;
   return (
-    <section className="open-section pp-order-3 flex flex-col gap-3" aria-label="Value trend" data-testid="player-trend">
+    <section className="glass-surface pp-order-3 flex flex-col gap-3 p-4" aria-label="Value trend" data-testid="player-trend">
       {body}
     </section>
   );

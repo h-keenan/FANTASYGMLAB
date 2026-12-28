@@ -74,11 +74,12 @@ describe("PlayerAvatar", () => {
   // coridian_, 2026-10-18: "The prestige ring is still too small around
   // player PFP's" — a flat 2px border read fine at small list-row sizes
   // but was proportionally thin on PQV's 112px hero avatar.
-  it("draws no ring at any size (founder review 2026-12-27)", () => {
-    for (const size of [32, 112]) {
-      const { container } = render(<PlayerAvatar playerId="4046" tier="starter" size={size} />);
-      expect(container.querySelector("img")?.style.border ?? "").toBe("");
-    }
+  it("thickens the ring for larger hero-sized avatars without changing small list-row sizes", () => {
+    const small = render(<PlayerAvatar playerId="4046" tier="starter" size={32} />);
+    expect(small.container.querySelector("img")?.style.border).toContain("2px");
+
+    const hero = render(<PlayerAvatar playerId="4046" tier="starter" size={112} />);
+    expect(hero.container.querySelector("img")?.style.border).toContain("5px");
   });
 
   // coridian_, 2026-10-19 (queued cosmetic): only the top three tiers glow.

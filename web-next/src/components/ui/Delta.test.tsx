@@ -40,14 +40,15 @@ describe("Delta", () => {
 });
 
 describe("colour with meaning components", () => {
-  it("gives an avatar no ring at all; the position colour is the prestige glow", () => {
+  it("rings an avatar in its POSITION colour, not its tier colour", () => {
     const { container } = render(<PlayerAvatar playerId="4046" tier="generational" position="WR" name="Ja'Marr Chase" />);
     const img = container.querySelector("img") as HTMLImageElement;
-    expect(img.style.border).toBe("");
+    expect(img.style.border).toContain("--color-position-wr");
+    expect(img.style.border).not.toContain("--color-tier");
   });
-  it("draws no ring when the position is unknown too", () => {
+  it("falls back to the tier colour only when the position is unknown", () => {
     const { container } = render(<PlayerAvatar playerId="4046" tier="star" />);
-    expect((container.querySelector("img") as HTMLImageElement).style.border).toBe("");
+    expect((container.querySelector("img") as HTMLImageElement).style.border).toContain("--color-tier-elite");
   });
   it("draws a 3px position accent bar on the shared compact player card", () => {
     render(<CompactPlayerCard player={{ id: "1", name: "Pat Handcuffer", position: "RB" }} nonInteractive="test" />);

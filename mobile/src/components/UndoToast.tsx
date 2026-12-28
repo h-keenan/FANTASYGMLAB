@@ -3,6 +3,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
+import FrostedBackdrop from './FrostedBackdrop';
 import { Presence } from './Presence';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { UNDO_TOAST_MS } from '../lib/confirmInPlace';
@@ -27,6 +28,7 @@ export function UndoToast({ message, onUndo, onDone, durationMs = UNDO_TOAST_MS 
   }, [durationMs, message]);
   return (
     <View style={styles.toast} accessibilityLiveRegion="polite">
+      <FrostedBackdrop radius={radii.md} />
       <AppText style={styles.text} numberOfLines={2}>
         {message}
       </AppText>
@@ -132,7 +134,8 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.md,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.backgroundElevated,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill
+      overflow: 'hidden',
       ...shadows.resting,
     },
     text: { flexShrink: 1, fontSize: FS.bodySm, fontWeight: '600', color: colors.textPrimary, paddingVertical: spacing.sm },

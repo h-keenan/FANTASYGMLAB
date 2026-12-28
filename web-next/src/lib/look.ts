@@ -1,18 +1,19 @@
 // Twin file: web-next/src/lib/look.ts and mobile/src/lib/look.ts stay byte-identical (scripts/check_lib_twins.mjs).
 //
-// THE two look switches (founder decision 2026-12-27, "Apple dark": plain black and grey like Apple's own apps, a matching
-// light version that follows the device). Both are off. Each is read in exactly ONE place, so bringing a look back later is a
-// one-line change here, never a per-screen edit:
-//   background  "plain" | "ambient"   web components/AppBackground.tsx and app components/AppBackground.tsx. "plain" renders
-//                                     nothing, so the page is the flat --color-bg / colors.background.
+// THE two look switches. Founder decision 2026-12-28, the "combined style": the best of the live look (frosted cards, an animated
+// page background) and the newer look (sentence case, no pills for plain text, flat reading text). Each switch is read in exactly
+// ONE place, so changing the look is a one-line change here, never a per-screen edit:
+//   background  "plain" | "ambient"   web: the aurora/field/sweep layers in app/layout.tsx + globals.css (coridian_'s background);
+//                                     app: components/AppBackground.tsx (the dark blue stadium picture, or the plain colour in "plain").
 //   surface     "solid" | "frosted"   web --frost in app/globals.css (the only backdrop-filter value any rule may use) and app
 //                                     lib/glass.ts (the only translucent surface values). "solid" is a flat grey card.
-// scripts/check_look.mjs fails any glass, glow, coloured shadow, gradient or small caps label outside those places.
+// scripts/check_look.mjs reads these two values: a kind of decoration (glass, coloured shadow, gradient) is only checked while its
+// switch is off, and a glow behind text (text-shadow) is never allowed in either look.
 
 export type BackgroundLook = "plain" | "ambient";
 export type SurfaceLook = "solid" | "frosted";
 
 export const LOOK: { background: BackgroundLook; surface: SurfaceLook } = {
-  background: "plain",
-  surface: "solid",
+  background: "ambient",
+  surface: "frosted",
 };

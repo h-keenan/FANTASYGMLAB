@@ -8,6 +8,7 @@ import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { ToneBadge } from "@/components/ToneBadge";
 import { Delta } from "@/components/ui/Delta";
 import { api } from "@/lib/api";
+import { simCrestSpec } from "@/lib/simCrest";
 import { simFaceMeta, simCoreScorers, simHeroModel, simRivals, simTeamIdentityCaption } from "@/lib/simHomeView";
 import { simTeamNameMap, type SimGamePlayer, type SimHomeResponse, type SimLeagueResponse } from "@/lib/simGame";
 
@@ -46,10 +47,11 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
   const names = useMemo(() => ({ ...simTeamNameMap(league?.teams), ...Object.fromEntries((home?.standings?.rows ?? []).map((r) => [r.team_id, r.name])) }), [league?.teams, home?.standings?.rows]);
   const rivals = simRivals({ standings: home?.standings?.rows ?? league?.standings, schedule: league?.schedule, youId: game.you?.team_id, nextOpponentId: home?.matchup?.opponent?.team_id ?? null, names });
   const core = simCoreScorers(roster);
+  const tint = simCrestSpec(name).primary;
   const diff = hero.pointDiff;
   return (
     <section className="flex flex-col gap-3" aria-label="Team identity" data-testid="sim-team-identity">
-      <div className="open-section flex flex-col enter-rise">
+      <div className="glass-surface flex flex-col overflow-hidden enter-rise" style={{ background: `linear-gradient(160deg, color-mix(in srgb, ${tint} 24%, var(--color-surface)) 0%, var(--color-surface) 70%)`, boxShadow: `0 0 28px -10px color-mix(in srgb, ${tint} 55%, transparent)` }}>
         <div className="flex flex-col items-center gap-2 px-4 pt-5 text-center">
           <SimTeamLogo name={name} size="sheet" label />
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "color-mix(in srgb, var(--color-accent) 70%, var(--color-text-primary))" }}>{simTeamIdentityCaption(hero)}</span>
@@ -75,7 +77,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
       </div>
 
       {rivals.length > 0 ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Rivals" data-testid="sim-team-rivals">
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Rivals" data-testid="sim-team-rivals">
           <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-premium)" }}>Rivals</span>
           <ul className="flex flex-col gap-2">
             {rivals.map((r) => (
@@ -93,7 +95,7 @@ export function SimTeamProfileHero({ ctx, roster, weekLine }: { ctx: SimCtx; ros
       ) : null}
 
       {core.length > 0 ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Your core" data-testid="sim-team-core">
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Your core" data-testid="sim-team-core">
           <div className="flex items-baseline justify-between gap-2">
             <span className="text-label font-extrabold " style={{ ...EYEBROW, color: "var(--color-accent)" }}>Your core</span>
             <span className="text-caption" style={{ color: "var(--color-text-muted)" }}>Top scorers this season</span>

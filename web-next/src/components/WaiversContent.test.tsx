@@ -136,7 +136,7 @@ describe("WaiversContent", () => {
     const { unmount } = render(
       <WaiversContent leagueName="L" data={{ ...BASE_RESPONSE, priority_adds: [flagged] }} />,
     );
-    expect(screen.getAllByTestId("waiver-hero-facts")[0]).toHaveTextContent("Bigger than your need: +1.8 pts/wk");
+    expect(screen.getAllByText("Bigger than your need: +1.8 pts/wk")).toHaveLength(1);
     unmount();
     renderOpen(<WaiversContent leagueName="L" data={BASE_RESPONSE} />);
     expect(screen.queryByText(/Bigger than your need/)).toBeNull();
@@ -419,11 +419,11 @@ describe("WaiversContent", () => {
       ],
     };
     const { unmount } = renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={flagged} />);
-    expect(screen.getByTestId("waiver-hero-facts")).toHaveTextContent("Role expanding");
+    expect(screen.getByTestId("waiver-usage-flag")).toHaveTextContent("Role expanding");
     expect(screen.getByText(/snap share is 70% over the last 4 games/)).toBeInTheDocument();
     unmount();
     renderOpen(<WaiversContent leagueName="Dynasty Overlords" data={BASE_RESPONSE} />);
-    expect(screen.queryByText(/Role expanding/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId("waiver-usage-flag")).not.toBeInTheDocument();
   });
 
   it("never shows dollar bids in a non-FAAB league and handles a missing bid", () => {
@@ -639,7 +639,7 @@ describe("WaiversContent acquisition states", () => {
   it("a free agent steal shows the steal label, the chip, no bid and an Add now link to Sleeper", () => {
     renderOpen(withAdd(priorityAdd({ acquisition: "free_agent_now", acquisition_reason: "Instant add.", steal_available: true })));
     expect(screen.getByText("Steal available now")).toBeTruthy();
-    expect(screen.getByTestId("waiver-hero-facts")).toHaveTextContent("Free agent · add now");
+    expect(screen.getAllByText("Free agent · add now").length).toBeGreaterThan(0);
     expect(screen.getByTestId("waiver-add-now")).toHaveAttribute("href", "https://sleeper.com/leagues/L123");
     expect(screen.getByText("No bid")).toBeTruthy();
   });

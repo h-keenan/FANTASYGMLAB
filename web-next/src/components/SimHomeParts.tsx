@@ -12,6 +12,7 @@ import { SimTeamLogo } from "@/components/SimTeamIdentity";
 import { SimPlayerChip, SimSheet, SimTeamLink, simToneColor } from "@/components/SimGameParts";
 import { Delta } from "@/components/ui/Delta";
 import { bandSimNoRedTone, percentBand } from "@/lib/verdictTone";
+import { simCrestSpec } from "@/lib/simCrest";
 import { simHeadshotId, type SimGamePlayer, type SimTransactionPlayer } from "@/lib/simGame";
 import {
   simFeedOpenLabel,
@@ -29,9 +30,9 @@ import { SimRaceBlock } from "@/components/SimArcParts";
 import type { SimArc } from "@/lib/simGame";
 import { simAchievementColor } from "@/lib/simAchievements";
 
-/** The open section every identity-home block sits on (a hairline above plain content, no card). */
-const CARD = "open-section flex flex-col gap-3";
-const EYEBROW = "text-label font-extrabold";
+/** The glass card every identity-home block sits on (existing `glass-surface` token; no new surface). */
+const CARD = "glass-surface flex flex-col gap-3 p-4";
+const EYEBROW = "text-label font-extrabold ";
 const EYEBROW_STYLE = { letterSpacing: "var(--letter-spacing-badge)" } as const;
 
 export function SimChipPill({ chip }: { chip: SimChip }) {
@@ -70,6 +71,7 @@ export function SimFaceTile({ player, size = 52, meta, caption, captionColor, on
 
 /** The team-identity hero: crest, name, season and week, record, streak (Delta), rank and the playoff chip. One card, not a stack. */
 export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: () => void }) {
+  const tint = simCrestSpec(model.name).primary;
   const body = (
     <>
       <SimTeamLogo name={model.name} size="sheet" label />
@@ -93,7 +95,7 @@ export function SimHomeHero({ model, onOpen }: { model: SimHeroModel; onOpen?: (
   return (
     <section
       className={`${CARD} enter-rise`}
-
+      style={{ background: `linear-gradient(135deg, color-mix(in srgb, ${tint} 26%, var(--color-surface)) 0%, var(--color-surface) 62%)`, boxShadow: `0 0 28px -10px color-mix(in srgb, ${tint} 55%, transparent)` }}
       aria-label={`${model.name} identity`}
       data-testid="sim-identity-hero"
     >
@@ -305,7 +307,7 @@ export function SimArcCard({ model, arc, onOpen }: { model: SimArcModel; arc?: S
 export function SimMilestoneCard({ model }: { model: SimMilestoneModel }) {
   const color = simAchievementColor(model.achievement);
   return (
-    <section className="open-section flex items-center gap-3" aria-label="Milestone" data-testid="sim-milestone">
+    <section className="glass-surface flex items-center gap-3 p-4" style={{ boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 40%, transparent)` }} aria-label="Milestone" data-testid="sim-milestone">
       <SimAchievementBadge a={model.achievement} size={44} />
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className={EYEBROW} style={{ ...EYEBROW_STYLE, color }}>{model.eyebrow}</span>

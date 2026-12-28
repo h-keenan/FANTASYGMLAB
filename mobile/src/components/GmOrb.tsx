@@ -249,7 +249,7 @@ const SHOW_ORB_DEBUG_OVERLAY = process.env.EXPO_PUBLIC_SHOW_ORB_DEBUG_OVERLAY ==
 function DestIcon({ name, tab, color, current }: { name: IconName; tab?: TabIconName; color: string; current: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  return <IconCircle name={name} tab={tab} color={current ? colors.accent : colors.textSecondary} iconSize={20} style={styles.destIconCircle} />;
+  return <IconCircle name={name} tab={tab} color={current ? colors.accent : color} iconSize={17} style={styles.destIconCircle} />;
 }
 
 /**
@@ -299,6 +299,7 @@ function NavRow({
     <PressableScale
       style={[
         styles.destRow,
+        { borderLeftColor: isCurrent ? colors.accent : destination.color },
         isCurrent && styles.destRowCurrent,
       ]}
       onPress={onPress}
@@ -1016,7 +1017,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderWidth: 1,
-    borderColor: 'rgba(77,163,255,0.55)',
+    borderColor: 'rgba(103,232,249,0.55)',
     backgroundColor: colors.backgroundElevated,
     color: colors.textPrimary,
     fontSize: FS.label,
@@ -1128,6 +1129,7 @@ function createStyles(colors: ThemeColors) {
     paddingHorizontal: spacing.xs,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.border,
+    borderLeftWidth: 3, // the colour comes from the row (its destination, or the accent when current)
   },
   // The active-navigation treatment (coridian_'s "exactly one visual
   // language for active navigation") is still one thing — a background

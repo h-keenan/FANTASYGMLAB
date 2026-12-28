@@ -514,9 +514,9 @@ export function LiveDraftContent({
           just honestly labeled while that testing pass is still pending. */}
       <div
         className="glass-input flex items-center gap-2 px-3 py-2 text-xs"
-        style={{ color: "var(--color-text-secondary)" }}
+        style={{ borderLeft: "var(--border-width-semantic) solid var(--color-warning)", color: "var(--color-text-secondary)" }}
       >
-        <span className="font-bold " style={{ color: "var(--color-warning)" }}>
+        <span className="font-bold " style={{ color: "var(--color-warning)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Coming soon
         </span>
         <span>This page is still being tested end-to-end against a real live draft. Treat recommendations as a preview.</span>

@@ -32,7 +32,7 @@ const TONE_COLOR: Record<CompactTone, string> = {
   warning: "var(--color-warning)",
   muted: "var(--color-text-muted)",
   accent: "var(--color-accent)",
-  action: "var(--color-accent)",
+  action: "var(--color-action)",
 };
 
 export function Hero({

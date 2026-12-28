@@ -22,8 +22,8 @@ export function PlayerStatTiles({ tiles, label = "Season at a glance", wrapTile,
     <section className="pp-tiles pp-order-2" aria-label={label} data-testid={testId}>
       {tiles.map((tile) => {
         const node = (
-        <div key={tile.key} className="open-section pp-tile" data-testid={`player-tile-${tile.key}`}>
-          <span className="pp-tile-label text-body-sm font-semibold" style={{ color: "var(--color-text-muted)" }}>
+        <div key={tile.key} className="glass-surface pp-tile" data-testid={`player-tile-${tile.key}`}>
+          <span className="pp-tile-label text-caption font-bold" style={{ color: "var(--color-text-muted)" }}>
             {tile.label}
           </span>
           <FitText className="pp-tile-value" style={{ color: tile.tier ? `var(${resolvePlayerTier(tile.tier).colorVar})` : TONE_COLOR[tile.tone] }} testId={`player-tile-${tile.key}-value`}>

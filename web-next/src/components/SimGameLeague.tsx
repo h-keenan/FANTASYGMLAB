@@ -113,7 +113,7 @@ export function SimScoreCard({ g, names, youId, onOpen }: { g: SimRecapScore; na
           {team(left)}
           <span className="flex flex-col items-center gap-1">
             <span className="flex items-baseline gap-2">{score(left)}<span aria-hidden="true" style={{ color: "var(--color-text-muted)" }}>–</span>{score(right)}</span>
-            <span className="inline-flex items-center gap-1 text-caption font-extrabold" style={{ color: status.tone === "success" ? "var(--color-success)" : "var(--color-text-muted)" }}>
+            <span className="inline-flex items-center gap-1 text-caption font-extrabold" style={{ color: status.tone === "success" ? "var(--color-success)" : "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
               <span aria-hidden="true" style={{ width: 6, height: 6, borderRadius: "50%", background: "currentColor" }} />
               {status.label}
             </span>
@@ -134,7 +134,7 @@ export function SimMatchupSheet({ g, names, youId, week, label, onClose }: { g: 
   ] as const;
   return (
     <SimSheet title={`${names[g.home] ?? "Team"} vs ${names[g.away] ?? "Team"}`} onClose={onClose}>
-      <p className="pr-10 text-xs font-bold " style={{ color: "var(--color-text-muted)" }}>{label} · {status.label}</p>
+      <p className="pr-10 text-xs font-bold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>{label} · {status.label}</p>
       <div className="flex flex-col gap-3 pt-3" data-testid="sim-matchup-sheet">
         {rows.map(([id, pts]) => (
           <div key={id} className="flex items-center justify-between gap-3">

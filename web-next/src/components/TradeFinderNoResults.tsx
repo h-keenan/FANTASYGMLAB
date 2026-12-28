@@ -64,7 +64,9 @@ export function TradeFinderNoResults({
                   style={{
                     width: 20,
                     height: 20,
-                    color: "var(--color-text-secondary)",
+                    borderRadius: "var(--radius-pill)",
+                    background: "color-mix(in srgb, var(--color-warning) 15%, transparent)",
+                    color: "var(--color-warning)",
                   }}
                   aria-hidden="true"
                 >
@@ -122,7 +124,7 @@ export function TradeFinderClosestSection({
   return (
     <section className="flex flex-col gap-3" aria-label="Closest options">
       <span
-        className="text-xs font-bold"
+        className="text-xs  font-bold"
         style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         Closest options (stretch)

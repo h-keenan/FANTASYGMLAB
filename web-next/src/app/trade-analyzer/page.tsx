@@ -107,7 +107,7 @@ export default function TradeAnalyzerPublicPage() {
       </section>
 
       {/* One accordion (native <details>: the answers stay in the HTML for crawlers and work without JS). */}
-      <details className="open-section group" data-testid="trade-faq">
+      <details className="glass-surface group p-4" data-testid="trade-faq">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3" style={{ minHeight: "var(--touch-target-min)" }}>
           <span className="flex min-w-0 flex-col">
             <h2 id="faq" className="m-0" style={{ font: "var(--type-section-title)" }}>

@@ -8,12 +8,11 @@ import { LegalPageView } from "./LegalPageView";
 const privacy = (legalContent as { pages: Record<string, { sections: { title: string; paragraphs: string[]; bullets: string[] }[] }> }).pages.privacy;
 
 describe("LegalPageView", () => {
-  it("renders one plain row per section (no icon tile) and opens the first", () => {
+  it("renders one glass card per section and opens the first", () => {
     render(<LegalPageView pageKey="privacy" />);
     const first = privacy.sections[0];
     expect(screen.getByText(first.paragraphs[0])).toBeInTheDocument();
-    expect(screen.queryAllByTestId("expand-tile")).toHaveLength(0);
-    expect(screen.getByTestId("legal-sections").children).toHaveLength(privacy.sections.length);
+    expect(screen.getAllByTestId("expand-tile")).toHaveLength(privacy.sections.length);
   });
 
   it("expands a closed section to its verbatim text and bolds bullet lead-ins", () => {

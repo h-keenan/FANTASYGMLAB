@@ -62,7 +62,7 @@ export function WeeklyPointsPanel({
   return (
     <div className="flex flex-col gap-1 min-w-0">
       <div
-        className="font-bold truncate"
+        className=" font-bold truncate"
         style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }}
       >
         {name}

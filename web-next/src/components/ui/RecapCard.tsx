@@ -83,7 +83,7 @@ export function RecapCard({ model, extras, testId = "recap-card" }: { model: Rec
           <span
             data-testid="recap-card-badge"
             className="inline-flex min-w-9 items-center justify-center px-2 text-sm font-extrabold"
-            style={{ height: 30, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 10%, transparent)", boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 55%, transparent)" }}
+            style={{ height: 30, borderRadius: "var(--radius-pill)", color: "var(--color-accent)", background: "color-mix(in srgb, var(--color-accent) 15%, transparent)", boxShadow: "inset 0 0 0 1.5px color-mix(in srgb, var(--color-accent) 55%, transparent)" }}
           >
             {model.badge}
           </span>

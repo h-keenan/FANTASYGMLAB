@@ -103,7 +103,7 @@ function SidePanel({
   };
 
   return (
-    <section className="open-section flex flex-col gap-3" aria-labelledby={`${uid}-title`}>
+    <section className="glass-surface flex flex-col gap-3 p-4" aria-labelledby={`${uid}-title`}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 id={`${uid}-title`} style={{ font: "var(--type-section-title)" }}>
           {title}
@@ -247,8 +247,8 @@ function GateCard({ onCta }: { onCta: (cta: TradeCta) => void }) {
         {GATE_FEATURES.map((feature) => (
           <li key={feature.cta} className="flex flex-wrap gap-x-2 gap-y-1 text-sm">
             <span
-              className="shrink-0 text-xs font-bold"
-              style={{ color: "var(--color-accent)" }}
+              className="mt-0.5 inline-flex h-5 shrink-0 items-center px-1.5 text-caption font-bold "
+              style={{ background: "var(--color-accent-soft, var(--color-surface-muted))", color: "color-mix(in srgb, var(--color-accent) 75%, var(--color-text-primary))", borderRadius: "var(--radius-pill)" }}
             >
               Free account
             </span>
@@ -523,7 +523,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
       </div>
 
       {error ? (
-        <div className="open-section flex flex-col gap-2" role="alert">
+        <div className="glass-surface flex flex-col gap-2 p-4" role="alert">
           <p className="text-sm">Player values did not load. Check your connection and try again.</p>
           <Button
             variant="secondary"
@@ -536,7 +536,7 @@ export function PublicTradeAnalyzer({ preset }: { preset?: TradePreset } = {}) {
           </Button>
         </div>
       ) : !board ? (
-        <div className="open-section" style={{ minHeight: "22rem" }}><SkeletonList label="player values" count={6} /></div>
+        <div className="glass-surface p-4" style={{ minHeight: "22rem" }}><SkeletonList label="player values" count={6} /></div>
       ) : (
         <>
           <div className="grid gap-4 md:grid-cols-2">

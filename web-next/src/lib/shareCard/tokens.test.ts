@@ -35,14 +35,14 @@ describe("share card tokens", () => {
   });
 
   it("resolves var(--token) strings from the shared presentation helpers", () => {
-    expect(resolveTokenColor("var(--color-success)")).toBe("#30d158");
-    expect(resolveTokenColor("var(--color-premium)")).toBe("#4da3ff");
+    expect(resolveTokenColor("var(--color-success)")).toBe("#25cc61");
+    expect(resolveTokenColor("var(--color-premium)")).toBe("#facc15");
     expect(resolveTokenColor("#123456")).toBe("#123456");
   });
 
   it("mirrors overallRatingTint's amber -> gold -> green ramp (never red)", () => {
-    expect(overallRatingTintHex(0)).toBe("#ff9f0a");
-    expect(overallRatingTintHex(50)).toBe("#ffd60a");
-    expect(overallRatingTintHex(100)).toBe("#30d158");
+    expect(overallRatingTintHex(0)).toBe("#f59e0b");
+    expect(overallRatingTintHex(50)).toBe("#facc15");
+    expect(overallRatingTintHex(100)).toBe("#25cc61");
   });
 });

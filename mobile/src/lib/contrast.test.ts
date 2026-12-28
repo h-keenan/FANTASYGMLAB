@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { contrastRatio } from './glass.ts';
 
 /**
- * The text-contrast gate for the "Apple dark" palette (founder decision 2026-12-27): every text color clears 4.5:1 on every surface it
+ * The text-contrast gate for the combined palette (founder decisions 2026-12-27 and 2026-12-28): every text color clears 4.5:1 on every surface it
  * is allowed on, in dark AND light. theme.ts imports react-native, so it is read as text. The web twin is
  * web-next/src/lib/contrast.test.ts over globals.css, and webTokenSync.test.ts pins the two palettes to each other.
  */
@@ -47,6 +47,6 @@ for (const name of ['darkColors', 'lightColors'] as const) {
     assert.ok(contrastRatio(rgb(c.onAccent), rgb(c.accentStrong)) >= 4.5);
   });
   test(`${name}: white label on the red Delete button clears 4.5:1`, () => {
-    assert.ok(contrastRatio(rgb(c.onAccent), rgb(c.dangerStrong)) >= 4.5);
+    assert.ok(contrastRatio(rgb(c.onDanger), rgb(c.dangerStrong)) >= 4.5);
   });
 }

@@ -375,7 +375,7 @@ function CompactSide({
   return (
     <div
       className="relative min-w-0 rounded-lg px-0.5 py-1"
-      style={undefined}
+      style={live ? { background: "color-mix(in srgb, var(--color-accent) 12%, transparent)", boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 28%, transparent)" } : emphasis === "win" ? { background: "color-mix(in srgb, var(--color-accent) 9%, transparent)" } : undefined}
       data-live={live ? "true" : undefined}
     >
       {pulseKey > 0 ? <span key={pulseKey} className="player-card-pulse" aria-hidden="true" /> : null}

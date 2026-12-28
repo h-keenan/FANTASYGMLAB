@@ -53,7 +53,7 @@ export default function Button({
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors, isDark), [colors, isDark]);
   const showDisabled = disabled && !loading;
-  const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onAccent : variant === 'secondary' ? colors.textPrimary : colors.accent;
+  const liveInk = variant === 'primary' ? colors.btnPrimaryInk : variant === 'danger' ? colors.onDanger : variant === 'secondary' ? colors.textPrimary : colors.accent;
   const inkColor = showDisabled ? colors.textTertiary : liveInk;
   const button = (
     <PressableScale

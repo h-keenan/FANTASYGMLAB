@@ -122,7 +122,7 @@ export function LeagueRoundupTab({ leagueId, initialWeek }: { leagueId: string; 
       {data.is_premium && data.roundup.lineup.length > 0 ? <LineupSection roundup={data.roundup} /> : null}
       {data.is_premium && data.season ? <SeasonSection season={data.season} /> : null}
       {!data.is_premium && data.upsell ? (
-        <AccentCard accent="var(--color-premium)" as="div" >
+        <AccentCard accent="var(--color-premium)" as="div" className="premium-glow-card">
           <p className="text-sm font-bold">{data.upsell.title}</p>
           <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
             {data.upsell.body}
@@ -190,7 +190,7 @@ function BenchCallout({ callout }: { callout: RoundupBenchCallout }) {
 
 function BenchCard({ title, subtitle, testId, children }: { title: string; subtitle: string; testId: string; children: ReactNode }) {
   return (
-    <section className="open-section flex flex-col gap-3" aria-label={title} data-testid={testId}>
+    <section className="glass-surface flex flex-col gap-3 p-4" aria-label={title} data-testid={testId}>
       <div className="flex flex-col gap-1">
         <h2 style={{ font: "var(--type-app-section-title)", color: "var(--color-text-primary)" }}>{title}</h2>
         <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
@@ -207,7 +207,7 @@ function DecentBenchCard({ items }: { items: RoundupDecentBenchItem[] }) {
   return (
     <BenchCard title={BENCH_CARD_COPY.decent.title} subtitle={BENCH_CARD_COPY.decent.subtitle} testId="bench-card-decent">
       {items.map((item) => (
-        <div key={item.player_id} className="open-section" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-decent-row">
+        <div key={item.player_id} className="glass-nested p-3" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-decent-row">
           <PlayerLine
             playerId={item.player_id}
             name={item.name}
@@ -228,7 +228,7 @@ function BeatStarterCard({ items }: { items: RoundupBeatStarterItem[] }) {
   return (
     <BenchCard title={BENCH_CARD_COPY.beat.title} subtitle={BENCH_CARD_COPY.beat.subtitle} testId="bench-card-beat">
       {items.map((item) => (
-        <div key={item.player_id} className="open-section flex flex-col gap-2" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-beat-row">
+        <div key={item.player_id} className="glass-nested flex flex-col gap-2 p-3" style={{ borderRadius: "var(--radius-md)" }} data-testid="bench-beat-row">
           <PlayerLine
             playerId={item.player_id}
             name={item.name}
@@ -326,7 +326,7 @@ function LineupSection({ roundup }: { roundup: WeeklyRoundup }) {
   return (
     <section className="flex flex-col gap-2" aria-label="Starters versus optimal lineup">
       <SectionHeading sentenceCase>Your lineup vs the best one</SectionHeading>
-      <div className="open-section flex flex-col gap-1">
+      <div className="glass-surface flex flex-col p-3 gap-1">
         <div className="grid grid-cols-[3.5rem_1fr_1fr] gap-2 text-xs" style={{ color: "var(--color-text-muted)" }}>
           <span>Slot</span>
           <span>You started</span>

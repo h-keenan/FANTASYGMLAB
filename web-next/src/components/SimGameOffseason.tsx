@@ -199,8 +199,14 @@ function OffseasonHero({ off, steps }: { off: SimOffseason; steps: OffseasonStep
             <li key={step.key} className="flex min-w-0 items-center" style={{ flex: i === steps.length - 1 ? "0 0 auto" : "1 1 0" }} aria-current={step.state === "current" ? "step" : undefined} aria-label={step.aria}>
               <span className="flex shrink-0 flex-col items-center gap-0.5" style={{ minWidth: 52 }}>
                 <span
-                  className="inline-flex items-center justify-center"
-                  style={{ width: 28, height: 28, color }}
+                  className="inline-flex items-center justify-center rounded-full"
+                  style={{
+                    width: 28,
+                    height: 28,
+                    color,
+                    background: `color-mix(in srgb, ${color} ${step.state === "current" ? 22 : 12}%, transparent)`,
+                    boxShadow: `inset 0 0 0 ${step.state === "current" ? 2 : 1}px color-mix(in srgb, ${color} ${step.state === "todo" ? 35 : 80}%, transparent)`,
+                  }}
                 >
                   {step.state === "done" ? <SimDraftGlyph name="draft" size={14} /> : <OffseasonGlyph name={step.icon} size={14} />}
                 </span>
@@ -408,6 +414,7 @@ function RookieStage({
         title="Rookie draft"
         testId="rookie-clock-module"
         tone="accent"
+        glow={d.your_turn}
         persist={false}
         parts={simRookieSummaryParts(d, toMake)}
         preview={<SimRosterStrip roster={rosterPlayers} slots={ctx.game.settings.slots} rosterLimit={ctx.game.settings.roster_limit} bench={ctx.game.settings.bench} onOpen={ctx.openPlayer} />}
@@ -552,6 +559,7 @@ function CutdownStage({ off, ctx, onTrade, onTeam }: { off: SimOffseason; ctx: S
         title="Roster"
         icon="roster"
         tone={blocks ? "danger" : over ? "warning" : "success"}
+        glow={Boolean(blocks)}
         defaultOpen={Boolean(blocks)}
         parts={offseasonRosterParts(r, players)}
         action={

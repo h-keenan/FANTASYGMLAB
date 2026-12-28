@@ -34,11 +34,11 @@ export function categoryLabel(category: string | null | undefined): string {
     .join(" ");
 }
 
-/** Same danger/caution/opportunity/information mapping as
+/** Same priority/caution/opportunity/information mapping as
  * modules/portfolio_page.py's `_CATEGORY_BADGE_VARIANT`, onto this app's
  * `--color-*` tokens (caution -> warning, the token name this app uses). */
 export function categoryColorVar(category: string | null | undefined): string {
-  if (category === "top_priority") return "var(--color-danger)";
+  if (category === "top_priority") return "var(--color-accent)"; // red is for destructive actions and injuries only
   if (category === "watch") return "var(--color-warning)";
   if (category === "waiver_opportunity") return "var(--color-opportunity)";
   if (category === "league_movement") return "var(--color-information)";

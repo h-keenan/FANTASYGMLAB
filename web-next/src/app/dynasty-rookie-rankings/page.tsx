@@ -64,7 +64,7 @@ export default async function DynastyRookieRankingsPage() {
         intro="Rookie rankings open after the NFL draft, once the class has teams and values."
         jsonLd={[]}
       >
-        <section className="open-section flex flex-col gap-2">
+        <section className="glass-surface p-4 flex flex-col gap-2">
           <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
             Nothing to rank yet. In the meantime, see the current dynasty rankings.
           </p>

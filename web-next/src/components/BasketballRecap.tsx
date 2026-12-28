@@ -128,7 +128,7 @@ export function BasketballRecap() {
           </Surface>
           <Surface padding="sm" className="flex flex-col gap-2">
             {recap.rows.map((row) => (
-              <div key={row.playerId} className="open-section flex flex-col gap-1" data-testid="basketball-recap-row">
+              <div key={row.playerId} className="glass-nested flex flex-col gap-1 p-3" data-testid="basketball-recap-row">
                 <PlayerLine name={row.name} position={row.pos} team={row.team} detail={row.game} value={row.pointsText} />
                 {row.best || row.repicked ? (
                   <div className="flex gap-2">

@@ -23,7 +23,6 @@ import { PushKeepPrompt } from "@/components/PushKeepPrompt";
 import { BRAND_NAME } from "@/lib/brand";
 import { OG_IMAGE } from "@/lib/seo/site";
 import { BootScripts } from "@/components/BootScripts";
-import { AppBackground } from "@/components/AppBackground";
 
 // Share previews (Discord, X, iMessage): a static 1200x630 branded card
 // (public/og-image.png) with the large-image Twitter card; see OG_IMAGE.
@@ -66,7 +65,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       </head>
       <body className="min-h-dvh flex flex-col">
         <SkipLink />
-        <AppBackground />
+        {/* coridian_, 2026-10-18: "Add that moving background from signup
+            to be throughout the app" — same animated texture the landing
+            page/onboarding carousel use, fixed behind every page via CSS
+            (see .app-background-field/.app-background-sweep in
+            globals.css) rather than wrapping every page's own markup. */}
+        <div className="app-background-aurora app-background-aurora--top" aria-hidden="true" />
+        <div className="app-background-aurora app-background-aurora--mid" aria-hidden="true" />
+        <div className="app-background-aurora app-background-aurora--low" aria-hidden="true" />
+        <div className="app-background-field" aria-hidden="true" />
+        <div className="app-background-sweep" aria-hidden="true" />
         <RouteAnalytics />
         <OfflineBanner />
         <ServerUnreachableGate />

@@ -61,7 +61,7 @@ export function PickGroupList({
           const open = toggled[key] ?? defaultOpen;
           const selectedCount = selectedIds ? group.picks.filter((pick) => selectedIds.has(pick.pick_id)).length : 0;
           return (
-            <section key={key} className="open-section">
+            <section key={key} className="glass-surface">
               <button
                 type="button"
                 aria-expanded={open}

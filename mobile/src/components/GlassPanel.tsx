@@ -4,6 +4,7 @@ import { BlurView } from 'expo-blur';
 
 import { useThemeMode } from '../context/ThemeModeContext';
 import { LOOK } from '../lib/look';
+import { useReduceTransparency } from '../lib/useReduceTransparency';
 import { radii, type ThemeColors } from '../theme';
 
 interface GlassPanelProps {
@@ -21,7 +22,8 @@ interface GlassPanelProps {
 export default function GlassPanel({ style, children }: GlassPanelProps) {
   const { colors, isDark } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  if (LOOK.surface === 'frosted' && Platform.OS === 'ios') {
+  const reduce = useReduceTransparency();
+  if (LOOK.surface === 'frosted' && Platform.OS === 'ios' && !reduce) {
     return (
       <BlurView intensity={40} tint={isDark ? 'dark' : 'light'} style={[styles.panel, style]}>
         {children}

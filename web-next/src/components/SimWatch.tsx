@@ -49,20 +49,20 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
   const tradeNote = SIM_WATCH_TRADE_OPTIONS.find((o) => o.value === trades)?.note;
   return (
     <div className="flex flex-col gap-3" data-testid="watch-sliders">
-      <div className="open-section flex flex-col gap-1">
+      <div className="glass-surface flex flex-col gap-1 p-4">
         <div className="flex items-start justify-between gap-2">
           <span className="text-base font-extrabold">Lineups</span>
           <SimToneBadge label="Always on" tone="success" />
         </div>
         <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>Best projected lineup every week.</p>
       </div>
-      <div className="open-section flex flex-col gap-2">
+      <div className="glass-surface flex flex-col gap-2 p-4">
         <span className="text-base font-extrabold">Waiver activity</span>
         <PillRow ariaLabel="Waivers" variant="fill" options={SIM_WATCH_WAIVER_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={waivers} onSelect={onWaivers} />
         {waiverNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{waiverNote}</p> : null}
         <span className="self-start"><SimToneBadge label="Need-based" tone="accent" /></span>
       </div>
-      <div className="open-section flex flex-col gap-2">
+      <div className="glass-surface flex flex-col gap-2 p-4">
         <span className="text-base font-extrabold">Trade activity</span>
         <PillRow ariaLabel="Trades" variant="fill" options={SIM_WATCH_TRADE_OPTIONS.map((o) => ({ label: o.label, value: o.value }))} active={trades} onSelect={onTrades} />
         {tradeNote ? <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>{tradeNote}</p> : null}
@@ -74,7 +74,7 @@ export function SimWatchSliders({ waivers, trades, onWaivers, onTrades }: { waiv
 function ResultDot({ result }: { result: SimWatchLine["result"] }) {
   const win = result === "W";
   return (
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center text-caption font-extrabold" style={{ color: win ? "var(--color-success)" : "var(--color-text-secondary)" }}>
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-caption font-extrabold" style={{ border: `1px solid ${win ? "var(--color-success)" : "var(--color-border-strong)"}`, color: win ? "var(--color-success)" : "var(--color-text-secondary)" }}>
       {result || "-"}
     </span>
   );
@@ -132,7 +132,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
     <section className="flex flex-col gap-3" aria-label="Draft and Watch" data-testid="watch-playback">
       <p className="text-xs font-extrabold " style={eyebrow}>{started ? "Watching the season" : "Draft & Watch"}</p>
       <h2 className="text-2xl font-extrabold">{started ? `Week ${Math.min(total, weeksPlayed + (running ? 1 : 0))} of ${total}` : "Your draft is in"}</h2>
-      <div className="open-section flex flex-col items-center gap-3">
+      <div className="glass-surface flex flex-col items-center gap-3 p-4">
         <span className="text-xs font-extrabold " style={eyebrow}>Record</span>
         <span className="text-5xl font-extrabold tabular-nums" data-testid="watch-record">{record}</span>
         <div className="h-2 w-full rounded-full" style={{ background: "var(--color-surface-muted)" }}><div className="h-2 rounded-full" style={{ width: `${(weeksPlayed / total) * 100}%`, background: "var(--color-accent)" }} /></div>
@@ -145,7 +145,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
         ) : null}
       </div>
       {started ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Results" aria-live="polite">
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Results" aria-live="polite">
           <span className="text-xs font-extrabold " style={eyebrow}>Results</span>
           <ol className="flex flex-col gap-2">
             {[...lines].reverse().map((l) => (
@@ -159,7 +159,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
         </section>
       ) : null}
       {moves.length ? (
-        <section className="open-section flex flex-col gap-2" aria-label="Moves we made">
+        <section className="glass-surface flex flex-col gap-2 p-4" aria-label="Moves we made">
           <span className="text-xs font-extrabold " style={eyebrow}>Moves we made</span>
           <ul className="flex flex-col gap-2">
             {[...moves].reverse().map((m, i) => (
@@ -183,7 +183,7 @@ export function SimWatchPlayback({ ctx }: { ctx: SimCtx }) {
 function GradeChip({ grade }: { grade: string }) {
   const good = /^[AB]/.test(grade);
   return (
-    <span className="inline-flex h-10 min-w-10 items-center justify-center px-3 text-lg font-extrabold" style={{ color: good ? "var(--color-success)" : "var(--color-text-secondary)" }}>
+    <span className="inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-lg font-extrabold" style={{ border: `2px solid ${good ? "var(--color-success)" : "var(--color-border-strong)"}`, color: good ? "var(--color-success)" : "var(--color-text-secondary)" }}>
       {grade}
     </span>
   );
@@ -272,8 +272,8 @@ export function SimWatchReportCard({ ctx, onStartGame, onHub }: { ctx: SimCtx; o
   const move = simWatchGradeMove(report.draft.then?.grade, report.draft.now.grade);
   return (
     <div className="flex flex-col gap-3" data-testid="watch-report">
-      <AccentCard accent="var(--color-accent)" as="section">
-        <p className="text-xs font-extrabold" style={eyebrow}>Draft report card</p>
+      <AccentCard accent="var(--color-accent)" as="section" glow>
+        <p className="text-xs  font-extrabold" style={eyebrow}>Draft report card</p>
         <h2 className="text-xl font-extrabold">{simWatchOutcomeText(report.standing.outcome)}</h2>
         <p className="text-sm tabular-nums" style={{ color: "var(--color-text-secondary)" }}>{report.standing.record} · #{report.standing.rank} of {report.standing.teams}</p>
         <div className="flex items-center gap-3" aria-label="Draft grade, then and now">

@@ -83,7 +83,7 @@ function CompareGridRow({
     >
       <div className="flex justify-center min-w-0">{left}</div>
       <div
-        className="text-center font-bold break-words"
+        className="text-center  font-bold break-words"
         style={{
           color: "var(--color-text-secondary)",
           fontSize: "var(--font-size-badge)",
@@ -313,7 +313,7 @@ function NarrativeBlock({
       {narrative.a ? (
         <div className="min-w-0">
           <div
-            className="font-bold mb-1"
+            className=" font-bold mb-1"
             style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {playerA.name || "Player A"}
@@ -326,7 +326,7 @@ function NarrativeBlock({
       {narrative.b ? (
         <div className="min-w-0">
           <div
-            className="font-bold mb-1"
+            className=" font-bold mb-1"
             style={{ color: "var(--color-text-muted)", fontSize: "var(--font-size-badge)", letterSpacing: "var(--letter-spacing-badge)" }}
           >
             {playerB.name || "Player B"}

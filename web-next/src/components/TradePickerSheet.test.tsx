@@ -28,7 +28,7 @@ describe("TradePickerSheet", () => {
     const { dialog } = open();
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(dialog).toHaveAccessibleName("You send");
-    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(dialog).toHaveFocus();
   });
 
   it("toggles rows (aria-pressed), shows removable chips, and Add N hands back the whole selection", () => {
@@ -70,7 +70,7 @@ describe("TradePickerSheet", () => {
   it("Escape closes the filter panel first, then the sheet", () => {
     const { dialog, onClose } = open();
     fireEvent.click(within(dialog).getByRole("button", { name: /^Filters/ }));
-    fireEvent.keyDown(within(dialog).getByRole("group", { name: "Filters" }), { key: "Escape" });
+    fireEvent.keyDown(dialog, { key: "Escape" });
     expect(within(dialog).queryByRole("group", { name: "Filters" })).not.toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
     fireEvent.keyDown(dialog, { key: "Escape" });

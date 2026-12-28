@@ -57,7 +57,7 @@ describe("bottom chrome: one sticky mechanism over a document-tall ancestor chai
   });
   it("the smart pill is margin inside the sticky stack: both layers share one grid cell, nothing fixed or absolute-to-viewport", () => {
     const css = read("components/ui/ui.css");
-    expect(rule(css, ".bottom-tab-bar")).toContain("padding: 5px var(--bar-side-inset)");
+    expect(rule(css, ".bottom-tab-bar")).toContain("margin: 0 var(--bar-side-inset)");
     expect(css).toMatch(/\n\.pill-layer \{ grid-area: 1 \/ 1;/);
     expect(css).not.toMatch(/\.(pill-layer|pill-tabs|pill-indicator|pill-primary)[^{]*\{[^}]*position:\s*fixed/);
     const bar = read("components/ui/BottomTabBar.tsx");

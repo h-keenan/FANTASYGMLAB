@@ -56,7 +56,7 @@ export function TradeRow({ item, detailsHref }: { item: GmPlanTradeItem; details
       >
         <Avatars people={tradeAvatarPeople(item)} />
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)" }}>
+          <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             {item.partner_team_name || "Trade idea"}
           </span>
           <span className="break-words text-sm font-semibold">
@@ -109,7 +109,7 @@ export function OutlookRow({ item }: { item: GmPlanOutlookItem }) {
       >
         {people.length > 0 ? <Avatars people={people} /> : null}
         <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="text-caption font-extrabold " style={{ color: OUTLOOK_TONE[item.tone] ?? OUTLOOK_TONE.accent }}>
+          <span className="text-caption font-extrabold " style={{ color: OUTLOOK_TONE[item.tone] ?? OUTLOOK_TONE.accent, letterSpacing: "var(--letter-spacing-badge)" }}>
             {item.label}
           </span>
           <span className="break-words text-sm font-semibold">{item.headline}</span>

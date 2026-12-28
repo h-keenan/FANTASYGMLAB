@@ -99,7 +99,7 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
   if (bars.length === 0) return null;
   const anyMedian = bars.some((b) => b.median !== null);
   return (
-    <section className="enter-hero flex flex-col gap-3" data-testid="room-strength" aria-label={ROOM_STRENGTH_COPY.title}>
+    <section className="glass-surface enter-hero flex flex-col gap-3 p-4" data-testid="room-strength" aria-label={ROOM_STRENGTH_COPY.title}>
       <div className="flex items-baseline justify-between gap-2">
         <h2 className="text-title font-bold" style={{ color: "var(--color-text-primary)" }}>{ROOM_STRENGTH_COPY.title}</h2>
         <span className="text-body-sm" style={{ color: "var(--color-text-secondary)" }}>{ROOM_STRENGTH_COPY.caption}</span>
@@ -116,7 +116,7 @@ export function RoomStrength({ bars }: { bars: RoomBar[] }) {
               <div className="flex items-center gap-3">
                 <span className={`w-8 shrink-0 text-body-sm font-bold ${cls ?? ""}`}>{bar.position}</span>
                 <span className="relative h-2 flex-1" style={{ borderRadius: "var(--radius-pill)", background: "var(--color-surface-muted)" }} role="img" aria-label={`${bar.position} room strength ${bar.value}`}>
-                  <span className="room-bar-fill block h-full" style={{ width: `${Math.round(bar.fill * 100)}%`, borderRadius: "var(--radius-pill)", background: color, animationDelay: `${i * 60}ms` }} />
+                  <span className="room-bar-fill block h-full" style={{ width: `${Math.round(bar.fill * 100)}%`, borderRadius: "var(--radius-pill)", background: `linear-gradient(90deg, color-mix(in srgb, ${color} 55%, transparent), ${color})`, animationDelay: `${i * 60}ms` }} />
                   {bar.median !== null ? <span className="absolute top-[-3px] h-[14px] w-[2px]" data-testid={`room-median-${bar.position}`} style={{ left: `${Math.round(Math.min(1, Math.max(0, bar.median / 100)) * 100)}%`, background: "var(--color-text-secondary)" }} /> : null}
                 </span>
                 <span className="w-9 shrink-0 text-right text-title font-bold tabular-nums" style={{ color: "var(--color-text-primary)" }}>{bar.value}</span>
@@ -182,7 +182,7 @@ export function PositionStrength({
               aria-label={`${tile.position} ${tile.status}. ${isOpen ? "Hide" : "Show"} room details`}
               data-testid={`strength-tile-${tile.position}`}
               className="flex min-w-0 flex-col items-center gap-1.5 rounded-xl px-1 py-2"
-              style={{ background: "transparent", border: isOpen ? `1px solid ${color}` : "1px solid var(--color-border)", cursor: "pointer", color: "inherit" }}
+              style={{ background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)", border: isOpen ? `1px solid ${color}` : "1px solid transparent", cursor: "pointer", color: "inherit" }}
             >
               <PositionBadge position={tile.position} />
               <span className="flex w-full gap-0.5 px-1" role="img" aria-label={`${tile.position} room strength ${tile.level} of 4`}>
@@ -214,7 +214,7 @@ export function PositionStrength({
             ) : null}
             <div className="flex flex-wrap gap-1.5">
               {active.faces.map((p) => (
-                <button key={p.player_id} type="button" className="flex items-center gap-1.5 py-0.5 pl-0.5 pr-2 text-xs font-semibold" style={{ background: "none", border: "none", color: "inherit", cursor: "pointer" }} onClick={() => openPlayer({ ...p, name: p.name, sourceLabel: "My Team" } as Parameters<typeof openPlayer>[0])}>
+                <button key={p.player_id} type="button" className="flex items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-2 text-xs font-semibold" style={{ background: "color-mix(in srgb, var(--color-text-primary) 6%, transparent)", border: "none", color: "inherit", cursor: "pointer" }} onClick={() => openPlayer({ ...p, name: p.name, sourceLabel: "My Team" } as Parameters<typeof openPlayer>[0])}>
                   <PlayerAvatarSlot player={ref(p)} tier="dense" nonInteractive="the chip opens the player" />
                   {p.name}
                 </button>

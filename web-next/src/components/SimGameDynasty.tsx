@@ -96,8 +96,8 @@ export function SimDynastyResult({ summary, onNewGame, onHub }: { summary: SimDy
   const champion = view.titles > 0;
   return (
     <div className="flex flex-col gap-3" data-testid="dynasty-result">
-      <AccentCard accent={champion ? "var(--color-success)" : "var(--color-accent)"} as="section">
-        <p className="text-xs font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
+      <AccentCard accent={champion ? "var(--color-success)" : "var(--color-accent)"} as="section" glow={champion}>
+        <p className="text-xs  font-extrabold" style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
           Dynasty in review
         </p>
         <p className="flex items-center gap-2 text-2xl font-extrabold enter-pop" style={{ color: champion ? "var(--color-success)" : undefined }}>

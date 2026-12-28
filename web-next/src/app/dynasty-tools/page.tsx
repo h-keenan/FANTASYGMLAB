@@ -57,9 +57,9 @@ export default function DynastyToolsHub() {
         itemListLd({ name: TITLE, path: HUB_PATH, items: TOOLS.map((t) => ({ name: t.name, path: t.href })) }),
       ]}
     >
-      <ul className="flex flex-col gap-4">
+      <ul className="flex flex-col gap-3">
         {TOOLS.map((tool) => (
-          <li key={tool.href} className="open-section flex flex-col gap-1">
+          <li key={tool.href} className="glass-surface flex flex-col gap-1 p-4">
             <Link href={tool.href} className="text-base font-bold underline" style={{ color: "var(--color-accent)" }}>
               {tool.name}
             </Link>

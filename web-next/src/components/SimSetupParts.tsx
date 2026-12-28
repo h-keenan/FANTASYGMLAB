@@ -23,7 +23,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
   const card = SIM_SETUP_CARDS[id];
   return (
     <MotionIn index={index} count={count}>
-      <section className="open-section flex flex-col gap-4 min-w-0" aria-labelledby={`sim-setup-${id}`} data-testid={`sim-setup-card-${id}`}>
+      <section className="glass-surface flex flex-col gap-4 p-4 min-w-0" aria-labelledby={`sim-setup-${id}`} data-testid={`sim-setup-card-${id}`}>
         <header className="flex items-center gap-3 min-w-0">
           <span
             aria-hidden="true"
@@ -33,7 +33,7 @@ export function SetupCard({ id, summary, index = 0, count = 1, children }: { id:
               height: 36,
               borderRadius: "var(--radius-control)",
               color: "var(--color-accent)",
-              background: "color-mix(in srgb, var(--color-accent) 10%, transparent)",
+              background: "color-mix(in srgb, var(--color-accent) 14%, transparent)",
               border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
             }}
           >
@@ -87,7 +87,7 @@ export function SetupToggleRow({ label, note, checked, onChange, first = false }
   );
 }
 
-/** Three tappable difficulty tiles with a short descriptor each; the chosen one gets the accent rim. */
+/** Three tappable difficulty tiles with a short descriptor each; the chosen one gets the cyan glass glow. */
 export function DifficultyTiles({ values, active, onSelect }: { values: SimDifficulty[]; active: SimDifficulty; onSelect: (value: SimDifficulty) => void }) {
   return (
     <div role="radiogroup" aria-label="Difficulty" className="flex flex-col gap-2">
@@ -106,8 +106,9 @@ export function DifficultyTiles({ values, active, onSelect }: { values: SimDiffi
               minHeight: "var(--touch-target-min)",
               padding: "var(--space-sm) var(--space-md)",
               borderRadius: "var(--radius-control)",
-              border: `${on ? 2 : 1}px solid ${on ? "var(--color-accent)" : "var(--color-border)"}`,
-              background: "transparent",
+              border: `1px solid ${on ? "var(--color-accent)" : "var(--glass-input-border)"}`,
+              background: on ? "color-mix(in srgb, var(--color-accent) 12%, var(--glass-input-bg))" : "var(--glass-input-bg)",
+              boxShadow: on ? "0 0 0 1px color-mix(in srgb, var(--color-accent) 35%, transparent), 0 0 18px color-mix(in srgb, var(--color-accent) 22%, transparent)" : "none",
               transition: "background var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)",
             }}
           >
@@ -117,7 +118,7 @@ export function DifficultyTiles({ values, active, onSelect }: { values: SimDiffi
               style={{
                 width: 20,
                 height: 20,
-                borderRadius: "var(--radius-pill)", // a radio dot is a full circle
+                borderRadius: "var(--radius-pill)",
                 border: `2px solid ${on ? "var(--color-accent)" : "var(--color-border-strong)"}`,
                 background: on ? "var(--color-accent)" : "transparent",
                 color: "var(--color-on-accent)",
@@ -144,18 +145,25 @@ export function SetupSummaryCard({ headline, chips, detail, testId }: { headline
   return (
     <MotionIn>
       <section
-        className="open-section flex flex-col gap-3 min-w-0"
+        className="glass-surface premium-glow-card flex flex-col gap-3 p-4 min-w-0"
         aria-label="Your league"
         data-testid="sim-setup-hero"
+        style={{ borderTop: "3px solid var(--color-accent)" }}
       >
-        <p className="text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>Your league</p>
+        <p className="text-xs  font-extrabold" style={{ color: "var(--color-premium)", letterSpacing: "var(--letter-spacing-badge)" }}>Your league</p>
         <p className="text-lg font-extrabold leading-snug" aria-live="polite">{headline}</p>
         <ul className="flex flex-wrap gap-2" aria-label="League at a glance">
           {chips.map((chip) => (
             <li
               key={chip}
               className="text-label font-bold"
-              style={{ color: "var(--color-accent)" }}
+              style={{
+                padding: "4px 12px",
+                borderRadius: "var(--radius-pill)",
+                color: "var(--color-accent)",
+                background: "color-mix(in srgb, var(--color-accent) 12%, transparent)",
+                border: "1px solid color-mix(in srgb, var(--color-accent) 30%, transparent)",
+              }}
             >
               {chip}
             </li>
@@ -183,8 +191,9 @@ export function SetupStepper({ active, onSelect }: { active: number; onSelect: (
               className="flex w-full min-w-0 items-center justify-center gap-2 text-label font-extrabold"
               style={{
                 minHeight: "var(--touch-target-min)",
-                borderRadius: "var(--radius-segment)",
-                background: on ? "var(--segment-selected)" : "var(--segment-track)",
+                borderRadius: "var(--radius-pill)",
+                border: `1px solid ${on ? "var(--color-accent)" : "var(--glass-input-border)"}`,
+                background: on ? "color-mix(in srgb, var(--color-accent) 14%, var(--glass-input-bg))" : "var(--glass-input-bg)",
                 color: on ? "var(--color-accent)" : "var(--color-text-secondary)",
               }}
             >
@@ -207,7 +216,7 @@ export function SetupStickyBar({ children, warning }: { children: ReactNode; war
       style={{
         paddingBottom: "max(var(--space-md), env(safe-area-inset-bottom))",
         background: "var(--glass-bg)",
-        backdropFilter: "var(--frost)",
+        backdropFilter: "blur(28px) saturate(180%)",
         borderTop: "1px solid var(--glass-divider)",
       }}
     >

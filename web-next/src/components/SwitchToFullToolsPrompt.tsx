@@ -52,7 +52,7 @@ export function SwitchToFullToolsPrompt() {
   };
 
   return (
-    <section className="open-section flex flex-col gap-2" aria-label={SWITCH_PROMPT.title} data-testid="switch-prompt">
+    <section className="glass-surface flex flex-col gap-2 p-4" aria-label={SWITCH_PROMPT.title} data-testid="switch-prompt" style={{ boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 40%, transparent)" }}>
       <h2 className="m-0 text-title-sm font-extrabold">{SWITCH_PROMPT.title}</h2>
       <p className="m-0 text-sm" style={{ color: "var(--color-text-secondary)" }}>
         {SWITCH_PROMPT.body}
