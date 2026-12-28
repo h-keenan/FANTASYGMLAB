@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Chip } from "@/components/ui/Chip";
 import { ListRow, Surface } from "@/components/ui/kit";
+import { ValueRing } from "@/components/ValueRing";
 import { Tag } from "@/components/ui/Tag";
 import { api } from "@/lib/api";
 import {
@@ -49,9 +50,12 @@ function Example({ lesson }: { lesson: Lesson }) {
           <div className="flex flex-col gap-3" role="group" aria-label={`${ex.scoreboard.week}. You ${ex.scoreboard.you.score}, ${ex.scoreboard.them.name} ${ex.scoreboard.them.score}. ${ex.scoreboard.chance} to win.`}>
             <div className="flex items-center gap-2 text-sm" style={muted}>{ex.scoreboard.week}<Tag label={EXAMPLE_LABEL} tone="neutral" /></div>
             <div className="flex items-end justify-between gap-3">
-              <div className="flex flex-col"><span className="text-sm" style={muted}>{ex.scoreboard.you.name}</span><span className="text-3xl font-extrabold tabular-nums" style={{ color: "var(--color-positive)" }}>{ex.scoreboard.you.score}</span></div>
-              <div className="flex flex-col items-center"><span className="text-lg font-bold tabular-nums">{ex.scoreboard.chance}</span><span className="text-caption" style={muted}>to win</span></div>
+              <div className="flex flex-col"><span className="text-sm" style={muted}>{ex.scoreboard.you.name}</span><span className="text-3xl font-extrabold tabular-nums" style={{ color: "var(--color-success)" }}>{ex.scoreboard.you.score}</span></div>
+              <ValueRing percent={parseInt(ex.scoreboard.chance, 10) || 0} tone="high" display={ex.scoreboard.chance} ariaLabel={`${ex.scoreboard.chance} chance to win`} size="md" />
               <div className="flex flex-col items-end"><span className="text-sm" style={muted}>{ex.scoreboard.them.name}</span><span className="text-3xl font-extrabold tabular-nums">{ex.scoreboard.them.score}</span></div>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: "var(--color-border)" }} aria-hidden="true">
+              <span className="block h-full rounded-full" style={{ width: `${Math.round((parseFloat(ex.scoreboard.you.score) / (parseFloat(ex.scoreboard.you.score) + parseFloat(ex.scoreboard.them.score) || 1)) * 100)}%`, background: "var(--color-success)" }} />
             </div>
           </div>
         </Surface>
@@ -68,8 +72,8 @@ function Example({ lesson }: { lesson: Lesson }) {
           <dl className="flex flex-col gap-2">
             {ex.facts.map((f) => (
               <div key={f.label} className="flex items-center justify-between gap-3 text-sm">
-                <dt style={f.strong ? { color: "var(--color-positive)", fontWeight: 700 } : muted}>{f.label}</dt>
-                <dd className="font-bold tabular-nums" style={f.strong ? { color: "var(--color-positive)" } : undefined}>{f.value}</dd>
+                <dt style={f.strong ? { color: "var(--color-success)", fontWeight: 700 } : muted}>{f.label}</dt>
+                <dd className="font-bold tabular-nums" style={f.strong ? { color: "var(--color-success)" } : undefined}>{f.value}</dd>
               </div>
             ))}
           </dl>
@@ -78,9 +82,9 @@ function Example({ lesson }: { lesson: Lesson }) {
       {ex.fairness ? (
         <Surface>
           <div className="flex flex-col gap-2" role="img" aria-label={`Fairness: ${ex.fairness.label}`}>
-            <div className="flex items-center justify-between text-sm"><span className="font-semibold">Fairness</span><span className="font-semibold" style={{ color: "var(--color-positive)" }}>{ex.fairness.label}</span></div>
-            <div className="relative h-2 rounded-full" style={{ background: "var(--color-border)" }}>
-              <span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded" style={{ left: `${ex.fairness.at * 100}%`, background: "var(--color-text-primary)" }} />
+            <div className="flex items-center justify-between text-sm"><span className="font-semibold">Fairness</span><span className="font-semibold" style={{ color: "var(--color-success)" }}>{ex.fairness.label}</span></div>
+            <div className="relative h-2 rounded-full" style={{ background: "linear-gradient(90deg, var(--color-danger), var(--color-warning), var(--color-success))", opacity: 0.9 }}>
+              <span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded" style={{ left: `${ex.fairness.at * 100}%`, background: "var(--color-text-primary)", boxShadow: "0 0 0 2px var(--color-bg)" }} />
             </div>
             <div className="flex justify-between text-caption" style={muted}><span>{ex.fairness.left}</span><span>{ex.fairness.middle}</span><span>{ex.fairness.right}</span></div>
           </div>
@@ -136,7 +140,7 @@ export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagu
               ))}
             </div>
             {answer ? (
-              <p role="status" className="text-sm" style={answer.correct ? { color: "var(--color-positive)" } : muted}>{answer.feedback}</p>
+              <p role="status" className="text-sm" style={answer.correct ? { color: "var(--color-success)" } : muted}>{answer.feedback}</p>
             ) : lesson.tryIt.hint ? (
               <p className="text-sm" style={muted}>{lesson.tryIt.hint}</p>
             ) : null}

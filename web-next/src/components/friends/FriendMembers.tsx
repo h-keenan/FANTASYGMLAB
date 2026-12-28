@@ -6,7 +6,7 @@ import { Button } from "@/components/Button";
 import { Chip } from "@/components/ui/Chip";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { ListRow, Surface } from "@/components/ui/kit";
-import { Tag } from "@/components/ui/Tag";
+import { Icon } from "@/components/ui/Icon";
 import { api } from "@/lib/api";
 import {
   BLOCK_COPY,
@@ -66,13 +66,13 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
           title={m.is_you ? `${m.team_name} (you)` : m.team_name}
           subtitle={memberSubtitle(m)}
           trailing={
-            m.is_you ? (m.is_commissioner ? <Tag label="Commissioner" tone="accent" /> : undefined) : (
+            m.is_you ? undefined : (
               <Menu label={`Options for ${m.team_name}`} trigger={<Dots />} items={itemsFor(m)} testId={`member-menu-${m.seat}`} />
             )
           }
         />
       ))}
-      {league.seats_open > 0 ? <ListRow title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
+      {league.seats_open > 0 ? <ListRow avatar={<span aria-hidden="true" className="inline-flex h-10 w-10 items-center justify-center rounded-full" style={{ border: "1px solid var(--color-border-strong)", ...muted }}><Icon name="plus" size="sm" /></span>} title={openSpotsLine(league.seats_open)} subtitle={computerTeamsLine()} /> : null}
     </Surface>
   );
 }
@@ -102,7 +102,7 @@ export function ReportPanel({ code, target, onClose }: { code: string; target: R
       <div className="flex flex-col gap-3" role="group" aria-label={`Report ${target.label}`}>
         <h2 className="text-base font-bold">{REPORT_COPY.label}: {target.label}</h2>
         {state === "sent" ? (
-          <p className="text-sm" role="status" style={{ color: "var(--color-positive)" }}>{REPORT_COPY.sent}</p>
+          <p className="text-sm" role="status" style={{ color: "var(--color-success)" }}>{REPORT_COPY.sent}</p>
         ) : (
           <>
             <p className="text-sm" style={muted}>{REPORT_COPY.prompt}</p>

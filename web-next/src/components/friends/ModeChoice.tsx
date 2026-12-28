@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { Button, ButtonLink } from "@/components/Button";
 import { Input } from "@/components/Input";
+import { Icon } from "@/components/ui/Icon";
+import { GlyphWell } from "./FriendGlyph";
 import {
   JOIN_FIND_LABEL,
   MODE_HAVE_LEAGUE,
@@ -29,25 +31,30 @@ export function ModeChoice({ onLeave, onPractice, onHaveLeague }: { onLeave: () 
 
   return (
     <>
-      <div className="ob-list" data-testid="onboarding-mode">
-        <div className="ob-row" style={{ flexDirection: "column", alignItems: "stretch" }}>
-          <span className="ob-row-text">
-            <span className="ob-row-title">{MODE_LEAGUE.title}</span>
-            <span className="ob-row-body">{MODE_LEAGUE.body}</span>
-          </span>
+      <div className="ob-choices" data-testid="onboarding-mode">
+        <div className="ob-choice" data-selected="true" style={{ flexDirection: "column", alignItems: "stretch" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "var(--space-md)" }}>
+            <GlyphWell name="people" tone="accent" />
+            <span className="ob-row-text">
+              <span className="ob-row-title">{MODE_LEAGUE.title}</span>
+              <span className="ob-row-body">{MODE_LEAGUE.body}</span>
+            </span>
+          </div>
           <ButtonLink href="/friends/new" variant="primary" fullWidth onClick={onLeave} data-testid="onboarding-mode-league">
             {MODE_LEAGUE.cta}
           </ButtonLink>
         </div>
-        <button type="button" className="ob-row" aria-expanded={joining} onClick={() => setJoining((v) => !v)} data-testid="onboarding-mode-join">
+        <button type="button" className="ob-choice" aria-expanded={joining} onClick={() => setJoining((v) => !v)} data-testid="onboarding-mode-join">
+          <GlyphWell name="ticket" />
           <span className="ob-row-text">
             <span className="ob-row-title">{MODE_JOIN.title}</span>
             <span className="ob-row-body">{MODE_JOIN.body}</span>
           </span>
+          <Icon name="chevron-right" />
         </button>
         {joining ? (
           <form
-            className="ob-row"
+            className="ob-choice"
             onSubmit={(event) => {
               event.preventDefault();
               if (!friendCodeReady(code)) return;
@@ -59,17 +66,19 @@ export function ModeChoice({ onLeave, onPractice, onHaveLeague }: { onLeave: () 
             <Button type="submit" variant="secondary" disabled={!friendCodeReady(code)}>{JOIN_FIND_LABEL}</Button>
           </form>
         ) : null}
-        <a href={PRACTICE_WEB_PATH} className="ob-row" onClick={onPractice} data-testid="onboarding-mode-practice">
+        <a href={PRACTICE_WEB_PATH} className="ob-choice" onClick={onPractice} data-testid="onboarding-mode-practice">
+          <GlyphWell name="practice" />
           <span className="ob-row-text">
             <span className="ob-row-title">{MODE_PRACTICE.title}</span>
             <span className="ob-row-body">{MODE_PRACTICE.body}</span>
           </span>
+          <Icon name="chevron-right" />
         </a>
       </div>
       <div style={{ marginTop: "var(--space-md)" }}>
         <PracticeNote />
       </div>
-      <button type="button" onClick={onHaveLeague} className="onboarding-link" data-testid="onboarding-mode-have-league">
+      <button type="button" onClick={onHaveLeague} className="onboarding-link" style={{ marginTop: "var(--space-xl, 1.5rem)" }} data-testid="onboarding-mode-have-league">
         {MODE_HAVE_LEAGUE.label}
       </button>
       <p className="onboarding-body" style={{ textAlign: "center" }}>{MODE_HAVE_LEAGUE.note}</p>

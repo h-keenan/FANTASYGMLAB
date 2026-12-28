@@ -24,6 +24,7 @@ import {
   type FriendLeague,
 } from "@/lib/friendLeagues";
 import { MemberRows, ReportPanel, type ReportTarget } from "./FriendMembers";
+import { FriendGlyph } from "./FriendGlyph";
 import { PracticeNote, failureText, muted } from "./FriendParts";
 
 const REFRESH_MS = 15_000;
@@ -88,9 +89,12 @@ export function FriendLeagueInvite({ code }: { code: string }) {
         <p className="text-sm" style={muted}>{INVITE_BODY}</p>
       </div>
       <Surface variant="primary">
-        <div className="flex flex-col gap-1">
-          <span className="text-base font-bold select-all" data-testid="invite-link">{friendJoinLinkDisplay(league.code)}</span>
-          <span className="text-sm" style={muted}>Or tell them the code <span className="font-bold select-all" data-testid="invite-code">{league.code}</span></span>
+        <div className="flex items-center gap-3">
+          <span style={{ color: "var(--color-accent)" }}><FriendGlyph name="link" size={24} /></span>
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="text-base font-bold select-all" data-testid="invite-link">{friendJoinLinkDisplay(league.code)}</span>
+            <span className="text-sm" style={muted}>Or tell them the code <span className="font-bold select-all" data-testid="invite-code">{league.code}</span></span>
+          </div>
         </div>
       </Surface>
       <div className="flex items-center justify-between gap-3">

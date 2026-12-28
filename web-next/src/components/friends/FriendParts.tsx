@@ -8,6 +8,8 @@ import { LeagueCrest } from "@/components/LeagueCrest";
 import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
 import { Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
+import type { FriendGlyphName } from "@/lib/friendGlyphs";
+import { FriendGlyph } from "./FriendGlyph";
 import {
   BIRTHDAY_BODY,
   BIRTHDAY_CTA,
@@ -51,11 +53,11 @@ export function PracticeNote() {
   );
 }
 
-export function NoteRow({ children }: { children: ReactNode }) {
+export function NoteRow({ children, glyph }: { children: ReactNode; glyph?: FriendGlyphName }) {
   return (
     <Surface>
       <div className="flex gap-3">
-        <InfoGlyph />
+        {glyph ? <span style={{ color: "var(--color-accent)", flex: "none" }}><FriendGlyph name={glyph} size={20} /></span> : <InfoGlyph />}
         <p className="text-sm" style={muted}>{children}</p>
       </div>
     </Surface>
@@ -115,13 +117,13 @@ export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; o
         <h2 className="text-base font-bold">{BIRTHDAY_TITLE}</h2>
         <p className="text-sm" style={muted}>{BIRTHDAY_BODY}</p>
         <div className="flex gap-2">
-          <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
             Birth month
-            <Input value={month} inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" onChange={(e) => setMonth(e.target.value.replace(/\D/g, ""))} />
+            <Input className="min-w-0 w-full" value={month} inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" onChange={(e) => setMonth(e.target.value.replace(/\D/g, ""))} />
           </label>
-          <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+          <label className="flex min-w-0 flex-1 flex-col gap-1 text-sm font-semibold">
             Birth year
-            <Input value={year} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="YYYY" onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} />
+            <Input className="min-w-0 w-full" value={year} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="YYYY" onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} />
           </label>
         </div>
         {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}

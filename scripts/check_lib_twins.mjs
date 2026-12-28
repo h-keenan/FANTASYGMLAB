@@ -86,6 +86,7 @@ export const IDENTICAL = [
   "simLobby.ts",
   "friendLeagues.ts",
   "beginnerLessons.ts",
+  "friendGlyphs.ts",
   "pushKeepPrompt.ts",
   "seasonMomentsView.ts",
   "playoffBracket.ts",

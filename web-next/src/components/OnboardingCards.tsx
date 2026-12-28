@@ -10,7 +10,9 @@ import { ModeChoice } from "@/components/friends/ModeChoice";
 import { useFriendOptions } from "@/components/friends/useFriendOptions";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
 import { exampleForTeam } from "@/lib/beginnerLessons";
-import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
+import { PhotoCard } from "@/components/ui/PhotoCard";
+import { GlyphWell } from "@/components/friends/FriendGlyph";
+import type { FriendGlyphName } from "@/lib/friendGlyphs";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -57,6 +59,7 @@ import {
 } from "@/lib/onboardingFlow";
 
 const SWIPE_THRESHOLD_PX = 50;
+const SPORT_GLYPH: Record<string, FriendGlyphName> = { football: "football", basketball: "basketball", baseball: "baseball", hockey: "hockey" };
 
 function TeamLogo({ code }: { code: string }) {
   const [failed, setFailed] = useState(false);
@@ -120,8 +123,9 @@ export function OnboardingCards({
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
   // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(key === "team" || key === "practice");
-  const modeCard = key === "practice" && friends.status === "ready";
+  const friends = useFriendOptions(key !== "welcome");
+  const friendsOn = friends.status === "ready";
+  const modeCard = key === "practice" && friendsOn;
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -199,7 +203,7 @@ export function OnboardingCards({
   const welcome = key === "welcome";
 
   return createPortal(
-    <div className="onboarding-shell" role="region" aria-label="Welcome tour">
+    <div className={`onboarding-shell${friendsOn && !welcome ? " onboarding-shell--friends" : ""}`} role="region" aria-label="Welcome tour">
       <div
         className={`onboarding-content${welcome ? " onboarding-content--hero" : ""}`}
         onTouchStart={(e) => {
@@ -244,7 +248,39 @@ export function OnboardingCards({
               </div>
             ) : null}
 
-            {key === "sports" ? (
+            {key === "sports" && friendsOn ? (
+              <ul className="ob-choices" role="group" aria-label="Sports" data-testid="onboarding-sports-cards">
+                {SPORT_CHOICES.map((sport) => (
+                  <li
+                    key={sport.key}
+                    role={sport.live ? "checkbox" : undefined}
+                    aria-checked={sport.live ? true : undefined}
+                    aria-disabled={sport.live ? undefined : true}
+                    aria-label={sport.live ? `${sport.title}, selected` : `${sport.title}, ${SPORT_SOON_LABEL}`}
+                    className="ob-choice"
+                    data-selected={sport.live ? "true" : "false"}
+                    style={sport.live ? undefined : { color: "var(--color-text-secondary)" }}
+                  >
+                    <GlyphWell name={SPORT_GLYPH[sport.key] ?? "football"} tone={sport.live ? "accent" : undefined} />
+                    <span className="ob-row-text">
+                      <span className="ob-row-title">{sport.title}</span>
+                      {sport.body ? <span className="ob-row-body">{sport.body}</span> : null}
+                    </span>
+                    {sport.live ? (
+                      <span className="ob-choice-tick" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M3.5 8.5l3 3 6-7" />
+                        </svg>
+                      </span>
+                    ) : (
+                      <span className="ob-choice-soon">{SPORT_SOON_LABEL}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+
+            {key === "sports" && !friendsOn ? (
               <ul className="ob-list" role="group" aria-label="Sports">
                 {SPORT_CHOICES.map((sport) => (
                   <li
@@ -322,20 +358,19 @@ export function OnboardingCards({
                     </button>
                   ))}
                 </div>
-                {findTeam(team) ? (
+                {friendsOn && findTeam(team) && exampleForTeam(team) ? (
+                  <div data-testid="onboarding-team-example">
+                    <PhotoCard
+                      tall
+                      player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, team: exampleForTeam(team)!.team, position: exampleForTeam(team)!.pos }}
+                      title={findTeam(team)!.name}
+                      sub={`Examples start with ${exampleForTeam(team)!.name}`}
+                      detail={`${exampleForTeam(team)!.pos} for the ${findTeam(team)!.name}`}
+                    />
+                  </div>
+                ) : findTeam(team) ? (
                   <div className="ob-list" data-testid="onboarding-team-confirm">
                     <PhotoRow last leading={<TeamLogo code={findTeam(team)!.code} />} title={findTeam(team)!.name} sub="Your starting team" />
-                  </div>
-                ) : null}
-                {friends.status === "ready" && exampleForTeam(team) ? (
-                  <div className="ob-list" data-testid="onboarding-team-example">
-                    <div className="ob-row">
-                      <PlayerAvatarSlot player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }} nonInteractive="Example beside your team pick" />
-                      <span className="ob-row-text">
-                        <span className="ob-row-title">Examples start with {exampleForTeam(team)!.name}</span>
-                        <span className="ob-row-body">{exampleForTeam(team)!.pos} for the {findTeam(team)!.name}</span>
-                      </span>
-                    </div>
                   </div>
                 ) : null}
               </>

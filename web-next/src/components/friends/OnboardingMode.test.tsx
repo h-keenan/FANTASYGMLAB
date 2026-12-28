@@ -61,4 +61,23 @@ describe("onboarding how to play step", () => {
     fireEvent.click(screen.getByTestId("onboarding-mode-have-league"));
     expect(await screen.findByTestId("onboarding-guide-link")).toBeInTheDocument();
   });
+
+  it("draws the sport step as glass cards with the stadium look only when friends leagues are on", async () => {
+    getFriendOptions.mockResolvedValue({ ok: true, reason: "", can_create: true, why_not: "", age: null, team_counts: [8], default_teams: 8, rules: ["simple"], sports: ["football"], season: 2027, name_max: 30, team_name_max: 30, min_age: 13 });
+    render(<OnboardingCards onDone={vi.fn()} />);
+    next();
+    expect(await screen.findByTestId("onboarding-sports-cards")).toBeInTheDocument();
+    expect(document.querySelector(".onboarding-shell--friends")).not.toBeNull();
+    expect(screen.getAllByText("Coming soon")).toHaveLength(3);
+  });
+
+  it("keeps the flat sport list and look while unavailable", async () => {
+    getFriendOptions.mockResolvedValue({ ok: false, reason: "friend_leagues_unavailable" });
+    render(<OnboardingCards onDone={vi.fn()} />);
+    next();
+    await waitFor(() => expect(getFriendOptions).toHaveBeenCalled());
+    expect(screen.queryByTestId("onboarding-sports-cards")).toBeNull();
+    expect(document.querySelector(".onboarding-shell--friends")).toBeNull();
+    expect(screen.getByRole("group", { name: "Sports" })).toBeInTheDocument();
+  });
 });

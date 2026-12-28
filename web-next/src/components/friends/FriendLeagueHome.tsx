@@ -10,10 +10,12 @@ import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
 import { Icon } from "@/components/ui/Icon";
+import { PhotoCard } from "@/components/ui/PhotoCard";
+import { readFavoriteTeam } from "@/lib/favoriteTeam";
 import { Collapse } from "@/components/ui/Presence";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
-import { LESSONS, lessonsDoneLine } from "@/lib/beginnerLessons";
+import { LESSONS, exampleForTeam, lessonsDoneLine } from "@/lib/beginnerLessons";
 import {
   CLOSE_COPY,
   COUNTDOWN_BODY,
@@ -72,6 +74,7 @@ export function FriendLeagueHome({ code }: { code: string }) {
   const [expanded, setExpanded] = useState(false);
   const [report, setReport] = useState<ReportTarget | null>(null);
   const countdown = useMemo(() => draftCountdown(new Date()), []);
+  const [practicePlayer] = useState(() => exampleForTeam(readFavoriteTeam()) ?? exampleForTeam("DET"));
 
   useEffect(() => {
     let cancelled = false;
@@ -177,14 +180,9 @@ export function FriendLeagueHome({ code }: { code: string }) {
       {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
 
       <h2 className="text-base font-bold">{HOME_PRACTICE.section}</h2>
-      <Surface>
-        <div className="flex flex-col gap-2">
-          <h3 className="text-base font-bold">{HOME_PRACTICE.title}</h3>
-          <span className="text-sm font-semibold" style={{ color: "var(--color-accent)" }}>{HOME_PRACTICE.kicker}</span>
-          <p className="text-sm" style={muted}>{HOME_PRACTICE.body}</p>
-          <Button loading={busy} onClick={practice} className="self-start">{league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}</Button>
-        </div>
-      </Surface>
+      <PhotoCard tall player={practicePlayer} title={HOME_PRACTICE.title} sub={HOME_PRACTICE.kicker} detail={HOME_PRACTICE.body} testId="friends-practice-card">
+        <Button loading={busy} onClick={practice} className="self-start" style={{ marginTop: "var(--space-sm)" }}>{league.practice.game_id ? HOME_PRACTICE.again : HOME_PRACTICE.cta}</Button>
+      </PhotoCard>
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
 
       <div className="flex items-center justify-between gap-3">
@@ -211,7 +209,7 @@ export function FriendLeagueHome({ code }: { code: string }) {
 
 function LessonCheck({ done }: { done: boolean }) {
   return (
-    <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ border: `1.5px solid ${done ? "var(--color-positive)" : "var(--color-border)"}`, background: done ? "var(--color-positive)" : "transparent", color: "var(--btn-primary-ink)" }}>
+    <span aria-hidden="true" className="inline-flex h-7 w-7 items-center justify-center rounded-full" style={{ border: `2px solid ${done ? "var(--color-accent)" : "var(--color-text-muted)"}`, background: done ? "var(--color-accent)" : "transparent", color: "var(--color-on-accent)" }}>
       {done ? (
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
       ) : null}

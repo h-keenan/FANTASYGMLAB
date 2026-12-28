@@ -104,6 +104,9 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2" aria-hidden="true">
             <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
+            {Array.from({ length: Math.min(3, Math.max(0, (preview.seats_filled ?? 1) - 1)) }, (_, i) => (
+              <span key={i} className="inline-flex h-9 w-9 rounded-full" style={{ background: "color-mix(in srgb, var(--color-text-primary) 14%, transparent)", border: "1px solid var(--color-border)" }} />
+            ))}
             <span className="inline-flex h-9 w-9 items-center justify-center rounded-full" style={{ border: "1px solid var(--color-border)", ...muted }}><Icon name="plus" size="sm" /></span>
           </div>
           <p className="text-sm" style={muted}>{previewLine(preview)}</p>
@@ -130,7 +133,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
         </Surface>
       )}
       <PracticeNote />
-      <NoteRow>{NO_MONEY_NOTE}</NoteRow>
+      <NoteRow glyph="shield">{NO_MONEY_NOTE}</NoteRow>
       {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
       <Button fullWidth loading={busy} disabled={needAge} onClick={join}>{`Join ${leagueName}`}</Button>
       {session ? null : (
