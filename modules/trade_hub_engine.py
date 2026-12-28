@@ -34,6 +34,7 @@ from modules import keepers as keepers_module
 from modules import league_prewarm
 from modules import league_rankings
 from modules import league_value_settings
+from modules import manual_leagues
 from modules import model_status
 from modules import partner_context as partner_context_module
 from modules import usage_roles_targets as usage_roles_targets_module
@@ -1047,7 +1048,11 @@ def roster_posture(
     degraded_reason = ""
     try:
         frame = rankings_frame
-        if frame is None:
+        if manual_leagues.is_league_key(league_id):
+            # A typed-in team has no league to rank against: "1st of 1" would classify it as a contender from nothing.
+            # Declared Team Situation, then the client's value, are all that is left.
+            frame = pd.DataFrame()
+        elif frame is None:
             frame = league_rankings.build_league_rankings_frame_cached(
                 league_id=league_id, lens=lens, players_db_path=players_db_path
             )
