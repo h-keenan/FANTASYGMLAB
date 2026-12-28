@@ -1,46 +1,40 @@
 import { newsRouteParams } from '../lib/newsLinks';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { readSavedLeagues, savedLeagueColumns } from '../lib/archivedLeagues';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { DeviceEventEmitter } from 'react-native';
 import PressableScale from './PressableScale';
 import {
-  Dimensions,
+  DeviceEventEmitter,
   Pressable,
   StyleSheet,
   TextInput,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import AppText from './AppText';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { GestureDetector } from 'react-native-gesture-handler';
 import { Ionicons } from '@expo/vector-icons';
 import Icon from './Icon';
 import type { TabIconName } from '../lib/tabIcons';
 import { haptic } from '../lib/haptic';
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { LinearGradient } from 'expo-linear-gradient';
 import { StackActions } from '@react-navigation/routers';
 import { useIsRestoring, useQuery } from '@tanstack/react-query';
 
 import AnimatedCard from './AnimatedCard';
 import IconCircle from './IconCircle';
 import ToneBadge from './ToneBadge';
-import GmOrbDisc from './GmOrbDisc';
 import PlayerIdentityRow from './PlayerIdentityRow';
 import { SheetModal, SheetScrollProvider, SheetScrollView, useSheetDismissGesture } from './SwipeDismissSheet';
 import { usePlayerQuickView } from '../context/PlayerQuickViewContext';
 import { currentLeagueContext, navigationRef, switchLeagueKeepingScreen } from '../navigation/navigationRef';
 import { alertReadSync, currentAlertReadUserId } from '../lib/alertReads';
 import { api, type RankedPlayer } from '../lib/api';
-import { setLastLeague } from '../lib/lastLeague';
+import { getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { accentColor } from '../lib/destinationAccent';
 import { ACCENT_BY_DESTINATION } from '../lib/destinationAccents.generated';
@@ -48,21 +42,14 @@ import { queryKeys } from '../lib/queryKeys';
 import { TERMS } from '../lib/terms';
 import { NAV_SHEET_NO_LEAGUE_NOTE, NAV_SHEET_TITLE, navSheetGroups, navSheetNoMatch, navSheetSearchCopy } from '../lib/navSheet';
 import { HOME_SUBTITLE, navPage, navPagesIn, type NavCatalogPage } from '../lib/navCatalog';
-import { ORB_COACHMARK_SEEN_KEY, ORB_COACHMARK_TEXT } from '../lib/orbCoachmark';
 import { ROUTE_BY_PAGE, searchOrbDestinations, type OrbSearchHit } from '../lib/orbTabs';
 import { getSeenTradeIdeaCount } from '../lib/tradeHubSeen';
 import { showProMarkers } from '../lib/plan';
 import { PRO, getEntitlementTier, isAtLeast } from '../lib/revenuecat';
 import { openStoreSubscriptionSettings } from '../lib/storeSubscriptions';
-import { ORB_SCRIM_BASE_HEIGHT, ORB_SIZE } from '../lib/orbLayout';
 
-/** Width of the one-time orb coachmark bubble (wraps its text to ~3 lines). */
-const COACH_WIDTH = ORB_SIZE + 160;
-import { useOrbHorizontalFraction } from '../lib/orbPosition';
 import { PLAYER_SEARCH_MAX_RESULTS, PLAYER_SEARCH_MIN_CHARS, useLeaguePlayerSearchState } from '../lib/leaguePlayerSearch';
-import { OPEN_ORB_MENU_EVENT, OPEN_ORB_SEARCH_EVENT } from '../lib/orbEvents';
-import { useSimGameOwnsOrb } from '../lib/simGameChrome';
-import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
+import { OPEN_ORB_MENU_EVENT, OPEN_ORB_SEARCH_EVENT, type OrbMenuRow } from '../lib/orbEvents';
 import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -149,10 +136,10 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
-    // The Desk's own tabs, so the menu lists every top-level destination too.
-    { label: 'Desk', route: 'Desk', icon: 'home-outline', color: colors.accent, subtitle: 'Your games, leagues and moves at a glance' },
+    // Moves across every league and Play (games), with the first-league guide for newcomers.
     { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
     { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim, practice season and games' },
+    { label: 'First league guide', route: 'FirstLeagueGuide', icon: 'book-outline', color: colors.accent, subtitle: 'A short guide to your first league' },
     // The league switcher; Account (below) owns settings.
     { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),
@@ -219,28 +206,11 @@ interface SavedLeagueRow {
 
 const CLOSE_MS = 260;
 
-// Kept behind this flag rather than deleted outright — the clearance fix in
-// lib/orbLayout.ts hasn't been confirmed in the field yet, and if it turns
-// out incomplete, this is the fastest way to see why. Remove once a fresh
-// device screenshot confirms the fix. Not gated on __DEV__: this needs to be
-// visible in a release/TestFlight build, which is exactly where __DEV__ is
-// false. Set EXPO_PUBLIC_SHOW_ORB_DEBUG_OVERLAY=1 at build time to enable.
-const SHOW_ORB_DEBUG_OVERLAY = process.env.EXPO_PUBLIC_SHOW_ORB_DEBUG_OVERLAY === '1';
-
 /**
- * The floating "GM" brand-mark button + destination sheet — the mobile
- * counterpart to the web app's gm_orb_floating_trigger/render_mobile_destination_sheet
- * (modules/brand_identity.py, app.py). Rendered once, globally, so every
- * screen gets the same always-available navigation affordance instead of
- * each screen inventing its own per-page tool row. Defaults to bottom-center
- * since it's the app's primary global navigation, reachable by either thumb,
- * and doesn't collide with left-aligned avatars or right-aligned values in
- * list rows — but that's a default, not a mandate: touch-and-hold lets
- * someone drag it to whichever side suits their own grip, persisted per
- * device (see orbPosition.ts). Horizontal movement only; vertical position
- * always stays anchored to the safe-area bottom via useOrbClearance, so a
- * dragged orb can never collide with content the way an orb that moved
- * vertically could (see PR #514's history).
+ * THE app menu: one destination sheet, opened by the header's one menu button (LeagueHeaderMenu on league pages,
+ * MenuHeaderButton elsewhere) or the Today search icon. Rendered once, globally. There is no floating button any more.
+ * The opening page may hand it its own rows ("This league": Value view, Team direction, Alerts), shown first.
+ * Pages with no league of their own use the last league opened, so every league page is in the menu everywhere.
  */
 /** Icon-in-colored-circle treatment (pulled from the FGL design reference
  * sheet) instead of a bare icon — in a 14-row destination list, a soft
@@ -449,12 +419,6 @@ export default function GmOrb() {
   const { openPlayer: openQuickView } = usePlayerQuickView();
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  // The Fantasy Sim game draws its own orb (SimGameOrb); this one keeps only its sheet (search) mounted.
-  const simOwnsOrb = useSimGameOwnsOrb();
-  // On a phone the orb lives inside the footer pill (AppFooter.tsx): no floating orb or scrim, the pill opens this sheet.
-  // The floating orb (and its drag) remains where the footer does not draw: tablets.
-  const footerOwnsOrb = useAppFooterOwnsOrb();
-  const gameOwnsOrb = simOwnsOrb || footerOwnsOrb;
   const [visible, setVisible] = useState(false);
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -476,7 +440,9 @@ export default function GmOrb() {
   // inset than 100 would get its orb quietly pulled toward the edge.
   const rawInsets = useSafeAreaInsets();
   const insets = { ...rawInsets, bottom: Math.max(rawInsets.bottom, 0) };
-  const league = open ? currentLeagueContext() : null;
+  const [fallbackLeague, setFallbackLeague] = useState<{ leagueId: string; leagueName: string } | null>(null);
+  const [pageRows, setPageRows] = useState<OrbMenuRow[]>([]);
+  const league = open ? currentLeagueContext() ?? fallbackLeague : null;
   const currentRouteName = open && navigationRef.isReady() ? navigationRef.getCurrentRoute()?.name : undefined;
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isRestoring = useIsRestoring();
@@ -536,53 +502,6 @@ export default function GmOrb() {
 
   const sheetY = useSharedValue(400);
   const backdropOpacity = useSharedValue(0);
-  const orbScale = useSharedValue(1);
-  const orbOpacity = useSharedValue(1);
-
-  // Tap-and-hold to reposition — horizontal only (see orbPosition.ts for
-  // why). `activateAfterLongPress` means a quick tap still falls through to
-  // the TouchableOpacity's onPress below instead of starting a drag.
-  const { width: screenWidth } = useWindowDimensions();
-  const [horizontalFraction, setHorizontalFraction] = useOrbHorizontalFraction();
-  const dragX = useSharedValue(0);
-  const dragStartX = useSharedValue(0);
-
-  // How far the orb's center can move from screen-center before it would
-  // sit under a notch/rounded corner or off the horizontal safe area.
-  // Recomputed every render (not cached) so rotation and iPad split-view/
-  // Stage Manager resizing re-clamp automatically instead of trusting a
-  // stale bound — deliberately not memoized for the same reason the
-  // persisted value below is a fraction, not a pixel offset.
-  const leftBound = Math.min(-1, insets.left + ORB_SIZE / 2 + spacing.sm - screenWidth / 2);
-  const rightBound = Math.max(1, screenWidth - insets.right - ORB_SIZE / 2 - spacing.sm - screenWidth / 2);
-
-  // Keep the one-time coachmark inside the screen wherever the orb is docked: centred on the orb
-  // when there is room, otherwise slid inward so its text never clips past either edge.
-  const orbCenterX = screenWidth / 2 + (horizontalFraction >= 0 ? horizontalFraction * rightBound : horizontalFraction * -leftBound);
-  const coachMinLeft = insets.left + spacing.sm - (orbCenterX - ORB_SIZE / 2);
-  const coachMaxLeft = screenWidth - insets.right - spacing.sm - COACH_WIDTH - (orbCenterX - ORB_SIZE / 2);
-  const coachLeft = Math.max(coachMinLeft, Math.min(coachMaxLeft, (ORB_SIZE - COACH_WIDTH) / 2));
-
-  useEffect(() => {
-    dragX.value = horizontalFraction >= 0 ? horizontalFraction * rightBound : horizontalFraction * -leftBound;
-  }, [horizontalFraction, leftBound, rightBound]);
-
-  const dragGesture = Gesture.Pan()
-    .activateAfterLongPress(350)
-    .onStart(() => {
-      dragStartX.value = dragX.value;
-      runOnJS(haptic)('lift');
-    })
-    .onUpdate((event) => {
-      const next = dragStartX.value + event.translationX;
-      dragX.value = Math.min(rightBound, Math.max(leftBound, next));
-    })
-    .onEnd(() => {
-      const finalX = dragX.value;
-      const fraction = finalX >= 0 ? finalX / rightBound : finalX / -leftBound;
-      runOnJS(setHorizontalFraction)(fraction);
-      runOnJS(haptic)('drop');
-    });
 
   // RevenueCat caches customer info, so this is cheap per open; any failure
   // just keeps the plain Premium row.
@@ -679,9 +598,13 @@ export default function GmOrb() {
   useEffect(() => {
     const subscription = DeviceEventEmitter.addListener(OPEN_ORB_SEARCH_EVENT, () => {
       focusSearchOnOpen.current = true;
+      setPageRows([]);
       openSheetRef.current();
     });
-    const menuSubscription = DeviceEventEmitter.addListener(OPEN_ORB_MENU_EVENT, () => openSheetRef.current());
+    const menuSubscription = DeviceEventEmitter.addListener(OPEN_ORB_MENU_EVENT, (rows?: OrbMenuRow[]) => {
+      setPageRows(Array.isArray(rows) ? rows : []);
+      openSheetRef.current();
+    });
     return () => {
       subscription.remove();
       menuSubscription.remove();
@@ -695,41 +618,15 @@ export default function GmOrb() {
     }
   }, [visible]);
 
-  // First-run coachmark (audit F1): seen-once, same fd-help-seen: convention as BeginnerHelp and the web PillOrb.
-  const [coachOpen, setCoachOpen] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    AsyncStorage.getItem(ORB_COACHMARK_SEEN_KEY)
-      .then((raw) => {
-        if (!cancelled && raw !== '1') setCoachOpen(true);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const dismissCoach = () => {
-    setCoachOpen(false);
-    AsyncStorage.setItem(ORB_COACHMARK_SEEN_KEY, '1').catch(() => {});
-  };
-  useEffect(() => {
-    // The coachmark points at the floating orb: it neither shows nor counts down while the orb is inside the footer.
-    if (!coachOpen || gameOwnsOrb) return;
-    const timer = setTimeout(dismissCoach, 12000);
-    return () => clearTimeout(timer);
-  }, [coachOpen, gameOwnsOrb]);
-
   const openSheet = () => {
-    if (coachOpen) dismissCoach();
     if (closeTimer.current) clearTimeout(closeTimer.current);
     haptic('tap');
+    void getLastLeague().then(setFallbackLeague);
     setSearchQuery('');
     setVisible(true);
     setOpen(true);
     sheetY.value = withSpring(0, motion.sheetSpring);
     backdropOpacity.value = withTiming(0.6, { duration: 220 });
-    orbScale.value = withTiming(0.9, { duration: 180 });
-    orbOpacity.value = withTiming(0, { duration: 180 });
   };
 
   openSheetRef.current = openSheet;
@@ -738,8 +635,6 @@ export default function GmOrb() {
     setOpen(false);
     sheetY.value = withTiming(400, { duration: CLOSE_MS });
     backdropOpacity.value = withTiming(0, { duration: 200 });
-    orbScale.value = withTiming(1, { duration: 200 });
-    orbOpacity.value = withTiming(1, { duration: 200 });
     closeTimer.current = setTimeout(() => setVisible(false), CLOSE_MS);
   };
 
@@ -778,6 +673,12 @@ export default function GmOrb() {
   const goToHit = (hit: OrbSearchHit<Destination>) =>
     go({ ...hit.destination, route: hit.route, needsLeague: hit.needsLeague }, hit.params);
 
+  // A page's own row opens a picker (a sheet of its own): iOS will not present it while this one is still closing, so it waits a beat.
+  const runPageRow = (row: OrbMenuRow) => {
+    closeSheet();
+    setTimeout(row.onPress, CLOSE_MS + 60);
+  };
+
   const openPlayer = (player: RankedPlayer) => {
     closeSheet();
     if (!league) return;
@@ -791,10 +692,6 @@ export default function GmOrb() {
     switchLeagueKeepingScreen(target, league?.leagueId);
   };
 
-  const orbAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: orbScale.value }, { translateX: dragX.value }],
-    opacity: orbOpacity.value,
-  }));
   const backdropAnimatedStyle = useAnimatedStyle(() => ({ opacity: backdropOpacity.value }));
   const sheetAnimatedStyle = useAnimatedStyle(() => ({ transform: [{ translateY: sheetY.value }] }));
   // Swipe down to close (the shared pop-up gesture, SwipeDismissSheet.tsx).
@@ -812,45 +709,6 @@ export default function GmOrb() {
 
   return (
     <>
-      {gameOwnsOrb ? null : (
-      <LinearGradient
-        pointerEvents="none"
-        colors={[`${colors.background}00`, `${colors.background}EB`]}
-        style={[styles.scrim, { height: ORB_SCRIM_BASE_HEIGHT + insets.bottom }]}
-      />
-      )}
-      {gameOwnsOrb ? null : (
-      <View style={[styles.orbWrap, { bottom: insets.bottom }]}>
-        <GestureDetector gesture={dragGesture}>
-          <Animated.View style={orbAnimatedStyle}>
-            <GmOrbDisc
-              size={ORB_SIZE}
-              onPress={openSheet}
-              accessibilityLabel="Open GM menu"
-              accessibilityHint="Double tap to open the menu."
-              // ORB_SIZE (48) already meets both platforms' stated minimum touch target with zero margin;
-              // hitSlop gives real headroom above the bare minimum rather than sitting exactly on the line.
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            />
-            {coachOpen ? (
-              <View pointerEvents="none" style={[styles.coach, { left: coachLeft }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-                <AppText style={styles.coachText}>{ORB_COACHMARK_TEXT}</AppText>
-              </View>
-            ) : null}
-          </Animated.View>
-        </GestureDetector>
-      </View>
-      )}
-
-      {SHOW_ORB_DEBUG_OVERLAY && (
-        <View pointerEvents="none" style={[styles.debugOverlay, { top: rawInsets.top + 4 }]}>
-          <AppText style={styles.debugOverlayText}>
-            win:{Math.round(Dimensions.get('window').height)} rawBottom:{Math.round(rawInsets.bottom)}{' '}
-            orbBottomOffset:{Math.round(insets.bottom + spacing.xs)}
-          </AppText>
-        </View>
-      )}
-
       <SheetModal visible={visible} transparent animationType="none" onRequestClose={closeSheet}>
         <Pressable style={StyleSheet.absoluteFill} onPress={closeSheet}>
           <Animated.View style={[styles.backdrop, backdropAnimatedStyle]} />
@@ -940,6 +798,18 @@ export default function GmOrb() {
             ) : (
               <>
                 {!league ? <AppText style={styles.sectionNote}>{NAV_SHEET_NO_LEAGUE_NOTE}</AppText> : null}
+                {pageRows.length > 0 ? (
+                  <NavSection label="This league">
+                    {pageRows.map((row) => (
+                      <NavRow
+                        key={row.key}
+                        destination={{ label: row.title, route: row.key, icon: row.iconName as IconName, color: colors.textSecondary, subtitle: row.value ?? '' }}
+                        isCurrent={false}
+                        onPress={() => runPageRow(row)}
+                      />
+                    ))}
+                  </NavSection>
+                ) : null}
                 {navGroups(colors, league ? league.leagueName || '' : null, storeSubscriber, founder).map((group) => (
                   <React.Fragment key={group.id}>
                     {/* Switch League trails GM Tools, ahead of General (concept sheet order). */}
@@ -974,57 +844,6 @@ export default function GmOrb() {
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-  scrim: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    zIndex: 5,
-  },
-  orbWrap: {
-    position: 'absolute',
-    left: '50%',
-    marginLeft: -ORB_SIZE / 2,
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    zIndex: 6,
-    ...shadows.orb,
-  },
-  debugOverlay: {
-    position: 'absolute',
-    left: 8,
-    right: 8,
-    zIndex: 100,
-    backgroundColor: 'rgba(0,0,0,0.75)',
-    borderRadius: 6,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  debugOverlayText: {
-    color: colors.diagnosticText,
-    fontSize: FS.caption,
-    fontFamily: 'Courier',
-    textAlign: 'center',
-  },
-  // One-time coachmark above the orb. Frosted like the rest of the orb's glass; centred on the orb, never taps.
-  coach: {
-    position: 'absolute',
-    bottom: ORB_SIZE + spacing.sm,
-    width: COACH_WIDTH,
-    alignItems: 'center',
-  },
-  coachText: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderWidth: 1,
-    borderColor: 'rgba(103,232,249,0.55)',
-    backgroundColor: colors.backgroundElevated,
-    color: colors.textPrimary,
-    fontSize: FS.label,
-    fontWeight: '700',
-    textAlign: 'center',
-    overflow: 'hidden',
-  },
   backdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: '#000',

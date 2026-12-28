@@ -26,10 +26,8 @@ import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
-import DeskScreen from '../screens/DeskScreen';
-import { withZoom } from '../components/desk/ZoomPage';
-import { isZoomedRoute, zoomArmed } from '../lib/zoom';
-import type { DeskGame } from '../lib/deskTypes';
+import { DeskRedirectScreen } from './openToday';
+import MenuHeaderButton from '../components/MenuHeaderButton';
 import { createLegacyRedirectScreen } from '../components/LegacyRouteRedirect';
 import { PlayerQuickViewProvider } from '../context/PlayerQuickViewContext';
 import type { OfferPrefill } from '../lib/tradeOffer';
@@ -40,6 +38,7 @@ import { isEspnLeagueId } from '../lib/leaguePlatform';
 import { trackScreen } from '../lib/analytics';
 import { isLegacyRedirectRoute } from '../lib/homeRedirects';
 import { createLazyLoader, preloadInSequence, type LazyLoader } from '../lib/lazyModule';
+import { getLastLeague } from '../lib/lastLeague';
 import { decideLaunchRoute, type LaunchRoute } from '../lib/launchRoute';
 import { lapsedTrialExpiration } from '../lib/revenuecat';
 import { getShownTrialLapseExpiration } from '../lib/trialLapsedSeen';
@@ -68,8 +67,6 @@ function lazyScreen(load: () => { default: React.ComponentType<any> }): React.Co
 /* eslint-disable @typescript-eslint/no-require-imports */
 const MovesScreen = lazyScreen(() => require('../screens/MovesScreen'));
 const PlayScreen = lazyScreen(() => require('../screens/PlayScreen'));
-const DeskGameScreen = lazyScreen(() => require('../screens/DeskGameScreen'));
-const DeskPlayersScreen = lazyScreen(() => require('../screens/DeskPlayersScreen'));
 const OnboardingScreen = lazyScreen(() => require('../screens/OnboardingScreen'));
 const TeamRosterScreen = lazyScreen(() => require('../screens/TeamRosterScreen'));
 const PaywallScreen = lazyScreen(() => require('../screens/PaywallScreen'));
@@ -116,12 +113,11 @@ export type RootStackParamList = {
    * league switcher's "Add a league" row). */
   /** `focus: 'standing'` scrolls to the cross-league standing section (the retired Portfolio page). */
   Home: { openAddLeague?: boolean; focus?: 'standing' } | undefined;
-  /** The Desk (app home), its Moves tab, the Play tab, and the Desk's two own pages. */
+  /** The retired Desk: a deep link or old saved state that names it is sent to the league dashboard (navigation/openToday.tsx). */
   Desk: undefined;
+  /** Moves across every league (Today's "See all") and Play (from the menu). */
   Moves: undefined;
   Play: undefined;
-  DeskGame: { game: DeskGame };
-  DeskPlayers: undefined;
   Onboarding: { replay?: boolean } | undefined;
   LeagueDetail: { leagueId: string; leagueName: string };
   TeamRoster: { ownerName: string; playerIds: string[]; leagueId: string; leagueName: string; rosterId: string };
@@ -267,20 +263,13 @@ const GmTargetsRedirect = createLegacyRedirectScreen('GmTargets');
 const TeamStanceRedirect = createLegacyRedirectScreen('TeamStance');
 const PlayoffOddsRedirect = createLegacyRedirectScreen('PlayoffOdds');
 const EspnWaiversScreen = withEspnGate(WaiversScreen);
-const EspnDashboardScreen = withZoom(withEspnGate(DashboardScreen));
+const EspnDashboardScreen = withEspnGate(DashboardScreen);
 const EspnGamesScreen = withEspnGate(GamesScreen);
 const EspnCommissionerScreen = withEspnGate(CommissionerScreen);
 const EspnDraftCenterScreen = withEspnGate(DraftCenterScreen);
 const EspnFantasySimScreen = withEspnGate(FantasySimScreen);
 const EspnPickDetailScreen = withEspnGate(PickDetailScreen);
-const EspnMatchupScreen = withZoom(withEspnGate(MatchupScreen));
-// Opened from a window on The Desk, these zoom out of it (components/desk/ZoomPage.tsx); opened any other way they are unchanged.
-const ZoomPlayerDetailScreen = withZoom(PlayerDetailScreen);
-const ZoomMovesScreen = withZoom(MovesScreen);
-const ZoomDeskGameScreen = withZoom(DeskGameScreen);
-const ZoomDeskPlayersScreen = withZoom(DeskPlayersScreen);
-/** The zoom is the animation for a page opened from the Desk: the stack's own fade is off for it. */
-const zoomOptions = ({ route }: { route: { key: string } }) => ({ animation: zoomArmed() || isZoomedRoute(route.key) ? ('none' as const) : ('fade' as const) });
+const EspnMatchupScreen = withEspnGate(MatchupScreen);
 const EspnGmPlanScreen = withEspnGate(GmPlanScreen);
 const AlertsRedirect = createLegacyRedirectScreen('Alerts');
 const LiveDraftRedirect = createLegacyRedirectScreen('LiveDraft');
@@ -415,18 +404,22 @@ export default function RootNavigator() {
     if (onboardingComplete === null) return;
     let cancelled = false;
     (async () => {
+      let last: unknown = null;
       let trialLapseUnseen = false;
       if (onboardingComplete === true) {
         try {
-          // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
-          // which runs the trial-lapse redirect itself, rather than risk skipping it.
-          const lapse = await Promise.race([
-            lapsedTrialExpiration(),
-            new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
-          ]);
-          trialLapseUnseen = lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
+          last = await getLastLeague();
+          if (last) {
+            // Purchase state is normally local, but if it is slow to answer we cannot rule a lapse out: go via Home,
+            // which runs the trial-lapse redirect itself, rather than risk skipping it.
+            const lapse = await Promise.race([
+              lapsedTrialExpiration(),
+              new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 1500)),
+            ]);
+            trialLapseUnseen = lapse === 'timeout' || (Boolean(lapse) && (await getShownTrialLapseExpiration()) !== lapse);
+          }
         } catch {
-          trialLapseUnseen = false;
+          last = null;
         }
       }
       if (cancelled) return;
@@ -434,6 +427,7 @@ export default function RootNavigator() {
         decideLaunchRoute({
           signedIn: true,
           onboardingComplete,
+          lastLeague: last,
           trialLapseUnseen,
           pendingPushTap: pushTapQueue.isHoldingScreen(),
           showcaseMode: isShowcaseModeEnabled(),
@@ -486,7 +480,7 @@ export default function RootNavigator() {
           // skipping the tutorial lands on Home without any manual
           // navigation.reset call from OnboardingScreen itself.
           key={showOnboardingFirst ? 'onboarding-first' : 'app'}
-          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Home' ? 'Home' : 'Desk'}
+          initialRouteName={showOnboardingFirst ? 'Onboarding' : launchRoute?.name === 'Dashboard' ? 'Dashboard' : 'Home'}
           screenOptions={{
             // Default iOS behavior shows the previous screen's title next to
             // the back chevron — on a league-scoped stack that repeats the
@@ -523,19 +517,9 @@ export default function RootNavigator() {
             component={OnboardingScreen}
             options={{ headerShown: false, gestureEnabled: false }}
           />
-          <AppStack.Screen name="Desk" component={DeskScreen} options={{ headerShown: false }} />
-          <AppStack.Screen name="Moves" component={ZoomMovesScreen} options={(p) => ({ title: 'Moves', ...zoomOptions(p) })} />
-          <AppStack.Screen name="Play" component={PlayScreen} options={{ title: 'Play' }} />
-          <AppStack.Screen
-            name="DeskGame"
-            component={ZoomDeskGameScreen}
-            options={(p) => ({ title: '', headerBackButtonDisplayMode: 'default', headerBackTitle: 'Desk', ...zoomOptions(p) })}
-          />
-          <AppStack.Screen
-            name="DeskPlayers"
-            component={ZoomDeskPlayersScreen}
-            options={(p) => ({ title: '', headerBackButtonDisplayMode: 'default', headerBackTitle: 'Desk', ...zoomOptions(p) })}
-          />
+          <AppStack.Screen name="Desk" component={DeskRedirectScreen} />
+          <AppStack.Screen name="Moves" component={MovesScreen} options={{ title: 'Moves', headerRight: () => <MenuHeaderButton /> }} />
+          <AppStack.Screen name="Play" component={PlayScreen} options={{ title: 'Play', headerRight: () => <MenuHeaderButton /> }} />
           <AppStack.Screen
             name="Home"
             component={HomeScreen}
@@ -544,16 +528,7 @@ export default function RootNavigator() {
               headerTitle: () => (
                 <BrandMark width={48} />
               ),
-              headerRight: () => (
-                <View style={{ flexDirection: 'row', gap: 16 }}>
-                  <PressableScale onPress={() => navigation.navigate('News')} hitSlop={8} accessibilityRole="button" accessibilityLabel="News">
-                    <Ionicons name="globe-outline" size={22} color={colors.textSecondary} />
-                  </PressableScale>
-                  <PressableScale onPress={() => navigation.navigate('More')} hitSlop={8} accessibilityRole="button" accessibilityLabel="Account">
-                    <Ionicons name="ellipsis-horizontal-outline" size={22} color={colors.textSecondary} />
-                  </PressableScale>
-                </View>
-              ),
+              headerRight: () => <MenuHeaderButton />,
             })}
           />
           <AppStack.Screen name="LeagueDetail" component={LeagueDetailRedirect} />
@@ -572,14 +547,14 @@ export default function RootNavigator() {
             options={{ title: 'How We Evaluate' }}
           />
           <AppStack.Screen name="Players" component={PlayersScreen} />
-          <AppStack.Screen name="PlayerDetail" component={ZoomPlayerDetailScreen} options={zoomOptions} />
+          <AppStack.Screen name="PlayerDetail" component={PlayerDetailScreen} />
           <AppStack.Screen name="PlayerCompare" component={PlayerCompareScreen} />
           <AppStack.Screen name="Waivers" component={EspnWaiversScreen} />
           <AppStack.Screen name="Recap" component={RecapRedirect} />
           <AppStack.Screen
             name="Dashboard"
             component={EspnDashboardScreen}
-            options={zoomOptions}
+            initialParams={launchRoute?.name === 'Dashboard' ? launchRoute.params : undefined}
           />
           <AppStack.Screen name="Trades" component={TradesScreen} />
           <AppStack.Screen name="TradeOffer" component={TradeOfferScreen} />
@@ -591,7 +566,7 @@ export default function RootNavigator() {
           <AppStack.Screen name="FantasySim" component={EspnFantasySimScreen} />
           <AppStack.Screen name="PickDetail" component={EspnPickDetailScreen} />
           <AppStack.Screen name="MyTeam" component={MyTeamScreen} />
-          <AppStack.Screen name="Matchup" component={EspnMatchupScreen} options={zoomOptions} />
+          <AppStack.Screen name="Matchup" component={EspnMatchupScreen} />
           <AppStack.Screen name="Alerts" component={AlertsRedirect} />
           <AppStack.Screen name="GmTargets" component={GmTargetsRedirect} />
           <AppStack.Screen name="CollegeProspects" component={CollegeProspectsScreen} />

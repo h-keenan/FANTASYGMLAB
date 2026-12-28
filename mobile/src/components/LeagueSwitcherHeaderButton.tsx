@@ -13,7 +13,6 @@ import { maskShowcaseFields } from '../lib/showcaseMode';
 import { supabase } from '../lib/supabase';
 import { filterLeagues, SWITCHER_SEARCH_FROM } from '../lib/appHeader';
 import LeagueCrest from './LeagueCrest';
-import DeskHeaderButton from './DeskHeaderButton';
 import GlassCard from './GlassCard';
 import IconCircle from './IconCircle';
 import ListRow from './ListRow';
@@ -166,11 +165,10 @@ export function LeagueSwitcher({
   );
 }
 
-/** Every league page's header: the way back to The Desk, then the league switcher (hidden with no saved leagues). */
+/** The league switcher (hidden with no saved leagues). */
 export default function LeagueSwitcherHeaderButton(props: { leagueId: string; leagueName: string }) {
   return (
     <>
-      <DeskHeaderButton />
       <LeagueSwitcher {...props} />
     </>
   );

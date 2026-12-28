@@ -6,7 +6,6 @@ import SegmentedTabBar from './SegmentedTabBar';
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
 import { useShowProTags } from '../lib/useShowProTags';
-import { useBottomPillContext } from '../lib/useBottomPillContext';
 import type { PillContext } from '../lib/bottomNav';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 
@@ -52,21 +51,8 @@ export default function PageFamilyTabs({
     },
     [active, onLocalSelect, def, leagueId, leagueName, navigation],
   );
-  const pillContext = useMemo<PillContext | null>(() => {
-    if (options.length < 2) return null;
-    return {
-      id: `family:${family}`,
-      label: def.label,
-      tabs: options.map((o) => {
-        const t = def.tabs.find((x) => x.key === o.key);
-        return { key: o.key, label: o.label, short: t?.short, pro: o.pro, glyph: o.glyph };
-      }),
-      activeKey: activePageTab(def, active),
-      onSelect: select,
-    };
-  }, [options, family, def, active, select]);
-  const pillOwnsTabs = useBottomPillContext(pillContext);
-  if (options.length < 2 || pillOwnsTabs) return null;
+  // The bottom bar is always the same five items, so a page's own tabs stay up here (they no longer move into the bar).
+  if (options.length < 2) return null;
   return (
     <View style={padded ? styles.wrap : styles.inline} accessibilityLabel={def.label}>
       <SegmentedTabBar<string>

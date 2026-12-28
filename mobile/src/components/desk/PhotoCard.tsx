@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 
 import CardFrost from '../CardFrost';
 import AppText from '../AppText';
-import ZoomWindow from './ZoomWindow';
+import PressableScale from '../PressableScale';
 import { usePanel } from './DeskParts';
 import { avatarChain, isRealHeadshotId } from '../../lib/avatarFallback';
 import { tint } from '../../lib/deskView';
@@ -20,8 +20,9 @@ export interface PhotoCardPlayer {
 }
 
 /**
- * The approved Desk card (founders' picture, 2026-12-28): words on the left, the player's cut-out photo standing on his team's colour
- * on the right. Used by Moves, Play, Your players and the Desk itself. The colour starts right of the words, so text keeps its contrast.
+ * The approved photo card (founders' picture, 2026-12-28): words on the left, the player's cut-out photo standing on his team's colour
+ * on the right. Used by Today's Moves, the Moves page and Play. `gauges` is an optional row of the shared gauges (OvrGauge, tier gems...)
+ * between the words and the one-line reason; the caller hides any gauge whose number the server did not send. The colour starts right of the words, so text keeps its contrast.
  * No photo: the team logo; no player at all: the card is words on the panel (never a made-up face).
  */
 export default function PhotoCard({
@@ -31,6 +32,7 @@ export default function PhotoCard({
   player,
   leading,
   trailing,
+  gauges,
   tall,
   done,
   onOpen,
@@ -47,6 +49,8 @@ export default function PhotoCard({
   leading?: React.ReactNode;
   /** A big number (points). */
   trailing?: string | null;
+  /** Optional gauge row (shared OvrGauge / TierGems / Delta), drawn under the sub line. */
+  gauges?: React.ReactNode;
   tall?: boolean;
   done?: boolean;
   onOpen: () => void;
@@ -82,16 +86,17 @@ export default function PhotoCard({
         />
       ) : null}
       {leading}
-      <ZoomWindow onOpen={onOpen} accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? artWidth : spacing.lg }]} testID={testID}>
+      <PressableScale onPress={onOpen} accessibilityRole="button" accessibilityLabel={accessibilityLabel} accessibilityHint={accessibilityHint} style={[styles.body, !leading && { paddingLeft: spacing.lg }, { paddingRight: art ? artWidth : spacing.lg }]} testID={testID}>
         <View style={styles.words}>
           <AppText style={[tall ? styles.titleTall : styles.title, { color: done ? colors.textSecondary : colors.textPrimary }, done && { textDecorationLine: 'line-through' }]} maxFontSizeMultiplier={1.3}>
             {title}
           </AppText>
           {sub ? <AppText style={[styles.sub, { color: colors.accent }]} maxFontSizeMultiplier={1.3}>{sub}</AppText> : null}
+          {gauges ? <View style={styles.gauges}>{gauges}</View> : null}
           {detail ? <AppText style={[styles.detail, { color: colors.textSecondary }]} maxFontSizeMultiplier={1.3}>{detail}</AppText> : null}
         </View>
         {trailing ? <AppText style={[styles.trailing, { color: isDark ? colors.successBright : colors.success }]} maxFontSizeMultiplier={1.2}>{trailing}</AppText> : null}
-      </ZoomWindow>
+      </PressableScale>
     </View>
   );
 }
@@ -102,6 +107,7 @@ const styles = StyleSheet.create({
   cutout: { position: 'absolute', right: 0, bottom: 0 },
   logo: { position: 'absolute', right: spacing.lg, top: '50%' },
   body: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  gauges: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.md, paddingVertical: spacing.xs },
   words: { flex: 1, minWidth: 0, gap: 2 },
   title: { fontSize: FS.bodyLg, lineHeight: 22, fontWeight: fontWeights.bold },
   titleTall: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold },

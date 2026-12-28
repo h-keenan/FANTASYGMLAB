@@ -51,7 +51,7 @@ import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
 import { noteRealLeagueConnected } from '../lib/bridgeOfferDevice';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
-import { clearLastLeague, getLastLeague } from '../lib/lastLeague';
+import { clearLastLeague, getLastLeague, setLastLeague } from '../lib/lastLeague';
 import { prefetchLastLeagueDashboard } from '../lib/dashboardLoad';
 import { queryClient } from '../lib/queryClient';
 import { queryKeys } from '../lib/queryKeys';
@@ -657,15 +657,19 @@ export default function HomeScreen({ navigation, route }: Props) {
         return;
       }
 
-      // Two or more leagues: stay here, the "Your standing" section below the league list is the cross-league view.
-      if (leagues.length > 1) return;
+      // Opened on purpose from the menu ("Your leagues", there is a screen under it): stay here, it is the all-leagues view.
+      if (navigation.canGoBack()) return;
+      // Opened first (launch with no stored league, or after first-run): the last league, else the default league, else the first.
+      // Replaces Home so Back from Today leaves the app instead of landing on a list.
       const last = await getLastLeague();
       const target =
         (last ? leagues.find((league) => league.league_id === last.leagueId) : null) ??
         leagues.find((league) => league.is_default) ??
+        leagues[0] ??
         null;
       if (target) {
-        openLeague(target.league_id, target.league_name || 'League');
+        void setLastLeague({ leagueId: target.league_id, leagueName: target.league_name || 'League' });
+        navigation.replace('Dashboard', { leagueId: target.league_id, leagueName: target.league_name || 'League' });
       }
     })();
   }, [leagues, navigation]);

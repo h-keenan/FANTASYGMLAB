@@ -1,26 +1,20 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { StackActions } from '@react-navigation/routers';
 
-import AppText from './AppText';
-import GlassCard from './GlassCard';
-import IconCircle from './IconCircle';
-import ListRow from './ListRow';
 import PressableScale from './PressableScale';
 import EvaluationLensHeaderButton, { LENS_LABELS } from './EvaluationLensHeaderButton';
 import GmStanceHeaderButton from './GmStanceHeaderButton';
 import { LeagueSwitcher } from './LeagueSwitcherHeaderButton';
-import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
 import { useGmStance } from '../context/GmStanceContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { useValuationLens } from '../context/ValuationLensContext';
 import { TEAM_STANCE_OPTIONS } from '../lib/api';
 import { headerContextFor, sportHasLens } from '../lib/headerContext.model';
-import { navigationRef } from '../navigation/navigationRef';
-import { radii, spacing, type ThemeColors, scrim, FS } from '../theme';
+import { requestOrbMenu, type OrbMenuRow } from '../lib/orbEvents';
+import { radii, type ThemeColors } from '../theme';
 
-type Panel = 'menu' | 'switch' | 'lens' | 'stance' | null;
+type Panel = 'switch' | 'lens' | 'stance' | null;
 
 export interface LeagueMenuExtra {
   key: string;
@@ -31,10 +25,9 @@ export interface LeagueMenuExtra {
 }
 
 /**
- * ONE header button for every league page (founder: "too many buttons close together"). It used to be four round or pill
- * controls in a row (home, switch league, value view, team direction) that crushed the league name. Now the header carries
- * this single 44pt button; its sheet lists the same four things with their current values, each one tap more to open the
- * existing picker (two taps at most). Nothing was removed: the pickers are the same sheets, driven from here.
+ * ONE header button for every league page (founder: "too many buttons close together"). It opens the app's one menu (GmOrb's
+ * sheet) with this league's own rows first: Value view and Team direction with their current values, plus the page's extras
+ * (Alerts, Trade History). Nothing was removed: the pickers are the same sheets, driven from the menu row.
  */
 export default function LeagueHeaderMenu({
   leagueId,
@@ -55,19 +48,21 @@ export default function LeagueHeaderMenu({
   const { stance, isSet } = useGmStance(leagueId);
   const { lens } = useValuationLens(leagueId);
   const [panel, setPanel] = useState<Panel>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const hasLens = sportHasLens(headerContextFor(null, sport));
   const lensLabel = LENS_LABELS.find((o) => o.value === lens)?.label ?? 'Dynasty';
   const stanceLabel = isSet ? TEAM_STANCE_OPTIONS.find((o) => o.value === stance)?.label ?? 'Balanced' : 'Balanced';
-
-  // iOS will not present a second modal while the first is still closing, so the next panel opens after a short beat.
-  const goTo = useCallback((next: Exclude<Panel, 'menu' | null>) => {
-    setPanel(null);
-    timer.current = setTimeout(() => setPanel(next), 300);
-  }, []);
   const close = useCallback(() => setPanel(null), []);
+
+  // The menu itself is the app's one sheet (GmOrb): switch league, all leagues, every page, Moves, Play, news, account. This
+  // button adds this league's own rows at the top of it. Each opens its existing picker (still two taps at most).
+  const open = () => {
+    const rows: OrbMenuRow[] = [{ key: 'switch', title: 'Switch league or add one', iconName: 'swap-vertical', onPress: () => setPanel('switch') }];
+    if (hasLens) rows.push({ key: 'lens', title: 'Value view', value: lensLabel, iconName: 'options-outline', onPress: () => setPanel('lens') });
+    if (!hideStance) rows.push({ key: 'stance', title: 'Team direction', value: stanceLabel, iconName: 'compass-outline', onPress: () => setPanel('stance') });
+    for (const extra of extras ?? []) rows.push({ key: extra.key, title: extra.title, iconName: extra.iconName, onPress: extra.onPress });
+    requestOrbMenu(rows);
+  };
 
   return (
     <>
@@ -75,69 +70,13 @@ export default function LeagueHeaderMenu({
         style={styles.button}
         hitSlop={4}
         accessibilityRole="button"
-        accessibilityLabel="League menu"
-        accessibilityHint="Home, switch league, value view and team direction"
+        accessibilityLabel="Menu"
+        accessibilityHint="Switch league, all pages, value view and team direction"
         testID="header-league-menu"
-        onPress={() => setPanel('menu')}
+        onPress={open}
       >
         <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
       </PressableScale>
-      <SheetModal visible={panel === 'menu'} transparent animationType="fade" onRequestClose={close}>
-        <Pressable style={styles.backdrop} onPress={close}>
-          <SwipeDismissCard style={styles.sheet} onDismiss={close}>
-            <AppText style={styles.title}>{leagueName}</AppText>
-            <GlassCard padding="none">
-              <ListRow
-                avatar={<IconCircle name="home-outline" color={colors.textSecondary} size={36} iconSize={18} />}
-                title="Back to The Desk"
-                accessibilityLabel="Back to The Desk"
-                testID="header-desk"
-                onPress={() => {
-                  setPanel(null);
-                  if (navigationRef.isReady()) navigationRef.dispatch(StackActions.popTo('Desk'));
-                }}
-              />
-              <ListRow
-                avatar={<IconCircle name="swap-vertical" color={colors.textSecondary} size={36} iconSize={18} />}
-                title="Switch league"
-                accessibilityLabel="Switch league"
-                onPress={() => goTo('switch')}
-              />
-              {hasLens ? (
-                <ListRow
-                  avatar={<IconCircle name="options-outline" color={colors.textSecondary} size={36} iconSize={18} />}
-                  title="Value view"
-                  value={lensLabel}
-                  accessibilityLabel={`Value view, ${lensLabel}`}
-                  onPress={() => goTo('lens')}
-                />
-              ) : null}
-              {hideStance ? null : (
-                <ListRow
-                  avatar={<IconCircle name="compass-outline" color={colors.textSecondary} size={36} iconSize={18} />}
-                  title="Team direction"
-                  value={stanceLabel}
-                  accessibilityLabel={`Team direction, ${stanceLabel}`}
-                  onPress={() => goTo('stance')}
-                />
-              )}
-              {(extras ?? []).map((extra, i, all) => (
-                <ListRow
-                  key={extra.key}
-                  divider={i < all.length - 1}
-                  avatar={<IconCircle name={extra.iconName} color={colors.textSecondary} size={36} iconSize={18} />}
-                  title={extra.title}
-                  accessibilityLabel={extra.accessibilityLabel ?? extra.title}
-                  onPress={() => {
-                    setPanel(null);
-                    extra.onPress();
-                  }}
-                />
-              ))}
-            </GlassCard>
-          </SwipeDismissCard>
-        </Pressable>
-      </SheetModal>
       <LeagueSwitcher leagueId={leagueId} leagueName={leagueName} controlled={{ open: panel === 'switch', onClose: close }} />
       <EvaluationLensHeaderButton leagueId={leagueId} sport={sport} controlled={{ open: panel === 'lens', onClose: close }} />
       {hideStance ? null : <GmStanceHeaderButton leagueId={leagueId} controlled={{ open: panel === 'stance', onClose: close }} />}
@@ -157,15 +96,5 @@ function createStyles(colors: ThemeColors) {
       width: 44,
       height: 44,
     },
-    backdrop: { flex: 1, backgroundColor: scrim, justifyContent: 'flex-end' },
-    sheet: {
-      backgroundColor: colors.backgroundElevated,
-      borderTopLeftRadius: radii.lg,
-      borderTopRightRadius: radii.lg,
-      borderWidth: 1,
-      borderColor: colors.border,
-      padding: spacing.lg,
-    },
-    title: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.sm },
   });
 }

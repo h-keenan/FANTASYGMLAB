@@ -10,6 +10,7 @@ import { resolvePushTapTarget } from './pushRouting';
 import { createPushTapQueue } from './pushTapQueue';
 import { announcePushTapCategory } from './pushKeepPromptStore';
 import { PUSH_TOKEN_HANDOFF_ENABLED } from './pushHandoffCore';
+import { openToday } from './openToday';
 import type { PushPermissionState } from './pushPermissionPrompt';
 
 /**
@@ -144,8 +145,8 @@ export async function unregisterCurrentPushToken(): Promise<void> {
 function routeNotificationTap(data: unknown): void {
   const target = resolvePushTapTarget(data);
   if (!target) {
-    // A notification with no target of its own (no league, nothing to open) lands on The Desk, never a silent no-op.
-    navigationRef.navigate('Desk');
+    // A notification with no target of its own (no league, nothing to open) lands on Today, never a silent no-op.
+    void openToday(navigationRef as unknown as { navigate: (name: string, params?: object) => void });
     return;
   }
   announcePushTapCategory(data);

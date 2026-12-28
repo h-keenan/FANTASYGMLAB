@@ -18,13 +18,13 @@ function fakeNav(canGoBack: boolean) {
   };
 }
 
-test('first run Skip and Done with nothing to go back to land on The Desk and flip the flag', () => {
+test('first run Skip and Done with nothing to go back to land on Leagues and flip the flag', () => {
   for (const label of ['skip', 'done']) {
     const { nav, calls } = fakeNav(false);
     const done: string[] = [];
     const action = leaveOnboarding(nav, { isReplay: false, complete: () => done.push(label) });
     assert.equal(action, 'reset_home');
-    assert.deepEqual(calls, ['reset:Desk']);
+    assert.deepEqual(calls, ['reset:Home']);
     assert.deepEqual(done, [label]);
   }
 });
@@ -33,7 +33,7 @@ test('first run never uses goBack, even when the stack reports it can go back', 
   assert.equal(onboardingExitAction({ isReplay: false, canGoBack: true }), 'reset_home');
 });
 
-test('replay returns to where it was opened, else lands on The Desk', () => {
+test('replay returns to where it was opened, else lands on Leagues', () => {
   assert.equal(onboardingExitAction({ isReplay: true, canGoBack: true }), 'go_back');
   assert.equal(onboardingExitAction({ isReplay: true, canGoBack: false }), 'reset_home');
 });
