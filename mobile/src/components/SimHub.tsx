@@ -7,6 +7,7 @@ import Button from './Button';
 import CompactModule from './CompactModule';
 import ConfirmInPlace from './ConfirmInPlace';
 import EmptyState from './EmptyState';
+import GlassCard from './GlassCard';
 import { LetterGrade } from './LetterGrade';
 import { Sheet } from './Sheet';
 import SegmentedTabBar from './SegmentedTabBar';
@@ -66,11 +67,15 @@ export default function SimHub({
   const first = simHubMode(games.length) === 'first';
   return (
     <>
-      <View style={styles.header}>
-        <AppText style={styles.pageTitle} accessibilityRole="header">Fantasy Sim</AppText>
+      {/* The page title is in the navigation bar, so it is not repeated here. One main button; friends is the quieter second one. */}
+      <GlassCard primary style={styles.stack}>
+        <View style={styles.tight}>
+          <AppText style={styles.pageTitle} accessibilityRole="header">Be the GM</AppText>
+          <AppText style={styles.body}>Draft a team and play a full season.</AppText>
+        </View>
         <Button label="New game" disabled={Boolean(block)} onPress={() => setSheetOpen(true)} />
-      </View>
-      <Button label="Play with friends" variant="secondary" onPress={onPlayWithFriends} />
+        <Button label="Play with friends" variant="ghost" onPress={onPlayWithFriends} />
+      </GlassCard>
       {block ? (
         <View style={styles.tight}>
           <AppText style={styles.body} testID="new-game-block">{block}</AppText>
@@ -80,6 +85,7 @@ export default function SimHub({
           </View>
         </View>
       ) : null}
+      <GlassCard>
       <CompactModule
         id="sim.hub.about"
         title="What is this"
@@ -92,10 +98,13 @@ export default function SimHub({
           Draft a 12-team league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
         </AppText>
       </CompactModule>
+      </GlassCard>
       <View style={styles.stack}>
         <AppText style={styles.kicker}>{`Your games${games.length ? ` · ${games.length}` : ''}`}</AppText>
         {games.length === 0 ? (
-          <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(simHubPresets(options))} />
+          <GlassCard>
+            <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(simHubPresets(options))} />
+          </GlassCard>
         ) : (
           <>
             {managing ? <AppText style={styles.muted}>Tap the trash can on a game to delete it.</AppText> : null}
@@ -207,7 +216,6 @@ function NewGameSheet({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
     pageTitle: { fontSize: FS.title, fontWeight: '800', color: colors.textPrimary },
     stack: { gap: spacing.md },
     tight: { gap: spacing.xs },
