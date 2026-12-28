@@ -18,7 +18,7 @@ describe("playerAnatomy", () => {
   it("sim never exposes value or overall", () => {
     const m = playerRowModel({ player: chase, mode: "sim", grade: "A-", adp: 3.4, proj: 312, value: 92, ovr: 88, trend: 3 });
     expect(m.facts.map((f) => f.key)).toEqual(["grade", "adp", "proj"]);
-    expect(JSON.stringify(m)).not.toMatch(/VALUE|OVR|92|88/);
+    expect(JSON.stringify(m)).not.toMatch(/Value|OVR|92|88/);
     expect(m.trailing?.value).toBe("A-");
   });
   it("one open at a time", () => {

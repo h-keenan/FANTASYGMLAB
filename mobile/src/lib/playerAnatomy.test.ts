@@ -15,7 +15,7 @@ test('desk shows proj, value and trend; sim never value or overall', () => {
   assert.deepEqual(d.facts.map((f) => f.key), ['proj', 'value', 'trend']);
   const s = playerRowModel({ player: chase, mode: 'sim', grade: 'A-', adp: 3.4, proj: 312, value: 92, ovr: 88, trend: 3 });
   assert.deepEqual(s.facts.map((f) => f.key), ['grade', 'adp', 'proj']);
-  assert.doesNotMatch(JSON.stringify(s), /VALUE|OVR|92|88/);
+  assert.doesNotMatch(JSON.stringify(s), /Value|OVR|92|88/);
 });
 test('one open, fairness, bars, snap, tabs', () => {
   assert.equal(nextOpenId('a', 'b'), 'b');

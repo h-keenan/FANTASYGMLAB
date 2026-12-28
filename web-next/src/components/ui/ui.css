@@ -723,19 +723,19 @@
   --bar-tab-height: 52px;
   --bar-header-height: 52px;
   /* The ONE footer pill glass (Today / Players / Sim alike): opaque enough that list text behind never reads through the labels. */
-  --pill-glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 98%, transparent), color-mix(in srgb, var(--color-bg) 99%, transparent));
+  --pill-glass-bg: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-raised, var(--color-surface)) 90%, transparent), color-mix(in srgb, var(--color-bg) 92%, transparent));
   --pill-glass-blur: blur(28px) saturate(180%);
-  /* The ONE sheet glass (Sheet, NavSheet's glass variant, confirm sheets): 99%+ opaque so rows behind never read through the title or
-     buttons; the frosted look comes from the blur, the lit rim and the texture, not from see-through. */
-  --sheet-glass-bg: linear-gradient(165deg, rgba(48, 52, 58, 0.995), rgba(22, 24, 28, 0.995));
+  /* The ONE sheet glass (Sheet, NavSheet's glass variant, confirm sheets): 93% opaque, a strong tint so small text keeps 4.5:1 and rows behind
+     do not read through the title or buttons; the frosted look comes from the blur, the lit rim and the texture. */
+  --sheet-glass-bg: linear-gradient(165deg, rgba(48, 52, 58, 0.93), rgba(22, 24, 28, 0.93));
   --sheet-glass-blur: blur(28px) saturate(180%);
   /* Solid base of the sheet glass. Mirrors mobile colors.sheetBacking; mobile/src/lib/webTokenSync.test.ts pins the pair. */
   --sheet-backing: #23262b;
 }
 @media (prefers-color-scheme: light) {
-  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
+  :where(:root:not([data-theme="dark"])) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
 }
-:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.995), rgba(243, 248, 250, 0.995)); --sheet-backing: #f8fbfd; }
+:where(:root[data-theme="light"]) { --sheet-glass-bg: linear-gradient(165deg, rgba(255, 255, 255, 0.93), rgba(243, 248, 250, 0.93)); --sheet-backing: #f8fbfd; }
 /* A floating prompt that is not a full Sheet (trade check-in): the same solid-enough sheet glass, rim and blur, so page text never reads through it. */
 .sheet-backing {
   background: var(--sheet-glass-bg), var(--sheet-backing);
@@ -1696,3 +1696,100 @@ html[data-footer-hidden] .bottom-stack[data-dock="fixed"]:not(:focus-within):not
 @media (prefers-reduced-motion: no-preference) { .today-strip { scroll-behavior: smooth; } }
 .today-lineup-card { padding: 0; overflow: hidden; }
 .kit-row-title-extra { margin-left: var(--space-xs); display: inline-flex; vertical-align: middle; }
+/* Grouped settings list (GroupedList.tsx): one solid card of rows, normal-case title above, footnote below. */
+.grouped-list { display: flex; flex-direction: column; gap: var(--space-sm); }
+.grouped-list-title { margin: 0 var(--space-lg); font: var(--type-app-section-title); color: var(--color-text-secondary); }
+.grouped-list-card { background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.grouped-list-footnote { margin: 0 var(--space-lg); font-size: var(--text-caption); color: var(--color-text-muted); }
+.grouped-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: var(--touch-target-min); padding: var(--space-sm) var(--space-lg); color: var(--color-text-primary); font: inherit; font-size: var(--text-body); text-align: left; background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); }
+.grouped-row:last-child { border-bottom-color: transparent; }
+.grouped-row-label { flex: 1 1 auto; min-width: 0; }
+.grouped-row-value { flex: 0 1 auto; color: var(--color-text-secondary); text-align: right; overflow-wrap: anywhere; }
+.grouped-row-control { flex: 0 0 auto; display: inline-flex; }
+.grouped-row-chevron { flex: 0 0 auto; color: var(--color-text-muted); }
+.grouped-row[data-destructive="true"] { justify-content: center; color: var(--color-danger); font-weight: var(--font-weight-semibold); }
+.grouped-row[data-destructive="true"] .grouped-row-label { flex: 0 1 auto; }
+
+/* Menu (Menu.tsx): a solid popover list under its trigger. */
+.ui-menu { position: relative; display: inline-flex; }
+.ui-menu-trigger { display: inline-flex; align-items: center; min-height: var(--touch-target-min); min-width: var(--touch-target-min); justify-content: center; background: transparent; border: 0; color: inherit; cursor: pointer; }
+.ui-menu-list { position: absolute; top: calc(100% + var(--space-xs)); z-index: 60; min-width: 12rem; display: flex; flex-direction: column; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-md); overflow: hidden; }
+.ui-menu-list[data-align="end"] { right: 0; }
+.ui-menu-list[data-align="start"] { left: 0; }
+.ui-menu-item { display: flex; align-items: center; min-height: var(--touch-target-min); padding: var(--space-sm) var(--space-lg); color: var(--color-text-primary); font: inherit; font-size: var(--text-body); text-align: left; background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); cursor: pointer; }
+.ui-menu-item:last-child { border-bottom: 0; }
+.ui-menu-item[data-destructive="true"] { color: var(--color-danger); }
+.ui-menu-item:disabled { opacity: var(--opacity-disabled); cursor: not-allowed; }
+
+/* Tooltip (Tooltip.tsx): a one or two line bubble above its control. */
+.ui-tooltip { position: relative; display: inline-flex; }
+.ui-tooltip-bubble { position: absolute; bottom: calc(100% + var(--space-xs)); left: 50%; transform: translateX(-50%); z-index: 60; width: max-content; max-width: 16rem; padding: var(--space-xs) var(--space-md); background: var(--color-surface-raised); color: var(--color-text-primary); border: var(--border-width-default) solid var(--color-border-strong); border-radius: var(--radius-sm); font-size: var(--text-caption); text-align: center; pointer-events: none; }
+
+/* Toast tones (Toast.tsx). */
+.ui-toast[data-tone="error"] { border-color: var(--color-danger); }
+.ui-toast[data-tone="success"] { border-color: var(--color-success); }
+
+/* First-screen visual (ui/ScoreboardHero.tsx): colour blocks with a black scoreboard in front. Text sits only on the panel. */
+.scoreboard-hero { position: relative; flex: 1 1 auto; min-height: 15rem; display: flex; flex-direction: column; justify-content: flex-end; background: #000; }
+.scoreboard-blocks { position: absolute; inset: 0; display: flex; }
+.scoreboard-blocks span { flex: 1 1 0; }
+.scoreboard-panel { position: relative; align-self: center; width: calc(100% - 2 * var(--space-lg)); max-width: 36rem; box-sizing: border-box; display: flex; gap: var(--space-xs); margin: var(--space-lg) auto; padding: var(--space-md); background: #000; border-radius: var(--radius-lg); color: #fff; }
+.scoreboard-game { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-xs); }
+.scoreboard-game + .scoreboard-game { padding-left: var(--space-md); border-left: var(--border-width-default) solid #38383a; }
+.scoreboard-team { display: flex; align-items: baseline; gap: var(--space-xs); min-width: 0; }
+.scoreboard-code { font-weight: var(--font-weight-bold); font-size: var(--text-title); }
+.scoreboard-name { flex: 1 1 auto; min-width: 0; color: #aeaeb2; font-size: var(--text-caption); overflow-wrap: anywhere; }
+.scoreboard-score { font-weight: var(--font-weight-bold); font-size: var(--text-display); line-height: 1; font-variant-numeric: tabular-nums; }
+.scoreboard-status { color: #aeaeb2; font-size: var(--text-caption); }
+.scoreboard-status[data-live="true"] { color: #30d158; font-weight: var(--font-weight-semibold); }
+@media (max-width: 380px) { .scoreboard-panel { flex-direction: column; } .scoreboard-game + .scoreboard-game { padding-left: 0; border-left: 0; } }
+
+/* Onboarding steps (OnboardingCards): plain lists with separators, no card per item. */
+.ob-list { margin: var(--space-lg) 0 0; padding: 0; list-style: none; background: var(--color-surface-primary); border: var(--border-width-default) solid var(--color-border); border-radius: var(--radius-lg); overflow: hidden; }
+.ob-row { display: flex; align-items: center; gap: var(--space-md); width: 100%; min-height: 3.5rem; padding: var(--space-md) var(--space-lg); background: transparent; border: 0; border-bottom: var(--border-width-default) solid var(--color-border); color: var(--color-text-primary); font: inherit; text-align: left; }
+.ob-list + a, .ob-list + button { margin-top: var(--space-md); }
+.ob-row:last-child { border-bottom-color: transparent; }
+button.ob-row { cursor: pointer; }
+.ob-row-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ob-row-title { font-size: var(--text-body-lg); font-weight: var(--font-weight-semibold); line-height: 1.25; overflow-wrap: anywhere; }
+.ob-row-body { font-size: var(--text-body); color: var(--color-text-secondary); line-height: 1.4; overflow-wrap: anywhere; }
+.ob-row-lead { flex: 0 0 auto; min-width: 2.25rem; font-size: var(--text-body); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); }
+.ob-row-end { flex: 0 0 auto; color: var(--color-text-secondary); font-size: var(--text-body); }
+.ob-radio { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; border-radius: 999px; border: 2px solid var(--color-text-muted); box-sizing: border-box; }
+.ob-radio[data-on="true"] { border: 0.4rem solid var(--color-accent-strong); }
+.ob-check { flex: 0 0 auto; color: var(--color-accent); }
+
+@media (min-width: 768px) {
+  .ui-sheet-backdrop:has(.ui-confirm-dialog) { align-items: center; justify-content: center; padding: var(--space-lg); }
+  .ui-sheet.ui-confirm-dialog { height: auto; max-height: 88dvh; border-radius: var(--radius-panel); border-right: 1px solid var(--color-border); animation-name: ui-sheet-pop; }
+  .ui-sheet-backdrop[data-presence="exiting"] .ui-sheet.ui-confirm-dialog { animation-name: ui-sheet-pop-out; }
+}
+
+/* ---------- One frosted surface (combined look, coridian_ 2026-12-28: frosted / liquid glass throughout) ----------
+   Cards use .glass-surface; sheets use --sheet-glass-*; menus, tooltips, toasts and confirm pop-ups use --pop-glass-*: a stronger
+   tint (82% to 86% opaque) than a card so small text keeps 4.5:1 over the brightest part of the background. One live blur per stack:
+   a surface inside a surface never blurs again, and rows in a list carry a tint only. */
+:root { --pop-glass-bg: rgba(28, 31, 36, 0.82); --pop-glass-blur: blur(24px) saturate(170%); --pop-glass-border: rgba(255, 255, 255, 0.16); }
+@media (prefers-color-scheme: light) {
+  :where(:root:not([data-theme="dark"])) { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
+}
+:where(:root[data-theme="light"]) { --pop-glass-bg: rgba(255, 255, 255, 0.86); --pop-glass-border: rgba(10, 30, 45, 0.14); }
+.ui-menu-list, .ui-tooltip-bubble, .ui-toast, .ui-confirm-dialog {
+  background: var(--pop-glass-bg);
+  border: 1px solid var(--pop-glass-border);
+  -webkit-backdrop-filter: var(--pop-glass-blur);
+  backdrop-filter: var(--pop-glass-blur);
+}
+.grouped-list-card { background: var(--glass-bg); border: 1px solid var(--glass-border); }
+.glass-surface .glass-surface, .glass-surface .ui-menu-list, .today-lineup-card .kit-row { -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* Solid fallback: no backdrop-filter support, or Reduce Transparency is on. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface, .ui-menu-list, .ui-tooltip-bubble, .ui-toast, .ui-confirm-dialog, .ui-sheet, .grouped-list-card { background: var(--sheet-backing); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass-surface, .ui-menu-list, .ui-tooltip-bubble, .ui-toast, .ui-confirm-dialog, .ui-sheet, .grouped-list-card, .bottom-tab-bar, .action-pill {
+    background: var(--sheet-backing);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

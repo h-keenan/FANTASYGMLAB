@@ -78,7 +78,7 @@ const lightFrosted: GlassTokens = {
   glassSpecular: 'rgba(255,255,255,0.9)',
   glassShade: 'rgba(10,30,45,0.12)',
   glassSheen: 'rgba(255,255,255,0.6)',
-  btnPrimaryInk: '#0b1220',
+  btnPrimaryInk: '#ffffff',
 };
 
 

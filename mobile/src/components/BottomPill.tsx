@@ -12,6 +12,7 @@ import { isSelectionAction, normalizePillContext, pillActiveIndex, tabShowsPro, 
 import { BAR_METRICS } from '../lib/bottomBarMetrics';
 import { EASE, MOTION_MS } from '../lib/motion';
 import GlassEdges from './GlassEdges';
+import FrostedBackdrop from './FrostedBackdrop';
 import { radii, type ThemeColors, FS } from '../theme';
 import { usePresence } from '../lib/usePresence';
 import { haptic } from '../lib/haptic';
@@ -65,6 +66,7 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
   const compactChip = context ? pillPrimaryCompact(context, layerW - 8) : false;
   return (
     <View style={[bare ? styles.bare : styles.pill, styles.line, style]} testID={testID}>
+      {bare ? null : <FrostedBackdrop radius={28} />}
       {bare ? null : <GlassEdges radius={28} sheen shade />}
       {orb}
       <View style={styles.cells}>
@@ -135,13 +137,12 @@ export default function BottomPill({ children, segment: rawContext, orb, style, 
 function createStyles(colors: ThemeColors) {
   const target = BAR_METRICS.buttonMinHeight;
   return StyleSheet.create({
-    // Frosted capsule: the app has no live blur, so the fill is the solid elevated surface (web's --pill-glass-bg is 90%+ opaque);
-    // a translucent fill let list text read through the labels.
+    // Frosted capsule: FrostedBackdrop (one live blur, strong tint; solid under Reduce Transparency), web twin --pill-glass-bg.
     pill: {
       borderRadius: 28,
       borderWidth: 1,
       borderColor: colors.glassBorder,
-      backgroundColor: colors.backgroundElevated,
+      backgroundColor: 'transparent', // FrostedBackdrop paints the fill (solid fallback included)
       paddingHorizontal: BAR_METRICS.pillPadding,
       paddingVertical: BAR_METRICS.pillPadding,
       shadowColor: '#000',

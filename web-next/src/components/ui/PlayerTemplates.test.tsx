@@ -72,7 +72,7 @@ describe("PlayerAccordionRow", () => {
     fireEvent.click(screen.getAllByRole("button", { expanded: false })[0]);
     const desk = screen.getByTestId("row-expanded").textContent ?? "";
     expect(desk).toMatch(/PROJ/);
-    expect(desk).toMatch(/VALUE/);
+    expect(desk).toMatch(/Value/);
     expect(desk).toMatch(/TREND/);
     unmount();
     render(<List mode="sim" />);
@@ -80,6 +80,6 @@ describe("PlayerAccordionRow", () => {
     const sim = screen.getByTestId("row-expanded").textContent ?? "";
     expect(sim).toMatch(/GRADE/);
     expect(sim).toMatch(/ADP/);
-    expect(sim).not.toMatch(/VALUE|OVR|92|88/);
+    expect(sim).not.toMatch(/Value|OVR|92|88/);
   });
 });

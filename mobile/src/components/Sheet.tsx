@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import AppText from './AppText';
 import GlassEdges from './GlassEdges';
+import FrostedBackdrop from './FrostedBackdrop';
 import { SheetModal, SheetScrollView, SwipeDismissCard, useIsNestedSheet } from './SwipeDismissSheet';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { BACKDROP_FADE_MS, MOTION_MS, REDUCED_FADE_MS } from '../lib/motion';
@@ -114,6 +115,7 @@ export function Sheet({ open, onClose, title, description, children, footer, hid
           enterFromBottom
           exiting={leaving}
         >
+          <FrostedBackdrop topRadius={radii.sheet} />
           <GlassEdges radius={radii.sheet} />
           {shown.backTitle ? (
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={`Back to ${shown.backTitle}`} style={styles.back} hitSlop={8} testID="overlay-back">
@@ -145,7 +147,7 @@ function createStyles(colors: ThemeColors) {
     scrim: { backgroundColor: scrim },
     avoid: { flex: 1, justifyContent: 'flex-end' },
     sheet: {
-      backgroundColor: colors.surface,
+      backgroundColor: 'transparent', // the FrostedBackdrop paints the fill
       borderTopLeftRadius: radii.sheet,
       borderTopRightRadius: radii.sheet,
       borderWidth: 1,

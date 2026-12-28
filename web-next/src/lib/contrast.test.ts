@@ -56,6 +56,11 @@ for (const mode of ["dark", "light"] as const) {
     it("ink on a filled accent button clears 4.5:1", () => {
       expect(contrast(token(block, "color-on-accent"), token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
     });
+    it("the primary button label clears 4.5:1 on its fill (dark ink on bright cyan, white on dark teal)", () => {
+      const from = mode === "dark" ? css.indexOf("--btn-primary-ink:") : css.indexOf("--btn-primary-ink:", css.indexOf(':root[data-theme="light"] {\n  --glass-bg'));
+      const ink = /--btn-primary-ink:\s*(#[0-9a-f]{6})/i.exec(css.slice(from))![1];
+      expect(contrast(ink, token(block, "color-accent-strong"))).toBeGreaterThanOrEqual(4.5);
+    });
     it("white label on the red Delete button clears 4.5:1 (the light red is for text only)", () => {
       expect(contrast(token(block, "color-on-danger"), token(block, "color-danger-strong"))).toBeGreaterThanOrEqual(4.5);
     });

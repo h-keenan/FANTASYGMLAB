@@ -709,6 +709,7 @@ body {
     --glass-specular: rgba(255, 255, 255, 0.9);
     --glass-shade: rgba(10, 30, 45, 0.12);
     --glass-sheen: rgba(255, 255, 255, 0.6);
+    --btn-primary-ink: #ffffff; /* white on the dark teal fill: dark ink there was 2.06:1 */
     --glass-glow-border: rgba(0, 118, 140, 0.55);
     --glass-glow-shadow:
       inset 0 1px 0 #fff,
@@ -738,6 +739,7 @@ body {
   --glass-specular: rgba(255, 255, 255, 0.9);
   --glass-shade: rgba(10, 30, 45, 0.12);
   --glass-sheen: rgba(255, 255, 255, 0.6);
+  --btn-primary-ink: #ffffff; /* white on the dark teal fill: dark ink there was 2.06:1 */
   --glass-glow-border: rgba(0, 118, 140, 0.55);
   --glass-glow-shadow:
     inset 0 1px 0 #fff,
@@ -6521,3 +6523,52 @@ img.photo-fade { transition: opacity var(--motion-standard) var(--ease-standard)
 @media (max-width: 1023.98px) {
   .today-shell .today-phone-folded { display: none !important; }
 }
+
+.onboarding-content--hero { padding-top: 0; padding-left: 0; padding-right: 0; }
+.onboarding-welcome { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; }
+.onboarding-welcome .scoreboard-hero { min-height: 40dvh; }
+.onboarding-welcome-copy { display: flex; flex-direction: column; gap: var(--space-sm); padding: var(--space-xl) var(--space-xl) 0; }
+.onboarding-footer--welcome { flex-direction: column; align-items: stretch; gap: var(--space-sm); padding-left: var(--space-xl); padding-right: var(--space-xl); }
+/* Wide screens: the visual fills the left 55% edge to edge and full height; the copy and the one button sit in the right column. */
+@media (min-width: 900px) {
+  .onboarding-content--hero { max-width: none; }
+  .onboarding-welcome { flex-direction: row; }
+  .onboarding-welcome .scoreboard-hero { flex: 0 0 55%; min-height: 100dvh; }
+  .onboarding-welcome-copy { flex: 1 1 auto; justify-content: flex-end; padding: var(--space-xl) var(--space-2xl, 48px) 11rem; max-width: 40rem; }
+  .onboarding-footer--welcome { box-sizing: border-box; position: fixed; right: 0; bottom: 0; margin-left: 0; width: 45%; max-width: 45%; padding-left: var(--space-2xl, 48px); padding-right: var(--space-2xl, 48px); padding-bottom: var(--space-2xl, 48px); }
+}
+.onboarding-link { min-height: 2.75rem; padding: 0 var(--space-md); border: 0; background: transparent; color: var(--color-accent); font: inherit; font-size: var(--text-body-lg); cursor: pointer; }
+
+/* Onboarding plans step (components/OnboardingPlans.tsx): Free and Pro as two plain columns, then the real plans. */
+.onboarding-plans { display: flex; flex-direction: column; gap: var(--space-md); }
+.onboarding-plan-table { padding: var(--space-sm) var(--space-md); }
+.onboarding-plan-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-sm);
+  padding: var(--space-sm) 0;
+  font-size: var(--font-size-caption);
+  color: var(--color-text-secondary);
+  border-top: 1px solid var(--color-border);
+}
+.onboarding-plan-row:first-child { border-top: 0; }
+.onboarding-plan-head { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); }
+.onboarding-plan-label { font-weight: 600; color: var(--color-text-primary); }
+.onboarding-plan-pro { color: var(--color-text-primary); font-weight: 700; }
+.onboarding-plan-head .onboarding-plan-pro { color: var(--color-accent); }
+.onboarding-plan-price { font-weight: 800; font-size: var(--font-size-body); color: var(--color-text-primary); text-align: right; }
+.onboarding-plan-price small { font-weight: 400; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.onboarding-plan-terms { margin: 0; text-align: center; font-size: var(--font-size-caption); color: var(--color-text-secondary); }
+.onboarding-plan-terms a { color: var(--color-accent); text-decoration: underline; }
+.onboarding-plan-failed { display: flex; flex-direction: column; gap: var(--space-sm); }
+.onboarding-sport { opacity: 1; }
+.onboarding-sport--soon { opacity: 0.6; }
+.onboarding-sport-check {
+  flex: 0 0 auto; width: 1.75rem; height: 1.75rem; display: grid; place-items: center;
+  border-radius: var(--radius-button); background: var(--color-accent-strong); color: var(--color-on-accent);
+}
+.onboarding-sport-soon-tag {
+  flex: 0 0 auto; font-size: var(--font-size-caption); color: var(--color-text-secondary);
+  border: 1px solid var(--color-border-strong); border-radius: var(--radius-button); padding: 2px var(--space-sm);
+}
+

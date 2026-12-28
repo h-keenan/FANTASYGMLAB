@@ -61,9 +61,11 @@ test('muted and secondary text stay AA on light glass over the brightest light a
   }
 });
 
-test('primary button ink is the same dark ink in light and dark', () => {
-  assert.equal(lightGlass.btnPrimaryInk, darkGlass.btnPrimaryInk);
+test('primary button ink clears 4.5:1 on the accent fill in each mode (dark ink on the bright cyan, white on the dark teal)', () => {
   assert.ok(contrastRatio([0x0b, 0x12, 0x20], [0x22, 0xd3, 0xee]) >= 7);
+  assert.equal(darkGlass.btnPrimaryInk, '#0b1220');
+  assert.equal(lightGlass.btnPrimaryInk, '#ffffff');
+  assert.ok(contrastRatio([255, 255, 255], [0x00, 0x50, 0x5f]) >= 7);
 });
 
 test('glow tokens exist in both themes', () => {
