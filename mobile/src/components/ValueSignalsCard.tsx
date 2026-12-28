@@ -58,9 +58,11 @@ export default function ValueSignalsCard({ leagueId, leagueName }: { leagueId: s
   }
   if (!data || data.status === 'unavailable') return null;
   const status = signalsStatusMessage(data);
-  const items = tab === 'buy_low' ? data.buy_low : data.sell_high;
+  const buyLow = data.buy_low ?? [];
+  const sellHigh = data.sell_high ?? [];
+  const items = tab === 'buy_low' ? buyLow : sellHigh;
   // Both tabs empty: collapse to one line instead of tabs over two empty lists.
-  if (!status && data.buy_low.length === 0 && data.sell_high.length === 0) {
+  if (!status && buyLow.length === 0 && sellHigh.length === 0) {
     return (
       <View style={styles.wrap} testID="value-signals">
         <CompactModule
@@ -84,9 +86,9 @@ export default function ValueSignalsCard({ leagueId, leagueName }: { leagueId: s
           status
             ? [{ key: 's', text: status }]
             : listSummaryParts({
-                count: data.buy_low.length + data.sell_high.length,
+                count: buyLow.length + sellHigh.length,
                 noun: 'signal',
-                highlights: [`${data.buy_low.length} buy low`, `${data.sell_high.length} sell high`, data.buy_low[0]?.name ?? data.sell_high[0]?.name],
+                highlights: [`${buyLow.length} buy low`, `${sellHigh.length} sell high`, buyLow[0]?.name ?? sellHigh[0]?.name],
                 maxHighlights: 3,
               })
         }
@@ -98,8 +100,8 @@ export default function ValueSignalsCard({ leagueId, leagueName }: { leagueId: s
         <>
           <SegmentedTabBar
             options={[
-              { key: 'buy_low' as Tab, label: `Buy low (${data.buy_low.length})` },
-              { key: 'sell_high' as Tab, label: `Sell high (${data.sell_high.length})` },
+              { key: 'buy_low' as Tab, label: `Buy low (${buyLow.length})` },
+              { key: 'sell_high' as Tab, label: `Sell high (${sellHigh.length})` },
             ]}
             active={tab}
             onChange={setTab}
