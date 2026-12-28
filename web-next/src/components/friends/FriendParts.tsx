@@ -1,0 +1,136 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+
+import { Button } from "@/components/Button";
+import { Input } from "@/components/Input";
+import { LeagueCrest } from "@/components/LeagueCrest";
+import { PremiumUpsellCard } from "@/components/PremiumUpsellCard";
+import { Surface } from "@/components/ui/kit";
+import { api } from "@/lib/api";
+import {
+  BIRTHDAY_BODY,
+  BIRTHDAY_CTA,
+  BIRTHDAY_TITLE,
+  PRACTICE_NOTE_BODY,
+  PRACTICE_NOTE_TITLE,
+  ageCheckBody,
+  birthdayError,
+  friendReasonMessage,
+  type FriendEnvelope,
+  type FriendMember,
+  type FriendUpsell,
+} from "@/lib/friendLeagues";
+
+export const muted = { color: "var(--color-text-secondary)" } as const;
+
+export function failureText(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : "Could not reach FantasyDesk. Try again.";
+}
+
+function InfoGlyph() {
+  return (
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="var(--color-accent)" strokeWidth="1.6" strokeLinecap="round" style={{ flex: "none" }}>
+      <circle cx="10" cy="10" r="8" />
+      <path d="M10 9v5M10 6.2v.1" />
+    </svg>
+  );
+}
+
+/** The honest-story card: practice scores are made up and real games start in 2027. Shown wherever practice shows up. */
+export function PracticeNote() {
+  return (
+    <Surface testId="practice-note">
+      <div className="flex gap-3">
+        <InfoGlyph />
+        <p className="text-sm" style={muted}>
+          <strong style={{ color: "var(--color-text-primary)" }}>{PRACTICE_NOTE_TITLE}</strong> {PRACTICE_NOTE_BODY}
+        </p>
+      </div>
+    </Surface>
+  );
+}
+
+export function NoteRow({ children }: { children: ReactNode }) {
+  return (
+    <Surface>
+      <div className="flex gap-3">
+        <InfoGlyph />
+        <p className="text-sm" style={muted}>{children}</p>
+      </div>
+    </Surface>
+  );
+}
+
+/** The existing upsell card, used when the server refuses a creator (premium_required, lobby_limit_reached). Nothing about plans is decided here. */
+export function FriendUpsell({ reason, upsell }: { reason: string; upsell?: FriendUpsell | null }) {
+  const message = friendReasonMessage(reason);
+  return <PremiumUpsellCard bare kicker="Friends league" upsell={upsell ?? null} fallbackTitle="Making a league needs Pro" fallbackBody={message} />;
+}
+
+/** A person: team-name crest, name, a line under it, and whatever the row's menu or tick is. */
+export function MemberAvatar({ member, size = 40 }: { member: Pick<FriendMember, "team_name" | "seat">; size?: number }) {
+  return <LeagueCrest leagueId={`${member.seat}-${member.team_name}`} name={member.team_name} size={size} />;
+}
+
+/**
+ * Birth month and year, once, before making or joining a league. Only the two numbers go to the server, which keeps just
+ * "13 or older" or not. They live in this component's state and are never written to the device.
+ */
+export function BirthdayCheck({ onPassed, onBlocked }: { onPassed: () => void; onBlocked?: () => void }) {
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async () => {
+    const problem = birthdayError(month, year);
+    if (problem) return setError(problem);
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await api.postAgeCheck(ageCheckBody(month, year));
+      setMonth("");
+      setYear("");
+      if (res.ok && res.age === "13_plus") onPassed();
+      else if (res.age === "under_13" || res.reason === "age_blocked") {
+        setError(friendReasonMessage("age_blocked"));
+        onBlocked?.();
+      } else setError(friendReasonMessage(res.reason));
+    } catch (e) {
+      setError(failureText(e));
+    }
+    setBusy(false);
+  };
+
+  return (
+    <Surface testId="birthday-check">
+      <form
+        className="flex flex-col gap-3"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submit();
+        }}
+      >
+        <h2 className="text-base font-bold">{BIRTHDAY_TITLE}</h2>
+        <p className="text-sm" style={muted}>{BIRTHDAY_BODY}</p>
+        <div className="flex gap-2">
+          <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+            Birth month
+            <Input value={month} inputMode="numeric" maxLength={2} autoComplete="off" placeholder="MM" onChange={(e) => setMonth(e.target.value.replace(/\D/g, ""))} />
+          </label>
+          <label className="flex flex-1 flex-col gap-1 text-sm font-semibold">
+            Birth year
+            <Input value={year} inputMode="numeric" maxLength={4} autoComplete="off" placeholder="YYYY" onChange={(e) => setYear(e.target.value.replace(/\D/g, ""))} />
+          </label>
+        </div>
+        {error ? <p role="alert" className="text-sm" style={muted}>{error}</p> : null}
+        <Button type="submit" fullWidth loading={busy}>{BIRTHDAY_CTA}</Button>
+      </form>
+    </Surface>
+  );
+}
+
+export function envelopeError(res: FriendEnvelope): string {
+  return friendReasonMessage(res.reason, res.field);
+}

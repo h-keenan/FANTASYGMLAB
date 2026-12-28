@@ -1,0 +1,150 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { Chip } from "@/components/ui/Chip";
+import { ListRow, Surface } from "@/components/ui/kit";
+import { Tag } from "@/components/ui/Tag";
+import { api } from "@/lib/api";
+import {
+  EXAMPLE_LABEL,
+  TRY_IT_LABEL,
+  lessonAnchor,
+  lessonAnswer,
+  lessonByKey,
+  lessonInitials,
+  nextLessonKey,
+  type Lesson,
+  type LessonPlayer,
+} from "@/lib/beginnerLessons";
+import { muted } from "./FriendParts";
+
+function PlayerLine({ p, last }: { p: LessonPlayer; last?: boolean }) {
+  const sub = [p.pos, p.team, p.note].filter(Boolean).join(" · ");
+  return (
+    <ListRow
+      avatar={<PlayerAvatar playerId={null} name={p.name} position={p.pos} team={p.team} fallbackLabel={lessonInitials(p.name)} size={40} />}
+      title={p.name}
+      subtitle={sub}
+      value={p.value}
+      trailing={p.tag ? <Tag label={p.tag} tone={p.tag === "Free" ? "positive" : "neutral"} /> : undefined}
+      divider={!last}
+    />
+  );
+}
+
+function Example({ lesson }: { lesson: Lesson }) {
+  const ex = lesson.example;
+  return (
+    <section className="flex flex-col gap-2" aria-label={ex.heading}>
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-bold">{ex.heading}</h2>
+        {ex.heading !== EXAMPLE_LABEL ? <Tag label={EXAMPLE_LABEL} tone="neutral" /> : null}
+      </div>
+      {ex.scoreboard ? (
+        <Surface>
+          <div className="flex flex-col gap-3" role="group" aria-label={`${ex.scoreboard.week}. You ${ex.scoreboard.you.score}, ${ex.scoreboard.them.name} ${ex.scoreboard.them.score}. ${ex.scoreboard.chance} to win.`}>
+            <div className="flex items-center gap-2 text-sm" style={muted}>{ex.scoreboard.week}<Tag label={EXAMPLE_LABEL} tone="neutral" /></div>
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-col"><span className="text-sm" style={muted}>{ex.scoreboard.you.name}</span><span className="text-3xl font-extrabold tabular-nums" style={{ color: "var(--color-positive)" }}>{ex.scoreboard.you.score}</span></div>
+              <div className="flex flex-col items-center"><span className="text-lg font-bold tabular-nums">{ex.scoreboard.chance}</span><span className="text-caption" style={muted}>to win</span></div>
+              <div className="flex flex-col items-end"><span className="text-sm" style={muted}>{ex.scoreboard.them.name}</span><span className="text-3xl font-extrabold tabular-nums">{ex.scoreboard.them.score}</span></div>
+            </div>
+          </div>
+        </Surface>
+      ) : null}
+      {ex.groups?.map((g) => (
+        <div key={g.label} className="flex flex-col gap-1">
+          <span className="text-sm font-semibold" style={muted}>{g.label}</span>
+          <Surface padding="none">{g.players.map((p, i) => <PlayerLine key={p.name} p={p} last={i === g.players.length - 1} />)}</Surface>
+        </div>
+      ))}
+      {ex.players ? <Surface padding="none">{ex.players.map((p, i) => <PlayerLine key={p.name} p={p} last={i === ex.players!.length - 1 && !ex.facts} />)}</Surface> : null}
+      {ex.facts ? (
+        <Surface>
+          <dl className="flex flex-col gap-2">
+            {ex.facts.map((f) => (
+              <div key={f.label} className="flex items-center justify-between gap-3 text-sm">
+                <dt style={f.strong ? { color: "var(--color-positive)", fontWeight: 700 } : muted}>{f.label}</dt>
+                <dd className="font-bold tabular-nums" style={f.strong ? { color: "var(--color-positive)" } : undefined}>{f.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Surface>
+      ) : null}
+      {ex.fairness ? (
+        <Surface>
+          <div className="flex flex-col gap-2" role="img" aria-label={`Fairness: ${ex.fairness.label}`}>
+            <div className="flex items-center justify-between text-sm"><span className="font-semibold">Fairness</span><span className="font-semibold" style={{ color: "var(--color-positive)" }}>{ex.fairness.label}</span></div>
+            <div className="relative h-2 rounded-full" style={{ background: "var(--color-border)" }}>
+              <span className="absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded" style={{ left: `${ex.fairness.at * 100}%`, background: "var(--color-text-primary)" }} />
+            </div>
+            <div className="flex justify-between text-caption" style={muted}><span>{ex.fairness.left}</span><span>{ex.fairness.middle}</span><span>{ex.fairness.right}</span></div>
+          </div>
+        </Surface>
+      ) : null}
+      {ex.footnote ? <p className="text-sm" style={muted}>{ex.footnote}</p> : null}
+    </section>
+  );
+}
+
+/** One lesson, any of the five: reads its data block from lib/beginnerLessons.ts. Mobile twin: mobile/src/components/friends/LessonView.tsx. */
+export function LessonView({ lessonKey, leagueCode }: { lessonKey: string; leagueCode?: string | null }) {
+  const router = useRouter();
+  const lesson = lessonByKey(lessonKey);
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!lesson) {
+    return (
+      <main className="page-shell">
+        <EmptyState title="Lesson not found" subtitle="Pick a lesson from your league." centered />
+      </main>
+    );
+  }
+  const answer = picked ? lessonAnswer(lesson, picked) : null;
+  const next = nextLessonKey(lesson.key);
+  const query = leagueCode ? `?league=${encodeURIComponent(leagueCode)}` : "";
+
+  const choose = (key: string) => {
+    if (picked === null) void api.putLearnProgress(lesson.key).catch(() => undefined);
+    setPicked(key);
+  };
+  const advance = () => {
+    if (next) router.push(`/learn/${next}${query}`);
+    else if (leagueCode) router.push(`/friends/${encodeURIComponent(leagueCode)}`);
+    else router.back();
+  };
+
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <p className="text-sm font-semibold" style={muted}>{lessonAnchor(lesson.key)}</p>
+      <div className="flex flex-col gap-2">
+        <h1 className="text-xl font-extrabold">{lesson.title}</h1>
+        <p className="text-sm" style={muted}>{lesson.intro}</p>
+      </div>
+      <Example lesson={lesson} />
+      <section className="flex flex-col gap-2" aria-label={TRY_IT_LABEL}>
+        <h2 className="text-base font-bold">{TRY_IT_LABEL}</h2>
+        <Surface>
+          <div className="flex flex-col gap-3">
+            <p className="text-sm font-semibold" id="lesson-question">{lesson.tryIt.question}</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-labelledby="lesson-question">
+              {lesson.tryIt.choices.map((c) => (
+                <Chip key={c.key} selected={picked === c.key} onPress={() => choose(c.key)}>{c.label}</Chip>
+              ))}
+            </div>
+            {answer ? (
+              <p role="status" className="text-sm" style={answer.correct ? { color: "var(--color-positive)" } : muted}>{answer.feedback}</p>
+            ) : lesson.tryIt.hint ? (
+              <p className="text-sm" style={muted}>{lesson.tryIt.hint}</p>
+            ) : null}
+          </div>
+        </Surface>
+      </section>
+      <Button fullWidth onClick={advance}>{lesson.next}</Button>
+    </main>
+  );
+}

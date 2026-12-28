@@ -1,0 +1,178 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { Button } from "@/components/Button";
+import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "@/components/ErrorState";
+import { Input } from "@/components/Input";
+import { SkeletonCard } from "@/components/Skeleton";
+import { SegmentedControl, Surface } from "@/components/ui/kit";
+import { Tag } from "@/components/ui/Tag";
+import { api } from "@/lib/api";
+import { readFavoriteTeam } from "@/lib/favoriteTeam";
+import {
+  CREATE_BODY,
+  CREATE_CTA,
+  CREATE_NAME_HINT,
+  CREATE_NAME_LABEL,
+  CREATE_RULES_LABEL,
+  CREATE_SIZE_LABEL,
+  CREATE_TITLE,
+  FRIEND_DEFAULT_INVITES,
+  FRIEND_INVITE_SIZES,
+  FRIEND_NAME_MAX,
+  RULES_CHOICES,
+  friendReasonMessage,
+  friendsForTeams,
+  isUpsellReason,
+  nameBlock,
+  sizeNote,
+  teamsForFriends,
+  type FriendRules,
+} from "@/lib/friendLeagues";
+import { BirthdayCheck, FriendUpsell, failureText, muted } from "./FriendParts";
+import { useFriendOptions } from "./useFriendOptions";
+
+/** Step 4 of the approved flow: name the league, pick how many friends, pick the rules, create it. Mobile twin: mobile/src/components/friends/FriendLeagueCreate.tsx. */
+export function FriendLeagueCreate() {
+  const router = useRouter();
+  const state = useFriendOptions();
+  const [name, setName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [friends, setFriends] = useState(FRIEND_DEFAULT_INVITES);
+  const [rules, setRules] = useState<FriendRules>("simple");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ reason: string; upsell: { title: string; body: string } | null } | null>(null);
+  const [needAge, setNeedAge] = useState(false);
+  const [ageOk, setAgeOk] = useState(false);
+  const [ageBlocked, setAgeBlocked] = useState(false);
+
+  if (state.status === "loading") return <main className="page-shell"><SkeletonCard lines={6} /></main>;
+  if (state.status === "unavailable") {
+    return (
+      <main className="page-shell">
+        <EmptyState title="Friends leagues are not here yet" subtitle={friendReasonMessage("friend_leagues_unavailable")} centered />
+      </main>
+    );
+  }
+  const { options } = state;
+  const sizes = options.team_counts.map(friendsForTeams).filter((n) => FRIEND_INVITE_SIZES.includes(n));
+  const blockedAge = options.age === "under_13" || ageBlocked;
+  const block = nameBlock(name);
+  const upsell = refused ?? (options.can_create ? null : { reason: options.why_not || "premium_required", upsell: options.upsell ?? null });
+
+  const create = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const fav = readFavoriteTeam();
+      const res = await api.createFriendLeague({
+        name: name.trim(),
+        teams: teamsForFriends(friends),
+        rules,
+        sport: "football",
+        ...(firstName.trim() ? { display_name: firstName.trim(), team_name: firstName.trim() } : {}),
+        ...(fav ? { fav_team: fav } : {}),
+      });
+      if (res.ok && res.league) {
+        router.replace(`/friends/${res.league.code}/invite`);
+        return;
+      }
+      if (res.reason === "age_check_required") setNeedAge(true);
+      else if (isUpsellReason(res.reason)) setRefused({ reason: res.reason, upsell: res.upsell ?? null });
+      else setError(friendReasonMessage(res.reason, res.field));
+    } catch (e) {
+      setError(failureText(e));
+    }
+    setBusy(false);
+  };
+
+  const press = () => {
+    if (options.age !== "13_plus" && !ageOk) setNeedAge(true);
+    else void create();
+  };
+
+  if (needAge && !ageOk) {
+    return (
+      <main className="page-shell flex flex-col gap-4">
+        <h1 className="text-xl font-extrabold">{CREATE_TITLE}</h1>
+        <BirthdayCheck
+          onPassed={() => {
+            setAgeOk(true);
+            setNeedAge(false);
+            void create();
+          }}
+          onBlocked={() => {
+            setAgeBlocked(true);
+            setNeedAge(false);
+          }}
+        />
+      </main>
+    );
+  }
+
+  return (
+    <main className="page-shell flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-xl font-extrabold">{CREATE_TITLE}</h1>
+        <p className="text-sm" style={muted}>{CREATE_BODY}</p>
+      </div>
+      {upsell ? <FriendUpsell reason={upsell.reason} upsell={upsell.upsell} /> : null}
+      {blockedAge ? <p role="alert" className="text-sm" style={muted}>{friendReasonMessage("age_blocked")}</p> : null}
+      <Surface>
+        <div className="flex flex-col gap-3">
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            {CREATE_NAME_LABEL}
+            <Input value={name} maxLength={FRIEND_NAME_MAX} placeholder="Sunday Regulars" autoComplete="off" onChange={(e) => setName(e.target.value)} />
+            <span className="text-caption font-normal" style={muted}>{CREATE_NAME_HINT}</span>
+          </label>
+          <label className="flex flex-col gap-2 text-sm font-semibold">
+            Your first name
+            <Input value={firstName} maxLength={20} placeholder="Alex" autoComplete="off" onChange={(e) => setFirstName(e.target.value)} />
+            <span className="text-caption font-normal" style={muted}>Optional. Friends see it on your invite.</span>
+          </label>
+        </div>
+      </Surface>
+      <Surface>
+        <div className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold">{CREATE_SIZE_LABEL}</h2>
+          <SegmentedControl ariaLabel={CREATE_SIZE_LABEL} options={sizes.map((n) => ({ key: String(n), label: String(n) }))} active={String(friends)} onChange={(key) => setFriends(Number(key))} />
+          <p className="text-sm" style={muted}>{sizeNote(friends)}</p>
+        </div>
+      </Surface>
+      <Surface>
+        <div className="flex flex-col gap-3" role="radiogroup" aria-label={CREATE_RULES_LABEL}>
+          <h2 className="text-sm font-semibold">{CREATE_RULES_LABEL}</h2>
+          {RULES_CHOICES.map((choice) => (
+            <button
+              key={choice.key}
+              type="button"
+              role="radio"
+              aria-checked={rules === choice.key}
+              disabled={!choice.live}
+              onClick={() => setRules(choice.key)}
+              className="flex min-h-11 items-start gap-3 rounded-xl p-3 text-left"
+              style={{ border: `1px solid ${rules === choice.key ? "var(--color-accent)" : "var(--color-border)"}`, opacity: choice.live ? 1 : 0.7 }}
+            >
+              <span className="mt-1 inline-block h-4 w-4 flex-none rounded-full" aria-hidden="true" style={{ border: "2px solid var(--color-accent)", background: rules === choice.key ? "var(--color-accent)" : "transparent" }} />
+              <span className="flex flex-col gap-1">
+                <span className="flex items-center gap-2 text-sm font-bold">
+                  {choice.title}
+                  {choice.badge ? <Tag label={choice.badge} tone="positive" /> : null}
+                </span>
+                <span className="text-sm" style={muted}>{choice.body}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </Surface>
+      {error ? <ErrorState compact message={error} /> : null}
+      <Button fullWidth loading={busy} disabled={Boolean(block) || blockedAge || Boolean(upsell)} disabledReason={blockedAge ? friendReasonMessage("age_blocked") : (block ?? undefined)} onClick={press}>
+        {CREATE_CTA}
+      </Button>
+    </main>
+  );
+}

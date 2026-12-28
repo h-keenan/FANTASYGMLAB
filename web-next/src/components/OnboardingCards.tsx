@@ -6,6 +6,9 @@ import { createPortal } from "react-dom";
 import { Button, ButtonLink } from "@/components/Button";
 import { GUIDE_CARD_CTA, GUIDE_WEB_PATH } from "@/lib/firstLeagueGuide";
 import { OnboardingPlans } from "@/components/OnboardingPlans";
+import { ModeChoice } from "@/components/friends/ModeChoice";
+import { useFriendOptions } from "@/components/friends/useFriendOptions";
+import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -114,6 +117,9 @@ export function OnboardingCards({
   const steps = stepsForPath(path);
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
+  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
+  const friends = useFriendOptions(key === "practice");
+  const modeCard = key === "practice" && friends.status === "ready";
 
   useEffect(() => {
     trackOnboardingStepViewed(key, stepIndexFor(path, key));
@@ -185,7 +191,7 @@ export function OnboardingCards({
 
   if (!portalRoot) return null;
 
-  const card = ONBOARDING_CARDS[key];
+  const card = modeCard ? { ...ONBOARDING_CARDS[key], title: MODE_TITLE, body: MODE_BODY } : ONBOARDING_CARDS[key];
   const primaryLabel = key === "welcome" ? WELCOME_CTA : key === "team" ? continueWithTeamLabel(team) : key === "level" ? "Continue" : isLast ? FINISH_LABEL : NEXT_LABEL;
   const connectCard = key === "connect";
   const welcome = key === "welcome";
@@ -343,7 +349,15 @@ export function OnboardingCards({
               </>
             ) : null}
 
-            {key === "practice" ? (
+            {modeCard ? (
+              <ModeChoice
+                onLeave={() => markOnboardingStepCompleted(DEVICE_PROGRESS_ID, "carousel")}
+                onPractice={startPractice}
+                onHaveLeague={() => go(steps.indexOf("connect"))}
+              />
+            ) : null}
+
+            {key === "practice" && !modeCard ? (
               <>
                 <ul className="ob-list" data-testid="onboarding-game-card">
                   {PRACTICE_POINTS.map((p) => (
@@ -403,7 +417,7 @@ export function OnboardingCards({
                   {BACK_LABEL}
                 </button>
               ) : null}
-              {connectCard || key === "plans" ? null : (
+              {connectCard || key === "plans" || modeCard ? null : (
                 <Button onClick={next} disabled={key === "level" && !path} className="flex-1" style={{ alignSelf: "auto" }}>
                   {primaryLabel}
                 </Button>
