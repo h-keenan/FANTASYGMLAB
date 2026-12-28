@@ -18,7 +18,7 @@ import type { DeskPictureLayout } from '../../lib/deskLayout';
  * over the stadium, so it needs a scrim: dark in dark mode (white text), pale in light mode (dark text). Measured against the
  * artwork at 390 wide: headline text 9:1 or better, the green +points token 4.5:1 or better (HERO_GREEN in light), header 6.9:1.
  */
- 
+
 const PICTURES = {
   dark: { phone: require('../../../assets/desk/home_phone.jpg'), tablet: require('../../../assets/desk/home_tablet.jpg') },
   light: { phone: require('../../../assets/desk/home-day_phone.jpg'), tablet: require('../../../assets/desk/home-day_tablet.jpg') },
@@ -28,7 +28,7 @@ export const PAGE_PICTURES = {
   dark: require('../../../assets/desk/stad_phone.jpg'),
   light: require('../../../assets/desk/stad-day_phone.jpg'),
 } as const;
- 
+
 
 /** The green "+7.4" over the picture: darker than the theme green in light mode, which sits on a pale scrim. */
 export const HERO_GREEN = { dark: '#30d158', light: '#0e6527' } as const;

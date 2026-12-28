@@ -16,9 +16,9 @@ import { useMotion } from '../../lib/useMotion';
  * Interruptible: both directions are springs on one shared value, so a Back during the opening simply reverses from where it is.
  * Reduce Motion: no movement, only a short crossfade.
  */
- 
+
 export function withZoom(Screen: React.ComponentType<any>): React.ComponentType<any> {
-   
+
   function ZoomScreen(props: any) {
     const key: string = props.route?.key ?? '';
     const rect = useRef<ZoomRect | null | undefined>(undefined);
