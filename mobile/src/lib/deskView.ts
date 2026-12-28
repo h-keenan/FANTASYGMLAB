@@ -8,7 +8,7 @@
 import { ordinal } from './leaguesGlance.ts';
 import { shortPlayerName } from './playerNameDisplay.ts';
 import { TEAM_COLORS } from './teamColors.ts';
-import type { DeskEvent, DeskGame, DeskLeague, DeskLegacyGame, DeskGlance, DeskLive, DeskMoves, DeskMove, DeskRecord } from './deskTypes.ts';
+import type { DeskEvent, DeskGame, DeskLeague, DeskLegacyGame, DeskGlance, DeskLive, DeskMoves, DeskMove, DeskRecord, DeskSnapshot } from './deskTypes.ts';
 
 export type DeskMode = 'beginner' | 'advanced';
 
@@ -414,4 +414,63 @@ export function todayTarget(leagues: readonly { league_id: string; league_name: 
   if (!leagues.length) return null;
   const pick = leagues.find((l) => l.league_id === lastLeagueId) ?? leagues[0];
   return { leagueId: pick.league_id, leagueName: pick.league_name };
+}
+
+/** How one Desk panel stands: ok, soon (the server has not got this yet: 404 or the fields are missing), error (a real failure with nothing saved), loading. */
+export type PanelStatus = 'ok' | 'soon' | 'error' | 'loading';
+
+export interface DeskAvailability {
+  games: PanelStatus;
+  moves: PanelStatus;
+  players: PanelStatus;
+  /** One calm line when several panels are not there yet; the per-panel lines are then left out. */
+  shared: string | null;
+  gamesNote: string | null;
+  movesNote: string | null;
+  playersNote: string | null;
+}
+
+interface AvailabilityInput {
+  snapshot: DeskSnapshot;
+  loaded: Record<'glance' | 'moves' | 'live', boolean>;
+  failed: Record<'glance' | 'moves' | 'live', boolean>;
+  missing: Record<'glance' | 'moves' | 'live', boolean>;
+}
+
+/**
+ * Decides, panel by panel, whether something is simply not on the server yet ("coming soon") or really failed, so the Desk never shows
+ * a blank panel, a fake zero, "no games" or "no moves" when we just do not know. Offline and signed-out are separate (the Desk's own
+ * note and the sign-in screen); this only looks at what the server answered.
+ */
+export function deskAvailability(s: AvailabilityInput): DeskAvailability {
+  const { snapshot: snap, loaded, failed, missing } = s;
+  const leagues = snap.glance?.leagues ?? [];
+  const status = (part: 'glance' | 'moves' | 'live', hasData: boolean, fieldsOk: boolean): PanelStatus => {
+    if (missing[part]) return 'soon';
+    if (hasData) return fieldsOk ? 'ok' : 'soon';
+    if (failed[part]) return 'error';
+    return loaded[part] ? 'soon' : 'loading';
+  };
+  // Games: the live feed, else the older glance list. Either one is enough.
+  const liveGames = snap.live?.games;
+  const glanceGames = snap.glance?.nfl_games;
+  let games: PanelStatus;
+  if (liveGames || glanceGames) games = 'ok';
+  else if (snap.live && snap.live.state === 'offseason') games = 'ok';
+  else games = status('live', Boolean(snap.live), false);
+  const moves: PanelStatus = snap.moves?.state === 'unavailable' ? 'error' : status('moves', Boolean(snap.moves), snap.moves?.state != null);
+  const anyPlayingField = leagues.some((l) => Array.isArray(l.playing_today));
+  const players: PanelStatus = !snap.glance ? (failed.glance ? 'error' : missing.glance ? 'soon' : loaded.glance ? 'soon' : 'loading') : !leagues.length ? 'ok' : anyPlayingField ? 'ok' : 'soon';
+  const soon = [games, moves, players].filter((p) => p === 'soon').length;
+  const shared = soon >= 2 ? 'Live scores, moves and your players are coming soon. Pull down to check again.' : null;
+  const one = (p: PanelStatus, soonText: string, errText: string) => (shared ? null : p === 'soon' ? soonText : p === 'error' ? errText : null);
+  return {
+    games,
+    moves,
+    players,
+    shared,
+    gamesNote: one(games, 'Live scores are coming soon.', 'Scores could not load. Pull down to try again.'),
+    movesNote: one(moves, 'Moves are coming soon.', 'Moves could not load. Pull down to try again.'),
+    playersNote: one(players, 'Your players are coming soon.', 'Your players could not load. Pull down to try again.'),
+  };
 }
