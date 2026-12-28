@@ -51,6 +51,7 @@ import { useCollegeInterest } from '../context/CollegeInterestContext';
 import { useDensity, type UiDensity } from '../context/DensityContext';
 import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { EXPERIENCE_LEVEL_OPTIONS, type ExperienceLevel } from '../lib/experienceCopy';
+import { requestOrbMenu, requestOrbSearch } from '../lib/orbEvents';
 import { useThemeMode, type ThemeMode } from '../context/ThemeModeContext';
 import { useShowcaseMode } from '../context/ShowcaseModeContext';
 import ReferralCard from '../components/ReferralCard';
@@ -550,7 +551,14 @@ export default function MoreScreen({ navigation, route }: Props) {
 
         {route.params?.leagueId ? <LeagueSettingsSection leagueId={route.params.leagueId} leagueName={route.params.leagueName} /> : null}
 
-        <SectionHeading title="Account" topGap={isGuest ? 0 : 16} />
+        {/* The assistant, the page menu and News used to sit on the bar / Home header; the Desk's bar has four tabs, so they are here. */}
+        <Surface padding="none" style={[styles.groupCard, { marginTop: isGuest ? 0 : spacing.lg }]}>
+          <SettingsRow icon="search-outline" iconColor={colors.accent} label="Search FantasyDesk" description="Find any page, player or tool" onPress={requestOrbSearch} showDivider />
+          <SettingsRow icon="grid-outline" iconColor={colors.accent} label="Menu and GM assistant" description="Every page, in one list" onPress={requestOrbMenu} showDivider />
+          <SettingsRow icon="newspaper-outline" iconColor={colors.accent} label="News" description="NFL news and your league's weekly recap" onPress={() => navigation.navigate('News')} showDivider={false} />
+        </Surface>
+
+        <SectionHeading title="Account" topGap={16} />
         <Surface padding="none" style={styles.groupCard}>
           {isGuest ? (
             <SettingsRow
@@ -651,6 +659,7 @@ export default function MoreScreen({ navigation, route }: Props) {
             icon="school-outline"
             iconColor={colors.violet}
             label="Experience level"
+            description="Sets how much The Desk shows. Beginner is one matchup, your players, games and first steps."
             value={experienceTitle}
             chevronOpen={openRow === 'experience'}
             onPress={() => toggleRow('experience')}

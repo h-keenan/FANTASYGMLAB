@@ -6,36 +6,16 @@ import { decideLaunchRoute, isStaleLeagueError, type LaunchRouteInput } from './
 const base: LaunchRouteInput = {
   signedIn: true,
   onboardingComplete: true,
-  lastLeague: { leagueId: '123', leagueName: 'Dynasty Bros' },
   trialLapseUnseen: false,
   pendingPushTap: false,
   showcaseMode: false,
 };
 
-test('last league present opens its Dashboard with launch params', () => {
-  assert.deepEqual(decideLaunchRoute(base), {
-    name: 'Dashboard',
-    params: { leagueId: '123', leagueName: 'Dynasty Bros', fromLaunch: true },
-  });
+test('a returning user opens The Desk', () => {
+  assert.deepEqual(decideLaunchRoute(base), { name: 'Desk' });
 });
 
-test('no last league falls back to Home', () => {
-  assert.deepEqual(decideLaunchRoute({ ...base, lastLeague: null }), { name: 'Home' });
-  assert.deepEqual(decideLaunchRoute({ ...base, lastLeague: undefined }), { name: 'Home' });
-});
-
-test('malformed last league falls back to Home', () => {
-  for (const bad of ['x', 5, [], {}, { leagueId: 7, leagueName: 'a' }, { leagueId: '  ', leagueName: 'a' }]) {
-    assert.deepEqual(decideLaunchRoute({ ...base, lastLeague: bad }), { name: 'Home' });
-  }
-});
-
-test('missing league name gets a generic one', () => {
-  const route = decideLaunchRoute({ ...base, lastLeague: { leagueId: '9' } });
-  assert.deepEqual(route, { name: 'Dashboard', params: { leagueId: '9', leagueName: 'League', fromLaunch: true } });
-});
-
-test('signed out never opens a league', () => {
+test('signed out never opens the Desk', () => {
   assert.deepEqual(decideLaunchRoute({ ...base, signedIn: false }), { name: 'Home' });
 });
 
