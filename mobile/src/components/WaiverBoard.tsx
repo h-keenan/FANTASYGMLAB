@@ -331,12 +331,12 @@ export function exploreBoardRows(players: ReadonlyArray<WaiverPlayer>, board: Wa
 }
 
 /** One Explore-all row: the identity plus value, PPG, rank, schedule, gain and fit. */
-export function ExploreAllRow({ row, onOpen }: { row: ReturnType<typeof exploreRows>[number]; onOpen: (p: WaiverPlayer) => void }) {
+export function ExploreAllRow({ row, onOpen, first = false, last = false }: { row: ReturnType<typeof exploreRows>[number]; onOpen: (p: WaiverPlayer) => void; first?: boolean; last?: boolean }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const p = row.player;
   return (
-    <View style={styles.exploreRow} testID="explore-row">
+    <View style={[styles.exploreRow, first && styles.exploreRowFirst, last && styles.exploreRowLast]} testID="explore-row">
       <PlayerIdentityRow
         playerId={p.player_id}
         name={p.name}
@@ -405,6 +405,9 @@ function createStyles(colors: ThemeColors) {
     gainFill: { height: 7, borderRadius: 4 },
     detail: { gap: spacing.sm, paddingTop: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
     detailText: { fontSize: FS.body, lineHeight: 22, color: colors.textPrimary },
-    exploreRow: { gap: spacing.xs, paddingVertical: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    // One grouped glass surface made of the rows themselves (first/last round the corners): no blur per row in a scrolling list.
+    exploreRow: { gap: spacing.xs, paddingVertical: spacing.sm, paddingHorizontal: spacing.md, backgroundColor: colors.glass, borderLeftWidth: StyleSheet.hairlineWidth * 1.5, borderRightWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+    exploreRowFirst: { borderTopWidth: StyleSheet.hairlineWidth * 1.5, borderTopLeftRadius: radii.md, borderTopRightRadius: radii.md },
+    exploreRowLast: { borderBottomWidth: StyleSheet.hairlineWidth * 1.5, borderBottomColor: colors.glassBorder, borderBottomLeftRadius: radii.md, borderBottomRightRadius: radii.md },
   });
 }

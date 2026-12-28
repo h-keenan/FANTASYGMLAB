@@ -13,9 +13,7 @@ import AnalyticsSection from '../components/AnalyticsSection';
 import AnimatedCard from '../components/AnimatedCard';
 import { SkeletonPage } from '../components/Skeleton';
 import EmptyState from '../components/EmptyState';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import MetricCard from '../components/MetricCard';
 import OverallRatingBadge from '../components/OverallRatingBadge';
@@ -134,11 +132,7 @@ export default function TeamRosterScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);

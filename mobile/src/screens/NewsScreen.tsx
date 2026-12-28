@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Linking, RefreshControl, ScrollView, SectionList, StyleSheet, View } from 'react-native';
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
+import { Surface } from '../components/kit';
 import { useHeaderHeight } from '@react-navigation/elements';
 
 import AccentCard from '../components/AccentCard';
@@ -377,7 +378,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                   </AccentCard>
                 ) : null}
                 {rest.length > 0 ? (
-                  <View style={styles.groupCard}>
+                  <Surface padding="none" style={styles.groupCard}>
                     {rest.map((item, itemIndex) => (
                       <NewsRow
                         key={item.link ?? `${item.title ?? 'item'}-${item.published_ts ?? 0}-${itemIndex}`}
@@ -385,7 +386,7 @@ function NflNews({ route, tab, onTab }: { route?: { params?: NewsParams }; tab: 
                         showDivider={itemIndex < rest.length - 1}
                       />
                     ))}
-                  </View>
+                  </Surface>
                 ) : null}
               </View>
               </RowEnter>
@@ -531,7 +532,7 @@ function createStyles(colors: ThemeColors) {
     group: { marginBottom: spacing.md },
     groupHeaderRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, marginBottom: spacing.sm },
     heroGap: { marginBottom: spacing.sm },
-    groupCard: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    groupCard: { paddingHorizontal: spacing.md, paddingVertical: spacing.xs },
     error: {
       color: colors.danger,
       paddingHorizontal: spacing.lg,

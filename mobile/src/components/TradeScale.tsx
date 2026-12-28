@@ -152,7 +152,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     wrap: { gap: spacing.sm },
     columns: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-start' },
-    column: { flex: 1, minWidth: 0, gap: 4, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    column: { flex: 1, minWidth: 0, gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     head: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     dot: { width: 6, height: 6, borderRadius: 3 },
     kicker: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
@@ -160,10 +160,10 @@ function createStyles(colors: ThemeColors) {
     assetMain: { flex: 1, minWidth: 0 },
     remove: { width: 32, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
     removeText: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textTertiary },
-    add: { alignItems: 'flex-start', justifyContent: 'center' },
+    add: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed', borderColor: colors.accent, borderRadius: radii.md },
     addPlus: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.accent },
     addHint: { fontSize: FS.caption, fontWeight: '700', color: colors.textTertiary, textAlign: 'center', paddingHorizontal: 4 },
-    meterCard: { gap: 4, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    meterCard: { gap: 4, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     actions: { flexDirection: 'row', gap: spacing.sm, alignItems: 'stretch' },
     action: { flex: 1, minWidth: 0 },
   });

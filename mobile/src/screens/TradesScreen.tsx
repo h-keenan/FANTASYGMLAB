@@ -1,13 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import PressableScale from '../components/PressableScale';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useHeaderHeight } from '@react-navigation/elements';
-import { Ionicons } from '@expo/vector-icons';
 
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import TradeAnalyzerScreen from './TradeAnalyzerScreen';
 import TradeFinderScreen from './TradeFinderScreen';
@@ -70,23 +66,10 @@ export default function TradesScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          {espn ? null : <GmStanceHeaderButton leagueId={leagueId} />}
-          {/* Same Trade History affordance Trade Hub used to carry on its own
-              header (discoverability audit, 2026-09-26) — now lives on the
-              shared Trades header instead of just one of the three tabs. */}
-          <PressableScale
-            onPress={() => navigation.navigate('TradeHistory')}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Trade History"
-            accessibilityHint="Trades you've confirmed and how they've worked out"
-          >
-            <Ionicons name="time-outline" size={20} color={colors.textSecondary} />
-          </PressableScale>
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName}
+          hideStance={espn}
+          extras={[{ key: 'history', title: 'Trade History', iconName: 'time-outline', accessibilityLabel: 'Trade History', onPress: () => navigation.navigate('TradeHistory') }]}
+         />
       ),
     });
   }, [navigation, leagueId, leagueName, colors.textSecondary, espn]);

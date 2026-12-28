@@ -554,7 +554,7 @@ function createStyles(colors: ThemeColors) {
       height: 68,
       paddingHorizontal: spacing.sm,
       paddingTop: spacing.sm,
-      backgroundColor: 'transparent',
+      backgroundColor: colors.glass,
       borderRadius: 6,
     },
     barCol: { flex: 1, alignItems: 'center', gap: 2 },

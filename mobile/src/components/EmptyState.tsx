@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import PressableScale from './PressableScale';
 import AppText from './AppText';
+import GlassCard from './GlassCard';
 import { Ionicons } from '@expo/vector-icons';
 
 import Button from './Button';
@@ -44,7 +45,7 @@ export default function EmptyState({
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
   return (
-    <View style={styles.container}>
+    <GlassCard style={styles.container}>
       {icon ? (
         <View style={styles.ring} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <Ionicons name={icon} size={22} color={colors.accent} />
@@ -63,7 +64,7 @@ export default function EmptyState({
         ) : null}
         {helpTopic ? <HelpLink context={{ topic: helpTopic }} style={{ alignSelf: 'flex-start' }} /> : null}
       </View>
-    </View>
+    </GlassCard>
   );
 }
 

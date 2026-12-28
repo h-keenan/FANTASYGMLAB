@@ -23,11 +23,9 @@ import { setTodayShownAt } from '../lib/offlineToday';
 import FreshnessLabel from '../components/FreshnessLabel';
 import PushPermissionPrompt from '../components/PushPermissionPrompt';
 import CollegeFootballInterestPrompt from '../components/CollegeFootballInterestPrompt';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import { clearLastLeague } from '../lib/lastLeague';
 import { isStaleLeagueError } from '../lib/launchRoute';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
 import InsightRow from '../components/InsightRow';
 import PlayerInsightRow from '../components/PlayerInsightRow';
@@ -391,14 +389,9 @@ export default function DashboardScreen({ route, navigation }: Props) {
             </PressableScale>
           ),
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <PressableScale hitSlop={8} onPress={() => navigation.navigate('Dashboard', { leagueId, leagueName, focus: 'alerts' })} accessibilityRole="button" accessibilityLabel="Alerts">
-            <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
-          </PressableScale>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName}
+          extras={[{ key: 'alerts', title: 'Alerts', iconName: 'notifications-outline', onPress: () => navigation.navigate('Dashboard', { leagueId, leagueName, focus: 'alerts' }) }]}
+         />
       ),
     });
   }, [navigation, leagueId, leagueName, colors, styles]);

@@ -100,7 +100,7 @@ export default function TopProspectsAtPick({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { gap: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, padding: spacing.md },
+    card: { gap: spacing.sm, backgroundColor: colors.glass, borderRadius: radii.md, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, padding: spacing.md },
     head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, flexWrap: 'wrap' },
     title: { fontSize: FS.bodyLg, fontWeight: '800', color: colors.textPrimary },
     body: { fontSize: FS.bodySm, color: colors.textSecondary },

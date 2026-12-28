@@ -43,16 +43,24 @@ interface SavedLeagueRow {
  * Because of that row the button now shows from one saved league up (it
  * used to need two); still hidden with zero.
  */
-function LeagueSwitcher({
+export function LeagueSwitcher({
   leagueId,
   leagueName,
+  controlled,
 }: {
   leagueId: string;
   leagueName: string;
+  /** Opened from LeagueHeaderMenu: no button of its own, and the sheet shows even with no saved leagues (it still offers Add a league). */
+  controlled?: { open: boolean; onClose: () => void };
 }) {
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const open = controlled ? controlled.open : openLocal;
+  const setOpen = (next: boolean) => {
+    if (controlled && !next) controlled.onClose();
+    else setOpenLocal(next);
+  };
   const [savedLeagues, setSavedLeagues] = useState<SavedLeagueRow[]>([]);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -76,7 +84,7 @@ function LeagueSwitcher({
     };
   }, [attempt]);
 
-  if (savedLeagues.length < 1 && !failed) return null;
+  if (!controlled && savedLeagues.length < 1 && !failed) return null;
   // UI pass 7 (web twin: LeagueSwitcherSheet): the current league first, search from 6 leagues, names wrap (never ellipsized).
   const shownLeagues = filterLeagues(savedLeagues, query, leagueId);
 
@@ -89,9 +97,11 @@ function LeagueSwitcher({
 
   return (
     <>
-      <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Switch league">
-        <Ionicons name="swap-vertical" size={18} color={colors.textPrimary} />
-      </PressableScale>
+      {controlled ? null : (
+        <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Switch league">
+          <Ionicons name="swap-vertical" size={18} color={colors.textPrimary} />
+        </PressableScale>
+      )}
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>

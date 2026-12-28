@@ -23,7 +23,7 @@ export default function ScreenHeaderTitle({ screen, league }: { screen: string; 
         </AppText>
       ) : league ? (
         // A tab page (the pill names it): the league is the title.
-        <AppText style={styles.screen} numberOfLines={2}>
+        <AppText style={styles.screen} numberOfLines={1}>
           {league}
         </AppText>
       ) : null}

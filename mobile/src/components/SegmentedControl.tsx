@@ -79,7 +79,7 @@ export default function SegmentedControl<T extends string>({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.segmentTrack },
+    track: { padding: 2, borderRadius: radii.segment, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     inner: { flexDirection: 'row' },
     pill: { position: 'absolute', top: 0, bottom: 0, left: 0, borderRadius: radii.segmentInner, backgroundColor: colors.segmentSelected },
     segment: { flex: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.sm, borderRadius: radii.segmentInner },
