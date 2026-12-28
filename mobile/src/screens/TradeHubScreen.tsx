@@ -14,7 +14,7 @@ import ErrorState from '../components/ErrorState';
 import MeterRow, { CONFIDENCE_LEVELS } from '../components/ConfidenceMeter';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
 import GridBackground from '../components/GridBackground';
-import SegmentedControl from '../components/SegmentedControl';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import { RowEnter } from '../components/Enter';
 import TradeHeroCard from '../components/TradeHeroCard';
 import { LargeTitle, SectionTitle } from '../components/TitleKit';
@@ -319,16 +319,15 @@ export default function TradeHubScreen({ leagueId, leagueName, navigation }: Pro
               <LargeTitle>{TRADE_HUB_COPY.title}</LargeTitle>
               <InfoMark label="Trade Hub" lines={tradeHubInfoLines(copy, postureSentence)} />
             </View>
-            <View style={styles.viewModeSwitch}>
-            <SegmentedControl<'for_you' | 'all_trades'>
-              options={[
-                { key: 'for_you', label: TRADE_HUB_COPY.forYou },
-                { key: 'all_trades', label: TRADE_HUB_COPY.allTrades },
-              ]}
-              active={viewMode}
-              onChange={(key) => (key === 'for_you' ? setViewMode('for_you') : onSelectAllTrades())}
+            {/* One small control (not a second tab row): the same two views, picked from a short sheet. */}
+            <FilterDropdownButton<string>
+              select
+              label="Show trades"
+              options={[TRADE_HUB_COPY.forYou, TRADE_HUB_COPY.allTrades]}
+              value={isForYou ? TRADE_HUB_COPY.forYou : TRADE_HUB_COPY.allTrades}
+              onChange={(next) => (next === TRADE_HUB_COPY.forYou ? setViewMode('for_you') : onSelectAllTrades())}
+              testID="trade-hub-view-select"
             />
-            </View>
           </View>
           {staleAsOf ? <FreshnessLabel datasets={[]} report={null} leagueAsOf={staleAsOf} /> : null}
           {heroIdea && activeData.length === 0 ? null : (
@@ -750,8 +749,7 @@ function createStyles(colors: ThemeColors) {
   content: { padding: spacing.lg, paddingBottom: spacing.xl * 4 },
   disclaimer: { fontSize: FS.caption, color: colors.textTertiary, marginBottom: spacing.md },
   titleWithInfo: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  viewModeRow: { gap: spacing.sm, marginBottom: spacing.sm },
-  viewModeSwitch: { alignSelf: 'stretch' },
+  viewModeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, marginBottom: spacing.sm },
   loadMoreButton: { alignSelf: 'center', marginTop: spacing.sm, marginBottom: spacing.xl, paddingHorizontal: spacing.xl },
   loading: { marginVertical: spacing.xl },
   skeletonWrap: { marginTop: spacing.sm },

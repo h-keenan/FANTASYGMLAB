@@ -5,6 +5,8 @@ import { useNavigation } from '@react-navigation/native';
 import SegmentedTabBar from './SegmentedTabBar';
 import { pageTabFamily, activePageTab, type PageTabFamilyKey } from '../lib/pageFamilies';
 import { familyRoute, familyTabOptions } from '../lib/pageFamilyRoutes';
+import { useAppFooterOwnsOrb } from '../lib/appFooterChrome';
+import { familyTabKeysAfterFooter } from '../lib/appFooter';
 import { useShowProTags } from '../lib/useShowProTags';
 import { PAGE_TOP_GAP, spacing } from '../theme';
 
@@ -14,7 +16,8 @@ import { PAGE_TOP_GAP, spacing } from '../theme';
  * (`replace`, so the back stack does not grow one entry per tab), except tabs the host handles itself (`onLocalSelect`
  * returns true), e.g. the Trades host's Hub / Finder / Analyzer panes.
  *
- * The tab row stays on the page: the app's bottom bar is always the same five items (Today, Team, Players, Waivers, Trades).
+ * The bottom bar is always the same five items (Today, Team, Players, Waivers, Trades). While it is shown, the Team family's tabs it already
+ * offers (Roster, Players, Waivers) are not repeated here (lib/appFooter.ts familyTabKeysAfterFooter); a strip with one tab left draws nothing.
  */
 export default function PageFamilyTabs({
   family,
@@ -35,7 +38,8 @@ export default function PageFamilyTabs({
 }) {
   const navigation = useNavigation<any>();
   const def = pageTabFamily(family);
-  const options = useMemo(() => familyTabOptions(family, leagueId), [family, leagueId]);
+  const footerShown = useAppFooterOwnsOrb();
+  const options = useMemo(() => familyTabKeysAfterFooter(family, familyTabOptions(family, leagueId), footerShown), [family, leagueId, footerShown]);
   const showPro = useShowProTags();
   const select = useCallback(
     (key: string) => {
@@ -48,7 +52,6 @@ export default function PageFamilyTabs({
     },
     [active, onLocalSelect, def, leagueId, leagueName, navigation],
   );
-  // The bottom bar is always the same five items, so a page's own tabs stay up here (they no longer move into the bar).
   if (options.length < 2) return null;
   return (
     <View style={padded ? styles.wrap : styles.inline} accessibilityLabel={def.label}>
