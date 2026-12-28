@@ -865,7 +865,7 @@ export function WaiversContent({
                         aria-expanded={moreOpen}
                         onClick={() => setMoreOpen((o) => !o)}
                         data-testid="more-adds-expand"
-                        className="justify-between"
+                        className="justify-between w-full gap-2"
                       >
                         <span>{seeAllLabel("adds on the wire", visibleSecondary.length, WAIVER_LIST_SHOWN, moreOpen)}</span>
                         <span className="flex items-center gap-1" style={{ color: "var(--color-text-secondary)" }}>
