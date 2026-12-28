@@ -96,7 +96,7 @@ def kick(league_id: str, *, now: float | None = None) -> bool:
     try:
         if os.environ.get("LEAGUE_BUNDLE") == "0" or (os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("LEAGUE_BUNDLE_IN_TESTS")):
             return False
-        if not league_id or str(league_id).startswith(("espn:", "fleaflicker:", "mfl:", "yahoo:")):
+        if not league_id or str(league_id).startswith(("espn:", "fleaflicker:", "mfl:", "yahoo:", "manual:")):
             return False
         if sleeper_budget.over_soft_threshold():
             with _lock:

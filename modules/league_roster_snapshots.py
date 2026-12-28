@@ -75,7 +75,7 @@ LOOKUP_BATCH = 100
 # More than this share of attempted leagues failing is an outage, not noise.
 MAX_FAILED_FRACTION = 0.2
 
-EXTERNAL_PREFIXES = ("espn:", "fleaflicker:", "mfl:", "yahoo:")
+EXTERNAL_PREFIXES = ("espn:", "fleaflicker:", "mfl:", "yahoo:", "manual:")
 HASH_LEN = 32
 
 

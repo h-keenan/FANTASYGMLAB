@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from modules import espn_leagues, fleaflicker_leagues, mfl_leagues, yahoo_leagues
+from modules import espn_leagues, fleaflicker_leagues, manual_leagues, mfl_leagues, yahoo_leagues
 from modules.external_league_common import ExternalLeagueError
 
 PLATFORM_LABELS = {
@@ -22,6 +22,8 @@ PLATFORM_LABELS = {
     fleaflicker_leagues.FLEAFLICKER_PLATFORM: fleaflicker_leagues.FLEAFLICKER_LABEL,
     mfl_leagues.MFL_PLATFORM: "MFL",
     yahoo_leagues.YAHOO_PLATFORM: yahoo_leagues.YAHOO_LABEL,
+    # A typed-in team (modules.manual_leagues): one roster, no opponents; it serves a smaller route list than the platforms.
+    manual_leagues.MANUAL_PLATFORM: manual_leagues.MANUAL_LABEL,
 }
 PREFIXES = tuple(f"{platform}:" for platform in PLATFORM_LABELS)
 NOT_AVAILABLE_REASON = espn_leagues.ESPN_NOT_AVAILABLE_REASON
@@ -33,6 +35,7 @@ _MODULES = {
     mfl_leagues.MFL_PLATFORM: mfl_leagues,
     # Yahoo needs the caller's OAuth login bound to the request (modules.yahoo_leagues.bind_request_login).
     yahoo_leagues.YAHOO_PLATFORM: yahoo_leagues,
+    manual_leagues.MANUAL_PLATFORM: manual_leagues,
 }
 
 
@@ -104,7 +107,7 @@ def preview_league(platform: str, league_id: Any, season: Any) -> dict[str, Any]
     return module.preview_payload(snapshot)
 
 
-_LEAGUE_PATH_PATTERN = re.compile(r"^/v1/(?:leagues|portfolio/leagues)/((?:espn|fleaflicker|mfl|yahoo):[^/]*)(/.*)?$")
+_LEAGUE_PATH_PATTERN = re.compile(r"^/v1/(?:leagues|portfolio/leagues)/((?:espn|fleaflicker|mfl|yahoo|manual):[^/]*)(/.*)?$")
 
 
 def gated_league_path(path: str) -> bool:
@@ -113,11 +116,16 @@ def gated_league_path(path: str) -> bool:
     match = _LEAGUE_PATH_PATTERN.match(path or "")
     if not match or path.startswith("/v1/portfolio/"):
         return False
-    return not espn_leagues.is_supported_league_route(match.group(2) or "")
+    suffix = match.group(2) or ""
+    if platform_of(match.group(1)) == manual_leagues.MANUAL_PLATFORM:
+        return not manual_leagues.is_supported_league_route(suffix)
+    return not espn_leagues.is_supported_league_route(suffix)
 
 
 def not_available_payload(path: str = "") -> dict[str, Any]:
     match = _LEAGUE_PATH_PATTERN.match(path or "")
+    if match and platform_of(match.group(1)) == manual_leagues.MANUAL_PLATFORM:
+        return manual_leagues.not_available_payload()
     platform = platform_of(match.group(1)) if match else espn_leagues.ESPN_PLATFORM
     platform = platform or espn_leagues.ESPN_PLATFORM
     message = f"Not available for {PLATFORM_LABELS[platform]} leagues yet."

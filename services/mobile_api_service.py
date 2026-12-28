@@ -201,6 +201,7 @@ from modules import (
     rookie_adp,
     espn_leagues,
     external_leagues,
+    manual_leagues,
     games,
     external_matchups,
     faab,
@@ -906,6 +907,14 @@ async def _http_exception_handler(request: Request, exc: HTTPException):
     return JSONResponse(status_code=exc.status_code, content=content, headers=exc.headers)
 
 
+def _external_not_available_reason(league_id: str) -> str:
+    """The stable "not available" reason for an imported league key: a typed-in team has its own."""
+
+    if manual_leagues.is_league_key(league_id):
+        return manual_leagues.NOT_AVAILABLE_REASON
+    return espn_leagues.ESPN_NOT_AVAILABLE_REASON
+
+
 def _league_missing_error(league_id: str) -> Exception:
     """The error for a league read that came back empty: a recorded Sleeper outage / rate limit / bad response is a retryable
     ProviderError (503/429/502), anything else is the usual 404. Never touches the network."""
@@ -1294,6 +1303,44 @@ async def _bind_yahoo_login(authorization: str | None = Header(default=None)) ->
 app.router.dependencies.append(Depends(_bind_yahoo_login))
 
 
+_MANUAL_LOGIN_MEMO: dict[str, tuple[float, tuple[str, str] | None]] = {}
+_MANUAL_LOGIN_MEMO_SECONDS = 60.0
+
+
+def _resolve_manual_login(token: str) -> tuple[str, str] | None:
+    """Bearer token -> (user_id, that same token) or None. A typed-in team is read from the caller's own user_settings row
+    with their own token, so the row-level rules decide whose data it is. Memoized briefly by a hash of the token."""
+
+    memo_key = hashlib.sha256(token.encode("utf-8")).hexdigest()
+    cached = _MANUAL_LOGIN_MEMO.get(memo_key)
+    if cached and time.time() - cached[0] < _MANUAL_LOGIN_MEMO_SECONDS:
+        return cached[1]
+    config = auth_supabase.get_supabase_config()
+    found: tuple[str, str] | None = None
+    if auth_supabase.is_configured(config):
+        user, _error = auth_supabase.fetch_auth_user_cached(config, token)
+        user_id = str((user or {}).get("id") or "")
+        if user_id:
+            found = (user_id, token)
+    if len(_MANUAL_LOGIN_MEMO) > 512:
+        _MANUAL_LOGIN_MEMO.clear()
+    _MANUAL_LOGIN_MEMO[memo_key] = (time.time(), found)
+    return found
+
+
+async def _bind_manual_login(authorization: str | None = Header(default=None)) -> None:
+    """Make the caller's identity available to this request, lazily (no network work until a typed-in team is read)."""
+
+    scheme, _, token = (authorization or "").strip().partition(" ")
+    if scheme.lower() != "bearer" or not token.strip():
+        return
+    clean = token.strip()
+    manual_leagues.bind_request_login(manual_leagues.RequestLogin(lambda: _resolve_manual_login(clean)))
+
+
+app.router.dependencies.append(Depends(_bind_manual_login))
+
+
 def optional_user(
     request: Request,
     authorization: str | None = Header(default=None),
@@ -1628,6 +1675,12 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "read_truncated",
     "partial_notes",
 )
+# Count tables for the exporter's Feature Adoption and premium funnel tabs. Rows are rebuilt from these fields only, so a
+# new field on the internal report never reaches the export by itself. Names come from fixed server maps, not clients.
+_FOUNDER_EXPORT_COUNT_TABLES: dict[str, tuple[str, tuple[str, ...]]] = {
+    "product_modules": ("module", ("users", "sessions", "views", "meaningful_interactions")),
+    "premium": ("event", ("count",)),
+}
 # Defense in depth: nothing identifying may ever leave through this route even if a future report field adds one.
 _FOUNDER_EXPORT_FORBIDDEN_KEYS = frozenset(
     {"email", "user_id", "user_key", "account_hash", "anon_id", "session_key", "username", "name", "token", "league_id"}
@@ -1640,6 +1693,25 @@ def _founder_export_scrub(value: Any) -> Any:
     if isinstance(value, list):
         return [_founder_export_scrub(v) for v in value]
     return value
+
+
+def _founder_export_count_tables(report: dict[str, Any]) -> dict[str, Any]:
+    """The count tables of ``report``, reduced to a name, its label and whole-number totals."""
+
+    out: dict[str, Any] = {}
+    for table, (name_key, count_keys) in _FOUNDER_EXPORT_COUNT_TABLES.items():
+        rows = []
+        for item in report.get(table) or []:
+            if not isinstance(item, dict) or not isinstance(item.get(name_key), str):
+                continue
+            row: dict[str, Any] = {name_key: item[name_key]}
+            if isinstance(item.get("label"), str):
+                row["label"] = item["label"]
+            row.update({k: item[k] for k in count_keys if isinstance(item.get(k), int)})
+            rows.append(row)
+        if rows:
+            out[table] = rows
+    return out
 
 
 def _founder_export_local_hit(scope: str, limit: int) -> bool:
@@ -1699,7 +1771,10 @@ def get_founder_export_analytics(
         "ok": True,
         "export_schema_version": 1,
         "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "report": _founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
+        "report": {
+            **_founder_export_scrub({k: report.get(k) for k in _FOUNDER_EXPORT_SAFE_KEYS if k in report}),
+            **_founder_export_count_tables(report),
+        },
     }
     _FOUNDER_EXPORT_CACHE[window_key] = (time.time(), payload)
     return payload
@@ -2838,6 +2913,245 @@ def preview_imported_league(
     return external_leagues.preview_league(platform, body.league_id, body.season)
 
 
+# --- typed-in teams (modules.manual_leagues) -------------------------------------------------------
+# The backup for a league that cannot be imported: the person pastes or types their own roster, confirms each player, and
+# still gets advice. Stored in the caller's own user_settings blob plus a normal saved_leagues row ("manual:{16 hex}"), so
+# the existing league caps count it. One roster, no opponents: see manual_leagues.MANUAL_SUPPORTED_ROUTES.
+
+
+class ManualParseRequest(BaseModel):
+    # The hard size cap is also enforced (with a clear reason) by manual_leagues.parse_roster_text.
+    text: str = Field(default="", max_length=manual_leagues.MAX_TEXT_CHARS * 2)
+
+
+class ManualLeagueRequest(BaseModel):
+    name: str = Field(default="", max_length=120)
+    team_name: str = Field(default="", max_length=120)
+    season: int | None = None
+    # Confirmed player ids only (the "matched" ids plus the choices the person picked), never raw text.
+    players: list[str] | None = Field(default=None, max_length=manual_leagues.MAX_ROSTER_PLAYERS * 2)
+    settings: dict[str, Any] | None = None
+    # The league this one replaces (e.g. a broken ESPN league). Only remembered as a reference; never read, changed or removed.
+    source_league_id: str = Field(default="", max_length=64)
+    make_default: bool = False
+
+
+def _manual_error(exc: "manual_leagues.ManualLeagueError") -> JSONResponse:
+    return JSONResponse(
+        status_code=exc.status,
+        content={"ok": False, "reason": exc.reason, "message": exc.message, "error": exc.message},
+    )
+
+
+def _manual_not_found() -> JSONResponse:
+    message = manual_leagues.LEAGUE_NOT_FOUND_MESSAGE
+    return JSONResponse(status_code=404, content={"ok": False, "reason": "league_not_found", "message": message, "error": message})
+
+
+def _manual_rate_limited(user_id: str, bucket: str, limits: tuple[int, int]) -> JSONResponse | None:
+    if os.environ.get("PYTEST_CURRENT_TEST") and not os.environ.get("DYNASTYGM_FORCE_RATE_LIMIT"):
+        return None
+    allowed, retry_after = _rate_limiter.hit(f"manual_{bucket}|{user_id}", limits[0], limits[1])
+    if allowed:
+        return None
+    message = "Too many tries. Please wait a moment and try again."
+    return JSONResponse(
+        status_code=429,
+        content={"ok": False, "reason": "rate_limited", "message": message, "error": message},
+        headers={"Retry-After": str(int(retry_after) + 1)},
+    )
+
+
+def _manual_store_context(user: dict[str, Any]) -> tuple[dict, str, str]:
+    return auth_supabase.get_supabase_config(), str(user.get("_access_token") or ""), str(user.get("id") or "")
+
+
+def _manual_saved_row_payload(user_id: str, league_key: str, record: dict[str, Any], *, is_default: bool) -> dict[str, Any]:
+    return account_store.build_saved_league_payload(
+        user_id=user_id,
+        sleeper_username="",
+        league_id=league_key,
+        league_name=str(record.get("name") or ""),
+        roster_id="1",
+        team_id="1",
+        is_default=is_default,
+    )
+
+
+@app.get("/v1/manual-leagues/options")
+def get_manual_league_options(_user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """Allowed settings values, defaults, limits and which features a typed-in team has, for the form."""
+
+    return {"ok": True, **manual_leagues.settings_options(), "features": [dict(item) for item in manual_leagues.FEATURE_SUPPORT]}
+
+
+@app.post("/v1/manual-leagues/parse")
+def parse_manual_roster(body: ManualParseRequest, user: dict[str, Any] = Depends(require_user)) -> Any:
+    """Pasted roster text -> matched / uncertain (up to 3 choices each) / unmatched lines. Nothing is saved and the text is
+    never stored: the screen sends back only the player ids the person confirms (POST /v1/manual-leagues)."""
+
+    limited = _manual_rate_limited(str(user.get("id") or ""), "parse", manual_leagues.PARSE_RATE_LIMIT)
+    if limited is not None:
+        return limited
+    try:
+        return manual_leagues.parse_roster_text(body.text)
+    except manual_leagues.ManualLeagueError as exc:
+        return _manual_error(exc)
+
+
+@app.post("/v1/manual-leagues")
+def create_manual_league(body: ManualLeagueRequest, user: dict[str, Any] = Depends(require_user)) -> Any:
+    """Create a typed-in team from confirmed players and basic settings. Counted under the same league caps as any saved league.
+    Moving a broken imported league here never touches the original: it stays saved exactly as it was."""
+
+    config, access_token, user_id = _manual_store_context(user)
+    if not user_id:
+        return {"ok": False, "reason": "not_available", "cap": 0}
+    limited = _manual_rate_limited(user_id, "write", manual_leagues.WRITE_RATE_LIMIT)
+    if limited is not None:
+        return limited
+    try:
+        index = manual_leagues.get_player_index()
+        player_ids = manual_leagues.validate_player_ids(body.players, index)
+        settings = manual_leagues.normalize_settings(body.settings)
+        record = manual_leagues.build_record(
+            name=body.name, team_name=body.team_name, season=body.season, settings=settings,
+            player_ids=player_ids, source_league_key=body.source_league_id,
+        )
+    except manual_leagues.ManualLeagueError as exc:
+        return _manual_error(exc)
+
+    profile = _fetch_profile_fields(config, user_id, access_token)
+    cap = saved_leagues.max_leagues_for_entitlement(profile.get("entitlement"))
+    existing, error = account_store.fetch_rows(
+        config, access_token, saved_leagues.LEAGUES_TABLE, user_id=user_id, extra_query="select=league_id"
+    )
+    if error:
+        return {"ok": False, "reason": "not_available", "cap": cap}
+    league_key = manual_leagues.new_league_key()
+    if saved_leagues.is_at_cap(existing, league_id=league_key, cap=cap):
+        return {"ok": False, "reason": "at_cap", "cap": cap}
+
+    records, blob, error = manual_leagues.read_records(config, access_token, user_id)
+    if error:
+        return {"ok": False, "reason": "not_available", "cap": cap}
+    if len(records) >= manual_leagues.MAX_MANUAL_LEAGUES:
+        return {
+            "ok": False,
+            "reason": "too_many_manual_leagues",
+            "cap": cap,
+            "message": f"You can keep up to {manual_leagues.MAX_MANUAL_LEAGUES} typed-in teams.",
+        }
+    records[league_key] = record
+    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
+    if not ok:
+        return {"ok": False, "reason": "not_available", "cap": cap}
+    is_default = bool(body.make_default) or not saved_leagues.saved_league_ids(existing)
+    ok, _row_error = account_store.upsert_saved_league(
+        config, access_token, _manual_saved_row_payload(user_id, league_key, record, is_default=is_default)
+    )
+    if not ok:
+        # Never leave a team the caps do not count: undo the blob write.
+        records.pop(league_key, None)
+        manual_leagues.write_records(config, access_token, user_id, blob, records)
+        return {"ok": False, "reason": "not_available", "cap": cap}
+    manual_leagues.forget_snapshot(league_key, user_id)
+    _forget_saved_leagues_cache(user_id)
+    free_tier_ledger.release_league_claims(user_id)
+    return {
+        "ok": True,
+        "reason": "",
+        "cap": cap,
+        "league": {"league_id": league_key, "league_name": record["name"], "is_default": is_default, "platform": manual_leagues.MANUAL_PLATFORM},
+        "manual_league": manual_leagues.record_view(record, league_key=league_key, index=index),
+    }
+
+
+def _manual_owned_record(user: dict[str, Any], league_id: str) -> tuple[dict[str, Any] | None, dict[str, Any], dict[str, Any], str]:
+    """(this caller's record or None, all their records, the settings blob, error). Another account's id is simply not found:
+    the read uses the caller's own token and their own settings row."""
+
+    config, access_token, user_id = _manual_store_context(user)
+    records, blob, error = manual_leagues.read_records(config, access_token, user_id)
+    record = records.get(league_id) if manual_leagues.is_league_key(league_id) else None
+    return (record if isinstance(record, dict) else None), records, blob, error
+
+
+@app.get("/v1/manual-leagues/{league_id}")
+def get_manual_league(league_id: str, user: dict[str, Any] = Depends(require_user)) -> Any:
+    record, _records, _blob, error = _manual_owned_record(user, league_id)
+    if error:
+        return {"ok": False, "reason": "not_available"}
+    if record is None:
+        return _manual_not_found()
+    try:
+        return {"ok": True, "manual_league": manual_leagues.record_view(record, league_key=league_id)}
+    except manual_leagues.ManualLeagueError as exc:
+        return _manual_error(exc)
+
+
+@app.put("/v1/manual-leagues/{league_id}")
+def update_manual_league(league_id: str, body: ManualLeagueRequest, user: dict[str, Any] = Depends(require_user)) -> Any:
+    """Change a typed-in team's name, players or settings. Fields left out keep their stored value."""
+
+    config, access_token, user_id = _manual_store_context(user)
+    limited = _manual_rate_limited(user_id, "write", manual_leagues.WRITE_RATE_LIMIT)
+    if limited is not None:
+        return limited
+    record, records, blob, error = _manual_owned_record(user, league_id)
+    if error:
+        return {"ok": False, "reason": "not_available"}
+    if record is None:
+        return _manual_not_found()
+    try:
+        index = manual_leagues.get_player_index()
+        player_ids = (
+            manual_leagues.validate_player_ids(body.players, index)
+            if body.players is not None
+            else list(record.get("player_ids") or [])
+        )
+        settings = manual_leagues.normalize_settings(body.settings, base=record.get("settings") or {})
+        updated = manual_leagues.build_record(
+            name=body.name or record.get("name"),
+            team_name=body.team_name or record.get("team_name"),
+            season=body.season if body.season is not None else record.get("season"),
+            settings=settings,
+            player_ids=player_ids,
+            source_league_key=record.get("source_league_key") or "",
+            created_at=record.get("created_at"),
+        )
+    except manual_leagues.ManualLeagueError as exc:
+        return _manual_error(exc)
+    records[league_id] = updated
+    ok, _write_error = manual_leagues.write_records(config, access_token, user_id, blob, records)
+    if not ok:
+        return {"ok": False, "reason": "not_available"}
+    if updated["name"] != record.get("name"):
+        account_store.upsert_saved_league(
+            config, access_token, _manual_saved_row_payload(user_id, league_id, updated, is_default=False)
+        )
+        _forget_saved_leagues_cache(user_id)
+    manual_leagues.forget_snapshot(league_id, user_id)
+    return {"ok": True, "reason": "", "manual_league": manual_leagues.record_view(updated, league_key=league_id, index=index)}
+
+
+@app.delete("/v1/manual-leagues/{league_id}")
+def delete_manual_league(league_id: str, user: dict[str, Any] = Depends(require_user)) -> Any:
+    """Delete a typed-in team and its saved row. Only ever the caller's own; nothing else is touched."""
+
+    _config, _access_token, user_id = _manual_store_context(user)
+    limited = _manual_rate_limited(user_id, "write", manual_leagues.WRITE_RATE_LIMIT)
+    if limited is not None:
+        return limited
+    record, _records, _blob, error = _manual_owned_record(user, league_id)
+    if error:
+        return {"ok": False, "reason": "not_available"}
+    if record is None:
+        return _manual_not_found()
+    # The usual saved-league removal (default promotion, caches, free-tier claims); it also drops the stored roster.
+    return remove_saved_league(league_id, user)
+
+
 @app.post("/v1/leagues/save")
 def save_league(
     payload: SaveLeagueRequest,
@@ -3326,6 +3640,13 @@ def remove_saved_league(
         return {"ok": False, "reason": "not_available"}
     _forget_saved_leagues_cache(user_id)
     free_tier_ledger.release_league_claims(user_id)
+    if manual_leagues.is_league_key(normalized):
+        # A typed-in team also owns a stored roster in the caller's own settings; it goes with its saved row.
+        records, blob, read_error = manual_leagues.read_records(config, access_token, user_id)
+        if not read_error and normalized in records:
+            records.pop(normalized, None)
+            manual_leagues.write_records(config, access_token, user_id, blob, records)
+        manual_leagues.forget_snapshot(normalized, user_id)
 
     # The removed league was the account's default — promote the next
     # remaining one so Home/Portfolio still has somewhere to land, instead
@@ -5075,7 +5396,7 @@ def get_league_draft_picks(
         # ESPN's API doesn't expose who owns which future picks, so listing
         # every team's own picks would be a guess. Trade Analyzer runs
         # players-only for ESPN leagues instead.
-        return {"ok": True, "picks": [], "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON}
+        return {"ok": True, "picks": [], "reason": _external_not_available_reason(league_id)}
 
     league = sleeper.get_league(league_id)
     if not league:
@@ -8438,9 +8759,14 @@ def get_league_wrapped(
     rows = league_recaps.build_matchup_history_rows(league_id, max_week, fetch_matchups=sleeper.get_matchups)
     completed = league_recaps.completed_recap_week(league, rows)
     if completed <= 0:
-        return {"ok": True, "wrapped": None, "reason": "no_completed_week"}
+        out: dict[str, Any] = {"ok": True, "wrapped": None, "reason": "no_completed_week"}
+        if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+            out["message"] = _WRAPPED_NON_SLEEPER_MESSAGE  # optional: older apps ignore it
+        return out
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, completed), thread_name_prefix="dgm-wrapped") as executor:
         weeks = list(executor.map(lambda w: sleeper.get_matchups(league_id, w) or [], range(1, completed + 1)))
+    playoff_data = _wrapped_playoff_data(league_id, league, completed)
+    transactions = _wrapped_transactions(league_id, weeks, my_roster_id, completed)
     profiles = sleeper.get_league_roster_profiles(league_id) or {}
     valued = league_value_settings.build_valued_players_frame_cached(league_id=league_id, lens="Dynasty", players_db_path=PLAYERS_DB_PATH)
     lookup: dict[str, dict[str, Any]] = {}
@@ -8454,8 +8780,61 @@ def get_league_wrapped(
         weeks, my_roster_id, season=str(league.get("season") or ""), partial=partial, lookup=lookup, profiles=profiles,
         roster_positions=league.get("roster_positions") if isinstance(league.get("roster_positions"), list) else None,
         team_name=str((profiles.get(str(my_roster_id)) or {}).get("team_name") or "Your team"),
+        playoff_data=playoff_data, transactions=transactions,
     )
     return {"ok": True, "wrapped": deck, "reason": ""}
+
+
+_WRAPPED_NON_SLEEPER_PREFIXES = ("espn:", "yahoo:", "fleaflicker:", "mfl:", "manual:")
+_WRAPPED_NON_SLEEPER_MESSAGE = (
+    "Season Wrapped, the playoff path and the best move need week-by-week scores, brackets and move history that this "
+    "league's host does not give us, so they are not available for imported leagues yet."
+)
+_WRAPPED_MAX_TRANSACTION_WEEKS = 18
+
+
+def _wrapped_playoff_data(league_id: str, league: dict[str, Any], completed: int) -> dict[str, Any] | None:
+    """The league's settings plus both Sleeper brackets (two cached requests), read only once the playoffs could have started.
+    A failed read is ``None`` for that bracket and never raises: the deck then says the path could not be read."""
+
+    if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+        return None
+    settings = league.get("settings") if isinstance(league.get("settings"), dict) else {}
+    try:
+        start = max(1, int(settings.get("playoff_week_start") or 15))
+    except (TypeError, ValueError):
+        start = 15
+    if completed < start and str(league.get("status") or "") != "complete":
+        return {"winners": [], "losers": [], "settings": settings}
+    winners = losers = None
+    try:
+        winners = sleeper.get_winners_bracket(league_id)
+        losers = sleeper.get_losers_bracket(league_id) if winners else None
+    except Exception:  # noqa: BLE001 - one failing request never breaks the rest of Wrapped
+        logger.warning("wrapped playoff bracket unavailable (league=%s)", league_id, exc_info=True)
+    return {"winners": winners, "losers": losers, "settings": settings}
+
+
+def _wrapped_transactions(league_id: str, weeks: list[Any], my_roster_id: int, completed: int) -> dict[int, Any] | None:
+    """``{week: transactions | None}`` for the weeks played (at most 18 cached requests, none when per-player points are missing).
+    ``None`` for a week means that one request failed; the best move then says it is incomplete."""
+
+    if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+        return None
+    has_points = any(isinstance(r.get("players_points"), dict) and r.get("players_points")
+                     for rows in weeks for r in rows if r.get("roster_id") == my_roster_id)
+    if not has_points:
+        return None
+    wanted = list(range(1, min(completed, _WRAPPED_MAX_TRANSACTION_WEEKS) + 1))
+
+    def one(week: int) -> Any:
+        try:
+            return sleeper.get_transactions_or_none(league_id, week)
+        except Exception:  # noqa: BLE001
+            return None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(wanted)), thread_name_prefix="dgm-wrapped-tx") as executor:
+        return dict(zip(wanted, executor.map(one, wanted)))
 
 
 _ROUNDUP_UPSELL = {
@@ -9147,6 +9526,8 @@ def _roundup_notice(league_id: str) -> dict[str, Any] | None:
     Cheap on purpose (league payload only); the Roundup tab shows the real
     numbers and reports `no_completed_week` itself if the week is not final."""
 
+    if manual_leagues.is_league_key(league_id):
+        return None  # a typed-in team has no scored weeks to round up
     try:
         league = sleeper.get_league(league_id) or {}
     except Exception:
@@ -14826,7 +15207,7 @@ def _build_portfolio_row(
             "status": "failed",
             "league_id": league_id,
             "league_name": league_name,
-            "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON,
+            "reason": _external_not_available_reason(league_id),
         }
     # Same fix as _resolve_my_roster: this row's OWN sleeper_username
     # (captured when this specific league was saved) over the account-wide
@@ -15309,7 +15690,7 @@ def get_portfolio_exposure(lens: str = "Dynasty", user: dict[str, Any] = Depends
         league_name = str(row.get("league_name") or "").strip() or league_id
         if external_leagues.is_external_league_key(league_id):
             skipped.append(
-                {"league_id": league_id, "league_name": league_name, "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON}
+                {"league_id": league_id, "league_name": league_name, "reason": _external_not_available_reason(league_id)}
             )
             continue
         targets.append((league_id, league_name, str(row.get("sleeper_username") or "") or default_username))
@@ -15728,8 +16109,11 @@ def _build_external_glance_row(
         "status": "failed",
         "league_id": league_id,
         "league_name": league_name,
-        "reason": espn_leagues.ESPN_NOT_AVAILABLE_REASON,
+        "reason": _external_not_available_reason(league_id),
     }
+    # This runs on a worker thread, which does not inherit the request's login: a typed-in team is read for its owner only,
+    # so bind that owner here.
+    login = manual_leagues.bind_request_access(user_id, access_token) if manual_leagues.is_league_key(league_id) else None
     try:
         my_roster, _reason = _resolve_my_espn_roster(config, access_token, user_id, league_id)
         if my_roster is None:
@@ -15740,10 +16124,12 @@ def _build_external_glance_row(
         wins = int(settings.get("wins") or 0)
         losses = int(settings.get("losses") or 0)
         ties = int(settings.get("ties") or 0)
+        typed_in = manual_leagues.is_league_key(league_id)
         glance: dict[str, Any] = {
             "ok": True,
             "team_name": "",
-            "record": {
+            # A typed-in team has no games: no record at all, never a made-up 0-0.
+            "record": None if typed_in else {
                 "wins": wins,
                 "losses": losses,
                 "ties": ties,
@@ -15790,6 +16176,9 @@ def _build_external_glance_row(
         }
     except Exception:
         return not_available
+    finally:
+        if login is not None:
+            manual_leagues.reset_request_login(login)
 
 
 def _project_league_glance(
@@ -20116,9 +20505,13 @@ def get_league_waivers(
     my_roster, reason = _resolve_my_roster(user, league_id, profile=profile)
     if my_roster is None:
         return {"ok": True, "players": [], "priority_adds": [], "needed_positions": [], "reason": reason}
-    return _league_waivers_payload(
+    payload = _league_waivers_payload(
         user=user, league_id=league_id, lens=lens, limit=limit, config=config, profile=profile, my_roster=my_roster
     )
+    if manual_leagues.is_league_key(league_id) and isinstance(payload, dict):
+        # A typed-in team cannot see the other rosters in the real league, so "free agent" here means "not on your team".
+        payload = manual_leagues.apply_waiver_caveats(payload)
+    return payload
 
 
 def _league_waivers_payload(
