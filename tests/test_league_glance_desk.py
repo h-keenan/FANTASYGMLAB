@@ -167,3 +167,43 @@ def test_nfl_games_are_one_per_game_with_scores_only_once_started():
     cin = next(g for g in out if g["away"] == "CIN")
     assert cin["home"] == "PIT" and cin["away_score"] is None and cin["home_score"] is None
     assert desk.nfl_games(None, {"BUF"}) == [] and desk.nfl_games(board, set()) == []
+
+
+def test_week_games_lists_every_game_flags_user_starters_and_states():
+    board = {
+        "week": 16,
+        "season": 2026,
+        "teams": {
+            "BUF": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "NE", "is_home": True, "team_score": 24, "opponent_score": 17, "label": "Q4 2:11", "kickoff_at": "2026-12-27T18:00Z"},
+            "NE": {"state": "in", "status_name": "STATUS_IN_PROGRESS", "opponent": "BUF", "is_home": False, "team_score": 17, "opponent_score": 24, "label": "Q4 2:11", "kickoff_at": "2026-12-27T18:00Z"},
+            "KC": {"state": "in", "status_name": "STATUS_HALFTIME", "opponent": "SF", "is_home": True, "team_score": 10, "opponent_score": 7, "label": "Half"},
+            "SF": {"state": "in", "status_name": "STATUS_HALFTIME", "opponent": "KC", "is_home": False, "team_score": 7, "opponent_score": 10, "label": "Half"},
+            "DAL": {"state": "pre", "status_name": "STATUS_SCHEDULED", "opponent": "JAX", "is_home": True, "team_score": 0, "opponent_score": 0, "label": None},
+            "JAX": {"state": "pre", "status_name": "STATUS_SCHEDULED", "opponent": "DAL", "is_home": False, "team_score": 0, "opponent_score": 0, "label": None},
+            "LV": {"state": "in", "status_name": "STATUS_DELAYED", "delayed": True, "opponent": "TEN", "is_home": True, "team_score": 3, "opponent_score": 0, "label": "Q1 4:00"},
+            "TEN": {"state": "in", "status_name": "STATUS_DELAYED", "delayed": True, "opponent": "LV", "is_home": False, "team_score": 0, "opponent_score": 3, "label": "Q1 4:00"},
+            "ATL": {"state": "post", "status_name": "STATUS_FINAL", "opponent": "TB", "is_home": True, "team_score": 20, "opponent_score": 27, "label": "Final"},
+        },
+    }
+    mine = {"NE": [{"player_id": "1", "name": "C. Jones", "position": "RB", "team": "NE", "leagues": [{"league_id": "L1", "league_name": "One"}]}]}
+    out = desk.week_games(board, week=16, season=2026, starters_by_team=mine, now=NOW)
+    by = {g["home"]: g for g in out}
+    assert len(out) == 5
+    assert [by[t]["state"] for t in ("BUF", "KC", "DAL", "LV", "ATL")] == ["live", "halftime", "before", "delayed", "final"]
+    assert by["BUF"]["has_your_starters"] and by["BUF"]["your_starters"][0]["leagues"][0]["league_id"] == "L1"
+    assert by["KC"]["has_your_starters"] is False and by["KC"]["your_starters"] == []  # still listed, flagged
+    assert by["DAL"]["home_score"] is None and by["BUF"]["home_score"] == 24 and by["BUF"]["kickoff_at"] == "2026-12-27T18:00Z"
+    # The existing glance helper is untouched.
+    assert desk.nfl_games(board, {"BUF"})[0]["state"] == "in"
+
+
+def test_week_games_without_board_falls_back_to_schedule_and_ignores_other_weeks_board():
+    df = pd.DataFrame(
+        [{"season": 2026, "week": 16, "game_type": "REG", "home_team": "BUF", "away_team": "NE", "gameday": "2026-12-27", "gametime": "13:00", "home_score": None, "away_score": None, "game_id": "g1"}]
+    )
+    early = datetime(2026, 12, 27, 15, 0, tzinfo=timezone.utc)
+    out = desk.week_games(None, week=16, season=2026, games=df, now=early)
+    assert len(out) == 1 and out[0]["state"] == "before" and out[0]["scores_available"] is False and out[0]["kickoff_at"]
+    wrong_week = {"week": 15, "season": 2026, "teams": {"BUF": {"state": "post", "opponent": "NE", "is_home": True, "team_score": 1, "opponent_score": 0}}}
+    assert desk.week_games(wrong_week, week=16, season=2026, games=df, now=early)[0]["state"] == "before"
+    assert desk.week_games(None, week=16, season=2026, games=None, now=early) == []
