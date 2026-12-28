@@ -80,6 +80,9 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
+import { ModeChoice } from '../components/friends/ModeChoice';
+import { useFriendOptions } from '../components/friends/useFriendOptions';
+import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
 // Same drawn illustrations as the web cards (web-next/public/landing); the key and alt text come from lib/onboardingFlow.ts.
 const LANDING_VISUALS: Record<LandingVisualKey, number> = {
@@ -232,6 +235,9 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const stepKeys: readonly StepKey[] = isReplay ? FEATURES.map((f) => f.key) : stepsForPath(path);
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
+  // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
+  const friends = useFriendOptions(!isReplay && currentKey === 'practice');
+  const modeCard = !isReplay && currentKey === 'practice' && friends.status === 'ready';
 
   // One step_viewed per step per session (deduped in the helper).
   useEffect(() => {
@@ -507,6 +513,22 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           </>
         );
       case 'practice':
+        if (modeCard) {
+          return (
+            <>
+              <AppText style={styles.headline} accessibilityRole="header">
+                {MODE_TITLE}
+              </AppText>
+              <AppText style={styles.body}>{MODE_BODY}</AppText>
+              <ModeChoice
+                onStartLeague={() => finishAndOpen(FRIEND_CREATE_APP_URL)}
+                onJoinCode={(code) => finishAndOpen(`fantasygmlab://join/${code}`)}
+                onPractice={startPractice}
+                onHaveLeague={() => goTo(stepKeys.indexOf('connect'))}
+              />
+            </>
+          );
+        }
         return (
           <>
             {header}
@@ -557,7 +579,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const onWelcome = !isReplay && currentKey === 'welcome';
   const primaryDisabled = !isReplay && currentKey === 'level' && !path;
   // The connect and plans cards carry their own actions (Connect / Sample / Practice, Subscribe / Continue with Free), so no footer primary there.
-  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans');
+  const showPrimary = isReplay || (currentKey !== 'connect' && currentKey !== 'plans' && !modeCard);
 
   return (
     <View style={styles.root}>

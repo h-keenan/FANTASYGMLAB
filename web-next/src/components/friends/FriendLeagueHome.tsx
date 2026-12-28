@@ -9,6 +9,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "@/components/ErrorState";
 import { SkeletonCard } from "@/components/Skeleton";
 import { Menu, type MenuItem } from "@/components/ui/Menu";
+import { Icon } from "@/components/ui/Icon";
+import { Collapse } from "@/components/ui/Presence";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { api } from "@/lib/api";
 import { LESSONS, lessonsDoneLine } from "@/lib/beginnerLessons";
@@ -164,12 +166,14 @@ export function FriendLeagueHome({ code }: { code: string }) {
         <button type="button" className="flex w-full flex-col gap-3 text-left" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)} data-testid="friends-toggle">
           <span className="flex items-center gap-2">
             {first.map((m) => <MemberAvatar key={m.seat} member={m} size={36} />)}
-            {league.seats_open > 0 ? <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm" style={{ border: "1px solid var(--color-border)", ...muted }}>+</span> : null}
+            {league.seats_open > 0 ? <span aria-hidden="true" className="inline-flex h-9 w-9 items-center justify-center rounded-full" style={{ border: "1px solid var(--color-border)", ...muted }}><Icon name="plus" size="sm" /></span> : null}
           </span>
           <span className="text-sm" style={muted}>{whoJoinedLine(league)}</span>
         </button>
       </Surface>
-      {expanded ? <MemberRows league={league} onLeague={setLeague} onReport={setReport} onError={setError} /> : null}
+      <Collapse open={expanded}>
+        <MemberRows league={league} onLeague={setLeague} onReport={setReport} onError={setError} />
+      </Collapse>
       {report ? <ReportPanel code={league.code} target={report} onClose={() => setReport(null)} /> : null}
 
       <h2 className="text-base font-bold">{HOME_PRACTICE.section}</h2>

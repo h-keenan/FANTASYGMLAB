@@ -1,0 +1,154 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
+import AppText from '../AppText';
+import Button from '../Button';
+import EmptyState from '../EmptyState';
+import Input from '../Input';
+import LeagueCrest from '../LeagueCrest';
+import { SkeletonCard } from '../Skeleton';
+import { Surface } from '../kit';
+import { useAuth } from '../../context/AuthContext';
+import { useThemeMode } from '../../context/ThemeModeContext';
+import { api } from '../../lib/api';
+import { readFavoriteTeam } from '../../lib/favoriteTeam';
+import {
+  JOIN_AGE_NOTE,
+  JOIN_SIGN_IN,
+  JOIN_TEAM_LABEL,
+  NO_MONEY_NOTE,
+  PREVIEW_BODY,
+  friendReasonMessage,
+  friendsUnavailable,
+  previewLine,
+  previewTitle,
+  type FriendPreview,
+} from '../../lib/friendLeagues';
+import { takePendingJoin, setPendingJoin } from '../../lib/pendingJoin';
+import { BirthdayCheck, FriendScroll, NoteRow, PracticeNote, failureText, useFriendStyles } from './FriendParts';
+
+/** Reasons that mean "this is not a friends league code": the screen then shows `fallback` (the ordinary Fantasy Sim lobby), exactly as before. */
+function notAFriendLeague(p: FriendPreview): boolean {
+  return friendsUnavailable(p) || p.reason === 'league_not_found' || p.reason === 'network';
+}
+
+/**
+ * The invite link a friend opens (fantasygmlab://join/CODE), signed in or not. It asks the logged-out preview route first: a friends
+ * league shows the approved invite view; anything else calls `onNotFriend` (the ordinary lobby screen), so lobby codes keep working.
+ * Web twin: web-next/src/components/friends/FriendInvite.tsx.
+ */
+export function FriendInvite({ code, onJoined, onNotFriend, onSignIn }: { code: string; onJoined: (code: string) => void; onNotFriend: () => void; onSignIn?: () => void }) {
+  const styles = useFriendStyles();
+  const { colors } = useThemeMode();
+  const { session, signInAsGuest } = useAuth();
+  const [preview, setPreview] = useState<FriendPreview | null>(null);
+  const [teamName, setTeamName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [needAge, setNeedAge] = useState(false);
+  const resumed = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void api.previewFriendLeague(code).then((p) => {
+      if (cancelled) return;
+      if (notAFriendLeague(p)) onNotFriend();
+      else setPreview(p);
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one preview per code
+  }, [code]);
+
+  const join = async (name = teamName) => {
+    setBusy(true);
+    setError(null);
+    try {
+      if (!session) {
+        // Signing in swaps the whole navigator; the pending join resumes on the other side (memory only, no birthday).
+        setPendingJoin({ code, teamName: name.trim() });
+        const guest = await signInAsGuest();
+        if (guest.error) {
+          takePendingJoin();
+          setError(guest.error);
+          setBusy(false);
+        }
+        return;
+      }
+      const fav = await readFavoriteTeam();
+      const res = await api.joinFriendLeague(code, { ...(name.trim() ? { team_name: name.trim() } : {}), ...(fav ? { fav_team: fav } : {}) });
+      if (res.ok || res.reason === 'already_joined') {
+        onJoined(code);
+        return;
+      }
+      if (res.reason === 'age_check_required') setNeedAge(true);
+      else setError(friendReasonMessage(res.reason, res.field));
+    } catch (e) {
+      setError(failureText(e));
+    }
+    setBusy(false);
+  };
+
+  // After a guest sign-in the preview screen is mounted again with the pending join: finish it once.
+  useEffect(() => {
+    if (!session || !preview || resumed.current) return;
+    const pending = takePendingJoin();
+    if (pending && pending.code === code) {
+      resumed.current = true;
+      setTeamName(pending.teamName);
+      void join(pending.teamName);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once when session and preview are both ready
+  }, [session, preview]);
+
+  if (!preview) return <FriendScroll><SkeletonCard /></FriendScroll>;
+  if (!preview.ok) return <FriendScroll><EmptyState icon="people-outline" title="Try again in a moment" subtitle={friendReasonMessage(preview.reason)} /></FriendScroll>;
+
+  const host = (preview.host_first_name || 'A').slice(0, 1).toUpperCase();
+  const leagueName = preview.league_name ?? 'the league';
+  return (
+    <FriendScroll>
+      <View style={styles.center}>
+        <LeagueCrest leagueId={code} name={preview.host_first_name || 'A'} size={56} />
+        <AppText style={[styles.pageTitle, { textAlign: 'center' }]} accessibilityRole="header" testID="invite-title">{previewTitle(preview)}</AppText>
+        <AppText style={[styles.body, { textAlign: 'center' }]}>{PREVIEW_BODY}</AppText>
+      </View>
+      <Surface open>
+        <View style={styles.stack}>
+          <View style={[styles.wrap, { alignItems: 'center' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
+            <View style={styles.plus}><Ionicons name="add" size={18} color={colors.textSecondary} /></View>
+          </View>
+          <AppText style={styles.body}>{previewLine(preview)}</AppText>
+        </View>
+      </Surface>
+      {needAge ? (
+        <BirthdayCheck
+          onPassed={() => {
+            setNeedAge(false);
+            void join();
+          }}
+          onBlocked={() => {
+            setError(friendReasonMessage('age_blocked'));
+            setNeedAge(false);
+          }}
+        />
+      ) : (
+        <Surface open>
+          <View style={styles.tight}>
+            <AppText style={styles.label}>{JOIN_TEAM_LABEL}</AppText>
+            <Input value={teamName} maxLength={30} placeholder="Waffle Kings" accessibilityLabel={JOIN_TEAM_LABEL} autoCorrect={false} onChangeText={setTeamName} />
+            <AppText style={styles.body}>{JOIN_AGE_NOTE}</AppText>
+          </View>
+        </Surface>
+      )}
+      <PracticeNote />
+      <NoteRow>{NO_MONEY_NOTE}</NoteRow>
+      {error ? <AppText style={styles.body} accessibilityLiveRegion="polite">{error}</AppText> : null}
+      <Button label={`Join ${leagueName}`} loading={busy} disabled={needAge} onPress={() => void join()} />
+      {session || !onSignIn ? null : <Button label={JOIN_SIGN_IN} variant="ghost" onPress={onSignIn} />}
+    </FriendScroll>
+  );
+}

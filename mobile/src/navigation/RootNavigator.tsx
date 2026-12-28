@@ -21,6 +21,8 @@ import { pushTapQueue } from '../lib/pushNotifications';
 import GuessThePlayerPrompt from '../components/GuessThePlayerPrompt';
 import GuessThePlayerNameMatchPrompt from '../components/GuessThePlayerNameMatchPrompt';
 import { navigationRef } from './navigationRef';
+import { isFriendCreateUrl, joinCodeFromUrl } from '../lib/friendLeagues';
+import { peekPendingJoin } from '../lib/pendingJoin';
 
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
@@ -108,6 +110,11 @@ const GmGameScreen = lazyScreen(() => require('../screens/GmGameScreen'));
 const SimLobbyScreen = lazyScreen(() => require('../screens/SimLobbyScreen'));
 const SimLobbyCreateScreen = lazyScreen(() => require('../screens/SimLobbyCreateScreen'));
 const SimLobbyDetailScreen = lazyScreen(() => require('../screens/SimLobbyDetailScreen'));
+const FriendLeagueCreateScreen = lazyScreen(() => require('../screens/FriendLeagueCreateScreen'));
+const FriendLeagueInviteScreen = lazyScreen(() => require('../screens/FriendLeagueInviteScreen'));
+const FriendLeagueHomeScreen = lazyScreen(() => require('../screens/FriendLeagueHomeScreen'));
+const FriendInviteScreen = lazyScreen(() => require('../screens/FriendInviteScreen'));
+const LessonScreen = lazyScreen(() => require('../screens/LessonScreen'));
 const FounderAnalyticsScreen = lazyScreen(() => require('../screens/FounderAnalyticsScreen'));
 const GuessThePlayerLeaderboardScreen = lazyScreen(() => require('../screens/GuessThePlayerLeaderboardScreen'));
 /* eslint-enable @typescript-eslint/no-require-imports */
@@ -234,6 +241,12 @@ export type RootStackParamList = {
   SimLobby: undefined;
   SimLobbyCreate: undefined;
   SimLobbyDetail: { code: string };
+  // Friends leagues (the beginner path), only reachable when the server says the feature is on. `FriendInvite` is also in the signed-out stack.
+  FriendLeagueCreate: undefined;
+  FriendLeagueInvite: { code: string };
+  FriendLeagueHome: { code: string };
+  FriendInvite: { code: string };
+  Lesson: { lessonKey: string; code?: string };
   // Founder-only (server enforces founder_ops; the screen also bounces non-founders).
   FounderAnalytics: undefined;
   // Sleeper-only (gated like the other league screens) — read-only draft room.
@@ -329,6 +342,36 @@ export default function RootNavigator() {
     }, 100);
     return () => clearInterval(id);
   }, [pendingTryTab, loading, session, onboardingComplete]);
+  // Friends leagues: fantasygmlab://join/CODE (or the https link) opens the invite view, fantasygmlab://friends/new opens make-a-league.
+  // The invite screen is in both stacks, so a signed-out friend sees the league first. A guest sign-in mid-join resumes it here.
+  const [pendingFriend, setPendingFriend] = useState<{ kind: 'create' } | { kind: 'join'; code: string } | null>(null);
+  useEffect(() => {
+    const take = (url: string | null) => {
+      const code = joinCodeFromUrl(url);
+      if (code) setPendingFriend({ kind: 'join', code });
+      else if (isFriendCreateUrl(url)) setPendingFriend({ kind: 'create' });
+    };
+    Linking.getInitialURL().then(take).catch(() => {});
+    const sub = Linking.addEventListener('url', (event) => take(event.url));
+    return () => sub.remove();
+  }, []);
+  useEffect(() => {
+    if (!session) return;
+    const resumed = peekPendingJoin();
+    if (resumed) setPendingFriend({ kind: 'join', code: resumed.code });
+  }, [session]);
+  useEffect(() => {
+    if (!pendingFriend || loading) return;
+    if (pendingFriend.kind === 'create' && !session) return;
+    const id = setInterval(() => {
+      if (!navigationRef.isReady()) return;
+      clearInterval(id);
+      setPendingFriend(null);
+      if (pendingFriend.kind === 'join') navigationRef.navigate('FriendInvite', { code: pendingFriend.code });
+      else navigationRef.navigate('FriendLeagueCreate');
+    }, 100);
+    return () => clearInterval(id);
+  }, [pendingFriend, loading, session]);
   const guestTried = useRef(false);
   useEffect(() => {
     if (!pendingSimQuickStart || loading || session || guestTried.current) return;
@@ -589,6 +632,11 @@ export default function RootNavigator() {
           <AppStack.Screen name="SimLobby" component={SimLobbyScreen} options={{ title: 'Public leagues' }} />
           <AppStack.Screen name="SimLobbyCreate" component={SimLobbyCreateScreen} options={{ title: 'New sim league' }} />
           <AppStack.Screen name="SimLobbyDetail" component={SimLobbyDetailScreen} options={{ title: 'Friend league' }} />
+          <AppStack.Screen name="FriendLeagueCreate" component={FriendLeagueCreateScreen} options={{ title: 'Make your league' }} />
+          <AppStack.Screen name="FriendLeagueInvite" component={FriendLeagueInviteScreen} options={{ title: 'League made' }} />
+          <AppStack.Screen name="FriendLeagueHome" component={FriendLeagueHomeScreen} options={{ title: 'My league' }} />
+          <AppStack.Screen name="FriendInvite" component={FriendInviteScreen} options={{ title: 'League invite' }} />
+          <AppStack.Screen name="Lesson" component={LessonScreen} options={{ title: 'Lesson' }} />
           <AppStack.Screen name="FounderAnalytics" component={FounderAnalyticsScreen} options={{ title: 'Founder Analytics' }} />
           <AppStack.Screen name="LiveDraft" component={LiveDraftRedirect} />
           <AppStack.Screen name="GuessThePlayerLeaderboard" component={EspnGuessLeaderboardScreen} />
@@ -623,6 +671,22 @@ export default function RootNavigator() {
             options={{
               headerShown: true,
               title: 'Sample league',
+              headerBackButtonDisplayMode: 'minimal',
+              headerTransparent: true,
+              headerStyle: { backgroundColor: 'transparent' },
+              headerBackground: () => <HeaderBackdrop />,
+              headerTintColor: colors.textPrimary,
+              headerShadowVisible: false,
+              headerTitleAlign: 'center',
+            }}
+          />
+          {/* A friend opens an invite link before they have an account: they see the league first (logged-out preview). */}
+          <AuthStack.Screen
+            name="FriendInvite"
+            component={FriendInviteScreen}
+            options={{
+              headerShown: true,
+              title: 'League invite',
               headerBackButtonDisplayMode: 'minimal',
               headerTransparent: true,
               headerStyle: { backgroundColor: 'transparent' },

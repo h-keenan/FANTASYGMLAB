@@ -207,6 +207,13 @@ export function joinCodeFromUrl(url: string | null | undefined): string | null {
   return match ? friendNormalizeCode(match[1]) : null;
 }
 
+/** App deep link that opens the make-a-league screen (the how to play card leaves onboarding through it). Web is the path /friends/new. */
+export const FRIEND_CREATE_APP_URL = "fantasygmlab://friends/new";
+
+export function isFriendCreateUrl(url: string | null | undefined): boolean {
+  return Boolean(url) && /^[a-z][a-z0-9+.-]*:\/\/\/?friends\/new\/?(?:[?#].*)?$/i.test((url ?? "").trim());
+}
+
 export function nameBlock(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return "Name your league to create it.";

@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { Input } from "@/components/Input";
 import { LeagueCrest } from "@/components/LeagueCrest";
 import { SkeletonCard } from "@/components/Skeleton";
+import { Icon } from "@/components/ui/Icon";
 import { Surface } from "@/components/ui/kit";
 import { useAuth } from "@/context/AuthContext";
 import { api } from "@/lib/api";
@@ -103,7 +104,7 @@ export function FriendInvite({ code, fallback }: { code: string; fallback: React
         <div className="flex flex-col gap-3">
           <div className="flex items-center gap-2" aria-hidden="true">
             <LeagueCrest leagueId={`${code}-host`} name={host} size={36} />
-            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full text-sm" style={{ border: "1px solid var(--color-border)", ...muted }}>+</span>
+            <span className="inline-flex h-9 w-9 items-center justify-center rounded-full" style={{ border: "1px solid var(--color-border)", ...muted }}><Icon name="plus" size="sm" /></span>
           </div>
           <p className="text-sm" style={muted}>{previewLine(preview)}</p>
         </div>

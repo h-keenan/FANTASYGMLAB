@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { PlayerAvatar } from "@/components/PlayerAvatar";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { Chip } from "@/components/ui/Chip";
 import { ListRow, Surface } from "@/components/ui/kit";
 import { Tag } from "@/components/ui/Tag";
@@ -16,7 +16,6 @@ import {
   lessonAnchor,
   lessonAnswer,
   lessonByKey,
-  lessonInitials,
   nextLessonKey,
   type Lesson,
   type LessonPlayer,
@@ -27,7 +26,7 @@ function PlayerLine({ p, last }: { p: LessonPlayer; last?: boolean }) {
   const sub = [p.pos, p.team, p.note].filter(Boolean).join(" · ");
   return (
     <ListRow
-      avatar={<PlayerAvatar playerId={null} name={p.name} position={p.pos} team={p.team} fallbackLabel={lessonInitials(p.name)} size={40} />}
+      avatar={<PlayerAvatarSlot player={{ name: p.name, position: p.pos, team: p.team }} nonInteractive="Lesson example, a made up lineup" />}
       title={p.name}
       subtitle={sub}
       value={p.value}

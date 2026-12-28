@@ -9,6 +9,7 @@ import {
   draftCountdown,
   friendJoinLink,
   friendJoinLinkDisplay,
+  isFriendCreateUrl,
   friendNormalizeCode,
   friendReasonMessage,
   friendShareMessage,
@@ -99,6 +100,14 @@ test('codes and links', () => {
   assert.equal(joinCodeFromUrl('fantasygmlab://gm-game?quickstart=1'), null);
   assert.equal(joinCodeFromUrl('https://fantasydesk.app/join/TOOLONGCODE'), null);
   assert.equal(joinCodeFromUrl(null), null);
+});
+
+test('the create deep link is recognised and nothing else is', () => {
+  assert.equal(isFriendCreateUrl('fantasygmlab://friends/new'), true);
+  assert.equal(isFriendCreateUrl('fantasygmlab://friends/new/'), true);
+  assert.equal(isFriendCreateUrl('fantasygmlab://friends/K7M2QX'), false);
+  assert.equal(isFriendCreateUrl('fantasygmlab://gm-game?quickstart=1'), false);
+  assert.equal(isFriendCreateUrl(null), false);
 });
 
 test('league name check', () => {
