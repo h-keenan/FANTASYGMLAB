@@ -283,6 +283,139 @@ def nfl_games(board: Mapping[str, Any] | None, teams: set[str], *, limit: int = 
     return out
 
 
+GAME_STATES = ("before", "live", "halftime", "delayed", "final")
+
+
+def board_game_state(info: Mapping[str, Any]) -> str:
+    """The Desk's game state from one scoreboard team entry: before | live | halftime | delayed | final."""
+
+    raw = _text(info.get("state"))
+    if raw == "post":
+        return "final"
+    if info.get("delayed"):
+        return "delayed"
+    if raw == "in":
+        return "halftime" if _text(info.get("status_name")) == "STATUS_HALFTIME" else "live"
+    return "before"
+
+
+def _board_for(board: Mapping[str, Any] | None, week: int, season: int) -> Mapping[str, Any] | None:
+    """The scoreboard only when it is this week's (and this season's) board."""
+
+    if not board or not board.get("teams"):
+        return None
+    if board.get("season") is not None and int(board["season"]) != int(season):
+        return None
+    if board.get("week") is not None and int(board["week"]) != int(week):
+        return None
+    return board
+
+
+def _schedule_games(games: pd.DataFrame | None, week: int, season: int, now: datetime) -> dict[frozenset[str], dict[str, Any]]:
+    """This week's games from the cached nflverse schedule (kickoff time always, a state and score only as that file knows them)."""
+
+    out: dict[frozenset[str], dict[str, Any]] = {}
+    if games is None or getattr(games, "empty", True) or "home_team" not in games.columns:
+        return out
+    try:
+        rows = games[(games["season"] == season) & (games["week"] == week)]
+        if "game_type" in rows.columns:
+            rows = rows[rows["game_type"] == "REG"]
+        home_teams = sorted({_text(t).upper() for t in rows["home_team"]})
+    except Exception:
+        return out
+    for home in home_teams:
+        row = _game_for(home, week, season, games)
+        if not row or not row.get("is_home"):
+            continue
+        away = _text(row.get("opponent")).upper()
+        phase = _phase(row, now)
+        state = {"in_progress": "live", "final": "final"}.get(phase or "", "before")
+        played = bool(row.get("played"))
+        out[frozenset((home, away))] = {
+            "home": home,
+            "away": away,
+            "kickoff_at": _text(row.get("kickoff_at")) or None,
+            "state": state,
+            "home_score": row.get("team_score") if played else None,
+            "away_score": row.get("opponent_score") if played else None,
+        }
+    return out
+
+
+def week_games(
+    board: Mapping[str, Any] | None,
+    *,
+    week: int,
+    season: int,
+    games: pd.DataFrame | None = None,
+    starters_by_team: Mapping[str, list[Mapping[str, Any]]] | None = None,
+    now: datetime | None = None,
+) -> list[dict[str, Any]]:
+    """Every NFL game this week, one entry per game, flagged with which of the caller's starters are in it.
+
+    Scores, clock label and state come from the shared scoreboard board (the same one `nfl_games` reads); kickoff time
+    from the board, else the cached nflverse schedule. When the board is off (or for another week) the schedule alone
+    gives kickoff, a coarse state and no live score, and `scores_available` says so. `starters_by_team` maps a team
+    code to `{"player_id", "name", "position", "team", "leagues": [{"league_id", "league_name"}]}` rows. A game with none
+    of the caller's starters is still listed, with `has_your_starters` false."""
+
+    when = now or datetime.now(timezone.utc)
+    schedule = _schedule_games(games, week, season, when)
+    live_board = _board_for(board, week, season)
+    mine = starters_by_team or {}
+    entries: dict[frozenset[str], dict[str, Any]] = {}
+    if live_board:
+        for code, info in sorted((live_board.get("teams") or {}).items()):
+            if not isinstance(info, dict):
+                continue
+            opponent = _text(info.get("opponent")).upper()
+            key = frozenset((code, opponent))
+            if not opponent or key in entries:
+                continue
+            home, away = (code, opponent) if info.get("is_home") else (opponent, code)
+            mine_score, theirs = info.get("team_score"), info.get("opponent_score")
+            home_score, away_score = (mine_score, theirs) if info.get("is_home") else (theirs, mine_score)
+            state = board_game_state(info)
+            started = state != "before"
+            entries[key] = {
+                "home": home,
+                "away": away,
+                "kickoff_at": _text(info.get("kickoff_at")) or (schedule.get(key) or {}).get("kickoff_at"),
+                "state": state,
+                "label": _text(info.get("label")) or None,
+                "home_score": home_score if started else None,
+                "away_score": away_score if started else None,
+                "scores_available": True,
+            }
+    for key, item in schedule.items():
+        if key in entries:
+            continue
+        entries[key] = {
+            "home": item["home"],
+            "away": item["away"],
+            "kickoff_at": item["kickoff_at"],
+            "state": item["state"],
+            "label": "Final" if item["state"] == "final" else None,
+            "home_score": item["home_score"],
+            "away_score": item["away_score"],
+            "scores_available": item["home_score"] is not None,
+        }
+    out: list[dict[str, Any]] = []
+    for item in entries.values():
+        rows = [dict(r) for team in (item["away"], item["home"]) for r in mine.get(team, [])]
+        out.append(
+            {
+                "game_id": f"{season}_{week:02d}_{item['away']}_{item['home']}",
+                **item,
+                "your_starters": rows,
+                "has_your_starters": bool(rows),
+            }
+        )
+    out.sort(key=lambda g: (g["kickoff_at"] or "9999", g["game_id"]))
+    return out
+
+
 def pick_top_action(
     *,
     lineup_row: Mapping[str, Any] | None,

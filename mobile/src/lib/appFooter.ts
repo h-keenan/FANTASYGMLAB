@@ -36,7 +36,10 @@ export function footerLeagueOf(params: object | null | undefined): FooterLeague 
   return typeof p.leagueId === 'string' && p.leagueId && typeof p.leagueName === 'string' && p.leagueName ? { leagueId: p.leagueId, leagueName: p.leagueName } : null;
 }
 
-/** Inside a league: Today / Team / Trades / League. Outside: Home / Fantasy Sim / News. (The orb is the More slot, not a tab.) */
+/**
+ * Inside a league: Today / Team / Trades / League (unchanged). Outside: The Desk's four tabs, Desk / Moves / Play / Leagues.
+ * (The orb is the More slot, not a tab. News and Account are one tap from the orb menu and the Desk's account picture.)
+ */
 export function footerTabs(inLeague: boolean): BottomTab[] {
   if (inLeague) {
     return [
@@ -47,9 +50,10 @@ export function footerTabs(inLeague: boolean): BottomTab[] {
     ];
   }
   return [
-    { key: 'home', label: 'Home', glyph: 'home' },
-    { key: 'sim', label: 'Fantasy Sim', glyph: 'fantasySim' },
-    { key: 'news', label: 'News', glyph: 'news' },
+    { key: 'desk', label: 'Desk', glyph: 'home' },
+    { key: 'moves', label: 'Moves', glyph: 'trades' },
+    { key: 'play', label: 'Play', glyph: 'fantasySim' },
+    { key: 'leagues', label: 'Leagues', glyph: 'league' },
   ];
 }
 
@@ -75,7 +79,19 @@ const LEAGUE_ROUTE_TAB: Record<string, string> = {
   Games: 'league',
   Commissioner: 'league',
 };
-const OUTSIDE_ROUTE_TAB: Record<string, string> = { Home: 'home', News: 'news' };
+/** Outside a league the Desk's pages light their own tab: the Desk's opened pages (game, your players) stay on Desk. */
+const OUTSIDE_ROUTE_TAB: Record<string, string> = {
+  Desk: 'desk',
+  DeskGame: 'desk',
+  DeskPlayers: 'desk',
+  Moves: 'moves',
+  Play: 'play',
+  GmGame: 'play',
+  SimLobby: 'play',
+  SimLobbyCreate: 'play',
+  SimLobbyDetail: 'play',
+  Home: 'leagues',
+};
 
 /** The lit tab for a route; null when the page is none of the tabs (the orb's More pages: Account, Community, ...). */
 export function footerActiveTab(routeName: string | null | undefined, inLeague: boolean): string | null {
@@ -88,12 +104,14 @@ export type FooterTarget = { name: string; params?: Record<string, unknown> };
 /** Where a footer tab goes. Imported (ESPN) leagues only open screens they support, as the family strip does. */
 export function footerTabTarget(key: string, league: FooterLeague | null): FooterTarget | null {
   switch (key) {
-    case 'home':
+    case 'desk':
+      return { name: 'Desk' };
+    case 'moves':
+      return { name: 'Moves' };
+    case 'play':
+      return { name: 'Play' };
+    case 'leagues':
       return { name: 'Home' };
-    case 'sim':
-      return { name: 'GmGame' };
-    case 'news':
-      return { name: 'News' };
   }
   if (!league) return null;
   const params = { leagueId: league.leagueId, leagueName: league.leagueName };

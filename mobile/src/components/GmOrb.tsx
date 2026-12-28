@@ -149,6 +149,10 @@ const MANAGE_SUBSCRIPTION_ROUTE = '__manage_subscription__';
 
 function generalDestinations(colors: ThemeColors): Destination[] {
   return [
+    // The Desk's own tabs, so the menu lists every top-level destination too.
+    { label: 'Desk', route: 'Desk', icon: 'home-outline', color: colors.accent, subtitle: 'Your games, leagues and moves at a glance' },
+    { label: 'Moves', route: 'Moves', icon: 'swap-horizontal-outline', color: colors.accent, subtitle: 'The best moves across every league' },
+    { label: 'Play', route: 'Play', icon: 'football-outline', color: colors.accent, subtitle: 'Fantasy Sim, practice season and games' },
     // The league switcher; Account (below) owns settings.
     { label: TERMS.yourLeagues, route: 'Home', icon: 'home-outline', color: colors.accent, subtitle: HOME_SUBTITLE },
     destinationFor(colors, navPage('gm-game')),

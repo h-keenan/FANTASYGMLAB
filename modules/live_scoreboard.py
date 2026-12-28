@@ -102,6 +102,7 @@ def parse_scoreboard(payload: Any) -> dict[str, Any] | None:
             period = int(status.get("period") or 0)
             clock = float(status.get("clock") or 0.0)
             display = str(status.get("displayClock") or "")
+            kickoff_at = str(event.get("date") or comp.get("date") or "") or None
             competitors = {str(c.get("homeAway")): c for c in comp.get("competitors") or []}
             home, away = competitors.get("home"), competitors.get("away")
             if not home or not away:
@@ -129,6 +130,7 @@ def parse_scoreboard(payload: Any) -> dict[str, Any] | None:
                     "situation": (
                         (str(situation.get("downDistanceText") or "") or None) if state == "in" and not halftime else None
                     ),
+                    "kickoff_at": kickoff_at,
                     "has_ball": bool(poss_id) and poss_id == str((side.get("team") or {}).get("id") or ""),
                 }
         except Exception:  # noqa: BLE001 - one bad event never drops the board

@@ -10,7 +10,7 @@ const ESPN = { leagueId: 'espn:1:2026', leagueName: 'Imported' };
 
 test('tabs: league row and global row, every tab has an icon and a label', () => {
   assert.deepEqual(footerTabs(true).map((t) => t.label), ['Today', 'Team', 'Trades', 'League']);
-  assert.deepEqual(footerTabs(false).map((t) => t.label), ['Home', 'Fantasy Sim', 'News']);
+  assert.deepEqual(footerTabs(false).map((t) => t.label), ['Desk', 'Moves', 'Play', 'Leagues']);
   for (const t of [...footerTabs(true), ...footerTabs(false)]) assert.ok(t.glyph && t.label);
 });
 
@@ -25,8 +25,12 @@ test('lit tab by route', () => {
   for (const r of ['MyTeam', 'Players', 'Waivers', 'Matchup', 'PlayerDetail']) assert.equal(footerActiveTab(r, true), 'team');
   for (const r of ['Trades', 'TradeHistory', 'TradeOffer']) assert.equal(footerActiveTab(r, true), 'trades');
   for (const r of ['Teams', 'Games', 'Commissioner']) assert.equal(footerActiveTab(r, true), 'league');
-  assert.equal(footerActiveTab('Home', false), 'home');
-  assert.equal(footerActiveTab('News', false), 'news');
+  assert.equal(footerActiveTab('Desk', false), 'desk');
+  for (const r of ['DeskGame', 'DeskPlayers']) assert.equal(footerActiveTab(r, false), 'desk');
+  assert.equal(footerActiveTab('Moves', false), 'moves');
+  for (const r of ['Play', 'GmGame', 'SimLobby']) assert.equal(footerActiveTab(r, false), 'play');
+  assert.equal(footerActiveTab('Home', false), 'leagues');
+  assert.equal(footerActiveTab('News', false), null);
   assert.equal(footerActiveTab('More', false), null);
   assert.equal(footerActiveTab(undefined, false), null);
 });
@@ -39,7 +43,7 @@ test('tab targets: every tab goes somewhere, ESPN leagues only to supported scre
   const espnTrades = footerTabTarget('trades', ESPN);
   assert.equal(espnTrades?.name, 'Trades');
   assert.equal(espnTrades?.params?.initialTab, 'make');
-  assert.equal(footerTabTarget('sim', null)?.name, 'GmGame');
+  assert.deepEqual(footerTabs(false).map((t) => footerTabTarget(t.key, null)?.name), ['Desk', 'Moves', 'Play', 'Home']);
 });
 
 test('family tabs open the same screens the in-page strip opens', () => {

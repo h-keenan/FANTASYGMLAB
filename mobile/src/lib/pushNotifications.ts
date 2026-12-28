@@ -143,7 +143,11 @@ export async function unregisterCurrentPushToken(): Promise<void> {
 
 function routeNotificationTap(data: unknown): void {
   const target = resolvePushTapTarget(data);
-  if (!target) return;
+  if (!target) {
+    // A notification with no target of its own (no league, nothing to open) lands on The Desk, never a silent no-op.
+    navigationRef.navigate('Desk');
+    return;
+  }
   announcePushTapCategory(data);
 
   if (target.screen === 'TradeHistory') {
