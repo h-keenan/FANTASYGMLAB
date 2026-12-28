@@ -1617,6 +1617,7 @@ _FOUNDER_EXPORT_SAFE_KEYS = (
     "account_census",
     "auth_vs_events_reconciliation",
     "onboarding_conversion",
+    "data_freshness",
     "onboarding_funnel",
     "espn_import_outcomes",
     "beginner_path",

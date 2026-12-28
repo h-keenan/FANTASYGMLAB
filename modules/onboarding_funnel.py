@@ -51,6 +51,46 @@ ONBOARDING_BRANCH: tuple[tuple[str, str], ...] = (
     ("import_completed", "Completed a league import"),
 )
 _TOP = 15
+AUTH_SIGNUP_SOURCE = "supabase_auth_admin"
+AUTH_SIGNUP_BASIS = (
+    "Real permanent (non-guest) accounts by Supabase Auth created_at; guests counted separately; "
+    "internal/test accounts excluded. Independent of analytics events."
+)
+
+
+def auth_signups_block(account_census: Mapping[str, Any] | None, window_key: str | None) -> dict[str, Any]:
+    """Real new permanent accounts for the report window, from the Auth census. Never 0 when Auth is unreadable:
+    ``available`` False, a reason, and ``new_permanent_accounts`` None."""
+
+    base: dict[str, Any] = {"source": AUTH_SIGNUP_SOURCE, "basis": AUTH_SIGNUP_BASIS, "window_key": window_key}
+    census = account_census if isinstance(account_census, Mapping) else None
+    if not census or not census.get("available"):
+        reason = (census or {}).get("reason") or "Auth census was not provided for this report."
+        return {**base, "available": False, "reason": str(reason), "new_permanent_accounts": None}
+    if window_key == "all":
+        out = {
+            "new_permanent_accounts": census.get("total_permanent"),
+            "new_guest_accounts": census.get("total_anonymous"),
+            "guest_upgrades": census.get("total_guest_conversions"),
+        }
+    else:
+        win = (census.get("windows") or {}).get(window_key or "")
+        if not isinstance(win, Mapping):
+            return {
+                **base,
+                "available": False,
+                "reason": f"Auth census has no window {window_key!r}.",
+                "new_permanent_accounts": None,
+            }
+        out = {
+            "new_permanent_accounts": win.get("new_permanent"),
+            "new_guest_accounts": win.get("new_anonymous"),
+            "guest_upgrades": win.get("guest_conversions"),
+        }
+    block = {**base, "available": True, **out, "generated_at": census.get("generated_at")}
+    if census.get("stale"):
+        block["stale"] = True
+    return block
 
 
 def _text(value: object) -> str:
@@ -188,6 +228,8 @@ def build_onboarding_conversion(
     excluded: Mapping[str, Any] | None = None,
     accounts_available: bool | None = None,
     read_truncated: bool = False,
+    account_census: Mapping[str, Any] | None = None,
+    window_key: str | None = None,
 ) -> dict[str, Any]:
     rows = [r for r in rows if isinstance(r, Mapping)]
     links = am.build_identity_links(rows)
@@ -293,6 +335,32 @@ def build_onboarding_conversion(
             }
         )
 
+    # ---- sign-ups in any order, relative to the first completed import (additive; `persons` above stays strict)
+    before = after = never = 0
+    for person in persons:
+        sign = times.get(person, {}).get("signup_completed")
+        if not sign:
+            continue
+        done = times[person].get("import_completed")
+        if not done:
+            never += 1
+        elif min(sign) <= min(done):
+            before += 1
+        else:
+            after += 1
+    signups_any_order = {
+        "definition": (
+            "Distinct stitched persons with a signup_completed event in the window, in any order relative to their "
+            "first completed league import. Event-based (client-reported): a floor, not the real account count; "
+            "use auth_signups for that."
+        ),
+        "persons_total": before + after + never,
+        "signed_up_before_import": before,
+        "signed_up_after_import": after,
+        "signed_up_never_imported": never,
+    }
+    auth_signups = auth_signups_block(account_census, window_key)
+
     # ---- onboarding branch (sequential among the people who actually saw onboarding)
     branch_counts = [0] * len(ONBOARDING_BRANCH)
     for person in persons:
@@ -310,6 +378,12 @@ def build_onboarding_conversion(
         }
         for i, (key, label) in enumerate(ONBOARDING_BRANCH)
     ]
+
+    for step in steps:
+        if step["step"] == "signup_completed":
+            step["auth_new_permanent_accounts"] = auth_signups.get("new_permanent_accounts")
+            step["auth_source"] = auth_signups["source"] if auth_signups.get("available") else None
+            step["persons_any_order"] = signups_any_order["persons_total"]
 
     # ---- imports by provider
     by_provider: dict[str, Any] = {}
@@ -430,6 +504,8 @@ def build_onboarding_conversion(
                 {"platform": pf, "provider": pv, "failed_events": c} for (pf, pv), c in sorted(fail_by_platform.items())
             ],
         },
+        "auth_signups": auth_signups,
+        "signups_any_order": signups_any_order,
         "signups": {"events": sum(signup_methods.values()), "by_method_events": dict(sorted(signup_methods.items()))},
         "platforms": platforms,
         "pages": {

@@ -137,3 +137,17 @@ def test_export_includes_account_census_aggregates(client, monkeypatch):
     with patch("services.mobile_api_service.founder_analytics.build_report", return_value=rep):
         body = _get(client, params={"window": "30d"}).json()
     assert body["report"]["account_census"]["total_permanent"] == 4
+
+
+def test_export_allowlist_includes_data_freshness_and_auth_signups(client, monkeypatch):
+    monkeypatch.setenv("FOUNDER_EXPORT_KEY", KEY)
+    report = {
+        **REPORT,
+        "data_freshness": {"event_saving_enabled": True, "overall": {"newest_event_at": "2026-12-27T00:00:00Z"}},
+        "onboarding_conversion": {"auth_signups": {"available": False, "reason": "x", "new_permanent_accounts": None}},
+    }
+    with patch("services.mobile_api_service.founder_analytics.build_report", return_value=report):
+        body = _get(client).json()
+    assert body["export_schema_version"] == 1
+    assert body["report"]["data_freshness"]["event_saving_enabled"] is True
+    assert body["report"]["onboarding_conversion"]["auth_signups"]["new_permanent_accounts"] is None

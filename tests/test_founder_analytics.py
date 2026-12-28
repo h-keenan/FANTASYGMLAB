@@ -514,3 +514,46 @@ def test_beginner_path_counts_the_named_guide_viewed_event():
     out = founder_analytics._beginner_path(rows)
     by = {s["step"]: s for s in out["steps"]}
     assert by["guide_viewed"]["ever_reached"] == 1
+
+
+def _fresh_rows(now):
+    base = {"anon_id": "anon_SECRET", "session_key": "anon_SECRET", "environment": "production"}
+    return [
+        {**base, "event": "page_view", "ts": now - 50, "props": {"route": "/x"}},
+        {**base, "event": "league_import_completed", "ts": now - 500, "props": {"provider": "sleeper"}},
+        {**base, "event": "signup_completed", "ts": now - 900, "props": {"signup_method": "email"}},
+        {**base, "event": "feature_use", "ts": now - 70, "props": {"feature": "pqv", "action": "opened"}},
+        {**base, "event": "checkout_started", "ts": now - 3000, "props": {"interval": "monthly"}},
+    ]
+
+
+def test_data_freshness_overall_and_per_group(tmp_path):
+    now = 1_700_000_000.0
+    path = tmp_path / "e.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in _fresh_rows(now)), encoding="utf-8")
+    rep = founder_analytics.build_report(window_key="all", path=path, now=now, writes_enabled=True)
+    fresh = rep["data_freshness"]
+    assert fresh["event_saving_enabled"] is True
+    assert fresh["overall"]["age_seconds"] == 50
+    ages = {k: v["age_seconds"] for k, v in fresh["groups"].items()}
+    assert ages == {"page_views": 50, "imports": 500, "signups": 900, "feature_use": 70, "premium_funnel": 3000}
+    assert fresh["groups"]["signups"]["newest_event_at"].endswith("Z")
+
+
+def test_data_freshness_reports_saving_switched_off_and_empty_groups(tmp_path):
+    now = 1_700_000_000.0
+    path = tmp_path / "e.jsonl"
+    path.write_text(json.dumps(_fresh_rows(now)[0]) + "\n", encoding="utf-8")
+    fresh = founder_analytics.build_report(window_key="all", path=path, now=now, writes_enabled=False)["data_freshness"]
+    assert fresh["event_saving_enabled"] is False
+    assert fresh["groups"]["signups"] == {"newest_event_at": None, "age_seconds": None}
+
+
+def test_data_freshness_has_no_identifiers_or_env_values(tmp_path):
+    now = 1_700_000_000.0
+    path = tmp_path / "e.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in _fresh_rows(now)), encoding="utf-8")
+    fresh = founder_analytics.build_report(window_key="all", path=path, now=now, writes_enabled=True)["data_freshness"]
+    blob = json.dumps(fresh)
+    assert "SECRET" not in blob and str(path) not in blob
+    assert set(fresh) == {"scope", "window_key", "as_of", "event_saving_enabled", "read_source", "overall", "groups"}
