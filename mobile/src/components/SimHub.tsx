@@ -85,7 +85,6 @@ export default function SimHub({
           </View>
         </View>
       ) : null}
-      <GlassCard>
       <CompactModule
         id="sim.hub.about"
         title="What is this"
@@ -98,13 +97,10 @@ export default function SimHub({
           Draft a 12-team league against AI managers, set your lineup, work waivers and trades week by week, and take on the playoffs. At the end you get a grade. Nothing here touches your real leagues.
         </AppText>
       </CompactModule>
-      </GlassCard>
       <View style={styles.stack}>
         <AppText style={styles.kicker}>{`Your games${games.length ? ` · ${games.length}` : ''}`}</AppText>
         {games.length === 0 ? (
-          <GlassCard>
-            <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(simHubPresets(options))} />
-          </GlassCard>
+          <EmptyState icon="american-football-outline" title="No games yet" subtitle={simHubEmptyHint(simHubPresets(options))} />
         ) : (
           <>
             {managing ? <AppText style={styles.muted}>Tap the trash can on a game to delete it.</AppText> : null}
