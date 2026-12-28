@@ -603,7 +603,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
         <View style={styles.errorRow} accessibilityRole="alert" testID="paywall-unlocking-note">
           <Ionicons name="information-circle-outline" size={18} color={colors.accent} />
           <View style={styles.followUpText}>
-            <AppText style={styles.errorText}>{followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE}</AppText>
+            <AppText style={styles.followUpMessage}>{followUp === 'unlocking' ? UNLOCKING_MESSAGE : STILL_LOCKED_MESSAGE}</AppText>
             {followUp === 'unlocking' ? (
               <Button label={rechecking ? 'Checking' : UNLOCKING_RETRY_LABEL} variant="secondary" size="sm" onPress={() => void onRecheck()} loading={rechecking} disabled={rechecking} />
             ) : null}
@@ -768,6 +768,8 @@ function createStyles(colors: ThemeColors) {
   error: { color: colors.warning, marginBottom: spacing.md },
   errorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, marginBottom: spacing.sm },
   followUpText: { flex: 1, gap: spacing.sm },
+  // In a column, flex:1 collapses the text to zero height (the unlocking message vanished above its button).
+  followUpMessage: { color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   errorText: { flex: 1, color: colors.warning, fontSize: FS.bodySm, lineHeight: 20 },
   loadErrorBlock: { marginBottom: spacing.md },
   retryButton: { alignSelf: 'flex-start' },
