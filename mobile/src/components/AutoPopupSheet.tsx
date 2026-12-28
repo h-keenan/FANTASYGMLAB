@@ -110,7 +110,8 @@ export default function AutoPopupSheet({
 
   return (
     <SheetModal visible={visible} transparent animationType="fade" onRequestClose={onClose} overlayTitle={title}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close pop-up">
+      {/* Not an accessibility element: an accessible parent would swallow the X, "Not now" and the answers for VoiceOver. */}
+      <Pressable style={styles.backdrop} onPress={onClose} accessible={false}>
         <SwipeDismissCard style={styles.sheet} onDismiss={onClose} testID={testID}>
           <View style={styles.headerRow}>
             <View style={styles.headerText}>
