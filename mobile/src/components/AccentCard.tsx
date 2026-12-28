@@ -1,12 +1,13 @@
 import React from 'react';
-import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { StyleProp, StyleSheet, ViewStyle } from 'react-native';
 
-import { useThemeMode } from '../context/ThemeModeContext';
+import GlassCard from './GlassCard';
 import { spacing } from '../theme';
 
 /**
- * The one open block (twin of web-next's AccentCard; Apple dark: no card, no coloured rail, no glow): content under a hairline
- * with the same vertical padding everywhere. `accent` and `glow` are accepted for existing callers and ignored.
+ * The one content card (twin of web-next's AccentCard): the frosted glass surface (fill, hairline border, radius, blur) with the
+ * same padding everywhere. Apple dark look: no coloured left rail and no glow, so `accent` and `glow` are accepted for existing
+ * callers and ignored. A tap target when `onPress` is given.
  */
 export default function AccentCard({
   compact = false,
@@ -21,20 +22,11 @@ export default function AccentCard({
   glow?: boolean;
   onPress?: () => void;
 }) {
-  const { colors } = useThemeMode();
-  const flat = StyleSheet.flatten<ViewStyle>([
-    { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, paddingVertical: compact ? spacing.md : spacing.lg },
-    styles.gap,
-    style,
-  ]);
-  if (onPress) {
-    return (
-      <Pressable accessibilityRole="button" onPress={onPress} style={flat}>
-        {children}
-      </Pressable>
-    );
-  }
-  return <View style={flat}>{children}</View>;
+  return (
+    <GlassCard padding={compact ? 'md' : 'lg'} style={[styles.gap, style]} onPress={onPress}>
+      {children}
+    </GlassCard>
+  );
 }
 
 const styles = StyleSheet.create({ gap: { gap: spacing.sm } });

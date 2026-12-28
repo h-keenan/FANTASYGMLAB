@@ -23,6 +23,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import AppText from '../components/AppText';
 import Button from '../components/Button';
+import CardFrost from '../components/CardFrost';
 import OnboardingFeatureCard from '../components/OnboardingFeatureCard';
 import PhotoRow from '../components/PhotoRow';
 import ScoreboardHero from '../components/ScoreboardHero';
@@ -382,6 +383,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <>
             {header}
             <View style={styles.list}>
+<CardFrost radius={radii.lg} />
               {SPORT_CHOICES.map((sport, i) => (
                 <View
                   key={sport.key}
@@ -413,6 +415,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
           <>
             {header}
             <View style={styles.list} accessibilityRole="radiogroup">
+<CardFrost radius={radii.lg} />
               {LEVEL_CHOICES.map((choice, i) => {
                 const selected = path === choice.path;
                 return (
@@ -492,14 +495,14 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.list}>{ROLES.map((r, i) => listRow(r.tag, r.title, r.body, { lead: r.tag, last: i === ROLES.length - 1 }))}</View>
+            <View style={styles.list}><CardFrost radius={radii.lg} />{ROLES.map((r, i) => listRow(r.tag, r.title, r.body, { lead: r.tag, last: i === ROLES.length - 1 }))}</View>
           </>
         );
       case 'how':
         return (
           <>
             {header}
-            <View style={styles.list}>{HOW_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === HOW_POINTS.length - 1 }))}</View>
+            <View style={styles.list}><CardFrost radius={radii.lg} />{HOW_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === HOW_POINTS.length - 1 }))}</View>
             <Button label={NO_LEAGUE_PRACTICE_LABEL} variant="secondary" onPress={startPractice} style={styles.fullWidth} />
           </>
         );
@@ -507,7 +510,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
         return (
           <>
             {header}
-            <View style={styles.list}>{PRACTICE_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === PRACTICE_POINTS.length - 1 }))}</View>
+            <View style={styles.list}><CardFrost radius={radii.lg} />{PRACTICE_POINTS.map((p, i) => listRow(p.title, p.title, p.body, { last: i === PRACTICE_POINTS.length - 1 }))}</View>
             <Button label={PLAY_LABEL} onPress={startPractice} style={styles.fullWidth} />
           </>
         );
@@ -668,7 +671,7 @@ function createStyles(colors: ThemeColors) {
     slideWelcome: { flexGrow: 1, alignItems: 'stretch' },
     welcome: { flex: 1, alignSelf: 'stretch' },
     welcomeCopy: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl },
-    list: { alignSelf: 'stretch', marginTop: spacing.lg, backgroundColor: colors.surface, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.border, overflow: 'hidden' },
+    list: { alignSelf: 'stretch', marginTop: spacing.lg, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder, overflow: 'hidden' },
     listRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 56, paddingVertical: spacing.md, paddingHorizontal: spacing.lg },
     listRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
     listLead: { minWidth: 36, fontSize: FS.body, fontWeight: '600', color: colors.textSecondary },
@@ -740,7 +743,7 @@ function createStyles(colors: ThemeColors) {
     },
     teamTileSelected: { borderColor: colors.accent, borderWidth: 2 },
     teamCheck: { position: 'absolute', top: -5, right: -5, width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
-    teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface },
+    teamConfirm: { alignSelf: 'stretch', marginTop: spacing.sm, paddingHorizontal: spacing.md, borderRadius: radii.lg, backgroundColor: colors.glass, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
     teamLogo: { width: 34, height: 34 },
     teamFallback: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.border },
     teamFallbackText: { fontSize: FS.caption, fontWeight: '700', color: colors.textPrimary },

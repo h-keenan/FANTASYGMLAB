@@ -20,9 +20,7 @@ import Button from '../components/Button';
 import InfoMark from '../components/InfoMark';
 import { useExperienceCopy } from '../context/ExperienceLevelContext';
 import EmptyState from '../components/EmptyState';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import PageFamilyTabs from '../components/PageFamilyTabs';
 import { SkeletonPage } from '../components/Skeleton';
 import { PlannerBar, SwapSheet, useLineupPlanner } from '../components/MatchupPlanner';
@@ -239,11 +237,7 @@ export default function MatchupScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);

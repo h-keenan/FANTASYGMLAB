@@ -20,9 +20,7 @@ import IconRow from '../components/IconRow';
 import ToneBadge from '../components/ToneBadge';
 import { SkeletonPage } from '../components/Skeleton';
 import DraftPickAssetRow from '../components/DraftPickAssetRow';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import GridBackground from '../components/GridBackground';
 import SegmentedTabBar from '../components/SegmentedTabBar';
 import PickGroupList from '../components/PickGroupList';
@@ -115,11 +113,7 @@ export default function DraftCenterScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -589,10 +583,10 @@ function createStyles(colors: ThemeColors) {
     flexBasis: '30%',
     flexGrow: 1,
     minWidth: 100,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.glass,
     borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
     padding: spacing.sm,
     gap: 2,
   },
@@ -618,10 +612,10 @@ function createStyles(colors: ThemeColors) {
     marginBottom: spacing.xs,
   },
   pickCard: {
-    backgroundColor: 'transparent',
+    backgroundColor: colors.glass,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: colors.glassBorder,
     paddingHorizontal: spacing.md,
     marginBottom: spacing.sm,
   },

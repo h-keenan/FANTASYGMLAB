@@ -59,7 +59,7 @@ export default function NewsFeed({ view }: { view: NewsFeedView }) {
       {view.sections.map((section) => (
         <View key={section.label} style={styles.section} testID="news-section">
           <SectionTitle>{section.label}</SectionTitle>
-          <Surface open padding="none" style={styles.card} testID="news-section-surface">
+          <Surface padding="none" style={styles.card} testID="news-section-surface">
             {section.stories.map((story, index) => {
               // An injury is the row's trailing chip (like the roster's status chip); other tags stay above the headline.
               const injury = story.eventTag?.tone === 'caution' ? story.eventTag : null;
@@ -91,7 +91,7 @@ function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
     stack: { gap: spacing.lg },
     section: { gap: spacing.sm },
-    card: { paddingHorizontal: 0, paddingVertical: 0 },
+    card: { paddingHorizontal: spacing.md, paddingVertical: 0 },
     heroBody: { gap: spacing.xs },
     heroTitle: { fontSize: FS.title, lineHeight: 26, fontWeight: fontWeights.bold, color: colors.textPrimary },
     heroSummary: { fontSize: FS.body, lineHeight: 22, color: colors.textSecondary },

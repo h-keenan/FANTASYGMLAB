@@ -35,12 +35,10 @@ import AnimatedCard from '../components/AnimatedCard';
 import EmptyState from '../components/EmptyState';
 import ErrorState from '../components/ErrorState';
 import { SkeletonRows, SkeletonList } from '../components/Skeleton';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import Chip from '../components/Chip';
-import { ViewTabs } from '../components/PageControlRow';
+import FilterDropdownButton from '../components/FilterDropdownButton';
 import PageFamilyTabs from '../components/PageFamilyTabs';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
 import GridBackground from '../components/GridBackground';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
@@ -199,11 +197,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -383,7 +377,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
   const renderFreeAgentItem = useCallback(
     ({ item, index }: { item: WaiverPlayer | ExploreRow; index: number }) =>
       'player' in item ? (
-        <ExploreAllRow row={item} onOpen={openPlayer} />
+        <ExploreAllRow row={item} onOpen={openPlayer} first={index === 0} last={index === exploreSorted.length - 1} />
       ) : (
       (() => {
         const row = (
@@ -400,7 +394,7 @@ export default function WaiversScreen({ route, navigation }: Props) {
         return viewMode === 'grid' ? row : <RowEnter index={index} scope="waivers">{row}</RowEnter>;
       })()
     ),
-    [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard],
+    [lastFilteredIndex, viewMode, highlightId, openPlayer, waiverBoard, exploreSorted.length],
   );
 
   // The board's Best add is the screen's one hero; without a board the top Priority Add is. The rest are the list.
@@ -532,15 +526,6 @@ export default function WaiversScreen({ route, navigation }: Props) {
             testID="waivers-view-select"
           />
         </View>
-        {tab === 'recommended' && secondaryPriority.length > 0 ? (
-          <ViewTabs<string>
-            label="Recommendation filter"
-            options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
-            value={recFilter === 'all' ? 'All adds' : recFilter}
-            onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}
-            testID="waivers-rec-filter"
-          />
-        ) : null}
         {tab === 'explore' ? (
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.positionChips} accessibilityLabel={WAIVER_ROW_COPY.positionFilter} testID="waiver-position-chips" {...swipeLockProps}>
@@ -613,7 +598,21 @@ export default function WaiversScreen({ route, navigation }: Props) {
                 )}
                 {secondaryPriority.length > 0 ? (
                   <View style={styles.sectionBlock}>
-                    <SectionTitle right={topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : undefined}>{WAIVER_COPY.moreOnTheWire}</SectionTitle>
+                    <SectionTitle
+                      right={
+                        <View style={styles.listFilterRight}>
+                          {topCountLabel(visibleSecondary.length) ? <AppText style={styles.moreCount}>{moreOpen ? `all ${visibleSecondary.length}` : topCountLabel(visibleSecondary.length)}</AppText> : null}
+                          <FilterDropdownButton<string>
+                            label="Recommendation filter"
+                            select
+                            options={REC_FILTER_OPTIONS.map((o) => (o.key === 'all' ? 'All adds' : o.label))}
+                            value={recFilter === 'all' ? 'All adds' : recFilter}
+                            onChange={(label) => setRecFilter(label === 'All adds' ? 'all' : (label as WaiverRecFilter))}
+                            testID="waivers-rec-filter"
+                          />
+                        </View>
+                      }
+                    >{WAIVER_COPY.moreOnTheWire}</SectionTitle>
                     {visibleSecondary.length === 0 ? (
                       <AppText style={styles.secondaryCaption}>None in this group.</AppText>
                     ) : (
@@ -1108,6 +1107,7 @@ function createStyles(colors: ThemeColors) {
   secondaryLockWrap: { marginTop: 0, marginBottom: spacing.lg },
   secondaryBoard: { marginTop: 0 },
   moreCount: { fontSize: FS.bodySm, fontWeight: '600', color: colors.textSecondary },
+  listFilterRight: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   positionChips: { gap: spacing.sm, paddingVertical: spacing.xs },
   secondaryCaption: { fontSize: FS.label, color: colors.textSecondary, lineHeight: 18, marginBottom: spacing.md },
   // Name line first (full width), value + chips on a second line, so names

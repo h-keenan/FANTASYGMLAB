@@ -18,6 +18,7 @@ import {
 import PressableScale from '../components/PressableScale';
 import AppText from '../components/AppText';
 import GridBackground from '../components/GridBackground';
+import CardFrost from '../components/CardFrost';
 import { Collapse } from '../components/Presence';
 import { SectionTitle } from '../components/TitleKit';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -302,6 +303,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           testID="pro-subscriber"
         >
           <View style={styles.statusCard}>
+            <CardFrost radius={radii.lg} />
             <View style={styles.statusRow}>
               <View style={styles.statusIcon}>
                 <Ionicons name="star-outline" size={26} color={colors.accent} />
@@ -327,6 +329,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <View style={styles.haveBlock}>
             <SectionTitle>{PRO_PAGE_COPY.haveTitle}</SectionTitle>
             <View testID="pro-have" style={styles.plainList}>
+              <CardFrost radius={radii.lg} />
               {haveRows(comparison).map((row, i, rows) => (
                 <View key={row.key} style={[styles.compareRow, i === rows.length - 1 ? null : styles.compareRowRule]}>
                   <Ionicons name="checkmark-circle-outline" size={20} color={colors.success} />
@@ -374,6 +377,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
           enforced rows; the rest of what Pro gates folds behind "Show more". No trial wording here: a trial is
           mentioned only on the purchase bar, from the real store offer. */}
       <View style={styles.unlocks} testID="pro-preview">
+        <CardFrost radius={radii.lg} />
         <AppText style={styles.title} accessibilityRole="header">
           {trial ? `Try Pro free for ${trial.lengthLabel.replace('-day', ' days')}` : PRO_PAGE_COPY.heroTitle}
         </AppText>
@@ -644,8 +648,8 @@ function createStyles(colors: ThemeColors) {
   },
   title: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary, marginBottom: spacing.xs },
   subtitle: { fontSize: FS.bodySm, color: colors.textSecondary, marginBottom: spacing.sm, lineHeight: 20 },
-  unlocks: { marginBottom: spacing.lg },
-  statusCard: { gap: spacing.md, marginBottom: spacing.xl },
+  unlocks: { marginBottom: spacing.lg, padding: spacing.md, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
+  statusCard: { gap: spacing.md, marginBottom: spacing.xl, padding: spacing.lg, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   statusIcon: { alignItems: 'center', justifyContent: 'center' },
   statusText: { flex: 1, gap: 2 },
@@ -656,14 +660,14 @@ function createStyles(colors: ThemeColors) {
   previewHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   previewTitle: { fontSize: FS.titleSm, fontWeight: '700', color: colors.textPrimary },
   previewHint: { fontSize: FS.bodySm, color: colors.textSecondary },
-  plainList: { borderTopWidth: StyleSheet.hairlineWidth, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: colors.border },
+  plainList: { paddingHorizontal: spacing.md, backgroundColor: colors.glass, borderRadius: radii.lg, borderWidth: StyleSheet.hairlineWidth * 1.5, borderColor: colors.glassBorder },
   compareRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', justifyContent: 'space-between', columnGap: spacing.md, rowGap: 2, paddingVertical: spacing.md },
   compareRowRule: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
   compareMain: { flexGrow: 1, flexShrink: 1, flexBasis: 120, gap: 2 },
   compareTitle: { fontSize: FS.body, fontWeight: '600', color: colors.textPrimary },
   compareFree: { fontSize: FS.bodySm, color: colors.textSecondary },
   compareProText: { fontSize: FS.bodySm, fontWeight: '600', color: colors.accent, flexShrink: 1 },
-  packageCard: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.borderStrong, backgroundColor: colors.surface, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 48 },
+  packageCard: { borderRadius: radii.md, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, paddingHorizontal: spacing.md, paddingVertical: spacing.md, minHeight: 48 },
   packageCardSelected: { borderWidth: 2, borderColor: colors.accent, paddingHorizontal: spacing.md - 1, paddingVertical: spacing.md - 1 },
   compareToggle: {
     flexDirection: 'row',
@@ -676,9 +680,9 @@ function createStyles(colors: ThemeColors) {
   stickyBar: {
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.md,
-    backgroundColor: colors.background,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+    backgroundColor: colors.glass,
+    borderTopWidth: StyleSheet.hairlineWidth * 1.5,
+    borderTopColor: colors.glassDivider,
   },
   stickyPriceRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: spacing.sm },
   stickyPlan: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },

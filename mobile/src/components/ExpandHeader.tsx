@@ -42,8 +42,8 @@ export function ValueChip({ children, tone }: { children: ReactNode; tone?: Comp
   const { colors } = useThemeMode();
   const color = tone ? expandToneColor(tone, colors) : colors.textPrimary;
   return (
-    <View testID="expand-value" style={{ flexShrink: 0 }}>
-      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.body, fontWeight: '600', color }} numberOfLines={1}>{children}</AppText> : children}
+    <View testID="expand-value" style={{ flexShrink: 0, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, backgroundColor: colors.glassInset }}>
+      {typeof children === 'string' || typeof children === 'number' ? <AppText style={{ fontSize: FS.bodySm, fontWeight: '700', color }} numberOfLines={1}>{children}</AppText> : children}
     </View>
   );
 }
@@ -97,7 +97,8 @@ export function ExpandHeaderFace({
 
 /** The expanded content's panel: a subtly tinted surface under the row, never another card. */
 export function ExpandPanel({ children }: { children: ReactNode }) {
-  return <View testID="expand-panel" style={{ gap: 12, paddingVertical: 12 }}>{children}</View>;
+  const { colors } = useThemeMode();
+  return <View testID="expand-panel" style={{ gap: 12, padding: 12, borderRadius: 12, backgroundColor: colors.glassInset }}>{children}</View>;
 }
 
 function createStyles(colors: ThemeColors) {

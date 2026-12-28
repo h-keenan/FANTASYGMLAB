@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 
 import AppText from './AppText';
 import PressableScale from './PressableScale';
+import CardFrost, { FrostScope } from './CardFrost';
 import { Collapse } from './Presence';
 import { SurfaceChipPill } from './SurfaceChips';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -39,6 +40,8 @@ export function TradeVerdictHero({ verdict, headerExtra }: { verdict: TradeVerdi
   const reason = shortSummary(verdict.counter_guidance || verdict.roster_summary || '');
   return (
     <View style={styles.hero} testID="verdict-hero" accessibilityLabel="Trade verdict">
+      <CardFrost radius={radii.tile} />
+      <FrostScope>
       <AppText style={styles.kicker}>Trade verdict</AppText>
       <AppText style={styles.headline} testID="verdict-headline">{verdict.value_summary || verdict.ui_verdict}</AppText>
       <View style={styles.action} testID="verdict-action">
@@ -59,6 +62,7 @@ export function TradeVerdictHero({ verdict, headerExtra }: { verdict: TradeVerdi
         </View>
       ) : null}
       {headerExtra}
+      </FrostScope>
     </View>
   );
 }
@@ -119,7 +123,7 @@ export function FactRow({ label, color, summary, children, testID }: { label: st
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    hero: { alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.lg, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    hero: { alignItems: 'flex-start', gap: spacing.sm, padding: spacing.lg, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile, overflow: 'hidden' },
     kicker: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary },
     headline: { fontSize: FS.headline, fontWeight: '700', color: colors.textPrimary, textAlign: 'left' },
     action: { maxWidth: '100%' },
@@ -129,15 +133,15 @@ function createStyles(colors: ThemeColors) {
     scoreNumber: { fontWeight: '700', color: colors.textPrimary },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
     tiles: { flexDirection: 'row', gap: spacing.sm },
-    tile: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2, paddingTop: spacing.sm, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    tile: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 2, padding: spacing.sm, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     tileKicker: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary, textAlign: 'left' },
     tileValue: { fontSize: FS.headline, fontWeight: '700', textAlign: 'left', maxWidth: '100%' },
     tileCaption: { fontSize: FS.label, fontWeight: '600', color: colors.textSecondary, textAlign: 'left' },
-    fact: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
-    factHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingVertical: spacing.sm, minHeight: 44 },
+    fact: { backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
+    factHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, minHeight: 44 },
     factLabel: { width: 64, fontSize: FS.label, fontWeight: '600', paddingTop: 1 },
     factText: { flex: 1, minWidth: 0, fontSize: FS.bodySm, color: colors.textPrimary },
     chevron: { fontSize: FS.caption, color: colors.textTertiary },
-    factBody: { gap: spacing.sm, paddingBottom: spacing.md },
+    factBody: { gap: spacing.sm, paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   });
 }

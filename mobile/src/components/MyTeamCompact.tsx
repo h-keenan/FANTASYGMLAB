@@ -244,7 +244,7 @@ function createStyles(colors: ThemeColors) {
     meterSegment: { flex: 1, height: 4, borderRadius: 2 },
     body: { fontSize: FS.bodySm, color: colors.textSecondary, lineHeight: 20 },
     faceChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8 },
+    faceChip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 8, borderRadius: 999, backgroundColor: colors.glassInset },
     faceChipText: { fontSize: FS.caption, fontWeight: '600', color: colors.textPrimary },
     roomHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
     roomTitle: { fontSize: FS.title, fontWeight: '700', color: colors.textPrimary },

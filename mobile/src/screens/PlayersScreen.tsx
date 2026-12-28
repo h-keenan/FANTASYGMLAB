@@ -22,9 +22,7 @@ import { SkeletonList } from '../components/Skeleton';
 import FilterSheet from '../components/FilterSheet';
 import { singleValue, valuesFromSingles, type FilterGroup, type FilterValues } from '../lib/filterSheet';
 import GridBackground from '../components/GridBackground';
-import EvaluationLensHeaderButton from '../components/EvaluationLensHeaderButton';
-import GmStanceHeaderButton from '../components/GmStanceHeaderButton';
-import LeagueSwitcherHeaderButton from '../components/LeagueSwitcherHeaderButton';
+import LeagueHeaderMenu from '../components/LeagueHeaderMenu';
 import OverallRatingBadge from '../components/OverallRatingBadge';
 import PlayerIdentityRow from '../components/PlayerIdentityRow';
 import PlayerAccordionRow, { usePlayerAccordion } from '../components/PlayerAccordionRow';
@@ -239,7 +237,7 @@ function PlayerRankRow({
   if (sortFact) extraFacts.push(sortFact);
   const injuryKind = badgeFromInjury(injury.label);
   return (
-    <View style={[isFirst && styles.playerRowFirst, isLast && styles.playerRowLast]}>
+    <View style={[styles.playerRow, isFirst && styles.playerRowFirst, isLast && styles.playerRowLast]}>
       <PlayerAccordionRow
         player={{ id: player.player_id, name: player.name ?? 'Player', position: player.position, team: player.team, age: player.age, tier: player.tier }}
         mode="desk"
@@ -330,11 +328,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
   useEffect(() => {
     navigation.setOptions({
       headerRight: () => (
-        <View style={styles.headerButtonRow}>
-          <LeagueSwitcherHeaderButton leagueId={leagueId} leagueName={leagueName} />
-          <EvaluationLensHeaderButton leagueId={leagueId} />
-          <GmStanceHeaderButton leagueId={leagueId} />
-        </View>
+        <LeagueHeaderMenu leagueId={leagueId} leagueName={leagueName} />
       ),
     });
   }, [navigation, leagueId, styles]);
@@ -497,6 +491,7 @@ export default function PlayersScreen({ route, navigation }: Props) {
             groups={filterGroups}
             values={filterValues}
             showChips={false}
+            iconOnly
             resultCount={filterResultCount}
             onApply={(next) => {
               setPosition(singleValue(filterGroups[0], next));
@@ -657,11 +652,9 @@ function createStyles(colors: ThemeColors) {
   positionPillText: { fontSize: FS.bodySm, fontWeight: '700', color: colors.textPrimary },
   loading: { marginTop: spacing.xl },
   listContent: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xl },
+  // One grouped glass surface made of the rows themselves (first/last round the corners): no blur per row in a scrolling list.
   playerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
     backgroundColor: colors.glass,
-    paddingHorizontal: spacing.md,
     borderLeftWidth: StyleSheet.hairlineWidth * 1.5,
     borderRightWidth: StyleSheet.hairlineWidth * 1.5,
     borderColor: colors.glassBorder,

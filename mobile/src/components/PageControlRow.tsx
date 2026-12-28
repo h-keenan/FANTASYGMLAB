@@ -79,5 +79,5 @@ export function WeekSelect({ weeks, value, onChange }: { weeks: readonly number[
 
 const styles = StyleSheet.create({
   tabs: { flex: 1, minWidth: 140 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 44, marginBottom: PAGE_TOP_GAP },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 44, marginBottom: PAGE_TOP_GAP },
 });

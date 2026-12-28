@@ -10,7 +10,7 @@ import { PickTap } from './PlayerOpenContext';
 import { toneColor } from './FairnessMeterRow';
 import { SkeletonTradeCard } from './Skeleton';
 import { avatarSize, fairnessMeter, type FairnessMeter, type PlayerMode, type PlayerRef } from '../lib/playerAnatomy';
-import { spacing, type ThemeColors, FS } from '../theme';
+import { radii, spacing, type ThemeColors, FS } from '../theme';
 import { Collapse, PresenceSwap } from './Presence';
 import TradeResolvedRow from './TradeResolvedRow';
 
@@ -175,7 +175,7 @@ export default function TradeCompactCard({
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    card: { gap: spacing.md, paddingVertical: spacing.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+    card: { gap: spacing.md, padding: spacing.md, backgroundColor: colors.glass, borderColor: colors.glassBorder, borderWidth: 1, borderRadius: radii.tile },
     title: { fontSize: FS.body, fontWeight: '700', color: colors.textPrimary },
     meta: { fontSize: FS.label, color: colors.textSecondary },
     verdict: { fontSize: FS.label, fontWeight: '600' },

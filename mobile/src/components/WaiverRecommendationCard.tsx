@@ -283,7 +283,7 @@ export default function WaiverRecommendationCard({
           ]}
         />
         {addNowButton}
-        {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="secondary" onPress={onPress} /> : null}
+        {addNowButton ? <Button label={WAIVER_COPY.reviewAdd} variant="ghost" style={styles.quietLink} onPress={onPress} /> : null}
       </HeroCard>
         <CompactModule id="waivers.top.detail" title="Why and roster move" icon="moves" tone="success" value={player.confidence_label} parts={moveParts}>
         <SurfaceChipRow chips={contextChips} only="hidden" testID="waiver-context-more" />
@@ -474,7 +474,8 @@ function createStyles(colors: ThemeColors) {
       borderRadius: radii.md,
       backgroundColor: colors.backgroundElevated,
     },
-    sheetFooter: { gap: spacing.sm },
+    sheetFooter: { gap: 12 },
+    quietLink: { marginTop: 12 },
     compactDetails: { gap: spacing.sm, paddingBottom: spacing.sm },
     compactSpacer: { flex: 1, alignItems: 'flex-end' },
     compactDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },

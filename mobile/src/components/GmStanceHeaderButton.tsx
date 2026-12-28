@@ -34,21 +34,35 @@ import { SheetModal, SwipeDismissCard } from './SwipeDismissSheet';
  * shared context, so League Overview showed two live copies of the same
  * control at once ("glitchy" per coridian_'s screenshot).
  */
-export default function GmStanceHeaderButton({ leagueId }: { leagueId: string }) {
+export default function GmStanceHeaderButton({
+  leagueId,
+  controlled,
+}: {
+  leagueId: string;
+  /** Opened from LeagueHeaderMenu: no button of its own. */
+  controlled?: { open: boolean; onClose: () => void };
+}) {
   const { stance, isSet, setStance } = useGmStance(leagueId);
   const { colors } = useThemeMode();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const [open, setOpen] = useState(false);
+  const [openLocal, setOpenLocal] = useState(false);
+  const open = controlled ? controlled.open : openLocal;
+  const setOpen = (next: boolean) => {
+    if (controlled && !next) controlled.onClose();
+    else setOpenLocal(next);
+  };
   const current = TEAM_STANCE_OPTIONS.find((option) => option.value === stance);
 
   return (
     <>
-      <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8}>
-        <AppText style={styles.buttonText} numberOfLines={1}>
-          {isSet ? current?.label ?? 'Balanced' : 'Balanced'}
-        </AppText>
-        <Icon name="chevron-down" size="sm" color={colors.accent} />
-      </PressableScale>
+      {controlled ? null : (
+        <PressableScale style={styles.button} onPress={() => setOpen(true)} hitSlop={8}>
+          <AppText style={styles.buttonText} numberOfLines={1}>
+            {isSet ? current?.label ?? 'Balanced' : 'Balanced'}
+          </AppText>
+          <Icon name="chevron-down" size="sm" color={colors.accent} />
+        </PressableScale>
+      )}
       <SheetModal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
         <Pressable style={styles.backdrop} onPress={() => setOpen(false)}>
           <SwipeDismissCard style={styles.sheet} onDismiss={() => setOpen(false)}>
