@@ -249,6 +249,30 @@ function nextKickoff(leagues: DeskLeague[], games: DeskGame[], now: number): { a
   return { at: found.at, yours: ids.size };
 }
 
+const EVENT_LEAGUE_ORDER = ['helps_you', 'helps_opponent'];
+
+/** One scoring play as the headline, worded for whom it helps. Only a play that helps you is green and flashes; "about" for approximate plays. */
+export function eventHeadline(event: DeskEvent): DeskHeadline {
+  const all = event.leagues ?? [];
+  const rank = (l: { effect?: string | null }) => (l.effect ? EVENT_LEAGUE_ORDER.indexOf(l.effect) : 2);
+  const sorted = [...all].sort((x, y) => rank(x) - rank(y));
+  const main = sorted[0];
+  const title = (event.headline ?? '').trim() || `${shortPlayerName(event.name ?? '')} scores`;
+  if (!main) return { kind: 'event', title, lead: null, detail: '', flashTeam: null };
+  const pts = typeof main.points === 'number' && Math.abs(main.points) >= 0.05 ? main.points : null;
+  const helpsYou = main.effect === 'helps_you';
+  const lead = helpsYou && pts != null ? `${event.approx ? 'About ' : ''}${signedPoints(Math.abs(pts))}` : null;
+  let detail: string;
+  if (main.side === 'opponent') detail = `Your opponent's player in ${main.league_name}. ${helpsYou ? 'That helps you.' : main.effect ? 'That helps them.' : ''}`.trim();
+  else if (main.effect === 'helps_opponent') detail = `in ${main.league_name}. That costs you points.`;
+  else detail = `in ${main.league_name}.`;
+  if (!helpsYou && pts != null && event.approx) detail = `About ${points1(Math.abs(pts))} points. ${detail}`;
+  const hurt = sorted.slice(1).filter((l) => l.effect === 'helps_opponent').map((l) => l.league_name);
+  if (helpsYou && hurt.length) detail += ` It helps your opponent in ${hurt.join(' and ')}.`;
+  if (event.corrected) detail += ' Corrected.';
+  return { kind: 'event', title, lead, detail, flashTeam: helpsYou ? (event.team ?? null) : null };
+}
+
 export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   const { glance, moves, live, now } = input;
   if (!glance) {
@@ -258,18 +282,7 @@ export function deskHeadline(input: DeskHeadlineInput): DeskHeadline {
   const isLive = live?.state === 'live' || leagues.some((l) => l.matchup?.status === 'live');
 
   const event = isLive ? latestEvent(live) : null;
-  if (event) {
-    const mine = event.leagues?.find((x) => x.effect === 'helps_you') ?? event.leagues?.find((x) => x.side === 'mine') ?? event.leagues?.[0];
-    const pts = mine?.points;
-    const title = (event.headline ?? '').trim() || `${shortPlayerName(event.name ?? '')} scores`;
-    let lead: string | null = null;
-    let detail = mine ? mine.league_name : '';
-    if (mine && typeof pts === 'number' && Math.abs(pts) >= 0.05) {
-      lead = signedPoints(pts);
-      detail = mine.effect === 'helps_opponent' ? `in ${mine.league_name}. That helps your opponent.` : `in ${mine.league_name}.`;
-    }
-    return { kind: 'event', title, lead, detail, flashTeam: mine?.effect === 'helps_you' ? (event.team ?? null) : null };
-  }
+  if (event) return eventHeadline(event);
 
   const liveLeague = leagues.find((l) => l.matchup?.status === 'live' && l.matchup.points != null && l.matchup.opponent_points != null);
   if (liveLeague) {
@@ -381,5 +394,17 @@ export function pollIntervalMs(hintSeconds: number | null | undefined): number |
 /** Events not seen before that help you: the lights flash for the newest of them, once each. */
 export function newEventsFor(seen: ReadonlySet<string>, live: DeskLive | null): DeskEvent[] {
   if (!live || live.state === 'offseason') return [];
-  return (live.events ?? []).filter((e) => !seen.has(e.id) && e.leagues?.some((l) => l.effect === 'helps_you'));
+  const gone = new Set(live.withdrawn_ids ?? []);
+  return (live.events ?? []).filter((e) => !seen.has(e.id) && !gone.has(e.id) && e.leagues?.some((l) => l.effect === 'helps_you'));
+}
+
+/** One honest line about the live feed when it is not fully working, or why some leagues are missing. null when all is well. */
+export function liveFeedNote(live: DeskLive | null): string | null {
+  if (!live || live.state === 'offseason' || live.state === 'no_leagues') return null;
+  const feed = live.events_state;
+  if (live.state === 'live' && feed && feed !== 'ok' && feed !== 'quiet' && live.message) return live.message;
+  if (live.state === 'live' && feed && feed !== 'ok' && feed !== 'quiet') return 'Live plays are not available right now. Scores still update.';
+  const skipped = (live.skipped_leagues ?? []).filter((l) => l.reason !== 'imported_league');
+  if (skipped.length) return `Live plays for ${skipped.map((l) => l.league_name).join(', ')} are not available right now.`;
+  return null;
 }

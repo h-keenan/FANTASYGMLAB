@@ -155,7 +155,11 @@ export interface DeskLive {
   games?: DeskGame[];
   events?: DeskEvent[];
   withdrawn_ids?: string[];
+  /** ok | quiet | stats_missing | stats_late | warming_up | unavailable */
   events_state?: string;
+  season?: number;
+  points_note?: string;
+  skipped_leagues?: Array<{ league_id: string; league_name: string; /** imported_league | unavailable | no_roster | no_matchup | timed_out */ reason: string }>;
   data_updated_at?: string | null;
   poll_hint_seconds?: number | null;
 }

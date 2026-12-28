@@ -67,7 +67,8 @@ test('an event that helps your opponent does not flash and says so', () => {
   const live: DeskLive = { state: 'live', events: [{ id: 'e', player_id: 'p', name: 'X', team: 'DAL', headline: 'X: touchdown', leagues: [{ league_id: 'L1', league_name: 'Work League', side: 'opponent', points: 6, effect: 'helps_opponent' }] }] };
   const h = deskHeadline({ glance: { leagues: [league()] }, moves: null, live, now: NOW, glanceLoaded: true });
   assert.equal(h.flashTeam, null);
-  assert.match(h.detail, /helps your opponent/);
+  assert.match(h.detail, /That helps them/);
+  assert.equal(h.lead, null);
 });
 
 test('withdrawn events are not the headline', () => {

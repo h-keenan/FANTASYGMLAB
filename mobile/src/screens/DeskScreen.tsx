@@ -11,7 +11,7 @@ import { useExperienceLevel } from '../context/ExperienceLevelContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { footerClearance } from '../lib/appFooter';
 import { contentWidth, deskPictureLayout, heroMinHeight } from '../lib/deskLayout';
-import { beginnerLeague, deskHeadline, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, type DeskGameView, type FirstStep } from '../lib/deskView';
+import { beginnerLeague, deskHeadline, liveFeedNote, deskMode, firstSteps, gameViews, leagueView, movesPanel, newEventsFor, playerViews, screenState, type DeskGameView, type FirstStep } from '../lib/deskView';
 import { setLastLeague } from '../lib/lastLeague';
 import { lastUpdatedText } from '../lib/offlineToday';
 import { useDeskRefresh, useDeskState } from '../lib/useDesk';
@@ -66,9 +66,11 @@ export default function DeskScreen() {
   useEffect(() => {
     if (!live) return;
     if (seen.current === null) {
-      seen.current = new Set((live.events ?? []).map((e) => e.id));
+      seen.current = new Set([...(live.events ?? []).map((e) => e.id), ...(live.withdrawn_ids ?? [])]);
       return;
     }
+    // A withdrawn play must never flash, even if it comes back with the same id.
+    for (const id of live.withdrawn_ids ?? []) seen.current.add(id);
     const fresh = newEventsFor(seen.current, live);
     for (const e of live.events ?? []) seen.current.add(e.id);
     const recent = fresh.filter((e) => e.noticed_at && Date.now() - Date.parse(e.noticed_at) < 3 * 60_000);
@@ -139,6 +141,7 @@ export default function DeskScreen() {
                 {games.length ? <GameRail games={games} onOpen={openGame} /> : null}
                 {noteText ? <DeskNote text={noteText} /> : null}
                 {!glance && state.failed.glance ? <DeskNote text="Your leagues did not load." action="Try again" onAction={onRefresh} /> : null}
+                {liveFeedNote(live) ? <DeskNote text={liveFeedNote(live) as string} /> : null}
                 {view.upsell ? <DeskNote text={`${view.upsell.title}. ${view.upsell.body}`} action="See Pro" onAction={() => navigation.navigate('Paywall')} /> : null}
                 {rows.length ? <LeaguesWindow rows={rows} onOpen={openLeague} /> : null}
                 {view.failedLeagues.length ? <DeskNote text={`${view.failedLeagues.join(', ')} did not load. Pull down to try again.`} /> : null}
