@@ -27,6 +27,7 @@ from pydantic import BaseModel
 from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
+from modules.sim import friends_api
 from modules.sim import game_api
 from modules.sim.game_store import GameStore
 from modules.sim.version import ENGINE_VERSION
@@ -170,6 +171,10 @@ class SimApiDeps:
     # (never read here: this package imports no real config module). ``lobby_backend`` overrides it (tests).
     lobby_service_role: Callable[[], dict] | None = None
     lobby_backend: Callable[[], Any] | None = None
+    # Friends leagues (FRIEND_LEAGUES_ENABLED): the service's shared rate limiter ``(key, limit, window) -> (allowed, retry_after)``
+    # and client-address resolver for the logged-out preview. Without them an in-process limiter and the socket address are used.
+    rate_hit: Callable[[str, int, int], tuple[bool, float]] | None = None
+    client_ip: Callable[[Any], str] | None = None
 
 
 class CreateWorldRequest(BaseModel):
@@ -259,6 +264,9 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
                               new_game=new_lobby_game)
+    friends_api.add_friend_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
+                                  free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
+                                  new_game=new_lobby_game, rate_hit=deps.rate_hit, client_ip=deps.client_ip)
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

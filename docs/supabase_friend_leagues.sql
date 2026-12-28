@@ -36,6 +36,7 @@ alter table public.sim_lobby_members add column if not exists seat smallint;
 alter table public.sim_lobby_members add column if not exists team_key text;
 alter table public.sim_lobby_members add column if not exists fav_team text;
 alter table public.sim_lobby_members add column if not exists practice_started_at timestamptz;
+alter table public.sim_lobby_members add column if not exists practice_claim text;
 alter table public.sim_lobby_members add column if not exists practice_game_id uuid;
 
 -- Explicit, stable seats: the database picks exactly one winner when two people take the last seat. NULLs are

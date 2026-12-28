@@ -9218,6 +9218,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
             resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
             on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role,
+            rate_hit=_rate_limiter.hit, client_ip=_client_ip,
         ),
     )
 
