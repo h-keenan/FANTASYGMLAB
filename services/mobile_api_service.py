@@ -8437,9 +8437,14 @@ def get_league_wrapped(
     rows = league_recaps.build_matchup_history_rows(league_id, max_week, fetch_matchups=sleeper.get_matchups)
     completed = league_recaps.completed_recap_week(league, rows)
     if completed <= 0:
-        return {"ok": True, "wrapped": None, "reason": "no_completed_week"}
+        out: dict[str, Any] = {"ok": True, "wrapped": None, "reason": "no_completed_week"}
+        if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+            out["message"] = _WRAPPED_NON_SLEEPER_MESSAGE  # optional: older apps ignore it
+        return out
     with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, completed), thread_name_prefix="dgm-wrapped") as executor:
         weeks = list(executor.map(lambda w: sleeper.get_matchups(league_id, w) or [], range(1, completed + 1)))
+    playoff_data = _wrapped_playoff_data(league_id, league, completed)
+    transactions = _wrapped_transactions(league_id, weeks, my_roster_id, completed)
     profiles = sleeper.get_league_roster_profiles(league_id) or {}
     valued = league_value_settings.build_valued_players_frame_cached(league_id=league_id, lens="Dynasty", players_db_path=PLAYERS_DB_PATH)
     lookup: dict[str, dict[str, Any]] = {}
@@ -8453,8 +8458,61 @@ def get_league_wrapped(
         weeks, my_roster_id, season=str(league.get("season") or ""), partial=partial, lookup=lookup, profiles=profiles,
         roster_positions=league.get("roster_positions") if isinstance(league.get("roster_positions"), list) else None,
         team_name=str((profiles.get(str(my_roster_id)) or {}).get("team_name") or "Your team"),
+        playoff_data=playoff_data, transactions=transactions,
     )
     return {"ok": True, "wrapped": deck, "reason": ""}
+
+
+_WRAPPED_NON_SLEEPER_PREFIXES = ("espn:", "yahoo:", "fleaflicker:", "mfl:")
+_WRAPPED_NON_SLEEPER_MESSAGE = (
+    "Season Wrapped, the playoff path and the best move need week-by-week scores, brackets and move history that this "
+    "league's host does not give us, so they are not available for imported leagues yet."
+)
+_WRAPPED_MAX_TRANSACTION_WEEKS = 18
+
+
+def _wrapped_playoff_data(league_id: str, league: dict[str, Any], completed: int) -> dict[str, Any] | None:
+    """The league's settings plus both Sleeper brackets (two cached requests), read only once the playoffs could have started.
+    A failed read is ``None`` for that bracket and never raises: the deck then says the path could not be read."""
+
+    if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+        return None
+    settings = league.get("settings") if isinstance(league.get("settings"), dict) else {}
+    try:
+        start = max(1, int(settings.get("playoff_week_start") or 15))
+    except (TypeError, ValueError):
+        start = 15
+    if completed < start and str(league.get("status") or "") != "complete":
+        return {"winners": [], "losers": [], "settings": settings}
+    winners = losers = None
+    try:
+        winners = sleeper.get_winners_bracket(league_id)
+        losers = sleeper.get_losers_bracket(league_id) if winners else None
+    except Exception:  # noqa: BLE001 - one failing request never breaks the rest of Wrapped
+        logger.warning("wrapped playoff bracket unavailable (league=%s)", league_id, exc_info=True)
+    return {"winners": winners, "losers": losers, "settings": settings}
+
+
+def _wrapped_transactions(league_id: str, weeks: list[Any], my_roster_id: int, completed: int) -> dict[int, Any] | None:
+    """``{week: transactions | None}`` for the weeks played (at most 18 cached requests, none when per-player points are missing).
+    ``None`` for a week means that one request failed; the best move then says it is incomplete."""
+
+    if str(league_id).startswith(_WRAPPED_NON_SLEEPER_PREFIXES):
+        return None
+    has_points = any(isinstance(r.get("players_points"), dict) and r.get("players_points")
+                     for rows in weeks for r in rows if r.get("roster_id") == my_roster_id)
+    if not has_points:
+        return None
+    wanted = list(range(1, min(completed, _WRAPPED_MAX_TRANSACTION_WEEKS) + 1))
+
+    def one(week: int) -> Any:
+        try:
+            return sleeper.get_transactions_or_none(league_id, week)
+        except Exception:  # noqa: BLE001
+            return None
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=min(8, len(wanted)), thread_name_prefix="dgm-wrapped-tx") as executor:
+        return dict(zip(wanted, executor.map(one, wanted)))
 
 
 _ROUNDUP_UPSELL = {

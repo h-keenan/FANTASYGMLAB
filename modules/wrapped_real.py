@@ -4,7 +4,9 @@ Same card ids and shapes as the Sim deck (the Fantasy Sim deck builder) so one c
 real data can honestly support are built: record, MVP, best/worst week (plus every week's score), rival, points left on the table, lineup calls
 (bench, needs the league's ``roster_positions``), luck, rank journey.
 Projection history, draft, trade and waiver grading are not stored for real leagues yet, so those cards (bust, steal, trades,
-consistency, grade) are left out rather than invented. Nothing here is Pro-locked for that reason.
+consistency, grade) are left out rather than invented. ``playoffs`` (modules.wrapped_real_playoffs) and ``bestmove``
+(modules.wrapped_real_moves) are built from the league's bracket and transactions when the caller passes them; when one cannot be
+built, ``deck["unavailable"][card id]`` says why in a plain sentence. Nothing here is Pro-locked for that reason.
 
 ``partial`` is True while the season is still being played: the deck is the "so far" version and says so.
 """
@@ -18,6 +20,8 @@ from modules.wrapped_rival import rival_data
 from modules.coerce import float_finite_or_none, float_or_default
 from modules.weekly_roundup import normalize_position, optimal_lineup, starting_slots
 from modules.wrapped_bench import bench_card_data
+from modules.wrapped_real_moves import best_move
+from modules.wrapped_real_playoffs import MISSED, playoff_path, playoff_unavailable
 
 MIN_WEEKS = 2
 
@@ -79,7 +83,8 @@ def _lineup_calls(
 def build_real_wrapped(
     weeks: Sequence[Sequence[Mapping[str, Any]]], my_roster_id: int, *, season: str, team_name: str,
     profiles: Mapping[str, Mapping[str, Any]], lookup: Mapping[str, Mapping[str, Any]], partial: bool,
-    roster_positions: Sequence[Any] | None = None,
+    roster_positions: Sequence[Any] | None = None, playoff_data: Mapping[str, Any] | None = None,
+    transactions: Mapping[int, Sequence[Mapping[str, Any]] | None] | None = None,
 ) -> dict[str, Any]:
     """``weeks[i]`` is Sleeper's ``/matchups/{i+1}`` list; weeks with no points for anyone (not played yet) are skipped."""
 
@@ -174,6 +179,23 @@ def build_real_wrapped(
     if calls:
         add("bench", "LINEUP CALLS", "Points left on the bench", "Your best lineup in hindsight vs the one you started", calls)
 
+    unavailable: dict[str, str] = {}
+    if playoff_data is not None:
+        winners, losers, settings = playoff_data.get("winners"), playoff_data.get("losers"), playoff_data.get("settings")
+        path = playoff_path(weeks, my_roster_id, winners, losers, settings, profiles)
+        if path:
+            last = path["rounds"][-1]["round"] if path["rounds"] else ""
+            add("playoffs", "POSTSEASON", "Your road to the final" if last == "Final" else "Your playoff run",
+                ", ".join(x for x in (f"Seed {path['seed']}" if path["seed"] else "", "first-round bye" if path["bye"] else "") if x).capitalize() or None, path)
+        else:
+            unavailable["playoffs"] = playoff_unavailable(winners, settings, played[-1][0]) or MISSED
+    if transactions is not None:
+        move, why = best_move(weeks, my_roster_id, transactions, lookup)
+        if move:
+            add("bestmove", "BEST MOVE", "Your best move of the year", "Points it added to your starting lineup", move)
+        else:
+            unavailable["bestmove"] = why or ""
+
     add("luck", "LUCK", "You deserved better" if season_stats["diff"] < -0.4 else "How the season fell", None,
         {"actual_wins": season_stats["actual_wins"], "expected_wins": season_stats["expected_wins"], "diff": season_stats["diff"], "games": season_stats["games"]})
 
@@ -182,6 +204,8 @@ def build_real_wrapped(
             {"ranks": journey, "weeks": [wk for wk, _ in played][: len(journey)], "teams": teams})
 
     deck["cards"] = cards
+    if unavailable:
+        deck["unavailable"] = unavailable  # optional: why a card is missing, in plain words
     return deck
 
 
