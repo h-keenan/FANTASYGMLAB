@@ -49,6 +49,7 @@ from modules.sim.game_result import _draft_from_state, build_result
 from modules.sim.game_wrapped import build_wrapped
 from modules.sim.game_watch_report import build_watch_report
 from modules.sim.game_review import build_review
+from modules.sim.game_trade_roundup import build_trade_roundups, untracked
 from modules.sim.game_scoring import default_model
 from modules.sim.game_setup import (
     TEAM_NAMES, USER_TEAM_NAME_MAX, build_league_snapshot, build_snapshot, finalize_pool, league_settings,
@@ -1458,6 +1459,7 @@ def add_routes(router: APIRouter, ctx: GameApiCtx) -> Callable[..., dict[str, An
                     "champion": last["champion"] if last else None, "final_standings": last["standings"] if last else [],
                     "grade": None, "decisions_that_mattered": [], "review": None, "weeks": [],
                 }
+                _attach_trade_roundups(store, uid, gid, snap, state, summary)
                 return {**_env(pro, state), "result": result, "game": game_json(row, snap, state, pro),
                         "achievements": _ach(store, uid, gid, snap, state)}
             result = store.get_result(uid, gid)
@@ -1558,6 +1560,24 @@ def add_preview_route(router: APIRouter, ctx: GameApiCtx) -> None:
 
 
 __all__ = ["GameApiCtx", "add_routes", "add_preview_route", "clear_pool_cache", "UPSELL_GAME"]
+
+
+def _attach_trade_roundups(store, uid, gid, snap, state, summary) -> None:
+    """Dynasty year-by-year: each season gets its trade round-up, read from the stored event log (nothing new is stored).
+    A failure leaves the summary as it was."""
+
+    try:
+        years = summary.get("by_year") or []
+        if not years:
+            return
+        events = store.load_events(uid, gid, 0)
+        blocks = build_trade_roundups(
+            snap, events, [o["id"] for o in state.offers], current_season=state.season_no,
+            season_over=state.status in ("complete", "offseason"), known_seasons=[y["season_no"] for y in years])
+        for y in years:
+            y["trade_roundup"] = blocks.get(int(y["season_no"])) or untracked(int(y["season_no"]))
+    except Exception:  # noqa: BLE001 - the dynasty summary ships without it
+        _log.warning("sim trade round-up failed game=%s", gid, exc_info=True)
 
 
 def _draft_for_review(snap, events, state):
