@@ -145,6 +145,9 @@ export default function SimWeekRecapStory({
   const actions = simRecapStoryActions(last, { onNext, onClose });
   const title = recap.kind === 'playoff' ? `${simPlayoffRoundLabel(recap.week, ctx.game.settings)} recap` : `Week ${recap.week} recap`;
 
+  // Hooks stay above the early return: "Full details" must not change how many run.
+  const colorOf = useAchievementColor();
+
   if (detail) return <SimWeekRecapView recap={recap} index={index} total={total} ctx={ctx} onNext={onNext} onClose={onClose} />;
 
   const finishLabel = !last ? 'Next round' : recap.season_complete ? (ctx.game.status === 'offseason' ? 'Go to the offseason' : ctx.game.settings.mode === 'dynasty' ? 'See your dynasty review' : 'See your final grade') : 'Back to your team';
@@ -161,7 +164,6 @@ export default function SimWeekRecapStory({
   const toneColor = (t: SimRecapOutcome['tone']) => (t === 'muted' ? colors.textSecondary : colors[t]);
   const tc = toneColor(outcome.tone);
   const gold = colors.premium;
-  const colorOf = useAchievementColor();
 
   const HeroZone = ({ compact = false, children }: { tone?: string; compact?: boolean; children: ReactNode }) => (
     <View style={compact ? styles.heroCompact : styles.hero}>
