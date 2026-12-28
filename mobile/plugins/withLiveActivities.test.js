@@ -11,6 +11,7 @@ const PBX = path.join(__dirname, '..', 'ios', 'FantasyGMLab.xcodeproj', 'project
 
 test('plugin is a no-op unless FANTASYDESK_LIVE_ACTIVITIES=1', () => {
   delete process.env.FANTASYDESK_LIVE_ACTIVITIES;
+  delete process.env.FANTASYDESK_HOME_WIDGETS;
   const cfg = { name: 'x' };
   assert.equal(withLiveActivities(cfg), cfg);
 });

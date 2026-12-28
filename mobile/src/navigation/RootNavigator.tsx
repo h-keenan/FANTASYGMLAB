@@ -23,6 +23,7 @@ import { navigationRef } from './navigationRef';
 
 import { useAuth } from '../context/AuthContext';
 import { useOnboarding } from '../context/OnboardingContext';
+import { useHomeWidgets } from '../lib/useHomeWidgets';
 import { useThemeMode } from '../context/ThemeModeContext';
 import LoginScreen from '../screens/LoginScreen';
 import HomeScreen from '../screens/HomeScreen';
@@ -300,6 +301,7 @@ const PRELOAD_GAP_MS = 150;
 export default function RootNavigator() {
   const { session, loading, signInAsGuest } = useAuth();
   const { onboardingComplete } = useOnboarding();
+  useHomeWidgets(); // widget snapshot + widget taps; inert unless the home widgets switch is on
   // Ad / share deep link fantasygmlab://gm-game?quickstart=1: remembered until a session exists (a brand-new
   // visitor gets a disposable guest session, like Connect), then opens Fantasy Sim straight into a Quick game.
   const [pendingSimQuickStart, setPendingSimQuickStart] = useState(false);
