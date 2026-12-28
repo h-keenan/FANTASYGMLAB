@@ -5,30 +5,22 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { withAlpha } from './ToneBadge';
 import { useThemeMode } from '../context/ThemeModeContext';
 
-/** How far below the header the wash keeps fading to nothing, so no edge is ever drawn. */
-const FADE = 36;
-
 /**
- * Backdrop for the transparent native-stack header (RootNavigator sets `headerTransparent`). The page colour is laid over the status
- * bar and title as a wash that thins out smoothly (never a solid band with an edge), so the stadium picture shows through like the
- * approved mockup, while rows scrolling underneath stay dimmed enough that the title and chips remain readable in dark and light mode.
- * The header's own height (status bar inset included) sizes this view, so safe-area handling is inherited. No blur layer: a blur would end on a hard edge.
+ * Backdrop for the transparent native-stack header (RootNavigator sets `headerTransparent`). The native header clips this view to its
+ * own bounds, so the whole fade happens inside it: the page colour stays near solid behind the status bar and the title, so cards
+ * scrolling underneath never show through the words, then it thins to nothing over the last strip below the title (no drawn edge).
+ * The header's own height (status bar inset included) sizes this view, so safe-area handling is inherited.
  */
 export default function HeaderBackdrop() {
   const { colors } = useThemeMode();
   return (
-    <View style={[StyleSheet.absoluteFill, styles.overflow]} pointerEvents="none">
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <LinearGradient
-        colors={[withAlpha(colors.background, 0.9), withAlpha(colors.background, 0.82), withAlpha(colors.background, 0)]}
-        locations={[0, 0.62, 1]}
-        style={[styles.wash, { bottom: -FADE }]}
+        colors={[withAlpha(colors.background, 0.97), withAlpha(colors.background, 0.97), withAlpha(colors.background, 0)]}
+        locations={[0, 0.88, 1]}
+        style={StyleSheet.absoluteFill}
         pointerEvents="none"
       />
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  overflow: { overflow: 'visible' },
-  wash: { position: 'absolute', left: 0, right: 0, top: 0 },
-});

@@ -622,7 +622,8 @@ export default function PaywallScreen({ navigation, route }: Props) {
           <Button label={GUEST_PURCHASE_CTA} variant="primary" onPress={() => setCreateAccountOpen(true)} />
           <AppText style={styles.trialTerms}>{GUEST_PURCHASE_HINT}</AppText>
         </View>
-      ) : (
+      ) : followUp ? null : (
+        // Already paid and waiting on the unlock: never offer the trial or a second purchase.
         <>
       {selected ? (
         <TrialNote status={trialStatus} ready={eligibilityReady} priceString={selected.product.priceString} priceSuffix={packagePriceSuffix(selected.packageType)} />
