@@ -19,7 +19,7 @@ import {
   type PurchaseFollowUp,
   type SyncOutcome,
 } from './purchaseSync';
-import type { IntroEligibility } from './freeTrial';
+import { resolveEligibility, type IntroEligibility } from './freeTrial';
 import {
   FREE,
   FRONT_OFFICE,
@@ -179,7 +179,7 @@ export async function getCurrentOffering(): Promise<PurchasesOffering | null> {
  */
 export async function getIntroEligibility(productIds: string[]): Promise<Record<string, IntroEligibility>> {
   if (productIds.length === 0 || !(await settled())) return {};
-  try {
+  const read = async (): Promise<Record<string, IntroEligibility>> => {
     const result = await Purchases.checkTrialOrIntroductoryPriceEligibility(productIds);
     const out: Record<string, IntroEligibility> = {};
     for (const id of productIds) {
@@ -187,15 +187,15 @@ export async function getIntroEligibility(productIds: string[]): Promise<Record<
       out[id] =
         status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_ELIGIBLE
           ? 'eligible'
-          : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE ||
-              status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS
+          : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE
             ? 'ineligible'
-            : 'unknown';
+            : status === INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS
+              ? 'no_offer'
+              : 'unknown';
     }
     return out;
-  } catch {
-    return {};
-  }
+  };
+  return resolveEligibility(read);
 }
 
 /** ISO end of an in-progress store trial (active entitlement in a TRIAL period), else null. */

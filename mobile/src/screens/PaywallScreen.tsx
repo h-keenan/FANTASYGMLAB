@@ -53,13 +53,14 @@ import {
 } from '../lib/revenuecat';
 import { useAuth } from '../context/AuthContext';
 import Button from '../components/Button';
+import TrialNote from '../components/TrialNote';
 import GuestCreateAccountModal from '../components/GuestCreateAccountModal';
 import { GUEST_PURCHASE_CTA, GUEST_PURCHASE_HINT } from '../lib/guestConversion';
 import { leaveOnboarding } from '../lib/onboardingExit';
 import { useOnboarding } from '../context/OnboardingContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
-import { freeTrialForUser, thenPriceLine, trialCtaLabel, type IntroEligibility } from '../lib/freeTrial';
+import { freeTrialForUser, thenPriceLine, trialCtaLabel, trialStatusFor, type IntroEligibility } from '../lib/freeTrial';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -129,6 +130,7 @@ export default function PaywallScreen({ navigation, route }: Props) {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [introEligibility, setIntroEligibility] = useState<Record<string, IntroEligibility>>({});
+  const [eligibilityReady, setEligibilityReady] = useState(false);
   const [purchasing, setPurchasing] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [purchaseError, setPurchaseError] = useState<string | null>(null);
@@ -155,7 +157,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
       setOffering(current);
       void getIntroEligibility((current?.availablePackages ?? []).map((pkg) => pkg.product.identifier)).then(
         (result) => {
-          if (mountedRef.current) setIntroEligibility(result);
+          if (!mountedRef.current) return;
+          setIntroEligibility(result);
+          setEligibilityReady(true);
         },
       );
       // Keyed off packageType (RevenueCat's own predefined-package enum), not
@@ -233,6 +237,11 @@ export default function PaywallScreen({ navigation, route }: Props) {
   // On iOS the intro price exists whether or not this Apple ID already used it,
   // so the trial is only advertised once RevenueCat says the user is eligible.
   const trial = freeTrialForUser(
+    selected?.product,
+    selected ? introEligibility[selected.product.identifier] : undefined,
+    Platform.OS,
+  );
+  const trialStatus = trialStatusFor(
     selected?.product,
     selected ? introEligibility[selected.product.identifier] : undefined,
     Platform.OS,
@@ -615,6 +624,9 @@ export default function PaywallScreen({ navigation, route }: Props) {
         </View>
       ) : (
         <>
+      {selected ? (
+        <TrialNote status={trialStatus} ready={eligibilityReady} priceString={selected.product.priceString} priceSuffix={packagePriceSuffix(selected.packageType)} />
+      ) : null}
       {selected ? (
         <View style={styles.stickyPriceRow}>
           <AppText style={styles.stickyPlan}>Pro {packagePeriodLabel(selected.packageType)}</AppText>

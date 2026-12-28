@@ -28,6 +28,8 @@ import { planCtaLabel, plansTitle, termsLine, trialFor } from '../lib/onboarding
 import { packagePeriodLabel, packagePriceSuffix } from '../lib/paywallPackages';
 import { annualSavingsPercent } from '../lib/paywallCopy';
 import { FALLBACK_PREMIUM_COMPARISON, normalizePremiumComparison, type PremiumComparisonRow } from '../lib/premiumComparison';
+import TrialNote from './TrialNote';
+import { trialStatusFor } from '../lib/freeTrial';
 import { STILL_LOCKED_MESSAGE, UNLOCKING_MESSAGE } from '../lib/purchaseSync';
 import { getCurrentOffering, getIntroEligibility, purchasePackage, restorePurchases } from '../lib/revenuecat';
 import { LINK_HIT_SLOP, radii, spacing, type ThemeColors, FS } from '../theme';
@@ -60,6 +62,7 @@ export default function OnboardingPlans({
   const [status, setStatus] = useState<Status>('idle');
   const [packages, setPackages] = useState<PurchasesPackage[]>([]);
   const [eligibility, setEligibility] = useState<Record<string, IntroEligibility>>({});
+  const [eligibilityReady, setEligibilityReady] = useState(false);
   const [comparison, setComparison] = useState<PremiumComparisonRow[]>(FALLBACK_PREMIUM_COMPARISON);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [purchasing, setPurchasing] = useState(false);
@@ -88,7 +91,9 @@ export default function OnboardingPlans({
       setSelectedId(preferred?.identifier ?? null);
       setStatus(list.length > 0 ? 'ready' : 'failed');
       void getIntroEligibility(list.map((p) => p.product.identifier)).then((r) => {
-        if (mounted.current) setEligibility(r);
+        if (!mounted.current) return;
+        setEligibility(r);
+        setEligibilityReady(true);
       });
     } catch {
       if (mounted.current) setStatus('failed');
@@ -116,6 +121,7 @@ export default function OnboardingPlans({
   const monthly = packages.find((p) => p.packageType === PACKAGE_TYPE.MONTHLY);
   const selected = packages.find((p) => p.identifier === selectedId) ?? null;
   const trial = selected ? trialFor(selected.product, eligibility[selected.product.identifier], Platform.OS) : null;
+  const trialStatus = selected ? trialStatusFor(selected.product, eligibility[selected.product.identifier], Platform.OS) : null;
   const suffix = selected ? packagePriceSuffix(selected.packageType) : '';
 
   const buy = async () => {
@@ -231,6 +237,7 @@ export default function OnboardingPlans({
 
       {status === 'ready' && selected ? (
         <>
+          {trialStatus ? <TrialNote status={trialStatus} ready={eligibilityReady} priceString={selected.product.priceString} priceSuffix={suffix} /> : null}
           <Button label={planCtaLabel(trial)} onPress={() => void buy()} loading={purchasing} />
           <AppText style={styles.terms} testID="onboarding-plans-terms">
             {termsLine({ priceString: selected.product.priceString, priceSuffix: suffix, trial, platform: Platform.OS })}
