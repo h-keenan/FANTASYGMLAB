@@ -61,6 +61,7 @@ Deployment topology (Render):
   - GET  /v1/portfolio              — cross-league standing/needs/opportunities, one row per saved league (Premium)
   - GET  /v1/portfolio/exposure     — which players the caller owns across saved leagues, with concentration (Pro)
   - GET  /v1/leagues-glance        — compact per-league cards (record, top add, top trade, news count, top need, plus the Desk: this week matchup, top action, players playing today), 3-min cache; Free gets its own league without the Pro fields
+  - GET  /v1/desk/live           — the Desk's live view: this week's NFL games + latest scoring events for your starters (read-only)
   - GET  /v1/desk/moves          — the Desk's ranked best moves across all leagues (read-only), POST /v1/desk/moves/done checks one off
   - GET  /v1/leagues/{id}/trade-hub — real trade ideas for the caller's roster
   - GET  /v1/leagues/{id}/trade-ideas/multi — 3-team trade ideas, every team Fair or better (Pro; Free gets a locked count; docs/multi-team-trade-api.md)
@@ -216,6 +217,7 @@ from modules import (
     league_glance,
     league_glance_desk,
     desk_layout,
+    desk_live_feed,
     desk_moves,
     league_integrity_data,
     league_integrity,
@@ -16066,6 +16068,162 @@ def get_desk_moves(lens: str = "Dynasty", user: dict[str, Any] = Depends(require
         "updated_at": now.isoformat(timespec="seconds"),
         "done_available": done_available,
         **built,
+    }
+
+
+_DESK_LIVE_LEAGUE_TIMEOUT_SECONDS = 12.0
+_DESK_LIVE_MESSAGES = {
+    "offseason": "No NFL games this week.",
+    "no_leagues": "Save a league to see which of your players are playing.",
+    "quiet": "No games are live right now.",
+}
+_DESK_LIVE_FEED_MESSAGES = {
+    "unavailable": "Live plays are unavailable right now. Scores still update.",
+    "stats_missing": "Live stats have not arrived yet. We will show plays as soon as they do.",
+    "stats_late": "Live stats are running late. Plays shown may be behind.",
+    "warming_up": "Watching your players. New plays will show here as they happen.",
+}
+
+
+@app.get("/v1/desk/live")
+def get_desk_live(user: dict[str, Any] = Depends(require_user)) -> dict[str, Any]:
+    """The Desk's live view: this week's NFL games and the latest scoring events for the caller's starters.
+
+    Not advice, so not plan-gated; this matches Matchup's `big_plays`, which Free and Pro both get. A Free account
+    only has its own saved league(s) (the Free cap), Pro all of them. Games come from the shared scoreboard board
+    plus the cached nflverse schedule (`league_glance_desk.week_games`). Events are detected once per refresh for
+    every user (`modules.desk_live_feed`), stored in Redis, then scored here with each league's own settings, so the
+    upstream cost does not grow with users or leagues. Sleeper leagues only: imported leagues are listed under
+    `skipped_leagues`. Never reads ESPN play text. Read-only."""
+
+    config = auth_supabase.get_supabase_config()
+    user_id = str(user.get("id") or "")
+    access_token = str(user.get("_access_token") or "")
+    profile = _fetch_profile_fields(config, user_id, access_token) if user_id else {}
+    entitlement = profile.get("entitlement")
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.timestamp()
+
+    board = live_scoreboard.current_board()
+    try:
+        clock_week = int(season_clock.nfl_week())
+    except Exception:  # noqa: BLE001
+        clock_week = 0
+    week = int((board or {}).get("week") or 0) or clock_week
+    season = int((board or {}).get("season") or 0) or int(sleeper.default_player_stats_season())
+    updated_at = now_dt.isoformat(timespec="seconds")
+    if week <= 0:
+        return {"ok": True, "updated_at": updated_at, "state": "offseason", "message": _DESK_LIVE_MESSAGES["offseason"],
+                "week": None, "games": [], "events": [], "withdrawn_ids": [], "skipped_leagues": [], "poll_hint_seconds": None}
+    teams_info = (board or {}).get("teams") or {}
+    live = any(t.get("state") == "in" for t in teams_info.values()) or live_policy.is_live(now_dt)
+
+    saved_rows: list[dict[str, Any]] = []
+    leagues_unreadable = False
+    if user_id:
+        rows, error = _fetch_saved_leagues_cached(config, access_token, user_id)
+        if error:
+            leagues_unreadable = True
+        else:
+            saved_rows = list(rows or [])[: saved_leagues.max_leagues_for_entitlement(entitlement)]
+    sleeper_username = str(profile.get("sleeper_username") or "")
+    try:
+        players = sleeper.get_players() or {}
+    except Exception:  # noqa: BLE001
+        players = {}
+
+    skipped: list[dict[str, str]] = []
+    contexts: list[dict[str, Any]] = []
+    sleeper_rows: list[tuple[str, str, str]] = []
+    for row in saved_rows:
+        league_id = saved_leagues.normalize_league_id(row.get("league_id"))
+        if not league_id:
+            continue
+        league_name = str(row.get("league_name") or "").strip() or league_id
+        if external_leagues.is_external_league_key(league_id):
+            skipped.append({"league_id": league_id, "league_name": league_name, "reason": "imported_league"})
+            continue
+        sleeper_rows.append((league_id, league_name, str(row.get("sleeper_username") or "") or sleeper_username))
+    if sleeper_rows:
+        executor = concurrent.futures.ThreadPoolExecutor(max_workers=min(len(sleeper_rows), 4), thread_name_prefix="dgm-desk-live")
+        try:
+            futures = [executor.submit(desk_live_feed.league_context, lid, name, uname, week) for lid, name, uname in sleeper_rows]
+            concurrent.futures.wait(futures, timeout=_DESK_LIVE_LEAGUE_TIMEOUT_SECONDS)
+            for (lid, name, _u), future in zip(sleeper_rows, futures):
+                try:
+                    ctx = future.result(timeout=0) if future.done() else {"league_id": lid, "league_name": name, "skip": "timed_out"}
+                except Exception:  # noqa: BLE001 - one league failing never blanks the Desk
+                    ctx = {"league_id": lid, "league_name": name, "skip": "unavailable"}
+                if ctx.get("skip"):
+                    skipped.append({"league_id": lid, "league_name": name, "reason": str(ctx["skip"])})
+                else:
+                    contexts.append(ctx)
+        finally:
+            executor.shutdown(wait=False)
+
+    # Which of the caller's starters play for which NFL team, and in which leagues.
+    starters_by_team: dict[str, dict[str, dict[str, Any]]] = {}
+    for ctx in contexts:
+        for pid in ctx["mine"]:
+            card = desk_live_feed.player_card(pid, players)
+            if not card["team"]:
+                continue
+            entry = starters_by_team.setdefault(card["team"], {}).setdefault(
+                pid, {"player_id": pid, "name": card["name"], "position": card["position"], "team": card["team"], "leagues": []}
+            )
+            entry["leagues"].append({"league_id": ctx["league_id"], "league_name": ctx["league_name"]})
+    try:
+        schedule = nfl_schedule.load_games()
+    except Exception:  # noqa: BLE001
+        schedule = None
+    games = league_glance_desk.week_games(
+        board,
+        week=week,
+        season=season,
+        games=schedule,
+        starters_by_team={team: list(rows.values()) for team, rows in starters_by_team.items()},
+        now=now_dt,
+    )
+
+    events: list[dict[str, Any]] = []
+    withdrawn: list[str] = []
+    feed = "ok" if not contexts else "quiet"
+    data_updated_at = None
+    if contexts:
+        if live:
+            state, status = desk_live_feed.refresh(season, week, desk_live_feed.SleeperStatsSource(), now=now, players=players)
+        else:
+            state, status = desk_live_feed.read_state(season, week)[0], "ok"
+            status = "ok" if state is not None else "unavailable"
+        feed = desk_live_feed.feed_state(status, state, live=live, now=now)
+        shown = desk_live_feed.present(state, contexts, now=now)
+        events, withdrawn = shown["events"], shown["withdrawn_ids"]
+        if state and state.get("t"):
+            data_updated_at = datetime.fromtimestamp(float(state["t"]), tz=timezone.utc).isoformat(timespec="seconds")
+    state_name = "live" if live else "quiet"
+    if leagues_unreadable:
+        message = "Your leagues could not be read right now. Games still update."
+    elif not saved_rows:
+        state_name, message = (("no_leagues", _DESK_LIVE_MESSAGES["no_leagues"]))
+    elif not contexts:
+        message = "None of your saved leagues can show live plays yet." if skipped else ""
+    else:
+        message = _DESK_LIVE_FEED_MESSAGES.get(feed, "") if live else _DESK_LIVE_MESSAGES["quiet"]
+    return {
+        "ok": True,
+        "updated_at": updated_at,
+        "state": state_name,
+        "message": message,
+        "week": week,
+        "season": season,
+        "games": games,
+        "events_state": feed,
+        "events": events,
+        "withdrawn_ids": withdrawn,
+        "data_updated_at": data_updated_at,
+        "points_note": "Points use each league's own scoring and leave out yardage bonuses.",
+        "skipped_leagues": skipped,
+        "poll_hint_seconds": live_policy.poll_hint_seconds(week, now_dt),
     }
 
 
