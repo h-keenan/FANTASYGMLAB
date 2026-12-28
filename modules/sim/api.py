@@ -27,7 +27,6 @@ from pydantic import BaseModel
 from modules.sim.analysis import run_world
 from modules.sim.forecast import build_forecast
 from modules.sim import backend as sim_backend
-from modules.sim import friends_api
 from modules.sim import game_api
 from modules.sim.game_store import GameStore
 from modules.sim.version import ENGINE_VERSION
@@ -175,6 +174,9 @@ class SimApiDeps:
     # and client-address resolver for the logged-out preview. Without them an in-process limiter and the socket address are used.
     rate_hit: Callable[[str, int, int], tuple[bool, float]] | None = None
     client_ip: Callable[[Any], str] | None = None
+    # The real app's name filter (True = fine to show) and NFL team codes. No filter handed in = friends leagues stay unavailable.
+    text_ok: Callable[[str], bool] | None = None
+    team_codes: Any = frozenset()
 
 
 class CreateWorldRequest(BaseModel):
@@ -264,9 +266,10 @@ def build_router(deps: SimApiDeps) -> APIRouter:
     game_api.add_lobby_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                               free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
                               new_game=new_lobby_game)
-    friends_api.add_friend_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
+    game_api.add_friend_routes(router, require_user=deps.require_user, is_pro=deps.is_pro,
                                   free_season_used=lobby_free_season_used, backend_factory=lobby_backend,
-                                  new_game=new_lobby_game, rate_hit=deps.rate_hit, client_ip=deps.client_ip)
+                                  new_game=new_lobby_game, rate_hit=deps.rate_hit, client_ip=deps.client_ip,
+                                  text_ok=deps.text_ok, team_codes=deps.team_codes)
 
     @router.get("/forecast")
     def get_forecast(league_id: str = "", roster_id: str = "", user: dict[str, Any] = Depends(deps.require_user)):

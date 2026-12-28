@@ -319,6 +319,7 @@ from modules import wrapped_real
 from modules import league_prewarm, prewarm_governor
 from modules import stats_self_heal
 from modules import league_bundle, prefetch
+from modules.nfl_teams import NFL_TEAM_CODES
 from modules.frame_records import frame_records
 from modules import player_search
 from modules.admission import AdmissionControlMiddleware
@@ -9200,6 +9201,13 @@ def _sim_lobby_service_role() -> dict[str, str]:
     }
 
 
+def _sim_friend_league_deps() -> dict[str, Any]:
+    """Real-app helpers handed to friends leagues, so the package itself imports none of them."""
+
+    return {"rate_hit": _rate_limiter.hit, "client_ip": _client_ip, "text_ok": community_shared_trades.name_is_clean,
+            "team_codes": NFL_TEAM_CODES}
+
+
 # Fantasy Sim (docs/fantasy-sim-api.md): fully isolated under modules/sim, mounted
 # only when SIM_ENABLED is on (default off). The one place real code references it.
 if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on"}:
@@ -9217,8 +9225,7 @@ if os.environ.get("SIM_ENABLED", "").strip().lower() in {"1", "true", "yes", "on
             supabase_config=auth_supabase.get_supabase_config,
             shared_odds=lambda league_id, roster_id, lens: _shared_playoff_odds_row(league_id, lens, roster_id),
             resolve_roster_id=lambda user, league_id: _sim_known_roster_id(user, league_id),
-            on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role,
-            rate_hit=_rate_limiter.hit, client_ip=_client_ip,
+            on_event=practice_funnel_emitter.emit, lobby_service_role=_sim_lobby_service_role, **_sim_friend_league_deps(),
         ),
     )
 

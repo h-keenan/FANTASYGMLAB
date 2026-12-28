@@ -10,6 +10,8 @@ import pytest
 from fastapi import FastAPI, Header, HTTPException
 from fastapi.testclient import TestClient
 
+from modules.community_shared_trades import name_is_clean
+from modules.nfl_teams import NFL_TEAM_CODES
 from modules.sim import api as sim_api
 from modules.sim import friends as fr
 from modules.sim import game_api
@@ -44,7 +46,8 @@ def make_app(*, pro=("pro",), lobby_backend=None, free_used=(), **deps):
         app,
         sim_api.SimApiDeps(
             require_user=require_user, is_pro=lambda u: u["id"] in pro, sleeper_username=lambda u: "",
-            backend_for=lambda u: game_backend, lobby_backend=lambda: lobby_backend, inputs=PoolInputs(), **deps,
+            backend_for=lambda u: game_backend, lobby_backend=lambda: lobby_backend, inputs=PoolInputs(),
+            **{"text_ok": name_is_clean, "team_codes": NFL_TEAM_CODES, **deps},
         ),
         environ={"SIM_ENABLED": "1"},
     )
@@ -83,7 +86,7 @@ ROUTES = [
     ("get", "/v1/sim/learn-progress", None), ("put", "/v1/sim/learn-progress", {"lesson_key": "lineup"}),
     ("get", f"{FL}/options", None), ("get", f"{FL}/mine", None), ("post", FL, {"name": "x"}),
     ("get", f"{FL}/preview/ABCDEF", None), ("get", f"{FL}/ABCDEF", None), ("post", f"{FL}/ABCDEF/join", {}),
-    ("post", f"{FL}/ABCDEF/leave", None), ("delete", f"{FL}/ABCDEF/members/2", None),
+    ("post", f"{FL}/ABCDEF/leave", None), ("delete", f"{FL}/ABCDEF/members/2", None), ("delete", f"{FL}/ABCDEF", None),
     ("put", f"{FL}/ABCDEF/favorite-team", {"fav_team": "KC"}), ("post", f"{FL}/ABCDEF/practice", None),
     ("post", f"{FL}/ABCDEF/report", {"target_kind": "league_name", "reason": "rude"}),
     ("post", f"{FL}/ABCDEF/blocks/2", None), ("delete", f"{FL}/ABCDEF/blocks/2", None),
@@ -288,8 +291,8 @@ def test_scunthorpe_style_names_known_cleaner_limitation():
 
 
 def test_host_first_name_is_filtered_for_the_public_preview():
-    assert fr.first_name("Fuckface Smith") == "" and fr.first_name("  ") == "" and fr.first_name(None) == ""
-    assert fr.first_name("Maya   Jones") == "Maya" and len(fr.first_name("x" * 90)) == 20
+    assert fr.first_name("Fuckface Smith", name_is_clean) == "" and fr.first_name("  ", name_is_clean) == "" and fr.first_name(None, name_is_clean) == ""
+    assert fr.first_name("Maya   Jones", name_is_clean) == "Maya" and len(fr.first_name("x" * 90, name_is_clean)) == 20
 
 
 def test_options_shape_and_team_counts():
@@ -721,3 +724,21 @@ def test_learn_progress_roundtrip_and_validation():
     assert client.get("/v1/sim/learn-progress", headers=h("other")).json()["done"] == []
     for bad in ({}, {"lesson_key": "nope"}, {"lesson_key": 5}, {"lesson_key": ["lineup"]}):
         assert client.put("/v1/sim/learn-progress", json=bad, headers=h()).status_code == 422
+
+
+def test_no_name_filter_means_not_available():
+    client, _, _ = make_app(text_ok=None)
+    assert create(client).json()["reason"] == fr.UNAVAILABLE
+
+
+def test_only_the_commissioner_can_close_a_league_and_it_frees_their_slot():
+    client, _, _ = make_app(pro=())
+    code = new_league(client, "pro")
+    assert join(client, code, "friend")["ok"]
+    assert client.delete(f"{FL}/{code}", headers=h("friend")).json()["reason"] == "not_commissioner"
+    assert client.delete(f"{FL}/{code}", headers=h("stranger")).json()["reason"] == "not_member"
+    assert create(client).json()["reason"] == "lobby_limit_reached"
+    assert client.delete(f"{FL}/{code}", headers=h()).json()["ok"]
+    assert client.get(f"{FL}/{code}", headers=h("friend")).json()["reason"] == "league_not_found"
+    assert client.get(f"{FL}/mine", headers=h("friend")).json()["leagues"] == []
+    assert create(client).json()["ok"]

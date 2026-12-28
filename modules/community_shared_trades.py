@@ -85,6 +85,12 @@ def contains_blocked_language(text: str) -> bool:
     return False
 
 
+def name_is_clean(text: str) -> bool:
+    """True when a short user-written name has no blocked language and no link."""
+
+    return not (_URL.search(text) or contains_blocked_language(text))
+
+
 def clean_display_name(value: Any) -> str:
     """"" means Anonymous. Raises ShareError for blocked language or links."""
 

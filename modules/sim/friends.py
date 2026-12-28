@@ -14,10 +14,8 @@ import threading
 import time
 import uuid
 from datetime import date, datetime, timezone
-from typing import Any, Mapping
+from typing import Any, Callable, Collection, Mapping
 
-from modules.community_shared_trades import _URL, contains_blocked_language
-from modules.nfl_teams import NFL_TEAM_CODES
 from modules.sim import lobby
 from modules.sim.lobby import LOBBIES, MEMBERS
 from modules.sim.store import CONFLICT, SimStoreError
@@ -61,9 +59,8 @@ class NameNotAllowed(ValueError):
         self.field = field
 
 
-def clean_name(value: Any, limit: int, field: str, default: str = "") -> str:
-    """Whitespace-folded name, run through the community cleaner's rules (blocked language, links, emails) over the
-    WHOLE text. ValueError for a bad shape or length; NameNotAllowed for rude or link-bearing text."""
+def clean_name(value: Any, limit: int, field: str, text_ok: Callable[[str], bool]) -> str:
+    """Whitespace-folded name. ``text_ok`` is the service's shared language and link filter, run over the WHOLE text. ValueError for a bad shape or length; NameNotAllowed for rude or link-bearing text."""
 
     if value is not None and not isinstance(value, str):
         raise ValueError(f"{field} must be text.")
@@ -71,27 +68,27 @@ def clean_name(value: Any, limit: int, field: str, default: str = "") -> str:
     if len(text) > limit:
         raise ValueError(f"{field} must be at most {limit} characters.")
     if not text:
-        return default
-    if _URL.search(text) or "@" in text or contains_blocked_language(text):
+        return ""
+    if "@" in text or not text_ok(text):
         raise NameNotAllowed(field)
     return text
 
 
-def first_name(value: Any) -> str:
+def first_name(value: Any, text_ok: Callable[[str], bool]) -> str:
     """A host's first name for the public preview: first word, filtered, short. Anything doubtful becomes ''."""
 
     try:
         word = (lobby.clean_text(value, 60).split() or [""])[0][:HOST_FIRST_NAME_MAX]
-        return clean_name(word, HOST_FIRST_NAME_MAX, "display_name")
+        return clean_name(word, HOST_FIRST_NAME_MAX, "display_name", text_ok)
     except (ValueError, NameNotAllowed):
         return ""
 
 
-def clean_fav_team(value: Any) -> str | None:
+def clean_fav_team(value: Any, team_codes: Collection[str]) -> str | None:
     if value in (None, ""):
         return None
     code = str(value).strip().upper()
-    if code not in NFL_TEAM_CODES:
+    if code not in team_codes:
         raise ValueError("fav_team must be an NFL team code.")
     return code
 
