@@ -9,6 +9,8 @@ import { OnboardingPlans } from "@/components/OnboardingPlans";
 import { ModeChoice } from "@/components/friends/ModeChoice";
 import { useFriendOptions } from "@/components/friends/useFriendOptions";
 import { MODE_BODY, MODE_TITLE } from "@/lib/friendLeagues";
+import { exampleForTeam } from "@/lib/beginnerLessons";
+import { PlayerAvatarSlot } from "@/components/ui/PlayerAvatarSlot";
 import { ConnectModeTabs } from "@/components/ConnectModeTabs";
 import { ScoreboardHero } from "@/components/ui/ScoreboardHero";
 import { PhotoRow } from "@/components/ui/PhotoRow";
@@ -118,7 +120,7 @@ export function OnboardingCards({
   const key: OnboardingStepKey = steps[Math.min(step, steps.length - 1)];
   const isLast = step >= steps.length - 1;
   // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(key === "practice");
+  const friends = useFriendOptions(key === "team" || key === "practice");
   const modeCard = key === "practice" && friends.status === "ready";
 
   useEffect(() => {
@@ -323,6 +325,17 @@ export function OnboardingCards({
                 {findTeam(team) ? (
                   <div className="ob-list" data-testid="onboarding-team-confirm">
                     <PhotoRow last leading={<TeamLogo code={findTeam(team)!.code} />} title={findTeam(team)!.name} sub="Your starting team" />
+                  </div>
+                ) : null}
+                {friends.status === "ready" && exampleForTeam(team) ? (
+                  <div className="ob-list" data-testid="onboarding-team-example">
+                    <div className="ob-row">
+                      <PlayerAvatarSlot player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }} nonInteractive="Example beside your team pick" />
+                      <span className="ob-row-text">
+                        <span className="ob-row-title">Examples start with {exampleForTeam(team)!.name}</span>
+                        <span className="ob-row-body">{exampleForTeam(team)!.pos} for the {findTeam(team)!.name}</span>
+                      </span>
+                    </div>
                   </div>
                 ) : null}
               </>

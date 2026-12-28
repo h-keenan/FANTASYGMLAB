@@ -110,6 +110,16 @@ export function friendsUnavailable(res: { reason?: string } | null | undefined):
   return !res || res.reason === FRIEND_UNAVAILABLE;
 }
 
+/** The options answer as the screens use it: only a clean `ok` answer is "ready"; everything else (unavailable, an error, nothing) shows nothing new. */
+export function optionsReady(res: (FriendEnvelope & Partial<FriendOptions>) | null | undefined): res is FriendOptions {
+  return Boolean(res) && !friendsUnavailable(res) && res!.ok === true;
+}
+
+/** The leagues to list for "my friends leagues": none unless the server answered cleanly. */
+export function myLeaguesFrom(res: FriendEnvelope | null | undefined): FriendLeague[] {
+  return res && !friendsUnavailable(res) && res.ok ? (res.leagues ?? []) : [];
+}
+
 export const FRIEND_CODE_LENGTH = 6;
 export const FRIEND_NAME_MAX = 30;
 
@@ -223,6 +233,14 @@ export function nameBlock(name: string): string | null {
 
 export function seatsLine(league: Pick<FriendLeague, "seats_filled" | "teams">): string {
   return `${league.seats_filled} of ${league.teams}`;
+}
+
+export const MY_LEAGUES_LABEL = "Friends leagues";
+
+/** One line under a league in a list: "Commissioner, 3 of 8 teams" or "3 of 8 teams". */
+export function leagueRowLine(league: Pick<FriendLeague, "seats_filled" | "teams" | "is_commissioner">): string {
+  const teams = `${league.seats_filled} of ${league.teams} teams`;
+  return league.is_commissioner ? `Commissioner, ${teams}` : teams;
 }
 
 export function openSpotsLine(open: number): string {
@@ -359,5 +377,6 @@ export const REPORT_REASONS: readonly { key: FriendReportBody["reason"]; label: 
 export const LEAVE_COPY = { label: "Leave league", prompt: "Leave this league?", confirm: "Leave", error: "Could not leave the league." };
 export const CLOSE_COPY = { label: "Close league", prompt: "Close this league for everyone? Practice games people made stay theirs.", confirm: "Close league", error: "Could not close the league." };
 export const REMOVE_COPY = { label: "Remove from league", prompt: "Remove this person? They cannot rejoin.", confirm: "Remove", error: "Could not remove this person." };
+export const UNBLOCK_COPY = { label: "Unblock", error: "Could not unblock this person." };
 export const BLOCK_COPY = { label: "Block", prompt: "Block this person? You will not see their team name.", confirm: "Block", error: "Could not block this person." };
 export const REPORT_COPY = { label: "Report", prompt: "Why are you reporting this?", sent: "Thanks. We will take a look.", error: "Could not send the report." };

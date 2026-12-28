@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   previewFriendLeague: vi.fn(),
   joinFriendLeague: vi.fn(),
   getFriendLeague: vi.fn(),
+  getMyFriendLeagues: vi.fn(),
+  unblockFriendMember: vi.fn(),
   getLearnProgress: vi.fn(),
   putLearnProgress: vi.fn(),
   practiceFriendLeague: vi.fn(),
@@ -31,6 +33,7 @@ vi.mock("@/lib/api", async () => {
 import { FriendInvite } from "./FriendInvite";
 import { FriendLeagueCreate } from "./FriendLeagueCreate";
 import { FriendLeagueHome } from "./FriendLeagueHome";
+import { FriendLeaguesSection } from "./FriendLeaguesSection";
 import { LessonView } from "./LessonView";
 import type { FriendLeague, FriendOptions } from "@/lib/friendLeagues";
 
@@ -215,5 +218,35 @@ describe("lessons", () => {
   it("an unknown lesson is a plain not found", () => {
     render(<LessonView lessonKey="nope" />);
     expect(screen.getByText("Lesson not found")).toBeInTheDocument();
+  });
+});
+
+describe("the way back into a league", () => {
+  it("renders nothing when friends leagues are unavailable", async () => {
+    mocks.getMyFriendLeagues.mockResolvedValue({ ok: false, reason: "friend_leagues_unavailable" });
+    const { container } = render(<FriendLeaguesSection />);
+    await waitFor(() => expect(mocks.getMyFriendLeagues).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("lists my leagues with a link into each", async () => {
+    mocks.getMyFriendLeagues.mockResolvedValue({ ok: true, reason: "", leagues: [league({ is_commissioner: true })] });
+    render(<FriendLeaguesSection />);
+    const row = await screen.findByRole("link", { name: /Sunday Regulars, Commissioner, 2 of 8 teams/ });
+    expect(row).toHaveAttribute("href", "/friends/K7M2QX");
+  });
+});
+
+describe("unblock", () => {
+  it("shows Unblock for a blocked person and calls the server", async () => {
+    const blocked = league({ members: [{ seat: 1, is_you: false, is_commissioner: true, blocked: true, team_name: "Blocked member", practice_done: false }, { seat: 2, is_you: true, is_commissioner: false, blocked: false, team_name: "Maya", practice_done: false }] });
+    mocks.getFriendLeague.mockResolvedValue({ ok: true, reason: "", league: blocked });
+    mocks.unblockFriendMember.mockResolvedValue({ ok: true, reason: "", league: league() });
+    render(<FriendLeagueHome code="K7M2QX" />);
+    fireEvent.click(await screen.findByTestId("friends-toggle"));
+    fireEvent.click(screen.getByRole("button", { name: "Options for Blocked member" }));
+    expect(screen.queryByRole("menuitem", { name: "Block" })).toBeNull();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Unblock" }));
+    await waitFor(() => expect(mocks.unblockFriendMember).toHaveBeenCalledWith("K7M2QX", 1));
   });
 });

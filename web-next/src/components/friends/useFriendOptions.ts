@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
-import { friendsUnavailable, type FriendOptions } from "@/lib/friendLeagues";
+import { optionsReady, type FriendOptions } from "@/lib/friendLeagues";
 
 export type FriendOptionsState = { status: "loading" } | { status: "unavailable" } | { status: "ready"; options: FriendOptions };
 
@@ -23,7 +23,7 @@ export function useFriendOptions(enabled = true): FriendOptionsState & { reload:
       .then(() => api.getFriendOptions())
       .then((res) => {
         if (cancelled) return;
-        setState(friendsUnavailable(res) || !res.ok ? { status: "unavailable" } : { status: "ready", options: res });
+        setState(optionsReady(res) ? { status: "ready", options: res } : { status: "unavailable" });
       })
       .catch(() => !cancelled && setState({ status: "unavailable" }));
     return () => {

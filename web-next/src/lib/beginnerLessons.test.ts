@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
 
-import { LESSONS, LESSON_KEYS, lessonAnchor, lessonAnswer, lessonByKey, lessonInitials, lessonsDoneLine, nextLessonKey } from './beginnerLessons';
+import { LESSONS, LESSON_KEYS, exampleForTeam, lessonAnchor, lessonAnswer, lessonByKey, lessonInitials, lessonsDoneLine, nextLessonKey } from './beginnerLessons';
 
 test('five lessons in the approved order, keys match the server', () => {
   assert.deepEqual(LESSONS.map((l) => l.key), ['lineup', 'points', 'waivers', 'trades', 'week']);
@@ -53,4 +53,12 @@ test('lesson order helpers', () => {
   assert.equal(lessonsDoneLine(['bogus']), '0 of 5 done');
   assert.equal(lessonInitials('J. Allen'), 'JA');
   assert.equal(lessonByKey('week')!.next, 'Finish lessons');
+});
+
+test('every lesson player has a Sleeper id for the photo, and a team pick finds its example player', () => {
+  for (const l of LESSONS) for (const p of [...(l.example.players ?? []), ...(l.example.groups?.flatMap((g) => g.players) ?? [])]) assert.match(p.id, /^\d+$/, p.name);
+  assert.equal(exampleForTeam('det')?.name, 'J. Gibbs');
+  assert.equal(exampleForTeam('DET')?.id, '9221');
+  assert.equal(exampleForTeam('ARI'), null);
+  assert.equal(exampleForTeam(null), null);
 });

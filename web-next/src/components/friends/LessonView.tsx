@@ -26,7 +26,7 @@ function PlayerLine({ p, last }: { p: LessonPlayer; last?: boolean }) {
   const sub = [p.pos, p.team, p.note].filter(Boolean).join(" · ");
   return (
     <ListRow
-      avatar={<PlayerAvatarSlot player={{ name: p.name, position: p.pos, team: p.team }} nonInteractive="Lesson example, a made up lineup" />}
+      avatar={<PlayerAvatarSlot player={{ id: p.id, name: p.name, position: p.pos, team: p.team }} nonInteractive="Lesson example, a made up lineup" />}
       title={p.name}
       subtitle={sub}
       value={p.value}

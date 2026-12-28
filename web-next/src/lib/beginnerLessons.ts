@@ -10,6 +10,8 @@ export const LESSON_KEYS: readonly LessonKey[] = ["lineup", "points", "waivers",
 
 export interface LessonPlayer {
   name: string;
+  /** Sleeper player id, for the photo (the initials show when it does not load). */
+  id: string;
   /** "QB", "RB", "WR". */
   pos: string;
   team: string;
@@ -73,11 +75,11 @@ export const LESSONS: readonly Lesson[] = [
     example: {
       heading: "Example",
       players: [
-        { name: "J. Allen", pos: "QB", team: "BUF", note: "Starter", tag: "QB" },
-        { name: "J. Gibbs", pos: "RB", team: "DET", note: "Starter", tag: "RB" },
-        { name: "P. Nacua", pos: "WR", team: "LAR", note: "Starter", tag: "WR" },
-        { name: "C. Lamb", pos: "WR", team: "DAL", note: "Bye week, not playing", tag: "WR" },
-        { name: "J. Jefferson", pos: "WR", team: "MIN", note: "On the bench", tag: "Bench" },
+        { name: "J. Allen", id: "4984", pos: "QB", team: "BUF", note: "Starter", tag: "QB" },
+        { name: "J. Gibbs", id: "9221", pos: "RB", team: "DET", note: "Starter", tag: "RB" },
+        { name: "P. Nacua", id: "9493", pos: "WR", team: "LAR", note: "Starter", tag: "WR" },
+        { name: "C. Lamb", id: "6786", pos: "WR", team: "DAL", note: "Bye week, not playing", tag: "WR" },
+        { name: "J. Jefferson", id: "6794", pos: "WR", team: "MIN", note: "On the bench", tag: "Bench" },
       ],
       footnote: "QB is quarterback, RB is running back, WR is wide receiver.",
     },
@@ -97,7 +99,7 @@ export const LESSONS: readonly Lesson[] = [
     intro: "Your players score points from what they do in their real game. In Simple rules, you get 1 point for every 10 yards and 6 points for a touchdown.",
     example: {
       heading: "Example",
-      players: [{ name: "P. Nacua", pos: "WR", team: "LAR", note: "Last Sunday", tag: "WR" }],
+      players: [{ name: "P. Nacua", id: "9493", pos: "WR", team: "LAR", note: "Last Sunday", tag: "WR" }],
       facts: [
         { label: "130 receiving yards", value: "13.0" },
         { label: "1 touchdown", value: "6.0" },
@@ -122,7 +124,7 @@ export const LESSONS: readonly Lesson[] = [
     intro: "A free agent is a player nobody in your league owns. To add one you ask on waivers. Waivers are a short wait where requests are ranked, so no one wins just by being fast.",
     example: {
       heading: "Example",
-      players: [{ name: "J. Warren", pos: "RB", team: "PIT", note: "Free agent", tag: "Free" }],
+      players: [{ name: "J. Warren", id: "8228", pos: "RB", team: "PIT", note: "Free agent", tag: "Free" }],
       facts: [
         { label: "Your request", value: "Add J. Warren" },
         { label: "Your place in line", value: "4th" },
@@ -150,11 +152,11 @@ export const LESSONS: readonly Lesson[] = [
         {
           label: "You give",
           players: [
-            { name: "C. Lamb", pos: "WR", team: "DAL", note: "", tag: "", value: "76" },
-            { name: "R. Rice", pos: "WR", team: "KC", note: "", tag: "", value: "74" },
+            { name: "C. Lamb", id: "6786", pos: "WR", team: "DAL", note: "", tag: "", value: "76" },
+            { name: "R. Rice", id: "10229", pos: "WR", team: "KC", note: "", tag: "", value: "74" },
           ],
         },
-        { label: "You get", players: [{ name: "J. Gibbs", pos: "RB", team: "DET", note: "", tag: "", value: "88" }] },
+        { label: "You get", players: [{ name: "J. Gibbs", id: "9221", pos: "RB", team: "DET", note: "", tag: "", value: "88" }] },
       ],
       footnote: "The number is our 0 to 100 rating of each player. Don't just add them up: one star is often worth more than two good players, because you can only start so many.",
       fairness: { label: "Fair, a bit in Dan's favor", left: "Favors Dan", middle: "Fair", right: "Favors you", at: 0.42 },
@@ -221,4 +223,15 @@ export function lessonsDoneLine(done: readonly string[]): string {
 export function lessonInitials(name: string): string {
   const parts = name.replace(/\./g, "").split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] ?? "") + (parts[parts.length - 1]?.[0] ?? "")).toUpperCase();
+}
+
+/** The example player shown next to a team pick ("Examples start with J. Gibbs"): a lesson player on that team, or null. */
+export function exampleForTeam(code: string | null | undefined): LessonPlayer | null {
+  const wanted = (code ?? "").trim().toUpperCase();
+  for (const l of LESSONS) {
+    const groups = l.example.groups?.flatMap((g) => g.players) ?? [];
+    const hit = [...(l.example.players ?? []), ...groups].find((p) => p.team === wanted);
+    if (hit) return hit;
+  }
+  return null;
 }

@@ -10,6 +10,9 @@ import {
   friendJoinLink,
   friendJoinLinkDisplay,
   isFriendCreateUrl,
+  leagueRowLine,
+  myLeaguesFrom,
+  optionsReady,
   friendNormalizeCode,
   friendReasonMessage,
   friendShareMessage,
@@ -127,4 +130,21 @@ test('lines for who joined, member rows and the friend preview', () => {
   assert.equal(previewLine({ host_first_name: 'Alex', seats_filled: 3, seats_total: 8 }), 'Alex and 2 friends are in. 5 spots left. You see the others after you join.');
   assert.match(previewLine({ host_first_name: '', seats_filled: 1, seats_total: 8 }), /^The commissioner is in\. 7 spots left/);
   assert.equal(previewTitle({ host_first_name: 'Alex', league_name: 'Sunday Regulars' }), 'Alex invited you to Sunday Regulars');
+});
+
+test('league list row line', () => {
+  assert.equal(leagueRowLine({ seats_filled: 3, teams: 8, is_commissioner: true }), 'Commissioner, 3 of 8 teams');
+  assert.equal(leagueRowLine({ seats_filled: 3, teams: 8, is_commissioner: false }), '3 of 8 teams');
+});
+
+test('the unavailable path: production answers friend_leagues_unavailable and nothing new is shown', () => {
+  const off = { ok: false, reason: FRIEND_UNAVAILABLE };
+  assert.equal(optionsReady(off as never), false);
+  assert.equal(optionsReady(null), false);
+  assert.equal(optionsReady({ ok: false, reason: 'rate_limited' } as never), false);
+  assert.equal(optionsReady({ ok: true, reason: '' } as never), true);
+  assert.deepEqual(myLeaguesFrom(off), []);
+  assert.deepEqual(myLeaguesFrom(null), []);
+  assert.deepEqual(myLeaguesFrom({ ok: true, reason: '', leagues: [{ code: 'K7M2QX' } as never] }).length, 1);
+  assert.deepEqual(myLeaguesFrom({ ok: true, reason: '' }), []);
 });

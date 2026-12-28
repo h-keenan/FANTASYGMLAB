@@ -12,6 +12,7 @@ import {
   BLOCK_COPY,
   REMOVE_COPY,
   REPORT_COPY,
+  UNBLOCK_COPY,
   REPORT_REASONS,
   computerTeamsLine,
   friendReasonMessage,
@@ -50,7 +51,8 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
 
   const itemsFor = (m: FriendMember): MenuItem[] => {
     const items: MenuItem[] = [{ key: "report", label: REPORT_COPY.label, onSelect: () => onReport({ kind: "member", seat: m.seat, label: m.team_name }) }];
-    if (!m.blocked) items.push({ key: "block", label: BLOCK_COPY.label, confirm: true, onSelect: () => void run(() => api.blockFriendMember(league.code, m.seat), BLOCK_COPY.error) });
+    if (m.blocked) items.push({ key: "unblock", label: UNBLOCK_COPY.label, onSelect: () => void run(() => api.unblockFriendMember(league.code, m.seat), UNBLOCK_COPY.error) });
+    else items.push({ key: "block", label: BLOCK_COPY.label, confirm: true, onSelect: () => void run(() => api.blockFriendMember(league.code, m.seat), BLOCK_COPY.error) });
     if (league.is_commissioner) items.push({ key: "remove", label: REMOVE_COPY.label, destructive: true, confirm: true, onSelect: () => void run(() => api.removeFriendMember(league.code, m.seat), REMOVE_COPY.error) });
     return items;
   };

@@ -12,6 +12,7 @@ import {
   BLOCK_COPY,
   REMOVE_COPY,
   REPORT_COPY,
+  UNBLOCK_COPY,
   REPORT_REASONS,
   computerTeamsLine,
   friendReasonMessage,
@@ -63,9 +64,11 @@ export function MemberRows({ league, onLeague, onReport, onError }: { league: Fr
           {open === m.seat ? (
             <View style={styles.wrap} accessibilityLabel={`Options for ${m.team_name}`}>
               <Button label={REPORT_COPY.label} variant="secondary" size="sm" onPress={() => onReport({ kind: 'member', seat: m.seat, label: m.team_name })} />
-              {!m.blocked ? (
+              {m.blocked ? (
+                <Button label={UNBLOCK_COPY.label} variant="secondary" size="sm" onPress={() => void run(() => api.unblockFriendMember(league.code, m.seat), UNBLOCK_COPY.error)} />
+              ) : (
                 <ConfirmInPlace label={BLOCK_COPY.label} mode="ask" prompt={BLOCK_COPY.prompt} confirmLabel={BLOCK_COPY.confirm} errorText={BLOCK_COPY.error} size="sm" onConfirm={() => run(() => api.blockFriendMember(league.code, m.seat), BLOCK_COPY.error)} />
-              ) : null}
+              )}
               {league.is_commissioner ? (
                 <ConfirmInPlace label={REMOVE_COPY.label} mode="ask" prompt={REMOVE_COPY.prompt} confirmLabel={REMOVE_COPY.confirm} errorText={REMOVE_COPY.error} size="sm" onConfirm={() => run(() => api.removeFriendMember(league.code, m.seat), REMOVE_COPY.error)} />
               ) : null}

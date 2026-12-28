@@ -1,5 +1,6 @@
 "use client";
 
+import { FriendLeaguesSection } from "@/components/friends/FriendLeaguesSection";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
@@ -111,6 +112,7 @@ export function LeagueSwitcherSheet({
           <SwitcherLink href="/gm-game" glyph="FS" label="Fantasy Sim games" onDone={onClose} />
           <SwitcherLink href="/sample-league" glyph={<Icon name="star" size="sm" />} label="Try the sample league" onDone={onClose} />
         </Surface>
+        <FriendLeaguesSection onNavigate={onClose} />
         <div className="flex flex-col gap-1 pt-1">
           <span className="text-caption font-extrabold " style={{ color: "var(--color-text-muted)", letterSpacing: "var(--letter-spacing-badge)" }}>
             Value view

@@ -81,6 +81,8 @@ import { radii, spacing, typography, type ThemeColors, FS } from '../theme';
 import { MOTION_MS } from '../lib/motion';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { ModeChoice } from '../components/friends/ModeChoice';
+import PlayerAvatarSlot from '../components/PlayerAvatarSlot';
+import { exampleForTeam } from '../lib/beginnerLessons';
 import { useFriendOptions } from '../components/friends/useFriendOptions';
 import { FRIEND_CREATE_APP_URL, MODE_BODY, MODE_TITLE } from '../lib/friendLeagues';
 
@@ -236,7 +238,7 @@ export default function OnboardingScreen({ navigation, route }: Props) {
   const isLast = index === stepKeys.length - 1;
   const currentKey = stepKeys[Math.min(index, stepKeys.length - 1)];
   // Friends leagues: only when the server answers that they are on. Anything else leaves the practice card exactly as it was.
-  const friends = useFriendOptions(!isReplay && currentKey === 'practice');
+  const friends = useFriendOptions(!isReplay && (currentKey === 'team' || currentKey === 'practice'));
   const modeCard = !isReplay && currentKey === 'practice' && friends.status === 'ready';
 
   // One step_viewed per step per session (deduped in the helper).
@@ -492,6 +494,16 @@ export default function OnboardingScreen({ navigation, route }: Props) {
                   }
                   title={chosenTeam.name}
                   sub="Your starting team"
+                />
+              </View>
+            ) : null}
+            {friends.status === 'ready' && exampleForTeam(team) ? (
+              <View style={styles.teamConfirm} testID="onboarding-team-example">
+                <PhotoRow
+                  last
+                  leading={<PlayerAvatarSlot player={{ id: exampleForTeam(team)!.id, name: exampleForTeam(team)!.name, position: exampleForTeam(team)!.pos, team: exampleForTeam(team)!.team }} nonInteractive="Example beside your team pick" />}
+                  title={`Examples start with ${exampleForTeam(team)!.name}`}
+                  sub={`${exampleForTeam(team)!.pos} for the ${chosenTeam?.name ?? ''}`}
                 />
               </View>
             ) : null}
