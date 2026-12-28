@@ -57,7 +57,7 @@ export function useAutoPopup(kind: string, wants: boolean): { open: boolean; clo
   useEffect(() => {
     if (open || closedRef.current || !wants || !allowed || holding) return;
     if (autoPopupSlot.claim(kind)) setOpen(true);
-  });
+  }, [open, wants, allowed, holding, kind]);
 
   return {
     open,
